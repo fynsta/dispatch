@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { getAccount } from '../accounts/accounts.ts'
+import * as cache from './cache.ts'
 import { imip } from '../calendar/invite.ts'
 import { messageIdFor } from '../text/addresses.ts'
 import * as kept from './kept.ts'
@@ -16,10 +18,14 @@ import type { MailAccount } from './imap.ts'
 import type { Went } from './send.ts'
 import type { Mail } from '../calendar/davWriting.ts'
 import * as drafts from './drafts.ts'
+import { addressedAs } from './identities.ts'
+import { readMessage } from './reading.ts'
+import { askedBy, receiptFor, saveReceipt } from './receipts.ts'
+import { refusal } from '../refusal.ts'
 
 /*
  * Mail on its way out: a draft saved to Drafts, one save after another, and sent now, after which its saved copy goes;
- * and the mail a calendar change sends its guests.
+ * drafts deleted, until Undo; read receipts; and the mail a calendar change sends its guests.
  */
 
 /**
@@ -71,6 +77,73 @@ export async function discardCopies(keptAs: string | undefined, saved: Saved | n
   if (keptAs) kept.forget(keptAs)
   const copy = await newestCopy(keptAs, saved)
   if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
+}
+
+/**
+ * Answers the read-receipt request of the message at `uid` in `folder`: with `send`, the receipt goes to the address it
+ * asks for, from the user's address the message was sent to (`automatically` when the setting sent it, not the user).
+ * Either way the message is marked so that it isn't asked again.
+ */
+export async function answerReceipt(account: MailAccount, { folder, uid }: { folder: string; uid: number | string }, { send = false, automatically = false } = {}) {
+  const parsed = await readMessage(account, folder, uid)
+  const asked = askedBy(parsed)
+  if (!asked) throw refusal(400, t('This message asks for no read receipt.'))
+  if (send) {
+    const from = await addressedAs(account, [parsed.to, parsed.cc].flat().flatMap((a) => a?.value ?? []))
+    // Not saved to Sent, like other mail apps; Gmail and Microsoft save it there themselves.
+    await smtp.deliver(account, await receiptFor(parsed, from, { automatically }), { from: from.address, recipients: [asked.address], inReplyTo: parsed.messageId, toSent: false })
+  }
+  if (parsed.messageId) saveReceipt(parsed.messageId, send ? 'sent' : 'refused')
+  await outbox.flag(account, folder, [Number(uid)], '$MDNSent', true).catch((error) => log.warn('receipt: not marked $MDNSent', { account: account.id, error }))
+  log.info(send ? 'receipt: sent' : 'receipt: refused', { account: account.id, automatically })
+}
+
+type Deleted = { accountId: string; raw: Buffer | null; queued: string | null }
+
+// Deleted drafts by undo token, the newest 20: the bytes to save again (from the copy, else as read from the server just
+// before the deletion), and the deletion while it is still queued.
+const deletedDrafts: Map<string, Deleted[]> = new Map()
+outbox.onDiscarded((id, raw) => {
+  for (const list of deletedDrafts.values()) for (const one of list) if (one.queued === id) one.raw = raw
+})
+
+/**
+ * Deletes drafts for good, not to Trash (as Gmail discards them), and returns the token that undoes it, or null when
+ * nothing could be brought back.
+ */
+export async function deleteDrafts(items: { accountId: string; folder: string; uid: number }[]) {
+  const deleted: Deleted[] = []
+  for (const item of items) {
+    const account = getAccount(item.accountId)
+    // Keep the raw bytes: a draft from another app may be 8-bit text in its own charset, which a string would alter.
+    const raw = cache.keptSource(account.id, item.folder, Number(item.uid))
+    const queued = await outbox.discard(account, item, { read: !raw })
+    if (raw || queued) deleted.push({ accountId: account.id, raw, queued })
+  }
+  if (!deleted.length) return null
+  const undo = randomUUID()
+  deletedDrafts.set(undo, deleted)
+  if (deletedDrafts.size > 20) deletedDrafts.delete(deletedDrafts.keys().next().value as string)
+  return undo
+}
+
+/**
+ * Undoes `deleteDrafts`: a deletion still queued is cancelled, leaving the draft as it was; one done already is saved to
+ * Drafts again, and returned. Null when `undo` is unknown or too old.
+ */
+export async function undeleteDrafts(undo: string) {
+  const deleted = deletedDrafts.get(undo)
+  if (!deleted) return null
+  deletedDrafts.delete(undo)
+  const restored: Saved[] = []
+  for (const { accountId, raw, queued } of deleted) {
+    if ((queued && outbox.cancel(queued)) || !raw) continue
+    const account = getAccount(accountId)
+    const at = await drafts.saveDraft(account, raw, null)
+    sync.soon(account, at.folder)
+    restored.push({ accountId, ...at })
+  }
+  return restored
 }
 
 /** Sends a message now, like /api/send; if its server is unreachable, it waits with the scheduled mail until it is not. */

@@ -1,7 +1,9 @@
 import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { Fragment, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { hueOf } from '../../../server/colors.ts'
-import { accountName, shownColor } from '../api'
+import { AccountBadge } from '../components/AccountBadge'
+import type { View } from '../app/view'
+import { accountName } from '../../../server/accounts/names.ts'
+import { shownColor } from '../../../server/mail/foldercolors.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { folderName, hasRole, mayIn, roleName, sidebarFolders, unfoldedFolders } from './folders'
@@ -14,13 +16,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
 import { foldKey, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
-
-/**
- * A list of mail: an account's folder; without `folder`, one account's inbox (or all accounts' inbox without
- * `account`); with `role` and no account, every account's folder with that role (all Sent, say). `split` selects one
- * of an inbox's splits.
- */
-export type View = { account?: string; folder?: string; role?: string; split?: string }
 
 /** The roles shown under All accounts, in order, for roles any account has a folder for; the inbox is always shown. */
 export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
@@ -318,15 +313,5 @@ function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => vo
     <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
       {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}
     </button>
-  )
-}
-
-/** The account's initial on its color: from its label, else its domain (which tells one person's accounts apart better than their name). */
-export function AccountBadge({ account, large }: { account: Account; large?: boolean }) {
-  const letter = (account.label || account.email.split('@')[1] || account.email).trim()[0]?.toUpperCase()
-  return (
-    <span className={large ? 'badge large' : 'badge'} style={{ '--hue': hueOf(account) } as CSSProperties} aria-hidden>
-      {letter}
-    </span>
   )
 }

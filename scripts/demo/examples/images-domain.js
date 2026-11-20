@@ -1,13 +1,13 @@
 // The images-off note allows images from the sender's whole domain, so the next sender there shows them at once.
-async ({ sleep, $, say, press, keydown, click, button, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, button, row }) => {
   const seen = []
   const note = () => ($('.images-off') ? `note: ${[...document.querySelectorAll('.images-off button')].map((b) => b.textContent.trim()).join(' | ')}` : 'no note')
 
-  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
+  await until('the list', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1500)
   await say('Images are off until you allow them', 1800)
   await click(row(/Autumn sale/))
-  for (let i = 0; i < 40 && !$('.images-off'); i++) await sleep(250)
+  await until('the images note', () => $('.images-off'), 10000).catch(() => null)
   await sleep(800)
   seen.push(`news@shop.test: ${note()}`)
   await say('Allow them for the sender, or for everyone at its domain')

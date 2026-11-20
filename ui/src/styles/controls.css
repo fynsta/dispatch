@@ -575,7 +575,7 @@
   gap: 2px var(--s1);
 }
 
-.event-editor .event-repeat-line :is(select, input) {
+.event-editor .event-repeat-line :is(select, input, button) {
   padding: 7px var(--s2);
   border: 1px solid transparent;
   border-radius: var(--radius);
@@ -585,15 +585,15 @@
   font: inherit;
 }
 
-.event-editor .event-repeat-line > select:first-child {
+.event-editor .event-repeat-line > :first-child {
   margin-left: calc(-1 * var(--s2));
 }
 
-.event-editor .event-repeat-line :is(select, input):hover {
+.event-editor .event-repeat-line :is(select, input, button):hover {
   background: var(--chip);
 }
 
-.event-editor .event-repeat-line :is(select, input):focus {
+.event-editor .event-repeat-line :is(select, input, button):focus {
   border-color: var(--accent);
   background: var(--raised);
 }

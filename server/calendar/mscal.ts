@@ -1,15 +1,16 @@
 import { asMailbox, askGraph, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
-import { betaOf, CALENDAR_SCOPE, GRAPH, SHARED_CALENDAR_SCOPE } from '../accounts/graph.ts'
+import { hexColor } from '../colors.ts'
+import { betaOf, CALENDAR_SCOPE, fromGraph, GRAPH, oneDriveAt, SHARED_CALENDAR_SCOPE, toGraph } from '../accounts/graph.ts'
 import { movedSeries, NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
-import { hereZone } from '../text/dates.ts'
+import { DAY_MS, hereZone } from '../text/dates.ts'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { notesMarkdown } from '../text/html.ts'
 import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
-import { alarmLines, attachLine, calendarOf, cn, DAY, ianaZone, stamp, text } from './ical.ts'
-import { knownZone, wallIn } from '../text/zones.ts'
+import { alarmLines, attachLine, calendarOf, cn, ianaZone, stamp, text } from './ical.ts'
+import { dayIn, knownZone, wallIn } from '../text/zones.ts'
 import { contentText, escapeText } from '../text/contentlines.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedPattern, recurrenceOf, ruleFrom } from './graphRepeats.ts'
@@ -32,9 +33,9 @@ import { phrase } from '../text/i18n.ts'
  * forward (with a full re-fetch) once a month has passed.
  */
 
-const BEHIND = 183 * DAY
-const AHEAD = 548 * DAY
-const AGAIN = 30 * DAY
+const BEHIND = 183 * DAY_MS
+const AHEAD = 548 * DAY_MS
+const AGAIN = 30 * DAY_MS
 // Properties in an occurrence's iCalendar naming its series, and the series' RRULE.
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
@@ -84,7 +85,7 @@ const eventOf = (id: string) => `me/events/${encodeURIComponent(id)}`
 /** The account's calendars as [{ remote, name, color, writable }]. */
 export async function calendars(account: CalendarAccount): Promise<RemoteCalendar[]> {
   const { items: found } = await fetchAll(account, 'me/calendars?$top=200')
-  return found.map((c) => ({ remote: c.id, name: c.name || 'Calendar', color: c.hexColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null, writable: c.canEdit !== false, main: Boolean(c.isDefaultCalendar) }))
+  return found.map((c) => ({ remote: c.id, name: c.name || 'Calendar', color: hexColor(c.hexColor), writable: c.canEdit !== false, main: Boolean(c.isDefaultCalendar) }))
 }
 
 // Free/busy statuses that count as busy; 'free' and 'workingElsewhere' don't.
@@ -211,28 +212,17 @@ function filesOn(account: CalendarAccount, event: Json, asked: Map<string, Promi
   return (asked.get(id) as Promise<LinkedFile[]>)
 }
 
-/** Graph's providerType for the service hosting a linked file. */
-const providerOf = (url: string) => {
-  const host = new URL(url).hostname
-  return host.endsWith('.sharepoint.com') ? 'oneDriveBusiness' : host === '1drv.ms' || host.endsWith('onedrive.live.com') ? 'oneDriveConsumer' : 'other'
-}
-
 /** Makes event `id` link to exactly `files` ({ name, url }): removes other links and adds missing ones. */
 async function linkFiles(account: CalendarAccount, id: string, files: EventFile[]) {
   const had = await linkedFiles(account, id)
   for (const old of had.filter((h) => !files.some((f) => f.url === h.url))) await graph(account, `${attachmentsOf(account, id)}/${encodeURIComponent(old.id)}`, { method: 'DELETE' })
   for (const file of files.filter((f) => !had.some((h) => h.url === f.url))) {
-    const body = { '@odata.type': '#microsoft.graph.referenceAttachment', name: file.name, sourceUrl: file.url, providerType: providerOf(file.url), permission: 'view', isFolder: false }
+    const body = { '@odata.type': '#microsoft.graph.referenceAttachment', name: file.name, sourceUrl: file.url, providerType: oneDriveAt(new URL(file.url).hostname) ?? 'other', permission: 'view', isFolder: false }
     await graph(account, attachmentsOf(account, id), { method: 'POST', body })
   }
 }
 
 const PARTSTAT: Record<string, string> = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
-
-/** A Graph UTC time ({ dateTime: "2026-10-22T08:00:00.0000000" }, as requested) as an ISO instant. */
-const fromGraph = (time: { dateTime: string }) => new Date(`${time.dateTime.replace(/\.\d+$/, '')}Z`).toISOString()
-/** An ISO instant or ms as a Graph UTC time. */
-const toGraph = (at: string | number) => ({ dateTime: new Date(at).toISOString().replace(/Z$/, ''), timeZone: 'UTC' })
 
 /** A Graph UTC time as an iCalendar value: a UTC instant, or a date for all-day events. */
 function valueOf(time: Json, allDay: boolean) {
@@ -301,15 +291,13 @@ function notesOf(event: Json): string {
 
 // --- Repeating
 
-const dateOf = (digits: string) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
-
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
+const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
 
 /** A series' recurrence ended on the day before `day` (YYYY-MM-DD). */
 const endedBefore = (recurrence: Json, day: string) => ({ ...recurrence, range: { ...recurrence.range, type: 'endDate', endDate: dayBefore(day) } })
 
 /** The YYYY-MM-DD day of an instant, such as an occurrence's key (see recur.ts), in `zone` or else here; a date as it is. */
-const dayIn = (at: string, zone: string | null | undefined) => (at.length === 10 ? at : dateOf(wallIn(at, knownZone(zone) ? (zone as string) : hereZone()) as string))
+const dayOfKey = (at: string, zone: string | null | undefined) => (at.length === 10 ? at : dayIn(at, knownZone(zone) ? (zone as string) : hereZone()))
 
 /** How many occurrences a series has before occurrence `key`, counted as a numbered range counts them. */
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
@@ -445,7 +433,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   if (body.body) body.body = (await meetingNotes(account, target, draft.description as string)) ?? body.body
   // The recurrence belongs to the series, not to one occurrence; an event made to repeat starts repeating on its own day.
   if (repeats && which === 'one') delete body.recurrence
-  if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? hereZone())
+  if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayOfKey(was.start, draft.timeZone), draft.timeZone ?? hereZone())
   if (Array.isArray(draft.files)) await linkFiles(account, target, draft.files)
   if (!repeats || which === 'one') return void (await graph(account, eventOf(href), { method: 'PATCH', body }))
   const series = seriesOf(resource)
@@ -478,7 +466,7 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   const { pattern, range } = master.recurrence ?? {}
   const zone = range?.recurrenceTimeZone || master.originalStartTimeZone
   if (!range) return false
-  const from = dayIn(key, zone)
+  const from = dayOfKey(key, zone)
   if (from <= range.startDate) return false
   const left = range.type === 'numbered' ? range.numberOfOccurrences - (await countBefore(account, series, range.startDate, key)) : null
   const allDay = draft.allDay ?? was.start.length === 10
@@ -508,7 +496,7 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
   if (resource.repeats && which === 'following') {
     const series = seriesOf(resource)
     const { recurrence } = await graph(account, eventOf(series))
-    const from = recurrence?.range && dayIn(resource.key, recurrence.range.recurrenceTimeZone)
+    const from = recurrence?.range && dayOfKey(resource.key, recurrence.range.recurrenceTimeZone)
     if (from && from > recurrence.range.startDate) return void (await graph(account, eventOf(series), { method: 'PATCH', body: { recurrence: endedBefore(recurrence, from) } }))
   }
   const id = resource.repeats && which !== 'one' ? seriesOf(resource) : resource.href

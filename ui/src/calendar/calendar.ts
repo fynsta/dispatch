@@ -1,17 +1,31 @@
 import { useSyncExternalStore, type CSSProperties } from 'react'
-import type { Occurrence } from '../../../server/api/calendar.js'
-import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
-import { dayKey, hereZone } from '../../../server/text/dates.ts'
-import { instantOf, localTimeIn } from '../../../server/text/zones.ts'
-import { language, listed, locale, t, tn } from '../i18n'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.js'
+import { accountName } from '../../../server/accounts/names.ts'
+import { calendarColor } from '../../../server/colors.ts'
+import { addDays, addMonths, daysBetween, msOf, sameDay, startOfDay } from '../../../server/text/dates.ts'
+import { meetingService } from '../../../server/calendar/meetings.ts'
+import { webUrl } from '../../../server/net/hosts.ts'
+import { locale, t } from '../i18n'
 import { clock, stamp } from '../times'
-import { phrase } from '../../../server/text/i18n.ts'
+import { hourIn } from '../dates'
 
 // Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
 // (YYYY-MM-DD) and its end is the day after its last (iCalendar semantics).
 
 // Height of one hour in the grid, in pixels.
 export const HOUR = 64
+
+/** A calendar's color: its own, else its account's, else the accent. */
+export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] | null) => calendarColor(calendar, accounts) ?? 'var(--accent)'
+
+/** A calendar's name beside other accounts' calendars: the account's name alone for its default calendar, else "account · calendar". */
+export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main'>, accounts: Account[]) {
+  const account = accounts.find((a) => a.id === calendar.source)
+  if (!account) return calendar.name
+  const owner = accountName(account)
+  return calendar.main ? owner : `${owner} · ${calendar.name}`
+}
 
 /** Sets the `--event` CSS variable the event styles draw with. */
 export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
@@ -25,11 +39,7 @@ export function stateOf(o: Occurrence) {
 
 export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
-const DAY = 86_400_000
 const AGENDA_DAYS = 14
-
-/** Milliseconds of a start or end: an ISO instant, or local midnight of a YYYY-MM-DD day. */
-export const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
 // Drawn length of a stay's check-in and check-out entries.
 const STAY_PART = 30 * 60_000
@@ -70,17 +80,6 @@ export function eventAfter(list: Occurrence[], selected: string | null, by: numb
   return list.find((o) => msOf(o.end) > now)?.id ?? ids[0] ?? null
 }
 
-export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
-export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
-/** `date` moved `days` on the calendar and `minutes` on the clock, keeping its time of day where the clocks change between. */
-export function shiftedBy(date: Date, days: number, minutes = 0) {
-  const moved = addDays(date, days)
-  moved.setHours(date.getHours(), date.getMinutes() + minutes, 0, 0)
-  return moved
-}
-
-export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-
 let weekStart = 1
 const weekStartListeners = new Set<() => void>()
 
@@ -105,7 +104,7 @@ export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
   if (mode === 'month') {
     const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
     const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
-    const weeks = Math.ceil((Math.round((last.getTime() - start.getTime()) / DAY) + 1) / 7)
+    const weeks = Math.ceil((daysBetween(start, last) + 1) / 7)
     return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
   }
   const start = mode === 'week' ? startOfWeek(anchor, first) : startOfDay(anchor)
@@ -118,7 +117,7 @@ export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
  * `day` is the day the user started on, so 31 January -> 28 February -> 31 March.
  */
 export function step(mode: Mode, anchor: Date, by: number, day = anchor.getDate()) {
-  if (mode === 'month') return new Date(anchor.getFullYear(), anchor.getMonth() + by, Math.min(day, new Date(anchor.getFullYear(), anchor.getMonth() + by + 1, 0).getDate()))
+  if (mode === 'month') return startOfDay(addMonths(anchor, by, day))
   return addDays(anchor, by * (mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS))
 }
 
@@ -186,6 +185,13 @@ export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Da
   return end.getTime() > start.getTime() ? `${clock(start)} – ${clock(end)}` : clock(start)
 }
 
+/** An occurrence's day and time in a list of events from any day: "Tue, 3 Nov · 10:00 – 11:00", with the year if not this one. */
+export function dayAndTime(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, now = new Date()) {
+  const start = new Date(msOf(o.start))
+  const day = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', ...(start.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }).format(start)
+  return `${day} · ${whenOf(o)}`
+}
+
 /** Heading of a view: the date, a date range, or the month. */
 export function titleOf(mode: Mode, days: Date[]) {
   const [first, last] = [days[0], days.at(-1)!]
@@ -210,35 +216,6 @@ export function minuteOn(day: Date, ms: number) {
   return minutesOfDay(new Date(ms)) + (ms % 60_000) / 60_000
 }
 
-/** Date (YYYY-MM-DD) and time (HH:MM) of an instant on the wall clock in `zone`. */
-export function wallOf(at: Date, zone = hereZone()) {
-  const time = localTimeIn(at, zone)
-  return { date: time.slice(0, 10), time: time.slice(11) }
-}
-
-/** The instant at which the wall clock in `zone` shows the given date and time. */
-export const instantIn = (date: string, time: string, zone = hereZone()) => new Date(instantOf(`${date}T${time}`, zone))
-
-/** City of a zone: "America/New_York" is "New York". */
-export const zoneName = (zone: string) => zone.split('/').pop()!.replace(/_/g, ' ')
-
-/** Waking hours (8:00 to 20:00) in minutes; times outside count as early or late. */
-const UP = [8 * 60, 20 * 60]
-
-/** The clock in `zone` at an instant: its time, whether that is in waking hours, and its day offset from the date in `from`. */
-export function clockIn(at: Date, zone: string, from = hereZone()) {
-  const wall = wallOf(at, zone)
-  const minutes = Number(wall.time.slice(0, 2)) * 60 + Number(wall.time.slice(3))
-  const days = Math.round((Date.parse(wall.date) - Date.parse(wallOf(at, from).date)) / DAY)
-  return { text: hourIn(at, zone), up: minutes >= UP[0] && minutes <= UP[1], days }
-}
-
-/** The time on the clock in `zone` at an instant; minutes only when not :00 (zones like India's). */
-function hourIn(at: Date, zone: string) {
-  const whole = wallOf(at, zone).time.endsWith(':00')
-  return new Intl.DateTimeFormat(locale(), { hour: 'numeric', ...(!whole && { minute: '2-digit' }), timeZone: zone }).format(at)
-}
-
 /** Hours of the grid's lines, 1:00 to 23:00. */
 export const HOUR_LINES = Array.from({ length: 23 }, (_, i) => i + 1)
 
@@ -259,173 +236,16 @@ const mostOf = (values: string[]) => {
   return values.reduce((most, v) => (count(v) > count(most) ? v : most))
 }
 
-/** A zone's UTC offset at an instant: "UTC+9", "UTC−3:30", "UTC". */
-const offsetName = (at: Date, zone: string) =>
-  (new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT').replace('GMT', 'UTC').replace('-', '−')
-
-/** City of the zone, or its UTC offset when the zone was inferred from mail times and names no place. */
-export const placeName = (where: { zone: string; by: string }, at: Date) => (where.by === 'mail' ? offsetName(at, where.zone) : zoneName(where.zone))
-
 /** The service a meeting link opens ("Google Meet", "Zoom", ...), or "the meeting" when unknown. */
-export function meetingName(url: string) {
-  let host = ''
-  try {
-    host = new URL(url).hostname
-  } catch {
-    // Not a URL; leave the host empty.
-  }
-  if (/(^|\.)meet\.google\.com$/.test(host)) return 'Google Meet'
-  if (/(^|\.)zoom\.us$/.test(host)) return 'Zoom'
-  if (/(^|\.)teams\.(microsoft|live)\.com$/.test(host)) return 'Teams'
-  if (/(^|\.)webex\.com$/.test(host)) return 'Webex'
-  if (/(^|\.)whereby\.com$/.test(host)) return 'Whereby'
-  if (/(^|\.)meet\.jit\.si$/.test(host)) return 'Jitsi'
-  return t('the meeting')
-}
+export const meetingName = (url: string) => meetingService(url) ?? t('the meeting')
 
 /** Normalises typed text to a web URL, adding https:// when no scheme is given; null when it isn't one. */
 export function linkOf(typed: string) {
   const text = typed.trim()
   if (!text) return null
-  try {
-    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`)
-    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.') ? url.href : null
-  } catch {
-    return null
-  }
-}
-
-// --- Repeating
-
-/*
- * An event's repetition is an RRULE value ("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10"). The editor offers common rules derived
- * from the event's start, so "every week" falls on its weekday; rules from elsewhere are described as closely as possible.
- */
-
-const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
-const WORKDAYS = 'MO,TU,WE,TH,FR'
-
-/** A rule without its COUNT or UNTIL. */
-export const withoutEnd = (rule: string) => ruleOfParts(Object.fromEntries(Object.entries(ruleParts(rule)).filter(([k]) => k !== 'COUNT' && k !== 'UNTIL')))
-
-/** How a rule ends: a count, an until day (YYYY-MM-DD on the clock in `zone`, default local), or null for never. */
-export function endOf(rule: string, zone?: string | null): { count: number } | { until: string } | null {
-  const { COUNT, UNTIL } = ruleParts(rule)
-  if (COUNT) return { count: Number(COUNT) }
-  if (!UNTIL) return null
-  const at = UNTIL.length > 8 ? new Date(Date.UTC(+UNTIL.slice(0, 4), +UNTIL.slice(4, 6) - 1, +UNTIL.slice(6, 8), +UNTIL.slice(9, 11), +UNTIL.slice(11, 13), +UNTIL.slice(13, 15))) : null
-  if (at && UNTIL.endsWith('Z')) {
-    try {
-      return { until: wallOf(at, zone || hereZone()).date }
-    } catch {
-      // Unknown zone: use the local date.
-      return { until: dayKey(at) }
-    }
-  }
-  return { until: `${UNTIL.slice(0, 4)}-${UNTIL.slice(4, 6)}-${UNTIL.slice(6, 8)}` }
-}
-
-/** Canonical form of a rule for an event starting `start`: no end, and parts the start already implies are dropped. */
-function plain(rule: string, start: Date) {
-  const { INTERVAL, WKST: _, ...parts } = ruleParts(withoutEnd(rule))
-  if (INTERVAL && INTERVAL !== '1') parts.INTERVAL = INTERVAL
-  if (parts.FREQ === 'DAILY' && parts.BYDAY === WORKDAYS && !parts.INTERVAL) parts.FREQ = 'WEEKLY'
-  if (parts.FREQ === 'WEEKLY' && parts.BYDAY === CODES[start.getDay()]) delete parts.BYDAY
-  if ((parts.FREQ === 'MONTHLY' || parts.FREQ === 'YEARLY') && parts.BYMONTHDAY === String(start.getDate())) delete parts.BYMONTHDAY
-  if (parts.FREQ === 'YEARLY' && parts.BYMONTH === String(start.getMonth() + 1)) delete parts.BYMONTH
-  return ruleOfParts(Object.fromEntries(Object.entries(parts).sort()))
-}
-
-/** Whether two rules repeat an event starting `start` the same way, ignoring their end. */
-export const sameRule = (a: string, b: string, start: Date) => plain(a, start) === plain(b, start)
-
-/** The repeat options the editor offers for an event starting `start`, as [rule, label]. The nth weekday of the month becomes "last" when it is. */
-export function repeatChoices(start: Date): [string, string][] {
-  const code = CODES[start.getDay()]
-  const nth = start.getDate() + 7 > new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate() && start.getDate() > 28 ? -1 : Math.ceil(start.getDate() / 7)
-  const rules = ['FREQ=DAILY', `FREQ=WEEKLY;BYDAY=${WORKDAYS}`, 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', `FREQ=MONTHLY;BYDAY=${nth > 4 ? -1 : nth}${code}`, 'FREQ=YEARLY']
-  return rules.map((rule) => [rule, repeatText(rule, { start })])
-}
-
-const EVERY: Record<string, [string, string]> = {
-  DAILY: [phrase('Every day'), phrase('Every {n} days')],
-  WEEKLY: [phrase('Every week'), phrase('Every {n} weeks')],
-  MONTHLY: [phrase('Every month'), phrase('Every {n} months')],
-  YEARLY: [phrase('Every year'), phrase('Every {n} years')],
-}
-const NTH: Record<number, string> = {
-  1: phrase('first {day}'),
-  2: phrase('second {day}'),
-  3: phrase('third {day}'),
-  4: phrase('fourth {day}'),
-  5: phrase('fifth {day}'),
-  [-1]: phrase('last {day}'),
+  const url = webUrl(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`)
+  return url?.hostname.includes('.') ? url.href : null
 }
 
 /** The name of weekday `day`, 0 for Sunday. */
 export const dayName = (day: number) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + day))
-const weekdayName = (code: string) => dayName(CODES.indexOf(code))
-
-/** A day of the month as an ordinal: "15th", "15." in German, or "last day" for -1. */
-function dayOfMonth(n: number) {
-  if (n === -1) return t('last {day}', { day: t('day') })
-  if (language() === 'de') return `${n}.`
-  const tens = n % 100
-  return `${n}${tens > 10 && tens < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
-}
-
-/** A rule's parts with what it takes from an event's `start` filled in: the weekday, the day of the month, the month. */
-function withStart(parts: Record<string, string>, start: Date) {
-  const filled = { ...parts }
-  if (filled.FREQ === 'WEEKLY' && !filled.BYDAY) filled.BYDAY = CODES[start.getDay()]
-  if ((filled.FREQ === 'MONTHLY' || filled.FREQ === 'YEARLY') && !filled.BYDAY && !filled.BYMONTHDAY) filled.BYMONTHDAY = String(start.getDate())
-  if (filled.FREQ === 'YEARLY' && !filled.BYDAY && !filled.BYMONTH) filled.BYMONTH = String(start.getMonth() + 1)
-  return filled
-}
-
-/** How often a rule repeats, without its end: "Every 2 weeks on Monday and Thursday", "Every month on the last weekday". */
-function howOften(parts: Record<string, string>) {
-  const freq = parts.FREQ in EVERY ? parts.FREQ : 'YEARLY'
-  const n = Number(parts.INTERVAL || 1)
-  const every = tn(n, ...EVERY[freq])
-  const byday = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d+)?([A-Z]{2})$/)).filter((m): m is RegExpMatchArray => !!m && CODES.includes(m[2]))
-  const days = [...new Set(byday.map((m) => m[2]))]
-  // Position of the days in the month or year: "1MO" or BYSETPOS=1 is the first, -1 the last.
-  const position = Number(byday.find((m) => m[1])?.[1] ?? (/^-?\d+$/.test(parts.BYSETPOS ?? '') ? parts.BYSETPOS : 0))
-  const workdays = days.length === 5 && WORKDAYS.split(',').every((d) => days.includes(d))
-  const month = /^\d+$/.test(parts.BYMONTH ?? '') ? Number(parts.BYMONTH) : null
-  const monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
-  // A task due on the 29th or 30th (or 29 February) repeats on the last of the days from the 28th up to it, which clamps
-  // it in short months (server/tasks/tasks.ts, anchored). That is just a plain "every month" (or year), described as such.
-  if (parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)) return every
-
-  if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
-    return t('{how} on {date}', { how: every, date: new Date(2026, month - 1, monthDays[0]).toLocaleDateString(locale(), { month: 'long', day: 'numeric' }) })
-  }
-  const how = freq === 'YEARLY' && month ? t('{how} in {month}', { how: every, month: new Date(2026, month - 1, 1).toLocaleDateString(locale(), { month: 'long' }) }) : every
-  if (days.length && !position) {
-    if (workdays && n === 1 && (freq === 'DAILY' || freq === 'WEEKLY')) return t('Every weekday')
-    return t('{how} on {days}', { how: freq === 'DAILY' && n === 1 ? t('Every week') : how, days: listed(days.map(weekdayName)) })
-  }
-  if (days.length) {
-    const kind = days.length === 7 ? t('day') : workdays ? t('weekday') : days.length === 1 ? weekdayName(days[0]) : null
-    return kind && NTH[position] ? t('{how} on the {which}', { how, which: t(NTH[position], { day: kind }) }) : how
-  }
-  if (monthDays.length) return t('{how} on the {which}', { how, which: listed(monthDays.map(dayOfMonth)) })
-  return how
-}
-
-/**
- * Describes a repeat rule in words, including its end: "Every week on Monday and Wednesday, 10 times", "Every weekday",
- * "Every month on the last Friday", "Every year on March 15, until Dec 31". With an event's `start`, what the rule takes
- * from the start is named too ("Every week on Thursday"), and the end day is read on the clock of its `zone`.
- */
-export function repeatText(rule: string, { start, zone, now = new Date() }: { start?: Date; zone?: string | null; now?: Date } = {}) {
-  const how = howOften(start ? withStart(ruleParts(rule), start) : ruleParts(rule))
-  const end = endOf(rule, zone)
-  if (!end) return how
-  if ('count' in end) return tn(end.count, '{how}, once', '{how}, {n} times', { how })
-  const last = new Date(`${end.until}T00:00:00`)
-  const day = last.toLocaleDateString(locale(), { month: 'short', day: 'numeric', ...(last.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
-  return t('{how}, until {day}', { how, day })
-}

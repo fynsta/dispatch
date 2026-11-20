@@ -1,8 +1,10 @@
 import { Bookmark, Copy, Hash, Plus, RefreshCw, UserPlus } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
-import { msOf, whenOf } from '../calendar/calendar'
-import { accountName } from '../api'
-import { listed, locale, t } from '../i18n'
+import type { ReactNode } from 'react'
+import { dayAndTime, eventStyle } from '../calendar/calendar'
+import { EventName } from '../calendar/EventName'
+import { useCalendarLooks } from '../calendar/grid'
+import { accountName } from '../../../server/accounts/names.ts'
+import { listed, t } from '../i18n'
 import type { Occurrence, CalendarInfo } from '../../../server/api/calendar.js'
 import type { Account } from '../../../server/api/accounts.js'
 import type { ContactGroup, PersonInfo } from '../../../server/api/people.js'
@@ -12,9 +14,10 @@ import type { ContactGroup, PersonInfo } from '../../../server/api/people.js'
  * past); if the person is unsaved, a card to save them or add their address to a contact; if saved, a card offering a
  * copy in the accounts their mail comes to that have no contact for them.
  */
-export function PersonInPeople({ info, calendars, onEvent, onSave, onAddToContact, copyTo, onCopy, onKeepApart }: {
+export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onAddToContact, copyTo, onCopy, onKeepApart }: {
   info: PersonInfo
   calendars: CalendarInfo[]
+  accounts: Account[]
   onEvent: (event: Occurrence) => void
   /** Save to contacts; set only when the person is unsaved and can be saved. */
   onSave?: () => void
@@ -27,18 +30,15 @@ export function PersonInPeople({ info, calendars, onEvent, onSave, onAddToContac
   onKeepApart: () => void
 }) {
   const first = info.name.split(/\s+/)[0] || info.address
-  const colorOf = (id: string) => calendars.find((c) => c.id === id)?.color ?? 'var(--accent)'
-  const now = new Date()
-  const dayOf = (o: Occurrence) => {
-    const start = new Date(msOf(o.start))
-    return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: start.getFullYear() === now.getFullYear() ? undefined : 'numeric' }).format(start)
-  }
+  const { colors } = useCalendarLooks(calendars, accounts)
   const meeting = (o: Occurrence, past = false) => (
-    <button key={o.id} className={past ? 'entry person-event person-event-past' : 'entry person-event'} style={{ '--event': colorOf(o.calendar) } as CSSProperties} onClick={() => onEvent(o)}>
+    <button key={o.id} className={past ? 'entry person-event person-event-past' : 'entry person-event'} style={eventStyle(colors(o))} onClick={() => onEvent(o)}>
       <span className="title">
-        <span>{o.summary || t('Untitled event')}</span>
+        <span>
+          <EventName o={o} />
+        </span>
       </span>
-      <span className="gist">{`${dayOf(o)} · ${whenOf(o)}`}</span>
+      <span className="gist">{dayAndTime(o)}</span>
     </button>
   )
   const { coming, past } = info.meetings

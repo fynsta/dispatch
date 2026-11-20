@@ -2,10 +2,11 @@ import type * as React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { takesNoReplies } from '../../../server/text/addresses.ts'
 import { listed, t, tn } from '../i18n'
-import { loadContacts } from './AddressInput'
+import { loadContacts } from '../people/suggestions'
 import { addressedTo, isRecipient, recipients } from './drafts'
 import { type RichText } from './Editor'
 import { mentionsAttachment } from './forgotten'
+import { filesOf, largestFile, withoutFile } from './largest'
 import { fixed, nudgeFor, without, type Nudge } from './nudges'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, ClosedLink, Draft } from '../../../server/api/compose.js'
@@ -80,7 +81,7 @@ export function usePreSendQuestions(scope: Scope) {
     if (!waived.current.has('noreply') && noReply.length) return { about: 'noreply' }
     const nudge = nudges ? nudgeFor(draft, { own: [fromAddress, ...ownAddresses], contacts, waived: waived.current }) : undefined
     if (nudge) return { about: nudge.about, nudge }
-    const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
+    const attached = filesOf(draft.attachments).length > 0 || arriving.length > 0
     if (!waived.current.has('size') && tooLarge && !uploading.length) return { about: 'size' }
     if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return { about: 'attachment' }
     if (!waived.current.has('documents') && notShared.length) return { about: 'documents' }
@@ -102,11 +103,9 @@ export function usePreSendQuestions(scope: Scope) {
 
   const removeNoReply = () => answer((d) => ({ ...d, to: without(d.to, noReply), cc: without(d.cc, noReply), bcc: without(d.bcc, noReply) }))
 
-  /** Removes the largest attachment. */
   function removeLargest() {
-    const files = draft.attachments.filter((a) => !a.cid)
-    const largestFile = files.reduce((a, b) => (b.size > a.size ? b : a), files[0])
-    answer((d) => ({ ...d, attachments: d.attachments.filter((a) => a !== largestFile) }))
+    const largest = largestFile(draft.attachments, draft.text)
+    if (largest) answer((d) => withoutFile(d, largest))
   }
 
   // Applies the current nudge's fix; undefined when the nudge has no fix.

@@ -1,15 +1,12 @@
 // Walkthrough for Google's OAuth verification: each permission Dispatch asks of a Google account, and what it does with
 // it, in the order the consent screen lists them. The consent screen itself is Google's, and recorded apart.
 // Run with PROVIDERS=1, against the Google stand-ins in scripts/demo/providers/. The consent screen is Google's own, recorded apart.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, button, row, field, top, act, savedContacts }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, button, row, field, top, act, savedContacts }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
   const named = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}; on screen: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(-400)}`)
-  }
   // A callout in the Tour's manner: the thing is ringed in the accent color, and a card with an arrow to it names the
   // permission, in the accent color too, and what Dispatch does with it.
   let callout = null

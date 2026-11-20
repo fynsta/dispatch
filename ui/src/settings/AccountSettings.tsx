@@ -4,18 +4,17 @@ import { AllowAccess, Permissions } from './Access'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
 import { COLORS, hueOf } from '../../../server/colors.ts'
-import { call, shortName } from '../api'
+import { call } from '../api'
+import { ACCOUNT_KINDS, accountName, shortName } from '../../../server/accounts/names.ts'
 import { Confirm } from '../components/Confirm'
 import { Group, Hint } from '../components/Controls'
 import { t } from '../i18n'
-import { AccountBadge } from '../mail/Sidebar'
+import { AccountBadge } from '../components/AccountBadge'
 import type { Account } from '../../../server/api/accounts.js'
 
 type Fields = { label: string; name: string; color: number; signature: string }
 /** Changed account fields, and the new signature if it changed. */
 export type AccountChanges = { account: Partial<Pick<Account, 'label' | 'name' | 'color'>>; signature?: string }
-
-const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 /**
  * A Microsoft account's shared mailboxes (each an account of its own, opened through this one) and a field to add one
@@ -52,9 +51,9 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
         <ul className="shared-mailboxes">
           {shared.map((a) => (
             <li key={a.id}>
-              <button type="button" className="account-row" disabled={!onOpen} onClick={() => onOpen?.(a.id)} aria-label={t('Settings for {name}', { name: a.label || a.email })}>
+              <button type="button" className="account-row" disabled={!onOpen} onClick={() => onOpen?.(a.id)} aria-label={t('Settings for {name}', { name: accountName(a) })}>
                 <AccountBadge account={a} />
-                <span className="shared-name">{a.label || a.email}</span>
+                <span className="shared-name">{accountName(a)}</span>
                 {onOpen && <ChevronRight size={15} className="chevron" />}
               </button>
             </li>
@@ -152,10 +151,10 @@ export function AccountSettings({
       <div className="account-title">
         <AccountBadge account={shown} large />
         <div>
-          <h2>{shown.label || account.email}</h2>
+          <h2>{accountName(shown)}</h2>
           <div className="muted small">
             {shown.label ? `${account.email} · ` : ''}
-            {account.via ? t('Shared mailbox, through {address}', { address: through?.email ?? '' }) : KIND[account.kind]}
+            {account.via ? t('Shared mailbox, through {address}', { address: through?.email ?? '' }) : ACCOUNT_KINDS[account.kind]}
           </div>
         </div>
       </div>
@@ -218,7 +217,7 @@ export function AccountSettings({
       )}
 
       {account.kind !== 'password' && !account.via && (
-        <Group title={t('Connected to {provider}', { provider: KIND[account.kind] })}>
+        <Group title={t('Connected to {provider}', { provider: ACCOUNT_KINDS[account.kind] })}>
           <Permissions account={account} />
         </Group>
       )}

@@ -5,6 +5,7 @@ import { listed, t } from '../i18n'
 import { useCalled } from '../useCalled'
 import { addressedTo } from './drafts'
 import type { Account } from '../../../server/api/accounts.js'
+import { toClipboard } from '../clipboard'
 import type { Draft } from '../../../server/api/compose.js'
 
 /** Whether the account has a certificate or PGP key for the draft's from address, which lets it sign and encrypt. */
@@ -37,7 +38,7 @@ export function useMessageSecurity({ accounts, draft, setDraft, setStatus }: Sco
   const protecting = Boolean(draft.protect) && !encrypting
   const toggleProtect = () => setDraft(({ protect, ...d }) => (protecting ? d : { ...d, encrypt: false, protect: { password: newPassword() } }))
   const [copied, setCopied] = useState(false)
-  const copyPassword = () => draft.protect && navigator.clipboard.writeText(draft.protect.password).then(() => setCopied(true))
+  const copyPassword = () => draft.protect && toClipboard(draft.protect.password).then(setCopied)
 
   // While encrypting, asks the server (once the recipients stop changing) why some recipients can't be encrypted for;
   // with a PGP key, the composer can look up their keys.

@@ -5,18 +5,18 @@
 // `keychain` is smime.js's, a test one made by an authority of its own, valid until 2036.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, top }) => {
   const seen = []
   const note = () => [...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()).join(' / ') || 'nothing'
   // The reader shows in place of the list; Esc goes back to it.
   const open = async (re) => {
     if (!row(re)) await press('Esc', () => keydown(document.body, 'Escape'))
-    for (let i = 0; i < 60 && !row(re); i++) await sleep(250)
+    await until('the mail', () => row(re)).catch(() => null)
     await click(row(re))
-    for (let i = 0; i < 40 && !$('.reader .secured, .reader .caution'); i++) await sleep(250)
+    await until('the reader', () => $('.reader .secured, .reader .caution'), 10000).catch(() => null)
     await sleep(600)
   }
-  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
+  await until('the inbox', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1200)
   seen.push(`inbox: ${[...document.querySelectorAll('.list-row .subject')].map((r) => r.textContent).join(', ')}`)
 
@@ -34,13 +34,13 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top
   await sleep(900)
   $('.certificate')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   await sleep(700)
-  for (let i = 0; i < 40 && !$('.keychain-identities'); i++) await sleep(250)
+  await until('the Keychain list', () => $('.keychain-identities'), 10000).catch(() => null)
   const listed = $('.keychain-identities')
   seen.push(`in the Keychain: ${listed?.textContent.replace(/\s+/g, ' ').trim()}`)
   listed?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   await say('Mila’s certificate is in her Keychain, where Mail finds it too', 2600)
   await click(button(/^Use$/))
-  for (let i = 0; i < 40 && !$('.certificate-what'); i++) await sleep(250)
+  await until('the certificate', () => $('.certificate-what'), 10000).catch(() => null)
   seen.push(`certificate: ${$('.certificate-what')?.textContent.trim()}; signs new mail: ${$('.certificate input[type=checkbox]')?.checked}; ${[...document.querySelectorAll('.certificate .hint')].map((h) => h.textContent).find((t) => /Keychain/.test(t))}`)
   await say('The key stays in the Keychain, where macOS decides who may use it', 3000)
   await press('Esc', () => keydown(document.body, 'Escape'))
@@ -78,7 +78,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top
 
   await say('In Sent, it shows as signed by Mila')
   await press('G T', async () => (keydown(document.body, 'g'), await sleep(80), keydown(document.body, 't')))
-  for (let i = 0; i < 40 && !row(/Offsite agenda/); i++) await sleep(250)
+  await until('the sent mail', () => row(/Offsite agenda/), 10000).catch(() => null)
   await open(/Offsite agenda/)
   seen.push(`sent: ${note()}`)
   await sleep(2400)

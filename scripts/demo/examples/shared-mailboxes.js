@@ -1,7 +1,7 @@
 // Shared mailboxes: a Microsoft account's settings add a team's shared mailbox by its address. Microsoft hasn't allowed
 // shared mailboxes yet, so signing in again asks for them, and the mailbox opens as an account of its own; one the
 // organisation never gave access to says so. A reply goes out from the shared address. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, setValue, click, top, consent }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click, top, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
@@ -15,9 +15,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, setValue, click, top, c
   // An email field has no caret for typeIn to type at.
   const typeAddress = async (address) => {
     for (let i = 1; i <= address.length; i++) (setValue(field(), address.slice(0, i)), await sleep(45))
-  }
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
   await until('the inbox', () => subjects().length >= 2)
   await sleep(1200)

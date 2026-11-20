@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, duration, fileId, first, messageOfMid, midOf, repeatOf, stamp, text, time } from '../calendar/ical.ts'
+import { block, calendarOf, duration, fileId, first, messageOfMid, midOf, stamp, text, time } from '../calendar/ical.ts'
+import { repeatOf } from '../calendar/rrule.ts'
 import { components, contentLine, contentText, escapeText, unescape, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
+import { msOf } from '../text/dates.ts'
 import type { Fields } from './tasks.ts'
 
 /*
@@ -43,8 +45,7 @@ export function readTodo(todo: Component, zones: Component[] = []) {
     if (trigger?.params.VALUE === 'DATE-TIME') remind = time(trigger, zones)?.at ?? null
     else if (trigger && due) {
       const offset = duration(trigger.value)
-      const from = due.allDay ? new Date(`${due.at}T00:00:00`).getTime() : Date.parse(due.at)
-      if (offset != null) remind = new Date(from + offset).toISOString()
+      if (offset != null) remind = new Date(msOf(due.at) + offset).toISOString()
     }
     if (remind) break
   }

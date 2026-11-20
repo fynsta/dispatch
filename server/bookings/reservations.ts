@@ -1,6 +1,7 @@
 import { A_PHONE, A_REFERENCE, bookingsIn, linked, sameName, short, startsAt, valueAfter, whenIn, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
-import { addressOf, first, wall, type Item } from '../text/markup.ts'
+import { addressOf, first, nameOf, referenceOf, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
+import { bareSubject } from '../mail/quoting.ts'
 import type { Appointment, Restaurant, Ticket } from '../api/mail.js'
 
 /*
@@ -108,9 +109,6 @@ function clean(found: Found): Booking | null {
 
 // --- Markup
 
-const nameOf = (thing: any) => (thing && typeof thing === 'object' ? first(thing.name) : thing)
-const referenceOf = (item: Item) => first(item.reservationNumber) || first(item.reservationId)
-
 /** A FoodEstablishmentReservation as a table. */
 function table(item: Item) {
   const place = first(item.reservationFor) ?? {}
@@ -169,7 +167,7 @@ function appointment(item: Item) {
  * ("You can show your ticket to the inspector").
  */
 function named(lines: readonly string[], subject: string, feature: string, languages: string[]) {
-  for (const [i, line] of ([[-1, subject.replace(/^(?:re|fwd?|wg|aw)\s*:\s*/i, '')], ...lines.slice(0, TOP).entries()] as [number, string][]))
+  for (const [i, line] of ([[-1, bareSubject(subject)],...lines.slice(0, TOP).entries()] as [number, string][]))
     for (const pattern of patternsFor(feature, languages)) {
       const match = line.match(pattern)
       const name = match?.[1]?.replace(/\s*\([^)]*\)\s*$/, '').trim()

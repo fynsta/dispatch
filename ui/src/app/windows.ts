@@ -1,25 +1,25 @@
-import { call, CONTACTS, FEEDS, query } from '../api'
+import { call, CONTACTS, FEEDS } from '../api'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
-import type { View } from '../mail/Sidebar'
+import type { View } from './view'
 import { isFeed } from '../mail/threadFacts'
-import type { Thread } from '../mail/threads'
+import { mailOf, type Thread } from '../mail/threads'
 import { placeOf, type Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
+import { dispatchLink, messageLink } from '../../../server/system/dispatchLinks.ts'
 import type { Shared } from './shared'
-import { mailOf } from './useTasks'
 import type { TaskMode } from '../tasks/tasks'
 
 /** Opens extra main windows at a dispatch: link, and builds the links for what is shown (⇧⌘O, sidebar). */
 export function windowLinks({
-  accounts,
+  accountOf,
   notify,
   view,
   search,
   current,
   section,
   sections,
-}: Pick<Shared, 'accounts' | 'notify'> & {
+}: Pick<Shared, 'accountOf' | 'notify'> & {
   view: View
   search: string
   /** The open conversation, else the selected one. */
@@ -34,22 +34,22 @@ export function windowLinks({
     call('POST /api/windows/main', link ? { link } : {}).catch((e) => notify((e as Error).message))
   }
 
-  const addressOf = (accountId: string) => accounts?.find((a) => a.id === accountId)?.email
+  const addressOf = (accountId: string) => accountOf(accountId)?.email
 
   /** Link to a sidebar view, the calendar, or Tasks (in one of its modes). */
   function linkOf(to: View | 'calendar' | 'tasks' | { tasks: TaskMode }): string | undefined {
-    if (to === 'calendar' || to === 'tasks') return `dispatch://${to}`
-    if ('tasks' in to) return `dispatch://tasks?${query({ view: to.tasks })}`
-    if (to.account === CONTACTS) return 'dispatch://people'
-    if (to.account === FEEDS) return 'dispatch://feeds'
-    if (to.role) return `dispatch://open?${query({ folder: to.role })}`
-    return `dispatch://open${to.account ? `?${query({ account: addressOf(to.account), folder: to.folder })}` : ''}`
+    if (to === 'calendar' || to === 'tasks') return dispatchLink(to)
+    if ('tasks' in to) return dispatchLink('tasks', { view: to.tasks })
+    if (to.account === CONTACTS) return dispatchLink('people')
+    if (to.account === FEEDS) return dispatchLink('feeds')
+    if (to.role) return dispatchLink('open', { folder: to.role })
+    return dispatchLink('open', to.account ? { account: addressOf(to.account), folder: to.folder } : {})
   }
 
   /** Link to a conversation by its newest message's Message-ID; undefined without one or for a feed item. */
   function linkToThread(thread: Thread | undefined) {
     const mail = thread && !isFeed(thread) ? mailOf(thread) : undefined
-    return mail && `dispatch://message?${query({ id: mail.messageId, account: addressOf(thread!.accountId) })}`
+    return mail && messageLink(mail.messageId, addressOf(thread!.accountId) ?? '')
   }
 
   /** Link to what is shown: the section, else the open or selected conversation, else the search, else the folder. */
@@ -57,7 +57,7 @@ export function windowLinks({
     if (section !== 'mail' && section !== 'feeds') return linkOf(placeOf(section))
     const conversation = linkToThread(current)
     if (conversation) return conversation
-    if (search && !inFeeds) return `dispatch://search?${query({ q: search, account: view.account && addressOf(view.account) })}`
+    if (search && !inFeeds) return dispatchLink('search', { q: search, account: view.account && addressOf(view.account) })
     return linkOf(view)
   }
 

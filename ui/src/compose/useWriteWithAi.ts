@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { apiStream } from '../api'
 import { type WriteMode } from '../ai/WriteBar'
-import { signatureBlock, signatureOf } from './drafts'
+import { ownEnd } from './drafts'
 import { type RichText } from './Editor'
 import { t } from '../i18n'
 import type { Draft } from '../../../server/api/compose.js'
@@ -15,7 +15,8 @@ type Scope = {
   ai: boolean
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
-  signatures: Record<string, string>
+  /** The sender's signature block, below which the user's own text ends. */
+  signature: string
   body: React.RefObject<RichText | null>
   /** Caret position to apply once the text has changed. */
   caret: React.RefObject<[number, number] | null>
@@ -24,7 +25,7 @@ type Scope = {
 }
 
 /** Write with AI (⌘J): the instruction bar, and streaming the generated text into the draft. */
-export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, names }: Scope) {
+export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names }: Scope) {
   const [writing, setWriting] = useState<Writing | null>(null)
   const [running, setRunning] = useState(false)
   const [writeError, setWriteError] = useState<string | null>(null)
@@ -34,24 +35,13 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
 
   useEffect(() => () => stopper.current?.abort(), [])
 
-  /** Offset where the user's own text ends: before the signature, if the text still has it. */
-  function ownEnd(text: string) {
-    const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
-    const at = signature ? text.lastIndexOf(signature) : -1
-    return at < 0 ? text.length : at
-  }
-
   /** The quoted original of a plain-text reply or forward, which sits below the signature; sent to the AI separately. */
-  function quotedBelow(text: string) {
-    const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
-    const at = signature ? text.lastIndexOf(signature) : -1
-    return at < 0 ? '' : text.slice(at + signature.length).trim()
-  }
+  const quotedBelow = (text: string) => text.slice(ownEnd(text, signature) + signature.length).trim()
 
   /** ⌘J: rewrites the selection, else the whole text, else writes a new message or reply. */
   function openWriting() {
     if (!ai || writing) return
-    const end = ownEnd(draft.text)
+    const end = ownEnd(draft.text, signature)
     const { selectionStart = 0, selectionEnd = 0 } = body.current ?? {}
     setWriteError(null)
     if (selectionEnd > selectionStart && selectionEnd <= end) return setWriting({ mode: 'selection', start: selectionStart, end: selectionEnd })
@@ -63,7 +53,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
     if (!given) return
     const { mode, start, end } = given
     const before = draft.text
-    const own = before.slice(0, ownEnd(before)).trimEnd()
+    const own = before.slice(0, ownEnd(before, signature)).trimEnd()
     const stop = (stopper.current = new AbortController())
     const placed = (written: string) => before.slice(0, start) + (mode === 'selection' ? written : written.trim()) + before.slice(end)
     let written = ''
@@ -124,5 +114,5 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
     return true
   }
 
-  return { writing, running, writeError, ownEnd, openWriting, write, closeWriting, tidyUp, undoWriting }
+  return { writing, running, writeError, openWriting, write, closeWriting, tidyUp, undoWriting }
 }

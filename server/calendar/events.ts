@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.ts'
-import { alarmLines, attachLine, block, calendarOf, clockMs, cn, DAY, day, first, linksFile, midOf, stamp, text, time, wallTime, zoneBlock, type Wall } from './ical.ts'
-import { instantOf, knownZone, wallIn } from '../text/zones.ts'
+import { addressOf, alarmLines, attachLine, block, calendarOf, cn, day, first, linksFile, midOf, personOf, stamp, text, time, tzidOf, wallTime, zoneBlock, type Wall } from './ical.ts'
+import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { components, contentLine, contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
-import { ruleOfParts, ruleParts } from './rrule.ts'
+import { ruleOfParts, ruleParts, validRule } from './rrule.ts'
 import { isAddress } from '../text/addresses.ts'
-import { hereZone } from '../text/dates.ts'
+import { DAY_MS, hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { Draft } from './sources.ts'
 
@@ -41,8 +41,6 @@ export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 const line: (raw: string) => Line = (raw): Line => ({ ...contentLine(raw), raw })
 /** A line with its parameters, quoted where their value needs it. */
 const lineOf = (name: string, params: Record<string, string>, value: string) => line(`${name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${value}`)
-/** The zone a line's TZID names, without the slash some producers put before it. */
-const tzidOf = (l: Line | undefined) => l?.params.TZID?.replace(/^\//, '')
 const write = (calendar: Component) => contentText(block(calendar))
 const ms = (at: string) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
 /** What a patch says of an event besides its time, which an event's other occurrences take too. */
@@ -77,7 +75,6 @@ export function timeLine(name: string, at: string, { allDay, zone }: { allDay?: 
 /** An ATTENDEE line for a guest; RSVP is requested until they answer. */
 const guestLine = ({ name, address }: { name?: string; address: string }, status = 'NEEDS-ACTION') =>
   `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${status}${status === 'NEEDS-ACTION' ? ';RSVP=TRUE' : ''}${cn(name)}:mailto:${address}`
-const addressOf = (l: Line) => l.value.replace(/^mailto:/i, '').toLowerCase()
 
 const alarm = (minutes: number) => components(alarmLines(minutes).join('\r\n'))[0]
 
@@ -123,7 +120,7 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
     const zone = allDay ? null : (patch.timeZone ?? zoneOf(event))
     const endZone = allDay ? null : (patch.endTimeZone ?? zone)
     if (zone) needZone(calendar, zone, Date.parse(patch.start))
-    const end = patch.end && ms(patch.end) > ms(patch.start) ? patch.end : allDay ? day(ms(patch.start) + DAY) : patch.start
+    const end = patch.end && ms(patch.end) > ms(patch.start) ? patch.end : allDay ? day(ms(patch.start) + DAY_MS) : patch.start
     if (endZone && endZone !== zone) needZone(calendar, endZone, Date.parse(end))
     moved ||= patch.start !== time(first(event, 'DTSTART'))?.at || end !== time(first(event, 'DTEND'))?.at
     set('DTSTART', timeLine('DTSTART', patch.start, { allDay, zone }))
@@ -279,7 +276,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
   const values = l.value.split(',').map((value) => {
     const read = wallTime(l, zones, value.trim())
     if (!read) return value
-    if (read.allDay) return day(read.wall + Math.round(by / DAY) * DAY).replace(/-/g, '')
+    if (read.allDay) return day(read.wall + Math.round(by / DAY_MS) * DAY_MS).replace(/-/g, '')
     // Moved by `wall` ms on the event's zone clock, so a daylight saving change in between doesn't shift the time.
     const instant = value.endsWith('Z') ? (zone ? instantOf(clockMs(read.wall, zone) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
     const tzid = tzidOf(l)
@@ -291,7 +288,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
 }
 
 /** The day (midnight, ms) a time line's value falls on, as written: in its zone, in UTC, or as a date. */
-const dayOf = (l: Line, zones: Component[], value = l.value) => Math.floor((wallTime(l, zones, value) as Wall).wall / DAY) * DAY
+const dayOf = (l: Line, zones: Component[], value = l.value) => Math.floor((wallTime(l, zones, value) as Wall).wall / DAY_MS) * DAY_MS
 
 /** An instant as a wall time (ms) in the zone of time line `l`: its TZID, UTC, or else the local zone. */
 function wallOf(instant: number, l: Line) {
@@ -366,10 +363,10 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       const before = (first(master, 'DTSTART') as Line)
       const zone = [patch.timeZone, tzidOf(before)].find((z) => !allDay && knownZone(z))
       const { begins: starts, wall } = movedSeries(ms(start.at), ms(was.start), ms(patch.start), zone)
-      let begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(starts).toISOString()
+      let begins = allDay ? day(ms(start.at) + Math.round(by / DAY_MS) * DAY_MS) : new Date(starts).toISOString()
       // When moved to the second occurrence of a repeated wall time, the first occurrence is that one, not the earlier one.
       if (zone && !allDay && wallIn(ms(begins), zone) === wallIn(ms(patch.start), zone)) begins = patch.start
-      const ends = allDay ? day(ms(begins) + Math.max(DAY, Math.round(length / DAY) * DAY)) : new Date(ms(begins) + length).toISOString()
+      const ends = allDay ? day(ms(begins) + Math.max(DAY_MS, Math.round(length / DAY_MS) * DAY_MS)) : new Date(ms(begins) + length).toISOString()
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
       rerule(master, before, zones)
       master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by, { wall, zone }) : l))
@@ -385,7 +382,7 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
     // do its EXDATEs and changed occurrences, rewritten in the form of the new start.
     const before = (first(master, 'DTSTART') as Line)
     const firstDay = dayOf(before, zones)
-    const wasDay = was.start.length === 10 ? ms(was.start) : Math.floor(wallOf(ms(was.start), before) / DAY) * DAY
+    const wasDay = was.start.length === 10 ? ms(was.start) : Math.floor(wallOf(ms(was.start), before) / DAY_MS) * DAY_MS
     const moved = apply(master, calendar, patch, { organizer })
     const starts = (first(master, 'DTSTART') as Line)
     const days = dayOf(starts, zones) - wasDay
@@ -415,22 +412,12 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
 
 // --- Repeats
 
-const RULE_PARTS = ['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'COUNT', 'UNTIL', 'WKST']
-const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
-
-/**
- * Validates and normalizes a rule sent by the UI, keeping only the RULE_PARTS in their usual order. Returns null for
- * no rule and throws for anything that isn't a valid rule.
- */
+/** A rule sent by the window, as `validRule` keeps it; null for no rule. Throws for anything that isn't a valid rule. */
 export function ruleOf(value: string | null | undefined) {
   if (value == null || value === '') return null
-  const rule = ruleParts(value)
-  const INVALID = 'That is not a way an event can repeat.'
-  if (Object.entries(rule).some(([k, v]) => !RULE_PARTS.includes(k) || !/^[A-Z0-9,+-]+$/.test(v))) throw new Error(INVALID)
-  if (!FREQUENCIES.includes(rule.FREQ) || (rule.COUNT && rule.UNTIL)) throw new Error(INVALID)
-  if (['INTERVAL', 'COUNT'].some((k) => k in rule && !(/^\d{1,4}$/.test(rule[k]) && +rule[k] > 0))) throw new Error(INVALID)
-  if (rule.UNTIL && !/^\d{8}(T\d{6}Z?)?$/.test(rule.UNTIL)) throw new Error(INVALID)
-  return ruleOfParts(Object.fromEntries(RULE_PARTS.filter((k) => k in rule).map((k) => [k, rule[k]])))
+  const rule = validRule(value)
+  if (!rule) throw new Error(t('That is not a way an event can repeat.'))
+  return rule
 }
 
 /**
@@ -465,7 +452,7 @@ function repeatAs(calendar: Component, event: Component, rule: string | null) {
 function countBefore(master: Component, zones: Component[], key: string) {
   const bare = { ...master, lines: master.lines.filter((l) => !['EXDATE', 'RDATE'].includes(l.name)) }
   const start = (time(first(master, 'DTSTART'), zones) as { at: string })
-  return occurrencesOf(bare, zones, ms(start.at) - DAY, ms(key) + 2 * DAY).filter((o) => o.key < key).length
+  return occurrencesOf(bare, zones, ms(start.at) - DAY_MS, ms(key) + 2 * DAY_MS).filter((o) => o.key < key).length
 }
 
 /**
@@ -480,8 +467,8 @@ export function splitRule(master: Component, zones: Component[], key: string) {
   // A timed series ends on the previous day in its zone, as the editor's "last day" does (not one second before the
   // occurrence, which would name the occurrence's own day).
   const zone = seriesZone(master) ?? hereZone()
-  const before = day(clockMs(ms(key), zone) - DAY).replace(/-/g, '')
-  const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
+  const before = day(clockMs(ms(key), zone) - DAY_MS).replace(/-/g, '')
+  const until = start.allDay ? day(ms(key) - DAY_MS).replace(/-/g, '') : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
   return {
     before: ruleOfParts({ ...rest, UNTIL: until }),
     after: COUNT ? ruleOfParts({ ...rest, COUNT: Math.max(1, Number(COUNT) - countBefore(master, zones, key)) }) : rrule.value,
@@ -617,7 +604,7 @@ export function guestsOf(ics: string, uid: string, ownAddress: string | null | u
   const event = read?.events.find((e) => text(e, 'UID') === uid && !first(e, 'RECURRENCE-ID')) ?? read?.events.find((e) => text(e, 'UID') === uid)
   return (event?.lines ?? [])
     .filter((l) => l.name === 'ATTENDEE' && addressOf(l) !== ownAddress?.toLowerCase())
-    .map((l) => ({ name: l.params.CN && !l.params.CN.includes('@') ? l.params.CN : '', address: addressOf(l) }))
+    .map(personOf)
 }
 
 /** Whether `ownAddress` organizes the event in a resource, or nobody does (the user's own event). */

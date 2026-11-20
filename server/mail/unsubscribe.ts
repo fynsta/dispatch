@@ -1,7 +1,7 @@
 import { request } from 'node:https'
 import * as log from '../log.ts'
 import { pointsInside, publicLookup } from '../net/public-only.ts'
-import { headerIn, unfold } from '../text/mime.ts'
+import { headerIn } from '../text/mime.ts'
 import * as smtp from './send.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
@@ -9,13 +9,12 @@ import type { Unsubscribed } from '../api/mail.js'
 
 /** The unsubscribe methods in a message's List-Unsubscribe headers: https URL, mailto, and RFC 8058 one-click support. */
 export function offers(headers: string) {
-  const unfolded = unfold(headers)
   const uris = [...(headerIn(headers, 'list-unsubscribe') ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1].trim())
   return {
     url: uris.find((u) => /^https?:\/\//i.test(u)),
     mailto: uris.find((u) => /^mailto:/i.test(u)),
     // RFC 8058: a POST to the https link completes the unsubscribe.
-    oneClick: /^list-unsubscribe-post:\s*List-Unsubscribe=One-Click/im.test(unfolded),
+    oneClick: /^List-Unsubscribe=One-Click/i.test(headerIn(headers, 'list-unsubscribe-post') ?? ''),
   }
 }
 
@@ -49,12 +48,12 @@ export async function unsubscribe(account: MailAccount, headers: string): Promis
 }
 
 // The link comes from the mail, so it may only reach the public internet, never this machine or its local network.
-const refusal = () => Object.assign(new Error(t('Its unsubscribe link points into your own network, so Dispatch did not follow it.')), { code: 'PRIVATE' })
+const intoOwnNetwork = () => Object.assign(new Error(t('Its unsubscribe link points into your own network, so Dispatch did not follow it.')), { code: 'PRIVATE' })
 
 /** The one-click POST. Follows no redirects; any status below 400 counts as confirmation. */
 function post(url: string) {
   const body = 'List-Unsubscribe=One-Click'
-  if (pointsInside(url)) return Promise.reject(refusal())
+  if (pointsInside(url)) return Promise.reject(intoOwnNetwork())
   return (new Promise((resolve, reject) => {
     const req = request(url, {
       method: 'POST',
@@ -68,7 +67,7 @@ function post(url: string) {
       else reject(new Error(t('The sender refused the unsubscribe ({status}).', { status: res.statusCode })))
     })
     req.on('timeout', () => req.destroy(new Error(t('The sender did not answer the unsubscribe.'))))
-    req.on('error', (error: NodeJS.ErrnoException) => reject(error.code === 'PRIVATE' ? refusal() : error))
+    req.on('error', (error: NodeJS.ErrnoException) => reject(error.code === 'PRIVATE' ? intoOwnNetwork() : error))
     req.end(body)
   }) as Promise<void>)
 }

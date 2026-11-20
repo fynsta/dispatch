@@ -1,11 +1,8 @@
 // Back from snoozing: the oldest message, snoozed for a minute, returns at the top of the inbox marked in amber.
 // Run with SPEED=1, as the backend wakes it in real time.
-async ({ sleep, $, say, press, keydown, typeIn, shot }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, shot }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => subjects().length === 3)
   await sleep(800)
   seen.push(`inbox: ${subjects().join(' | ')}`)

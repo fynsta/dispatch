@@ -1,12 +1,9 @@
 // The Drive files a Google event links to show with it, and a file from this Mac added in the editor goes to Drive for
 // the event to link to. Run with PROVIDERS=1, for the Google account whose calendar and Drive the stand-ins answer.
-async ({ sleep, $, say, press, keydown, click }) => {
+async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const eventNamed = (re) => [...document.querySelectorAll('.week .event')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
   const files = (scope) => texts(`${scope} .event-files .file-card-name`)
 

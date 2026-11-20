@@ -1,6 +1,7 @@
-import { A_REFERENCE, bookingsIn, linked, sameName, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
+import { A_REFERENCE, bookingsIn, completedBy, linked, sameName, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
 import { clean, connected, matchesJourney, reservation, type Found } from './journeys.ts'
-import { datesIn, nextDay, timesOn } from '../text/dates.ts'
+import { nextDay } from '../text/dates.ts'
+import { datesIn, timesOn } from '../text/maildates.ts'
 import { wall } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Journey } from '../api/mail.js'
@@ -43,7 +44,7 @@ const journeysIn = (mail: Mail) =>
     // Fields the markup lacks may come from the text's leg with the same departure time and station.
     fill: (marked, read) => {
       const textLeg = read.find((r) => r.departs === wall(marked.departs ?? '') && sameName(r.from?.name, marked.from?.name))
-      return textLeg ? fill(marked, textLeg) : marked
+      return textLeg ? completedBy(marked, textLeg) : marked
     },
   }))
 
@@ -60,11 +61,6 @@ export const cancelledTrainsIn = (mail: Mail): Journey[] => journeysIn(mail).can
  */
 export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Journey> = () => []) {
   return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesJourney)
-}
-
-function fill(marked: Found, read: Found): Found {
-  const merged = (primary: object | undefined, fallback: object | undefined) => ({ ...fallback, ...Object.fromEntries(Object.entries(primary ?? {}).filter(([, v]) => v)) })
-  return { ...merged(marked, read), from: merged(marked.from, read.from), to: merged(marked.to, read.to) }
 }
 
 // --- Text

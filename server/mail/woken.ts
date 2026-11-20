@@ -14,3 +14,6 @@ export function addWoken(...entries: Woken[]): Woken[] {
   writeData('woken.json', [...kept, ...added])
   return added
 }
+
+/** Brings a message back at the top of the folder's list now, rather than where its date would put it. */
+export const wokenNow = (accountId: string, folder: string, messageId: string) => addWoken({ accountId, folder, messageId, at: new Date().toISOString() })

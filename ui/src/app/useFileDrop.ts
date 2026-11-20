@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react'
-import { carriesFiles } from '../compose/useComposerFiles'
+import { carriesFiles } from '../files'
 import { draggingMail, droppedMail } from '../mail/mailfiles'
 import { useScreen } from './screen'
 import type { useCompose } from './useCompose'

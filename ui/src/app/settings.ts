@@ -18,7 +18,7 @@ const NOT_YET = {
 
 /** Settings actions: open at login, updates, default mail app, signatures, identities, account changes. */
 export function useSettingsActions() {
-  const { setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
+  const { setDesktop, notify, saveSettings, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
   async function openAtLogin(on: boolean) {
     try {
       const { login } = await call('POST /api/desktop/login', { on })
@@ -49,12 +49,7 @@ export function useSettingsActions() {
     }
   }
 
-  function saveIdentities(changes: Pick<Settings, 'identities' | 'signatures'>) {
-    setSettings((s) => ({ ...s, ...changes }))
-    call('POST /api/settings', changes)
-      .then(refreshIdentities)
-      .catch((e) => notify(e.message))
-  }
+  const saveIdentities = (changes: Pick<Settings, 'identities' | 'signatures'>) => saveSettings(changes, refreshIdentities)
 
   /** Saves an account's changes (applied to the UI at once) and its signature. */
   async function saveAccount(id: string, { account, signature }: AccountChanges) {

@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import { computer } from '../platform'
-import { zoneName } from './calendar'
+import { zoneName } from '../dates'
 import { hereZone } from '../../../server/text/dates.ts'
-
-let zones: string[] | null = null
-const allZones = () => (zones ??= (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [hereZone()])
+import { allZones } from '../../../server/text/zones.ts'
 
 /** All selectable zones as [zone, name]: the local zone first, then `also` (in case the system doesn't list it), then the rest. */
 export const zoneChoices = (also?: string): [string, string][] =>

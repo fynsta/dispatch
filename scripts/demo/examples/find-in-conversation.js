@@ -1,6 +1,6 @@
 // ⌘F in the reader finds in the whole conversation: folded messages open, matches are marked in the plain text and in the
 // HTML mail's frame alike, ↵ and ⇧↵ go from match to match, and Esc closes find before it leaves the conversation.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, row }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, row }) => {
   const seen = []
   const bar = () => $('.reader-find')
   const count = () => bar()?.querySelector('[aria-live]')?.textContent ?? 'no bar'
@@ -11,9 +11,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, row }) => {
       [...(doc?.defaultView?.CSS?.highlights?.get('find-current') ?? [])].map((r) => `${doc === document ? 'page' : 'frame'}: “${r.toString()}”`),
     )
 
-  for (let i = 0; i < 40 && !row(/Offsite venue/); i++) await sleep(250)
+  await until('the row', () => row(/Offsite venue/), 10000).catch(() => null)
   await press('↵', () => keydown(document.body, 'Enter'))
-  for (let i = 0; i < 40 && !$('.reader-message'); i++) await sleep(250)
+  await until('the message', () => $('.reader-message'), 10000).catch(() => null)
   await sleep(1200)
   seen.push(`open: ${opened()} of ${document.querySelectorAll('.reader-message').length} messages`)
   await say('⌘F finds in the conversation', 1600)

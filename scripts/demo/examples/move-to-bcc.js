@@ -1,12 +1,9 @@
 // A name in a message's header shows its person in the panel; and with more than ten of a contact group in To, the
 // composer says they would see each other's addresses, and Move to Bcc puts them where they don't. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, typeIn, click, field, recipients }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, field, recipients }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
   const panel = () => $('aside.person h2')?.textContent
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1200)
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Next book?')))

@@ -18,8 +18,6 @@ import { trainsIn } from './trains.ts'
 
 const READERS = { trains: trainsIn, buses: busesIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
 
-export const BOOKED = ['flights', 'hotels', ...(Object.keys(READERS) as (keyof typeof READERS)[])] as const
-
 /** Until when Gmail may still add this mail's booking to the calendar, so we fetch calendars more often; null if it won't. */
 export function gmailAddsUntil(account: MailAccount, date: string | Date | undefined, bookings: { event?: unknown }[]) {
   const until = new Date(date ?? NaN).getTime() + GMAIL_ADDS

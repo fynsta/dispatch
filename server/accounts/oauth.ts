@@ -10,25 +10,7 @@ import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAP
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.js'
-
-// Changing Gmail's settings (auto-reply, filters, signatures) needs its own scope; reading them needs only the mail scope.
-// Signing in requests it together with mail so a new account can change them at once.
-export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
-// Adding someone to contacts, on user request (save-contact.ts). It also reads contacts, so an account that has it
-// doesn't need contacts.readonly.
-export const GOOGLE_CONTACTS_WRITE_SCOPE = 'https://www.googleapis.com/auth/contacts'
-// Google Tasks (gtasks.ts).
-export const GOOGLE_TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks'
-// The account's calendar list and events (gcal.ts), read now and changed later. Mail works without them if they are unticked.
-export const GOOGLE_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events']
-// Guests' busy times for the event editor (gcal.ts `busy`): times only, never what fills them.
-export const GOOGLE_FREE_BUSY_SCOPE = 'https://www.googleapis.com/auth/calendar.events.freebusy'
-// Names (and similar metadata, never content) of Drive files a link pasted into the composer points to (doclinks.ts).
-export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly'
-// Files too large to send are uploaded to Drive and linked instead (cloudfiles.ts); covers only files Dispatch creates.
-export const GOOGLE_UPLOAD_SCOPE = 'https://www.googleapis.com/auth/drive.file'
-
-const GMAIL_SCOPE = 'https://mail.google.com/'
+import { GMAIL_SCOPE, GMAIL_SETTINGS_SCOPE, GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE, GOOGLE_DRIVE_SCOPE, GOOGLE_FREE_BUSY_SCOPE, GOOGLE_TASKS_SCOPE, GOOGLE_UPLOAD_SCOPE } from './google.ts'
 
 export type Provider = 'google' | 'microsoft'
 export type Permission = { id: string; what: string; scopes: string[]; atSignIn?: boolean; admin?: boolean; work?: boolean }
@@ -37,7 +19,7 @@ export type SignIn = { provider: Provider; loginHint?: string; verifier: string;
 /** A provider's token endpoint response. */
 export type Tokens = { access_token: string; refresh_token?: string; id_token: string; expires_in: number; scope?: string; error?: string; error_description?: string }
 
-const PROVIDERS = {
+export const PROVIDERS = {
   google: {
     title: 'Google',
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -74,7 +56,7 @@ export const PERMISSIONS: Record<Provider, Permission[]> = {
     {
       id: 'contacts',
       what: 'Show your contacts’ pictures and who they are',
-      scopes: ['https://www.googleapis.com/auth/contacts.readonly', 'https://www.googleapis.com/auth/contacts.other.readonly'],
+      scopes: [GOOGLE_CONTACTS_READ_SCOPE, 'https://www.googleapis.com/auth/contacts.other.readonly'],
       atSignIn: true,
     },
     { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
@@ -115,6 +97,9 @@ const scopesOf = (provider: Provider, ids: string[]) => PERMISSIONS[provider].fi
 const signIns: Map<string, SignIn> = new Map() // OAuth state → the sign-in in progress
 const accessTokens: Map<string, { token: string; expires: number; scope?: string }> = new Map() // tokenKey (account id and scope) → access token
 const tokenKey = (account: Pick<Account, 'id'>, scope: string = '') => `${account.id} ${scope}`
+/** Keeps the access token a provider gave for the account's `scope` until it expires. */
+const keepToken = (account: Pick<Account, 'id'>, scope: string | undefined, tokens: Tokens) =>
+  accessTokens.set(tokenKey(account, scope), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000, scope: tokens.scope })
 const refreshing: Map<string, Promise<string>> = new Map() // token key → the access token being refreshed
 
 export type OauthClients = Partial<Record<Provider, { clientId?: string; clientSecret?: string }>>
@@ -226,7 +211,7 @@ export async function finishSignIn({ state, code, error, error_description }: { 
     // Signing in again keeps the account's existing name, which may have been changed in Dispatch.
     const name = listAccounts().find((existing: Account) => existing.email === email)?.name || claims.name || ''
     const account = saveAccountWithSecret({ ...servers, kind: signIn.provider, name, email, username: email }, tokens.refresh_token)
-    accessTokens.set(tokenKey(account), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000, scope: tokens.scope })
+    keepToken(account, undefined, tokens)
     Object.assign(signIn, { status: 'done', accountId: account.id })
     // Log what the provider granted, so a permission it left out can be told apart from one the account's settings checked wrongly.
     log.info('oauth: signed in', { account: account.id, provider: signIn.provider, asked: signIn.asked.join(' '), granted: tokens.scope })
@@ -258,13 +243,13 @@ async function refresh(account: Pick<Account, 'id' | 'kind'>, scope?: string) {
   })
   // Microsoft rotates refresh tokens; the newest replaces the stored one.
   if (tokens.refresh_token) setSecret(account.id, tokens.refresh_token)
-  accessTokens.set(tokenKey(account, scope), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000, scope: tokens.scope })
+  keepToken(account, scope, tokens)
   log.info('oauth: refreshed an access token', { account: account.id, for: scope ?? 'mail', rotated: Boolean(tokens.refresh_token) })
   return tokens.access_token
 }
 
 // Google scopes implied by another: the contacts write scope includes reading.
-const GRANTS: Record<string, string> = { 'https://www.googleapis.com/auth/contacts.readonly': GOOGLE_CONTACTS_WRITE_SCOPE }
+const GRANTS: Record<string, string> = { [GOOGLE_CONTACTS_READ_SCOPE]: GOOGLE_CONTACTS_WRITE_SCOPE }
 
 /** Whether Google has granted the account `scope`, according to its latest access token (Google lists all granted scopes with each). */
 export async function hasScope(account: Pick<Account, 'id' | 'kind' | 'via'>, scope: string) {

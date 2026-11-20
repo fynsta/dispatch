@@ -367,7 +367,7 @@ describe('lookalike domains', () => {
   })
 
   it('checks a popular lookalike in a forwarded message', async () => {
-    const parsed = await simpleParser('From: Friend <friend@example.org>\r\nSubject: Fwd: Account\r\n\r\nFrom: Updates <mail@glthub.com>\r\nSubject: Account\r\n')
+    const parsed = await simpleParser('From: Friend <friend@example.org>\r\nSubject: Fwd: Account\r\n\r\nFrom: Updates <mail@glthub.com>\r\nSent: Monday, 2 November 2026 10:00\r\nSubject: Account\r\n')
     expect(hintsOf(parsed, { known: new Set(['friend@example.org']) })).toEqual([
       "The message forwarded here was sent from glthub.com, which looks like github.com but isn't.",
     ])

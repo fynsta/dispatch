@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
-import { call, CONTACTS, FEEDS, shortName } from '../api'
+import { call, CONTACTS, FEEDS } from '../api'
+import { shortName } from '../../../server/accounts/names.ts'
 import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
-import { msOf } from '../calendar/calendar'
-import { TOGETHER, type View } from '../mail/Sidebar'
+import { msOf } from '../../../server/text/dates.ts'
+import { TOGETHER } from '../mail/Sidebar'
+import type { View } from './view'
 import { listOf, SECTIONS, type Section } from './sections'
 import { useData } from './data'
 import { useList } from './listing'
@@ -26,7 +28,7 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
   besideList: boolean
   recheckSafety: () => void
 }) {
-  const { settings, setSettings, saveSettings, notify, accounts, folders } = useData()
+  const { settings, saveSettings, notify, accounts, accountOf, folders } = useData()
   const { section, view, setView, show, showSection, search, setSearch, setSearchText } = useView()
   const { setOverlay } = useScreen()
   const { setReading, openThread, keepOpen } = useList()
@@ -57,12 +59,12 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
 
   /** Dismisses a warning permanently: for one message (by Message-ID) or for all mail from a sender (by address). */
   function dismissWarning(how: { messageId: string } | { sender: string }) {
-    const changes =
+    saveSettings(
       'sender' in how
         ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
-        : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] }
-    setSettings((s) => ({ ...s, ...changes }))
-    call('POST /api/settings', changes).then(recheckSafety, (e) => notify(e.message))
+        : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] },
+      recheckSafety,
+    )
   }
 
   /** G plus a key: goes to the section or folder role. When several accounts have one, the palette opens filtered to it. */
@@ -73,7 +75,7 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     // Gmail's Done is not a folder but all mail outside the inbox, listed by role.
     const found = candidates.flatMap((id): View[] =>
-      roleSearch(accounts?.find((a) => a.id === id)?.kind, role) ? [{ account: id, role }] : (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })),
+      roleSearch(accountOf(id)?.kind, role) ? [{ account: id, role }] : (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })),
     )
     // Starred across several accounts, some without a starred folder: show all starred mail together (Gmail's folder
     // plus the others' starred mail wherever it is).

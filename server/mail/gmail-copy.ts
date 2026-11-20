@@ -1,5 +1,5 @@
-import { randomInt } from 'node:crypto'
 import * as cache from './cache.ts'
+import { standIn } from './outboxActions.ts'
 import * as cached from './cacheReading.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as cacheGmail from './cacheGmail.ts'
@@ -28,8 +28,6 @@ export type Taken = { roles: Roles; states: State[] }
 const FLAG_NAMES: Record<string, FlagName> = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Answered': 'answered', $Forwarded: 'forwarded' }
 const ROLES = ['inbox', 'all', 'trash', 'spam', 'drafts', 'sent', 'starred', 'snoozed']
 
-// Placeholder UID. Negative so it never collides with a server UID (like the outbox's stand-ins); the folder's next sync replaces it.
-const standIn = () => -randomInt(1, 2 ** 31)
 
 /** The account's special Gmail folders by role (inbox defaults to 'INBOX'). */
 async function rolesOf(account: Account): Promise<Roles> {

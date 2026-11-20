@@ -1,12 +1,9 @@
 // Stills of Settings' panes of sources and of Booking: Calendars, Tasks and People, each a card of SourceRows, and
 // Booking's hours and days off picked with the app's TimePicker and DatePicker. Run with SHOTS=<folder>.
-async ({ sleep, $, keydown, click, typeIn, button, servers, shot }) => {
+async ({ sleep, until, $, keydown, click, typeIn, button, servers, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.innerText.replace(/\s+/g, ' ').trim())
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   key(',', { metaKey: true })
   await until('Settings', () => $('#settings-calendars'))

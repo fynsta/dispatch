@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { recipients } from './compose/drafts'
 import type { Summary } from '../../server/api/mail.js'
 
 type Api = typeof import('./api')
@@ -191,41 +190,5 @@ describe('people and items', () => {
 
   it('names a message for the server', () => {
     expect(api.itemOf(summary)).toEqual({ accountId: 'a', folder: 'INBOX', uid: 7, messageId: '<7@x>' })
-  })
-
-  it('shows a person by name, else address', () => {
-    expect(api.displayName({ name: 'Anna', address: 'anna@example.com' })).toBe('Anna')
-    expect(api.displayName({ name: '', address: 'anna@example.com' })).toBe('anna@example.com')
-    expect(api.displayName({})).toBe('Unknown')
-  })
-
-  it('writes a person as an address line', () => {
-    expect(api.formatPerson({ name: 'Anna', address: 'anna@example.com' })).toBe('Anna <anna@example.com>')
-    expect(api.formatPerson({ address: 'anna@example.com' })).toBe('anna@example.com')
-    expect(api.formatPerson({})).toBe('')
-  })
-
-  it('quotes a name that has an @ or a comma', () => {
-    const line = api.formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })
-    expect(line).toBe('"Support@ACME, Inc" <s@acme.com>')
-    expect(recipients(line)).toEqual([line])
-    expect(api.formatPerson({ name: 'Anna "Ace" Schmidt', address: 'anna@example.com' })).toBe('"Anna \\"Ace\\" Schmidt" <anna@example.com>')
-  })
-
-  describe('accounts', () => {
-    const home = { id: 'a1', kind: 'password' as const, name: 'Me', email: 'me@example.com' }
-    const work = { id: 'a2', kind: 'google' as const, name: 'Me', email: 'me@work.org' }
-    const other = { id: 'a3', kind: 'password' as const, name: '', email: 'two@example.com' }
-
-    it('calls an account by its label, else its address', () => {
-      expect(api.accountName(home)).toBe('me@example.com')
-      expect(api.accountName({ ...home, label: 'Home' })).toBe('Home')
-    })
-
-    it('calls an account in short by its label, else its domain, else its address', () => {
-      expect(api.shortName(home, [home, work])).toBe('example.com')
-      expect(api.shortName(home, [home, work, other])).toBe('me@example.com')
-      expect(api.shortName({ ...home, label: 'Home' }, [home, other])).toBe('Home')
-    })
   })
 })

@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent
 import { call } from '../api'
 import { markForwards } from '../mail/forwards'
 import { namesIn, namesInQuote, textOfHtml } from '../voice/spoken'
-import { useDarkScheme } from '../mail/appearance'
-import { withFirstName } from './drafts'
+import { useDarkScheme } from '../appearance'
+import { ownEnd, signatureFor, withFirstName } from './drafts'
 import { type RichText } from './Editor'
 import type { Edit } from './rich'
 import { nudgeKey } from './NudgeAsk'
 import { t } from '../i18n'
-import { composingKey } from '../keys'
+import { composerKey, composingKey } from '../keys'
+import { COMPOSING } from '../../../server/keys.ts'
 import { composerLayout } from './composerLayout'
 import { useFind } from './useFind'
 import { useWriteWithAi } from './useWriteWithAi'
@@ -135,10 +136,11 @@ export function Composer(props: Props) {
   const { status, setStatus } = saving
   const security = useMessageSecurity({ accounts, draft, setDraft, setStatus })
   const { own, canSign, toggleSign, toggleEncrypt, toggleProtect } = security
-  const writer = useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, names: peopleNamed })
+  const signature = signatureFor(signatures, draft)
+  const writer = useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names: peopleNamed })
   const { writing, openWriting } = writer
   const files = useComposerFiles({
-    attaching, draft, setDraft, latest, own, arrived: saving.arrived, unqueue: () => setQueued(null), setError, unask: () => setAsking(null), ownEnd: writer.ownEnd, apply,
+    attaching, draft, setDraft, latest, own, arrived: saving.arrived, unqueue: () => setQueued(null), setError, unask: () => setAsking(null), ownEnd: (text) => ownEnd(text, signature), apply,
   })
   const { arriving, waiting } = files
   const exposure = useGroupExposure({ draft, setDraft, showCopies, bccRequest, onExposed })
@@ -290,25 +292,27 @@ export function Composer(props: Props) {
     if (!writing && d.key(e)) return e.preventDefault(), e.stopPropagation()
     if (d.phase !== 'idle' && e.key === 'Escape') return e.preventDefault(), e.stopPropagation(), d.stop()
     // ⌘J right after dictating tidies up the dictated text.
-    if (ai && afterword && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) return e.preventDefault(), e.stopPropagation(), tidy()
+    const pressed = composerKey(e)
+    const is = (...ids: (keyof typeof COMPOSING)[]) => ids.some((id) => COMPOSING[id] === pressed)
+    if (ai && afterword && is('ai')) return e.preventDefault(), e.stopPropagation(), tidy()
     // While a question is shown: ↵ presses the focused button, ⌘↵ sends anyway, Esc returns to writing.
-    if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
+    if (asking && is('send', 'send-done', 'send-later')) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
     else if (asking?.nudge && fixNudge && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toUpperCase() === nudgeKey(asking.nudge) && (e.target as HTMLElement).closest('.ask')) fixNudge()
     else if (offers.naming !== null && e.key === 'Escape') (offers.setNaming(null), body.current?.focus())
-    else if (e.code === 'KeyF' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openFind(e.altKey ? 'replace' : 'find')
-    else if (e.code === 'KeyG' && (e.metaKey || e.ctrlKey) && !e.altKey) findBar ? go(e.shiftKey ? -1 : 1) : openFind('find')
+    else if (is('find', 'replace')) openFind(is('replace') ? 'replace' : 'find')
+    else if (is('find-next', 'find-previous')) findBar ? go(is('find-previous') ? -1 : 1) : openFind('find')
     else if (findBar && e.key === 'Escape') closeFind()
-    else if (e.key.toLowerCase() === 'o' && (e.metaKey || e.ctrlKey) && e.shiftKey && onPopOut) popOut()
-    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) later()
-    else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
-    else if (ai && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openWriting()
-    else if (e.key.toLowerCase() === 's' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleSign()
-    else if (e.key.toLowerCase() === 'e' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleEncrypt()
-    else if (e.key.toLowerCase() === 'l' && (e.metaKey || e.ctrlKey) && e.shiftKey) toggleProtect()
-    else if (e.key.toLowerCase() === 'r' && (e.metaKey || e.ctrlKey) && e.shiftKey) toggleReceipt()
-    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.altKey && onSendAndDone) send(true)
-    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
+    else if (is('pop-out') && onPopOut) popOut()
+    else if (is('send-later')) later()
+    else if (is('remind')) setPicking('remind')
+    else if (ai && is('ai')) openWriting()
+    else if (is('sign') && canSign) toggleSign()
+    else if (is('encrypt') && canSign) toggleEncrypt()
+    else if (is('protect')) toggleProtect()
+    else if (is('receipt')) toggleReceipt()
+    else if (is('send-done') && onSendAndDone) send(true)
+    else if (is('send', 'send-done')) send()
     else if (e.key === 'Escape') close()
     else return
     e.preventDefault()

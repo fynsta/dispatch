@@ -105,13 +105,14 @@ function engineOf(voice = config()) {
 }
 
 const languagesOf = (voice: VoiceConfig): VoiceLanguage[] => (Array.isArray(voice.languages) && voice.languages.length ? voice.languages.filter((language) => LOCALES[language]).slice(0, 2) : ['en', 'de'])
+const whisperModelOf = (voice: VoiceConfig) => (voice.model === 'small' ? 'small' : 'turbo')
 const providerOf = (voice: VoiceConfig) => ({ provider: voice.provider, url: voice.url, model: voice.providerModel || speech.known(voice.provider)?.model })
 
 /** What stands between the user and dictating, or null: 'choice' (no engine yet), 'download', 'provider', 'helper'. */
 function needs(voice = config()) {
   const engine = engineOf(voice)
   if (!engine) return 'choice'
-  if (engine === 'whisper') return !whisper.program() ? 'helper' : whisper.has(voice.model === 'small' ? 'small' : 'turbo') ? null : 'download'
+  if (engine === 'whisper') return !whisper.program() ? 'helper' : whisper.has(whisperModelOf(voice)) ? null : 'download'
   if (engine === 'provider') return speech.readiness(providerOf(voice)) ? 'provider' : null
   return null
 }
@@ -129,7 +130,7 @@ export function state(): VoiceState {
       whisper: Boolean(whisper.program()),
     },
     apple: apple && { authorized: apple.authorized, locales: apple.locales ?? {}, recognizer: apple.engine },
-    model: c.model === 'small' ? 'small' : 'turbo',
+    model: whisperModelOf(c),
     models: whisper.models(),
     provider: c.provider ?? null,
     providerModel: c.providerModel ?? null,
@@ -211,8 +212,7 @@ const ENGINES: Record<VoiceEngine, (opening: Opening) => Engine> = {
   },
 
   whisper({ language, prompt, say, c }) {
-    const model = c.model === 'small' ? 'small' : 'turbo'
-    const where = whisper.serve(model)
+    const where = whisper.serve(whisperModelOf(c))
     const hear: (audio: Buffer, signal: AbortSignal, partial?: boolean) => Promise<string> = async (audio, signal, partial): Promise<string> => speech.transcribe({ provider: 'other', url: await where }, audio, { language, prompt, signal, partial, path: '/inference' })
     return phrased({ say, partials: true, hear })
   },

@@ -1,11 +1,8 @@
 // An event's notes without the block Teams or Meet adds to join: how to dial in shows apart, each number copied with a
 // click, and notes written as HTML show formatted, in the view and in the editor, which keeps the block once they change.
-async ({ sleep, $, say, press, keydown, click, typeIn }) => {
+async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const eventNamed = (re) => [...document.querySelectorAll('.week .event, .day .event')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
   const notes = (scope) => $(`${scope} .notes .rich-text`)
   const dialIn = () => [...document.querySelectorAll('.event-dial-in :is(button, a)')].map((n) => n.textContent.trim())

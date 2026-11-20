@@ -1,15 +1,12 @@
 // Snooze for me: in a shared mailbox, H leaves the mail where the team sees it and takes it out of this Mac's list until
 // its time, when it comes back at the top. Run with PROVIDERS=1 SPEED=1, as the backend wakes it in real time.
-async ({ sleep, $, say, press, keydown, typeIn, setValue, click }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const folderOf = (address, name) => {
     const section = [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head')?.textContent.includes(address))
     return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
-  }
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
   await until('the inbox', () => subjects().length >= 1)
   await sleep(800)

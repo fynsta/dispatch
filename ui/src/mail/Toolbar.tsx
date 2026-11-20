@@ -1,31 +1,7 @@
 import { Check, Minus } from 'lucide-react'
-import type { MouseEvent, ReactNode } from 'react'
 import { More } from '../components/More'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
-
-/** An icon button in the toolbar; the tooltip shows the label and shortcut. */
-export function Action({
-  icon,
-  label,
-  keys,
-  disabled,
-  className,
-  onClick,
-}: {
-  icon: ReactNode
-  label: string
-  keys?: string
-  disabled?: boolean
-  className?: string
-  onClick: (e: MouseEvent<HTMLButtonElement>) => void
-}) {
-  return (
-    <button className={className ? `icon ${className}` : 'icon'} title={titled(label, keys)} aria-label={label} disabled={disabled} onClick={onClick}>
-      {icon}
-    </button>
-  )
-}
 
 /** Checkbox that selects every conversation in the list, or clears the selection when some are selected. */
 export function PickAll({ picked, total, onPick, onClear }: { picked: number; total: number; onPick: () => void; onClear: () => void }) {

@@ -1,13 +1,12 @@
 import { jobs } from '../mail/schedule.ts'
-import { listAccounts, saveAccountWithSecret } from '../accounts/accounts.ts'
+import { findAccount, listAccounts, saveAccountWithSecret } from '../accounts/accounts.ts'
 import { saveCalendarChoices } from '../calendar/choices.ts'
 import { saveLocalRules } from '../mail/rules.ts'
 import { saveMuted } from '../mail/mute.ts'
 import { saveOauthClients } from '../accounts/oauth.ts'
-import { calendarOn, updateSettings } from '../settings.ts'
+import { updateSettings } from '../settings.ts'
 import * as booking from '../calendar/booking.ts'
 import { bookingDefaults, bookingSettings, mainCalendar } from '../calendar/bookingSettings.ts'
-import * as calendars from '../calendar/calendars.ts'
 import * as link from '../link.ts'
 import * as log from '../log.ts'
 import { forgetAccount } from '../removing.ts'
@@ -21,7 +20,7 @@ import type { App } from '../api/link.js'
 import * as writing from '../calendar/writing.ts'
 
 /** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
-export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
+export function linkRoutes(app: App, { calendarNews, host, watchAll }: Context) {
   // The linked Dispatch server, for Settings: link with its address and token, or unlink, which brings its jobs back
   // here; with `anyway`, unlinks even if the server doesn't answer (link.ts).
   app.get('/api/server', (req, res) => res.json(link.status()))
@@ -72,7 +71,7 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
   // user made, so the calendar is re-read here.
   app.post('/api/booking/cancel', async (req, res) => {
     res.json(await link.booking('POST', `/cancel/${encodeURIComponent(String(req.body.token ?? ''))}`, { untold: req.body.untold ?? [] }))
-    if (calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
+    calendarNews()
   })
   app.get('/api/booking/free', async (req, res) => {
     const calendar = req.query.calendar ? `&calendar=${encodeURIComponent(String(req.query.calendar))}` : ''
@@ -94,9 +93,9 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
       typeof account.kind === 'string' &&
       hasHost(account.imap) &&
       hasHost(account.smtp) &&
-      (account.via ? typeof account.via === 'string' && listAccounts().some((candidate) => candidate.id === account.via) && secret === undefined : typeof secret === 'string')
+      (account.via ? typeof account.via === 'string' && Boolean(findAccount(account.via)) && secret === undefined : typeof secret === 'string')
     if (!fits) return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
-    const known = listAccounts().find((candidate) => candidate.id === req.params.id)
+    const known = findAccount(req.params.id)
     if (known && known.email !== account.email) await forgetAccount(known.id)
     const saved = saveAccountWithSecret({ ...account, id: req.params.id }, account.via ? undefined : secret)
     await signedInAgain(saved.id)
@@ -105,7 +104,7 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
     res.json({})
   })
   app.delete('/api/link/accounts/:id', async (req, res) => {
-    if (listAccounts().some((account) => account.id === req.params.id)) await forgetAccount(req.params.id)
+    if (findAccount(req.params.id)) await forgetAccount(req.params.id)
     res.json({})
   })
   app.put('/api/link/oauth', (req, res) => {
@@ -131,7 +130,7 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
   app.put('/api/link/calendars', (req, res) => {
     const { subscriptions, names, colors, hidden } = req.body.choices ?? {}
     saveCalendarChoices({ subscriptions: subscriptions ?? [], names: names ?? {}, colors: colors ?? {}, hidden: hidden ?? [] })
-    if (calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
+    calendarNews()
     res.json({})
   })
   app.put('/api/link/booking', (req, res) => {

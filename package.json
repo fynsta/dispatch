@@ -117,10 +117,12 @@
     "productName": "Dispatch",
     "asarUnpack": [
       "server/cli.ts",
-      "server/system/shortcuts.ts",
+      "server/system/dispatchLinks.ts",
       "server/mail/foldernames.ts",
       "server/mail/providers.ts",
-      "server/text/i18n.ts"
+      "server/text/i18n.ts",
+      "server/text/dates.ts",
+      "server/text/vocabulary.ts"
     ],
     "directories": {
       "output": "dist/installers"

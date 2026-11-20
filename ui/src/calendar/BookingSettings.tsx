@@ -2,11 +2,12 @@ import { CalendarClock, Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { locale, t, tn } from '../i18n'
+import { lengthText } from '../times'
 import { useCalled } from '../useCalled'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
-import { calendarName } from './Calendars'
+import { calendarName, dayName, useWeekStart } from './calendar'
 import type { SectionEntry } from '../settings/sections'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey } from '../../../server/text/dates.ts'
@@ -40,6 +41,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
   const [error, setError] = useState<string | null>(null)
   const [renewing, setRenewing] = useState(false)
   const [dayOff, setDayOff] = useState(today)
+  const weekStart = useWeekStart()
 
   const reload = () =>
     call('GET /api/booking')
@@ -109,13 +111,13 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       </Group>
 
       <Group title={t('When')}>
-        {WEEK.map((day) => {
+        {Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7).map((day) => {
           const ranges = s.hours[day] ?? []
           return (
             <div key={day} className="booking-day">
               <label className="check">
                 <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setHours(day, e.target.checked ? [['09:00', '17:00']] : [])} />
-                {weekdayName(day)}
+                {dayName(day)}
               </label>
               <div className="booking-ranges">
                 {!ranges.length && <span className="muted small">{t('Not offered')}</span>}
@@ -132,7 +134,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
                   </span>
                 ))}
                 {ranges.length > 0 && (
-                  <button className="icon small" title={t('Add hours')} aria-label={t('Add hours on {day}', { day: weekdayName(day) })} onClick={() => setHours(day, [...ranges, ['13:00', '17:00']])}>
+                  <button className="icon small" title={t('Add hours')} aria-label={t('Add hours on {day}', { day: dayName(day) })} onClick={() => setHours(day, [...ranges, ['13:00', '17:00']])}>
                     <Plus size={13} />
                   </button>
                 )}
@@ -163,7 +165,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       <Group title={t('Days off')} hint={t('Busy days in your calendar count anyway; these are for the days it doesn’t show, such as holidays.')}>
         {s.daysOff.map((d, i) => (
           <div key={`${d.from}${d.to}`} className="booking-day-off">
-            <span>{d.from === d.to ? longDay(d.from) : `${longDay(d.from)} – ${longDay(d.to)}`}</span>
+            <span>{d.from === d.to ? offDay(d.from) : `${offDay(d.from)} – ${offDay(d.to)}`}</span>
             <button className="icon small" aria-label={t('Remove')} onClick={() => save({ daysOff: s.daysOff.filter((_, j) => j !== i) })}>
               <Trash2 size={13} />
             </button>
@@ -272,9 +274,4 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
   )
 }
 
-const WEEK = [1, 2, 3, 4, 5, 6, 0]
-const weekdayName = (day: number) => new Date(Date.UTC(2026, 0, 4 + day)).toLocaleDateString(locale(), { weekday: 'long', timeZone: 'UTC' })
-const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-
-/** Formats minutes: "30 min", "1 h", "1.5 h". */
-export const lengthText = (n: number) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{n} h', { n: (n / 60).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('{n} h', { n: n / 60 }))
+const offDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })

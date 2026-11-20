@@ -37,6 +37,9 @@ export function foldMap(text: string): { text: string; from: (start: number, end
 /** Collapses ae, oe and ue to a, o and u, so either spelling of ä, ö and ü compares equal. */
 const together = (folded: string) => folded.replace(/([aou])e/g, '$1')
 
+/** `fold` with an umlaut written out as an e, as German does without them: Plößer as ploesser, März as maerz. */
+export const spelledOut = (text: string) => fold(text.normalize('NFD').replace(/̈/g, 'e'))
+
 /**
  * The folded search terms for `query`: itself plus, for queries longer than three letters, the ae/oe/ue-collapsed form
  * ("mueller" finds Müller, which folds to muller). Either term matches against folded index text.
@@ -56,3 +59,13 @@ export function has(text: string | null | undefined, query: string): boolean {
   const needle = fold(query)
   return haystack.includes(needle) || (needle.length > 3 && together(haystack).includes(together(needle)))
 }
+
+/** The folded words of `text`, split at anything but letters and digits: "Frankfurt(Main)Hbf" is frankfurt, main, hbf. */
+export const foldedWords = (text: string | null | undefined) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+/** Whether `text` has every word of `query` (see `has`); true for a query of no words. */
+export const hasWords = (text: string | null | undefined, query: string) =>
+  query
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => has(text, word))

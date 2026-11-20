@@ -1,5 +1,5 @@
 import { language, locale, t } from './i18n'
-import { namesIn } from '../../server/text/dates.ts'
+import { addDays, addMonths, DAY_MS, daysBetween, laterToday, namesIn, startOfDay } from '../../server/text/dates.ts'
 import type { Language } from '../../server/text/i18n.ts'
 import { TIME_WORDS } from '../../server/text/vocabulary.ts'
 
@@ -9,7 +9,6 @@ export type Choice = { label: string; at: Date }
 // A day without a time of day means this hour in the morning.
 const MORNING = 8
 const MINUTE = 60_000
-const DAY = 24 * 60 * MINUTE
 const DASH = '[-–—]'
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -42,8 +41,8 @@ function compile(tongue: Language) {
     units: [
       [whole(words.minute), MINUTE],
       [whole(words.hour), 60 * MINUTE],
-      [whole(words.day), DAY],
-      [whole(words.week), 7 * DAY],
+      [whole(words.day), DAY_MS],
+      [whole(words.week), 7 * DAY_MS],
     ] as [RegExp, number][],
     one: whole(words.one),
     half: whole(words.half),
@@ -90,54 +89,42 @@ export function on(base: Date, days: number, hour: number, minute = 0) {
   return date
 }
 
-/** The same time one month later, or the last day of that month when it has no such day (31 January gives 28 February). */
-function monthAfter(date: Date) {
-  const next = new Date(date)
-  next.setDate(1)
-  next.setMonth(next.getMonth() + 1)
-  next.setDate(Math.min(date.getDate(), new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()))
-  return next
-}
-
 /** Days from `now` to the next `weekday` (0 is Sunday), from 1 to 7. */
 export const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7
 
 /** Snooze options: later today (while the day lasts), this evening, tomorrow, this weekend (on weekdays), next week, next month. */
 export function snoozeChoices(now = new Date()): Choice[] {
-  const later = new Date(now)
-  later.setHours(now.getHours() + 3, 0, 0, 0)
-  const nextMonth = monthAfter(on(now, 0, MORNING))
+  const later = laterToday(now)
   return [
-    ...(later.getDate() === now.getDate() && later.getHours() <= 21 ? [{ label: t('Later today'), at: later }] : []),
+    ...(later ? [{ label: t('Later today'), at: later }] : []),
     ...(now.getHours() < 16 ? [{ label: t('This evening'), at: on(now, 0, 18) }] : []),
     { label: t('Tomorrow'), at: on(now, 1, MORNING) },
     ...(now.getDay() >= 1 && now.getDay() <= 4 ? [{ label: t('This weekend'), at: on(now, ahead(now, 6), MORNING) }] : []),
     { label: t('Next week'), at: on(now, ahead(now, 1), MORNING) },
-    { label: t('Next month'), at: nextMonth },
+    { label: t('Next month'), at: addMonths(on(now, 0, MORNING), 1) },
   ]
 }
 
-/** Send-later options: in an hour, tomorrow morning or afternoon, Monday morning (duplicates removed). */
-export function sendChoices(now = new Date()): Choice[] {
-  const choices = [
+/** The choices but those at the same time as one before them. */
+const distinct = (choices: Choice[]) => choices.filter((c, i) => !choices.slice(0, i).some((d) => d.at.getTime() === c.at.getTime()))
+
+/** Send-later options: in an hour, tomorrow morning or afternoon, Monday morning. */
+export const sendChoices = (now = new Date()): Choice[] =>
+  distinct([
     { label: t('In an hour'), at: new Date(now.getTime() + 60 * MINUTE) },
     { label: t('Tomorrow morning'), at: on(now, 1, MORNING) },
     { label: t('Tomorrow afternoon'), at: on(now, 1, 13) },
     { label: t('Monday morning'), at: on(now, ahead(now, 1), MORNING) },
-  ]
-  return choices.filter((c, i) => !choices.slice(0, i).some((d) => d.at.getTime() === c.at.getTime()))
-}
+  ])
 
-/** Remind-if-unanswered options: tomorrow, in 3 days, next week, in 2 weeks, each in the morning (duplicates removed). */
-export function remindChoices(now = new Date()): Choice[] {
-  const choices = [
+/** Remind-if-unanswered options: tomorrow, in 3 days, next week, in 2 weeks, each in the morning. */
+export const remindChoices = (now = new Date()): Choice[] =>
+  distinct([
     { label: t('Tomorrow'), at: on(now, 1, MORNING) },
     { label: t('In 3 days'), at: on(now, 3, MORNING) },
     { label: t('Next week'), at: on(now, ahead(now, 1), MORNING) },
     { label: t('In 2 weeks'), at: on(now, 14, MORNING) },
-  ]
-  return choices.filter((c, i) => !choices.slice(0, i).some((d) => d.at.getTime() === c.at.getTime()))
-}
+  ])
 
 /**
  * Parses a typed time: "in 2 hours", "3h", "tomorrow", "fri 3pm", "next week", "15:30", "3.11.", "3.11. 9:00",
@@ -164,7 +151,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   if (relative && unit) {
     const count = here.one.test(relative[1]) ? 1 : Number(relative[1])
     // Whole days keep the time of day, including across daylight saving changes.
-    const days = (count * unit) / DAY
+    const days = (count * unit) / DAY_MS
     return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false } : { at: new Date(now.getTime() + count * unit), timed: true }
   }
 
@@ -200,7 +187,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   take(here.ahead, (m) => {
     const unit = here.units.find(([pattern]) => pattern.test(m[2]))![1]
     const count = here.one.test(m[1]) ? 1 : Number(m[1])
-    got.day = on(now, (count * unit) / DAY, MORNING)
+    got.day = on(now, (count * unit) / DAY_MS, MORNING)
   })
   take(/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), true))
   take(/ (\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2})?)? /, (m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
@@ -215,7 +202,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   take(here.tomorrow, () => (got.day = on(now, 1, MORNING)))
   take(here.nextWeek, () => (got.day = on(now, ahead(now, 1), MORNING)))
   take(here.weekend, () => (got.day = on(now, ahead(now, 6), MORNING)))
-  take(here.nextMonth, () => (got.day = monthAfter(on(now, 0, MORNING))))
+  take(here.nextMonth, () => (got.day = addMonths(on(now, 0, MORNING), 1)))
   take(here.weekday, (m) => (got.day = on(now, ahead(now, here.weekdays.get(m[1])!), MORNING)))
   take(here.hour, (m) => {
     const hour = Number(m[1])
@@ -255,6 +242,25 @@ export const clock = (date: Date) => date.toLocaleTimeString(locale(), { hour: t
 /** A day written out, "3 November 2026": English as en-GB writes it, other languages as their own locale does. */
 export const longDay = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 
+/** A length of time as "5 h 40", or "45 min" under an hour. */
+export const lengthText = (minutes: number) =>
+  minutes < 60 ? t('{n} min', { n: minutes }) : minutes % 60 ? t('{h} h {m}', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') }) : t('{h} h', { h: minutes / 60 })
+
+/** A day and its month: "3 Nov", "Nov 3". */
+export const dayMonth = (date: Date) => date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+
+/** A day with its month written short and its year: "3 Nov 2026". */
+export const mediumDay = (date: Date) => date.toLocaleDateString(locale(), { dateStyle: 'medium' })
+
+/** The time for today, day and month for this year, otherwise the short numeric date. */
+export function shortDate(iso: string) {
+  const date = new Date(iso)
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) return clock(date)
+  if (date.getFullYear() === now.getFullYear()) return dayMonth(date)
+  return date.toLocaleDateString(locale(), { day: 'numeric', month: 'numeric', year: '2-digit' })
+}
+
 /** A date and time as a message header shows it: "Oct 29, 2:31 PM", with the year only for other years. */
 export function stamp(date: Date, now = new Date()) {
   const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
@@ -266,7 +272,7 @@ export function stamp(date: Date, now = new Date()) {
  * year only for other years. `inSentence` uses lowercase "today" and "tomorrow" for use inside a sentence.
  */
 export function dayText(date: Date, now = new Date(), { inSentence = false } = {}) {
-  const days = Math.round((on(date, 0, 0).getTime() - on(now, 0, 0).getTime()) / DAY)
+  const days = daysBetween(now, date)
   const near = { 0: inSentence ? t('today') : t('Today'), 1: inSentence ? t('tomorrow') : t('Tomorrow'), [-1]: inSentence ? t('yesterday') : t('Yesterday') }[days]
   if (near) return near
   if (days > 1 && days < 7) return date.toLocaleDateString(locale(), { weekday: 'long' })
@@ -331,8 +337,8 @@ export function parseEvent(input: string, now = new Date()): EventLine {
     start = best.at
     allDay ||= !best.timed
     if (allDay) {
-      start = new Date(start.getFullYear(), start.getMonth(), start.getDate())
-      end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + Math.max(1, Math.round((length ?? DAY) / DAY)))
+      start = startOfDay(start)
+      end = addDays(start, Math.max(1, Math.round((length ?? DAY_MS) / DAY_MS)))
     } else {
       const ends = until && read(until, start, { past: true })
       end = ends ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), ends.at.getHours(), ends.at.getMinutes()) : new Date(start.getTime() + (length ?? 60 * MINUTE))
@@ -340,7 +346,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
       const later = new Date(end.getTime() + 12 * 60 * MINUTE)
       if (end <= start && /^\d{1,2}(:\d{2})?$/.test(until!.trim()) && end.getHours() < 12 && later > start && later.getDate() === start.getDate()) end = later
       // A range that ends before it starts runs past midnight.
-      if (end <= start) end = new Date(end.getTime() + DAY)
+      if (end <= start) end = new Date(end.getTime() + DAY_MS)
     }
   }
   const placeIndex = rest.findLastIndex((w, i) => i > 0 && (here.place.test(w.toLowerCase()) || w === '@' || (w.startsWith('@') && w.length > 1)))

@@ -1,9 +1,22 @@
 // What asking a provider the user brings a key for has in common: AI's (ai.ts) and speech's (speech.ts).
+import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
 import { computer } from '../text/system.ts'
 import { t } from '../text/words.ts'
 
 /** A provider by its ID and the name it is shown by; 'other' is a server the user gives the address of. */
 export type Asked = { id: string; name: string }
+
+/** Where the key the user gives a provider is kept, sealed: `ai:openai`, `speech:groq`. */
+export const keyId = (area: 'ai' | 'speech', provider: string) => `${area}:${provider}`
+
+/** The key kept under `id`, or null. */
+export const keyAt = (id: string) => (hasSecret(id) ? getSecret(id) : null)
+
+/** Keeps `key` under `id`, or removes it when empty. */
+export const keepKey = (id: string, key: string) => (key.trim() ? setSecret(id, key.trim()) : removeSecret(id))
+
+/** The address a provider is asked at: the one given for a server, else its own, without a trailing slash. */
+export const baseOf = (given: string | undefined, own: string | undefined) => (given?.trim() || own || '').replace(/\/+$/, '')
 
 const named = (name: string) => {
   const shown = t(name)

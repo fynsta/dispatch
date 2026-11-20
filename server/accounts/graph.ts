@@ -1,5 +1,3 @@
-import { t } from '../text/words.ts'
-
 /** Microsoft Graph's v1.0 API, which a path given to askGraph is asked of. */
 export let GRAPH = 'https://graph.microsoft.com/v1.0/'
 
@@ -56,29 +54,19 @@ export const notConsented = (error: unknown) => /AADSTS\d+/.test((error as Error
 /** Graph's path for a user other than the signed-in one, by address: `users/<address>`. */
 export const graphUser = (address: string) => `users/${encodeURIComponent(address).replace('%40', '@')}`
 
-/**
- * Sends `raw` MIME from the signed-in mailbox, or with `shared` from that shared mailbox. Graph reads the recipients (Bcc
- * included) from the headers and files a copy in Sent Items of the sending mailbox. A From of another mailbox goes out as
- * that mailbox where Exchange gives the user Send As or Send on Behalf rights; the copy then lands in the user's own
- * Sent Items.
- */
-export async function sendMime(token: string, raw: Buffer, shared?: string) {
-  const from = shared ? graphUser(shared) : 'me'
-  const response = await fetch(`${GRAPH}${from}/sendMail`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
-    body: raw.toString('base64'),
-  })
-  if (response.ok) return
-  const { error } = await response.json().catch(() => ({}))
-  if (error?.code === 'ErrorSendAsDenied')
-    throw Object.assign(
-      new Error(
-        shared
-          ? t('Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: shared })
-          : t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'),
-      ),
-      { code: 'ErrorSendAsDenied' },
-    )
-  throw new Error(error?.message ?? t('{name} refused the message ({status}).', { name: 'Microsoft', status: response.status }))
+/** Graph's providerType for a file at `host`: OneDrive for Business (SharePoint) or personal OneDrive; null for any other host. */
+export const oneDriveAt = (host: string) =>
+  host.endsWith('.sharepoint.com') ? 'oneDriveBusiness' : host === '1drv.ms' || host === 'onedrive.live.com' ? 'oneDriveConsumer' : null
+
+/** `value` as a string in an OData filter: in single quotes, with its own doubled. */
+export const odataText = (value: string) => `'${value.replace(/'/g, "''")}'`
+
+/** A Graph time asked for in UTC ({ dateTime: "2026-10-22T08:00:00.0000000" }) as an ISO instant. */
+export function fromGraph(time: { dateTime: string }): string
+export function fromGraph(time: { dateTime?: string } | null | undefined): string | null
+export function fromGraph(time: { dateTime?: string } | null | undefined) {
+  return time?.dateTime ? new Date(`${time.dateTime.replace(/(\.\d+)?Z?$/, '')}Z`).toISOString() : null
 }
+
+/** An instant (ISO or ms) as a Graph UTC time. */
+export const toGraph = (at: string | number) => ({ dateTime: new Date(at).toISOString().replace(/Z$/, ''), timeZone: 'UTC' })

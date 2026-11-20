@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { accountName, call } from '../api'
-import { applyAppearance } from '../mail/appearance'
+import { call } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
+import { applyAppearance } from '../appearance'
 import { bodyStore, type Bodies } from '../mail/bodies'
 import { conversationStore, type Conversations } from '../mail/conversations'
 import { folderName } from '../mail/folders'
@@ -41,6 +42,7 @@ export type Counts = {
 export type Data = Counts & {
   /** Accounts in sidebar order; null until loaded. */
   accounts: Account[] | null
+  accountOf: (id?: string | null) => Account | undefined
   setAccounts: Dispatch<SetStateAction<Account[] | null>>
   /** Refetches accounts and their folders. */
   refreshAccounts: () => Promise<void>
@@ -48,6 +50,8 @@ export type Data = Counts & {
   foldersLoaded: boolean
   /** Refetches every account's folders; resolves to them by account. */
   refreshFolders: () => Promise<Record<string, Folder[]>>
+  /** Makes a folder (on Gmail a label) in `parent`, or at the top; resolves to its path and the folders refetched. */
+  makeFolder: (accountId: string, name: string, parent?: string | null) => Promise<{ path: string; folders: Record<string, Folder[]> }>
   /** An account's sidebar name; '' when unknown. */
   nameOf: (id?: string) => string
   roleOf: (accountId: string, path: string) => string | null
@@ -63,7 +67,8 @@ export type Data = Counts & {
   settings: Settings
   settingsLoaded: boolean
   setSettings: Dispatch<SetStateAction<Settings>>
-  saveSettings: (changes: Partial<Settings>) => void
+  /** Changes settings at once and saves them; `saved` runs once the server has them. */
+  saveSettings: (changes: Partial<Settings>, saved?: () => void) => void
   /** Takes the server's `keys` of the settings, which it changes itself (blocking, renaming a folder, Gmail's signatures). */
   refreshSettings: (...keys: (keyof Settings)[]) => Promise<void>
   keymap: Keymap
@@ -131,12 +136,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => setLanguage(settings.language), [settings.language])
   useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
 
+  const accountOf = useCallback((id?: string | null) => accounts?.find((a) => a.id === id), [accounts])
   const nameOf = useCallback(
     (id?: string) => {
-      const account = accounts?.find((a) => a.id === id)
+      const account = accountOf(id)
       return account ? accountName(account) : ''
     },
-    [accounts],
+    [accountOf],
   )
   const roleOf = useCallback((accountId: string, path: string) => folders[accountId]?.find((f) => f.path === path)?.role ?? null, [folders])
   const folderLabelOf = useCallback(
@@ -153,9 +159,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const isOwn = useCallback((p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? ''), [ownAddresses])
 
   const saveSettings = useCallback(
-    (changes: Partial<Settings>) => {
+    (changes: Partial<Settings>, saved?: () => void) => {
       setSettings((s) => ({ ...s, ...changes }))
-      call('POST /api/settings', changes).catch((e) => notify(e.message))
+      call('POST /api/settings', changes).then(saved, (e) => notify(e.message))
     },
     [notify],
   )
@@ -172,6 +178,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     result.forEach((r) => 'error' in r && notify(`${r.email}: ${r.error}`))
     return listed
   }, [notify])
+  const makeFolder = useCallback(
+    async (accountId: string, name: string, parent: string | null = null) => {
+      const { path } = await call('POST /api/folders', { accountId, name, parent })
+      return { path, folders: await refreshFolders() }
+    },
+    [refreshFolders],
+  )
 
   // Notifies once, when the first message goes out, that an Exchange shared mailbox sends only on its behalf.
   const sendingOnBehalf = useRef<Map<string, string | undefined> | null>(null)
@@ -273,13 +286,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const data: Data = useMemo(
     () => ({
-      accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
+      accounts, accountOf, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
       bodies, conversations, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
       scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, notify, notifySent, notifyAfter, clearToast,
     }),
     [
-      accounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
+      accounts, accountOf, refreshAccounts, folders, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
       settingsLoaded, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
       draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
       refreshOutbox, muted, refreshMuted, notify, clearToast,

@@ -1,12 +1,9 @@
 // Who is in a Microsoft group: its person panel offers to sign in again for it, which an organisation's admin approves,
 // and then lists who is in it and that you are. Run with PROVIDERS=1.
-async ({ sleep, $, say, click, consent }) => {
+async ({ sleep, until, $, say, click, consent }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const button = (text) => [...document.querySelectorAll('aside.person button')].find((b) => b.textContent.trim() === text)
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => subjects().length >= 2)
   await sleep(1000)
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Offsite')))

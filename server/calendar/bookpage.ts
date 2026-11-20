@@ -1,6 +1,8 @@
 import { STAMP } from '../accounts/notice.ts'
 import type { about, cancelling } from './booking.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
+import { say, systemLanguage, type Vars } from '../text/i18n.ts'
+import { allZones, dayIn } from '../text/zones.ts'
 
 /*
  * The public booking pages served by a Dispatch server (see booking.ts and AVAILABILITY.md). Rendered fully server-side
@@ -64,32 +66,19 @@ const GERMAN: Record<string, string> = {
 }
 
 /** The first Accept-Language entry the page supports: 'de' or 'en' (default). */
-export function languageOf(accept = '') {
-  for (const part of String(accept).split(',')) {
-    const tag = part.split(';')[0].trim().toLowerCase()
-    if (tag.startsWith('de')) return 'de'
-    if (tag.startsWith('en')) return 'en'
-  }
-  return 'en'
-}
+export const languageOf = (accept = '') => systemLanguage(String(accept).split(',').map((part) => part.split(';')[0].trim()))
 
-export type Words = (key: string, vars?: Record<string, string | number>) => string
+export type Words = (key: string, vars?: Vars) => string
 
-const words: (lang: string) => Words = (lang): Words => (key, vars = {}) => ((lang === 'de' && GERMAN[key]) || key).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''))
+/** The page's text in `lang`, which may be another language than the app's. */
+export const words =
+  (lang: string): Words =>
+  (key, vars) =>
+    say(lang === 'de' ? GERMAN : {}, key, vars)
 const query = (fields: Record<string, string | number | null | undefined>) => {
   const q = new URLSearchParams((Object.entries(fields).filter(([, v]) => v != null && v !== '') as [string, string][]))
   return q.size ? `?${q}` : ''
 }
-
-/** All IANA time zones the runtime supports, for the zone picker. */
-const ZONES = (() => {
-  try {
-    return Intl.supportedValuesOf('timeZone')
-  } catch {
-    return ['UTC']
-  }
-})()
-export const zoneOr = (zone: string, fallback: string) => (zone && (zone === 'UTC' || ZONES.includes(zone)) ? zone : fallback)
 
 // Lucide icons, stroked in the current text color.
 const icon = (d: string, size = 18) =>
@@ -265,18 +254,18 @@ const head = (title: string, line: string, badge: { kind: string; icon: string }
   `${badge ? `<div class="badge ${badge.kind}">${badge.icon}</div>` : `<div class="stamp">${STAMP}</div>`}<h1>${escape(title)}</h1>${line ? `<p>${escape(line)}</p>` : ''}`
 
 const fmt = (lang: string, zone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang === 'de' ? 'de-CH' : 'en-GB', { timeZone: zone, ...options })
-const dayOf = (iso: string, zone: string) => fmt('en', zone, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)).split('/').reverse().join('-')
 const timeText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
 const lengthText = (t: Words, n: number) => (n % 60 ? t('{n} minutes', { n }) : n === 60 ? t('1 hour') : t('{n} hours', { n: n / 60 }))
 const dateText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
 const noon = (day: string) => new Date(`${day}T12:00:00Z`)
+const hoursText = (lang: string, zone: string, start: string, end: string) => `${timeText(lang, zone, start)}–${timeText(lang, zone, end)}`
 
 /** A meeting's time as the page shows it, e.g. "Thursday, 29 October 2026, 14:30–15:30". */
-const whenText = (lang: string, zone: string, start: string, end: string) => `${dateText(lang, zone, start)}, ${timeText(lang, zone, start)}–${timeText(lang, zone, end)}`
+const whenText = (lang: string, zone: string, start: string, end: string) => `${dateText(lang, zone, start)}, ${hoursText(lang, zone, start, end)}`
 
 /** The picked time as a block: day and hours, followed by any extra `lines`. */
 const pickedBlock = (lang: string, zone: string, start: string, end: string, lines: string[] = []) =>
-  `<div class="picked"><div class="line">${CALENDAR}<div><strong>${escape(dateText(lang, zone, start))}</strong><span>${escape(`${timeText(lang, zone, start)}–${timeText(lang, zone, end)}`)}</span></div></div>${lines.join('')}</div>`
+  `<div class="picked"><div class="line">${CALENDAR}<div><strong>${escape(dateText(lang, zone, start))}</strong><span>${escape(hoursText(lang, zone, start, end))}</span></div></div>${lines.join('')}</div>`
 
 /** The days of `month` ('YYYY-MM') as a Monday-first grid; days with free times are links. */
 function monthGrid(lang: string, month: string, free: Set<string>, picked: string | null, link: (day: string) => string) {
@@ -311,7 +300,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
   const title = about.name ? t('Book time with {name}', { name: about.name }) : t('Book time')
   const page = `/book/${encodeURIComponent(id)}`
   const here = (fields: Record<string, string | number | null | undefined>) => `${page}${query({ tz, length, ...fields })}`
-  const days = [...new Set(times.map((x) => dayOf(x.start, tz)))].sort()
+  const days = [...new Set(times.map((x) => dayIn(x.start, tz)))].sort()
   const picked = days.includes(day) ? day : null
   const months = [...new Set(days.map((d) => d.slice(0, 7)))]
   const shown = months.includes(month) ? month : (picked?.slice(0, 7) ?? months[0])
@@ -323,7 +312,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
 
   const chosen = start && times.find((x) => x.start === start)
   if (chosen) {
-    const back = here({ day: dayOf(chosen.start, tz) })
+    const back = here({ day: dayIn(chosen.start, tz) })
     const named = about.name ? `<small>${escape(t('Only {name} reads it.', { name: about.name }))}</small>` : ''
     const addressError = error === 'address'
     return shell(
@@ -357,7 +346,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
   aside +=
     `<div class="field"><div class="label">${t('Time zone')}</div><form class="zone" method="get" action="${page}">${GLOBE}` +
     `<input type="hidden" name="length" value="${escape(length)}"><select name="tz" data-submit aria-label="${t('Time zone')}">` +
-    ZONES.map((z) => `<option value="${escape(z)}"${z === tz ? ' selected' : ''}>${escape(z.replace(/_/g, ' '))}</option>`).join('') +
+    allZones().map((z) => `<option value="${escape(z)}"${z === tz ? ' selected' : ''}>${escape(z.replace(/_/g, ' '))}</option>`).join('') +
     `</select><span class="now">${escape(timeText(lang, tz, new Date(now).toISOString()))}</span>${DOWN}<noscript><button class="quiet" type="submit">${t('Change')}</button></noscript></form></div>`
   aside += `${footer}</aside>`
 
@@ -378,7 +367,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
   let slots = '<section class="slots" id="times">'
   if (picked) {
     slots += `<h2>${escape(fmt(lang, 'UTC', { weekday: 'long', day: 'numeric', month: 'long' }).format(noon(picked)))}</h2><div class="times">`
-    for (const x of times.filter((x) => dayOf(x.start, tz) === picked)) slots += `<a class="chip" href="${escape(here({ day: picked, start: x.start }))}">${escape(timeText(lang, tz, x.start))}</a>`
+    for (const x of times.filter((x) => dayIn(x.start, tz) === picked)) slots += `<a class="chip" href="${escape(here({ day: picked, start: x.start }))}">${escape(timeText(lang, tz, x.start))}</a>`
     slots += '</div>'
   } else slots += `<p>${t('Pick a day.')}</p>`
   slots += '</section>'
@@ -391,7 +380,7 @@ export function bookedPage({ lang, tz, start, end, address, name }: { lang: stri
     lang,
     t('You’re booked.'),
     head(t('You’re booked.'), '', { kind: 'ok', icon: CHECK }) +
-      `<div class="picked"><strong>${escape(dateText(lang, tz, start))}</strong><span>${escape(`${timeText(lang, tz, start)}–${timeText(lang, tz, end)} · ${tz.replace(/_/g, ' ')}`)}</span>` +
+      `<div class="picked"><strong>${escape(dateText(lang, tz, start))}</strong><span>${escape(`${hoursText(lang, tz, start, end)} · ${tz.replace(/_/g, ' ')}`)}</span>` +
       `${name ? `<span>${escape(t('with {name}', { name }))}</span>` : ''}</div>` +
       `<p>${t('The invitation is on its way to {address}.', { address: `<strong>${escape(address)}</strong>` })}</p>`,
     { kind: 'small' },

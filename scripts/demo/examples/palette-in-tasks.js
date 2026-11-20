@@ -1,25 +1,21 @@
 // ⌘K in Tasks: Select all and Search act on the tasks, with Tasks' keys beside them; the mail behind isn't offered;
 // and every view of Tasks is a command, Starred and Done too.
-async ({ sleep, $, say, press, keydown, typeIn, click }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click }) => {
   const seen = []
-  const until = async (test, ms = 15000) => {
-    for (const end = Date.now() + ms; !test() && Date.now() < end; ) await sleep(100)
-    return test()
-  }
   const options = () => [...document.querySelectorAll('.palette-item')]
   const option = (name) => options().find((o) => o.children[0]?.textContent === name)
   const keyOf = (name) => option(name)?.querySelector('kbd')?.textContent ?? 'no key'
   const palette = async (text) => {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
-    await until(() => $('.palette-input input'))
+    await until('the palette', () => $('.palette-input input'), 15000).catch(() => null)
     if (text) await typeIn($('.palette-input input'), text, 70)
     await sleep(500)
   }
   const marked = () => document.querySelectorAll('.task[data-marked]').length
 
-  await until(() => $('.list-row'))
+  await until('the list', () => $('.list-row'), 15000).catch(() => null)
   await press('G K', () => (keydown(document.body, 'g'), keydown(document.body, 'k')))
-  await until(() => document.querySelectorAll('.task').length)
+  await until('the tasks', () => document.querySelectorAll('.task').length, 15000).catch(() => null)
   await say('In Tasks, ⌘K’s commands act on the tasks', 1800)
   await palette()
   seen.push(`palette in Tasks: Compose ${keyOf('Compose')}, New contact ${keyOf('New contact')}, Select all ${keyOf('Select all')}, Search ${keyOf('Search')}, Reply ${option('Reply') ? 'listed' : 'not listed'}`)

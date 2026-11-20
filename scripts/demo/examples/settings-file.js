@@ -1,6 +1,6 @@
 // Settings → Advanced → Settings file: exporting the settings, a saved search removed, and the file imported again
 // bringing it back, with what the import took said beneath.
-async ({ sleep, $, say, press, keydown, click, act }) => {
+async ({ sleep, until, $, say, press, keydown, click, act }) => {
   const seen = []
   const searches = () => [...document.querySelectorAll('.settings-body input.name')].map((i) => i.value)
 
@@ -42,7 +42,7 @@ async ({ sleep, $, say, press, keydown, click, act }) => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   await click([...document.querySelectorAll('.settings-file-actions button')].find((b) => b.textContent.includes('Import')))
-  for (let i = 0; i < 50 && !$('.settings-body .imported, .settings-body .error'); i++) await sleep(100)
+  await until('the import’s answer', () => $('.settings-body .imported, .settings-body .error'), 5000).catch(() => null)
   await sleep(400)
   const status = $('.settings-body .imported') ?? $('.settings-body .error')
   status?.scrollIntoView({ block: 'center' })

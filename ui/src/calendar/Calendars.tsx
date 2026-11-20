@@ -1,7 +1,7 @@
 import { CalendarDays, Plus, RotateCw } from 'lucide-react'
 import { useState } from 'react'
-import { calendarColor } from '../../../server/colors.ts'
-import { accountName, call } from '../api'
+import { hexColor } from '../../../server/colors.ts'
+import { call } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Choice, Group, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
@@ -10,7 +10,7 @@ import { AccountTitle, Offer, SourceRow } from '../settings/Connections'
 import { t } from '../i18n'
 import { SubscribeForm } from '../components/SubscribeForm'
 import { composingKey } from '../keys'
-import { shortDate } from '../mail/MessageList'
+import { shortDate } from '../times'
 import { useWork } from '../useWork'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
@@ -49,17 +49,6 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
       />
     </div>
   )
-}
-
-/** A calendar's color: its own, else its account's, else the accent. */
-export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] | null) => calendarColor(calendar, accounts) ?? 'var(--accent)'
-
-/** A calendar's name beside other accounts' calendars: the account's name alone for its default calendar, else "account · calendar". */
-export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main'>, accounts: Account[]) {
-  const account = accounts.find((a) => a.id === calendar.source)
-  if (!account) return calendar.name
-  const owner = accountName(account)
-  return calendar.main ? owner : `${owner} · ${calendar.name}`
 }
 
 /**
@@ -139,7 +128,7 @@ export function CalendarSettings({
           type="color"
           className="calendar-color"
           aria-label={t('Color of {name}', { name: calendar.name })}
-          value={/^#[0-9a-f]{6}$/i.test(calendar.color ?? '') ? calendar.color! : '#1badf8'}
+          value={hexColor(calendar.color) ?? '#1badf8'}
           onChange={(e) => run(() => call('PATCH /api/calendars/:id', { id: calendar.id }, { color: e.target.value }), calendar.id)}
         />
       }

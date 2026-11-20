@@ -1,6 +1,7 @@
-import { DAY, day, duration, first, text, time, wallTime, type Wall } from './ical.ts'
+import { day, duration, first, text, time, wallTime, type Wall } from './ical.ts'
+import { DAY_MS, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
-import { ruleOfParts, ruleParts, WEEKDAYS } from './rrule.ts'
+import { byDayOf, FREQUENCIES, ruleOfParts, ruleParts, WEEKDAYS } from './rrule.ts'
 
 /*
  * Expands repeating events into occurrences (RFC 5545, 3.3.10 and 3.8.5). The RRULE is evaluated in the wall time of
@@ -13,7 +14,6 @@ import { ruleOfParts, ruleParts, WEEKDAYS } from './rrule.ts'
  * occurrence rather than a wrong guess.
  */
 
-const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
 const UNSUPPORTED = ['BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE', 'BYSECOND']
 // Upper bound on the periods (days, weeks, months or years) evaluated for one rule.
 const PERIODS = 100_000
@@ -22,7 +22,7 @@ export type Rule = ReturnType<typeof parseRule>
 export type Timed = { key: string; start: string; end: string; allDay: boolean; startMs: number; endMs: number }
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
-const startOfDay = (wall: number) => wall - mod(wall, DAY)
+const startOfDay = (wall: number) => wall - mod(wall, DAY_MS)
 const weekday = (wall: number) => new Date(wall).getUTCDay()
 const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
 const numbers = (value: string | undefined) => (value ? value.split(',').map(Number).filter((n) => Number.isInteger(n) && n !== 0) : [])
@@ -30,17 +30,12 @@ const numbers = (value: string | undefined) => (value ? value.split(',').map(Num
 /** Parses an RRULE value into { freq, interval, count, until, byDay: [{ nth, weekday }], byMonthDay, byMonth (0-based), bySetPos, wkst, supported }. */
 export function parseRule(value: string | null | undefined) {
   const parts = ruleParts(value)
-  const byDay = (parts.BYDAY ?? '')
-    .split(',')
-    .map((d) => d.match(/^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/))
-    .filter((m) => m != null)
-    .map(([, nth, d]) => ({ nth: nth ? +nth : 0, weekday: WEEKDAYS.indexOf(d) }))
   return {
     freq: parts.FREQ,
     interval: Math.max(1, +parts.INTERVAL || 1),
     count: parts.COUNT ? +parts.COUNT : null,
     until: parts.UNTIL ?? null,
-    byDay,
+    byDay: byDayOf(parts.BYDAY),
     byMonthDay: numbers(parts.BYMONTHDAY),
     byMonth: numbers(parts.BYMONTH).map((m) => m - 1),
     bySetPos: numbers(parts.BYSETPOS),
@@ -71,7 +66,7 @@ function monthDays(year: number, month: number, rule: Rule, fallback: number) {
 /** The days a YEARLY rule without BYMONTH picks by BYDAY alone; the nth weekday is counted within the year. */
 function yearDays(year: number, rule: Rule) {
   const all: number[] = []
-  for (let d = Date.UTC(year, 0, 1); d < Date.UTC(year + 1, 0, 1); d += DAY) all.push(d)
+  for (let d = Date.UTC(year, 0, 1); d < Date.UTC(year + 1, 0, 1); d += DAY_MS) all.push(d)
   return rule.byDay.flatMap(({ nth, weekday: wd }) => {
     const matching = all.filter((d) => weekday(d) === wd)
     if (!nth) return matching
@@ -86,7 +81,7 @@ function period(rule: Rule, start: number, k: number) {
   const [y, m, d] = [startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate()]
   const inMonths = (days: number[]) => (rule.byMonth.length ? days.filter((w) => rule.byMonth.includes(new Date(w).getUTCMonth())) : days)
   if (rule.freq === 'DAILY') {
-    const at = startOfDay(start) + k * rule.interval * DAY
+    const at = startOfDay(start) + k * rule.interval * DAY_MS
     const date = new Date(at)
     const length = daysIn(date.getUTCFullYear(), date.getUTCMonth())
     const keep =
@@ -95,9 +90,9 @@ function period(rule: Rule, start: number, k: number) {
     return { begins: at, days: keep ? inMonths([at]) : [] }
   }
   if (rule.freq === 'WEEKLY') {
-    const begins = startOfDay(start) - mod(weekday(start) - rule.wkst, 7) * DAY + k * rule.interval * 7 * DAY
+    const begins = startOfDay(start) - mod(weekday(start) - rule.wkst, 7) * DAY_MS + k * rule.interval * 7 * DAY_MS
     const wanted = rule.byDay.length ? rule.byDay.map((b) => b.weekday) : [weekday(start)]
-    return { begins, days: inMonths(Array.from({ length: 7 }, (_, i) => begins + i * DAY).filter((w) => wanted.includes(weekday(w)))) }
+    return { begins, days: inMonths(Array.from({ length: 7 }, (_, i) => begins + i * DAY_MS).filter((w) => wanted.includes(weekday(w)))) }
   }
   if (rule.freq === 'MONTHLY') {
     const begins = Date.UTC(y, m + k * rule.interval, 1)
@@ -121,7 +116,7 @@ export function* walls(rule: Rule | { supported: false }, start: number, limit: 
   yield start
   if (!rule.supported) return
   let emitted = 1
-  const timeOfDay = mod(start, DAY)
+  const timeOfDay = mod(start, DAY_MS)
   for (let k = 0; k < PERIODS; k++) {
     const { begins, days } = period(rule, start, k)
     if (begins > limit) return
@@ -158,8 +153,8 @@ function lengthOf(event: Component, zones: Component[], start: Wall) {
   const end = wallTime(first(event, 'DTEND'), zones)
   if (end) return start.allDay ? Math.max(0, end.wall - start.wall) : Math.max(0, end.instant(end.wall) - start.instant(start.wall))
   const length = duration(text(event, 'DURATION'))
-  if (length != null) return start.allDay ? Math.round(length / DAY) * DAY : length
-  return start.allDay ? DAY : 0
+  if (length != null) return start.allDay ? Math.round(length / DAY_MS) * DAY_MS : length
+  return start.allDay ? DAY_MS : 0
 }
 
 /** The values of all EXDATE or RDATE lines as wall times, each read in its line's zone. */
@@ -188,11 +183,11 @@ export function occurrencesOf(event: Component, zones: Component[], from: number
   const rrule = first(event, 'RRULE')
   const rule: Rule | { supported: false; until?: undefined } = rrule ? parseRule(rrule.value) : { supported: false }
   // Wall times differ from instants by at most 14 hours, so a day of slack covers the window.
-  const limit = to + DAY
+  const limit = to + DAY_MS
   const found = [...walls(rule, start.wall, limit, untilOf(rule.until, start))].map(at)
   for (const extra of listed(event, 'RDATE', zones)) {
     if (start.allDay) found.push(at(extra.wall))
-    else found.push(fromInstant(extra.allDay ? start.instant(extra.wall + mod(start.wall, DAY)) : extra.instant(extra.wall)))
+    else found.push(fromInstant(extra.allDay ? start.instant(extra.wall + mod(start.wall, DAY_MS)) : extra.instant(extra.wall)))
   }
   // An EXDATE names an occurrence by its start or by its date alone.
   const exdates = listed(event, 'EXDATE', zones)
@@ -256,8 +251,8 @@ export function expand(events: Component[], zones: Component[], from: number, to
 
 /** Whether the master event has an occurrence at `key`; a change may name one outside the window. */
 function occursAt(master: Component, zones: Component[], key: string) {
-  const at = key.length === 10 ? new Date(`${key}T00:00:00`).getTime() : Date.parse(key)
-  return occurrencesOf(master, zones, at - DAY, at + DAY).some((o) => o.key === key)
+  const at = msOf(key)
+  return occurrencesOf(master, zones, at - DAY_MS, at + DAY_MS).some((o) => o.key === key)
 }
 
 /** A changed occurrence is a single time; its own repeat lines are ignored. */
@@ -280,7 +275,7 @@ function positionIn(wall: number, fromEnd: boolean) {
  * its position in the month (BYDAY=1MO, BYMONTHDAY=31 or -1) recomputed there.
  */
 export function movedRule(value: string, from: number, to: number) {
-  const days = Math.round((to - from) / DAY)
+  const days = Math.round((to - from) / DAY_MS)
   if (!days) return value
   const rule = parseRule(value)
   const [was, now] = [new Date(from), new Date(to)]

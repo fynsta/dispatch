@@ -1,6 +1,6 @@
 // The images HTML mail shows from its own parts are kept in the copy, so recent mail reads offline with them. Remote
 // images stay blocked, offline as online.
-async ({ sleep, $, say, press, keydown, click, row, network }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, network }) => {
   const seen = []
   const rows = () => `rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 50)).join(' | ')}`
   try {
@@ -11,20 +11,14 @@ async ({ sleep, $, say, press, keydown, click, row, network }) => {
   async function run() {
   const frame = () => [...document.querySelectorAll('iframe.mail')].at(-1)
   const images = () => [...(frame()?.contentDocument?.images ?? [])].map((i) => `${i.src.startsWith('data:') ? 'data: image' : i.src}${i.complete && i.naturalWidth ? ` (${i.naturalWidth}px wide, shows)` : ' (not shown)'}`)
-  const until = async (check, ms = 40000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
 
-  await until(() => $('.list-row'))
+  await until('the list', () => $('.list-row'), 40000)
   await sleep(1200)
   await say('Online, a message shows the images it carries itself', 2000)
   seen.push(`rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 50)).join(' | ')}`)
   if (!row(/Your table on Friday/)) return seen
   await click(row(/Your table on Friday/))
-  await until(() => frame()?.contentDocument?.images?.length)
+  await until('the images', () => frame()?.contentDocument?.images?.length, 40000)
   await sleep(1200)
   seen.push(`online, café: ${images().join(' | ')}`)
   await say('Remote images stay blocked until you allow them', 2400)
@@ -41,7 +35,7 @@ async ({ sleep, $, say, press, keydown, click, row, network }) => {
   await say('This message was never opened here', 2200)
   if (!row(/Your trip to/)) return seen
   await click(row(/Your trip to/))
-  await until(() => frame()?.contentDocument?.images?.length, 20000)
+  await until('the images', () => frame()?.contentDocument?.images?.length)
   await sleep(1500)
   seen.push(`offline, trip: ${images().join(' | ')}`)
   await say('It reads from the copy, with its own image', 2800)

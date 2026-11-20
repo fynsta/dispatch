@@ -1,4 +1,4 @@
-import { getAccount, listAccounts, saveAccount, type Account } from '../accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts, saveAccount, type Account } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { needsAccess } from '../accounts/apis.ts'
 import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from '../accounts/graph.ts'
@@ -62,7 +62,7 @@ export const onAccountsChanged = (listener: () => void) => (accountsChanged = li
  * says what a member may send as, so this is all Dispatch knows.
  */
 export function sendRefused(account: Pick<Account, 'id'>, refused: boolean, { onBehalf = false } = {}) {
-  const current: Account | undefined = listAccounts().find((candidate: Account) => candidate.id === account.id)
+  const current = findAccount(account.id)
   if (!current?.via) return
   const behalf = refused ? current.sendsOnBehalf : onBehalf ? (current.sendsOnBehalf ?? new Date().toISOString()) : undefined
   if (Boolean(current.sendRefused) === refused && current.sendsOnBehalf === behalf) return

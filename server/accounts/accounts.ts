@@ -30,8 +30,13 @@ handOverEach(
   'accounts',
 )
 
+export const findAccount = (id: string | null | undefined): Account | undefined => listAccounts().find((candidate) => candidate.id === id)
+
+/** `accounts` with the one whose ID is `first` moved to the front. */
+export const firstOf = <A extends { id: string }>(accounts: A[], first: string | null | undefined) => accounts.toSorted((a, b) => Number(b.id === first) - Number(a.id === first))
+
 export function getAccount(id: string): Account {
-  const account = listAccounts().find((candidate) => candidate.id === id)
+  const account = findAccount(id)
   if (!account) throw Object.assign(new Error(t('That account no longer exists.')), { code: 'NO_ACCOUNT' })
   return account
 }

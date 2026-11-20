@@ -1,23 +1,20 @@
 import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, displayName, itemOf } from '../api'
+import { call, itemOf } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
 import { clock, describe } from '../times'
 import { NewTime } from './NewTime'
+import { ANSWERS } from './answers'
 import { dayAndHours, when } from './meetingTimes'
 import { Changed, ChangedMail } from '../mail/Booked'
 import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-const ANSWERS = [
-  ['accepted', phrase('Yes')],
-  ['tentative', phrase('Maybe')],
-  ['declined', phrase('No')],
-] as const
 // Notice text per answer status.
 const SAID: Record<string, string> = {
   accepted: phrase('{name} said yes'),
@@ -204,7 +201,7 @@ export function InviteCard({
       actions={
         askable && (
           <div className="invite-answers" role="group" aria-label={t('Going?')}>
-            {ANSWERS.map(([value, label]) => (
+            {ANSWERS.map(({ answer: value, label }) => (
               <button
                 key={value}
                 className="ghost"

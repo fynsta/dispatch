@@ -1,7 +1,7 @@
 import express from 'express'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
-import { listAccounts, type Account } from './accounts/accounts.ts'
+import { findAccount, listAccounts } from './accounts/accounts.ts'
 import { windowsShown } from './onScreen.ts'
 import { settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
@@ -12,6 +12,7 @@ import * as log from './log.ts'
 import { setPlatform, type Platform } from './platform.ts'
 import { pictureOf } from './contacts/pictures.ts'
 import * as reach from './net/reach.ts'
+import { isLoopback } from './net/public-only.ts'
 import { reputation } from './trust/reputation.ts'
 import { startRunning, type Running } from './running.ts'
 import * as schedule from './mail/schedule.ts'
@@ -132,7 +133,7 @@ export async function startServer({
   if (keepLog) (log.openLog(), stalls.start())
   if (keepCache) cache.open()
   // Drop the mail copy of accounts removed while Dispatch quit before forgetAccount finished.
-  for (const id of cache.keptAccounts()) if (!listAccounts().some((account: Account) => account.id === id)) cache.forget(id)
+  for (const id of cache.keptAccounts()) if (!findAccount(id)) cache.forget(id)
   // Later log lines refer to accounts by ID; log each account's servers once.
   listAccounts().forEach((account: MailAccount) => log.info('account', servers(account)))
   desktop?.theme?.(settings().appearance?.theme)
@@ -189,12 +190,11 @@ export async function startServer({
   // Local addresses (the app's window, a proxy beside the server) are never limited.
   const wrong: Map<string, number[]> = new Map()
   const wrongLately = (ip: string, now = Date.now()) => (wrong.get(ip) ?? []).filter((at) => at > now - 10 * 60_000)
-  const local = (ip: string | undefined) => /^(127\.|::1$|::ffff:127\.)/.test(ip ?? '')
   app.use('/api', (req: Req, res: Res, next: Next) => {
     const ip = req.ip ?? ''
-    if (!local(ip) && wrongLately(ip).length >= 20) return res.status(429).json({ error: t('Too many wrong tokens from here. Try again in a few minutes.') })
+    if (!isLoopback(ip) && wrongLately(ip).length >= 20) return res.status(429).json({ error: t('Too many wrong tokens from here. Try again in a few minutes.') })
     if (isToken(req.get('x-dispatch-token') ?? fromCookie(req)) || asFile(req) || fromShortcuts(req)) return next()
-    if (!local(ip)) {
+    if (!isLoopback(ip)) {
       wrong.set(ip, [...wrongLately(ip), Date.now()])
       if (wrong.size > 10_000) for (const ip of wrong.keys()) if (!wrongLately(ip).length) wrong.delete(ip)
     }

@@ -1,13 +1,7 @@
 // A flight or a hotel stay that Gmail put in no calendar offers Add to calendar on its card, which makes its event at
 // once, named as Gmail names them, and the card then shows it with Show in calendar.
-async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button }) => {
   const seen = []
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   const foot = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? 'none'
   const back = () => press('U', () => keydown(document.body, 'u'))
   const ahead = (days) => new Date(Date.now() + days * 86_400_000)
@@ -43,18 +37,18 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button }) 
         '+1 310-555-0142',
       ),
     })
-    await until(() => row(/Pinecrest Inn/) && row(/Boarding pass/))
+    await until('the mail', () => row(/Pinecrest Inn/) && row(/Boarding pass/))
     await sleep(1500)
 
     await say('Gmail put neither of these in the calendar', 2400)
     await click(row(/Boarding pass/))
-    await until(() => button(/^Add to calendar$/))
-    seen.push(`flight: ${foot('.flight-stubs-foot')}`)
+    await until('Add to calendar', () => button(/^Add to calendar$/))
+    seen.push(`flight: ${foot('.flight-stubs .booked-foot')}`)
     await pointAt(button(/^Add to calendar$/))
     await say('Add to calendar makes its event', 2000)
     await click(button(/^Add to calendar$/))
-    await until(() => button(/Show in calendar/))
-    seen.push(`flight after: ${foot('.flight-stubs-foot')}`, `notice: ${$('.toast, [role="status"]')?.innerText ?? 'none'}`)
+    await until('Show in calendar', () => button(/Show in calendar/))
+    seen.push(`flight after: ${foot('.flight-stubs .booked-foot')}`, `notice: ${$('.toast, [role="status"]')?.innerText ?? 'none'}`)
     await pointAt(button(/Show in calendar/))
     await say('Now the card shows it', 1800)
     await pointAt(null)
@@ -62,16 +56,16 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button }) 
     await sleep(800)
 
     await click(row(/Pinecrest Inn/))
-    await until(() => button(/^Add to calendar$/))
+    await until('Add to calendar', () => button(/^Add to calendar$/))
     seen.push(`stay: ${foot('.booked-foot')}`)
     await pointAt(button(/^Add to calendar$/))
     await say('A hotel stay, all day from check-in to check-out', 2400)
     await click(button(/^Add to calendar$/))
-    await until(() => button(/Show in calendar/))
+    await until('Show in calendar', () => button(/Show in calendar/))
     seen.push(`stay after: ${foot('.booked-foot')}`)
     await say('A stay runs from check-in through check-out', 2600)
     await click(button(/Show in calendar/))
-    await until(() => $('.calendar') && /Stay at Pinecrest Inn/.test($('.calendar').innerText))
+    await until('the stay in the calendar', () => $('.calendar') && /Stay at Pinecrest Inn/.test($('.calendar').innerText))
     seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Stay at Pinecrest Inn[^\n]*/)[0]}`)
     await sleep(3000)
   } catch (e) {

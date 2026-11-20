@@ -11,6 +11,7 @@ import type { Picture } from './vcard.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import * as log from '../log.ts'
+import { pool } from '../scheduler.ts'
 import { keeper } from './kept.ts'
 import { t } from '../text/words.ts'
 import type { AddressBook } from '../api/people.js'
@@ -227,19 +228,7 @@ export async function groups() {
 }
 
 // Every row of a list asks for a picture, so directory queries run a few at a time instead of one connection per row.
-const AT_ONCE = 3
-let running = 0
-const waiting: (() => void)[] = []
-async function queued<T>(work: () => Promise<T>) {
-  if (running >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve))
-  running++
-  try {
-    return await work()
-  } finally {
-    running--
-    waiting.shift()?.()
-  }
-}
+const queued = pool(3)
 
 /** Finds who has `address` in a directory; undefined when nobody does. */
 export async function lookup(address: string) {

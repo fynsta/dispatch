@@ -1,6 +1,7 @@
 import { CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { displayName, FEEDS } from '../api'
+import { FEEDS } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { useAsked } from '../useCalled'
 import type { QuickLook } from './FileViewer'
 import { ConversationAsk } from '../ai/ConversationAsk'
@@ -8,25 +9,25 @@ import { SuggestedTasks } from '../ai/SuggestedTasks'
 import { foreign, useTranslated, type Translatable, type Translating } from '../ai/Translation'
 import { sameLanguage } from '../../../server/translation/translators.ts'
 import { SenderAvatar } from '../components/Avatar'
-import { useAppearance } from './appearance'
+import { useAppearance } from '../appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
 import { answeringMissing, isQuoted, quotedBy, withQuoted } from './quoted'
 import type { Bodies } from './bodies'
-import { ContextMenu } from '../components/ContextMenu'
+import { Action } from '../components/Action'
+import { useContextMenu } from '../components/ContextMenu'
 import { FileCount } from '../components/FileCard'
-import type { Command } from '../components/Palette'
 import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
-import { Label, shortDate } from './MessageList'
+import { Label } from './MessageList'
 import type { Thread } from './threads'
 import { t, tn, tx } from '../i18n'
-import { stamp } from '../times'
+import { shortDate, stamp } from '../times'
 import { FindBar } from '../components/FindBar'
 import { useConversationFind } from './useConversationFind'
 import { titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
-import { FIELDS, Named, Recipients, recipientName, type Field } from './Recipients'
-import { linkCommands, type Images } from './reading'
+import { FIELDS, Named, Recipients, recipientName, senderName, type Field } from './Recipients'
+import { linkCommands, pageLink, type Images } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { EventDraft, Invite } from '../../../server/api/calendar.js'
@@ -150,7 +151,7 @@ export type Props = {
 
 export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of a feed item's title link.
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const { open: openMenu, menu } = useContextMenu({ withKeys: true })
   const key = useKey()
   // With the messages that replies quote and the conversation lacks, read from those replies once their bodies load.
   const [bodiesRead, setBodiesRead] = useState(0)
@@ -235,11 +236,8 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   }
 
   function go(delta: number) {
-    const next = list[Math.max(0, Math.min(list.length - 1, focused + delta))]
-    setFocusId(next.id)
+    show(list[Math.max(0, Math.min(list.length - 1, focused + delta))])
     setPicked(true)
-    setToggled((was) => new Map(was).set(next.id, true))
-    scrollTo.current = next.id
   }
 
   // Recipient lines unfolded to show everyone, keyed as `${message id} ${field}`.
@@ -364,7 +362,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !own(m.from) ? () => onPerson(m.from) : undefined)
   const feedTitle = (m: Summary) => t('Show {feed}', { feed: displayName(m.from) })
   // Screen-reader label for a message: sender and date.
-  const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: stamp(new Date(m.date)) })
+  const heard = (m: Summary) => t('From {name}, {date}', { name: senderName(m.from, own), date: stamp(new Date(m.date)) })
 
   return (
     <div className="reader" ref={root}>
@@ -380,15 +378,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
         >
           {/* A feed item's title links to its page. */}
           {thread.latest.link ? (
-            <a
-              className="title-link"
-              href={thread.latest.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={titled(t('Open in the browser'), key('browser'))}
-              onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(thread.latest.link!))}
-              onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: linkCommands(thread.latest.link!, onOpenLink, onOpenAs, opensBehind) }))}
-            >
+            <a className="title-link" {...pageLink(thread.latest.link, key('browser'), onOpenLink, (e) => openMenu(e, linkCommands(thread.latest.link!, onOpenLink, onOpenAs, opensBehind)))}>
               {subject || t('(no subject)')}
             </a>
           ) : (
@@ -496,7 +486,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       <div className="reader-who">
                         <div>
                           <Named person={m.from} onPerson={showSender(m)} title={m.feed && feedTitle(m)} onMenu={onPersonMenu}>
-                            <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
+                            <strong>{senderName(m.from, own)}</strong>
                           </Named>{' '}
                           <span className="muted">{m.accountId === FEEDS && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
                           <SignedMark summary={m} bodies={bodies} version={safetyVersion} />
@@ -536,15 +526,9 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       {/* The buttons preserve the text selection, which the reply quotes. */}
                       {!m.draft && thread.accountId !== FEEDS && (
                         <span className="message-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
-                          <button className="icon small" aria-label={t('Reply to this message')} title={titled(t('Reply to this message'), key('reply'))} onClick={() => replyTo('reply', m)}>
-                            <Reply size={15} />
-                          </button>
-                          <button className="icon small" aria-label={t('Reply all to this message')} title={titled(t('Reply all to this message'), key('reply-all'))} onClick={() => replyTo('all', m)}>
-                            <ReplyAll size={15} />
-                          </button>
-                          <button className="icon small" aria-label={t('Forward this message')} title={titled(t('Forward this message'), key('forward'))} onClick={() => replyTo('forward', m)}>
-                            <Forward size={15} />
-                          </button>
+                          <Action className="small" icon={<Reply size={15} />} label={t('Reply to this message')} keys={key('reply')} onClick={() => replyTo('reply', m)} />
+                          <Action className="small" icon={<ReplyAll size={15} />} label={t('Reply all to this message')} keys={key('reply-all')} onClick={() => replyTo('all', m)} />
+                          <Action className="small" icon={<Forward size={15} />} label={t('Forward this message')} keys={key('forward')} onClick={() => replyTo('forward', m)} />
                         </span>
                       )}
                     </div>
@@ -578,7 +562,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                 ) : (
                   <button className={isQuoted(m) ? 'reader-message folded is-quoted' : 'reader-message folded'} aria-expanded={false} onClick={() => toggle(m)} {...marks}>
                     {sender(m, true)}
-                    <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
+                    <strong>{senderName(m.from, own)}</strong>
                     <span className="snippet">{m.draft ? tag : snippetOf(m)}</span>
                     {!!m.files?.length && <FileCount n={m.files.length} className="folded-files" />}
                     <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : shortDate(m.date)}</time>
@@ -599,7 +583,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
           </button>
         )}
       </article>
-      {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
+      {menu}
     </div>
   )
 }

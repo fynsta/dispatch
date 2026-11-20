@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dayIn, freeTimes, instantAt, isFree, settled } from './availability.ts'
+import { freeTimes, instantAt, isFree, settled } from './availability.ts'
+import { dayIn } from '../text/zones.ts'
 
 // Wednesday 21 October 2026, 10:00 in Zurich (CEST, UTC+2).
 const NOW = Date.parse('2026-10-21T08:00:00Z')
@@ -15,6 +16,11 @@ describe('settled', () => {
     expect(s.lengths).toEqual([30, 60])
     expect(s.perDay).toBeNull()
     expect(s.notice).toBe(240)
+  })
+
+  it('drops days off on a day no calendar has', () => {
+    const s = settled({ daysOff: [{ from: '2026-02-30' }, { from: '2026-03-01', to: '2026-13-01' }, { from: '2026-03-02' }] })
+    expect(s.daysOff).toEqual([{ from: '2026-03-02', to: '2026-03-02' }])
   })
 })
 

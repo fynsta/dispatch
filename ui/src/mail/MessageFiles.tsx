@@ -5,7 +5,7 @@ import { dragOut, FileCard, looking } from '../components/FileCard'
 import { hasPages, isPicture } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
-import { size } from '../compose/largest'
+import { size } from '../sizes'
 import type { QuickLook } from './FileViewer'
 import type { Message, Summary } from '../../../server/api/mail.js'
 

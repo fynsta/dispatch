@@ -2,8 +2,9 @@
  * Tracks shown new-mail notifications by account and inbox UID, so each can be withdrawn once its message is read or
  * leaves the inbox, in Dispatch or elsewhere. Entries older than two days are dropped; they are long out of view.
  */
+import { DAY_MS } from '../text/dates.ts'
 
-const KEPT = 2 * 86_400_000
+const KEPT = 2 * DAY_MS
 const shown: Map<string, { accountId: string; uid: number; at: number }> = new Map()
 const keyOf = (accountId: string, uid: number) => `${accountId}/${uid}`
 

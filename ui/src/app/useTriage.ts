@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { call, displayName, itemOf } from '../api'
-import { folderName, mayIn } from '../mail/folders'
+import { useEffect, useRef } from 'react'
+import { call, itemOf } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
+import { folderName, mayIn, takesMail } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { isFeed, threadFacts } from '../mail/threadFacts'
-import { conversationOf, many, newestFirst, type Thread } from '../mail/threads'
+import { conversationOf, many, newestFirst, newestWith, type Thread } from '../mail/threads'
+import { browse } from '../browser'
+import { useContextMenu } from '../components/ContextMenu'
 import { describe, snoozeChoices, timeInSentence } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
@@ -39,7 +42,7 @@ export function useTriage({
   taskFrom?: (thread: Thread, markDone: (list: Thread[]) => void) => void
   unfollow: (ids: string[]) => void
 }) {
-  const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
+  const { accounts, settings, notify, k, bodies, folders, refreshFolders, makeFolder, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole, viewKey, latestView } = useView()
   // `bulk`: every conversation of the view or search, selected with ⌘A; actions on it ask for confirmation first.
@@ -328,11 +331,7 @@ export function useTriage({
   }
 
   /** The mailing list a conversation came through, from the newest message whose body has been fetched. */
-  const mailingListOf = (thread: Thread) =>
-    [...thread.messages]
-      .reverse()
-      .map((m) => bodies.ready(m)?.list)
-      .find(Boolean)
+  const mailingListOf = (thread: Thread) => newestWith(thread, (m) => bodies.ready(m)?.list)
 
   /** Mutes the mailing list a conversation came through: it and the list's other inbox mail are marked done, and later mail goes to Done, read. Unmutes a muted list. */
   function toggleMuteList(thread: Thread) {
@@ -353,14 +352,19 @@ export function useTriage({
 
   /** Opens a page in the browser; in the desktop app it can open behind Dispatch (Settings → Views, for feed pages). */
   function openPage(url: string, behind = settings.feedsBehind === true) {
-    if (!canOpen.open) return void window.open(url, '_blank', 'noopener,noreferrer')
+    if (!canOpen.open) return browse(url)
     call('POST /api/open', { url, behind }).catch((e) => notify(e.message))
   }
 
+  /** The page the newest message's action button points to, from the list or a fetched body. */
+  const actionOf = (thread: Thread) => newestWith(thread, (m) => m.action?.url ?? bodies.ready(m)?.action?.url)
+
+  /** Whether ⇧O has a page to open for the conversation: a feed item's, or one a message's action button points to. */
+  const opensPage = (thread: Thread) => Boolean(thread.latest.link || actionOf(thread))
+
   /** ⇧O: opens the pages feed items are about, behind Dispatch when set. For mail, opens the sender's page that the newest message's action button points to (from the list or fetched bodies). */
   function openInBrowser(list: Thread[]) {
-    const pages = (thread: Thread) => [...thread.messages].reverse().map((m) => m.action?.url ?? bodies.ready(m)?.action?.url).find(Boolean)
-    const actions = list.filter((thread) => !isFeed(thread)).map(pages).filter((url): url is string => Boolean(url))
+    const actions = list.filter((thread) => !isFeed(thread)).map(actionOf).filter((url): url is string => Boolean(url))
     // A post about an external page opens that page.
     const links = list.map((t) => t.latest.external ?? t.latest.link).filter((link): link is string => Boolean(link))
     if (!links.length && !actions.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('This message points to no page.'))
@@ -438,7 +442,7 @@ export function useTriage({
       }),
     )
     // A sender that only offers a web page: open it in the browser.
-    for (const r of results) if (r.how === 'page' && r.url) window.open(r.url, '_blank', 'noopener')
+    for (const r of results) if (r.how === 'page' && r.url) openPage(r.url, false)
     const done = results.filter((r) => r.how !== 'none' && r.how !== 'failed')
     const left = results.length - done.length
     const [one] = results
@@ -477,9 +481,8 @@ export function useTriage({
     const [accountId] = accountIds
     const here = new Set(list.map((t) => t.folder))
     const own = folders[accountId] ?? []
-    // Snoozed is reserved for H: a conversation moved there by hand would have no wake time.
     const commands = own
-      .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed' && mayIn(f, 'insert'))
+      .filter((f) => !here.has(f.path) && takesMail(f))
       .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(f) })) }))
     const account = accounts!.find((a) => a.id === accountId)!
     // An unused name creates that folder among the account's own and moves the conversations there.
@@ -492,8 +495,7 @@ export function useTriage({
           group: nameOf(accountId),
           run: async () => {
             try {
-              const { path } = await call('POST /api/folders', { accountId, name, parent: null })
-              await refreshFolders()
+              const { path } = await makeFolder(accountId, name)
               move(list, { path }, tn(list.length, 'Moved to the new folder {name}', '{n} moved to the new folder {name}', { name }))
             } catch (e) {
               notify((e as Error).message)
@@ -508,7 +510,7 @@ export function useTriage({
   const { shownLabels, chooseLabels } = useLabels({ isGmail, asksFirst, nextAfter, feedsCannot })
 
   // ——— The list's context menu for a conversation: the key actions, on the one under the pointer. ———
-  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const { openAt, menu: rowMenu } = useContextMenu({ withKeys: true })
 
   /**
    * Right-click on a conversation: the menu acts on it, or on all checked ones if it is among them. Right-clicking an
@@ -522,7 +524,7 @@ export function useTriage({
       setChecked(new Set())
       setSelectedId(row.latest.id)
     }
-    setRowMenu({ x, y, items: rowCommands(i, list) })
+    openAt(x, y, rowCommands(i, list))
   }
 
   function rowCommands(i: number, list: Thread[]): Command[] {
@@ -531,7 +533,7 @@ export function useTriage({
     const group = (name: string) => ({ group: name })
     const unseen = list.some((t) => !t.seen)
     const unstarred = list.some((t) => !t.starred)
-    const pages = list.some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? bodies.ready(m)?.action))
+    const pages = list.some(opensPage)
     const doneLabel = mail ? t('Done') : t('Mark read')
     // In another user's shared folder, only offer what its rights allow.
     const movable = mayMove(list)
@@ -579,6 +581,7 @@ export function useTriage({
     muteListLabel,
     openPage,
     openInBrowser,
+    opensPage,
     spam,
     snooze,
     wakeOf,
@@ -587,7 +590,6 @@ export function useTriage({
     shownLabels,
     chooseLabels,
     rowMenu,
-    closeRowMenu: () => setRowMenu(null),
     openRowMenu,
     feedsCannot,
   }

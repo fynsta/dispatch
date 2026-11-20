@@ -1,10 +1,7 @@
 // Ask your mail (⌘J from the list) about flights: while it searches, then an answer written as a list with bold, its
 // [1]s as buttons. The provider is a stand-in for Anthropic (scripts/demo/ai-stub.mjs) answering with the seed's replies.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, shot }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, shot }) => {
   const seen = []
-  const until = async (done, ms = 20000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(50)
-  }
 
   await say('⌘J from the list asks all your mail', 1500)
   await press('⌘J', () => keydown(document.body, 'j', { metaKey: true }))
@@ -14,7 +11,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, shot }) => {
   await sleep(150)
   seen.push(`while searching: ${$('.ask-mail .palette-list')?.textContent.trim()}`)
   shot?.('ask-searching')
-  await until(() => $('.ask-answer') && !$('.ask-answer[aria-busy]'))
+  await until('the answer', () => $('.ask-answer') && !$('.ask-answer[aria-busy]')).catch(() => null)
   await sleep(300)
   shot?.('ask-answer')
   seen.push(`answer html: ${$('.ask-answer')?.innerHTML}`)

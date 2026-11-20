@@ -1,6 +1,6 @@
 // Reading messages from the server: list summaries, text, HTML, inline images, raw source, and the full parsed message for the reader.
 import { Splitter } from '@zone-eu/mailsplit'
-import { isRobot } from '../text/addresses.ts'
+import { bareId, isRobot, peopleIn } from '../text/addresses.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
@@ -10,7 +10,7 @@ import * as cached from './cacheReading.ts'
 import { listedFiles } from './cachePages.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
-import { headerIn, headOf } from '../text/mime.ts'
+import { headerIn, headOf, textOfBytes } from '../text/mime.ts'
 import * as pgp from '../trust/pgp.ts'
 import { originOf } from './forwarded.ts'
 import { previewOf } from './preview.ts'
@@ -21,7 +21,6 @@ import { connection, inMailbox, logOut, pack, type MailAccount } from './imap.ts
 import { providerOf } from './providers.ts'
 import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
 import type { Security } from '../api/trust.js'
-import type { Folder } from '../api/mail.js'
 
 export type Fetched = FetchMessageObject
 
@@ -134,8 +133,7 @@ export function flagsOf(m: { flags?: Iterable<string>; labels?: Iterable<string>
 }
 
 /** Whether `folder` is the account's Drafts folder, per the last folder listing. */
-export const isDrafts = (accountId: string, folder: string) =>
-  (cached.folderList(accountId) ?? []).some((f: Folder) => f.path === folder && f.role === 'drafts')
+export const isDrafts = (accountId: string, folder: string) => cached.keptFolderFor(accountId, 'drafts') === folder
 
 /** A Gmail message's user-created labels as folder paths, excluding system labels like \\Inbox and \\Important. */
 export const ownLabels = (labels: Iterable<string>) => [...labels].filter((l) => !l.startsWith('\\')).sort()
@@ -229,7 +227,7 @@ export async function htmlOf(client: ImapFlow, uids: number[]) {
 }
 
 /** A part's Content-ID without angle brackets, lower-cased, matching what `cid:` references use. */
-export const contentId = (part: Pick<Part, 'id'>) => part.id?.replace(/^<|>$/g, '').trim().toLowerCase() || null
+export const contentId = (part: Pick<Part, 'id'>) => (part.id && bareId(part.id).trim().toLowerCase()) || null
 
 /**
  * The image parts that the message's HTML references by `cid:` and mailparser exposes (image/png etc., not
@@ -413,7 +411,7 @@ const serverFlags = (account: MailAccount, path: string, uid: number | string) =
 
 /** The message, after storing the sender's public key from an attached .asc file, if any. */
 export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'>>(parsed: P) {
-  await learnKeyFiles(parsed.from?.value?.[0]?.address?.toLowerCase(), parsed.attachments)
+  await learnKeyFiles(peopleIn(parsed.from)[0]?.address?.toLowerCase(), parsed.attachments)
   return parsed
 }
 
@@ -421,7 +419,7 @@ export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'
 export async function source(account: MailAccount, path: string, uid: number | string) {
   const bytes = await original(account, path, uid)
   if (!bytes) throw new Error(t('This message is gone; it may have been moved.'))
-  return sourceText(bytes)
+  return textOfBytes(bytes)
 }
 
 /**
@@ -432,15 +430,6 @@ export function original(account: MailAccount, path: string, uid: number | strin
   return keptFirst(account, path, uid, (bytes) => bytes, () =>
     inMailbox(account, path, async (client) => (await client.fetchOne(String(uid), { source: true }, { uid: true }) || null)?.source ?? null),
   )
-}
-
-/** A message's bytes as text: UTF-8, or Windows-1252 when they aren't valid UTF-8 (8-bit mail in an older charset), which keeps ä and é instead of �. */
-export function sourceText(bytes: Uint8Array) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes)
-  }
 }
 
 /**

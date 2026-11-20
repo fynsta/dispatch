@@ -3,11 +3,8 @@
 // for Anthropic (scripts/demo/ai-stub.mjs) answering with the seed's replies.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const seen = []
-  const until = async (done, ms = 20000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
   const answers = () => [...document.querySelectorAll('.ai-answer')].map((a) => a.textContent.trim())
   const busy = (selector) => Boolean($(`${selector}[aria-busy]`))
 
@@ -16,13 +13,13 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   await sleep(1500)
   await say('⌘J while reading: what the conversation is about')
   await press('⌘J', () => keydown(document.body, 'j', { metaKey: true }))
-  await until(() => $('.ai-exchange') && !busy('.ai-exchange'))
+  await until('the answer', () => $('.ai-exchange') && !busy('.ai-exchange')).catch(() => null)
   seen.push(`summary: ${answers()[0]}`)
   await sleep(2600)
   await say('Then ask about it')
   await typeIn($('.ai-panel input'), 'which tiles did we pick?', 45)
   await press('↵', () => keyHere('Enter'))
-  await until(() => document.querySelectorAll('.ai-exchange').length === 2 && !busy('.ai-exchange'))
+  await until('the second answer', () => document.querySelectorAll('.ai-exchange').length === 2 && !busy('.ai-exchange')).catch(() => null)
   seen.push(`answer: ${answers()[1]}`)
   await sleep(2200)
   await press('Esc', () => keyHere('Escape'))
@@ -41,14 +38,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   await sleep(400)
   await typeIn($('.ask-mail input'), 'when does my lease end?', 45)
   await press('↵', () => keyHere('Enter'))
-  await until(() => $('.ask-answer') && !busy('.ask-answer'))
+  await until('the answer from the mail', () => $('.ask-answer') && !busy('.ask-answer')).catch(() => null)
   seen.push(`searched for: ${[...document.querySelectorAll('.ask-mail code')].map((c) => c.textContent).join('')}`)
   seen.push(`ask: ${$('.ask-answer')?.textContent}`)
   seen.push(`read: ${[...document.querySelectorAll('.ask-source')].map((s) => s.textContent).join(' | ')}`)
   await say('It searched in English and German, and answers from what it found', 3000)
   await say('Each [1] opens the message it comes from')
   await click($('.ask-answer .cite'))
-  await until(() => $('.reader h1'))
+  await until('the reader', () => $('.reader h1')).catch(() => null)
   await sleep(600)
   seen.push(`opened: ${$('.reader h1')?.textContent}`)
   await sleep(2400)
@@ -64,7 +61,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   await typeIn($('form.search input'), '? the power company’s invoice with the PDF', 40)
   await press('↵', () => $('form.search').requestSubmit())
   await say('It knows whom you have mail with, tries a few searches, and keeps the one that finds it')
-  await until(() => $('form.search input')?.value.startsWith('from:'))
+  await until('the search', () => $('form.search input')?.value.startsWith('from:')).catch(() => null)
   await sleep(1500)
   seen.push(`search: ${$('form.search input')?.value} → ${[...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')}`)
   await say('…which you can see, and change', 2400)

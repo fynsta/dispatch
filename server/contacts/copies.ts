@@ -1,4 +1,4 @@
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { findAccount, getAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { t } from '../text/words.ts'
 import * as log from '../log.ts'
@@ -37,7 +37,7 @@ export async function copyPlaces(address: string, addresses: string[], mailIn: s
 }
 
 const hasContacts = (accountId: string) => {
-  const account = listAccounts().find((a) => a.id === accountId)
+  const account = findAccount(accountId)
   return Boolean(account && sourceOf(account))
 }
 

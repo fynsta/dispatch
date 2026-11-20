@@ -1,5 +1,5 @@
 import { between } from '../calendar/calendars.ts'
-import { msOf } from '../calendar/copy.ts'
+import { msOf } from '../text/dates.ts'
 import { languagesOf, patternsFor } from '../text/languages.ts'
 import { sameName } from './bookings.ts'
 import { matchesStay } from './hotels.ts'
@@ -60,6 +60,23 @@ export const trainOf = (summary: Title) => titledName(TITLES.trains, summary)
 export const busOf = (summary: Title) => titledName(TITLES.buses, summary)
 export const tableOf = (summary: Title) => titledName(TITLES.restaurants, summary)
 export const appointmentOf = (summary: Title) => titledName(TITLES.appointments, summary)
+
+type Titled = { kind: 'flights' | 'hotels' | 'trains' | 'buses' | 'restaurants' | 'appointments'; name: string }
+
+/**
+ * The booking an event's title says it is, as Gmail titles them, with what the title names: a flight's airline and
+ * number ("QR 124"), the hotel (of an all-day event only), the station or place. Null when it books nothing.
+ */
+export function titledBooking({ summary, allDay }: { summary: Title; allDay: boolean }): Titled | null {
+  const flight = flightOf(summary)
+  if (flight) return { kind: 'flights', name: flight.join(' ') }
+  const readers = [['hotels', allDay ? stayOf : () => null], ['trains', trainOf], ['buses', busOf], ['restaurants', tableOf], ['appointments', appointmentOf]] as const
+  for (const [kind, nameOf] of readers) {
+    const name = nameOf(summary)
+    if (name) return { kind, name }
+  }
+  return null
+}
 
 function titledName(feature: string, summary: Title) {
   const text = String(summary ?? '')

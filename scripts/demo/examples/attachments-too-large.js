@@ -1,6 +1,6 @@
 // The composer shows what the attached files come to, says so once that is more than the account can send, and asks
 // before sending them. What it returns is printed, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
   const seen = []
   const asked = () => $('.ask')?.getAttribute('aria-label') ?? 'nothing'
   const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim()).join(', ')
@@ -27,14 +27,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   seen.push(`with the agenda: ${files()}, total ${total()}`)
   attach(['workshop.mov', 45_000_000, 'video/quicktime'])
   // Reading 45 MB takes the page a moment.
-  for (let i = 0; i < 40 && !$('.too-large'); i++) await sleep(250)
+  await until('the warning', () => $('.too-large'), 10000).catch(() => null)
   seen.push(`with the recording: ${files()}, total ${total()}`)
   seen.push(`says: ${$('.too-large')?.textContent ?? 'nothing'}`)
   const accounts = await (await fetch('/api/accounts', { headers: { 'x-dispatch-token': sessionStorage.getItem('token') ?? '' } })).json()
   const id = (accounts.accounts ?? accounts)[0]?.id
   seen.push(`the server takes: ${JSON.stringify(await (await fetch(`/api/accounts/${id}/largest`, { headers: { 'x-dispatch-token': sessionStorage.getItem('token') ?? '' } })).json())}`)
   // Drafts takes it two seconds after the change, files and all.
-  for (let i = 0; i < 40 && !/Saved/.test($('.composer-foot .muted')?.textContent ?? ''); i++) await sleep(250)
+  await until('the draft saved', () => /Saved/.test($('.composer-foot .muted')?.textContent ?? ''), 10000).catch(() => null)
   seen.push(`saving: ${$('.composer-foot .muted')?.textContent ?? 'nothing'}`)
   await say('What they come to shows after them, in red once it’s more than the server takes', 3200)
   await press('⌘↵', send)

@@ -6,6 +6,7 @@
  * (`waiting:…`) until then; queued changes to it are applied to the event that was made.
  */
 import { randomUUID } from 'node:crypto'
+import { isAnswer } from './answers.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
@@ -274,7 +275,7 @@ const follow = (id: string, to: string) => hooks.changed({ type: 'calendar', ren
  * stays queued), and rejects if the server refuses.
  */
 export async function respond(id: string, answer: Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: Proposal | null; which?: Answering } = {}) {
-  if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error(t('That is not an answer.'))
+  if (!isAnswer(answer)) throw new Error(t('That is not an answer.'))
   const resource = resourceFor(id)
   if (!resource.repeats) which = 'all'
   const answersOneOccurrence = which === 'one' || !resource.repeats

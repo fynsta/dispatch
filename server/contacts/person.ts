@@ -1,11 +1,11 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { groupAddresses, groupMembers, membersAllowed } from './groups.ts'
-import { identities } from '../mail/identities.ts'
+import { everyOwnAddress } from '../mail/identities.ts'
 import { profileOf, savedContacts } from './pictures.ts'
 import { together } from './together.ts'
 import { labelled } from './address-labels.ts'
-import { isFreeMail, isRobot, takesNoReplies } from '../text/addresses.ts'
+import { domainOf, isFreeMail, isRobot, takesNoReplies } from '../text/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { nameOf } from './save-contact.ts'
 import { linkedWith } from './links.ts'
@@ -46,7 +46,7 @@ type Addresses = Set<string | undefined>
 export async function personOf(address: string) {
   address = address.trim().toLowerCase()
   const accounts = listAccounts()
-  const own: Addresses = new Set((await Promise.all(accounts.map((a) => identities(a)))).flat().map((i) => i.email))
+  const own: Addresses = await everyOwnAddress()
   const profile = (await profileOf(address).catch(() => undefined)) ?? {}
   const contact = (await savedContacts().catch(() => new Map())).get(address)
   const saved = Boolean(contact)
@@ -161,7 +161,7 @@ export async function personOf(address: string) {
  */
 export async function contactsOf() {
   const accounts = listAccounts()
-  const own: Addresses = new Set((await Promise.all(accounts.map((a) => identities(a)))).flat().map((i) => i.email))
+  const own: Addresses = await everyOwnAddress()
   const saved = await savedContacts().catch(() => new Map<string, Profile>())
   const needsNone = marked()
   const people = new Map<string, Tally>()
@@ -227,11 +227,25 @@ const merge = (a: Tally, b: Tally): Tally => ({
  * Weightiest first.
  */
 export async function suggestionsOf(accounts: Account[]) {
-  const own: Addresses = new Set((await Promise.all(listAccounts().map((a) => identities(a)))).flat().map((i) => i.email))
-  const people = new Map<string, { address: string; names: string[]; toNames: string[]; weight: number }>()
+  const own: Addresses = await everyOwnAddress()
+  const people = correspondents(accounts, own)
+  const saved = await savedContacts().catch(() => new Map<string, Profile>())
+  for (const address of saved.keys()) if (!own.has(address) && !people.has(address)) people.set(address, { address, names: [], toNames: [], fromYou: 0, fromThem: 0 })
+  return [...people.values()]
+    .filter((p) => !isRobot(p.address))
+    .map((p) => ({ name: savedName(saved.get(p.address), p.address) || (many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames)) || '', address: p.address, weight: 3 * p.fromYou + p.fromThem }))
+    .sort((a, b) => b.weight - a.weight)
+}
+
+/**
+ * Everyone but `own` in the cached mail of `accounts`, by address: the names they write under and are written to by,
+ * and how many messages went to them and came from them.
+ */
+export function correspondents(accounts: Pick<Account, 'id'>[], own: Addresses) {
+  const people = new Map<string, { address: string; names: string[]; toNames: string[]; fromYou: number; fromThem: number }>()
   const personFor = (address: string) => {
     let person = people.get(address)
-    if (!person) people.set(address, (person = { address, names: [], toNames: [], weight: 0 }))
+    if (!person) people.set(address, (person = { address, names: [], toNames: [], fromYou: 0, fromThem: 0 }))
     return person
   }
   for (const account of accounts) {
@@ -242,21 +256,16 @@ export async function suggestionsOf(accounts: Account[]) {
           if (own.has(address)) continue
           const person = personFor(address)
           if (name) person.toNames.push(name)
-          person.weight += 3
+          person.fromYou++
         }
       } else if (sender) {
         const person = personFor(sender)
         if (m.from.name?.trim()) person.names.push(m.from.name)
-        person.weight += 1
+        person.fromThem++
       }
     }
   }
-  const saved = await savedContacts().catch(() => new Map<string, Profile>())
-  for (const address of saved.keys()) if (!own.has(address)) personFor(address)
-  return [...people.values()]
-    .filter((p) => !isRobot(p.address))
-    .map((p) => ({ name: savedName(saved.get(p.address), p.address) || (many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames)) || '', address: p.address, weight: p.weight }))
-    .sort((a, b) => b.weight - a.weight)
+  return people
 }
 
 function contact(person: Tally, profile: Profile | undefined, others: string[]): Correspondent {
@@ -303,7 +312,7 @@ const strip = ({ files, zone, ...summary }: Summary & { files?: unknown; zone?: 
 
 /** The domain of someone's address when it says where they work, which a consumer mail domain doesn't. */
 function workDomain(address: string) {
-  const domain = address.split('@')[1]
+  const domain = address.includes('@') && domainOf(address)
   return domain && !isFreeMail(domain) ? domain : null
 }
 

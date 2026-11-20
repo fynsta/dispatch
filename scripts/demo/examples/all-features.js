@@ -1,15 +1,12 @@
 // A tour of everything Dispatch does, on two accounts (Google and Microsoft), from the first run: signing in asks for
 // every permission at once, and what comes back is what the tour shows. The app's own first-run tour is kept out of it. The window dims around what each stop is about, as the app's own tour does, and a card says what
 // it is. Run with PROVIDERS=1, against the stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act, button, consent, drag, pickFiles }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act, button, consent, drag, pickFiles }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const named = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   // The tour: the app's own look (Tour.tsx, styles.css), one overlay that moves from stop to stop within a chapter.
   const CHAPTERS = ['Welcome', 'Reading', 'Buttons', 'Every kind of mail', 'Accounts', 'Writing', 'Search', 'Organizing', 'Layouts', 'People', 'Calendar', 'Tasks', 'Feeds', 'AI', 'Commands', 'Settings']

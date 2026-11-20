@@ -1,17 +1,13 @@
 // The copy first, the server behind (docs/COPY-FIRST.md), for calendars: with the CalDAV server away, an event dragged to
 // another time moves at once and one deleted goes at once; Dispatch says the server can't be reached, keeps the changes,
 // and makes them once it answers, mailing the guest that the meeting is off.
-async ({ sleep, $, say, press, keydown, click, drag, network }) => {
+async ({ sleep, until, $, say, press, keydown, click, drag, network }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
   const titles = () => [...document.querySelectorAll('.week .event-title')].map((n) => n.textContent.trim()).join(', ')
   const eventNamed = (re) => [...document.querySelectorAll('.week .event')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
   const when = (re) => eventNamed(re)?.querySelector('.event-when')?.textContent ?? eventNamed(re)?.title.split('\n')[1]
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
-  // The backend keeps real time while the page runs faster: wait for what it does by what shows.
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await press('G C', () => (key('g'), key('c')))
   await until('the week', () => eventNamed(/Design review/))

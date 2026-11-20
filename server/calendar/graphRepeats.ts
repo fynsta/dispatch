@@ -1,6 +1,6 @@
-import { knownZone, wallIn } from '../text/zones.ts'
+import { dayIn, dayOfWall, knownZone, wallMs } from '../text/zones.ts'
 import { movedRule, parseRule } from './recur.ts'
-import { ruleParts, WEEKDAYS } from './rrule.ts'
+import { byDayOf, ruleParts, WEEKDAYS } from './rrule.ts'
 
 /* Graph's recurrence, a pattern and a range, which Outlook's calendars (mscal.ts) and To Do (tasks/mstodo.ts) share, as an RRULE and back. */
 
@@ -14,7 +14,6 @@ const FREQS: Record<string, string> = { daily: 'DAILY', weekly: 'WEEKLY', absolu
 const codeOf = (day: unknown) => WEEKDAYS[DAYS.indexOf(String(day ?? '').toLowerCase())]
 const dayOf = (code: string | undefined) => DAYS[WEEKDAYS.indexOf(code ?? '')]
 const indexOf = (nth: number) => Object.keys(NTH).find((name) => NTH[name] === nth)
-const dateOf = (digits: string) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
 
 /**
@@ -25,10 +24,10 @@ const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
 export function recurrenceOf(rule: string, startDate: string, zone: string | null | undefined): Json {
   const parts = ruleParts(rule)
   const interval = Number(parts.INTERVAL ?? 1)
-  const byDay = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/)).filter((m) => m != null)
+  const byDay = byDayOf(parts.BYDAY)
   const lastDay = !byDay.length && parts.BYMONTHDAY === '-1'
-  const daysOfWeek = lastDay ? [...DAYS] : byDay.length ? byDay.map(([, , d]) => dayOf(d)) : [DAYS[weekdayOf(startDate)]]
-  const index = lastDay ? 'last' : indexOf(Number(byDay.find(([, nth]) => nth)?.[1] ?? parts.BYSETPOS))
+  const daysOfWeek = lastDay ? [...DAYS] : byDay.length ? byDay.map((d) => DAYS[d.weekday]) : [DAYS[weekdayOf(startDate)]]
+  const index = lastDay ? 'last' : indexOf(Number(byDay.find((d) => d.nth)?.nth ?? parts.BYSETPOS))
   const relative = index && (byDay.length || lastDay)
   const monthDay = Number(parts.BYMONTHDAY)
   const dayOfMonth = monthDay >= 1 && monthDay <= 31 ? monthDay : Number(startDate.slice(8, 10))
@@ -42,8 +41,8 @@ export function recurrenceOf(rule: string, startDate: string, zone: string | nul
   const timeZone = knownZone(zone) ? { recurrenceTimeZone: zone } : {}
   if (parts.COUNT) return { pattern, range: { type: 'numbered', startDate, numberOfOccurrences: Number(parts.COUNT), ...timeZone } }
   if (!parts.UNTIL) return { pattern, range: { type: 'noEnd', startDate, ...timeZone } }
-  const utc = parts.UNTIL.endsWith('Z') && Date.parse(`${dateOf(parts.UNTIL)}T${parts.UNTIL.slice(9, 11)}:${parts.UNTIL.slice(11, 13)}:${parts.UNTIL.slice(13, 15)}Z`)
-  return { pattern, range: { type: 'endDate', startDate, endDate: dateOf((utc && knownZone(zone) && wallIn(utc, zone as string)) || parts.UNTIL), ...timeZone } }
+  const endDate = parts.UNTIL.endsWith('Z') && knownZone(zone) ? dayIn(wallMs(parts.UNTIL), zone as string) : dayOfWall(parts.UNTIL)
+  return { pattern, range: { type: 'endDate', startDate, endDate, ...timeZone } }
 }
 
 /** A Graph recurrence as an RRULE, omitting parts its range's first day already implies; null when there is none. */

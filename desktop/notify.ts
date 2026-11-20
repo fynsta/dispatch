@@ -1,11 +1,12 @@
 import { BrowserWindow, Notification, powerMonitor } from 'electron'
 import { locale, t } from '../server/text/words.ts'
-import { DAY_MS } from '../server/text/dates.ts'
+import { daysBetween } from '../server/text/dates.ts'
 import { iconMaker } from './icons.ts'
 import type { Summary } from '../server/api/mail.js'
 import type { Occurrence } from '../server/api/calendar.js'
 import type { Task } from '../server/api/tasks.js'
-import type { Item, ServerEvent } from '../server/events.js'
+import type { ServerEvent } from '../server/events.js'
+import type { Item } from '../server/api/mail.js'
 import type { Account } from '../server/api/accounts.js'
 
 const mac = process.platform === 'darwin'
@@ -41,8 +42,7 @@ type RemindedTask = Task & { color?: string | null }
  */
 /** "Today", "Tomorrow" or the weekday within a week, else the date. */
 function dayName(day: Date, now: Date) {
-  const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const days = Math.round((midnight(day) - midnight(now)) / DAY_MS)
+  const days = daysBetween(now, day)
   if (days === 0) return t('Today')
   if (days === 1) return t('Tomorrow')
   return day.toLocaleDateString(locale(), days > 1 && days < 7 ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })

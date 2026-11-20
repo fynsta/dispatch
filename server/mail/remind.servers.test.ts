@@ -28,7 +28,7 @@ describe('reminders against Dovecot and Mailpit', () => {
     await smtp.send(account, draft)
     expect((await delivered(`subject:"Contract draft"`))[0].MessageID).toBe('contract-draft@test.local')
 
-    expect(await changes.answeredBySomeone(account, messageId)).toBe(false)
+    expect(await finding.answeredBySomeone(account, messageId)).toBe(false)
     expect(await changes.sentToInbox(account, messageId)).toBe(true)
     expect(await inbox()).toEqual([['Contract draft', false]])
     // Still in Sent: what comes back is a copy.
@@ -36,9 +36,9 @@ describe('reminders against Dovecot and Mailpit', () => {
 
     // Your own follow-up is no answer; Anna's is.
     await client.append('INBOX', raw({ from: `Me <${account.email}>`, to: 'anna@example.com', subject: 'Re: Contract draft', parents: [messageId] }), ['\\Seen'])
-    expect(await changes.answeredBySomeone(account, messageId)).toBe(false)
+    expect(await finding.answeredBySomeone(account, messageId)).toBe(false)
     await client.append('Archive', raw({ to: account.email, subject: 'Re: Contract draft', parents: [messageId] }), ['\\Seen'])
-    expect(await changes.answeredBySomeone(account, messageId)).toBe(true)
+    expect(await finding.answeredBySomeone(account, messageId)).toBe(true)
   })
 
   it('finds nothing to bring back for a message that is not in Sent', async () => {

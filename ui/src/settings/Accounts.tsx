@@ -4,9 +4,12 @@ import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { Back, Group } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { t } from '../i18n'
-import { accountName, call } from '../api'
-import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
-import { AccountBadge } from '../mail/Sidebar'
+import { call } from '../api'
+import { ACCOUNT_KINDS, accountName } from '../../../server/accounts/names.ts'
+import { ServiceIcon, type Service } from './Services'
+import { useSignInEnd } from './Access'
+import { HOSTS, type HostId } from '../../../server/accounts/services.ts'
+import { AccountBadge } from '../components/AccountBadge'
 import { WelcomeArt } from './Welcome'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -34,13 +37,11 @@ type Step =
  * How to create an app password for hosts where Dispatch knows the steps, and the expected format, so a wrong
  * password is flagged before the host rejects it. iCloud's is four groups of four letters, shown with dashes.
  */
-const APP_PASSWORDS: Partial<Record<Service, { name: string; heading: string; why: string; steps: string[]; shape: RegExp; example: string }>> = {
+const APP_PASSWORDS: Partial<Record<HostId, { name: string; heading: string; why: string; steps: string[]; shape: RegExp; example: string }>> = {
   icloud: {
     name: phrase('App-specific password'),
     heading: phrase('iCloud needs an app-specific password, not your Apple Account password'),
-    why: phrase(
-      'Apple lets only its own apps use your Apple Account password. Other mail apps need an app-specific password.',
-    ),
+    why: phrase('Apple lets only its own apps use your Apple Account password. Other mail apps need an app-specific password.'),
     steps: [
       phrase('Sign in at account.apple.com, with your Apple Account.'),
       phrase('Open Sign-In and Security, then App-Specific Passwords.'),
@@ -50,9 +51,6 @@ const APP_PASSWORDS: Partial<Record<Service, { name: string; heading: string; wh
     example: 'abcd-efgh-ijkl-mnop',
   },
 }
-
-const PROVIDER = { google: 'Google', microsoft: 'Microsoft' }
-const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 type Props = {
   accounts: Account[]
@@ -88,24 +86,17 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
     )
   }
 
-  // Polls until the browser sign-in completes.
-  useEffect(() => {
-    if (step.name !== 'oauth' || !step.state) return
-    const { state } = step
-    const timer = setInterval(async () => {
-      const { status, error, accountId } = await call('GET /api/oauth/:state', { state })
-      if (status === 'waiting') return
-      clearInterval(timer)
-      if (status === 'done') {
-        // Google was asked for all permissions at once; enable calendar and tasks now. If one was refused, Calendars or Tasks asks again later.
-        if (accountId && step.provider === 'google') {
-          await Promise.allSettled([call('POST /api/accounts/:id/calendar', { id: accountId }), call('POST /api/accounts/:id/tasks', { id: accountId })])
-        }
-        finish(accountId)
-      } else setStep({ ...step, state: undefined, error: error ?? t('The sign-in did not finish.') })
-    }, 1200)
-    return () => clearInterval(timer)
-  }, [step])
+  useSignInEnd(
+    step.name === 'oauth' ? step.state : undefined,
+    async (accountId) => {
+      // Google was asked for all permissions at once; enable calendar and tasks now. If one was refused, Calendars or Tasks asks again later.
+      if (accountId && step.name === 'oauth' && step.provider === 'google') {
+        await Promise.allSettled([call('POST /api/accounts/:id/calendar', { id: accountId }), call('POST /api/accounts/:id/tasks', { id: accountId })])
+      }
+      finish(accountId)
+    },
+    (error) => step.name === 'oauth' && setStep({ ...step, state: undefined, error }),
+  )
 
   function finish(accountId?: string) {
     onChanged()
@@ -129,7 +120,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
                   <div className="account-name">{accountName(a)}</div>
                   <div className="muted small">
                     {a.label ? `${a.email} · ` : ''}
-                    {a.via ? t('Shared mailbox') : KIND[a.kind]}
+                    {a.via ? t('Shared mailbox') : ACCOUNT_KINDS[a.kind]}
                     {a.name && ` · ${a.name}`}
                   </div>
                 </div>
@@ -168,12 +159,12 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
           <ServiceHead service={step.provider} email={step.email} />
           {step.state ? (
             <p className="muted">
-              <span className="spinner inline" /> {t('Finish signing in with {provider} in your browser, then come back here.', { provider: PROVIDER[step.provider] })}
+              <span className="spinner inline" /> {t('Finish signing in with {provider} in your browser, then come back here.', { provider: ACCOUNT_KINDS[step.provider] })}
             </p>
           ) : (
             <>
               <p className="muted">
-                {t('Signs in with {provider} in your browser; Dispatch never sees your password.', { provider: PROVIDER[step.provider] })}
+                {t('Signs in with {provider} in your browser; Dispatch never sees your password.', { provider: ACCOUNT_KINDS[step.provider] })}
               </p>
               {step.error && <div className="error">{step.error}</div>}
               <button
@@ -186,7 +177,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
                   })
                 }
               >
-                {t('Continue with {provider}', { provider: PROVIDER[step.provider] })}
+                {t('Continue with {provider}', { provider: ACCOUNT_KINDS[step.provider] })}
               </button>
             </>
           )}
@@ -270,7 +261,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   }, [serversWrong])
   const { note, service } = step.discovery
   const hostName = service?.name ?? t('This host')
-  const app = note?.appPassword ? APP_PASSWORDS[service?.id ?? 'other'] : undefined
+  const app = note?.appPassword && service ? APP_PASSWORDS[service.id] : undefined
   const notAppPassword = Boolean(app && blurred && password.trim() && !app.shape.test(password.trim()))
   const link = note?.url && (
     <a href={note.url} target="_blank" rel="noreferrer">
@@ -357,6 +348,6 @@ const ServiceHead = ({ service, email }: { service: Service; email: string }) =>
   <div className="service-head">
     <ServiceIcon service={service} />
     <h2>{email}</h2>
-    <span className="muted small">{service === 'other' ? t('Mail over IMAP') : SERVICE_NAMES[service]}</span>
+    <span className="muted small">{service === 'other' ? t('Mail over IMAP') : service === 'google' || service === 'microsoft' ? ACCOUNT_KINDS[service] : HOSTS[service].name}</span>
   </div>
 )

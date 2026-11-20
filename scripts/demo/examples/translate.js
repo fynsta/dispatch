@@ -5,21 +5,18 @@
 // (scripts/demo/ai-stub.mjs), each answering with the seed's reply.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
-  const until = async (done, ms = 20000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
   const text = () => $('.reader-message .plain')?.textContent.trim().slice(0, 60)
   const button = (scope, label) => [...document.querySelectorAll(`${scope} button`)].find((b) => b.textContent === label)
   const translated = async () => {
     await click(button('.translate-offer', 'Translate'))
-    await until(() => $('.translation-note') && !$('.translation-note[aria-busy]'))
+    await until('the translation', () => $('.translation-note') && !$('.translation-note[aria-busy]')).catch(() => null)
     seen.push(`note: ${$('.translation-note')?.textContent}; text: ${text()}`)
   }
   const settings = async () => {
     await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
-    await until(() => $('.settings'))
+    await until('Settings', () => $('.settings')).catch(() => null)
     await sleep(600)
     await click([...document.querySelectorAll('.settings nav button, .settings [role=tab], .settings a')].find((item) => item.textContent.trim() === 'Reading'))
     await sleep(800)
@@ -31,7 +28,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
 
   await say('A message in German', 1600)
   await click(row(/Mietvertrag/))
-  await until(() => $('.reader-message .plain'))
+  await until('the message', () => $('.reader-message .plain')).catch(() => null)
   await sleep(1200)
   seen.push(`offer: ${$('.translate-offer')?.textContent}`)
   await say('Dispatch offers to translate it')

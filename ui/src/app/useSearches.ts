@@ -1,17 +1,19 @@
 import { useEffect } from 'react'
-import { accountName, call, CONTACTS, FEEDS } from '../api'
+import { CONTACTS, FEEDS } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
 import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../mail/searches'
-import type { View } from '../mail/Sidebar'
+import type { View } from './view'
 import { threadsOf, type Thread } from '../mail/threads'
 import { inOrder, moved } from '../order'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import type { Cursor, Page, Summary } from '../../../server/api/mail.js'
+import { askName } from './shared'
+import { everything } from '../mail/everything'
 import type { SavedSearch } from '../../../server/api/settings.js'
 
 /**
@@ -26,7 +28,7 @@ export function useSearches({
   searchFor: (text: string) => void
   markDone: (list: Thread[]) => void
 }) {
-  const { accounts, settings, setSettings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
+  const { accounts, accountOf, settings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
   const { setOverlay } = useScreen()
   const { view, setView, show, search, searchText } = useView()
   const { setReading } = useList()
@@ -34,12 +36,7 @@ export function useSearches({
   const shownSaved = savedShown(searches, view, search)
   const inFeeds = view.account === FEEDS
   const inContacts = view.account === CONTACTS
-  const saveSearches = (list: SavedSearch[]) => {
-    setSettings((s) => ({ ...s, searches: list }))
-    call('POST /api/settings', { searches: list })
-      .then(refreshUnread)
-      .catch((e) => notify(e.message))
-  }
+  const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list }, refreshUnread)
 
   /** Puts a saved search before or after another, as dragged among an inbox's splits. */
   const moveSearch = (from: string, to: string, after: boolean) =>
@@ -75,14 +72,7 @@ export function useSearches({
 
   /** Marks every conversation of the split done (up to 5000 messages), not only the loaded ones. */
   async function doneWithAll() {
-    const all: Summary[] = []
-    let at: Cursor | null = null
-    do {
-      const page: Page = await call('GET /api/messages', { account: view.account, split: view.split, cursor: at ? JSON.stringify(at) : undefined })
-      all.push(...page.messages)
-      at = page.cursor
-    } while (at && all.length < 5000)
-    const list = threadsOf(all)
+    const list = threadsOf(await everything({ account: view.account, split: view.split }))
     if (list.length) markDone(list)
   }
 
@@ -92,21 +82,16 @@ export function useSearches({
     if (!query) return notify(t('Search for something first, then save it.'))
     const known = savedShown(searches, view, query)
     if (known) return notify(t('This search is saved as {name}', { name: known.name }))
-    setOverlay({
-      name: 'palette',
-      commands: [],
-      text: query,
+    askName(setOverlay, {
+      initial: query,
       placeholder: t('Name of the saved search…'),
-      typed: (name) => ({
-        id: 'name',
-        ...named('Save as {name}', { name }),
-        group: t('Searches'),
-        run: () => {
-          saveSearches([...searches, savedOf(searches, name, query, view)])
-          searchFor(query)
-          notify(t('Saved the search {name}', { name }))
-        },
-      }),
+      group: t('Searches'),
+      label: (name) => named('Save as {name}', { name }),
+      onName: (name) => {
+        saveSearches([...searches, savedOf(searches, name, query, view)])
+        searchFor(query)
+        notify(t('Saved the search {name}', { name }))
+      },
     })
   }
 
@@ -116,7 +101,7 @@ export function useSearches({
    */
   function openSaved(saved: SavedSearch) {
     const savedView = viewOf(saved)
-    const accountGone = savedView.account && savedView.account !== FEEDS && !accounts?.some((a) => a.id === savedView.account)
+    const accountGone = savedView.account && savedView.account !== FEEDS && !accountOf(savedView.account)
     setReading(false)
     if (saved.split && !accountGone && splitsIn(searches, savedView).includes(saved)) return show({ ...savedView, split: saved.id })
     setView(accountGone ? {} : savedView)
@@ -131,7 +116,7 @@ export function useSearches({
 
   /** Describes where a saved search looks, as listed in Settings → Searches. */
   function whereOf(saved: SavedSearch) {
-    const account = accounts?.find((a) => a.id === saved.account)
+    const account = accountOf(saved.account)
     if (!account) return saved.role ? t('{folder}, all accounts', { folder: roleName(saved.role) }) : t('All accounts')
     const folder = saved.folder && folders[account.id]?.find((f) => f.path === saved.folder)
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)

@@ -2,10 +2,10 @@
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
-import { data, row, type FileRow } from './db.ts'
+import { data, row, waiting, type FileRow } from './db.ts'
 import { task } from './reading.ts'
 import { writerFor } from './sources.ts'
-import { current, reaching, unwait, wait, waitingIn } from './waiting.ts'
+import { current, reaching, wait, waitingIn } from './waiting.ts'
 import type { TaskUpload } from '../api/tasks.js'
 
 /** Largest file in bytes; a source may allow less. */
@@ -50,7 +50,7 @@ export async function detach(id: string, fileId: string) {
   if (source) {
     // An attach still queued is cancelled instead of being sent.
     const adding = waitingIn(list).find((w) => w.action.kind === 'attach' && w.action.file === fileId)
-    if (adding) unwait(adding.seq)
+    if (adding) waiting.drop(adding.seq)
     else await reaching(list, null, () => wait(list, { kind: 'detach', task: id, file: fileId, remote: file.remote, name: file.name, title: before.title }))
   }
   log.info('tasks: file taken away', { list: list.id })

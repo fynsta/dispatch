@@ -1,10 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { accountName, call, displayName } from '../api'
+import { call } from '../api'
+import { ACCOUNT_KINDS, accountName } from '../../../server/accounts/names.ts'
+import { displayName } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
 import type { ContactPlace, NewContactFields } from '../people/NewContact'
 import { useData } from './data'
 import { useScreen } from './screen'
-import { KIND_NAMES } from './shared'
 import type { usePeopleList } from './usePeopleList'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, PersonInfo } from '../../../server/api/people.js'
@@ -136,7 +137,7 @@ export function useContactSaving({
       placeholder: t('Save to the contacts of…'),
       commands: among.map((place) =>
         'email' in place
-          ? { id: `save:${place.id}`, label: accountName(place), group: place.label ? place.email : KIND_NAMES[place.kind], run: () => saveToContacts(person, place) }
+          ? { id: `save:${place.id}`, label: accountName(place), group: place.label ? place.email : ACCOUNT_KINDS[place.kind], run: () => saveToContacts(person, place) }
           : { id: `save:${place.id}`, label: place.name, group: t('Address books'), run: () => saveToContacts(person, place) },
       ),
     })

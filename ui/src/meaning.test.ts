@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plain, rank, type Fields } from './meaning'
+import { rank, type Fields } from './meaning'
 
 const names = (items: Fields[], query: string) => rank(items, query, (f) => f).map((f) => f.item.name)
 
@@ -96,10 +96,5 @@ describe('rank', () => {
 
   it('keeps everything, in its order, for nothing typed', () => {
     expect(names(COMMANDS, '  ')).toEqual(COMMANDS.map((c) => c.name))
-  })
-
-  it('compares in lower case without accents', () => {
-    expect(plain('Löschen Straße')).toBe('loschen strasse')
-    expect(plain('Ærø Łódź')).toBe('aero lodz')
   })
 })

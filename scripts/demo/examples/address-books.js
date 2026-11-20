@@ -1,7 +1,7 @@
 // Address books: an IMAP account's contacts on its CardDAV server (Radicale here), found once the server is given, and a
 // company LDAP directory (OpenLDAP). The contacts join People as saved ones; the directory is searched as People is
 // filtered and as a recipient is typed, and says who a colleague is in the person panel.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
   const seen = []
   const input = (label) => [...document.querySelectorAll('.address-book-form label')].find((l) => l.querySelector('span')?.textContent === label)?.querySelector('input')
   const button = (text) => [...document.querySelectorAll('.address-books button')].find((b) => b.textContent.trim().startsWith(text))
@@ -9,9 +9,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
   const contacts = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent} (${r.querySelector('.date').textContent})`)
   const panel = () => [$('aside.person h2')?.textContent, $('aside.person .organization, aside.person .org, aside.person .work')?.textContent].filter(Boolean).join(' · ')
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}; shown: ${$('.address-books .error')?.textContent ?? 'no error'}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1200)
 

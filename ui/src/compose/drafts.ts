@@ -1,5 +1,6 @@
 import { addressIn, formatPerson, isAddress } from '../../../server/text/addresses.ts'
-import { isFormatted, messageHtml, plainOf } from '../../../server/mail/markdown.ts'
+import { isFormatted, messageHtml, plainOf, QUOTE_STYLE } from '../../../server/mail/markdown.ts'
+import { forwardSubject, replySubject } from '../../../server/mail/quoting.ts'
 import { locale, t } from '../i18n'
 import { plainAsMarkdown } from './rich'
 import { escapeHtml as escape } from '../../../server/text/escape.ts'
@@ -27,6 +28,15 @@ export function swapSignature(text: string, before?: string, after?: string) {
 /** The signature of the identity a draft is sent from, falling back to the account's. */
 export const signatureOf = (signatures: Record<string, string>, accountId: string, from?: string) =>
   (from && signatures[`${accountId} ${from}`]?.trim()) || signatures[accountId]
+
+/** The signature block of the identity a draft is sent from. */
+export const signatureFor = (signatures: Record<string, string>, d: Pick<Draft, 'accountId' | 'from'>) => signatureBlock(signatureOf(signatures, d.accountId, d.from))
+
+/** Offset where the user's own text ends: before the signature block `signature`, if the text still has it. */
+export function ownEnd(text: string, signature: string) {
+  const at = signature ? text.lastIndexOf(signature) : -1
+  return at < 0 ? text.length : at
+}
 
 /**
  * The identity's address to answer `message` from: the sender if it is one of the user's identities, else the first
@@ -119,14 +129,10 @@ export const blankDraft =(accountId: string, signature?: string): Draft => ({
 })
 
 const list = (people: Person[]) => people.map(formatPerson).join(', ')
-// Subject prefixes mail apps use for replies and forwards (English, German and a few others); a subject already starting with one isn't prefixed again.
-const PREFIXES = { 'Re:': 'Re|AW|Antw|Antwort|SV|R', 'Fwd:': 'Fwd|Fw|WG|TR' }
-const prefixed = (prefix: keyof typeof PREFIXES, subject: string) =>
-  new RegExp(`^\\s*(?:${PREFIXES[prefix]})\\s*(?:\\[\\d+\\])?\\s*:`, 'i').test(subject) ? subject : `${prefix} ${subject}`
+const prefixed = (prefix: 'Re:' | 'Fwd:', subject: string) => ((prefix === 'Re:' ? replySubject : forwardSubject)(subject) ? subject : `${prefix} ${subject}`)
 const when = (message: Message) => new Date(message.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 /** A message's <body> contents without <head> (its styles would leak outside the quote) or scripts. */
 const bodyOf = (html: string) => (html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html.replace(/<head[\s\S]*?<\/head>/i, '')).replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, '')
-const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 
 /** The quoted original of a reply or forward: its text, and its HTML if it is formatted mail. */
 type Original = { html?: string; text: string }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
 import type { Account, Permission } from '../../../server/api/accounts.js'
+import { ACCOUNT_KINDS } from '../../../server/accounts/names.ts'
 
 /*
  * The permissions Google or Microsoft granted an account beyond mail (see server/accounts/oauth.ts), and signing in
@@ -10,25 +11,26 @@ import type { Account, Permission } from '../../../server/api/accounts.js'
  * unticked it, or an organisation admin approved only mail. A feature that lacks its permission says so when used.
  */
 
-const PROVIDER = { google: 'Google', microsoft: 'Microsoft', password: '' }
+/** Waits for the browser sign-in `waiting` (from POST /api/oauth) to end: `onDone` with the account it saved, else `onFailed` with why. */
+export function useSignInEnd(waiting: string | undefined, onDone: (accountId?: string) => void, onFailed: (error: string) => void) {
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(async () => {
+      const { status, error, accountId } = await call('GET /api/oauth/:state', { state: waiting })
+      if (status === 'waiting') return
+      clearInterval(timer)
+      if (status === 'done') onDone(accountId)
+      else onFailed(error ?? t('The sign-in did not finish.'))
+    }, 1200)
+    return () => clearInterval(timer)
+  }, [waiting])
+}
 
-/** Starts a browser sign-in for the permissions passed to `ask`, polls until it ends, then calls `onDone` on success. */
+/** Starts a browser sign-in for the permissions passed to `ask`, and calls `onDone` once it succeeds. */
 function useSignInAgain(account: Account, onDone: () => void) {
   // `asking` holds the permissions requested by the sign-in that is `waiting`.
   const [state, setState] = useState<{ waiting?: string; asking?: string[]; error?: string }>({})
-
-  useEffect(() => {
-    const { waiting } = state
-    if (!waiting) return
-    const timer = setInterval(async () => {
-      const { status, error } = await call('GET /api/oauth/:state', { state: waiting })
-      if (status === 'waiting') return
-      clearInterval(timer)
-      if (status === 'done') onDone()
-      setState(status === 'done' ? {} : { error: error ?? t('The sign-in did not finish.') })
-    }, 1200)
-    return () => clearInterval(timer)
-  }, [state.waiting])
+  useSignInEnd(state.waiting, () => (onDone(), setState({})), (error) => setState({ error }))
 
   async function ask(permissions: string[]) {
     if (account.kind === 'password') return
@@ -46,7 +48,7 @@ function useSignInAgain(account: Account, onDone: () => void) {
 /** Offers to sign in again for `permission`. A work account's organisation may have to approve it first. */
 export function AllowAccess({ account, permission = 'settings', onAllowed }: { account: Account; permission?: string; onAllowed: () => void }) {
   const { waiting, error, ask } = useSignInAgain(account, onAllowed)
-  const provider = PROVIDER[account.kind]
+  const provider = ACCOUNT_KINDS[account.kind]
   return (
     <div className="allow-access">
       <p className="muted small">
@@ -72,7 +74,7 @@ export function Permissions({ account }: { account: Account }) {
       .catch((e) => setFailed(e.message))
   useEffect(() => void load(), [account.id])
   const { waiting, asking, error, ask } = useSignInAgain(account, load)
-  const provider = PROVIDER[account.kind]
+  const provider = ACCOUNT_KINDS[account.kind]
   /** A button requesting `ids`; it shows the waiting label while that sign-in is pending. */
   const askButton = (ids: string[], label: string, className: string, tip?: string) => (
     <button type="button" className={className} onClick={() => ask(ids)} disabled={Boolean(waiting)} title={tip}>

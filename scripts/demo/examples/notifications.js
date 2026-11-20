@@ -1,14 +1,10 @@
 // VIPs and reminders: someone made a VIP from their menu, Settings → Notifications with the VIPs and the preview, and an
 // event given a second reminder. Notifications themselves are the system's, which
 // a film made offscreen can't show; main.test.js has what they say and do.
-async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, typeIn, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
-  const waitFor = async (test, timeout = 10000) => {
-    for (const until = Date.now() + timeout; Date.now() < until; await sleep(100)) if (test()) return true
-    return false
-  }
   const pick = (select, value) => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
     select.dispatchEvent(new Event('change', { bubbles: true }))
@@ -19,11 +15,11 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
 
   await say('VIPs: the people whose mail always notifies', 2000)
   await click(row(/Board deck/))
-  await waitFor(() => $('.profile'))
+  await until('the profile', () => $('.profile'), 10000).catch(() => null)
   await sleep(800)
   await say('. opens what can be done with Lena')
   await press('.', () => key('.'))
-  await waitFor(() => menuItem(/a VIP/))
+  await until('the VIP menu item', () => menuItem(/a VIP/), 10000).catch(() => null)
   seen.push(`menu: ${texts('.context-menu [role=menuitem]').join(' | ')}`)
   await sleep(900)
   await click(menuItem(/Make a VIP/))
@@ -35,14 +31,14 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
 
   await say('Settings → Notifications')
   await press('⌘,', () => key(',', { metaKey: true }))
-  await waitFor(() => $('#settings-notifications'))
+  await until('Notifications settings', () => $('#settings-notifications'), 10000).catch(() => null)
   $('#settings-notifications').click()
-  await waitFor(() => $('.vips'))
+  await until('the VIPs', () => $('.vips'), 10000).catch(() => null)
   await sleep(900)
   seen.push(`VIPs: ${texts('.vip-row .source-about').join(', ')}`)
   await say('VIPs can be added here too')
   await click([...document.querySelectorAll('.settings-card-add')].find((b) => /Add a VIP/.test(b.textContent)))
-  await waitFor(() => $('.vip-add'))
+  await until('the VIP field', () => $('.vip-add'), 10000).catch(() => null)
   await typeIn($('.vip-add'), 'anna@test.local', 45)
   keydown($('.vip-add'), 'Enter')
   await sleep(700)
@@ -58,14 +54,14 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
   await say('An event can remind several times')
   await press('G C', () => (key('g'), key('c')))
   const review = () => [...document.querySelectorAll('.week .event')].find((e) => /Design review/.test(e.textContent))
-  await waitFor(review)
+  await until('the review event', review, 10000).catch(() => null)
   await sleep(700)
   await click(review())
   await sleep(700)
   await press('E', () => key('e'))
-  await waitFor(() => $('.event-editor'))
+  await until('the event editor', () => $('.event-editor'), 10000).catch(() => null)
   await sleep(800)
-  seen.push(`editor reminders: ${reminders().join(', ')}`)
+  seen.push(`editor reminders:${reminders().join(', ')}`)
   await say('Ten minutes before, unless it says otherwise', 2200)
   await click([...document.querySelectorAll('.event-reminders button.link')].find((b) => /Add another/.test(b.textContent)))
   await sleep(500)
@@ -76,9 +72,9 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
   await press('⌘↵', () => keydown($('.event-editor'), 'Enter', { metaKey: true }))
   await sleep(2000)
   await press('E', () => key('e'))
-  await waitFor(() => $('.event-editor'))
+  await until('the event editor', () => $('.event-editor'), 10000).catch(() => null)
   await sleep(800)
-  seen.push(`saved reminders: ${reminders().join(', ')}`)
+  seen.push(`saved reminders:${reminders().join(', ')}`)
   await say('A day before, and ten minutes before', 2200)
   await press('Esc', () => keydown($('.event-editor'), 'Escape'))
   await sleep(800)

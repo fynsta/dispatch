@@ -1,15 +1,9 @@
 // Mail that isn't lost by accident: a draft written offline is kept on this Mac and goes to Drafts once the server is
 // back, and # in Trash asks before it deletes for good.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top, network }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, network }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const toast = () => $('.toast')?.textContent ?? 'no toast'
-  const until = async (check, ms = 40000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
 
   await say('Writing while the connection is gone', 1800)
   await network(false)
@@ -23,7 +17,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   seen.push(`status: ${$('.composer-foot .muted')?.textContent}`)
   await say('Drafts can’t be reached, so the draft is kept on this Mac', 2400)
   await press('Esc', () => keyHere('Escape'))
-  await until(() => !$('.composer'))
+  await until('the composer closed', () => !$('.composer'), 40000)
   await sleep(400)
   seen.push(`closed, toast: ${toast()}`)
   await say('Closing doesn’t lose it', 2400)
@@ -38,17 +32,17 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
 
   await say('The connection comes back…')
   await network(true)
-  await until(() => /is in Drafts now/.test(toast()))
+  await until('the draft in Drafts', () => /is in Drafts now/.test(toast()), 40000)
   seen.push(`back online, toast: ${toast()}`)
   await say('…and the draft goes to Drafts', 2400)
   await press('G D', () => (keydown(document.body, 'g'), keydown(document.body, 'd')))
-  await until(() => subjects().some((s) => s.includes('Offsite: second week')))
+  await until('the draft listed', () => subjects().some((s) => s.includes('Offsite: second week')), 40000)
   seen.push(`Drafts: ${subjects().join(', ')}`)
   await sleep(1500)
 
   await say('In Trash, # deletes for good, so it asks first')
   await press('G #', () => (keydown(document.body, 'g'), keydown(document.body, '#')))
-  await until(() => subjects().length === 1)
+  await until('Trash', () => subjects().length === 1, 40000)
   seen.push(`Trash: ${subjects().join(', ')}`)
   await sleep(800)
   await press('#', () => keydown(document.body, '#'))
@@ -62,7 +56,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   await sleep(900)
   await say('Delete for good, and no Undo pretending otherwise')
   await click(button(/Delete for good/))
-  await until(() => subjects().length === 0)
+  await until('Trash emptied', () => subjects().length === 0, 40000)
   seen.push(`after deleting: ${subjects().length} left; toast: ${toast()}`)
   await sleep(2200)
   await say('')

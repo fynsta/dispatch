@@ -1,7 +1,7 @@
 import { CircleAlert, RotateCw, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { accountName } from '../api'
-import { AccountBadge } from '../mail/Sidebar'
+import { accountName } from '../../../server/accounts/names.ts'
+import { AccountBadge } from '../components/AccountBadge'
 import type { Account } from '../../../server/api/accounts.js'
 
 /** An account's card title: its badge and name. */

@@ -6,6 +6,7 @@
 
 import { splitOf } from '../mail/splits.ts'
 import { toneFile } from './tones.ts'
+import { addDays, laterToday } from '../text/dates.ts'
 import type { SavedSearch, Settings } from '../api/settings.js'
 import type { Matched } from '../query.ts'
 
@@ -57,14 +58,12 @@ export function previewOf({ notifications = {} }: Settings, message: { snippet?:
   return text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text
 }
 
-/** When a notification's Snooze ends: three hours later if that is still today (by 21:00), like Later today; else tomorrow at 08:00. */
+/** When a notification's Snooze ends: later today, as the window's Later today; else tomorrow at 08:00. */
 export function snoozeUntil(now = new Date()) {
-  const later = new Date(now)
-  later.setHours(now.getHours() + 3, 0, 0, 0)
-  if (later.getDate() === now.getDate() && later.getHours() <= 21) return later
-  const tomorrow = new Date(now)
-  tomorrow.setDate(now.getDate() + 1)
-  tomorrow.setHours(8, 0, 0, 0)
+  const later = laterToday(now)
+  if (later) return later
+  const tomorrow = addDays(now, 1)
+  tomorrow.setHours(8)
   return tomorrow
 }
 

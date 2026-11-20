@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import * as identities from './identities.ts'
+import { GMAIL_SETTINGS_SCOPE } from '../accounts/google.ts'
 import * as oauth from '../accounts/oauth.ts'
 import * as folders from './folders.ts'
 import * as mailbox from './mailbox.ts'
+import { autoReply, setAutoReply } from './autoreply.ts'
 import { localRules } from './rules.ts'
 import * as sieve from './sieve.ts'
 import { saveAccount } from '../accounts/accounts.ts'
@@ -91,7 +93,7 @@ describe('auto-reply', () => {
       startTime: String(new Date(2026, 9, 24).getTime()),
       endTime: String(new Date(2026, 10, 2).getTime()),
     }
-    expect((await mailbox.autoReply(account('google', 'me@gmail.com'))).value).toEqual({
+    expect((await autoReply(account('google', 'me@gmail.com'))).value).toEqual({
       enabled: true,
       subject: 'Away',
       text: 'Back on Monday.',
@@ -104,7 +106,7 @@ describe('auto-reply', () => {
   it('gives Gmail the reply as HTML and text', async () => {
     routes['PUT settings/vacation'] = {}
     routes['GET settings/vacation'] = { enableAutoReply: true }
-    await mailbox.setAutoReply(account('google', 'me@gmail.com'), { enabled: true, subject: 'Away', text: 'Back **Monday**.', start: '2026-10-24', end: '2026-11-01', audience: 'all' })
+    await setAutoReply(account('google', 'me@gmail.com'), { enabled: true, subject: 'Away', text: 'Back **Monday**.', start: '2026-10-24', end: '2026-11-01', audience: 'all' })
     expect(calls.find((c) => c.key === 'PUT settings/vacation').body).toEqual({
       enableAutoReply: true,
       responseSubject: 'Away',
@@ -119,22 +121,22 @@ describe('auto-reply', () => {
 
   it('needs access to Gmail’s settings to change them', async () => {
     vi.mocked(oauth.hasScope).mockResolvedValueOnce(false)
-    const error = await mailbox.setAutoReply(account('google', 'me@gmail.com'), { enabled: false, text: '' }).catch((e) => e)
+    const error = await setAutoReply(account('google', 'me@gmail.com'), { enabled: false, text: '' }).catch((e) => e)
     expect(error).toMatchObject({ access: 'google' })
-    expect(oauth.hasScope).toHaveBeenCalledWith(expect.anything(), oauth.GMAIL_SETTINGS_SCOPE)
+    expect(oauth.hasScope).toHaveBeenCalledWith(expect.anything(), GMAIL_SETTINGS_SCOPE)
     expect(calls).toEqual([])
   })
 
   it('refuses an auto-reply that says nothing or ends before it starts', async () => {
     const a = account('google', 'me@gmail.com')
-    await expect(mailbox.setAutoReply(a, { enabled: true, text: ' ' })).rejects.toThrow('Write what the auto-reply says.')
-    await expect(mailbox.setAutoReply(a, { enabled: true, text: 'Hi', start: '2026-10-24', end: '2026-10-20' })).rejects.toThrow('The auto-reply ends before it starts.')
+    await expect(setAutoReply(a, { enabled: true, text: ' ' })).rejects.toThrow('Write what the auto-reply says.')
+    await expect(setAutoReply(a, { enabled: true, text: 'Hi', start: '2026-10-24', end: '2026-10-20' })).rejects.toThrow('The auto-reply ends before it starts.')
   })
 
   it('schedules Outlook’s between two times', async () => {
     routes['PATCH me/mailboxSettings'] = {}
     routes['GET me/mailboxSettings/automaticRepliesSetting'] = { status: 'disabled' }
-    await mailbox.setAutoReply(account('microsoft', 'me@company.com'), { enabled: true, text: 'Away', start: '2026-10-24', audience: 'organisation' })
+    await setAutoReply(account('microsoft', 'me@company.com'), { enabled: true, text: 'Away', start: '2026-10-24', audience: 'organisation' })
     const sent = calls.find((c) => c.key === 'PATCH me/mailboxSettings').body.automaticRepliesSetting
     const start = new Date(2026, 9, 24)
     expect(sent).toEqual({
@@ -155,18 +157,18 @@ describe('auto-reply', () => {
       scheduledStartDateTime: { dateTime: new Date(2026, 9, 24).toISOString().replace(/Z$/, '') + '0000', timeZone: 'UTC' },
       scheduledEndDateTime: { dateTime: new Date(2026, 9, 31).toISOString().replace(/Z$/, ''), timeZone: 'UTC' },
     }
-    expect((await mailbox.autoReply(account('microsoft', 'me@company.com'))).value).toEqual({ enabled: true, subject: '', text: 'I’m away.', start: '2026-10-24', end: '2026-10-30', audience: 'contacts' })
+    expect((await autoReply(account('microsoft', 'me@company.com'))).value).toEqual({ enabled: true, subject: '', text: 'I’m away.', start: '2026-10-24', end: '2026-10-30', audience: 'contacts' })
   })
 
   it('says a host without Sieve has none', async () => {
-    expect(await mailbox.autoReply(account('password', 'me@example.com'))).toBeNull()
-    await expect(mailbox.setAutoReply(account('password', 'me@example.com'), { enabled: true, text: 'x' })).rejects.toThrow('has no auto-reply Dispatch can set')
+    expect(await autoReply(account('password', 'me@example.com'))).toBeNull()
+    await expect(setAutoReply(account('password', 'me@example.com'), { enabled: true, text: 'x' })).rejects.toThrow('has no auto-reply Dispatch can set')
   })
 
   it('keeps it in the Sieve script', async () => {
     vi.mocked(sieve.available).mockResolvedValue({ extensions: ['fileinto', 'vacation', 'date', 'relational', 'imap4flags', 'include'] })
     const a = account('password', 'me@example.com')
-    await mailbox.setAutoReply(a, { enabled: true, subject: 'Away', text: 'Back "soon".', start: '2026-10-24', end: null, audience: 'organisation' })
+    await setAutoReply(a, { enabled: true, subject: 'Away', text: 'Back "soon".', start: '2026-10-24', end: null, audience: 'organisation' })
     const build = vi.mocked(sieve.putActive).mock.calls[0][2]
     expect(vi.mocked(sieve.putActive).mock.calls[0][1]).toBe('dispatch')
     expect(build('roundcube')).toContain(

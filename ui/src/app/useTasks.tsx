@@ -1,29 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { call, displayName, FEEDS } from '../api'
+import { call, FEEDS } from '../api'
 import { inOrder } from '../order'
-import { askColor, askName } from './shared'
-import { Confirm } from '../components/Confirm'
+import { askListColor, askName, askRename } from './shared'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
 import { computer } from '../platform'
 import { listColor, listName, tasksByMail, type TaskMode } from '../tasks/tasks'
-import { type TaskData, type TasksHandle } from '../tasks/TasksView'
-import type { Thread } from '../mail/threads'
+import type { TasksHandle } from '../tasks/TasksView'
+import { mailOf, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useScreen } from './screen'
 import { useView } from './view'
-import { useTaskActions } from '../tasks/taskActions'
+import { useTaskActions, type TaskData } from '../tasks/taskActions'
 import { usePlace } from './places'
 import { sectionOn } from '../../../server/sections.ts'
+import { bareSubject } from '../../../server/mail/quoting.ts'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
-
-/** The mail a task made from a conversation links to: its newest message with a Message-ID; undefined without one. */
-export function mailOf(thread: Thread): TaskMail | undefined {
-  const message = thread.messages.findLast((m) => !m.draft && m.messageId) ?? thread.latest
-  if (!message.messageId) return undefined
-  return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, address: message.from?.address ?? null, date: message.date }
-}
 
 /**
  * Tasks state: Tasks shown in place of the list (like the calendar), all lists and tasks (refetched when the server
@@ -131,14 +124,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   /** ⌘K → Rename task list, or Rename… on a list in Tasks: asks for the new name in the palette. */
   function renameTaskList(list?: TaskList) {
     if (!list) return chooseOwnList(t('Rename task list…'), renameTaskList)
-    const name = listName(list, all)
-    askName(setOverlay, {
-      placeholder: t('New name for {list}…', { list: name }),
-      group: t('Tasks'),
-      initial: name,
-      label: (to) => named('Rename {list} to {name}', { list: name, name: to }),
-      onName: (to) => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })),
-    })
+    askRename(setOverlay, listName(list, all), t('Tasks'), (name, done) => changeTaskList(list, { name }, done))
   }
 
   /** Hides a list and its tasks, or shows it again (sidebar menu). */
@@ -148,10 +134,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   /** ⌘K → Task list color, or Color… on a list in Tasks: the folder colors, or none for the accent color. */
   function colorTaskList(list?: TaskList) {
     if (!list) return chooseOwnList(t('Color for which list…'), colorTaskList)
-    const name = listName(list, all)
-    askColor(setOverlay, t('Color for {list}…', { list: name }), computer(t('On this Mac')), (c) =>
-      changeTaskList(list, { color: c && c.shown }, c ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name })),
-    )
+    askListColor(setOverlay, listName(list, all), (color, done) => changeTaskList(list, { color }, done))
   }
 
   /** ⌘K → Delete task list, or Delete… on a list in Tasks. Asks first; the last local list can't be deleted. */
@@ -171,22 +154,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     }
   }
 
-  /** Confirmation dialog before deleting a local list, saying how many tasks go with it. */
-  function deleteListDialog(list: TaskList, onClose: () => void) {
-    const count = (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.parent).length
-    const name = listName(list, all)
-    return (
-      <Confirm
-        title={t('Delete {list}?', { list: name })}
-        detail={count ? tn(count, 'Its {n} task goes too. This can’t be undone.', 'Its {n} tasks go too. This can’t be undone.') : t('It holds no tasks.')}
-        confirm={t('Delete {list}', { list: name })}
-        cancel={t('Keep')}
-        danger
-        onConfirm={() => confirmDeleteTaskList(list)}
-        onClose={onClose}
-      />
-    )
-  }
+  /** The tasks of a list, not counting steps. */
+  const tasksIn = (list: TaskList) => (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.parent).length
 
   /** A list's context menu in Tasks: new task, new list, hide, and for local lists rename, color and delete. */
   function taskListMenu(list: TaskList): Command[] {
@@ -196,7 +165,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
       { id: 'menu:new', label: t('New list…'), group: '', run: newTaskList },
       ...changing,
       { id: 'menu:hide', label: list.hidden ? t('Show') : t('Hide'), group: '', run: () => hideTaskList(list, !list.hidden) },
-      ...(list.source === 'local' && ownLists().length > 1 ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteTaskList(list) }] : []),
+      ...(list.source === 'local' && ownLists().length > 1 ? [{ id: 'menu:delete', label: t('Delete…'), group: '', danger: true, run: () => deleteTaskList(list) }] : []),
     ]
   }
 
@@ -240,8 +209,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     if (!tasksOn || !thread || thread.accountId === FEEDS) return false
     const mail = mailOf(thread)
     if (!mail) return notify(t('That message has no Message-ID to link a task to.')), true
-    const subject = (thread.subject || '').replace(/^((re|fwd?|aw|wg|sv|vs)\s*:\s*)+/i, '').trim()
-    taskActions.create({ text: subject, mail, andDone: { label: t('and mark the conversation Done'), run: () => markDone([thread]) } })
+    taskActions.create({ text: bareSubject(thread.subject || ''), mail, andDone: { label: t('and mark the conversation Done'), run: () => markDone([thread]) } })
     return true
   }
 
@@ -313,7 +281,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     taskListMenu,
     listCommands,
     newTaskList,
-    deleteListDialog,
+    tasksIn,
+    confirmDeleteTaskList,
     openTaskMail,
     taskFrom,
     chooseTaskList,

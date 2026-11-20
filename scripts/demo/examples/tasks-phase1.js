@@ -1,7 +1,7 @@
 // What phase 1 of Tasks left for later (TASKS.md): has:task finding the mail a task was made from; ⌥↑, ⌥↓ and dragging
 // putting tasks in order; another list on this Mac from ⌘K, renamed and colored from its menu as a folder is; and changes to a CalDAV list made while its server is away,
 // which wait and go once it is back. The seed has a list of tasks on Radicale and tasks on this Mac.
-async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, pointAt, row, act, network }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, rightClick, pointAt, row, act, network }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
@@ -13,11 +13,6 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
   const toast = () => $('.toast')?.textContent ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
   const palette = () => $('.palette input')
-  // The page runs faster than the servers do: what waits for them waits long enough on its clock.
-  const wait = async (check, timeout = 45000) => {
-    for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
-    return false
-  }
   const pick = async (title) => {
     await click(taskRow(title))
     await sleep(400)
@@ -39,7 +34,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
   })
   const command = async (name) => {
     await press('⌘K', () => keydown(body, 'k', { metaKey: true }))
-    await wait(palette)
+    await until('the palette', palette, 45000).catch(() => null)
     await typeIn(palette(), name, 50)
     await sleep(400)
     await press('↵', () => keydown(palette(), 'Enter'))
@@ -47,34 +42,34 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
 
   // has:task
   await say('Tasks: what phase 1 left for later', 1800)
-  await wait(() => row(/Contract renewal/))
+  await until('the Contract renewal row', () => row(/Contract renewal/), 45000).catch(() => null)
   await click(row(/Contract renewal/))
   await sleep(800)
   await press('T', () => keydown(body, 't'))
-  await wait(line)
+  await until('the line', line, 45000).catch(() => null)
   setValue(line(), '')
   await typeIn(line(), 'Send Anna both signed copies friday')
   await press('↵', () => keydown(line(), 'Enter'))
-  await wait(() => $('.task-strip'))
+  await until('the task strip', () => $('.task-strip'), 45000).catch(() => null)
   await sleep(600)
   await press('U', () => keydown(body, 'u'))
   await sleep(600)
   await say('has:task finds the mail you made a task from')
   await press('/', () => keydown(body, '/'))
-  await wait(search)
+  await until('the search', search, 45000).catch(() => null)
   await typeIn(search(), 'has:t', 120)
   await sleep(900)
   seen.push(`completes: ${[...document.querySelectorAll('.search-saved [role=option]')].map((o) => o.textContent).join(' | ')}`)
   await typeIn(search(), 'ask', 90)
   await press('↵', () => search().form.requestSubmit())
-  await wait(() => subjects() && !subjects().includes('Budget'))
+  await until('Budget gone', () => subjects() && !subjects().includes('Budget'), 45000).catch(() => null)
   await sleep(1400)
   seen.push(`has:task found: ${subjects()}`)
   await say('-has:task, the rest', 600)
   setValue(search(), '')
   await typeIn(search(), '-has:task', 90)
   await press('↵', () => search().form.requestSubmit())
-  await wait(() => subjects().includes('Budget'))
+  await until('Budget', () => subjects().includes('Budget'), 45000).catch(() => null)
   await sleep(1400)
   seen.push(`-has:task found: ${subjects()}`)
   await press('Esc', () => keydown(search(), 'Escape'))
@@ -83,9 +78,9 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
   // Order
   await say('⌥↑ and ⌥↓ put tasks in your order')
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
-  await wait(() => rows().length)
+  await until('the tasks', () => rows().length, 45000).catch(() => null)
   await press('⌘4', () => keydown(body, '4', { metaKey: true }))
-  await wait(() => groups().length > 1)
+  await until('the groups', () => groups().length > 1, 45000).catch(() => null)
   await sleep(900)
   seen.push(`Lists: ${groups().join(' / ')}; ${rows().join(' | ')}`)
   await pick('Book the table for Saturday')
@@ -102,11 +97,11 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
   // Lists on this Mac
   await say('⌘K → New task list makes another on this Mac')
   await command('New task list')
-  await wait(() => palette()?.placeholder.includes('new list'))
+  await until('the new list prompt', () => palette()?.placeholder.includes('new list'), 45000).catch(() => null)
   await typeIn(palette(), 'Errands', 80)
   await sleep(500)
   await press('↵', () => keydown(palette(), 'Enter'))
-  await wait(() => groups().some((g) => g.startsWith('Errands')))
+  await until('the Errands group', () => groups().some((g) => g.startsWith('Errands')), 45000).catch(() => null)
   await sleep(1200)
   seen.push(`after New task list: ${groups().join(' / ')}; toast: ${toast()}`)
   await say('Right-click a list, as a folder, to rename, color or delete it')
@@ -115,15 +110,15 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
   seen.push(`its menu: ${[...document.querySelectorAll('[role=menuitem]')].map((b) => b.textContent).join(', ')}`)
   await sleep(900)
   await click([...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent === 'Rename…'))
-  await wait(() => palette()?.placeholder.includes('New name'))
+  await until('the name prompt', () => palette()?.placeholder.includes('New name'), 45000).catch(() => null)
   setValue(palette(), '')
   await typeIn(palette(), 'Errands & groceries', 70)
   await press('↵', () => keydown(palette(), 'Enter'))
-  await wait(() => heading('Errands & groceries'))
+  await until('the renamed list', () => heading('Errands & groceries'), 45000).catch(() => null)
   await sleep(700)
   await rightClick(heading('Errands & groceries'))
   await click([...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent === 'Color…'))
-  await wait(() => palette()?.placeholder.startsWith('Color for'))
+  await until('the color prompt', () => palette()?.placeholder.startsWith('Color for'), 45000).catch(() => null)
   await typeIn(palette(), 'green', 80)
   await press('↵', () => keydown(palette(), 'Enter'))
   await sleep(1400)
@@ -138,17 +133,17 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
   await sleep(900)
   await pick('Ask Jonas about the export')
   await press('C', () => keydown(body, 'c'))
-  await wait(line)
+  await until('the line', line, 45000).catch(() => null)
   await typeIn(line(), 'Book the room for the offsite')
   await press('↵', () => keydown(line(), 'Enter'))
-  await wait(() => rows().includes('Book the room for the offsite'))
+  await until('the offsite task', () => rows().includes('Book the room for the offsite'), 45000).catch(() => null)
   await sleep(1200)
   seen.push(`offline: ${groups().join(' / ')}; ${rows().join(' | ')}; toast: ${toast()}`)
   await say('It shows at once, and the list says changes are waiting', 2600)
   await say('Back online, they go in the order you made them')
   await network(true)
   await command('Fetch tasks again')
-  await wait(() => !groups().some((g) => g.includes('changes waiting')), 30000)
+  await until('the changes sent', () => !groups().some((g) => g.includes('changes waiting')), 30000).catch(() => null)
   await sleep(1400)
   seen.push(`back: ${groups().join(' / ')}; ${rows().join(' | ')}; toast: ${toast()}`)
   await say('', 600)

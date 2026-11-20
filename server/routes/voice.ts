@@ -1,9 +1,8 @@
 import express from 'express'
-import * as log from '../log.ts'
 import * as voice from '../voice/voice.ts'
 import * as whisper from '../voice/whisper.ts'
 import { t } from '../text/words.ts'
-import { failsWith, linesOf, type Context } from './shared.ts'
+import { failsWith, linesOf, streamed, type Context } from './shared.ts'
 import type { App, Routes } from '../api/voice.js'
 import type { Handler } from '../api/routes.js'
 
@@ -46,20 +45,13 @@ export function voiceRoutes(app: App, { desktop }: Context) {
   })
 
   // Downloads Whisper's model ({ model }) or Apple's model for a language ({ language }); streams { progress } lines, then { done }.
-  app.post('/api/voice/download', async (req, res) => {
-    const stop = new AbortController()
-    res.on('close', () => stop.abort())
-    res.type('application/x-ndjson')
-    const say = linesOf(res)
-    let last = 0
-    try {
-      await voice.download(req.body ?? {}, (progress) => progress - last >= 0.01 && say({ progress: (last = progress) }), stop.signal)
+  app.post('/api/voice/download', (req, res) =>
+    streamed(res, 'voice: could not download', async (say, signal) => {
+      let last = 0
+      await voice.download(req.body ?? {}, (progress) => progress - last >= 0.01 && say({ progress: (last = progress) }), signal)
       say({ done: true })
-    } catch (error) {
-      if (!stop.signal.aborted) (log.warn('voice: could not download', { error }), say({ error: (error as Error).message }))
-    }
-    res.end()
-  })
+    }),
+  )
 
   // A session streams { id, engine, language }, then one line per result ({ volatile }, { final }, { notice }, { error }),
   // and { stopped } at the end. The page posts audio to /api/voice/:id/audio as it records and calls /stop when done;

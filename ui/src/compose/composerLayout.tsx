@@ -1,26 +1,29 @@
 import { BellRing, CalendarClock, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, Trash2, X } from 'lucide-react'
-import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { AddressInput } from './AddressInput'
 import { Availability } from '../calendar/Availability'
+import { Action, type ActionProps } from '../components/Action'
 import { Confirm } from '../components/Confirm'
-import { ContextMenu } from '../components/ContextMenu'
 import { AddedFileCard } from '../components/FileCard'
+import { browse } from '../browser'
+import { filesOf } from './largest'
 import { isPicture } from '../../../server/mail/filekinds.ts'
 import { More, spilled, spilling } from '../components/More'
 import { WriteBar } from '../ai/WriteBar'
 import { Dictated, DictationStrip, useDictation } from '../voice/Dictation'
-import { useDarkScheme } from '../mail/appearance'
+import { useDarkScheme } from '../appearance'
 import { isAddress } from '../../../server/text/addresses.ts'
 import { addressesIn } from './drafts'
 import { Editor, type RichText } from './Editor'
-import { size } from './largest'
+import { size } from '../sizes'
 import { NudgeAsk } from './NudgeAsk'
 import { AskBar } from './AskBar'
 import { t, tn, tx } from '../i18n'
 import { When } from '../components/When'
 import { describe, remindChoices, sendChoices } from '../times'
 import { shown, titled } from '../keys'
+import { COMPOSING } from '../../../server/keys.ts'
 import { QuoteFrame } from './QuoteFrame'
 import type * as React from 'react'
 import { FindBar } from '../components/FindBar'
@@ -41,14 +44,8 @@ import type { VoiceState } from '../../../server/api/voice.js'
 
 const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offer.template.name)
 
-/** An icon-only button below the message; its tooltip is `tip` (default: the label) plus the shortcut. Moves into the ⋯ menu when space runs out. */
-function Action({ icon, label, tip = label, keys, ...button }: { icon: ReactNode; label: string; tip?: string; keys?: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button className="icon action spills" aria-label={label} title={titled(tip, keys && shown(keys))} {...button}>
-      {icon}
-    </button>
-  )
-}
+/** A button below the message, which moves into the ⋯ menu when space runs out. */
+const Spills = (props: ActionProps) => <Action className="action spills" {...props} />
 
 /** Renders the composer: head, fields, text, attachments, notices, and the button row. */
 export function composerLayout(scope: ComposerLayoutScope) {
@@ -57,7 +54,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
     setAddress, initial, copies, setCopies, subject, set, spellcheck, writing, running, writeError, write,
     closeWriting, voice, find, body, setDraft, d, notice, onBodyKey, imageSrc,
     documentName, files, setFilesOver, putIn, setTyping, placed, snippets, templates, ai, setShowQuote, showQuote, forwarded,
-    dark, offered, choice, insert, setChoice, arriving, uploading, cloud, setFileMenu, total, tooLarge, serverSaid,
+    dark, offered, choice, insert, setChoice, arriving, uploading, cloud, openFileMenu, removeFile, total, tooLarge, serverSaid,
     fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, notShared, closedText, exposed, moveToBcc,
     setExposureSettled, inside, fileMenu, addressError, error, encrypting, unencryptable, lookForKeys,
     toggleProtect, canSign, protecting, copyPassword, copied, looked, naming, saveTemplate, setNaming, asking,
@@ -104,7 +101,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
                   <button className="ghost" onClick={removeLargest}>
                     <X size={15} /> {t('Remove the largest')}
                   </button>
-                  {canShare && (
+                  {canShare && overLimit().length > 0 && (
                     <button className="ghost" onClick={() => shareAsLinks()}>
                       <Link2 size={15} /> {tn(overLimit().length, 'Share it as a link', 'Share them as links')}
                     </button>
@@ -118,7 +115,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
                 icon: <Link2 size={15} />,
                 text: notShared.map(closedText).join(' '),
                 children: (
-                  <button className="ghost" onClick={() => void window.open(notShared[0].link, '_blank', 'noreferrer')}>
+                  <button className="ghost" onClick={() => browse(notShared[0].link)}>
                     <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
                   </button>
                 ),
@@ -152,14 +149,8 @@ export function composerLayout(scope: ComposerLayoutScope) {
           <div className="composer-head">
             <span className="composer-title">{draft.subject || t('New message')}</span>
             <span className="composer-head-actions">
-              {onPopOut && (
-                <button className="icon" onClick={popOut} title={titled(t('Open in its own window'), shown('⇧⌘O'))} aria-label={t('Open in its own window')}>
-                  <SquareArrowOutUpRight size={15} />
-                </button>
-              )}
-              <button className="icon" onClick={close} title={titled(t('Close and keep the draft'), 'Esc')} aria-label={t('Close and keep the draft')}>
-                <X size={16} />
-              </button>
+              {onPopOut && <Action icon={<SquareArrowOutUpRight size={15} />} label={t('Open in its own window')} keys={COMPOSING['pop-out']} onClick={popOut} />}
+              <Action icon={<X size={16} />} label={t('Close and keep the draft')} keys="Esc" onClick={close} />
             </span>
           </div>
         )}
@@ -179,27 +170,19 @@ export function composerLayout(scope: ComposerLayoutScope) {
             </select>
           </label>
         )}
-        <label className="field">
-          <span>{t('To')}</span>
-          <AddressInput label={t('To')} value={draft.to} onChange={setAddress('to')} others={othersThan('to')} autoFocus={!initial.to} />
-          {!copies && (
-            <button className="link" onClick={() => setCopies(true)}>
-              {t('Cc Bcc')}
-            </button>
-          )}
-        </label>
-        {copies && (
-          <>
-            <label className="field">
-              <span>{t('Cc')}</span>
-              <AddressInput label={t('Cc')} value={draft.cc} onChange={setAddress('cc')} others={othersThan('cc')} />
+        {recipientFields
+          .filter((f) => copies || f.field === 'to')
+          .map(({ field, label, value }) => (
+            <label key={field} className="field">
+              <span>{label}</span>
+              <AddressInput label={label} value={value} onChange={setAddress(field)} others={othersThan(field)} autoFocus={field === 'to' && !initial.to} />
+              {field === 'to' && !copies && (
+                <button className="link" onClick={() => setCopies(true)}>
+                  {t('Cc Bcc')}
+                </button>
+              )}
             </label>
-            <label className="field">
-              <span>{t('Bcc')}</span>
-              <AddressInput label={t('Bcc')} value={draft.bcc} onChange={setAddress('bcc')} others={othersThan('bcc')} />
-            </label>
-          </>
-        )}
+          ))}
         <label className="field">
           <span>{t('Subject')}</span>
           <input ref={subject} value={draft.subject} onChange={set('subject')} spellCheck={spellcheck} />
@@ -221,7 +204,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             onClose={find.closeFind}
             actions={
               find.findBar === 'find' && (
-                <button className="ghost small" onClick={() => find.openFind('replace')} title={shown('⌥⌘F')}>
+                <button className="ghost small" onClick={() => find.openFind('replace')} title={shown(COMPOSING.replace)}>
                   {t('Replace')}
                 </button>
               )
@@ -270,18 +253,14 @@ export function composerLayout(scope: ComposerLayoutScope) {
               forwarded ? (
                 <div className="composer-forwarded">
                   <QuoteFrame html={forwarded} images={!!draft.quoteImages} dark={dark} />
-                  <button className="icon small" aria-label={t('Leave out the forwarded message')} title={t('Leave out the forwarded message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
-                    <X size={12} />
-                  </button>
+                  <Action className="small" icon={<X size={12} />} label={t('Leave out the forwarded message')} onClick={() => setDraft(({ quote, ...d }) => d)} />
                 </div>
               ) : draft.quote && (
                 <div className="quoted">
                   <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>
                     <Quote size={14} /> {showQuote ? t('Hide the quoted message') : t('Quoted message')}
                   </button>
-                  <button className="icon small" aria-label={t('Leave out the quoted message')} title={t('Leave out the quoted message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
-                    <X size={12} />
-                  </button>
+                  <Action className="small" icon={<X size={12} />} label={t('Leave out the quoted message')} onClick={() => setDraft(({ quote, ...d }) => d)} />
                   {showQuote && <QuoteFrame html={draft.quote} images={!!draft.quoteImages} dark={dark} />}
                 </div>
               )
@@ -289,8 +268,8 @@ export function composerLayout(scope: ComposerLayoutScope) {
             placeholder={[
               t('Write your message…'),
               (snippets.length || templates.length) && (templates.length ? t('Type ; for a snippet or template.') : t('Type ; for a snippet.')),
-              ai && shown(t('⌘J writes it with AI.')),
-              d.usable && shown(t('⌘D dictates.')),
+              ai && t('{key} writes it with AI.', { key: shown(COMPOSING.ai) }),
+              d.usable && t('{key} dictates.', { key: shown(COMPOSING.dictate) }),
             ]
               .filter(Boolean)
               .join(' ')}
@@ -315,9 +294,9 @@ export function composerLayout(scope: ComposerLayoutScope) {
                       <LayoutTemplate size={12} /> {t('Template')}
                     </span>
                     <span className="muted">{[offer.template.subject, offer.template.text.replace(/\s+/g, ' ')].filter(Boolean).join(' · ')}</span>
-                    {offer.template.attachments.some((a) => !a.cid) && (
+                    {filesOf(offer.template.attachments).length > 0 && (
                       <span className="muted small nowrap">
-                        <Paperclip size={12} /> {offer.template.attachments.filter((a) => !a.cid).length}
+                        <Paperclip size={12} /> {filesOf(offer.template.attachments).length}
                       </span>
                     )}
                   </>
@@ -328,7 +307,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             ))}
           </div>
         )}
-        {(draft.attachments.some((a) => !a.cid) || arriving.length > 0) && (
+        {(filesOf(draft.attachments).length > 0 || arriving.length > 0) && (
           <div className="files">
             {arriving.map((name, i) => (
               <AddedFileCard key={`arriving ${i}`} file={{ filename: name, contentType: '', size: 0 }} busy={t('Attaching…')} />
@@ -339,8 +318,8 @@ export function composerLayout(scope: ComposerLayoutScope) {
                 file={a}
                 picture={isPicture(a.contentType) ? `data:${a.contentType};base64,${a.content}` : undefined}
                 busy={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
-                onRemove={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}
-                onContextMenu={(e) => (e.preventDefault(), setFileMenu({ x: e.clientX, y: e.clientY, at: i }))}
+                onRemove={() => removeFile(i)}
+                onContextMenu={(e) => openFileMenu(e, i)}
               />
             ))}
             {total > 0 && (
@@ -359,7 +338,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
               ? t('The attachments come to {size}, more than {account} can send: up to {limit}.', { size: size(total), account: fromAddress, limit: size(limit) })
               : t('The attachments come to {size}; most mail servers take up to {limit}.', { size: size(total), limit: size(limit) })}{' '}
             {canShare ? t('Remove some, or share them as links to your {cloud}.', { cloud }) : t('Remove some, or share them as a link.')}
-            {canShare && !uploading.length && (
+            {canShare && !uploading.length && overLimit().length > 0 && (
               <button className="link" onClick={() => shareAsLinks()}>
                 {tn(overLimit().length, 'Share it as a link', 'Share them as links')}
               </button>
@@ -383,7 +362,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             {closed.map((c) => (
               <span key={c.link}>
                 {closedText(c)}{' '}
-                <button className="link" onClick={() => void window.open(c.link, '_blank', 'noreferrer')}>
+                <button className="link" onClick={() => browse(c.link)}>
                   {c.people ? t('Open it to share it') : t('Open it')}
                 </button>
               </span>
@@ -402,19 +381,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
           </div>
         )}
         {inside && <div className="note unencryptable">{t('Your organisation allows no links for anyone, so only its people can open them.')}</div>}
-        {fileMenu && (
-          <ContextMenu
-            x={fileMenu.x}
-            y={fileMenu.y}
-            items={[
-              { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== fileMenu.at) })) },
-              ...(canShare && !uploading.includes(draft.attachments[fileMenu.at])
-                ? [{ id: 'file-share', label: t('Share as a link to your {cloud}', { cloud }), group: '', run: () => void shareAsLinks([draft.attachments[fileMenu.at]]) }]
-                : []),
-            ]}
-            onClose={() => setFileMenu(null)}
-          />
-        )}
+        {fileMenu}
         {(addressError || error) && <div className="error">{addressError || error}</div>}
         {encrypting && unencryptable && !addressError && (
           <div className="note unencryptable">
@@ -471,37 +438,35 @@ export function composerLayout(scope: ComposerLayoutScope) {
         <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
         <div className="composer-foot" ref={spilling}>
           <button className="primary" onClick={() => send()}>
-            {t('Send')} <kbd>{shown('⌘↵')}</kbd>
+            {t('Send')} <kbd>{shown(COMPOSING.send)}</kbd>
           </button>
-          {onSendAndDone && <Action icon={<CheckCheck size={15} />} label={t('Send and mark done')} tip={t('Send, and mark the conversation done')} keys="⌥⌘↵" onClick={() => send(true)} />}
-          <Action icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys="⇧⌘↵" onClick={later} />
+          {onSendAndDone && <Spills icon={<CheckCheck size={15} />} label={t('Send and mark done')} tip={t('Send, and mark the conversation done')} keys={COMPOSING['send-done']} onClick={() => send(true)} />}
+          <Spills icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys={COMPOSING['send-later']} onClick={later} />
           {draft.remind ? (
             <span className="reminder">
-              <button className="ghost" onClick={() => setPicking('remind')} title={titled(t('Back in the inbox then, if nobody answers'), shown('⇧⌘H'))}>
+              <button className="ghost" onClick={() => setPicking('remind')} title={titled(t('Back in the inbox then, if nobody answers'), shown(COMPOSING.remind))}>
                 <BellRing size={15} /> {describe(new Date(draft.remind))}
               </button>
-              <button className="icon small" aria-label={t('No reminder')} title={t('No reminder')} onClick={() => setDraft(({ remind, ...d }) => d)}>
-                <X size={12} />
-              </button>
+              <Action className="small" icon={<X size={12} />} label={t('No reminder')} onClick={() => setDraft(({ remind, ...d }) => d)} />
             </span>
           ) : (
-            <Action icon={<BellRing size={15} />} label={t('Remind')} tip={t('Remind me if nobody answers')} keys="⇧⌘H" onClick={() => setPicking('remind')} />
+            <Spills icon={<BellRing size={15} />} label={t('Remind')} tip={t('Remind me if nobody answers')} keys={COMPOSING.remind} onClick={() => setPicking('remind')} />
           )}
-          <Action
+          <Spills
             icon={<MailCheck size={15} />}
             label={t('Receipt')}
-            keys="⇧⌘R"
+            keys={COMPOSING.receipt}
             aria-pressed={Boolean(draft.receipt)}
             onClick={toggleReceipt}
             tip={draft.receipt ? t('Send it without asking for a read receipt') : t('Ask for a read receipt, which their mail app may send when they open it')}
           />
-          <Action icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={() => files.current?.click()} />
+          <Spills icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={() => files.current?.click()} />
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
           {bookingLink && (
-            <Action icon={<CalendarClock size={15} />} label={t('Share availability')} tip={t('Share availability: a link to book a time with you')} onMouseDown={(e) => e.preventDefault()} onClick={() => setSharing(true)} />
+            <Spills icon={<CalendarClock size={15} />} label={t('Share availability')} tip={t('Share availability: a link to book a time with you')} onMouseDown={(e) => e.preventDefault()} onClick={() => setSharing(true)} />
           )}
           {keyHere && (
-            <Action
+            <Spills
               icon={<KeyRound size={15} />}
               label={t('Key')}
               aria-pressed={Boolean(attachedKey)}
@@ -510,42 +475,42 @@ export function composerLayout(scope: ComposerLayoutScope) {
             />
           )}
           {onSaveTemplate && (
-            <Action icon={<LayoutTemplate size={15} />} label={t('Template')} tip={t('Save as template, to start other messages from with ;')} onClick={() => (setAsking(null), setNaming(''))} />
+            <Spills icon={<LayoutTemplate size={15} />} label={t('Template')} tip={t('Save as template, to start other messages from with ;')} onClick={() => (setAsking(null), setNaming(''))} />
           )}
           {d.usable && (
-            <Action
+            <Spills
               icon={<Mic size={15} />}
               label={d.phase === 'idle' ? t('Dictate') : t('Stop dictating')}
-              keys="⌘D"
+              keys={COMPOSING.dictate}
               aria-pressed={d.phase !== 'idle'}
               onMouseDown={(e) => e.preventDefault()}
               onClick={d.toggle}
             />
           )}
-          {ai && <Action icon={<Sparkles size={15} />} label={t('Write with AI')} keys="⌘J" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} />}
+          {ai && <Spills icon={<Sparkles size={15} />} label={t('Write with AI')} keys={COMPOSING.ai} onMouseDown={(e) => e.preventDefault()} onClick={openWriting} />}
           {canSign && (
-            <Action
+            <Spills
               icon={signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />}
               label={signing ? t('Signed') : t('Unsigned')}
-              keys="⇧⌘S"
+              keys={COMPOSING.sign}
               aria-pressed={signing}
               onClick={toggleSign}
               tip={signing ? t('Send it unsigned') : t('Sign it, so people can tell it is yours')}
             />
           )}
-          <Action
+          <Spills
             icon={<FileLock size={15} />}
             label={t('Password')}
-            keys="⇧⌘L"
+            keys={COMPOSING.protect}
             aria-pressed={protecting}
             onClick={toggleProtect}
             tip={protecting ? t('Send it as it is') : t('Protect it with a password, for people encryption can’t reach')}
           />
           {canSign && (
-            <Action
+            <Spills
               icon={encrypting ? <Lock size={15} /> : <LockOpen size={15} />}
               label={encrypting ? t('Encrypted') : t('Not encrypted')}
-              keys="⇧⌘E"
+              keys={COMPOSING.encrypt}
               aria-pressed={encrypting}
               onClick={toggleEncrypt}
               tip={encrypting ? t('Send it unencrypted') : t('Encrypt it, so only its recipients can read it')}
@@ -554,7 +519,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
           <More className="action composer-more" size={15} of={spilled} />
           <span className="spacer" />
           {(queued || status) && <span className="muted small">{queued ? (uploading.length ? t('Waiting for your {cloud}…', { cloud }) : t('Waiting for the attachments…')) : status}</span>}
-          <Action icon={<Trash2 size={15} />} label={t('Discard')} tip={t('Discard the draft')} className="icon action" onClick={discard} />
+          <Action icon={<Trash2 size={15} />} label={t('Discard')} tip={t('Discard the draft')} className="action" onClick={discard} />
         </div>
       </div>
       {picking && (

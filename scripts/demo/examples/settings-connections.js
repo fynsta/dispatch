@@ -1,13 +1,10 @@
 // Settings → Calendars, Tasks and Address books, drawn alike: each account's above a card of its lines, a calendar's
 // name to rename in place and a switch to show it; and Address books in Settings, from People's button. Run with
 // PROVIDERS=1, against the stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, click, pointAt, typeIn }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.replace(/\s+/g, ' ').trim())
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await press('⌘,', () => key(',', { metaKey: true }))
   await until('Settings', () => $('#settings-calendars'))

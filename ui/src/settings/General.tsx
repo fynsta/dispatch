@@ -4,7 +4,7 @@ import { LANGUAGES, t } from '../i18n'
 import { computer, system } from '../platform'
 import type { SectionEntry } from './sections'
 import type { Settings } from '../../../server/api/settings.js'
-import type { Updates } from '../../../server/events.js'
+import type { Updates } from '../../../server/api/desktop.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
 /** Where each system shows the unread badge. */

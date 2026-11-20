@@ -5,17 +5,18 @@ import { NotesEditor } from '../compose/NotesEditor'
 import { MailCard } from '../components/MailCard'
 import { AddedFileCard } from '../components/FileCard'
 import { isPicture } from '../../../server/mail/filekinds.ts'
-import { Action } from '../mail/Toolbar'
-import { size } from '../compose/largest'
+import { Action } from '../components/Action'
+import { size } from '../sizes'
 import { t, tn } from '../i18n'
 import { composingKey, titled, useKey } from '../keys'
 import { useRising } from '../useRising'
-import { dueText, late, listColor, listName, reordered, stepsOf } from './tasks'
-import { repeatText } from '../calendar/calendar'
-import type { TaskActions } from './TasksView'
+import { canHave, dueText, late, listColor, listName, reordered, starrable, stepsOf } from './tasks'
+import { timed } from '../../../server/tasks/due.ts'
+import { repeatText } from '../calendar/repeat'
+import type { TaskActions } from './taskActions'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
-import { carriesFiles } from '../compose/useComposerFiles'
+import { carriesFiles } from '../files'
 
 /*
  * The selected task's page in the Tasks view: action buttons, title and fields, notes, steps, files and the conversation
@@ -43,8 +44,8 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
   )
 }
 
-/** Whether all the tasks can be starred: none is a step and their lists support stars. */
-export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 && tasks.every((task) => !task.parent && lists.find((l) => l.id === task.list)?.keeps.important !== false)
+/** The mark of a due date: a clock for a time, a calendar for a day. */
+export const DueIcon = ({ due, size }: { due: string | null; size: number }) => (timed({ due }) ? <Clock size={size} /> : <CalendarDays size={size} />)
 
 /**
  * Actions for the selected tasks, above their page: done, due day, star, list, repeat, remind, open conversation and
@@ -54,8 +55,6 @@ export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 
 export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClose: () => void }) {
   const key = useKey()
   const one = tasks.length === 1 ? tasks[0] : null
-  const list = one && lists.find((l) => l.id === one.list)
-  const own = Boolean(one && !one.parent)
   const done = tasks.length > 0 && tasks.every((task) => task.done)
   const starred = tasks.length > 0 && tasks.every((task) => task.important)
   return (
@@ -64,8 +63,8 @@ export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClo
       <Action icon={<Clock size={18} />} label={t('Another day…')} keys={key('task-due')} disabled={!tasks.length} onClick={() => actions.pickDue(tasks)} />
       <Action icon={<Star size={18} className={starred ? 'star' : undefined} />} label={starred ? t('Unstar') : t('Star')} keys={key('task-important')} disabled={!starrable(tasks, lists)} onClick={() => actions.star(tasks, !starred)} />
       <Action icon={<FolderInput size={18} />} label={t('Move to another list…')} keys={key('task-list')} disabled={!tasks.length || tasks.some((task) => task.parent)} onClick={() => onPickList(tasks)} />
-      <Action icon={<Repeat size={18} />} label={t('Repeat…')} keys={key('task-repeat')} disabled={!own || list?.keeps.repeat === false} onClick={() => one && actions.pickRepeat(one)} />
-      <Action icon={<Bell size={18} />} label={t('Remind…')} keys={key('task-remind')} disabled={!own || list?.keeps.reminder === false} onClick={() => one && actions.pickRemind(one)} />
+      <Action icon={<Repeat size={18} />} label={t('Repeat…')} keys={key('task-repeat')} disabled={!one || !canHave(one, lists, 'repeat')} onClick={() => one && actions.pickRepeat(one)} />
+      <Action icon={<Bell size={18} />} label={t('Remind…')} keys={key('task-remind')} disabled={!one || !canHave(one, lists, 'reminder')} onClick={() => one && actions.pickRemind(one)} />
       {one?.mail && <Action icon={<Mail size={18} />} label={t('Open the conversation')} keys={key('task-mail')} onClick={() => onOpenMail(one.mail!)} />}
       <span className="divider" />
       <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={key('task-delete')} disabled={!tasks.length} onClick={() => actions.remove(tasks)} />
@@ -116,7 +115,7 @@ export function TaskPage({
       </div>
       <div className="task-fields">
         <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>
-          {task.due && task.due.length > 10 ? <Clock size={13} /> : <CalendarDays size={13} />}
+          <DueIcon due={task.due} size={13} />
           {task.due ? dueText(task.due, now, { full: true }) : <span className="muted">{t('No day')}</span>}
         </button>
         <button className="task-field" title={titled(t('Move to another list'), key('task-list'))} disabled={Boolean(task.parent)} onClick={() => onPickList([task])}>
@@ -124,13 +123,13 @@ export function TaskPage({
             {listName(list, accounts)}
           </span>
         </button>
-        {list?.keeps.repeat !== false && !task.parent && (
+        {canHave(task, lists, 'repeat') && (
           <button className="task-field" title={titled(t('How it repeats'), key('task-repeat'))} onClick={() => actions.pickRepeat(task)}>
             <Repeat size={13} />
             {task.repeat ? repeatText(task.repeat) : <span className="muted">{t('Doesn’t repeat')}</span>}
           </button>
         )}
-        {list?.keeps.reminder !== false && !task.parent && (
+        {canHave(task, lists, 'reminder') && (
           <button className="task-field" title={titled(t('When to remind'), key('task-remind'))} onClick={() => actions.pickRemind(task)}>
             <Bell size={13} />
             {task.remind ? dueText(task.remind, now, { full: true }) : <span className="muted">{t('No reminder')}</span>}
@@ -140,9 +139,9 @@ export function TaskPage({
 
       <Notes task={task} actions={actions} />
 
-      {!task.parent && list?.keeps.steps !== false && <Steps task={task} steps={stepsOf(all, task.id)} actions={actions} />}
+      {canHave(task, lists, 'steps') && <Steps task={task} steps={stepsOf(all, task.id)} actions={actions} />}
 
-      {!task.parent && <Files task={task} keeps={list?.keeps.files !== false} listName={listName(list, accounts)} actions={actions} />}
+      {!task.parent && <Files task={task} keeps={canHave(task, lists, 'files')} listName={listName(list, accounts)} actions={actions} />}
 
       {task.mail && (
         <section className="task-section">

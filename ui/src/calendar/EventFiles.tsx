@@ -6,7 +6,7 @@ import { t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 import type { Account } from '../../../server/api/accounts.js'
 import type { EventFile } from '../../../server/api/calendar.js'
-import { carriesFiles, read } from '../compose/useComposerFiles'
+import { carriesFiles, readFile } from '../files'
 import { providerOf } from '../../../server/mail/providers.ts'
 
 const cardOf = (name: string, type?: string | null) => ({ filename: name, contentType: type ?? '', size: 0 })
@@ -44,7 +44,7 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
     setUploading((u) => [...u, ...picked.map((f) => f.name)])
     for (const [i, file] of picked.entries()) {
       try {
-        const { filename, contentType, content } = await read(file)
+        const { filename, contentType, content } = await readFile(file)
         const { link } = await call('POST /api/cloud/upload', { account: account!.id, filename, contentType, content })
         latest.current = [...latest.current, { name: filename, url: link, type: contentType }]
         onChange(latest.current)

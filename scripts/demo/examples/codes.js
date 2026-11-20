@@ -1,16 +1,13 @@
 // Codes: a sign-in or verification code shows above its message, a character to a box, and Copy code copies it; ⌘K has
 // Copy code too. Mail with no code, as the offsite's, shows none.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row }) => {
   const seen = []
-  const until = async (test) => {
-    for (let i = 0; !test() && i < 150; i++) await sleep(100)
-  }
   const card = () => $('.note.code')
   const shown = () => card()?.getAttribute('aria-label') ?? 'none'
 
   await say('Codes', 1400)
   await click(row(/Your sign-in code/))
-  await until(() => card())
+  await until('the code', () => card(), 15000).catch(() => null)
   await sleep(800)
   seen.push(`sign-in mail: ${shown()}`)
   await say('A sign-in code shows above its message', 2400)
@@ -23,12 +20,12 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row }) =
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(600)
   await click(row(/Ihr Anmeldecode/))
-  await until(() => card())
+  await until('the German code', () => card(), 15000).catch(() => null)
   await sleep(800)
   seen.push(`German mail: ${shown()}`)
   await say('German mail too', 1800)
   await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
-  await until(() => $('.palette input'))
+  await until('the palette', () => $('.palette input'), 15000).catch(() => null)
   await typeIn($('.palette input'), 'copy code', 70)
   await sleep(500)
   seen.push(`palette: ${[...document.querySelectorAll('.palette-item')].map((o) => o.textContent).join(' | ')}`)

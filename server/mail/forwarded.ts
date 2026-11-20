@@ -1,15 +1,13 @@
 import type { Person } from '../api/mail.js'
 import { nameOf } from '../text/addresses.ts'
-import { wordsFor } from '../text/languages.ts'
-import { QUOTES, forwardSubject, forwardedStart, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
-import { VOCABULARY } from '../text/vocabulary.ts'
+import { LANGUAGES, wordsFor } from '../text/languages.ts'
+import { QUOTES, RULE_LINE, forwardSubject, forwardedStart, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
 
 /*
  * Finds the mail a forward passes on, by the header the sender's app writes above it ("Forwarded message", then From,
  * Date, Subject, To), so the reader can show it as a separate card. The header uses the forwarder's language, which
  * may differ from the mail's, so labels of every language are tried.
  */
-const LANGUAGES = Object.keys(VOCABULARY)
 const FIELD = /^([^:：<>@\n]{1,30}?)\s*[:：]\s*(.*)$/
 // Elements that wrap the whole forwarded mail in Gmail, Apple Mail and Thunderbird.
 const CONTAINERS = `${QUOTES}, .moz-forward-container`
@@ -65,7 +63,7 @@ export function headerIn(lines: string[]): (ForwardHeader & { end: number }) | n
     while (at < lines.length && !lines[at].trim()) at++
   }
   blank()
-  if (at < lines.length && (forwardedStart(lines[at].trim(), LANGUAGES) >= 0 || /^-{3,}.*-{3,}$|^_{10,}$/.test(lines[at].trim()))) (at++, blank())
+  if (at < lines.length && (forwardedStart(lines[at].trim(), LANGUAGES) >= 0 || RULE_LINE.test(lines[at].trim()))) (at++, blank())
   const fields: Field[] = []
   for (; at < lines.length; at++) {
     const line = lines[at].trim()

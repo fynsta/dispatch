@@ -1,17 +1,47 @@
 import type { Account } from '../accounts/accounts.ts'
 import { graph, graphPages } from '../accounts/apis.ts'
+import { GRAPH, graphUser, odataText } from '../accounts/graph.ts'
 import { OUTLOOK_ROLES } from './foldernames.ts'
+import { bracketed } from '../text/addresses.ts'
+import { expiring } from '../scheduler.ts'
+import { t } from '../text/words.ts'
+
+/**
+ * Sends `raw` MIME from the signed-in mailbox, or with `shared` from that shared mailbox. Graph reads the recipients (Bcc
+ * included) from the headers and files a copy in Sent Items of the sending mailbox. A From of another mailbox goes out as
+ * that mailbox where Exchange gives the user Send As or Send on Behalf rights; the copy then lands in the user's own
+ * Sent Items.
+ */
+export async function sendMime(token: string, raw: Buffer, shared?: string) {
+  const from = shared ? graphUser(shared) : 'me'
+  const response = await fetch(`${GRAPH}${from}/sendMail`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
+    body: raw.toString('base64'),
+  })
+  if (response.ok) return
+  const { error } = await response.json().catch(() => ({}))
+  if (error?.code === 'ErrorSendAsDenied')
+    throw Object.assign(
+      new Error(
+        shared
+          ? t('Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: shared })
+          : t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'),
+      ),
+      { code: 'ErrorSendAsDenied' },
+    )
+  throw new Error(error?.message ?? t('{name} refused the message ({status}).', { name: 'Microsoft', status: response.status }))
+}
 
 /** The account's messages with Message-ID `messageId`, in `folder` (a Graph ID or well-known name such as `junkemail`) or anywhere, with the fields in `select`; other `options` go to graph(). */
 export async function graphMessages(account: Account, messageId: string, { folder, select = 'id', ...options }: { folder?: string; select?: string } & Parameters<typeof graph>[2] = {}) {
-  const filter = `internetMessageId eq '${`<${messageId.replace(/^<|>$/g, '')}>`.replace(/'/g, "''")}'`
+  const filter = `internetMessageId eq ${odataText(bracketed(messageId))}`
   const found = await graph(account, `me/${folder ? `mailFolders/${folder}/` : ''}messages?$filter=${encodeURIComponent(filter)}&$select=${select}`, options)
   return found?.value ?? []
 }
 
-const FOLDERS_TTL = 10 * 60_000
-export type GraphFolders = { byPath: Map<string, string>; byId: Map<string, string>; builtIn: Map<string, string>; archive: string | null; at: number }
-const graphFolderCache: Map<string, GraphFolders> = new Map()
+export type GraphFolders = { byPath: Map<string, string>; byId: Map<string, string>; builtIn: Map<string, string>; archive: string | null }
+const graphFolderCache = expiring<string, GraphFolders>(10 * 60_000)
 
 /**
  * Graph folder IDs by IMAP folder path, and the reverse, plus Outlook's built-in folders (`builtIn`: ID to Graph's
@@ -20,7 +50,7 @@ const graphFolderCache: Map<string, GraphFolders> = new Map()
  */
 export async function graphFolders(account: Account, { fresh = false } = {}): Promise<GraphFolders> {
   const known = graphFolderCache.get(account.id)
-  if (!fresh && known && known.at > Date.now() - FOLDERS_TTL) return known
+  if (!fresh && known) return known
   const byPath: Map<string, string> = new Map()
   const byId: Map<string, string> = new Map()
   const inbox = await graph(account, 'me/mailFolders/inbox?$select=id')
@@ -44,7 +74,7 @@ export async function graphFolders(account: Account, { fresh = false } = {}): Pr
     }),
   )
   const archive = [...builtIn].find(([, name]) => name === 'archive')?.[0] ?? null
-  const found = { byPath, byId, builtIn, archive, at: Date.now() }
+  const found = { byPath, byId, builtIn, archive }
   graphFolderCache.set(account.id, found)
   return found
 }

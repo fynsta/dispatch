@@ -51,11 +51,20 @@ export function addressesOf(account: Pick<Account, 'id' | 'email'>) {
   return [...new Set(all.filter(Boolean).map((address) => address.trim().toLowerCase()))]
 }
 
-/** Every address the user sends from: the accounts' own addresses plus identities added for sending. */
-export const ownAddresses = () => [
-  ...listAccounts().map((account) => account.email),
-  ...Object.keys(settings().identities ?? {}).flatMap((accountId) => typedIn(accountId).map((identity) => identity.email)),
-]
+/** Every identity's address of every account, lowercased: mail from or to one of them is the user's own. */
+export async function everyOwnAddress() {
+  return new Set((await Promise.all(listAccounts().map((account) => identities(account)))).flat().map((identity) => identity.email.toLowerCase()))
+}
+
+/** Which of the account's identities `people` name, else its own: the name and address to answer them from. */
+export async function addressedAs(account: Account, people: { address?: string | null }[]) {
+  const own = await identities(account).catch(() => [])
+  const named = own.find((identity) => people.some((person) => person.address?.toLowerCase() === identity.email.toLowerCase()))
+  return named ? { name: named.name || account.name, address: named.email } : { name: account.name, address: account.email }
+}
+
+/** Every address the user sends from, as `addressesOf` knows them without asking Gmail. */
+export const ownAddresses = () => listAccounts().flatMap(addressesOf)
 
 /** The name and address to send from: the identity with `address`, or the account's own when none is given. */
 export async function sender(account: Account, address?: string) {

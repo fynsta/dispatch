@@ -1,7 +1,7 @@
 // A fake tax refund in ELSTER's name, from a university's account abroad: the note above it says so, and says so too
 // when Jan's grandmother, whom he writes to, forwards it to ask whether it is real. Its button asks before it opens,
 // showing the site it really goes to; so does a link whose text is the Sparkasse's address and goes elsewhere.
-async ({ sleep, $, say, press, keydown, click, pointAt, row, shot }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt, row, shot }) => {
   const seen = []
   const note = () => $('.caution')?.innerText.replace(/\s+/g, ' ').trim() ?? 'no note'
   const inMail = (selector) => $('.reader-message iframe')?.contentDocument?.querySelector(selector)
@@ -9,16 +9,13 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row, shot }) => {
   const asked = () => $('.link-ask')?.innerText.replace(/\s+/g, ' ').trim() ?? 'not asked'
   const back = async () => {
     await press('Esc', () => keydown(document.body, 'Escape'))
-    for (let waited = 0; !row(/Team offsite/) && waited < 5000; waited += 200) await sleep(200)
+    await until('the list', () => row(/Team offsite/), 5000).catch(() => null)
   }
-  const until = async (check) => {
-    for (let waited = 0; !check() && waited < 10000; waited += 200) await sleep(200)
-  }
-  await until(() => row(/Fwd: Ihre Erstattung/) && row(/Team offsite/))
+  await until('the inbox', () => row(/Fwd: Ihre Erstattung/) && row(/Team offsite/), 10000).catch(() => null)
 
   await say('A refund “from ELSTER”, sent from a university in Guatemala', 2400)
   await click(row(/^(?![\s\S]*Fwd)[\s\S]*Ihre Erstattung 2025/))
-  await until(() => inMail('a'))
+  await until('the message', () => inMail('a'), 10000).catch(() => null)
   seen.push(`direct: ${note()}`)
   await say('The note above it says whom it claims and where it came from', 2800)
   await pointAt(inMail('a'), 400)
@@ -37,7 +34,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row, shot }) => {
 
   await say('Oma forwards it to ask if it’s real', 2000)
   await click(row(/Fwd: Ihre Erstattung/))
-  await until(() => inMail('a'))
+  await until('the message', () => inMail('a'), 10000).catch(() => null)
   seen.push(`forwarded: ${note()}`)
   await say('Jan writes to her, but the message she forwarded still gets the note', 3000)
   await click($('.caution-dismiss'))
@@ -52,7 +49,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row, shot }) => {
 
   await say('A link that shows the Sparkasse’s address…', 2000)
   await click(row(/S-pushTAN/))
-  await until(() => inMail('a'))
+  await until('the message', () => inMail('a'), 10000).catch(() => null)
   seen.push(`sparkasse: ${note()}`)
   await say('…but goes somewhere else', 2400)
   await click(inMail('a'))

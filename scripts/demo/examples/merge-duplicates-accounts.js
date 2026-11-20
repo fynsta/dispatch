@@ -2,7 +2,7 @@
 // Jonas once in each, and two different Chris Meyers. A banner over People offers them; Anna's Gmail copies are merged
 // into one and Outlook's is kept in sync, both given the picture; the Chris Meyers are said to be different people; Jonas's
 // two are synced. Nothing is deleted from Outlook. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent}${r.querySelector('.contact-more-addresses')?.textContent ?? ''}`)
   const banner = () => $('.contacts-duplicates')
@@ -12,9 +12,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const facts = () => [...document.querySelectorAll('aside.person .person-facts > div')].map((d) => d.innerText.replace(/\s+/g, ' ').trim())
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
   const here = (label, k) => press(label, () => keyHere(k))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await key('G')

@@ -1,4 +1,5 @@
-import * as cache from './cache.ts'
+import { randomInt } from 'node:crypto'
+import { nameIn } from './folders.ts'
 import { phrase } from '../text/i18n.ts'
 import { t, tn } from '../text/words.ts'
 import type { Taken } from './gmail-copy.ts'
@@ -101,11 +102,8 @@ export function uidsIn(action: Action, path: string) {
 export const uidFolder = (action: Action) =>
   action.kind === 'flag' || action.kind === 'discard' || action.kind === 'move' ? action.folder : action.kind === 'restore' ? action.move.from : undefined
 
-/** What separates a folder from the one it is in, on the account's server. */
-export const delimiterOf = (accountId: string) => cache.folderDelimiter(accountId) ?? '/'
-
-/** A folder's name: the last path segment, split on the account's delimiter (a dot in a name is part of it). */
-export const nameIn = (path: string, accountId: string) => path.split(delimiterOf(accountId)).at(-1) as string
+// Placeholder UID: negative so it never matches a server UID; random so placeholders from before a restart don't collide.
+export const standIn = () => -randomInt(1, 2 ** 31)
 
 const FLAG_NAMES: Record<Flag, [string, string]> = {
   '\\Seen': [phrase('Mark {which} read'), phrase('Mark {which} unread')],

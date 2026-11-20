@@ -4,20 +4,28 @@
  */
 
 import { createHash } from 'node:crypto'
+import { bareId } from '../text/addresses.ts'
 import { windowsZones } from './data/windows-zones.js'
-import { ruleOfParts, ruleParts, WEEKDAYS } from './rrule.ts'
+import { byDayOf, ruleParts, WEEKDAYS } from './rrule.ts'
 import { components, unescape, type Component, type Line } from '../text/contentlines.ts'
-import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
+import { clockMs, instantOf, knownZone } from '../text/zones.ts'
+import { DAY_MS } from '../text/dates.ts'
 import type { EventFile } from '../api/calendar.js'
-
-export const DAY = 86_400_000
 
 /** A wall time (its digits read as UTC, in ms); `instant` converts a wall time to the real instant in this time's zone (see wallTime). */
 export type Wall = { wall: number; allDay: boolean; instant: (wall: number) => number }
 
 export const first = (component: Component, name: string) => component.lines.find((l) => l.name === name)
 export const text = (component: Component, name: string) => unescape(first(component, name)?.value).trim()
-const person = (line: Line | undefined) => line && { name: line.params.CN && !line.params.CN.includes('@') ? line.params.CN : '', address: line.value.replace(/^mailto:/i, '').toLowerCase() }
+
+/** The address an ORGANIZER or ATTENDEE line names, in lowercase. */
+export const addressOf = (line: Pick<Line, 'value'>) => line.value.replace(/^mailto:/i, '').toLowerCase()
+
+/** The person an ORGANIZER or ATTENDEE line names; a name that is only an address counts as none. */
+export const personOf = (line: Line) => ({ name: line.params.CN && !line.params.CN.includes('@') ? line.params.CN : '', address: addressOf(line) })
+
+/** The zone a line's TZID names, without the slash some producers put before it. */
+export const tzidOf = (line: Pick<Line, 'params'> | null | undefined) => line?.params.TZID?.replace(/^\//, '')
 
 /** The VCALENDAR in an iCalendar text with its events, tasks and time zones; null when there is none. */
 export function calendarOf(ics: string) {
@@ -31,35 +39,9 @@ export function calendarOf(ics: string) {
   }
 }
 
-// Rule parts allowed in a task's repeat rule besides FREQ and INTERVAL, with the pattern each value must match.
-const WEEKDAY = '(?:[+-]?\\d{1,2})?(?:SU|MO|TU|WE|TH|FR|SA)'
-const NUMBERS = '[+-]?\\d{1,3}(?:,[+-]?\\d{1,3})*'
-const RULE_PARTS: Record<string, RegExp> = {
-  BYMONTH: new RegExp(`^${NUMBERS}$`),
-  BYMONTHDAY: new RegExp(`^${NUMBERS}$`),
-  BYDAY: new RegExp(`^${WEEKDAY}(?:,${WEEKDAY})*$`),
-  BYSETPOS: new RegExp(`^${NUMBERS}$`),
-  WKST: /^(SU|MO|TU|WE|TH|FR|SA)$/,
-  COUNT: /^[1-9]\d{0,3}$/,
-  UNTIL: /^\d{8}(T\d{6}Z?)?$/,
-}
-
-/**
- * Normalizes a repeat rule to the subset Dispatch supports for tasks: one of four FREQs, INTERVAL, and the BYMONTH,
- * BYMONTHDAY, BYDAY, BYSETPOS, WKST, UNTIL and COUNT parts (e.g. every weekday, the first Monday, the last day of the
- * month), with FREQ and INTERVAL first. Null when there is no rule or it can't be represented.
- */
-export function repeatOf(rule: string | null | undefined) {
-  const parts = ruleParts(rule)
-  if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null
-  const interval = Number(parts.INTERVAL ?? 1)
-  if (!Number.isInteger(interval) || interval < 1 || interval > 999) return null
-  const validNames = Object.keys(RULE_PARTS).filter((name) => parts[name] && RULE_PARTS[name].test(parts[name]))
-  return ruleOfParts({ FREQ: parts.FREQ, ...(interval > 1 && { INTERVAL: interval }), ...Object.fromEntries(validNames.map((name) => [name, parts[name]])) })
-}
 
 /** A Message-ID as an RFC 2392 `mid:` URL (ID without angle brackets, URL-encoded), which tasks and events keep as a link to their mail. */
-export const midOf = (messageId: string) => `mid:${encodeURIComponent(messageId.replace(/^<|>$/g, ''))}`
+export const midOf = (messageId: string) => `mid:${encodeURIComponent(bareId(messageId))}`
 
 /** The Message-ID, in angle brackets, that a `mid:` URL names; null for any other URL. */
 export function messageOfMid(url: string | null | undefined) {
@@ -100,6 +82,7 @@ export const attachLine = ({ name, url, type }: { name?: string | null; url: str
 export function readEvent(event: Component, zones: Component[] = []) {
   const start = time(first(event, 'DTSTART'), zones)
   if (!start) return null
+  const organizer = first(event, 'ORGANIZER')
   return {
     uid: text(event, 'UID'),
     sequence: Number(text(event, 'SEQUENCE')) || 0,
@@ -111,8 +94,8 @@ export function readEvent(event: Component, zones: Component[] = []) {
     allDay: start.allDay,
     repeats: Boolean(first(event, 'RRULE')),
     cancelled: text(event, 'STATUS').toUpperCase() === 'CANCELLED',
-    organizer: person(first(event, 'ORGANIZER')) ?? null,
-    attendees: event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => ({ ...person(l), status: (l.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() })),
+    organizer: organizer ? personOf(organizer) : null,
+    attendees: event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => ({ ...personOf(l), status: (l.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() })),
     files: filesOf(event),
   }
 }
@@ -123,7 +106,7 @@ function endOf(event: Component, zones: Component[], start: { at: string; allDay
   if (end) return end.at
   const length = duration(text(event, 'DURATION'))
   if (length == null) return null
-  if (start.allDay) return day(Date.parse(start.at) + Math.round(length / DAY) * DAY)
+  if (start.allDay) return day(Date.parse(start.at) + Math.round(length / DAY_MS) * DAY_MS)
   return new Date(Date.parse(start.at) + length).toISOString()
 }
 
@@ -133,13 +116,6 @@ export function duration(value: string | null | undefined) {
   if (!value || !match || value.endsWith('P') || value.endsWith('T')) return null
   const [, sign, w = 0, d = 0, h = 0, m = 0, s = 0] = match
   return (sign === '-' ? -1 : 1) * ((((+w * 7 + +d) * 24 + +h) * 60 + +m) * 60 + +s) * 1000
-}
-
-/** Whether the value is a real YYYY-MM-DD date; rejects 2026-02-30, which Date would roll over to 2 March. */
-export const isDay = (value: unknown) => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const at = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value
 }
 
 /** The YYYY-MM-DD of a wall time read as UTC. */
@@ -159,7 +135,7 @@ export function wallTime(line: Omit<Line, 'raw'> | null | undefined, zones: Comp
   if (h === undefined) return { wall: Date.UTC(+y, +mo - 1, +d), allDay: true, instant: localInstant }
   const wall = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)
   if (utc) return { wall, allDay: false, instant: (w) => w }
-  const tzid = line.params.TZID?.replace(/^\//, '')
+  const tzid = tzidOf(line)
   // An IANA zone name is resolved from the system database; a zone the calendar defines itself uses its own rules.
   if (tzid && knownZone(tzid)) return { wall, allDay: false, instant: (w) => instantOf(w, tzid) }
   const zone = tzid && zones.find((z) => text(z, 'TZID') === line.params.TZID)
@@ -212,11 +188,11 @@ function onsetIn(part: Component, year: number): number | null {
   if (!rule.FREQ) return year >= y ? Date.UTC(y, mo - 1, d, h, mi, s) : null
   if (rule.FREQ !== 'YEARLY' || year < y) return null
   const month = rule.BYMONTH ? +rule.BYMONTH - 1 : mo - 1
-  const byDay = rule.BYDAY?.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)
+  const [byDay] = byDayOf(rule.BYDAY)
   let date = rule.BYMONTHDAY ? +rule.BYMONTHDAY : d
   if (byDay) {
-    const weekday = WEEKDAYS.indexOf(byDay[2])
-    const nth = +(byDay[1] ?? 1)
+    const { weekday } = byDay
+    const nth = byDay.nth || 1
     if (nth > 0) date = 1 + ((weekday - new Date(Date.UTC(year, month, 1)).getUTCDay() + 7) % 7) + (nth - 1) * 7
     else {
       const last = new Date(Date.UTC(year, month + 1, 0))
@@ -234,10 +210,6 @@ export const block: (c: Component) => string[] = (c): string[] => [`BEGIN:${c.na
 
 /** A display VALARM firing `minutes` before the start, or after it when negative. */
 export const alarmLines = (minutes: number) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:${minutes > 0 ? '-' : ''}PT${Math.abs(Math.round(minutes))}M`, 'END:VALARM']
-
-/** An instant's time on the clock in a zone the runtime knows (see knownZone), as ms with its digits read as UTC. */
-export const clockMs = (instant: number | string, zone: string) => wallMs(wallIn(instant, zone) as string)
-
 export const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 
 /** A `;CN="…"` parameter for a person's name, or an empty string without one. */
@@ -262,12 +234,12 @@ export function zoneBlock(zone: string, around: number | string | Date) {
   const to = Date.UTC(year + 2, 0, 1)
   const parts: ZoneChange[] = []
   let before = offset(from)
-  for (let at = from; at < to; at += DAY) {
-    const next = offset(at + DAY)
+  for (let at = from; at < to; at += DAY_MS) {
+    const next = offset(at + DAY_MS)
     if (next === before) continue
     // Binary-search the minute of the change within the day.
     let low = at
-    let high = at + DAY
+    let high = at + DAY_MS
     while (high - low > 60_000) {
       const middle = Math.floor((low + high) / 2 / 60_000) * 60_000
       if (offset(middle) === before) low = middle
@@ -301,7 +273,7 @@ function yearlyRule(part: ZoneChange, next: ZoneChange) {
   if (next.from !== part.from || next.to !== part.to) return null
   const [thisYear, nextYear] = [new Date(part.at + part.from), new Date(next.at + next.from)]
   const days = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
-  if (thisYear.getUTCMonth() !== nextYear.getUTCMonth() || thisYear.getUTCDay() !== nextYear.getUTCDay() || (thisYear.getTime() % DAY) !== (nextYear.getTime() % DAY)) return null
+  if (thisYear.getUTCMonth() !== nextYear.getUTCMonth() || thisYear.getUTCDay() !== nextYear.getUTCDay() || (thisYear.getTime() % DAY_MS) !== (nextYear.getTime() % DAY_MS)) return null
   const nth = (d: Date) => ({ first: Math.ceil(d.getUTCDate() / 7), last: d.getUTCDate() + 7 > days(d) })
   const [thisPos, nextPos] = [nth(thisYear), nth(nextYear)]
   const which = thisPos.last && nextPos.last ? -1 : thisPos.first === nextPos.first ? thisPos.first : null

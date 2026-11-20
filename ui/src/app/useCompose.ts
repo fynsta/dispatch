@@ -17,7 +17,8 @@ import { useView } from './view'
 import type { Undo } from './shared'
 import type { Draft, Saved, Sent, TemplateInfo } from '../../../server/api/compose.js'
 import type { Message, Summary } from '../../../server/api/mail.js'
-import { read, type Attaching } from '../compose/useComposerFiles'
+import { type Attaching } from '../compose/useComposerFiles'
+import { readFile } from '../files'
 import type { Stored } from '../compose/useDraftSaving'
 
 /**
@@ -51,7 +52,7 @@ export function useCompose({
   const { current, openThread, openConversation, latestLoad, load, setMessages, setConversationAsked, askSizes } = useList()
   /** Refetches the open conversation, e.g. after a draft in it was sent. */
   const askConversation = () => setConversationAsked((n) => n + 1)
-  const { accounts, folders, settings, notify, notifySent, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
+  const { accountOf, folders, settings, notify, notifySent, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole } = useView()
   /** Whether the desktop app can open a draft in its own window. */
@@ -98,7 +99,7 @@ export function useCompose({
 
   /** For a reply to the open conversation that has no copy there yet: the message it shows as until Sent has one. */
   function standIn(draft: Draft, key: string) {
-    const account = accounts?.find((a) => a.id === draft.accountId)
+    const account = accountOf(draft.accountId)
     if (!account || !draft.inReplyTo || !openConversation?.some((m) => m.messageId === draft.inReplyTo)) return undefined
     const { summary, message } = sentAs(draft, account, identities[account.id] ?? [], `${account.id}::${key}`)
     bodies.keep(summary, message)
@@ -123,7 +124,7 @@ export function useCompose({
   async function reply(kind: ReplyKind, listen = false, to?: Answering) {
     const thread = current
     if (thread && isFeed(thread)) return notify(kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))
-    const account = accounts?.find((a) => a.id === thread?.accountId)
+    const account = accountOf(thread?.accountId)
     if (!thread || !account) return
     // Replies go to the newest non-draft message unless one was chosen (Gmail does the same).
     const list = openConversation ?? thread.messages
@@ -183,7 +184,7 @@ export function useCompose({
   async function forwardAll() {
     const thread = current
     if (thread && isFeed(thread)) return notify(t('Feed items can’t be forwarded.'))
-    const account = accounts?.find((a) => a.id === thread?.accountId)
+    const account = accountOf(thread?.accountId)
     if (!thread || !account) return
     const list = (openConversation ?? thread.messages).filter((m) => !m.draft)
     if (!list.length) return
@@ -212,7 +213,7 @@ export function useCompose({
     const id = writingAccount()
     if (!id) return
     try {
-      const attachments = await Promise.all([...files].map(read))
+      const attachments = await Promise.all([...files].map(readFile))
       showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), attachments } })
     } catch (e) {
       notify((e as Error).message)
@@ -287,7 +288,7 @@ export function useCompose({
   async function startFrom(template: TemplateInfo) {
     try {
       const { id, name, accountId: kept, from: keptFrom, ...fields } = await call('GET /api/templates/:id', { id: template.id })
-      const accountId = kept && accounts?.some((a) => a.id === kept) ? kept : writingAccount()
+      const accountId = kept && accountOf(kept) ? kept : writingAccount()
       if (!accountId) return
       const from = accountId === kept ? keptFrom : undefined
       const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
@@ -319,7 +320,7 @@ export function useCompose({
 
   /** Sends a reply typed into a notification: the text goes above the quote, as with R. */
   async function replyFromNotification(item: ReturnType<typeof itemOf>, text: string) {
-    const account = accounts?.find((a) => a.id === item.accountId)
+    const account = accountOf(item.accountId)
     if (!account) return
     try {
       const message = await call('GET /api/message', { account: item.accountId, folder: item.folder, uid: String(item.uid) })
@@ -390,7 +391,7 @@ export function useCompose({
         }
         // If its server is unreachable it waits with the scheduled sends and goes out once the server answers.
         if (queued) {
-          const email = accounts?.find((a) => a.id === draft.accountId)?.email
+          const email = accountOf(draft.accountId)?.email
           notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6000)
         }
         else if (warning) notify(warning, false, 6000)

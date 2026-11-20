@@ -66,7 +66,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
           <button
             role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
             aria-checked={item.checked === undefined ? undefined : item.checked === true}
-            className={item.danger || item.id.endsWith('delete') || item.id === 'person-block' ? 'danger' : undefined}
+            className={item.danger ? 'danger' : undefined}
             aria-keyshortcuts={withKeys && item.keys ? ariaKey(item.keys) : undefined}
             onMouseEnter={(e) => e.currentTarget.focus()}
             onClick={(e) => (commandRan(e.currentTarget), onClose(), item.run())}
@@ -84,17 +84,19 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
 
 /**
  * A right-click menu for what is under the pointer: `open` shows `items` there, and keeps the right-click from opening
- * the menu of what holds it as well; with no items it lets the right-click go on. `menu` renders it while open.
+ * the menu of what holds it as well; with no items it lets the right-click go on. `openAt` shows them at a point (from
+ * a mail frame, or a key). `menu` renders it while open, with each item's key when `withKeys`.
  */
-export function useContextMenu() {
+export function useContextMenu({ withKeys = false } = {}) {
   const [at, setAt] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const openAt = (x: number, y: number, items: Command[]) => items.length > 0 && setAt({ x, y, items })
   const open = (e: MouseEvent, items: Command[]) => {
     if (!items.length) return
     e.preventDefault()
     e.stopPropagation()
-    setAt({ x: e.clientX, y: e.clientY, items })
+    openAt(e.clientX, e.clientY, items)
   }
-  return { open, menu: at && <ContextMenu {...at} onClose={() => setAt(null)} /> }
+  return { open, openAt, menu: at && <ContextMenu {...at} withKeys={withKeys} onClose={() => setAt(null)} /> }
 }
 
 /** Fades out a non-interactive copy of the closed menu, the picked item still lit. Skipped unless the browser reports no reduced-motion preference (so also in tests). */

@@ -1,6 +1,6 @@
 import { day as dayOf, tokens } from '../query.ts'
-import { dayKey, namesIn } from '../text/dates.ts'
-import { fold } from '../text/fold.ts'
+import { addDays, dayKey, namesIn, startOfDay } from '../text/dates.ts'
+import { fold, spelledOut } from '../text/fold.ts'
 
 /*
  * Parses natural-language search (`?` in the search field, English or German) into Dispatch's query syntax (query.ts)
@@ -42,7 +42,7 @@ const UNITS = {
 }
 // Month and weekday names in English and German, as the other words here are, also with "ae" for "ä" ("Maerz").
 const namesOf = (kind: 'month' | 'weekday', full = false) =>
-  new Map(['en', 'de'].flatMap((language) => [...namesIn(language, kind, { full })].flatMap(([name, i]) => [plain(name), plain(name.normalize('NFD').replace(/̈/g, 'e'))].map((folded) => [folded, i] as const))))
+  new Map(['en', 'de'].flatMap((language) => [...namesIn(language, kind, { full })].flatMap(([name, i]) => [plain(name), plain(spelledOut(name))].map((folded) => [folded, i] as const))))
 const MONTHS = namesOf('month')
 // Abbreviations, and "may", which is a word too, only count as months after a word that announces a time.
 const PLAIN_MONTHS = new Set([...namesOf('month', true).keys()].filter((name) => name !== 'may'))
@@ -98,11 +98,9 @@ const OPERATORS = set('from to cc bcc with subject has is before after since old
 // Words that say whose mail it is, and the operator each maps to.
 const ROLES: Record<string, string> = { from: 'from', von: 'from', vom: 'from', by: 'from', to: 'to', an: 'to', with: 'with', mit: 'with', cc: 'cc' }
 
-const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
-const plus = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)
 const monthStart = (year: number, month: number) => new Date(year, month, 1)
 // Weeks start on Monday.
-const monday = (d: Date) => plus(midnight(d), -((d.getDay() + 6) % 7))
+const monday = (d: Date) => addDays(startOfDay(d), -((d.getDay() + 6) % 7))
 const quoted = (value: string) => (/\s/.test(value) ? `"${value}"` : value)
 
 /** One piece of the typed search: a ready-made `term`, a quoted `phrase`, or a word (`orig` as typed, `word` folded for comparison). */
@@ -124,7 +122,7 @@ export function understood(text: string, now = new Date()) {
         if (orig) items.push({ orig, word: plain(orig), possessive: /['’]s$/i.test(orig) })
       }
   }
-  const today = midnight(now)
+  const today = startOfDay(now)
   const terms: string[] = []
   const used = new Set()
   const word = (i: number) => (items[i] && !used.has(i) ? (items[i].word ?? null) : null)
@@ -169,17 +167,17 @@ export function understood(text: string, now = new Date()) {
     }
     if (w === 'the' && word(i + 1) === 'day') {
       // the day before yesterday, the day after tomorrow
-      if (word(i + 2) === 'before' && word(i + 3) === 'yesterday') return { from: plus(today, -2), to: plus(today, -1), next: i + 4 }
-      if (word(i + 2) === 'after' && word(i + 3) === 'tomorrow') return { from: plus(today, 2), to: plus(today, 3), next: i + 4 }
+      if (word(i + 2) === 'before' && word(i + 3) === 'yesterday') return { from: addDays(today, -2), to: addDays(today, -1), next: i + 4 }
+      if (word(i + 2) === 'after' && word(i + 3) === 'tomorrow') return { from: addDays(today, 2), to: addDays(today, 3), next: i + 4 }
     }
-    if (w === 'day' && word(i + 1) === 'before' && word(i + 2) === 'yesterday') return { from: plus(today, -2), to: plus(today, -1), next: i + 3 }
+    if (w === 'day' && word(i + 1) === 'before' && word(i + 2) === 'yesterday') return { from: addDays(today, -2), to: addDays(today, -1), next: i + 3 }
     const partOfDay = (n: number) => (PART_OF_DAY.has(word(n)) ? n + 1 : n)
-    if (w === 'today' || w === 'heute' || w === 'tonight') return { from: today, to: plus(today, 1), next: partOfDay(i + 1) }
-    if (THIS.has(w) && PART_OF_DAY.has(word(i + 1))) return { from: today, to: plus(today, 1), next: i + 2 }
-    if (w === 'yesterday' || w === 'gestern') return { from: plus(today, -1), to: today, next: partOfDay(i + 1) }
-    if (w === 'vorgestern') return { from: plus(today, -2), to: plus(today, -1), next: partOfDay(i + 1) }
-    if (w === 'tomorrow' || w === 'morgen') return { from: plus(today, 1), to: plus(today, 2), next: partOfDay(i + 1) }
-    if (w === 'ubermorgen') return { from: plus(today, 2), to: plus(today, 3), next: i + 1 }
+    if (w === 'today' || w === 'heute' || w === 'tonight') return { from: today, to: addDays(today, 1), next: partOfDay(i + 1) }
+    if (THIS.has(w) && PART_OF_DAY.has(word(i + 1))) return { from: today, to: addDays(today, 1), next: i + 2 }
+    if (w === 'yesterday' || w === 'gestern') return { from: addDays(today, -1), to: today, next: partOfDay(i + 1) }
+    if (w === 'vorgestern') return { from: addDays(today, -2), to: addDays(today, -1), next: partOfDay(i + 1) }
+    if (w === 'tomorrow' || w === 'morgen') return { from: addDays(today, 1), to: addDays(today, 2), next: partOfDay(i + 1) }
+    if (w === 'ubermorgen') return { from: addDays(today, 2), to: addDays(today, 3), next: i + 1 }
 
     // N days ago, vor N Tagen: that day, week, month or year.
     const count = number(w === 'vor' ? i + 1 : i)
@@ -219,8 +217,8 @@ export function understood(text: string, now = new Date()) {
       if (d >= 0) {
         // "Last Friday" is before today, "this Friday" is today or later, "next Friday" is strictly after today.
         const forward = (d - today.getDay() + 7) % 7
-        const at = which === 'last' ? plus(today, -((today.getDay() - d + 7) % 7 || 7)) : plus(today, which === 'next' ? forward || 7 : forward)
-        return { from: at, to: plus(at, 1), next: i + 2 }
+        const at = which === 'last' ? addDays(today, -((today.getDay() - d + 7) % 7 || 7)) : addDays(today, which === 'next' ? forward || 7 : forward)
+        return { from: at, to: addDays(at, 1), next: i + 2 }
       }
       const m = month(i + 1, true)
       if (m >= 0) {
@@ -232,8 +230,8 @@ export function understood(text: string, now = new Date()) {
     // A bare weekday means its most recent occurrence, today included.
     const d = weekday(i)
     if (d >= 0) {
-      const at = plus(today, -((today.getDay() - d + 7) % 7))
-      return { from: at, to: plus(at, 1), next: i + 1 }
+      const at = addDays(today, -((today.getDay() - d + 7) % 7))
+      return { from: at, to: addDays(at, 1), next: i + 1 }
     }
     // 1. Oktober, 1 October 2025, October 1st, März, March 2025.
     const date = dayNumber(i)
@@ -249,7 +247,7 @@ export function understood(text: string, now = new Date()) {
     if (year) return { from: monthStart(year, 0), to: monthStart(year + 1, 0), next: i + 1 }
     // 2026-10-01, 1.10.2026
     const exact = items[i].orig && dayOf(items[i].orig)
-    if (exact) return { from: exact, to: plus(exact, 1), next: i + 1 }
+    if (exact) return { from: exact, to: addDays(exact, 1), next: i + 1 }
     // German short date "3.10." means its latest occurrence. Only after a time word (vom, am, seit), since 12.50 alone is an amount.
     const short = plainly && items[i].orig?.match(/^(\d{1,2})\.(\d{1,2})$/)
     if (short && +short[2] >= 1 && +short[2] <= 12 && new Date(2000, +short[2] - 1, +short[1]).getMonth() === +short[2] - 1) return dayIn(+short[2] - 1, +short[1], i + 1)
@@ -259,25 +257,25 @@ export function understood(text: string, now = new Date()) {
       let year = yearAt(next)
       if (year == null) year = new Date(today.getFullYear(), m, on) <= today ? today.getFullYear() : today.getFullYear() - 1
       const at = new Date(year, m, on)
-      return { from: at, to: plus(at, 1), next: year === yearAt(next) ? next + 1 : next }
+      return { from: at, to: addDays(at, 1), next: year === yearAt(next) ? next + 1 : next }
     }
   }
 
   function ago(n: number, unit: string) {
-    if (unit === 'd') return { from: plus(today, -n), to: plus(today, -n + 1) }
-    if (unit === 'w') return { from: plus(monday(today), -7 * n), to: plus(monday(today), -7 * n + 7) }
+    if (unit === 'd') return { from: addDays(today, -n), to: addDays(today, -n + 1) }
+    if (unit === 'w') return { from: addDays(monday(today), -7 * n), to: addDays(monday(today), -7 * n + 7) }
     if (unit === 'm') return { from: monthStart(today.getFullYear(), today.getMonth() - n), to: monthStart(today.getFullYear(), today.getMonth() - n + 1) }
     return { from: monthStart(today.getFullYear() - n, 0), to: monthStart(today.getFullYear() - n + 1, 0) }
   }
   function ahead(n: number, unit: string) {
-    if (unit === 'd') return plus(today, n + 1)
-    if (unit === 'w') return plus(today, 7 * n + 1)
+    if (unit === 'd') return addDays(today, n + 1)
+    if (unit === 'w') return addDays(today, 7 * n + 1)
     if (unit === 'm') return new Date(today.getFullYear(), today.getMonth() + n, today.getDate() + 1)
     return new Date(today.getFullYear() + n, today.getMonth(), today.getDate() + 1)
   }
   function calendarUnit(unit: string, by: number) {
-    if (unit === 'd') return { from: plus(today, by), to: plus(today, by + 1) }
-    if (unit === 'w') return { from: plus(monday(today), 7 * by), to: plus(monday(today), 7 * by + 7) }
+    if (unit === 'd') return { from: addDays(today, by), to: addDays(today, by + 1) }
+    if (unit === 'w') return { from: addDays(monday(today), 7 * by), to: addDays(monday(today), 7 * by + 7) }
     if (unit === 'm') return { from: monthStart(today.getFullYear(), today.getMonth() + by), to: monthStart(today.getFullYear(), today.getMonth() + by + 1) }
     return { from: monthStart(today.getFullYear() + by, 0), to: monthStart(today.getFullYear() + by + 1, 0) }
   }
@@ -511,7 +509,7 @@ export function tidied(query: string) {
     .replace(/(^|\s)(-?)newer:(\S+)/gi, '$1$2after:$3')
     .replace(/(^|\s)on:(\S+)/gi, (all: string, space: string, value: string) => {
       const at = dayOf(value)
-      return at ? `${space}after:${dayKey(at)} before:${dayKey(plus(at, 1))}` : all
+      return at ? `${space}after:${dayKey(at)} before:${dayKey(addDays(at, 1))}` : all
     })
   return withoutRepeats(tokens(replaced).map((t) => t.raw))
 }

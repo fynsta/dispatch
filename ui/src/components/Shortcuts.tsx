@@ -1,6 +1,6 @@
 import { Fragment, useContext } from 'react'
 import { t } from '../i18n'
-import { byId, type Keymap } from '../../../server/keys.ts'
+import { byId, COMPOSING, EDITING, type Keymap } from '../../../server/keys.ts'
 import { Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -78,31 +78,31 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['reply-list'], phrase('Reply to list')],
       [['forward-all'], phrase('Forward the whole conversation')],
       [['dictate-reply'], phrase('Reply by voice')],
-      ['⌘↵', phrase('Send')],
-      ['⌥⌘↵', phrase('Send, and mark the conversation Done')],
-      ['⇧⌘↵', phrase('Send later')],
-      ['⇧⌘H', phrase('Remind me if nobody answers')],
-      ['⇧⌘R', phrase('Ask for a read receipt / don’t')],
-      ['⇧⌘S', phrase('Send signed / unsigned')],
-      ['⇧⌘E', phrase('Send encrypted / unencrypted')],
-      ['⇧⌘L', phrase('Send password-protected / as it is')],
-      ['⇧⌘O', phrase('Open the draft in its own window, in the app')],
+      [COMPOSING.send, phrase('Send')],
+      [COMPOSING['send-done'], phrase('Send, and mark the conversation Done')],
+      [COMPOSING['send-later'], phrase('Send later')],
+      [COMPOSING.remind, phrase('Remind me if nobody answers')],
+      [COMPOSING.receipt, phrase('Ask for a read receipt / don’t')],
+      [COMPOSING.sign, phrase('Send signed / unsigned')],
+      [COMPOSING.encrypt, phrase('Send encrypted / unencrypted')],
+      [COMPOSING.protect, phrase('Send password-protected / as it is')],
+      [COMPOSING['pop-out'], phrase('Open the draft in its own window, in the app')],
     ],
   ],
   [
     phrase('Write'),
     [
-      ['⌘B / ⌘I', phrase('Bold / italic')],
-      ['⇧⌘X / ⌘E', phrase('Strikethrough / code')],
-      ['⌘K', phrase('Link, in a message')],
-      ['⇧⌘8 / ⇧⌘7', phrase('Bullets / numbers')],
-      ['⇧⌘9', phrase('Quote')],
+      [`${EDITING.bold} / ${EDITING.italic}`, phrase('Bold / italic')],
+      [`${EDITING.strike} / ${EDITING.code}`, phrase('Strikethrough / code')],
+      [EDITING.link, phrase('Link, in a message')],
+      [`${EDITING.bullets} / ${EDITING.numbers}`, phrase('Bullets / numbers')],
+      [EDITING.quote, phrase('Quote')],
       ['⌘V', phrase('Paste an image into the text')],
       [';', phrase('Snippet or template')],
-      ['⌘F / ⌥⌘F', phrase('Find / find and replace')],
-      ['⌘G / ⇧⌘G', phrase('Next / previous match')],
-      ['⌘J', phrase('Write with AI, once on; just after dictating, tidy up')],
-      ['⌘D / ⇧⌘D', phrase('Dictate: tap to start and stop, or hold; ⇧ for the other language')],
+      [`${COMPOSING.find} / ${COMPOSING.replace}`, phrase('Find / find and replace')],
+      [`${COMPOSING['find-next']} / ${COMPOSING['find-previous']}`, phrase('Next / previous match')],
+      [COMPOSING.ai, phrase('Write with AI, once on; just after dictating, tidy up')],
+      [`${COMPOSING.dictate} / ${COMPOSING['dictate-language']}`, phrase('Dictate: tap to start and stop, or hold; ⇧ for the other language')],
       ['Tab', phrase('In To, Cc or Bcc, take the suggestion and stay for the next')],
       ['← / ⌫', phrase('In To, Cc or Bcc with nothing typed, select the last recipient')],
       ['⌫ / ↵ / ⇧↵', phrase('On a recipient: remove / change the name / change the address')],

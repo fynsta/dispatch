@@ -1,5 +1,6 @@
 // The `dispatch` command line (cli.ts) against the backend over HTTP, as it asks it: what it prints, and what it changes.
-import { mail, smtp, api, base, token, account, summary } from '../test/backend.ts'
+import { api, base, token, account, summary } from '../test/backend.ts'
+import { mocks } from '../test/backend-mocks.ts'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { dueOf, parse, run } from './cli.ts'
 import * as copy from './calendar/copy.ts'
 
+const { mail, smtp } = mocks
 const folder = mkdtempSync(join(tmpdir(), 'dispatch-cli-'))
 afterAll(() => rmSync(folder, { recursive: true, force: true }))
 

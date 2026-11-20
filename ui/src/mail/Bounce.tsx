@@ -7,6 +7,7 @@ import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
 import type { Bounce } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { domainOf } from '../../../server/text/addresses.ts'
 
 // Delivery failure reasons, keyed by the codes bounce.ts derives from the report.
 const WHY: Record<string, string> = {
@@ -26,7 +27,7 @@ const TYPO = new Set(['address', 'domain'])
 
 /** Why delivery to one address failed, in words, and whether it is still being retried. */
 function reasonFor({ address, action, reason }: Bounce['recipients'][number], typed: boolean) {
-  const why = reason && WHY[reason] ? t(WHY[reason], { domain: address.split('@').pop() ?? '' }) : action === 'delayed' ? '' : t('It couldn’t be delivered.')
+  const why = reason && WHY[reason] ? t(WHY[reason], { domain: domainOf(address) }) : action === 'delayed' ? '' : t('It couldn’t be delivered.')
   return [why, typed && reason && TYPO.has(reason) && t('Check the address for typos.'), action === 'delayed' && t('It is still being tried.')].filter(Boolean).join(' ')
 }
 

@@ -1,6 +1,7 @@
 // Every route that changes mail, calendars, people or tasks tells every window, so that none shows it as it was (docs/COPY-FIRST.md):
 // each either emits, as checked here, or is named with why it changes nothing another window shows.
-import { mail, smtp, api, events, account, settled } from '../test/backend.ts'
+import { api, events, account, settled } from '../test/backend.ts'
+import { mocks } from '../test/backend-mocks.ts'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -11,6 +12,7 @@ import * as kept from './mail/kept.ts'
 import * as writing from './calendar/writing.ts'
 import * as sources from './calendar/sources.ts'
 
+const { mail, smtp } = mocks
 const FILES = ['routes/mail.ts', 'routes/compose.ts', 'routes/later.ts', 'routes/calendar.ts', 'routes/people.ts', 'routes/tasks.ts', 'routes/feeds.ts', 'routes/accounts.ts']
 
 // No account or address book is asked to block, save or keep a group: what they do there is tested with their modules.

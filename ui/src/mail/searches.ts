@@ -1,7 +1,9 @@
-import { suggest } from '../compose/AddressInput'
+import { suggest } from '../people/suggestions'
 import { has } from '../../../server/text/fold.ts'
+import { tokens } from '../../../server/query.ts'
+import { splitsOf } from '../../../server/mail/splits.ts'
 import { CONTACTS, FEEDS } from '../api'
-import type { View } from './Sidebar'
+import type { View } from '../app/view'
 import type { Contact } from '../../../server/api/people.js'
 import type { FilterWhen } from '../../../server/api/mail.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
@@ -13,13 +15,8 @@ export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s
 /** Whether the view is an inbox that can be split: all accounts' or one account's, not feeds or contacts. */
 export const splittable = (view: View) => !view.folder && (!view.role || view.role === 'inbox') && view.account !== FEEDS && view.account !== CONTACTS
 
-/**
- * The splits of an inbox, in order (same rule as server/mail/splits.ts): saved searches marked as splits that were
- * saved in the all-accounts inbox or this account's. The all-accounts inbox shows every account's splits, each with
- * that account's mail.
- */
-export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] =>
-  splittable(view) ? searches.filter((s) => s.split && s.query.trim() && splittable(viewOf(s)) && (!view.account || !s.account || s.account === view.account)) : []
+/** The splits of the inbox `view` shows, in order; the all-accounts inbox shows every account's splits. */
+export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] => (splittable(view) ? splitsOf(searches, view.account) : [])
 
 /**
  * The unread count of a split ('' is the inbox's own list) from each account's counts: one account's, or the sum
@@ -52,10 +49,6 @@ export function suggested(searches: SavedSearch[], typed: string, shown?: string
   return searches.filter((s) => s.id !== shown && (!text || has(s.name, text) || has(s.query, text))).slice(0, most)
 }
 
-/** Splits a query into terms like the server does: words, "phrases" and key:value (a value with spaces is quoted). */
-const terms = (query: string) => query.match(/-?(?:[a-z_]+:)?(?:"[^"]*"|\S+)/gi) ?? []
-const unquoted = (value: string) => value.replace(/^"(.*)"$/, '$1')
-
 /**
  * Converts a search into filter conditions: from:, to:, subject:, has:attachment and plain words. Terms a filter
  * can't express (is:unread, before:, -, OR, in:, …) are returned in `left` so the user can be told.
@@ -64,19 +57,19 @@ export function filterOf(query: string): { when: FilterWhen; left: string[] } {
   const when: FilterWhen = {}
   const words: string[] = []
   const left: string[] = []
-  const add = (key: 'from' | 'to' | 'subject', value: string, term: string) => (when[key] ? left.push(term) : (when[key] = unquoted(value)))
-  for (const term of terms(query)) {
-    const [, typedKey, value] = term.match(/^([a-z_]+):(.+)$/i) ?? []
-    const key = typedKey?.toLowerCase()
-    if (term.startsWith('-') || term === 'OR') left.push(term)
-    else if (!key) words.push(unquoted(term))
-    else if (key === 'from' || key === 'to' || key === 'subject') add(key, value, term)
+  for (const { negated, key, value, raw } of tokens(query)) {
+    if (negated || raw === 'OR') left.push(raw)
+    else if (!key) words.push(value)
+    else if ((key === 'from' || key === 'to' || key === 'subject') && !when[key]) when[key] = value
     else if (key === 'has' && /^attachments?$/i.test(value)) when.attachment = true
-    else left.push(term)
+    else left.push(raw)
   }
   if (words.length) when.words = words.join(' ')
   return { when, left }
 }
+
+/** The search term a filter's condition `key` came from, as `filterOf` reads it. */
+export const termOf = (key: keyof FilterWhen, when: FilterWhen) => (key === 'attachment' ? 'has:attachment' : key === 'words' ? String(when.words) : `${key}:${when[key]}`)
 
 /** The search operators offered as completions, with a hint of what each finds (English; translated when shown). */
 const OPERATORS: { term: string; hint: string }[] = [

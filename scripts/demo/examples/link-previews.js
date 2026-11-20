@@ -1,14 +1,11 @@
 // A link in a feed's item shows what its page says of itself once the pointer rests on it: Wikipedia's articles and a
 // GitHub repository load from the web; a link through a click tracker only says where it goes, as loading it would
 // count as a click.
-async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const frame = () => $('.reader iframe')
   const link = (text) => [...(frame()?.contentDocument?.querySelectorAll('a') ?? [])].find((a) => a.textContent.includes(text))
   const tip = () => $('.link-tip')?.innerText.replace(/\s+/g, ' ').trim() ?? 'none'
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await press('G F', () => (keydown(document.body, 'g'), keydown(document.body, 'f')))
   await until('the item', () => row(/Down the Rhine/))

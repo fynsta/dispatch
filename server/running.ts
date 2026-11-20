@@ -1,4 +1,4 @@
-import { getAccount, listAccounts } from './accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts } from './accounts/accounts.ts'
 import { onShown, showWhatIsAllowed } from './allowed.ts'
 import { startArrivals } from './arrivals.ts'
 import { BIRTHDAYS } from './calendar/birthdays.ts'
@@ -36,6 +36,7 @@ import * as appleReminders from './tasks/reminders.ts'
 import * as syncing from './tasks/syncing.ts'
 import * as waiting from './tasks/waiting.ts'
 import { t } from './text/words.ts'
+import { nameOf } from './mail/sending.ts'
 import { reputation } from './trust/reputation.ts'
 import type { SavedSearch, Settings } from './api/settings.js'
 import type { Broadcast, ServerEvent, Tell } from './events.js'
@@ -158,7 +159,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     // Locally kept drafts that Drafts rejected, or that were open when Dispatch quit, are saved to Drafts once possible.
     kept.start(saveDraft, (saved) => {
       broadcast({ type: 'kept' })
-      const name = saved.draft.subject ? t('“{subject}”', { subject: saved.draft.subject }) : t('A message without a subject')
+      const name = nameOf(saved.draft)
       // A draft left open at quit was still being written; mail held for undo belongs to the schedule and is sent.
       tell({ type: 'notice', text: saved.quit ? t('{name}, still open when Dispatch quit, is in Drafts, not sent.', { name }) : t('{name} is in Drafts now.', { name }) })
     })
@@ -179,7 +180,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
       }
       // The server refused a queued change or it was cancelled: resync the folders named and, if asked, the folder list.
       if (event.type === 'refused') {
-        const account = listAccounts().find((candidate) => candidate.id === event.accountId)
+        const account = findAccount(event.accountId)
         if (!account) return
         if (event.relist) mailFolders.folders(account).catch(() => {})
         for (const path of event.folders) sync.soon(account, path, { heard: true })
@@ -199,5 +200,5 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   const { snoozeReminder } = startReminding({ onReminder, onTaskReminder, onTasksDue, calendarOn, tasksOn })
   startMail()
 
-  return { ...arrivals, snoozeReminder, restart, withSplitMail, withTaskMail }
+  return { ...arrivals, calendarNews, snoozeReminder, restart, withSplitMail, withTaskMail }
 }

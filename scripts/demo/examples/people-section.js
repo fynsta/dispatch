@@ -1,7 +1,7 @@
 // People: who wrote last and who waits for an answer, Recent or A–Z, Unanswered with Done, a search in parts, picking
 // several, a group shown alone and changed, a contact edited, and an address made one of a contact's. The contacts and
 // groups are a CardDAV address book's (Radicale), changed there.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent}${r.classList.contains('unread') ? ' •' : ''}`)
   const bands = () => [...document.querySelectorAll('.contacts-band')].map((b) => b.textContent)
@@ -11,9 +11,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   const toast = () => $('.toast')?.textContent
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
   const enter = () => press('↵', () => keyHere('Enter'))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const pick = async (name) => {
     for (let i = 0; i < 20 && !row(name)?.hasAttribute('data-selected'); i++) await key(rows().findIndex((r) => r.startsWith(name)) > [...document.querySelectorAll('.list-row.contact')].findIndex((r) => r.hasAttribute('data-selected')) ? 'J' : 'K')
   }

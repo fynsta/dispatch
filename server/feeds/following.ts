@@ -1,9 +1,10 @@
 // Following feeds: finding a feed at an address the user gives, or the feeds an OPML file lists, and unfollowing one.
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
+import { pool } from '../scheduler.ts'
 import { fetched } from '../syncing.ts'
 import { shownHost } from '../net/hosts.ts'
-import { feedLinks, readFeed } from './rss.ts'
+import { feedLinks, readFeed, unfeed } from './rss.ts'
 import { readOpml, toOpml } from './opml.ts'
 import { t } from '../text/words.ts'
 import { dueAfter, findIcon, getFeed, saveFirst } from './fetching.ts'
@@ -84,20 +85,19 @@ export async function importOpml(text: string): Promise<Imported> {
   const followed = new Set(list().map((f) => f.url))
   const waiting = listed.filter((f) => !followed.has(f.url))
   const result: Imported = { added: 0, known: listed.length - waiting.length, failed: [] }
-  const work = async () => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) {
-      try {
-        await subscribe(next.url, { title: next.title, unread: UNREAD_IMPORTED, folder: next.folder })
-        result.added++
-      } catch (caught) {
-        const error = (caught as Error & { known?: boolean })
-        // A feed that moved may already be followed under its new address.
-        if (error.known) result.known++
-        else result.failed.push({ url: next.url, title: next.title, error: error.message })
-      }
+  const fourAtATime = pool(4)
+  const follow = async (next: (typeof waiting)[number]) => {
+    try {
+      await subscribe(next.url, { title: next.title, unread: UNREAD_IMPORTED, folder: next.folder })
+      result.added++
+    } catch (caught) {
+      const error = (caught as Error & { known?: boolean })
+      // A feed that moved may already be followed under its new address.
+      if (error.known) result.known++
+      else result.failed.push({ url: next.url, title: next.title, error: error.message })
     }
   }
-  await Promise.all(Array.from({ length: 4 }, work))
+  await Promise.all(waiting.map((next) => fourAtATime(() => follow(next))))
   log.info('feeds: imported', { added: result.added, known: result.known, failed: result.failed.length })
   return result
 }
@@ -124,7 +124,7 @@ export function rename(id: string, title: string) {
 
 /** The URLs to try for typed text: a bare host is tried with https:// and then http://, which some sites still use. */
 function addressesOf(address: string) {
-  const text = String(address ?? '').trim().replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')
+  const text = unfeed(String(address ?? '').trim())
   const bare = !/^[a-z][a-z\d+.-]*:\/\//i.test(text)
   let urls
   try {

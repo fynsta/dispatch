@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { call } from '../api'
+import { call, itemOf } from '../api'
 import { idsOf } from '../mail/threads'
 import { Avatar } from '../components/Avatar'
 import { setLanguage, t, tn, useLanguage } from '../i18n'
 import { keymapOf, keyOf, shown } from '../keys'
-import { applyAppearance } from '../mail/appearance'
+import { applyAppearance } from '../appearance'
 import type { MenuBarMail as Mail } from '../../../server/api/desktop.js'
 import type { Settings } from '../../../server/api/settings.js'
 
@@ -62,7 +62,7 @@ export function MenuBar() {
   async function done(m: Mail) {
     try {
       // Archives the whole conversation, not just its newest message, like Done in the main window.
-      const item = { accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId }
+      const item = itemOf(m)
       await call('POST /api/move', { items: [item], conversations: [{ items: [item], ids: idsOf([m]), threadId: m.threadId }], to: 'archive' })
       // Remove it from the list immediately; the reload after CAUGHT_UP brings in the next newest and the true count.
       setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })

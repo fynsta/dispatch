@@ -16,7 +16,7 @@ import * as copy from '../server/calendar/copy.ts'
 import * as store from '../server/feeds/store.ts'
 import * as db from '../server/tasks/db.ts'
 
-export const { mail, smtp, schedule, oauth, pictures, identities, caller, calendarAccess } = mocks
+const { schedule, caller, calendarAccess } = mocks
 export const token = 'secret-token'
 export const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-static-'))
 export let base

@@ -1,8 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { FOLDER_COLORS } from '../api'
-import type { Command } from '../components/Palette'
+import { FOLDER_COLORS, type FolderColor } from '../../../server/mail/foldercolors.ts'
+import { named, type Command } from '../components/Palette'
+import { computer } from '../platform'
 import type { Section } from '../settings/sections'
 import type { Thread } from '../mail/threads'
+import type { Trash } from '../mail/FolderDialogs'
 import type { Choice } from '../times'
 import { t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
@@ -38,15 +40,12 @@ export type Overlay =
   | null
 /** Something Z can undo. */
 export type Undo = { run: () => Promise<void> | void }
-/** An account's Trash folder to clear; `size` is set once counted. */
-export type Trash = { account: Account; folder: Folder; size?: FolderSize }
-
-export const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 /** What most screen parts need: accounts, settings, notify, overlay and undo helpers. */
 export type Shared = {
   /** Accounts in sidebar order; null until loaded. */
   accounts: Account[] | null
+  accountOf: (id?: string | null) => Account | undefined
   settings: Settings
   setSettings: Dispatch<SetStateAction<Settings>>
   saveSettings: (changes: Partial<Settings>) => void
@@ -65,17 +64,29 @@ type Asking = {
   label: (name: string) => Pick<Command, 'label' | 'shown'>
   onName: (name: string) => void
   initial?: string
-  /** A reason the name can't be taken (as folderRefuses gives), shown instead; ↵ then does nothing. */
+  /** A reason the name can't be taken (as folderRefuses gives), shown instead, or '' to offer nothing; ↵ then does nothing. */
   refused?: (name: string) => string | null
 }
 
+/** Opens an overlay, as `setOverlay` does. */
+type Show = (overlay: Overlay) => void
+
 /** Asks for a name in the palette, `initial` typed in; ↵ takes the typed text. */
-export function askName(setOverlay: Shared['setOverlay'], { placeholder, group, label, onName, initial = '', refused = () => null }: Asking) {
-  setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => refused(name) ?? { id: 'name', ...label(name), group, run: () => onName(name) } })
+export function askName(setOverlay: Show, { placeholder, group, label, onName, initial = '', refused = () => null }: Asking) {
+  const typed = (name: string) => {
+    const why = refused(name)
+    return why === null ? { id: 'name', ...label(name), group, run: () => onName(name) } : why || null
+  }
+  setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed })
+}
+
+/** Asks in the palette whether to do something that can't be taken back: `question` above the one command that does it. */
+export function askConfirm(setOverlay: Show, question: string, command: Command) {
+  setOverlay({ name: 'palette', placeholder: question, commands: [command] })
 }
 
 /** Asks for one of the folder colors in the palette, or none (null). */
-export function askColor(setOverlay: Shared['setOverlay'], placeholder: string, group: string, onColor: (color: (typeof FOLDER_COLORS)[number] | null) => void) {
+export function askColor(setOverlay: Show, placeholder: string, group: string, onColor: (color: FolderColor | null) => void) {
   setOverlay({
     name: 'palette',
     placeholder,
@@ -84,5 +95,23 @@ export function askColor(setOverlay: Shared['setOverlay'], placeholder: string, 
       { id: 'color:none', label: t('No color'), group, swatch: null, run: () => onColor(null) },
     ],
   })
+}
+
+/** Rename… for a calendar or task list called `name`: asks for the new name; `rename` gets it and what to say once renamed. */
+export function askRename(setOverlay: Show, name: string, group: string, rename: (to: string, done: string) => void) {
+  askName(setOverlay, {
+    placeholder: t('New name for {list}…', { list: name }),
+    group,
+    initial: name,
+    label: (to) => named('Rename {list} to {name}', { list: name, name: to }),
+    onName: (to) => rename(to, t('Renamed {list} to {name}', { list: name, name: to })),
+  })
+}
+
+/** Color… for a calendar or task list called `name`; `color` gets the color shown (null for none) and what to say once set. */
+export function askListColor(setOverlay: Show, name: string, color: (shown: string | null, done: string) => void) {
+  askColor(setOverlay, t('Color for {list}…', { list: name }), computer(t('On this Mac')), (c) =>
+    color(c && c.shown, c ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name })),
+  )
 }
 

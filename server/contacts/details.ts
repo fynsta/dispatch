@@ -4,6 +4,7 @@
 // are English, marked with `phrase`, and each side translates them through its own `t`.
 
 import { phrase } from '../text/i18n.ts'
+import { daysBetween, startOfDay } from '../text/dates.ts'
 
 export type PhoneKind = 'mobile' | 'home' | 'work' | 'other'
 export type PlaceKind = 'home' | 'work' | 'other'
@@ -57,10 +58,10 @@ export const turns = (birthday: string, year: number): number | null => {
 /** The next birthday on or after `today`: its local-midnight Date, days away and the age turned. February 29 falls on the 28th in other years. */
 export function nextBirthday(birthday: string, today = new Date()): { date: Date; days: number; turns: number | null } {
   const { month, day } = birthdayParts(birthday)
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const start = startOfDay(today)
   const on = (year: number) => new Date(year, month - 1, Math.min(day, new Date(year, month, 0).getDate()))
   const date = on(start.getFullYear()) < start ? on(start.getFullYear() + 1) : on(start.getFullYear())
-  return { date, days: Math.round((date.getTime() - start.getTime()) / 86_400_000), turns: turns(birthday, date.getFullYear()) }
+  return { date, days: daysBetween(start, date), turns: turns(birthday, date.getFullYear()) }
 }
 
 /** A postal address as envelope lines: street, postal code and city, region, country. */

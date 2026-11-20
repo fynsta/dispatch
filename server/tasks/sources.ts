@@ -1,5 +1,5 @@
 // Resolves where a list's tasks come from: its account, the source that reads and writes it, and whether it is writable.
-import { listAccounts } from '../accounts/accounts.ts'
+import { findAccount } from '../accounts/accounts.ts'
 import { t } from '../text/words.ts'
 import * as davtasks from './davtasks.ts'
 import { LOCAL, listRow, type ListRow } from './db.ts'
@@ -60,7 +60,7 @@ let remindersShown = false
 export const setRemindersShown = (shown: unknown) => (remindersShown = Boolean(shown))
 /** Reminders as a stand-in account; it shows tasks while Settings enables it. */
 export const remindersAccount = (): RemindersAccount => ({ id: REMINDERS, kind: 'reminders', tasks: remindersShown })
-export const accountOf = (source: string): TaskAccount | null => (source === REMINDERS ? remindersAccount() : (listAccounts().find((a: CalendarAccount) => a.id === source) ?? null))
+export const accountOf = (source: string): TaskAccount | null => (source === REMINDERS ? remindersAccount() : (findAccount(source) ?? null))
 
 /** A list's kind: 'local', 'caldav', 'google', 'microsoft' or 'reminders'; null when its account no longer shows tasks. */
 export const kindOf = (list: Pick<ListRow, 'source'>): TaskList['kind'] | null => (list.source === LOCAL ? LOCAL : (sourceOf(accountOf(list.source))?.kind ?? null))

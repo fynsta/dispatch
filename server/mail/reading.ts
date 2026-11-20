@@ -5,6 +5,7 @@ import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import { actionOf } from './actions.ts'
 import { fromMail } from '../contacts/saved-names.ts'
+import { peopleIn } from '../text/addresses.ts'
 import { codeOf } from './codes.ts'
 import { headerIn, headOf } from '../text/mime.ts'
 import { attachedFor } from '../bookings/flights.ts'
@@ -16,32 +17,24 @@ import { invitationOf, inviteOf, meetingAsk } from './invitations.ts'
 import { listOf } from './lists.ts'
 import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
-import { fileName } from './mailfiles.ts'
+import { fileName } from '../text/filenames.ts'
 import { deceptiveLinks, hintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
 import { standingWarnings } from '../trust/warnings.ts'
 import { isLocked } from '../trust/protect.ts'
 import * as reach from '../net/reach.ts'
 import * as log from '../log.ts'
-import type { MailAccount } from './imap.ts'
+import { failedWhy, type MailAccount } from './imap.ts'
 import type { Message, Person } from '../api/mail.js'
 import { parse, type Parsed } from './messages.ts'
 import { pagesOfEach } from './pages.ts'
 import type { AddressObject, Attachment } from 'mailparser'
 import * as messages from './messages.ts'
-import * as changes from './changes.ts'
 
 type Field = AddressObject | AddressObject[] | undefined
 type Bounce = Awaited<ReturnType<typeof bounceOf>>
 
-/** The people named in an address header: a group (`Board: anna@x, ben@x;`) expands to its members, and `undisclosed-recipients:;` to nobody. */
-const people = (field: Field) =>
-  [field]
-    .flat()
-    .filter((a) => a !== undefined)
-    .flatMap((a) => a.value)
-    .flatMap((v) => v.group ?? [v])
-    .map(fromMail)
+const people = (field: Field) => peopleIn(field).map(fromMail)
 
 /**
  * A message in full, parsed: from the copy's original where it keeps one, else from its server. A refusal comes in the
@@ -51,7 +44,7 @@ export async function readMessage(account: MailAccount, path: string, uid: numbe
   try {
     return await messages.message(account, path, uid)
   } catch (error) {
-    throw reach.unreachable(error) ? error : changes.failedWhy(account, error as Error)
+    throw reach.unreachable(error) ? error : failedWhy(account, error as Error)
   }
 }
 

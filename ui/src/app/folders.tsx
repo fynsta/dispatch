@@ -1,25 +1,18 @@
 import type { RefObject } from 'react'
-import { accountName, call, mboxUrl } from '../api'
+import { call, mboxUrl } from '../api'
+import { ACCOUNT_KINDS, accountName } from '../../../server/accounts/names.ts'
 import { holdsFolders, refusal } from '../../../server/mail/foldernames.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
-import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
+import type { Trash } from '../mail/FolderDialogs'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named, type Command } from '../components/Palette'
-import type { View } from '../mail/Sidebar'
+import type { View } from './view'
 import type { Data } from './data'
-import { askColor, askName, KIND_NAMES, type Shared, type Trash } from './shared'
+import { askColor, askName, type Shared } from './shared'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, FolderSize } from '../../../server/api/mail.js'
-
-/** What happens to a deleted folder's messages: on Gmail the folder is a label, so they stay in All Mail. */
-const whatGoes = (account: Account, { messages }: FolderSize) =>
-  !messages
-    ? t('It holds no messages.')
-    : providerOf(account).labels
-      ? tn(messages, 'Its {n} message stays in All Mail.', 'Its {n} messages stay in All Mail.')
-      : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
+import type { Folder } from '../../../server/api/mail.js'
 
 /**
  * Why the server would refuse a folder called `name` in `parent` (a path, null for top level) among the account's
@@ -39,11 +32,13 @@ export function folderRefuses(account: Account, list: Folder[], name: string, pa
  */
 export function folderActions({
   accounts,
+  accountOf,
   notify,
   setOverlay,
   k,
   folders,
   refreshFolders,
+  makeFolder,
   refreshSettings,
   view,
   setView,
@@ -55,6 +50,7 @@ export function folderActions({
 }: Shared & {
   folders: Record<string, Folder[]>
   refreshFolders: () => Promise<Record<string, Folder[]>>
+  makeFolder: Data['makeFolder']
   refreshSettings: Data['refreshSettings']
   view: View
   setView: (view: View) => void
@@ -105,8 +101,7 @@ export function folderActions({
       label: (name) => named('New folder {name} in {place}', { name, place }),
       onName: async (name) => {
         try {
-          const { path } = await call('POST /api/folders', { accountId: account.id, name, parent: parent?.path ?? null })
-          await refreshFolders()
+          const { path } = await makeFolder(account.id, name, parent?.path)
           notify(t('Made the folder {name}', { name }))
           show({ account: account.id, folder: path })
         } catch (e) {
@@ -192,24 +187,6 @@ export function folderActions({
     }
   }
 
-  /** Confirmation dialog before deleting a folder; shows the counts once known. */
-  function deleteFolderDialog({ account, folder, size }: { account: Account; folder: Folder; size?: FolderSize }, onClose: () => void) {
-    return (
-      <Confirm
-        title={t('Delete {folder}?', { folder: folder.name })}
-        detail={[size && size.folders > 1 ? tn(size.folders - 1, 'The {n} folder in it goes too.', 'The {n} folders in it go too.') : '', size ? whatGoes(account, size) : t('Counting…')]
-          .filter(Boolean)
-          .join(' ')}
-        confirm={t('Delete {folder}', { folder: folder.name })}
-        cancel={t('Keep')}
-        danger
-        waiting={!size}
-        onConfirm={() => confirmDeleteFolder(account, folder)}
-        onClose={onClose}
-      />
-    )
-  }
-
   /** Clear Trash for one account, or for every account's Trash under All accounts; asks first, with the number of messages per account. */
   function clearTrash(trashes: Trash[]) {
     setOverlay({ name: 'clear-trash', trashes })
@@ -243,7 +220,7 @@ export function folderActions({
   /** A folder's or an account's menu; with no account (All accounts), New folder… asks which. */
   function folderMenu(accountId: string | undefined, path?: string): Command[] {
     if (accountId === undefined) return [{ id: 'menu:new', label: t('New folder…'), group: '', run: () => newFolder() }]
-    const account = accounts?.find((a) => a.id === accountId)
+    const account = accountOf(accountId)
     if (!account) return []
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
     const canHold = (!folder || holdsFolders(account, folder)) && mayIn(folder, 'create')
@@ -253,7 +230,7 @@ export function folderActions({
       ...(canHold ? [{ id: 'menu:new', label: folder ? t('New folder inside…') : t('New folder…'), group: '', run: () => newFolder(account, folder ?? null) }] : []),
       ...(changes ? [{ id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFolder(account, folder) }, { id: 'menu:move', label: t('Move to…'), group: '', run: () => moveFolder(account, folder) }] : []),
       ...(folder && !folder.role ? [{ id: 'menu:color', label: t('Color…'), group: '', run: () => chooseColorOf(account, folder) }] : []),
-      ...(changes ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteFolder(account, folder) }] : []),
+      ...(changes ? [{ id: 'menu:delete', label: t('Delete…'), group: '', danger: true, run: () => deleteFolder(account, folder) }] : []),
       ...(folder ? folderFileCommands(account, folder) : []),
     ]
   }
@@ -278,7 +255,7 @@ export function folderActions({
       name: 'palette',
       commands: [
         ...(all ? [{ id: 'accounts:all', label: t('All accounts'), group: tn(among.length, '{n} account', '{n} accounts'), run: () => onPick(among) }] : []),
-        ...among.map((a) => ({ id: `accounts:${a.id}`, label: accountName(a), group: a.label ? a.email : KIND_NAMES[a.kind], run: () => onPick([a]) })),
+        ...among.map((a) => ({ id: `accounts:${a.id}`, label: accountName(a), group: a.label ? a.email : ACCOUNT_KINDS[a.kind], run: () => onPick([a]) })),
       ],
       placeholder,
     })
@@ -291,50 +268,5 @@ export function folderActions({
     { id: 'delete-folder', label: t('Delete folder'), group: t('Folders'), run: () => deleteFolder() },
   ]
 
-  return { newFolder, deleteFolderDialog, clearTrash, confirmClearTrash, folderMenu, chooseAccounts, commands: folderCommands }
-}
-
-/** Confirmation before Clear Trash: for one account the message count; for several, the count per account plus a red warning. */
-export function ClearTrash({ trashes, onConfirm, onClose }: { trashes: Trash[]; onConfirm: () => void; onClose: () => void }) {
-  const counted = trashes.every((trash) => trash.size)
-  const total = trashes.reduce((sum, trash) => sum + (trash.size?.messages ?? 0), 0)
-  if (trashes.length === 1) {
-    const [{ account, size }] = trashes
-    return (
-      <Confirm
-        title={t('Clear Trash of {account}?', { account: accountName(account) })}
-        detail={
-          size
-            ? size.messages
-              ? tn(size.messages, 'Its {n} message is deleted for good. This can’t be undone.', 'Its {n} messages are deleted for good. This can’t be undone.')
-              : t('It holds no messages, so nothing is deleted for good. This can’t be undone.')
-            : t('Everything in it is deleted for good. This can’t be undone.')
-        }
-        confirm={t('Delete for good')}
-        cancel={t('Keep')}
-        danger
-        waiting={!size}
-        onConfirm={onConfirm}
-        onClose={onClose}
-      />
-    )
-  }
-  const each = trashes.map((trash) => t('{n} in {account}', { n: trash.size ? trash.size.messages : '…', account: accountName(trash.account) })).join(', ')
-  return (
-    <Confirm
-      title={t('Clear Trash of all {n} accounts?', { n: trashes.length })}
-      detail={t('Everything in each account’s Trash is deleted for good: {each}.', { each })}
-      careful={
-        counted
-          ? tn(total, 'The {n} message goes at once, from every account, and can’t be brought back.', 'All {n} messages go at once, from every account, and can’t be brought back.')
-          : t('All of it goes at once, from every account, and can’t be brought back.')
-      }
-      confirm={counted ? tn(total, 'Delete {n} message for good', 'Delete {n} messages for good') : t('Delete all for good')}
-      cancel={t('Keep')}
-      danger
-      waiting={!counted}
-      onConfirm={onConfirm}
-      onClose={onClose}
-    />
-  )
+  return { newFolder, confirmDeleteFolder, clearTrash, confirmClearTrash, folderMenu, chooseAccounts, commands: folderCommands }
 }

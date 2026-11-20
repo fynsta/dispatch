@@ -598,7 +598,7 @@ describe('unsubscribing', () => {
     await start(server)
     press('u', { metaKey: true })
     await toasted('Opened Ben Okafor’s unsubscribe page, marked done')
-    expect(open).toHaveBeenCalledWith('https://shop.example/unsubscribe', '_blank', 'noopener')
+    expect(open).toHaveBeenCalledWith('https://shop.example/unsubscribe', '_blank', 'noopener,noreferrer')
   })
 
   it('keeps a conversation whose sender offers no way to unsubscribe', async () => {

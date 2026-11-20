@@ -1,7 +1,9 @@
 
-import { FEEDS, formatPerson } from '../api'
+import { FEEDS } from '../api'
+import { formatPerson } from '../../../server/text/addresses.ts'
 import { language, locale, t, tn } from '../i18n'
-import { trackersIn, withoutTrackers } from './images'
+import { remoteOff, trackersIn, withoutTrackers } from './images'
+import { MAIL_COLOURS, quoteStyle } from './MailFrame'
 import { escapeHtml as escape } from '../../../server/text/escape.ts'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
@@ -39,12 +41,6 @@ ${printed.map(messageHtml).join('\n')}
   return { html, allowed }
 }
 
-/** File name for a conversation's PDF: the subject without characters file systems reject. */
-export function pdfName(subject: string) {
-  const name = subject.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
-  return `${name || t('Message')}.pdf`
-}
-
 function messageHtml({ summary, message, images }: Printed) {
   const feed = summary.accountId === FEEDS
   const date = new Date(message.date || summary.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
@@ -74,8 +70,7 @@ ${files}
  */
 function inert(html: string, images: boolean) {
   const own = html.replace(/<(\/?)template\b/gi, '<$1x-template')
-  if (images) return own
-  return own.replace(/<link\b[^>]*>/gi, '').replace(/\b(src|srcset|background|poster)(\s*=\s*["']?\s*(?:https?:)?\/\/)/gi, 'data-blocked-$1$2')
+  return images ? own : remoteOff(own)
 }
 
 /** URLs in the mail's HTML; the print window may load them only when the mail's images are shown. */
@@ -83,20 +78,21 @@ function remoteUrls(html: string) {
   return [...html.matchAll(/https?:\/\/[^\s"'<>()\\]+/gi)].map(([url]) => url.replace(/&amp;/g, '&').replace(/[,;]+$/, ''))
 }
 
-// Always light regardless of the app's scheme, using the reader's light-theme colours.
+// Always light regardless of the app's scheme.
+const { ink, page, link, line, muted } = MAIL_COLOURS.light
 const PAGE_STYLE = `
 :root { color-scheme: light; }
-body { margin: 0; font: 11pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #192127; background: #fff; overflow-wrap: break-word; }
+body { margin: 0; font: 11pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: break-word; }
 h1 { font-size: 17pt; line-height: 1.25; margin: 0 0 14pt; }
-.message { padding-top: 12pt; border-top: 1px solid #e2e7eb; margin-bottom: 16pt; }
-header { margin-bottom: 10pt; font-size: 9.5pt; color: #525e66; }
+.message { padding-top: 12pt; border-top: 1px solid ${line}; margin-bottom: 16pt; }
+header { margin-bottom: 10pt; font-size: 9.5pt; color: ${muted}; }
 .line { display: flex; gap: 6pt; align-items: baseline; }
 .line > span { flex: none; width: 3em; color: #7b868e; }
 .files > span { flex: none; color: #7b868e; }
-.line strong { color: #192127; font-size: 10.5pt; }
+.line strong { color: ${ink}; font-size: 10.5pt; }
 .line time { margin-left: auto; padding-left: 12pt; white-space: nowrap; }
 .plain { white-space: pre-wrap; }
-.files { margin-top: 10pt; font-size: 9.5pt; color: #525e66; display: flex; gap: 6pt; }
+.files { margin-top: 10pt; font-size: 9.5pt; color: ${muted}; display: flex; gap: 6pt; }
 img { max-width: 100%; }
 `
-const MAIL_STYLE = `:host { display: block; color: #192127; } img { max-width: 100%; height: auto; } a { color: #245acb; } blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid #e2e7eb; color: #525e66; }`
+const MAIL_STYLE = `:host { display: block; color: ${ink}; } img { max-width: 100%; height: auto; } a { color: ${link}; } ${quoteStyle(MAIL_COLOURS.light)}`

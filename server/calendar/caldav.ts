@@ -2,11 +2,13 @@ import { getSecret } from '../secrets.ts'
 import { getDomain } from 'tldts'
 import { absolute, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../net/dav.ts'
 import { hostOf } from '../net/hosts.ts'
+import { hexColor } from '../colors.ts'
 import { t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'
 import type { CalendarRow, OccurrenceKey, Resource } from './copy.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
+import { domainOf } from '../text/addresses.ts'
 
 /*
  * Calendars of password accounts on a CalDAV server (RFC 4791), e.g. iCloud, Fastmail, Nextcloud. The server is found
@@ -54,7 +56,7 @@ const request = (account: CalendarAccount, url: string, { site, ...options } = (
  */
 export function candidates(account: CalendarAccount, given?: string) {
   if (given) return [/^[a-z]+:\/\//i.test(given) ? given : `https://${given}`]
-  const domain = account.email.split('@')[1]
+  const domain = domainOf(account.email)
   const mailHost = account.imap?.host
   const hosts = ([mailHost, domain].filter(Boolean) as string[])
   const known = KNOWN.find((k) => hosts.some((h) => k.mail.test(h)))
@@ -134,7 +136,7 @@ async function collections(account: CalendarAccount, component: string, { unname
       return {
         remote: absolute(r.href, url),
         name: displayName && displayName !== path ? displayName : (path.split('/').pop() as string),
-        color: textOf(r.props['calendar-color']).match(/^#[0-9a-f]{6}/i)?.[0] ?? null,
+        color: hexColor(textOf(r.props['calendar-color'])),
         writable: !privileges.length || privileges.some((p) => ['write', 'write-content', 'all'].includes(p)),
       }
     })

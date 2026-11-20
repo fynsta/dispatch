@@ -79,22 +79,60 @@ function fakeVoice() {
   window.dispatchSpeaking = (on) => gain && gain.gain.setTargetAtTime(on ? 0.4 : 0, gain.context.currentTime, 0.02)
 }
 
+/** Runs `file` with `args` and `input` on its stdin, and gives what it printed. */
+function run(file, args, input = '') {
+  const { execFile } = require('child_process')
+  return new Promise((resolve, reject) => {
+    const child = execFile(file, args, { maxBuffer: 1 << 24 }, (error, out) => (error && !out ? reject(error) : resolve(out)))
+    child.stdin.end(input)
+  })
+}
+
 // The Shortcuts actions' way to Dispatch, built once with an Info.plist that points it at the demo backend's
 // shortcuts.json, and run for each action that reads.
 let shortcutHarness = null
 function askShortcut(what, query) {
-  const { execFile } = require('child_process')
-  const run = (...args) => new Promise((resolve, reject) => execFile(args[0], args.slice(1), { maxBuffer: 1 << 24 }, (error, out) => (error && !out ? reject(error) : resolve(out))))
   shortcutHarness ??= (async () => {
     const work = path.join(DEMO_FRAMES, '..', 'shortcut')
     fs.mkdirSync(work, { recursive: true })
     const plist = path.join(work, 'Info.plist')
     fs.writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.fynsta.dispatch.demo-shortcut</string><key>DispatchConnection</key><string>${process.env.DEMO_SHORTCUTS}</string></dict></plist>`)
     const binary = path.join(work, 'shortcut')
-    await run('xcrun', 'swiftc', '-parse-as-library', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos13`, '-Xlinker', '-sectcreate', '-Xlinker', '__TEXT', '-Xlinker', '__info_plist', '-Xlinker', plist, 'native/shortcuts/Dispatch.swift', 'scripts/demo/shortcut.swift', '-o', binary)
+    await run('xcrun', ['swiftc', '-parse-as-library', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos13`, '-Xlinker', '-sectcreate', '-Xlinker', '__TEXT', '-Xlinker', '__info_plist', '-Xlinker', plist, 'native/shortcuts/Dispatch.swift', 'scripts/demo/shortcut.swift', '-o', binary])
     return binary
   })()
-  return shortcutHarness.then((binary) => run(binary, what, query)).then((out) => JSON.parse(out))
+  return shortcutHarness.then((binary) => run(binary, [what, JSON.stringify(query)])).then((out) => JSON.parse(out))
+}
+
+// Apple's Reminders and Spotlight as the stand-ins keep them (test/fake-reminders.ts, test/fake-spotlight.ts), asked as
+// Dispatch asks them, through the files run.sh names.
+const standIn = async (file, command, input) => JSON.parse(await run('node', [file, command], JSON.stringify(input)))
+
+/** Reminders' lists, after adding `add` ({ list, title, day }) to the list named, as the iPhone would through iCloud. */
+async function reminders(add) {
+  const lists = () => JSON.parse(fs.readFileSync(process.env.DISPATCH_FAKE_REMINDERS, 'utf8')).lists
+  if (add) {
+    const day = new Date()
+    day.setDate(day.getDate() + (add.day ?? 0))
+    // record.cjs runs in Electron's Node, which can't load server/text/dates.ts's dayKey; 'sv' writes the same YYYY-MM-DD.
+    const due = add.day == null ? null : day.toLocaleDateString('sv')
+    await standIn('test/fake-reminders.ts', 'create', { list: lists().find((l) => l.name === add.list)?.remote, fields: { title: add.title, due } })
+  }
+  return lists()
+}
+
+/** The items Spotlight holds whose subject or text has `query` in it. */
+async function spotlight(query) {
+  const ids = await standIn('test/fake-spotlight.ts', 'find', { query })
+  const { items } = JSON.parse(fs.readFileSync(process.env.DISPATCH_FAKE_SPOTLIGHT, 'utf8'))
+  return ids.map((id) => items[id])
+}
+
+/** A file of this checkout, base64. */
+function checkoutFile(file) {
+  const where = path.resolve(file)
+  if (!where.startsWith(process.cwd() + path.sep) || !fs.existsSync(where)) throw new Error(`No file ${file} in this checkout`)
+  return fs.readFileSync(where).toString('base64')
 }
 
 /**
@@ -117,6 +155,24 @@ async function asGuest({ go, fill, click }) {
   await settled()
   const image = await page.capturePage()
   return { url: page.getURL(), text: await page.executeJavaScript('document.body.innerText'), image: image.toDataURL() }
+}
+
+/** What the driver asks this process for (helpers.js `ask`), which the page can't do itself, by kind. */
+const answers = {
+  network: (on) => switchNetwork(on),
+  // Mail arriving in a test inbox, which deliver.mjs appends to Dovecot as another mail server would deliver it.
+  deliver: (message) => run('node', [path.join(__dirname, 'deliver.mjs'), JSON.stringify(message)]),
+  // Google's and Microsoft's stand-ins (PROVIDERS=1), which the page's policy keeps it from asking itself.
+  providers: ({ path: asked, method }) =>
+    fetch(`http://127.0.0.1:${process.env.DEMO_PROVIDERS}${asked}`, { method })
+      .then((r) => r.json())
+      .catch((e) => ({ error: e.message })),
+  file: checkoutFile,
+  reminders,
+  spotlight,
+  // What a Shortcuts action reads, asked as the actions ask it (scripts/demo/shortcut.swift).
+  shortcut: ({ what, query }) => askShortcut(what, query).catch((e) => ({ error: e.message })),
+  guest: (action) => asGuest(action).catch((e) => ({ error: e.message })),
 }
 
 /** A hidden window that makes the JPEG of each frame it is sent, and says when it has. */
@@ -180,65 +236,14 @@ app.whenReady().then(async () => {
   win.webContents.on('console-message', (event) => {
     const shot = /^demo-shot:([\w-]+)$/.exec(event.message ?? '')
     if (shot && DEMO_SHOTS && latest) fs.writeFileSync(path.join(DEMO_SHOTS, `${shot[1]}.png`), latest.toPNG())
-    const network = /^demo-network:(on|off)$/.exec(event.message ?? '')
-    if (network) switchNetwork(network[1] === 'on').then(() => win.webContents.executeJavaScript('window.demo.networked()'))
-    // Mail arriving in a test inbox, which deliver.mjs appends to Dovecot as another mail server would deliver it.
-    const deliver = /^demo-deliver:(.+)$/.exec(event.message ?? '')
-    if (deliver)
-      require('child_process').execFile('node', [path.join(__dirname, 'deliver.mjs'), deliver[1]], { env: process.env }, (error) => {
-        if (error) console.error(`Could not deliver: ${error.message}`)
-        win.webContents.executeJavaScript('window.demo.delivered()')
-      })
-    // What the driver asks Google's and Microsoft's stand-ins (PROVIDERS=1), which the page's policy keeps it from asking itself.
-    const ask = /^demo-providers:(\d+) (GET|POST) (\S+)$/.exec(event.message ?? '')
-    if (ask)
-      fetch(`http://127.0.0.1:${process.env.DEMO_PROVIDERS}${ask[3]}`, { method: ask[2] })
-        .then((r) => r.json())
-        .catch((e) => ({ error: e.message }))
-        .then((body) => win.webContents.executeJavaScript(`window.demo.answered(${ask[1]}, ${JSON.stringify(body)})`))
-    // A file of this checkout the driver asks for, such as an archive to import, which the page cannot read itself.
-    const file = /^demo-file:(\d+) (.+)$/.exec(event.message ?? '')
-    if (file) {
-      const where = path.resolve(file[2])
-      const content = where.startsWith(process.cwd() + path.sep) ? fs.readFileSync(where).toString('base64') : null
-      win.webContents.executeJavaScript(`window.demo.fileRead(${file[1]}, ${JSON.stringify(content)})`)
+    const asked = /^demo-ask:(\d+) (\w+) (.*)$/s.exec(event.message ?? '')
+    if (asked) {
+      const [, id, kind, payload] = asked
+      const tell = (value, error) => win.webContents.executeJavaScript(`window.demo.answer(${id}, ${JSON.stringify(value ?? null)}, ${JSON.stringify(error ?? null)})`)
+      Promise.resolve()
+        .then(() => answers[kind](JSON.parse(payload)))
+        .then((value) => tell(value), (e) => tell(null, e.message))
     }
-    // Apple's Reminders as the stand-in keeps them, read, and with a reminder added as the iPhone would.
-    const reminders = /^demo-reminders:(\d+) (.+)$/.exec(event.message ?? '')
-    if (reminders) {
-      const state = JSON.parse(fs.readFileSync(process.env.DEMO_REMINDERS, 'utf8'))
-      const add = JSON.parse(reminders[2])
-      if (add) {
-        const at = new Date()
-        at.setDate(at.getDate() + (add.day ?? 0))
-        const due = add.day == null ? null : at.toLocaleDateString('sv')
-        state.lists.find((l) => l.name === add.list)?.reminders.push({ remote: `PHONE-${Date.now()}`, title: add.title, notes: '', due, important: false, done: null, created: new Date().toISOString(), remind: null, repeat: null, url: null })
-        fs.writeFileSync(process.env.DEMO_REMINDERS, JSON.stringify(state, null, 2))
-      }
-      win.webContents.executeJavaScript(`window.demo.remindersRead(${reminders[1]}, ${JSON.stringify(state.lists)})`)
-    }
-    // What Spotlight holds of a search, as the stand-in keeps it (test/fake-spotlight.js).
-    const spotlight = /^demo-spotlight:(\d+) (.*)$/.exec(event.message ?? '')
-    if (spotlight) {
-      const file = process.env.DISPATCH_FAKE_SPOTLIGHT
-      const items = fs.existsSync(file) ? Object.values(JSON.parse(fs.readFileSync(file, 'utf8')).items) : []
-      const query = spotlight[2].toLowerCase()
-      const found = items.filter((item) => `${item.subject}\n${item.text}`.toLowerCase().includes(query))
-      win.webContents.executeJavaScript(`window.demo.spotlightRead(${spotlight[1]}, ${JSON.stringify(found)})`)
-    }
-    // What a Shortcuts action reads, asked as the actions ask it (scripts/demo/shortcut.swift).
-    const shortcut = /^demo-shortcut:(\d+) (\S+) (.*)$/.exec(event.message ?? '')
-    if (shortcut)
-      askShortcut(shortcut[2], shortcut[3])
-        .catch((e) => ({ error: e.message }))
-        .then((answer) => win.webContents.executeJavaScript(`window.demo.shortcutRead(${shortcut[1]}, ${JSON.stringify(answer)})`))
-    // A page as someone else's browser shows it, such as a booking page, in a window of its own: what the driver did
-    // there, and its picture to show over the app.
-    const guest = /^demo-guest:(\d+) (.+)$/.exec(event.message ?? '')
-    if (guest)
-      asGuest(JSON.parse(guest[2]))
-        .catch((e) => ({ error: e.message }))
-        .then((saw) => win.webContents.executeJavaScript(`window.demo.guestSaw(${guest[1]}, ${JSON.stringify(saw)})`))
     // A real mouse move, so that what shows on hover shows: the drawn pointer alone moves none.
     const mouse = /^demo-mouse:([\d.]+) ([\d.]+)$/.exec(event.message ?? '')
     if (mouse) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Number(mouse[1]), y: Number(mouse[2]) })

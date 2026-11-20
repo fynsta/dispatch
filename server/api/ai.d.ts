@@ -40,7 +40,7 @@ export type StreamPart = { text?: string; index?: number; error?: string; downlo
 export type TaskSuggestion = { title: string; due: string | null }
 
 /** A conversation for AI to read: its messages and subject. */
-export type Conversation = { items: Summary[]; subject?: string }
+export type ConversationRead = { items: Summary[]; subject?: string }
 /**
  * Input for Write with AI: the draft's account, sender identity, recipients and subject; what a reply or forward quotes
  * as HTML (`quote`) or text (`original`); the instruction; the draft's text and the `selected` part; with `tidy`, the
@@ -65,7 +65,7 @@ export type WriteRequest = {
   selected?: string
 }
 /** Summarize a conversation, or with `question` answer a question about it, given the earlier exchange in `before`. */
-export type SummaryRequest = Conversation & { question?: string; before?: { question: string; answer: string }[] }
+export type SummaryRequest = ConversationRead & { question?: string; before?: { question: string; answer: string }[] }
 /** The pieces of a message of `accountId`'s to translate into `language` (a tag such as 'de'), from `from` where its language is known. */
 export type TranslateRequest = { accountId: string; texts: string[]; language?: string; from?: string }
 export type AskRequest = { question: string }
@@ -80,7 +80,7 @@ export type Routes = {
   'POST /api/translate': { body: TranslateRequest; answer: Elsewhere; lines: StreamPart }
   // Asks to download what Apple's translation needs, with Apple's prompt over Dispatch; `installed` is false when cancelled.
   'POST /api/translate/download': { body: { from: string; to: string }; answer: { installed: boolean } }
-  'POST /api/ai/tasks': { body: Conversation; answer: { suggestions: TaskSuggestion[] } }
+  'POST /api/ai/tasks': { body: ConversationRead; answer: { suggestions: TaskSuggestion[] } }
   'POST /api/ai/ask': { body: AskRequest; answer: Elsewhere; lines: StreamPart }
   // Search in plain words: the resulting query, and whether the model (`ai`) or the local word reader (`words`) made it.
   'POST /api/ai/query': { body: { text: string }; answer: { query: string; by: 'ai' | 'words' } }

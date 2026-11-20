@@ -1,15 +1,9 @@
 // Mail that books flights shows them in a card above it: from the markup a booking carries, from the text of a boarding
 // pass without any, and from the event Gmail put in the calendar for a ticket whose text says little more than the number.
-async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
   const seen = []
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   const card = () => $('.flight-stubs')
-  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stub-change, .flight-stubs-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
+  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stub-change, .flight-stubs .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
   const back = () => press('U', () => keydown(document.body, 'u'))
   // Days ahead as the mail writes them, by this Mac's clock, as the seed's events are.
   const ahead = (days) => {
@@ -62,12 +56,12 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
       subject: `KRAUSE / MILA ${lisbon.ticket.toUpperCase()} ZRH LIS`,
       html: `<p>ELECTRONIC TICKET RECEIPT</p><table><tr><td>ZURICH AIRPORT</td><td>LISBON AIRPORT</td></tr><tr><td>TP935</td></tr><tr><td>06:00</td></tr><tr><td>${lisbon.ticket}</td></tr><tr><td>08:45</td></tr><tr><td>${lisbon.ticket}</td></tr><tr><td>NVB (2): ${lisbon.ticket}</td><td>NVA (3): ${lisbon.ticket}</td></tr></table>`,
     })
-    await until(() => row(/KRAUSE/) && row(/Boarding pass/) && row(/Hong Kong/))
+    await until('the mail', () => row(/KRAUSE/) && row(/Boarding pass/) && row(/Hong Kong/))
     await sleep(1500)
 
     await say('A booking shows its flights above the message', 2200)
     await click(row(/Hong Kong is booked/))
-    await until(card)
+    await until('the flight card', card)
     seen.push(`booking: ${lines().join(' | ')}`)
     await pointAt(card())
     await shot('flight-booking')
@@ -81,7 +75,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await say('A boarding pass without markup is read from its text', 2400)
     await click(row(/Boarding pass/))
-    await until(() => card() && /LX 1902/.test(lines().join()))
+    await until('the LX 1902 card', () => card() && /LX 1902/.test(lines().join()))
     seen.push(`boarding pass: ${lines().join(' | ')}`)
     await pointAt(card())
     await say('Its airports, times and how long it takes', 2400)
@@ -91,13 +85,13 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await say('So is a ticket that writes its airports out', 2600)
     await click(row(/KRAUSE/))
-    await until(() => card() && /TP 935/.test(lines().join()))
+    await until('the TP 935 card', () => card() && /TP 935/.test(lines().join()))
     seen.push(`ticket: ${lines().join(' | ')}`)
     await pointAt(card())
     await shot('flight-ticket')
     await say('Show in calendar opens its event', 1800)
     await click(button(/Show in calendar/))
-    await until(() => $('.calendar') && /Flight to Lisbon \(TP 935\)/.test($('.calendar').innerText))
+    await until('the flight in the calendar', () => $('.calendar') && /Flight to Lisbon \(TP 935\)/.test($('.calendar').innerText))
     seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Flight to Lisbon \(TP 935\)/)[0]}`)
     await sleep(4000)
   } catch (e) {

@@ -11,6 +11,8 @@
  */
 
 import { fold as folded, has as hasText, variants } from './text/fold.ts'
+import { bracketed, idQuery } from './text/addresses.ts'
+import { DAY_MS, dayOf, msOf } from './text/dates.ts'
 import type { Person } from './api/mail.js'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
@@ -19,8 +21,7 @@ export type Matched = { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?
 
 export type MatchedEvent = { summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start: string; allDay?: boolean }
 
-const DAY = 24 * 3600_000
-const UNITS: Record<string, number> = { d: DAY, w: 7 * DAY, m: 30 * DAY, y: 365 * DAY }
+const UNITS: Record<string, number> = { d: DAY_MS, w: 7 * DAY_MS, m: 30 * DAY_MS, y: 365 * DAY_MS }
 // The names `in:` accepts, mapped to folder roles.
 const PLACES: Record<string, string> = {
   inbox: 'inbox',
@@ -90,7 +91,7 @@ export function scope(text: string) {
 export function withTasks(text: string, ids: string[]) {
   const isTask = (t: Token) => t.key === 'has' && /^tasks?$/i.test(t.value)
   if (!tokens(text).some(isTask)) return text
-  const terms = (ids.length ? ids : ['none@dispatch.invalid']).map((id) => `rfc822msgid:${id.replace(/^<|>$/g, '')}`)
+  const terms = (ids.length ? ids : ['none@dispatch.invalid']).map(idQuery)
   const groups = clauses(text).flatMap((group) => {
     const others = group.filter((t) => !isTask(t)).map((t) => t.raw)
     const any = group.some((t) => isTask(t) && !t.negated) ? terms : []
@@ -173,6 +174,20 @@ export const gmailLabel = (name: string) => name.toLowerCase().replace(/[\s/]/g,
 
 const named = (people: Person | Person[] | null | undefined) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p.address ?? ''}>`).join(', ')
 
+const has = (haystack: string | null | undefined, needle: string) => hasText(haystack, needle.replace(/^"|"$/g, ''))
+
+const DATED = new Set(['before', 'after', 'since', 'older_than', 'newer_than'])
+
+/** Whether `at` is on the side of the day a before:, after:, since:, older_than: or newer_than: term names; null when its value names none. */
+function onSide({ key, value }: Token, at: Date, now: Date) {
+  const date = key?.endsWith('_than') ? ago(value, now) : day(value)
+  if (!date) return null
+  return key === 'before' || key === 'older_than' ? at < date : at >= date
+}
+
+/** Whether every group of the query has a term `one` holds for, a negated term holding where `one` doesn't. */
+const holds = (text: string, one: (token: Token) => boolean) => clauses(text).every((group) => group.some((token) => one(token) !== token.negated))
+
 /**
  * Whether a list summary ({ from, to, cc, bcc, subject, snippet, date, seen, starred, bulk, attachment, labels, files })
  * matches the query, ignoring `in:` terms. Mirrors the cache's search except that words are matched only against what
@@ -180,7 +195,6 @@ const named = (people: Person | Person[] | null | undefined) => [people ?? []].f
  * is cached.
  */
 export function matches(text: string, message: Matched, now: Date = new Date(), own: string[] = []) {
-  const has: (haystack: string | null | undefined, needle: string) => boolean = (haystack, needle): boolean => hasText(haystack, needle.replace(/^"|"$/g, ''))
   const lists: Record<'from' | 'to' | 'cc' | 'bcc' | 'with', (Person | Person[] | null | undefined)[]> = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
   const people = { from: named(message.from), to: named((lists.to.flat().filter(Boolean) as Person[])), cc: named(message.cc), bcc: named(message.bcc) }
   // `me` (to:me) matches any of the account's own addresses, as a whole address.
@@ -199,8 +213,10 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
       return phrase.startsWith('"') ? shown.includes(` ${list.join(' ')} `) : list.every((w: string) => shown.includes(` ${w}`))
     })
   }
-  const one = ({ key, value, raw }: Token) => {
+  const one = (token: Token) => {
+    const { key, value, raw } = token
     if (!value) return words(raw)
+    if (key && DATED.has(key)) return onSide(token, new Date(message.date), now) ?? words(raw)
     switch (key) {
       case null:
         return words(raw)
@@ -216,7 +232,7 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
       case 'has':
         return /^attachments?$/i.test(value) ? Boolean(message.attachment) : words(raw)
       case 'rfc822msgid':
-        return message.messageId === `<${value.replace(/^<|>$/g, '')}>`
+        return message.messageId === bracketed(value)
       // Labels match folder paths like the cache: case-insensitively, with `-` standing for `/` or a space.
       case 'label':
         return (message.labels ?? []).some((l) => gmailLabel(l) === gmailLabel(value))
@@ -227,19 +243,10 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
         const flags: Record<string, boolean> = { unread: !message.seen, read: Boolean(message.seen), starred: Boolean(message.starred), flagged: Boolean(message.starred), bulk: Boolean(message.bulk) }
         return flags[value.toLowerCase()] ?? words(raw)
       }
-      case 'before':
-      case 'after':
-      case 'since':
-      case 'older_than':
-      case 'newer_than': {
-        const date = key.endsWith('_than') ? ago(value, now) : day(value)
-        if (!date) return words(raw)
-        return key === 'before' || key === 'older_than' ? new Date(message.date) < date : new Date(message.date) >= date
-      }
     }
     return words(raw)
   }
-  return clauses(text).every((group) => group.some((token) => one(token) !== token.negated))
+  return holds(text, one)
 }
 
 // Terms that only apply to mail: an event never matches them, and always matches their negation.
@@ -259,7 +266,6 @@ export function matchesEvent(text: string, event: MatchedEvent, now: Date = new 
   const attendees = named(event.attendees ?? [])
   const all = folded([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
   const known = [...new Set(all.match(/[\p{L}\p{N}]+/gu) ?? [])]
-  const has: (haystack: string | null | undefined, needle: string) => boolean = (haystack, needle): boolean => hasText(haystack, needle.replace(/^"|"$/g, ''))
   const words = (raw: string) => {
     const phrase = raw.replace(/^-/, '')
     return variants(phrase).some((variant) => {
@@ -268,9 +274,11 @@ export function matchesEvent(text: string, event: MatchedEvent, now: Date = new 
       return list.every((w: string) => known.some((k) => k.startsWith(w)))
     })
   }
-  const start = new Date(event.allDay || event.start.length === 10 ? `${event.start.slice(0, 10)}T00:00:00` : event.start)
-  const one = ({ key, value, raw }: Token) => {
+  const start = event.allDay ? dayOf(event.start.slice(0, 10)) : new Date(msOf(event.start))
+  const one = (token: Token) => {
+    const { key, value, raw } = token
     if (!value) return words(raw)
+    if (key && DATED.has(key)) return onSide(token, start, now) ?? words(raw)
     switch (key) {
       case null:
         return words(raw)
@@ -282,17 +290,8 @@ export function matchesEvent(text: string, event: MatchedEvent, now: Date = new 
         return has(`${organizer} ${attendees}`, value)
       case 'subject':
         return has(event.summary, value)
-      case 'before':
-      case 'after':
-      case 'since':
-      case 'older_than':
-      case 'newer_than': {
-        const date = key.endsWith('_than') ? ago(value, now) : day(value)
-        if (!date) return words(raw)
-        return key === 'before' || key === 'older_than' ? start < date : start >= date
-      }
     }
     return MAIL_ONLY.has(key) ? false : words(raw)
   }
-  return clauses(text).every((group) => group.some((token) => one(token) !== token.negated))
+  return holds(text, one)
 }

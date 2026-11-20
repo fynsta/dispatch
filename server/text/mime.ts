@@ -19,16 +19,53 @@ export const crlf = (raw: Buffer) => Buffer.from(raw.toString('latin1').replace(
 /** Content with bare-LF line endings converted to CRLF; some clients sign or encrypt with LF only. Content with CRLF already is left byte for byte. */
 export const crlfWhereBare = (buffer: Buffer) => (buffer.includes('\r\n') ? buffer : crlf(buffer))
 
+/** A CRLF header block as header lines, each joined with its folded continuation lines by CRLF. */
+export function headerLines(block: string) {
+  const lines: string[] = []
+  for (const line of block.split('\r\n')) {
+    if (/^[ \t]/.test(line) && lines.length) lines[lines.length - 1] += `\r\n${line}`
+    else if (line) lines.push(line)
+  }
+  return lines
+}
+
 /** Splits a message or MIME part at the end of its headers into header lines (folded continuations joined with CRLF) and body. */
 export function entity(raw: Buffer) {
   const at = raw.subarray(0, 2).toString() === '\r\n' ? -2 : raw.indexOf('\r\n\r\n')
   if (at === -1) return { headers: raw.toString('latin1').split('\r\n').filter(Boolean), body: Buffer.alloc(0) }
-  const headers: string[] = []
-  for (const line of raw.subarray(0, Math.max(at, 0)).toString('latin1').split('\r\n')) {
-    if (/^[ \t]/.test(line) && headers.length) headers[headers.length - 1] += `\r\n${line}`
-    else if (line) headers.push(line)
+  return { headers: headerLines(raw.subarray(0, Math.max(at, 0)).toString('latin1')), body: raw.subarray(at + 4) }
+}
+
+/** The Message-ID in a raw message's headers, in angle brackets; null where it has none. */
+export const messageIdIn = (raw: Uint8Array) => headerIn(headOf(Buffer.from(raw).toString('latin1')), 'message-id')?.match(/<[^<>\s]+>/)?.[0] ?? null
+
+/** A raw message without the headers whose lower-cased name `drop` says to leave out; the message itself when none is. */
+export function withoutHeaders(raw: Buffer, drop: (name: string) => boolean) {
+  const end = raw.indexOf('\r\n\r\n')
+  if (end === -1) return raw
+  const lines = headerLines(raw.toString('latin1', 0, end))
+  const kept = lines.filter((h) => !drop(h.slice(0, h.indexOf(':')).trim().toLowerCase()))
+  return kept.length === lines.length ? raw : Buffer.concat([Buffer.from(kept.join('\r\n'), 'latin1'), raw.subarray(end)])
+}
+
+const HOW_MADE = /^(content-[\w-]+|mime-version):/i
+
+/** Replaces the headers `composed` was built with by the message's original `headers`, except those describing its body structure. */
+export function withHeaders(composed: Buffer, headers: string) {
+  const end = composed.indexOf('\r\n\r\n')
+  const own = headerLines(composed.toString('latin1', 0, end)).filter((h) => HOW_MADE.test(h))
+  // Outlook stores the header block as received, sometimes with an extra non-header line in front.
+  const kept = headerLines(headers.replace(/\r?\n/g, '\r\n')).filter((h) => /^[\x21-\x39\x3b-\x7e]+:/.test(h) && !HOW_MADE.test(h))
+  return Buffer.concat([Buffer.from([...kept, ...own].join('\r\n'), 'utf8'), composed.subarray(end)])
+}
+
+/** Bytes as text: UTF-8, or Windows-1252 when they aren't valid UTF-8 (8-bit mail in an older charset), which keeps ä and é instead of �. */
+export function textOfBytes(bytes: Uint8Array) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
   }
-  return { headers, body: raw.subarray(at + 4) }
 }
 
 const nameOf = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()

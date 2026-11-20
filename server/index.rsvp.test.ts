@@ -1,11 +1,13 @@
 // Answering an invitation in a message, where the account's calendar doesn't have it: by mail to its organizer; and the
 // mail that called a meeting off, once it is deleted from the calendar.
-import { mail, smtp, api, account, settled } from '../test/backend.ts'
+import { api, account, settled } from '../test/backend.ts'
+import { mocks } from '../test/backend-mocks.ts'
 import { describe, expect, it } from 'vitest'
 import * as calendars from './calendar/calendars.ts'
 import * as sources from './calendar/sources.ts'
 import * as writing from './calendar/writing.ts'
 
+const { mail, smtp } = mocks
 const lunch = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'UID:lunch', 'DTSTART:20991001T120000Z', 'DTEND:20991001T130000Z', 'SUMMARY:Lunch', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:one@example.com', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
 
 describe('answering an invitation by mail', () => {

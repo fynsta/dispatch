@@ -1,5 +1,5 @@
 import { useRef, type FocusEvent, type KeyboardEvent } from 'react'
-import { formatPerson } from '../api'
+import { formatPerson } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { personOf } from './drafts'

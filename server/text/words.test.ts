@@ -39,7 +39,7 @@ describe('words', () => {
   })
 
   // What main.ts, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.ts speaks to the
-  // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts are named by the window alone.
+  // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts and foldercolors.ts's colours are named by the window alone.
   const SOURCES = [
     ['main.ts', readFileSync(new URL('../../main.ts', import.meta.url), 'utf8')],
     ...readdirSync(new URL('../../desktop', import.meta.url))
@@ -48,7 +48,7 @@ describe('words', () => {
     // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('..', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
-      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|bookpage|rolldown\.config)\.ts$|^keys\.ts$|\/data\//.test(file))
+      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|bookpage|rolldown\.config)\.ts$|^keys\.ts$|^mail\/foldercolors\.ts$|\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`

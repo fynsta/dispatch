@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { displayName } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { t } from '../i18n'
 import { describe } from '../times'
-import { addDays, instantIn, wallOf } from './calendar'
+import { instantIn, wallOf } from '../dates'
 import { useGuestClocks } from './GuestClocks'
-import { dayKey, hereZone } from '../../../server/text/dates.ts'
+import { endKept } from './editorFields'
+import { addDays, dayKey, hereZone } from '../../../server/text/dates.ts'
 import type { Invite, Span } from '../../../server/api/calendar.js'
 
 /**
@@ -32,10 +33,9 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
   })
   useEffect(() => row.current?.querySelector<HTMLElement>('.date-picker-value')?.focus(), [invite.uid])
 
-  // Moving the start keeps the length, as in the editor.
   function setStart(date: string, at: string) {
     const from = instantIn(date, at)
-    setTime({ start: from.toISOString(), end: new Date(from.getTime() + Date.parse(time.end) - Date.parse(time.start)).toISOString() })
+    setTime({ start: from.toISOString(), end: endKept(from, new Date(time.start), new Date(time.end)).toISOString() })
   }
   // An end at or before the start is the next day's, as a meeting from 22:00 to 1:00 ends.
   function setEnd(at: string, date = start.date) {

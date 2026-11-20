@@ -1,13 +1,16 @@
 import { calendarChoices } from './choices.ts'
 import * as mscal from './mscal.ts'
 import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, seriesZone } from './events.ts'
-import { calendarOf, DAY, first, messageOfMid, readEvent, text } from './ical.ts'
+import { calendarOf, first, messageOfMid, personOf, readEvent, text, tzidOf } from './ical.ts'
 import { knownZone } from '../text/zones.ts'
-import type { Component, Line } from '../text/contentlines.ts'
+import { DAY_MS, msOf } from '../text/dates.ts'
+import type { Component } from '../text/contentlines.ts'
 import { matchesEvent } from '../query.ts'
 import { notesMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
-import { alarmsOf, calendarRow, current, data, fromId, isMine, kept, list, MONTH, msOf, occurrencesIn, ownReminders, ownersOf, shape, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { meetingService } from './meetings.ts'
+import { splitNotes } from './notes.ts'
+import { alarmsOf, calendarRow, current, data, fromId, isMine, kept, list, MONTH, occurrencesOfResource, ownAnswer, ownReminders, ownersOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import type { CalendarEvent } from '../api/calendar.js'
 
@@ -23,11 +26,6 @@ const LOOKED = 5 * 12 * MONTH
 export type Named = { name: string; address: string }
 
 export type Described = { uid: string; summary: string; location: string; description: string; organizer: Named | null; attendees: Named[] }
-
-const personOf = (line: Line) => ({
-  name: line.params.CN?.replace(/^"|"$/g, '') ?? '',
-  address: line.value.replace(/^mailto:/i, ''),
-})
 
 // Parsed events per resource, cached until the resource's iCalendar text changes.
 const described: Map<string, { ics: string; events: Described[] }> = new Map()
@@ -83,9 +81,7 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
     (data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all() as OccurrenceRow[]),
     (o) => `${o.calendar}\n${o.href}\n${o.uid}`,
   )
-  const sources = Object.fromEntries(
-    (data().prepare('SELECT id, source FROM calendars').all() as Pick<CalendarRow, 'id' | 'source'>[]).map((c) => [c.id, c.source]),
-  )
+  const sources = sourcesById()
   const matches = (event: Described, o: Found) =>
     matchesEvent(query, { ...event, start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
   const coming: Found[] = []
@@ -97,15 +93,7 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
       // Events with no stored occurrences (outside the kept span) are expanded a few years either side of now.
       const all: Found[] =
         occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
-        occurrencesIn(
-          resource.ics,
-          Math.min(keptSpan.from, now.getTime() - LOOKED),
-          Math.max(keptSpan.to, now.getTime() + LOOKED),
-          ownersOf(sources[resource.calendar]),
-          sources[resource.calendar] === SUBSCRIPTION,
-        )
-          .filter((o) => o.uid === event.uid)
-          .map((o) => ({ ...o, calendar: resource.calendar, href: resource.href }))
+        occurrencesOfResource(resource, Math.min(keptSpan.from, now.getTime() - LOOKED), Math.max(keptSpan.to, now.getTime() + LOOKED), sources).filter((o) => o.uid === event.uid)
       if (!all.length) continue
       // Without a date operator, an event matches at all of its occurrences or none.
       const hits = timed(query) ? all.filter((o) => matches(event, o)) : matches(event, all[0]) ? all : []
@@ -135,22 +123,18 @@ export function answerOf(accountId: string, uid: string) {
   return row?.answer ?? null
 }
 
-// Hosts of online meeting links.
-const MEETINGS =
-  /^https:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|meet\.jit\.si|facetime\.apple\.com)\//i
-
 /**
  * The meeting link of an event: a "Join:" line in the description (which Dispatch writes) on any host; else the first
- * link on a known meeting host in its URL, location, description or X-GOOGLE-CONFERENCE.
+ * link on a known meeting service in its URL, location, description or X-GOOGLE-CONFERENCE.
  */
 export function meetingLink(event: Component) {
-  const given = text(event, 'DESCRIPTION').match(/^Join: (https?:\/\/\S+)/im)?.[1]
+  const given = splitNotes(text(event, 'DESCRIPTION')).link
   if (given) return given
   const links =
     [text(event, 'URL'), text(event, 'LOCATION'), text(event, 'DESCRIPTION'), text(event, 'X-GOOGLE-CONFERENCE')]
       .join(' ')
       .match(/https:\/\/[^\s<>"')\]]+/g) ?? []
-  return links.find((l) => MEETINGS.test(l)) ?? null
+  return links.find(meetingService) ?? null
 }
 
 /** An occurrence as the event view shows it; null once it no longer exists. */
@@ -166,18 +150,15 @@ export function event(id: string): CalendarEvent | null {
   const occurrence = expand(
     read.events.filter((e) => text(e, 'UID') === name.uid),
     read.zones,
-    at - 400 * DAY,
-    at + 400 * DAY,
+    at - 400 * DAY_MS,
+    at + 400 * DAY_MS,
   ).find((o) => o.key === name.key)
   if (!occurrence) return null
   const calendar = list().find((c) => c.id === name.calendar)
   const source = calendarRow(name.calendar)?.source
   const ownAddresses = ownersOf(source)
-  const ownAttendee = occurrence.event.lines.find(
-    (l) => l.name === 'ATTENDEE' && ownAddresses.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
-  )
-  const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
-  const endTzid = first(occurrence.event, 'DTEND')?.params.TZID?.replace(/^\//, '')
+  const tzid = tzidOf(first(occurrence.event, 'DTSTART'))
+  const endTzid = tzidOf(first(occurrence.event, 'DTEND'))
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
   const keptReminders = ownReminders(name.calendar, occurrence.uid)
@@ -190,7 +171,7 @@ export function event(id: string): CalendarEvent | null {
     // writable: Dispatch can change it. mine: the account's own event rather than an invitation. answer: the owner's RSVP.
     writable: Boolean(calendar?.writable && source !== SUBSCRIPTION && writerOf(kindOf(source))),
     kind: (kindOf(source) ?? null) as CalendarEvent['kind'],
-    answer: (ownAttendee ? (ownAttendee.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null) as CalendarEvent['answer'],
+    answer: ownAnswer(occurrence.event, ownAddresses) as CalendarEvent['answer'],
     mine: isMine(occurrence.event, ownAddresses),
     // Reminder offsets in minutes before the start: the event's alarms plus those Dispatch keeps; null when it has none.
     reminders: alarms || keptReminders.length ? [...(alarms ?? []).map((ms) => Math.round(ms / 60_000)), ...keptReminders] : null,

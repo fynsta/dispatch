@@ -10,7 +10,7 @@ or component by name. A new area or a folder that moves updates this map in the 
   `icons.ts` their icons (someone's picture or initials, an event's day, a task's tick),
   `menubar.ts` the icon in the menu bar (the tray, off the Mac) with its unread count and popover (`ui/src/menubar/`, listed by
   `server/mail/menubar.ts`),
-  `print.ts` printing and PDFs, `server.ts` the server, which it starts in a process of its own (`server/process.ts`,
+  `print.ts` printing and PDFs, `previews.ts` Quick Look and attachments' thumbnails, `server.ts` the server, which it starts in a process of its own (`server/process.ts`,
   with `server/remote.ts` carrying calls between the two, each of which then answers with a promise). The keyboard shortcuts, which the menu and the window both run, are listed once in
   `server/keys.ts`, with their places and default keys; `ui/src/keys.ts` reads keys as they are pressed and shows them.
   What each does is in `ui/src/app/actions.ts`, by the same IDs, which keys (`app/shortcuts.ts`), the palette and the
@@ -54,7 +54,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   (`Reader.tsx` the conversation, `MessageBody.tsx` a message's notes and cards above its text, `MailFrame.tsx` the
   sandboxed frame HTML mail shows in, which the composer's quote uses too), the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
   account's and closes them all, `watch.ts` idles in each inbox for new mail, `finding.ts` lists and searches folders on
-  the server, with `criteria.ts` writing a search as IMAP and Gmail take it, `changes.ts` changes messages there (flags, moves, labels, emptying, importing), `drafts.ts` keeps drafts
+  the server, with `criteria.ts` writing a search as IMAP and Gmail take it, `changes.ts` changes messages there (flags, moves, labels, emptying), `importing.ts` imports mail files into a folder, `drafts.ts` keeps drafts
   in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists and changes folders, and
   `correspondents.ts` is whom an account writes with most. `cache.ts` keeps the copy of mail, and
   `cacheReading.ts` answers what is asked of it (a folder's state, the folders listed, a message by its Message-ID, who
@@ -68,8 +68,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   copy at once and does the same at the server once it answers, with what each kind of action holds and names in
   `outboxActions.ts`. `sending.ts` is what every
   way of sending shares (what a failed send means, the notice of a sent one, `afterSent`), `outgoing.ts` saves drafts
-  and sends now, and `schedule.ts` sends later; `written.ts` is whom the user has written to. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
-  and the one card of `Booked.tsx`. `bookings/booked.ts` goes the other way: the mail
+  and sends now (and deletes drafts until Undo), and `schedule.ts` sends later; `written.ts` is whom the user has written to. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
+  and the one card of `Booked.tsx`; `bookingText.ts` writes the notes of their calendar events. `bookings/booked.ts` goes the other way: the mail
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
   message booked which event, and what it says of it, is kept once found, in `calendar/links.ts`, found as sync keeps
   mail as it came (`onOriginals`) and as events that look booked come in; a stay's times to check in and out from it the views draw as well
@@ -77,15 +77,15 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `quoting.ts` shares quote
   boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `quotedmail.ts` reads the earlier mails out of a reply's quote, which the reader shows as messages of their own where the conversation lacks them (`ui/src/mail/quoted.ts`, whose bodies `bodies.ts` makes from the reply's). The window fetches bodies (`bodies.ts`) and whole conversations (`conversations.ts`) ahead of the reader, which opens only with all of a conversation;
   `markdown.ts` writes the composer's Markdown as mail's HTML, for both sides; `foldernames.ts` what folders are called
-  (by role, Exchange's own) and may be called, for both sides.
+  (by role, Exchange's own) and may be called, for both sides, and `snippetnames.ts` what snippets and templates may be called.
   `identities.ts` is the addresses an account sends from, `sharedMailboxes.ts` Microsoft's shared mailboxes,
   `graphmail.ts` Outlook's folders and messages as Graph knows them, and `sendGmail.ts` sends through Gmail's API.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
   cards, as files into a folder the app asks for (Settings → Advanced, `ui/src/settings/ExportMail.tsx`).
 - `bookings/` (server): what mail books, which mail shows and calendar names events by. `inMail.ts` is what a message
   books, which the reader asks, and the kinds there are (`BOOKED`). `flights.ts`, `itineraries.ts`
-  and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
-  (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains and `buses.ts` buses, sharing a journey's
+  and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines `airports.ts` reads
+  from `data/` (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains and `buses.ts` buses, sharing a journey's
   markup and checks in `journeys.ts`, and where each stop is (city, country, time zone) in `places.ts`, from the
   cities in `data/city-data.js` (`scripts/update-city-data.mjs`); `reservations.ts` tables, tickets and
   appointments, with what reading them shares in `bookings.ts`, as whether a mail calls off what it books, and in
@@ -112,11 +112,13 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
   their copy in calendars.db (its occurrences, IDs and reminders); `writing.ts` changes events in the copy
   first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
-  reads a repeat rule into its parts and writes it back, for the server and the UI alike, and `graphRepeats.ts` turns
-  one into Graph's recurrence and back, for Outlook's calendars and To Do alike; `notes.ts` splits an event's
+  reads a repeat rule into its parts, checks it, reads and sets its end and writes it back, for the server and the UI
+  alike, and `graphRepeats.ts` turns one into Graph's recurrence and back, for Outlook's calendars and To Do alike;
+  `meetings.ts` names the service a meeting link is on, for both sides; `notes.ts` splits an event's
   notes from the block Teams, Meet or Zoom adds to join, and reads how to dial in from it, for both sides too; `data/` holds Outlook's Windows zone names in IANA's
   (`scripts/update-windows-zones.mjs`). `birthdays.ts` is the Birthdays calendar, made from the contacts' birthdays as
-  a source beside accounts and subscriptions. `invite.ts` reads and writes what mail carries of invitations (iMIP), and
+  a source beside accounts and subscriptions. `invite.ts` reads and writes what mail carries of invitations (iMIP),
+  `answering.ts` answers them (and a guest's proposal of another time) in the calendar or by mail, and
   `proposals.ts` what became of a guest's proposal of another time, `inviteChanges.ts` where the meeting an invitation
   sets moved before and since, by the account's other mail about it, and the free times to propose (with booking's
   `availability.ts`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
@@ -124,6 +126,11 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   guests' local times for an event's start (here and in `NewTime.tsx`) and `zones.tsx` the zones kept in Settings (a guest's, the week's second), `ZonePicker.tsx` picking one,
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
+  `grid.tsx` is what the calendar's views and the day panel draw a day's hours with, `repeat.ts` says a repeat rule in words
+  and `RepeatPicker.tsx` picks one, for events and tasks alike, and `answers.ts` lists an invitation's answers. In `ui/src/tasks/`,
+  `TasksView.tsx` is Tasks, `TaskPage.tsx` the selected task's page, `taskActions.tsx` what changes tasks (and their types),
+  `TaskPickers.tsx` and `QuickTask.tsx` what it opens, `TaskMenu.tsx` a task's menu wherever it shows, `DayTasks.tsx` tasks on
+  the calendar's days and `TaskStrip.tsx` the strip above a conversation that has one.
 - `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` writes tasks, below it
   `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in (`davtasks.ts` CalDAV's, whose VTODOs `todos.ts` reads and writes,
   `gtasks.ts` Google's, `mstodo.ts` To Do's, `reminders.ts` Apple's Reminders), `fetching.ts` takes an
@@ -182,8 +189,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   message, `FileCard.tsx` a file as a card, of the kind `server/mail/filekinds.ts` reads from its name (which also says
   what the app may draw a first page of, and which files the window shows itself) (a message's row of them above
   its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), `VideoPlayer.tsx` the
-  video player of both the file viewer and mail frames (`playersIn`), and the switches and choices settings are made of (`Controls.tsx`).
+  video player of both the file viewer and mail frames (`playersIn`), the switches and choices settings are made of (`Controls.tsx`),
+  the icon buttons of every toolbar (`Action.tsx`) and an account's initial on its color (`AccountBadge.tsx`).
   At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late;
+  `times.ts` reads typed times and writes dates and lengths of time, `dates.ts` the clock in another time zone, `sizes.ts` a file's size; `clipboard.ts` copies; `files.ts` reads a picked or
+  dropped file and downloads one; `browser.ts` opens a page in the browser;
+  `appearance.ts` applies the theme, text size and density;
   `useWork.ts` runs a form's or pane's work one at a time, with its spinner and the error it failed with;
   `listKeys.ts` moves ↑ and ↓ through a list; `order.ts` keeps the order things are dragged into; `stored.ts` keeps a window's conveniences in the browser;
   `useRowMotion.ts` slides away rows that leave a list and glides the rest into place, `useEmptied.ts` says a list was
@@ -217,7 +228,7 @@ The rest of the top of `server/`, by what it is for:
   `desktop/connections.ts` writes where the server is, to cli.json and shortcuts.json.
 - `system/`, the computer's own services: `helper.ts` runs the Swift helpers in `native/` that reach the Mac's (Reminders, the
   Keychain, Spotlight, translating); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
-  read), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
+  read), `dispatchLinks.ts` (building dispatch: links, shared with the window, which reads them in `ui/src/links.ts`), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
   `translation/` is Apple's translation (`apple.ts`) and which translator is used (`translators.ts`, shared with the window).
 - `text/`, reading and writing text, for every area: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text
@@ -258,7 +269,7 @@ or none (`server/mail/codes.mails.test.ts`). `scripts/mail-fixtures.mjs` makes s
 - `scripts/`: packaging (`package.sh`, `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
   videos and screenshots (see AGENTS.md). For reviewing the architecture: `imports.mjs` (the import graph, its cycles,
   who imports a module's names, and whether a server module the window bundles imports Node's, which
-  `npm run typecheck` checks) and `frozen-reads.mjs` (where server code may change what `files.ts` read in place).
+  `npm run typecheck` checks).
 - `docs/`: designs of the larger parts and plans for later ([PLANS.md](docs/PLANS.md)), and what Google's APIs were
   measured to do ([GOOGLE.md](docs/GOOGLE.md)); `design/`: mockups.
 - `LICENSE` (AGPL-3.0-or-later) and `NOTICE`.

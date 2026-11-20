@@ -43,6 +43,12 @@ export function itemsOf(html: string, type: string) {
 /** A property's value; the first when it has several. */
 export const first = (value: any) => (Array.isArray(value) ? value[0] : value)
 
+/** The name of a thing (a place, a company, a team), which may be given as an item with a `name` or as the name alone. */
+export const nameOf = (thing: any) => (thing && typeof thing === 'object' ? first(thing.name) : thing)
+
+/** A reservation's booking reference. */
+export const referenceOf = (item: Item) => first(item.reservationNumber) || first(item.reservationId)
+
 /**
  * A time as the local clock where it happens, '2026-04-03T10:40', or a date alone, '2026-04-03'; null when it isn't a
  * date. A trailing UTC offset is dropped, because the clock reading is already that place's.

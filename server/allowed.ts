@@ -1,4 +1,4 @@
-import { getAccount, listAccounts, saveAccount } from './accounts/accounts.ts'
+import { findAccount, getAccount, saveAccount } from './accounts/accounts.ts'
 import * as addressBooks from './contacts/addressbooks.ts'
 import * as caldav from './calendar/caldav.ts'
 import * as calendars from './calendar/calendars.ts'
@@ -82,7 +82,7 @@ export function showWhatIsAllowed(account: MailAccount) {
   if (tried.has(account.id)) return
   tried.add(account.id)
   const leaveBe = (field: 'calendar' | 'tasks' | 'contacts', none: null | false) => (error: unknown) => {
-    const current = listAccounts().find((candidate) => candidate.id === account.id)
+    const current = findAccount(account.id)
     if (account.kind === 'password' && current && current[field] === undefined) saveAccount({ ...current, [field]: none })
     log.info(`${field}: not shown on its own`, { account: account.id, error })
   }

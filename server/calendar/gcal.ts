@@ -2,14 +2,17 @@ import { askGoogle, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call, Refusal } from '../accounts/apis.ts'
 import { EVENT_CHANGED } from '../net/dav.ts'
 import { refusal } from '../refusal.ts'
-import { alarmLines, attachLine, block, calendarOf, clockMs, cn, DAY, first, midOf, stamp } from './ical.ts'
-import { instantOf, knownZone, wallIn } from '../text/zones.ts'
+import { hexColor } from '../colors.ts'
+import { alarmLines, attachLine, block, calendarOf, cn, first, midOf, stamp } from './ical.ts'
+import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { components, contentText, escapeText } from '../text/contentlines.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, movedSeries, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
-import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { bareId } from '../text/addresses.ts'
+import { hasScope } from '../accounts/oauth.ts'
+import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE } from '../accounts/google.ts'
 import { movedRule } from './recur.ts'
-import { hereZone } from '../text/dates.ts'
+import { DAY_MS, hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { Resource } from './copy.ts'
@@ -86,7 +89,7 @@ export async function calendars(account: CalendarAccount): Promise<RemoteCalenda
     .map((c) => ({
       remote: c.id,
       name: c.summaryOverride || c.summary || c.id,
-      color: c.backgroundColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null,
+      color: hexColor(c.backgroundColor),
       writable: c.accessRole === 'owner' || c.accessRole === 'writer',
       main: Boolean(c.primary),
     }))
@@ -231,7 +234,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
   if (Array.isArray(draft.files)) body.attachments = draft.files.map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
   // Link to the originating mail, like Google Calendar's own source links.
-  if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(draft.mail.messageId.replace(/^<|>$/g, ''))}` }
+  if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(bareId(draft.mail.messageId))}` }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
   // A repeating event's times need a zone so each occurrence keeps its wall time.
@@ -300,15 +303,15 @@ function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, 
   const values = list.split(',').map((v) => v.trim()).filter(Boolean)
   if (allDay !== wasAllDay) {
     // Each skipped day moves `days` later, at the series' new time of day.
-    const shifted = values.map(exdateOf).filter((read) => read != null).map(({ at, utc }) => Math.floor((utc && zone ? clockMs(at, zone) : at) / DAY) * DAY + days * DAY)
+    const shifted = values.map(exdateOf).filter((read) => read != null).map(({ at, utc }) => Math.floor((utc && zone ? clockMs(at, zone) : at) / DAY_MS) * DAY_MS + days * DAY_MS)
     if (allDay) return `EXDATE;VALUE=DATE:${shifted.map((d) => wallText(d).slice(0, 8)).join(',')}`
-    const clock = (zone ? clockMs(begins, zone) : begins) % DAY
+    const clock = (zone ? clockMs(begins, zone) : begins) % DAY_MS
     return zone ? `EXDATE;TZID=${zone}:${shifted.map((d) => wallText(d + clock)).join(',')}` : `EXDATE:${shifted.map((d) => `${wallText(d + clock)}Z`).join(',')}`
   }
   const moved = values.map((v) => {
     const read = exdateOf(v)
     if (!read) return v
-    if (!read.timed) return wallText(read.at + days * DAY).slice(0, 8)
+    if (!read.timed) return wallText(read.at + days * DAY_MS).slice(0, 8)
     if (!read.utc) return wallText(read.at + wallShift)
     // A UTC time moves by the same amount on the series' clock, which may cross a daylight saving change.
     return `${wallText(zone ? instantOf(clockMs(read.at, zone) + wallShift, zone) : read.at + by)}Z`
@@ -348,9 +351,9 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     const clock = !draft.allDay && knownZone(zone) ? (zone as string) : null
     const begins = new Date(movedSeries(Date.parse(from), Date.parse(was.start), Date.parse(draft.start), clock).begins)
     body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
-    body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, DAY)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
+    body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, DAY_MS)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
     // The days the rule picks move by as many days as the start does, measured on the start's own clock.
-    const dayOf = (instant: number) => Math.floor((clock ? clockMs(instant, clock) : instant) / DAY) * DAY
+    const dayOf = (instant: number) => Math.floor((clock ? clockMs(instant, clock) : instant) / DAY_MS) * DAY_MS
     const [before, after] = [dayOf(Date.parse(from)), dayOf(begins.getTime())]
     // EXDATEs move with the occurrences, or a skipped occurrence would reappear.
     const timed = { allDay: Boolean(draft.allDay), zone: clock, begins: begins.getTime() }
@@ -358,7 +361,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     const exdates = (master.recurrence ?? []).some((r: string) => /^EXDATE[;:]/i.test(r))
     if (master.recurrence && (before !== after || (exdates && by !== 0))) {
       const moved: string[] = master.recurrence.map((r: string) =>
-        isRule(r) ? r.replace(/^RRULE:(.*)$/i, (_, rule: string) =>`RRULE:${before === after ? rule : movedRule(rule, before, after)}`) : /^EXDATE[;:]/i.test(r) ? movedExdate(r, { ...timed, by, wallShift, days: Math.round((after - before) / DAY), wasAllDay: !master.start?.dateTime }) : r,
+        isRule(r) ? r.replace(/^RRULE:(.*)$/i, (_, rule: string) =>`RRULE:${before === after ? rule : movedRule(rule, before, after)}`) : /^EXDATE[;:]/i.test(r) ? movedExdate(r, { ...timed, by, wallShift, days: Math.round((after - before) / DAY_MS), wasAllDay: !master.start?.dateTime }) : r,
       )
       // A rule given with the move replaces the old one; the moved excluded dates are kept.
       body.recurrence = !('repeat' in draft) ? moved : draft.repeat ? [`RRULE:${draft.repeat}`, ...besidesRule(moved)] : []

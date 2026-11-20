@@ -3,12 +3,13 @@ import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedName } from '../mail/FeedsSidebar'
-import type { View } from '../mail/Sidebar'
-import { askName, type Shared } from './shared'
+import type { View } from './view'
+import { askConfirm, askName, type Shared } from './shared'
 import type { Feed } from '../../../server/api/feeds.js'
 import type { Folder } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { foldKey } from '../../../server/mail/foldernames.ts'
+import { toClipboard } from '../clipboard'
 
 /** Feed actions: the sidebar's context menu for feeds and feed folders, mark all read, follow/unfollow. */
 export function feedActions({
@@ -56,7 +57,7 @@ export function feedActions({
       return [
         read,
         { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeedFolder(item.name) },
-        { id: 'menu:delete', label: t('Delete folder'), group: '', run: () => deleteFeedFolder(item.name) },
+        { id: 'menu:delete', label: t('Delete folder'), group: '', danger: true, run: () => deleteFeedFolder(item.name) },
       ]
     if (item.role) return [read]
     return [
@@ -69,7 +70,7 @@ export function feedActions({
         : { id: 'menu:articles', label: t('Show only what the feed sends'), group: '', run: () => setArticles(item, false) },
       { id: 'menu:address', label: t('Change address…'), group: '', run: () => changeFeedAddress(item) },
       ...(item.url ? [{ id: 'menu:copy', label: t('Copy the feed’s address'), group: '', run: () => copyFeedAddress(item.url!) }] : []),
-      { id: 'menu:delete', label: t('Unsubscribe…'), group: '', run: () => confirmUnfollow([item.path]) },
+      { id: 'menu:delete', label: t('Unsubscribe…'), group: '', danger: true, run: () => confirmUnfollow([item.path]) },
     ]
   }
 
@@ -191,19 +192,8 @@ export function feedActions({
   }
 
   /** Asks in the palette for a feed's new name or address, starting from `text`; ↵ hands what is typed to `change`. */
-  function askForFeed(text: string, placeholder: string, label: (typed: string) => Pick<Command, 'label' | 'shown'>, change: (typed: string) => Promise<void>) {
-    setOverlay({
-      name: 'palette',
-      commands: [],
-      text,
-      placeholder,
-      typed: (typed) => ({
-        id: 'typed',
-        ...label(typed),
-        group: t('Feed'),
-        run: () => change(typed).catch((e) => notify((e as Error).message)),
-      }),
-    })
+  function askForFeed(initial: string, placeholder: string, label: (typed: string) => Pick<Command, 'label' | 'shown'>, change: (typed: string) => Promise<void>) {
+    askName(setOverlay, { initial, placeholder, label, group: t('Feed'), onName: (typed) => void change(typed).catch((e) => notify((e as Error).message)) })
   }
 
   function renameFeed(feed: Folder) {
@@ -268,27 +258,18 @@ export function feedActions({
   }
 
   function copyFeedAddress(url: string) {
-    navigator.clipboard
-      .writeText(url)
-      .then(() => notify(t('Copied the feed’s address')))
-      .catch((e) => notify(e.message))
+    void toClipboard(url).then((copied) => copied && notify(t('Copied the feed’s address')))
   }
 
   /** Unsubscribing deletes all of a feed's items, so it always asks for confirmation in the palette. */
   function confirmUnfollow(ids: string[]) {
     if (!ids.length) return
     const name = folders[FEEDS]?.find((f) => f.path === ids[0])?.name ?? t('the feed')
-    setOverlay({
-      name: 'palette',
-      commands: [
-        {
-          id: 'unsubscribe',
-          label: ids.length > 1 ? t('Unsubscribe and forget their items') : t('Unsubscribe and forget its items'),
-          group: ids.length > 1 ? '' : name,
-          run: () => unfollow(ids),
-        },
-      ],
-      placeholder: ids.length > 1 ? t('Unsubscribe from {n} feeds?', { n: ids.length }) : t('Unsubscribe from {feed}?', { feed: name }),
+    askConfirm(setOverlay, ids.length > 1 ? t('Unsubscribe from {n} feeds?', { n: ids.length }) : t('Unsubscribe from {feed}?', { feed: name }), {
+      id: 'unsubscribe',
+      label: ids.length > 1 ? t('Unsubscribe and forget their items') : t('Unsubscribe and forget its items'),
+      group: ids.length > 1 ? '' : name,
+      run: () => unfollow(ids),
     })
   }
 

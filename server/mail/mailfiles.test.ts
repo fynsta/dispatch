@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
-import { fileName, mboxEntry, messagesIn } from './mailfiles.ts'
+import { mboxEntry, messagesIn } from './mailfiles.ts'
 
 const read = async (content, size = 7) => {
   const bytes = Buffer.from(content, 'latin1')
@@ -110,10 +110,5 @@ describe('writing mbox', () => {
     // Read and unstarred since, then exported.
     const [again] = await read(mboxEntry(Buffer.from(imported.raw, 'latin1'), new Date(), new Set(['\\Seen'])).toString('latin1'))
     expect([again.seen, again.flagged]).toEqual([true, false])
-  })
-
-  it('names files after the subject without what the file system refuses', () => {
-    expect(fileName('Re: Q3 / Q4 plans', 'eml')).toBe('Re Q3 Q4 plans.eml')
-    expect(fileName('', 'mbox')).toBe('Message.mbox')
   })
 })

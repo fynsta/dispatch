@@ -2,7 +2,7 @@ import { call } from '../api'
 import { named, type Command } from '../components/Palette'
 import { t } from '../i18n'
 import { computer } from '../platform'
-import { askColor, askName } from './shared'
+import { askConfirm, askListColor, askRename } from './shared'
 import type { SidebarScope } from './sidebars'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { TaskList } from '../../../server/api/tasks.js'
@@ -49,38 +49,21 @@ export function calendarSidebar({ calendar, tasks, data, screen }: Pick<SidebarS
     ]
   }
 
-  const rename = (c: CalendarInfo) =>
-    askName(setOverlay, {
-      placeholder: t('New name for {list}…', { list: c.name }),
-      group: computer(t('On this Mac')),
-      initial: c.name,
-      label: (to) => named('Rename {list} to {name}', { list: c.name, name: to }),
-      onName: (to) => changeCalendar(c, { name: to }, t('Renamed {list} to {name}', { list: c.name, name: to })),
-    })
-
-  const color = (c: CalendarInfo) =>
-    askColor(setOverlay, t('Color for {list}…', { list: c.name }), computer(t('On this Mac')), (picked) =>
-      changeCalendar(c, { color: picked && picked.shown }, picked ? t('Colored {list}', { list: c.name }) : t('Took the color off {list}', { list: c.name })),
-    )
+  const rename = (c: CalendarInfo) => askRename(setOverlay, c.name, computer(t('On this Mac')), (name, done) => changeCalendar(c, { name }, done))
+  const color = (c: CalendarInfo) => askListColor(setOverlay, c.name, (shown, done) => changeCalendar(c, { color: shown }, done))
 
   /** Unsubscribing forgets the calendar's events, so it asks first in the palette, as a feed's does. */
   const unsubscribe = (c: CalendarInfo) =>
-    setOverlay({
-      name: 'palette',
-      placeholder: t('Unsubscribe from {feed}?', { feed: c.name }),
-      commands: [
-        {
-          id: 'unsubscribe',
-          label: t('Unsubscribe'),
-          group: c.name,
-          danger: true,
-          run: () =>
-            void call('DELETE /api/calendars/:id', { id: c.id })
-              .then(() => refreshCalendars())
-              .then(() => notify(t('Unsubscribed from {feed}', { feed: c.name })))
-              .catch((e) => notify((e as Error).message)),
-        },
-      ],
+    askConfirm(setOverlay, t('Unsubscribe from {feed}?', { feed: c.name }), {
+      id: 'unsubscribe',
+      label: t('Unsubscribe'),
+      group: c.name,
+      danger: true,
+      run: () =>
+        void call('DELETE /api/calendars/:id', { id: c.id })
+          .then(() => refreshCalendars())
+          .then(() => notify(t('Unsubscribed from {feed}', { feed: c.name })))
+          .catch((e) => notify((e as Error).message)),
     })
 
   const calendarMenu = (c: CalendarInfo): Command[] => [

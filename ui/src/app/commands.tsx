@@ -1,15 +1,16 @@
 // ⌘K commands: everything the palette lists, depending on what is shown and what can be done to it.
-import { accountName, FEEDS } from '../api'
+import { FEEDS } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
 import { named, type Command } from '../components/Palette'
 import { TOURS } from '../components/Tour'
 import { translatableOf } from '../ai/Translation'
 import { t, tn } from '../i18n'
-import { copyCode } from '../mail/Code'
+import { toClipboard } from '../clipboard'
 import { folderName, hasRole, roleName } from '../mail/folders'
 import { TOGETHER } from '../mail/Sidebar'
 import { computer } from '../platform'
-import { timeInSentence } from '../times'
 import { offer, TASK_VIEWS, type ActionScope } from './actions'
+import { addressed } from './outbox'
 import { withWords } from './commandWords'
 import { SECTIONS } from './sections'
 import type { AppScope } from './scope'
@@ -23,8 +24,8 @@ type CommandsScope =ActionScope &
     | 'listCommands' | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together'
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
-    composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'editScheduled' | 'exposed' | 'askMoveToBcc'>
-    data: Pick<AppScope['data'], 'saveSettings' | 'notify' | 'keptDrafts' | 'scheduled' | 'reminders' | 'folders'>
+    composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'exposed' | 'askMoveToBcc'>
+    data: Pick<AppScope['data'], 'saveSettings' | 'notify' | 'keptDrafts' | 'folders'>
     screen: Pick<AppScope['screen'], 'openSettings'>
     windows: Pick<AppScope['windows'], 'commands'>
     calendar: Pick<AppScope['calendar'], 'commands'>
@@ -129,7 +130,7 @@ function conversationCommands(scope: CommandsScope): Command[] {
 /** Commands for the open conversation: find, print, save, export, import, and the list order. */
 function readingCommands(scope: CommandsScope): Command[] {
   const { openThread, oldestOnTop } = scope.list
-  const { print } = scope.files
+  const { print, savePdf } = scope.files
   const { saveSettings, desktop, bodies, notify } = scope.data
   const { mailOnly, inContacts, inFeeds, openConversationLength, reader } = scope
   // The one-time code of the focused message, else of the newest message in the conversation that has one.
@@ -139,12 +140,12 @@ function readingCommands(scope: CommandsScope): Command[] {
   }
   return [
     ...offer(scope, 'find-in', 'print'),
-    ...(openThread && desktop.print && openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message'), group: t('Actions'), run: () => print('print', true) }] : []),
+    ...(openThread && desktop.print && openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message'), group: t('Actions'), run: () => print(true) }] : []),
     ...offer(scope, 'save-pdf'),
-    ...(openThread && desktop.pdf && openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF'), group: t('Actions'), run: () => print('pdf', true) }] : []),
+    ...(openThread && desktop.pdf && openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF'), group: t('Actions'), run: () => savePdf(true) }] : []),
     ...offer(scope, 'save-eml'),
     ...(mailOnly && openThread && code()
-      ? [{ id: 'copy-code', label: t('Copy code'), group: t('Actions'), run: () => void copyCode(code()!).then((copied) => copied && notify(t('Copied the code'))) }]
+      ? [{ id: 'copy-code', label: t('Copy code'), group: t('Actions'), run: () => void toClipboard(code()!).then((copied) => copied && notify(t('Copied the code'))) }]
       : []),
     ...offer(scope, 'save-attachments', 'save-mbox', 'import-mail', 'export-folder', 'browser', 'refresh'),
     ...(inContacts
@@ -273,33 +274,18 @@ function helpCommands(scope: CommandsScope): Command[] {
 
 /** Pending items: unsent mail, kept drafts, scheduled sends and reply reminders. */
 function pendingCommands(scope: CommandsScope): Command[] {
-  const { openKept, editScheduled } = scope.composer
-  const { keptDrafts, scheduled, reminders } = scope.data
-  const { waitingCommands, cancelReminder } = scope.outboxOps
+  const { openKept } = scope.composer
+  const { keptDrafts } = scope.data
+  const { waitingCommands, laterCommands } = scope.outboxOps
   return [
     ...waitingCommands(),
     ...keptDrafts.map((d) => ({
       id: `kept:${d.id}`,
-      ...(d.to
-        ? named('Open {subject} to {to}', { subject: d.subject || t('(no subject)'), to: d.to.replace(/[\s,]+$/, '') })
-        : named('Open {subject}', { subject: d.subject || t('(no subject)') })),
+      ...(d.to ? named('Open {subject} to {to}', addressed({ subject: d.subject, to: d.to })) : named('Open {subject}', { subject: d.subject || t('(no subject)') })),
       group: computer(d.error ? t('Kept on this Mac, not in Drafts yet: {error}', { error: d.error }) : t('Kept on this Mac, on its way to Drafts')),
       run: () => openKept(d.id),
     })),
-    ...scheduled.sends
-      .filter((s) => !s.soon)
-      .map((s) => ({
-        id: `send:${s.id}`,
-        ...named('Edit {subject} to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
-        group: s.error ? t('Not sent yet: {error}', { error: s.error }) : t('Scheduled for {time}', { time: timeInSentence(new Date(s.at)) }),
-        run: () => editScheduled(s.id),
-      })),
-    ...reminders.map((r) => ({
-      id: `remind:${r.id}`,
-      ...named('Stop waiting for a reply to {subject}', { subject: r.subject || t('(no subject)') }),
-      group: t('Back {time} if nobody answers', { time: timeInSentence(new Date(r.at)) }),
-      run: () => cancelReminder(r.id),
-    })),
+    ...laterCommands(),
   ]
 }
 

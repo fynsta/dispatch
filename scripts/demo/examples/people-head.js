@@ -1,17 +1,17 @@
 // People with a head like the calendar's and Tasks': the title with how many, the field that finds someone, All or only
 // the saved contacts (Google's and Outlook's), and the address books' settings beside them.
-async ({ sleep, $, say, press, keydown, typeIn, click, shot }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, shot }) => {
   const seen = []
   const contacts = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const head = () => $('.contacts-head h1')?.textContent
   const button = (name) => [...document.querySelectorAll('.contacts-head button')].find((b) => b.textContent === name || b.getAttribute('aria-label') === name)
-  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
+  await until('the list', () => $('.list-row'), 10000).catch(() => null)
   await sleep(5000)
 
   await say('People, with G P', 1200)
   await press('G', () => keydown(document.body, 'g'))
   await press('P', () => keydown(document.body, 'p'))
-  for (let i = 0; i < 60 && contacts().length < 5; i++) await sleep(250)
+  await until('the contacts', () => contacts().length >= 5, 15000).catch(() => null)
   await sleep(800)
   seen.push(`head: ${head()}; contacts: ${contacts().join(', ')}`)
   seen.push(`toolbar buttons: ${[...document.querySelectorAll('.toolbar .actions button')].map((b) => b.getAttribute('aria-label')).join(', ') || 'none'}`)

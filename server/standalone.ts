@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServer } from './index.ts'
+import { isLoopback } from './net/public-only.ts'
 import { keyOf, sealer } from './sealing.ts'
 
 // Without the key no secret can be stored or read; fail now rather than at the first account.
@@ -52,8 +53,7 @@ const where = process.env.DISPATCH_TOKEN ? 'DISPATCH_TOKEN' : join(data, 'token'
 console.log(`Dispatch is listening on port ${port}. Its token is in ${where}.`)
 // It speaks plain HTTP and the token travels with every request. Docker's port mapping and the service file keep it on
 // this machine behind a proxy named by DISPATCH_TRUST_PROXY; without one, anyone on the path to an open port can read it.
-const loopback = host === 'localhost' || host === '::1' || host.startsWith('127.')
-if (!loopback && !process.env.DISPATCH_TRUST_PROXY) {
+if (!isLoopback(host) && !process.env.DISPATCH_TRUST_PROXY) {
   console.warn(`Dispatch answers plain HTTP on ${host}:${port}, where the token travels unencrypted. Put a proxy with HTTPS in front and set DISPATCH_TRUST_PROXY, or reach it only through Tailscale or an SSH tunnel.`)
 }
 

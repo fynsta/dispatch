@@ -1,9 +1,11 @@
 import { instantOf, localTimeIn } from '../text/zones.ts'
-import { AFTER, calledOff, callsOff, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
-import { airlines, airports, flightsNamed, fromText, numbersIn } from './itineraries.ts'
-import { BEFORE, DAY_MS } from '../text/dates.ts'
+import { AFTER, calledOff, callsOff, completedBy, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
+import { flightsNamed, fromText, numbersIn } from './itineraries.ts'
+import { airlines, airports, airportZone } from './airports.ts'
+import { DAY_MS } from '../text/dates.ts'
+import { BEFORE } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
-import { first, itemsOf, wall, type Item } from '../text/markup.ts'
+import { first, itemsOf, nameOf, referenceOf, wall, type Item } from '../text/markup.ts'
 import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import type { Flight } from '../api/mail.js'
@@ -134,7 +136,7 @@ const calledOffFlight = (flight: Flight): Flight => ({ ...flight, cancelled: tru
 
 /** Whether the event starts on the flight's day, at its airport. */
 function sameDay(flight: Flight, event: BookingEvent) {
-  const zone = flight.from.code && airports[flight.from.code]?.[3]
+  const zone = airportZone(flight.from.code)
   if (zone) return localTimeIn(event.start, zone).slice(0, 10) === flight.departs.slice(0, 10)
   return Math.abs(Date.parse(event.start) - Date.parse(`${flight.departs.slice(0, 10)}T12:00Z`)) <= 1.5 * DAY_MS
 }
@@ -143,7 +145,7 @@ function sameDay(flight: Flight, event: BookingEvent) {
 function flightOfEvent({ number, event }: FlightEvent): Flight | null {
   const [, airline, digits] = (number.match(/^([A-Z0-9]{2})(\d+)$/) as RegExpMatchArray)
   const code = event.location.match(/(?:^|\s)([A-Z]{3})$/)?.[1]
-  const zone = code && airports[code]?.[3]
+  const zone = airportZone(code)
   if (!zone || event.allDay) return null
   const languages = languagesOf({ text: event.summary })
   const to = patternsFor('flightTo', languages)
@@ -172,16 +174,11 @@ function dedupe(flights: Flight[]) {
   return [...seen.values()]
 }
 
-function merge<F extends Found>(primary: F, other: F): F {
-  const mergePlace = (preferred = {}, fallback = {}) => ({ ...fallback, ...Object.fromEntries(Object.entries(preferred).filter(([, v]) => v)) })
-  return {
-    ...other,
-    ...Object.fromEntries(Object.entries(primary).filter(([, v]) => v)),
-    from: mergePlace(primary.from, other.from),
-    to: mergePlace(primary.to, other.to),
-    departs: String(primary.departs ?? '').length >= String(other.departs ?? '').length ? primary.departs : other.departs,
-  }
-}
+/** `primary` completed by `other`, with the fuller of their departures (a time beats a day alone). */
+const merge = <F extends Found>(primary: F, other: F): F => ({
+  ...completedBy(primary, other),
+  departs: String(primary.departs ?? '').length >= String(other.departs ?? '').length ? primary.departs : other.departs,
+})
 
 /** Null when the airline, number or day is unclear. */
 function clean(flight: Found): Flight | null {
@@ -234,7 +231,7 @@ const LONGEST_FLIGHT = 20 * 60
 
 /** Minutes in the air; null when an airport or time is unknown. */
 function duration(departs: string, from: string | undefined, arrives: string, to: string | undefined) {
-  const [fromZone, toZone] = [from && airports[from]?.[3], to && airports[to]?.[3]]
+  const [fromZone, toZone] = [airportZone(from), airportZone(to)]
   if (!fromZone || !toZone || departs.length < 16 || arrives.length < 16) return null
   const minutes = (instantOf(arrives, toZone) - instantOf(departs, fromZone)) / 60_000
   return minutes > 0 && minutes <= LONGEST_FLIGHT ? minutes : null
@@ -249,7 +246,7 @@ export function spanned(flight: Flight): Flight {
 
 /** Whether an attached event is the flight's own, as Lufthansa attaches ("Your flight from SFO to FCO"). */
 function isEventOf(flight: Flight, event: Attached) {
-  const zone = flight.from.code && airports[flight.from.code]?.[3]
+  const zone = airportZone(flight.from.code)
   const said = `${event.summary} ${event.description}`
   const names = (code?: string) => Boolean(code) && new RegExp(`(?<![A-Z])${code}(?![A-Z])`).test(said)
   return (
@@ -265,9 +262,9 @@ function isEventOf(flight: Flight, event: Attached) {
 /** The flight at its own event's times, which beat the text's. */
 function timedBy(flight: Flight, events: Attached[]): Flight {
   const event = events.find((e) => isEventOf(flight, e))
-  const toZone = flight.to.code && airports[flight.to.code]?.[3]
+  const toZone = airportZone(flight.to.code)
   if (!event?.end || !toZone) return flight
-  const departs = localTimeIn(event.start, airports[flight.from.code as string][3])
+  const departs = localTimeIn(event.start, airportZone(flight.from.code) as string)
   const arrives = localTimeIn(event.end, toZone)
   const minutes = duration(departs, flight.from.code, arrives, flight.to.code)
   const { minutes: _, ...rest } = flight
@@ -285,7 +282,7 @@ const reservationsIn = (html: string): Reservation[] =>
   }))
 
 function reservation(item: Item): Found[] {
-  const reference = first(item.reservationNumber) || first(item.reservationId)
+  const reference = referenceOf(item)
   const seat = first(item.airplaneSeat)
   return [item.reservationFor]
     .flat()
@@ -299,7 +296,7 @@ function reservation(item: Item): Found[] {
       return {
         airline: code,
         number,
-        name: typeof airline === 'object' ? first(airline.name) : airline,
+        name: nameOf(airline),
         from: airportOf(first(flight.departureAirport)),
         to: airportOf(first(flight.arrivalAirport)),
         departs: first(flight.departureTime),

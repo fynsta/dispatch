@@ -34,7 +34,7 @@ export function dateHeader(date: Date, zone?: string) {
   return `${there} ${minutes < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(minutes) / 60))}${pad(Math.abs(minutes) % 60)}`
 }
 
-/** A message's source, from a few fields; `messageId: null` leaves its Message-ID out. */
+/** A message's source, from a few fields; `messageId: null` leaves its Message-ID out, `contentType: null` its Content-Type, for `headers` to say. */
 export function rawMessage({
   from = 'Anna Schmidt <anna@example.com>',
   to = 'Me <me@example.com>',
@@ -59,7 +59,7 @@ export function rawMessage({
     inReplyTo && `In-Reply-To: ${inReplyTo}`,
     references && `References: ${references}`,
     'MIME-Version: 1.0',
-    `Content-Type: ${contentType}`,
+    contentType && `Content-Type: ${contentType}`,
     encoding && `Content-Transfer-Encoding: ${encoding}`,
     ...headers,
     '',

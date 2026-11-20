@@ -10,12 +10,29 @@
  */
 import { randomUUID } from 'node:crypto'
 import { readFileSync, watchFile, writeFileSync } from 'node:fs'
+import { dayKey } from '../server/text/dates.ts'
 import { pathToFileURL } from 'node:url'
 
 /** Writes a file the stand-in answers from, with `lists`, and with `access` macOS's answer so far. */
 export function remindersFile(file, { access = 'full', grant = 'full', lists = [] } = {}) {
   writeFileSync(file, JSON.stringify({ access, grant, lists }, null, 2))
   return file
+}
+
+function apply(r, fields) {
+  for (const name of ['title', 'notes', 'due', 'important', 'remind', 'url']) if (name in fields) r[name] = fields[name] ?? null
+  if ('repeat' in fields) {
+    r.repeat = fields.repeat ?? null
+    if (r.repeat && !r.due) r.due = dayKey(new Date())
+  }
+  if ('done' in fields) r.done = fields.done ? (r.done ?? new Date().toISOString()) : null
+}
+
+/** A reminder as Reminders keeps it, made now with `fields` as `create` takes them. */
+export function reminderWith(fields, remote = randomUUID().toUpperCase()) {
+  const reminder = { remote, title: '', notes: '', due: null, important: false, done: null, created: new Date().toISOString(), remind: null, repeat: null, url: null }
+  apply(reminder, fields)
+  return reminder
 }
 
 function main() {
@@ -42,14 +59,6 @@ function main() {
     }
     return null
   }
-  const apply = (r, fields) => {
-    for (const name of ['title', 'notes', 'due', 'important', 'remind', 'url']) if (name in fields) r[name] = fields[name] ?? null
-    if ('repeat' in fields) {
-      r.repeat = fields.repeat ?? null
-      if (r.repeat && !r.due) r.due = new Date().toLocaleDateString('sv')
-    }
-    if ('done' in fields) r.done = fields.done ? (r.done ?? new Date().toISOString()) : null
-  }
 
   const command = process.argv[2]
   switch (command) {
@@ -69,8 +78,7 @@ function main() {
     case 'create': {
       needAccess()
       const { list, fields } = input()
-      const reminder = { remote: randomUUID().toUpperCase(), title: '', notes: '', due: null, important: false, done: null, created: new Date().toISOString(), remind: null, repeat: null, url: null }
-      apply(reminder, fields ?? {})
+      const reminder = reminderWith(fields ?? {})
       listOf(list).reminders.push(reminder)
       write(state)
       return answer({ remote: reminder.remote })

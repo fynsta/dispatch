@@ -14,9 +14,12 @@ import { EditorState, Plugin, PluginKey, TextSelection, type Command, type Selec
 import { liftTarget } from 'prosemirror-transform'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { BARE_ADDRESS } from '../../../server/mail/markdown.ts'
 import { t } from '../i18n'
-import { shown as keysShown, titled } from '../keys'
-import { looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition, type Edit, type Written } from './rich'
+import { keyOf } from '../keys'
+import { EDITING } from '../../../server/keys.ts'
+import { Action, type ActionProps } from '../components/Action'
+import { BARE, looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition, type Edit, type Written } from './rich'
 
 /** The editor's element: behaves like a textarea, with offsets into the Markdown it holds. */
 export type RichText = HTMLElement & {
@@ -137,7 +140,7 @@ function markRule(pattern: RegExp, type: MarkType) {
 }
 
 /** Turns a URL followed by a space into a link. */
-const autolink = new InputRule(/(?:^|\s)(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])[.,;:!?)\]']*\s$/, (state, match, start, end) => {
+const autolink = new InputRule(new RegExp(String.raw`(?:^|\s)(${BARE_ADDRESS})[.,;:!?)\]']*\s$`), (state, match, start, end) => {
   const url = match[1]
   const at = start + match[0].indexOf(url)
   if (state.doc.rangeHasMark(at, at + url.length, link) || state.doc.rangeHasMark(at, at + url.length, code)) return null
@@ -160,11 +163,18 @@ export const rules = inputRules({
   ],
 })
 
+/** The formatting keys' commands, by the key that runs each (⌘K, the link, opens a field instead). */
+const FORMATS: Record<string, Command> = {
+  [EDITING.bold]: toggleMark(strong),
+  [EDITING.italic]: toggleMark(em),
+  [EDITING.strike]: toggleMark(strike),
+  [EDITING.code]: toggleMark(code),
+  [EDITING.bullets]: toggleList(bullet_list),
+  [EDITING.numbers]: toggleList(ordered_list),
+  [EDITING.quote]: toggleQuote,
+}
+
 const keys = keymap({
-  'Mod-b': toggleMark(strong),
-  'Mod-i': toggleMark(em),
-  'Mod-Shift-x': toggleMark(strike),
-  'Mod-e': toggleMark(code),
   'Mod-z': undo,
   'Shift-Mod-z': redo,
   'Mod-y': redo,
@@ -235,15 +245,13 @@ export function Editor(props: Props) {
         latest.current.onKeyDown?.(e, area)
         if (e.defaultPrevented) return true
         // ProseMirror marks every Esc and Enter as handled; these belong to the composer (close, send, send later).
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) passing.add(e)
-        const command = e.metaKey || e.ctrlKey
-        if (!command || e.altKey) return false
-        const run = (c: Command) => (c(view.state, view.dispatch, view), true)
-        if (e.shiftKey && e.code === 'Digit7') return run(toggleList(ordered_list))
-        if (e.shiftKey && e.code === 'Digit8') return run(toggleList(bullet_list))
-        if (e.shiftKey && e.code === 'Digit9') return run(toggleQuote)
-        if (!e.shiftKey && e.key.toLowerCase() === 'k') return openLink(), true
-        return false
+        const key = keyOf(e)
+        if (e.key === 'Escape' || key?.endsWith('⌘↵')) passing.add(e)
+        if (key === EDITING.link) return openLink(), true
+        const format = key && FORMATS[key]
+        if (!format) return false
+        format(view.state, view.dispatch, view)
+        return true
       },
       handlePaste: paste,
       // Pasted plain text is parsed as Markdown if it looks like it, else kept as lines; ⇧⌘V always pastes plain.
@@ -453,10 +461,10 @@ export function Editor(props: Props) {
     const html = data.getData?.('text/html') ?? ''
     const plain = data.getData?.('text/plain') ?? ''
     const files = [...(data.files ?? [])]
-    const copiedText = (html ? new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '' : '') + plain
-    if (files.length && !copiedText.trim() && latest.current.onFiles) return latest.current.onFiles(files, view.dom as RichText), true
+    const htmlText = html ? (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '') : ''
+    if (files.length && !(htmlText + plain).trim() && latest.current.onFiles) return latest.current.onFiles(files, view.dom as RichText), true
     const url = plain.trim()
-    if (/^https?:\/\/\S+$/i.test(url) && (!html || new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() === url)) return pasteLink(view, url), true
+    if (BARE.test(url) && (!html || htmlText.trim() === url)) return pasteLink(view, url), true
     if (plain && looksLikeMarkdown(plain) && (!html || onlyShowsText(html))) {
       view.dispatch(view.state.tr.replaceSelection(sliceOfMarkdown(plain)).scrollIntoView())
       return true
@@ -543,22 +551,25 @@ export function Editor(props: Props) {
     view.focus()
   }
   const state = view?.state
-  const inList = (type: NodeType) => Boolean(state && around(state, bullet_list, ordered_list) >= 0 && state.selection.$from.node(around(state, bullet_list, ordered_list)).type === type)
+  const inList = (type: NodeType) => {
+    const depth = state ? around(state, bullet_list, ordered_list) : -1
+    return depth >= 0 && state!.selection.$from.node(depth).type === type
+  }
 
   return (
     <div className="rich" ref={frame}>
       {props.tools !== false && (
       <div className="rich-tools" role="toolbar" aria-label={t('Formatting')}>
-        <Tool icon={<Bold size={15} />} label={t('Bold')} keys="⌘B" active={state && markActive(state, strong)} onClick={run(toggleMark(strong))} />
-        <Tool icon={<Italic size={15} />} label={t('Italic')} keys="⌘I" active={state && markActive(state, em)} onClick={run(toggleMark(em))} />
-        <Tool icon={<Strikethrough size={15} />} label={t('Strikethrough')} keys="⇧⌘X" active={state && markActive(state, strike)} onClick={run(toggleMark(strike))} />
-        <Tool icon={<Code size={15} />} label={t('Code')} keys="⌘E" active={state && markActive(state, code)} onClick={run(toggleMark(code))} />
-        <Tool icon={<Link size={15} />} label={t('Link')} keys="⌘K" active={state && markActive(state, link)} onClick={() => !props.readOnly && openLink()} />
+        <Tool icon={<Bold size={15} />} label={t('Bold')} keys={EDITING.bold} active={state && markActive(state, strong)} onClick={run(FORMATS[EDITING.bold])} />
+        <Tool icon={<Italic size={15} />} label={t('Italic')} keys={EDITING.italic} active={state && markActive(state, em)} onClick={run(FORMATS[EDITING.italic])} />
+        <Tool icon={<Strikethrough size={15} />} label={t('Strikethrough')} keys={EDITING.strike} active={state && markActive(state, strike)} onClick={run(FORMATS[EDITING.strike])} />
+        <Tool icon={<Code size={15} />} label={t('Code')} keys={EDITING.code} active={state && markActive(state, code)} onClick={run(FORMATS[EDITING.code])} />
+        <Tool icon={<Link size={15} />} label={t('Link')} keys={EDITING.link} active={state && markActive(state, link)} onClick={() => !props.readOnly && openLink()} />
         <span className="rich-gap" />
         <Tool icon={<Heading size={15} />} label={t('Heading')} active={state?.selection.$from.parent.type === heading} onClick={run(toggleHeading)} />
-        <Tool icon={<TextQuote size={15} />} label={t('Quote')} keys="⇧⌘9" active={state && around(state, blockquote) >= 0} onClick={run(toggleQuote)} />
-        <Tool icon={<List size={15} />} label={t('Bulleted list')} keys="⇧⌘8" active={inList(bullet_list)} onClick={run(toggleList(bullet_list))} />
-        <Tool icon={<ListOrdered size={15} />} label={t('Numbered list')} keys="⇧⌘7" active={inList(ordered_list)} onClick={run(toggleList(ordered_list))} />
+        <Tool icon={<TextQuote size={15} />} label={t('Quote')} keys={EDITING.quote} active={state && around(state, blockquote) >= 0} onClick={run(FORMATS[EDITING.quote])} />
+        <Tool icon={<List size={15} />} label={t('Bulleted list')} keys={EDITING.bullets} active={inList(bullet_list)} onClick={run(FORMATS[EDITING.bullets])} />
+        <Tool icon={<ListOrdered size={15} />} label={t('Numbered list')} keys={EDITING.numbers} active={inList(ordered_list)} onClick={run(FORMATS[EDITING.numbers])} />
         <Tool icon={<IndentDecrease size={15} />} label={t('Less indented')} keys="⇧Tab" disabled={!state || !liftListItem(list_item)(state)} onClick={run(liftListItem(list_item))} />
         <Tool icon={<IndentIncrease size={15} />} label={t('More indented')} keys="Tab" disabled={!state || !sinkListItem(list_item)(state)} onClick={run(sinkListItem(list_item))} />
         <span className="rich-gap" />
@@ -601,20 +612,5 @@ export function Editor(props: Props) {
   )
 }
 
-/** An icon-only toolbar button; its tooltip shows the name and shortcut. */
-function Tool({ icon, label, keys, active, disabled, onClick }: { icon: ReactNode; label: string; keys?: string; active?: boolean; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="icon small"
-      aria-label={label}
-      aria-pressed={active === undefined ? undefined : active}
-      title={titled(label, keys && keysShown(keys))}
-      disabled={disabled}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-    >
-      {icon}
-    </button>
-  )
-}
+/** A formatting button, which leaves the focus in the text. */
+const Tool = ({ active, ...action }: ActionProps & { active?: boolean }) => <Action className="small" aria-pressed={active} onMouseDown={(e) => e.preventDefault()} {...action} />

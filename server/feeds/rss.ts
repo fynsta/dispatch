@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import { XMLParser } from 'fast-xml-parser'
 import { decodeEntities, documentOf, textFromHtml } from '../text/html.ts'
-import { shownHost } from '../net/hosts.ts'
+import { shownHost, webUrl } from '../net/hosts.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
+import { namesIn } from '../text/dates.ts'
+import { fold } from '../text/fold.ts'
 
 // Parses RSS 2.0, RSS 1.0, Atom and JSON Feed into one shape:
 // { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, items in the feed's order.
@@ -501,16 +503,11 @@ function linkOf(links: Parsed[] = []): string | null {
   return link?.['@href'] ?? null
 }
 
+/** A `feed:` address as the web address it stands for (`feed:https://…`, `feed://…`); any other as it is. */
+export const unfeed = (address: string) => address.replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')
+
 /** `href` made absolute against `base`, when it is a web address. */
-export function absolute(href: unknown, base?: string) {
-  if (!href) return null
-  try {
-    const url = new URL(String(href).trim(), base)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
-  } catch {
-    return null
-  }
-}
+export const absolute = (href: unknown, base?: string) => (href ? (webUrl(href, base)?.href ?? null) : null)
 
 /** Whether `href` is on the site at `site` or on a subdomain of it (or the reverse), ignoring www. */
 function onSite(href: string | null, site: string) {
@@ -553,7 +550,7 @@ function rfc822(value: string) {
     .replace(/\b(\d{1,2})\.(?=\s)/g, '$1')
     .replace(/\p{L}+\.?/gu, (word) => {
       const key = word.toLowerCase().replace(/\.$/, '')
-      return MONTHS[key] ?? (ZONES[key.toUpperCase()] !== undefined && word === word.toUpperCase() ? ZONES[key.toUpperCase()] : word)
+      return MONTHS.get(key) ?? (ZONES[key.toUpperCase()] !== undefined && word === word.toUpperCase() ? ZONES[key.toUpperCase()] : word)
     })
     .replace(/\s+/g, ' ')
     .trim()
@@ -562,22 +559,10 @@ function rfc822(value: string) {
   return /\d:\d/.test(zoned) ? zoned : zoned.replace(/ (\S+)$/, ' 00:00 $1')
 }
 
-/** Month names and abbreviations in the languages feeds are written in, mapped to the English abbreviation Date reads. */
-const MONTHS = Object.fromEntries(
-  [
-    ['jan', 'january', 'januar', 'janv', 'janvier', 'ene', 'enero', 'gen', 'gennaio', 'januari'],
-    ['feb', 'february', 'februar', 'févr', 'fevr', 'février', 'febrero', 'febbraio', 'februari'],
-    ['mar', 'march', 'mär', 'mrz', 'märz', 'mars', 'marzo', 'mrt', 'maart'],
-    ['apr', 'april', 'avr', 'avril', 'abr', 'abril', 'aprile'],
-    ['may', 'mai', 'mayo', 'mag', 'maggio', 'mei'],
-    ['jun', 'june', 'juni', 'juin', 'junio', 'giu', 'giugno'],
-    ['jul', 'july', 'juli', 'juil', 'juillet', 'julio', 'lug', 'luglio'],
-    ['aug', 'august', 'août', 'aout', 'ago', 'agosto', 'augustus'],
-    ['sep', 'sept', 'september', 'septembre', 'set', 'septiembre', 'settembre'],
-    ['oct', 'october', 'okt', 'oktober', 'octobre', 'octubre', 'ott', 'ottobre'],
-    ['nov', 'november', 'novembre', 'noviembre'],
-    ['dec', 'december', 'dez', 'dezember', 'déc', 'decembre', 'décembre', 'dic', 'diciembre', 'dicembre'],
-  ].flatMap((names, i) => names.map((name) => [name, ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i]])),
+const ENGLISH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** Month names and abbreviations in the languages feeds are written in, with and without accents, mapped to the English abbreviation Date reads. */
+const MONTHS = new Map(
+  ['en', 'de', 'fr', 'es', 'it', 'nl'].flatMap((language) => [...namesIn(language, 'month')].flatMap(([name, i]) => [name, fold(name)].map((key) => [key, ENGLISH_MONTHS[i]] as const))),
 )
 
 /** Time zone abbreviations as offsets, German ones included. IST is omitted because it means India's or Ireland's. */

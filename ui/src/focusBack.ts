@@ -1,11 +1,11 @@
+import { inField } from './keys'
+
 /** Elements layered over the window: dialogs, sheets and the palette on their scrim, and context menus. */
 const OVERLAY = '.scrim, .context-menu'
 
 // The element focused before focus entered each overlay, and the overlays a command was run from.
 const cameFrom = new WeakMap<Element, HTMLElement>()
 const ran = new WeakSet<Element>()
-
-const typedIn = (el: Element) => el.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
 
 /**
  * Marks `el`'s overlay as closing because a command was picked in it. Focus then returns only to a non-field, so a
@@ -35,7 +35,7 @@ export function focusBack(doc: Document = document): () => void {
           const back = cameFrom.get(overlay)
           const lost = !doc.activeElement || doc.activeElement === doc.body
           if (!back || !lost || !back.isConnected || back.closest('[inert], [hidden]')) continue
-          if (ran.has(overlay) && typedIn(back)) continue
+          if (ran.has(overlay) && inField(back)) continue
           back.focus({ preventScroll: true })
         }
       }

@@ -1,6 +1,6 @@
 // Opening a conversation from Sent: which messages are open on each frame, and how long each request takes.
 // Gmail's, run with PROVIDERS=1 SPEED=1: All Mail brings the other side of the conversation in.
-async ({ sleep, $, say, press, keydown, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const requests = []
   const fetched = window.fetch
@@ -24,7 +24,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
 
   await say('Opening a conversation from Sent', 1500)
   await press('G T', () => (keydown(document.body, 'g'), keydown(document.body, 't')))
-  for (let i = 0; i < 40 && !row(/Team offsite/); i++) await sleep(250)
+  await until('the Team offsite row', () => row(/Team offsite/), 10000).catch(() => null)
   await sleep(1500)
   watching = true
   opened = performance.now()

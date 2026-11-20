@@ -3,15 +3,6 @@ const MAIL_FILE = /\.(eml|emlx|mbox|mbx|pst|ost|olm)$/i
 /** Accept list for the import file picker; Thunderbird's mbox files have no extension, so any file can be picked too. */
 export const MAIL_ACCEPT = '.eml,.emlx,.mbox,.mbx,.pst,.ost,.olm,message/rfc822,application/mbox,application/vnd.ms-outlook'
 
-/** A file name for a message: the subject with characters file systems reject removed, plus `ext`; matches the server's naming. */
-export function fileName(subject: string, ext: string) {
-  return `${safeName(subject) || 'Message'}.${ext}`
-}
-
-/** `name` without what a file name may not hold on any system (slashes, colons…), shortened to 120 characters. */
-export const safeName = (name: string) =>
-  name.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
-
 /** Whether dragged files look like mail, judged by the MIME types available before the drop (folders have none). */
 export const draggingMail = (data: DataTransfer | null) =>
   Boolean(data?.items.length) && [...data!.items].every((i) => i.kind === 'file' && ['message/rfc822', 'application/mbox', 'application/vnd.ms-outlook', ''].includes(i.type))

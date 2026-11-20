@@ -1,5 +1,5 @@
-import { instantOf, wallIn, wallMs } from '../text/zones.ts'
-import { nextDay } from '../text/dates.ts'
+import { dayIn, instantOf, wallIn, wallMs } from '../text/zones.ts'
+import { isDay, nextDay } from '../text/dates.ts'
 import type { BookingSettings } from '../api/link.js'
 
 /*
@@ -53,11 +53,11 @@ export function settled(given: Settings = {}) {
     perDay: merged.perDay != null && Number.isFinite(merged.perDay) && merged.perDay > 0 ? Math.round(merged.perDay) : null,
     lengths: [...new Set((Array.isArray(merged.lengths) ? merged.lengths : []).filter((l) => Number.isFinite(l) && l >= 5 && l <= 8 * 60).map(Math.round))].sort((a, b) => a - b),
     gap: minutes(merged.gap, 0, 4 * 60),
+    zone: merged.zone || 'UTC',
   }
 }
 
 const isWall = (v: unknown) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v)
-const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
 
 /** The instant (ms) of a wall time on a day in `zone`; null when it doesn't exist there (clocks going forward). */
 export function instantAt(day: string, wall: string, zone: string, { forward = false } = {}) {
@@ -67,12 +67,6 @@ export function instantAt(day: string, wall: string, zone: string, { forward = f
   const guess = instantOf(asUtc, zone)
   // With `forward`, a skipped wall time resolves to the instant after the gap, e.g. hours that open at midnight.
   return wallIn(guess, zone) === wanted || forward ? guess : null
-}
-
-/** The 'YYYY-MM-DD' day an instant falls on in `zone`. */
-export function dayIn(instant: number, zone: string) {
-  const wall = (wallIn(instant, zone) as string)
-  return `${wall.slice(0, 4)}-${wall.slice(4, 6)}-${wall.slice(6, 8)}`
 }
 
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
@@ -88,7 +82,7 @@ const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
  */
 export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.now(), length, days, step }: Context = {}) {
   const resolved = settled(given)
-  const zone = resolved.zone || 'UTC'
+  const { zone } = resolved
   if (length === undefined || !(length > 0)) return []
   step = (step ?? Math.min(length, 30)) * MINUTE
   const gap = resolved.gap * MINUTE
@@ -136,5 +130,5 @@ export function isFree(given: Settings, start: string, length: number, context: 
   if (!Number.isFinite(at)) return false
   const resolved = settled(given)
   if (!resolved.lengths.includes(length) && !context.anyLength) return false
-  return freeTimes(resolved, { ...context, length, days: context.days ?? [dayIn(at, resolved.zone || 'UTC')] }).some((t) => Date.parse(t.start) === at)
+  return freeTimes(resolved, { ...context, length, days: context.days ?? [dayIn(at, resolved.zone)] }).some((t) => Date.parse(t.start) === at)
 }

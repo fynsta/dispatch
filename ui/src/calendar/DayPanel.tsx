@@ -1,13 +1,13 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { addDays, HOUR, isAllDay, movableIn, onDay, sameDay, startOfDay } from './calendar'
-import { calendarName, colorOf } from './Calendars'
+import { useRef, useState } from 'react'
+import { isAllDay, movableIn, onDay } from './calendar'
+import { addDays, sameDay, startOfDay } from '../../../server/text/dates.ts'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
-import { AllDay, Hours, useFollow, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
+import { AllDay, Hours, useCalendarLooks, useFollow, useOccurrences, useScrolledTo, useSettled } from './grid'
 import { locale, t } from '../i18n'
 import { tasksOnDay } from '../tasks/tasks'
-import { DayTasks } from '../tasks/TasksView'
+import { DayTasks, type CalendarTasks } from '../tasks/DayTasks'
 import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
 import { EventDetail, useEventMenus } from './EventDetail'
@@ -61,12 +61,7 @@ export function DayPanel({
   const from = startOfDay(day)
   const to = addDays(day, 1)
   const { occurrences } = useOccurrences(from, to, version, renamed, declinedHidden)
-  const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
-  const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
-  const named = (o: Occurrence) => {
-    const calendar = byId.get(o.calendar)
-    return calendar && calendarName(calendar, accounts)
-  }
+  const { colors, named } = useCalendarLooks(calendars, accounts)
   const list = occurrences ?? []
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
@@ -75,11 +70,9 @@ export function DayPanel({
   useSettled(list, pending, onSettled)
   const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: setOpen })
 
-  // Scroll to the invitation's time, or the hour before now (8:00 on other days).
-  useLayoutEffect(() => {
-    const at = proposed ? new Date(proposed.start) : sameDay(day, new Date()) ? new Date() : new Date(from.getTime() + 8 * 3600_000)
-    if (hours.current) hours.current.scrollTop = Math.max(0, at.getHours() - 1) * HOUR
-  }, [from.getTime(), proposed?.start])
+  // The hour before the invitation's time, or before now (8:00 on other days).
+  const opensAt = proposed ? new Date(proposed.start).getHours() : sameDay(day, new Date()) ? new Date().getHours() : 8
+  useScrolledTo(hours, Math.max(0, opensAt - 1), [from.getTime(), proposed?.start])
 
   return (
     <aside className="day-panel" aria-label={t('Day')}>
@@ -111,7 +104,7 @@ export function DayPanel({
               onNew={writable.size ? (d) => actions.create(dayDraft(d), true) : undefined}
               onMenu={onMenu}
               onEmptyMenu={onEmptyMenu}
-              extra={tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
+              extra={tasks && <DayTasks day={day} tasks={tasks} accounts={accounts} />}
             />
           )}
           <div className="day-panel-hours" ref={hours}>

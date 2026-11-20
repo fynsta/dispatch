@@ -1113,7 +1113,7 @@ describe('a task’s page', () => {
     const notes = screen.getByRole('textbox', { name: 'Notes' })
     expect(notes.querySelector('strong')).toHaveTextContent('Anna')
     fireEvent.mouseDown(within(notes).getByText('https://example.com/plan'))
-    expect(opened).toHaveBeenCalledWith('https://example.com/plan', '_blank', 'noreferrer')
+    expect(opened).toHaveBeenCalledWith('https://example.com/plan', '_blank', 'noopener,noreferrer')
     expect(document.querySelector('.task-notes-line')).toHaveTextContent('Ask Anna first')
   })
 

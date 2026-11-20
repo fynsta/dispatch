@@ -6,7 +6,7 @@ import { useRising } from '../useRising'
 import type { Badge } from '../app/sections'
 import { mac } from '../platform'
 import { useReorder, type Spot } from '../order'
-import { ContextMenu } from './ContextMenu'
+import { useContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 
 type RailItem<Id extends string = string> = {
@@ -39,7 +39,7 @@ export function Rail<Id extends string>({
   /** Moves section `from` to just before, or with `after` just after, section `to`. */
   onMove: (from: Id, to: Id, after: boolean) => void
 }) {
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const { open: openMenu, menu } = useContextMenu()
   const [over, setOver] = useState<string | null>(null)
   const reorder = useReorder<Spot & { id: Id }>((from, to, after) => onMove(from.id, to.id, after))
   /** What a section's button does with something else dragged over it, such as a conversation over Tasks. */
@@ -57,11 +57,6 @@ export function Rail<Id extends string>({
       ...(inWindow ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: inWindow }] : []),
       ...(hide ? [{ id: 'menu:hide', label: t('Hide'), group: '', run: hide }] : []),
     ]
-    const menuOf = (e: MouseEvent) => {
-      if (!menuItems.length) return
-      e.preventDefault()
-      setMenu({ x: e.clientX, y: e.clientY, items: menuItems })
-    }
     const taking = takes ? take(id, takes) : undefined
     const base = ['section-rail-item', over === id && 'drop-into'].filter(Boolean).join(' ')
     const moving = section && reorder.row({ group: 'sections', key: section, id: section }, base)
@@ -75,7 +70,7 @@ export function Rail<Id extends string>({
         aria-label={badge ? `${label}, ${badge.label}` : undefined}
         title={badge ? `${titled(label, keys)}\n${badge.label}` : titled(label, keys)}
         onClick={click}
-        onContextMenu={menuOf}
+        onContextMenu={(e) => openMenu(e, menuItems)}
         onDragOver={drop?.onDragOver}
         onDragLeave={taking?.onDragLeave}
         onDrop={drop?.onDrop}
@@ -94,7 +89,7 @@ export function Rail<Id extends string>({
       {items.map((item) => button(item, item.id))}
       <span className="spacer" />
       {button({ ...settings, id: 'settings', label: t('Settings') })}
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {menu}
     </nav>
   )
 }

@@ -1,10 +1,10 @@
 // Stills of the person panel: beside the list, beside an open conversation, and in German.
-async ({ sleep, $, press, keydown, click, shot }) => {
+async ({ sleep, until, $, press, keydown, click, shot }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
-  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
-  for (let i = 0; i < 40 && !$('aside.person .person-facts, aside.person .numbers'); i++) await sleep(250)
+  await until('the list', () => $('.list-row'), 10000).catch(() => null)
+  await until('the person panel', () => $('aside.person .person-facts, aside.person .numbers'), 10000).catch(() => null)
   await sleep(1200)
   seen.push(`list: ${shown()}`)
   await shot('person-list')

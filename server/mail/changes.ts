@@ -1,120 +1,13 @@
 import * as cache from './cache.ts'
-import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
 import { anyOf } from './criteria.ts'
 import { t } from '../text/words.ts'
-import { SNOOZED, destinationFor, folderFor, folders, noFolder, roleOf } from './folders.ts'
-import { about, imap, inMailbox, opened, pack, withConnection, type MailAccount } from './imap.ts'
+import { destinationFor, folderFor, noFolder, roleOf } from './folders.ts'
+import { about, expand, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import { providerOf } from './providers.ts'
 import type { ImapFlow, SearchObject } from 'imapflow'
-import type { FileMessage } from './mailfiles.ts'
 import type { Moved } from '../api/mail.js'
-import { inConversation } from './finding.ts'
 import * as cacheGmail from './cacheGmail.ts'
-import * as cachePages from './cachePages.ts'
-
-/** The server's own explanation for a failed command in place of ImapFlow's generic "Command failed"; the original error if the server said nothing more. */
-export function failedWhy(account: MailAccount, error: Error & { code?: string; responseText?: string }) {
-  const who = providerOf(account).host ?? account.imap?.host
-  const said = String(error.responseText ?? '')
-    .replace(/\[[A-Z-]+\]\s*|\s*\((?:Failure|Success)\)\s*$/g, '')
-    .trim()
-  const words = (text: string) => Object.assign(new Error(text), { code: error.code })
-  if (/too many simultaneous connections/i.test(said))
-    return words(t('{host} has too many connections open for {account} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.', { host: who, account: account.email }))
-  if (/temporary|try again later/i.test(said)) return words(t('{host} has a passing problem and didn’t send this message. Try again in a few minutes.', { host: who }))
-  if (error.code === 'NoConnection') return words(t('{host} broke off the connection before it sent this message. Try again in a moment.', { host: who }))
-  if (said) return words(t('{host} wouldn’t send this message: “{said}.”', { host: who, said: said.replace(/[.\s]+$/, '') }))
-  return error
-}
-
-/**
- * Imports mail from files (read by mailfiles.ts) into `path`: each message keeps its read and flagged state and its
- * sent date, and a message whose Message-ID the folder already has is skipped, so re-importing a file adds only new
- * mail. Uses a dedicated connection, like `sources`. `onProgress(imported)` is called per message. A message the server
- * refuses is counted in `failed`; a lost connection ends the import and reports how far it got.
- *
- * Messages with `folders` (from Outlook archives) go into a folder named after the file (`name`), with the archive's
- * folders recreated inside it: under `path` if that is a user's own folder, otherwise at the top level, since folders
- * can't go in Inbox, Sent and the other special folders. An existing folder of that name is reused. Returns its path as
- * `folder` and, as `shown`, the folder inside it that received the most mail.
- */
-export async function importInto(account: MailAccount, path: string, messages: AsyncIterable<FileMessage>, { onProgress, name }: { onProgress?: (imported: number) => void; name?: string } = {}) {
-  const counts = { imported: 0, skipped: 0, failed: 0 }
-  const into: Map<string, number> = new Map() // folder → number of messages imported
-  let archive: string | undefined
-  await withConnection(account, async (client) => {
-    const list = await client.list()
-    const there = new Set(list.map((f) => f.path))
-    const delimiter = list.find((f) => f.path === path)?.delimiter ?? list.find((f) => f.delimiter)?.delimiter ?? '/'
-    const shown = list.find((f) => f.path === path)
-    const own = shown && !shown.specialUse && shown.path.toUpperCase() !== 'INBOX' && !SNOOZED.includes(shown.name)
-    // A folder name can't contain the delimiter, which would split it into two folders.
-    const clean = (folder: string) => folder.replaceAll(delimiter, ' ').trim() || 'Folder'
-    const stem = clean(String(name ?? '').replace(/\.[^.]*$/, '') || 'Imported mail')
-    const folderOf = (m: FileMessage) => {
-      if (!m.folders) return path
-      archive ??= own ? `${path}${delimiter}${stem}` : stem
-      return [archive, ...m.folders.map(clean)].join(delimiter)
-    }
-
-    // Create each folder and its ancestors, which a server may otherwise leave as names that only hold folders.
-    const made = async (folder: string) => {
-      const parts = folder.split(delimiter)
-      for (let i = archive ? archive.split(delimiter).length : parts.length; i <= parts.length; i++) {
-        const path = parts.slice(0, i).join(delimiter)
-        if (there.has(path) && !list.find((f) => f.path === path)?.flags.has('\\Noselect')) continue
-        await client.mailboxCreate(path).catch((error: { responseText?: string; serverResponseCode?: string }) => {
-          if (!/exist/i.test(`${error.responseText ?? ''} ${error.serverResponseCode ?? ''}`)) throw error
-        })
-        there.add(path)
-      }
-    }
-    const have: Map<string, Set<string>> = new Map() // folder → its Message-IDs
-    const known = async (folder: string) => {
-      if (have.has(folder)) return (have.get(folder) as Set<string>)
-      const ids: Set<string> = new Set()
-      if (!there.has(folder) || list.find((f) => f.path === folder)?.flags.has('\\Noselect')) {
-        await made(folder)
-      } else {
-        await client.mailboxOpen(folder, { readOnly: true })
-        if (opened(client).exists) for await (const m of client.fetch('1:*', { envelope: true })) if (m.envelope?.messageId) ids.add(m.envelope.messageId)
-        await client.mailboxClose()
-      }
-      have.set(folder, ids)
-      return ids
-    }
-
-    for await (const m of messages) {
-      const folder = folderOf(m)
-      // The archive's folder is shown even when none of the mail is at its top level.
-      if (archive && !have.has(archive)) await known(archive)
-      const ids = await known(folder)
-      if (m.messageId && ids.has(m.messageId)) {
-        counts.skipped++
-        continue
-      }
-      try {
-        const flags = [m.seen && '\\Seen', m.flagged && '\\Flagged'].filter((f) => typeof f === 'string')
-        if (!(await client.append(folder, m.raw, flags, m.date))) throw new Error(t('The server did not take it.'))
-        if (m.messageId) ids.add(m.messageId)
-        into.set(folder, (into.get(folder) ?? 0) + 1)
-        counts.imported++
-        onProgress?.(counts.imported)
-      } catch (error) {
-        if (!client.usable) throw Object.assign(new Error(t('{n} messages were imported before {account} could no longer be reached.', { n: counts.imported, account: account.email })), counts)
-        counts.failed++
-        log.warn('import: a message was refused', { ...about(account), error })
-      }
-    }
-  })
-  // The created folders appear once the folder list is fetched again.
-  if (archive) await folders(account).catch((error) => log.warn('import: could not list the folders again', { ...about(account), error }))
-  log.info('import: done', { ...about(account), ...counts, archive: Boolean(archive) })
-  // Show the folder that took the most mail, since the archive's own folder may hold only folders.
-  const most = [...into].reduce((a, b) => (b[1] > a[1] ? b : a), ([archive, 0] as [string | undefined, number]))[0]
-  return archive ? { ...counts, folder: archive, shown: most } : counts
-}
 
 /** Refreshes this connection's view of `path`; a message that the watcher connection saw arrive isn't visible here until then. */
 export const refresh = (account: MailAccount, path: string) => inMailbox(account, path, (client) => client.noop())
@@ -274,15 +167,6 @@ export async function expunge(client: ImapFlow, uids: string | number[]) {
 /** Whether the host supports an extension, also counting those built into IMAP4rev2 once enabled (MOVE, UIDPLUS). */
 const has = (client: ImapFlow, name: string) => client.capabilities.has(name) || Boolean(client.enabled?.has('IMAP4REV2'))
 
-/** Expands an IMAP UID set such as 1:3,7 into a list. */
-const expand = (set: string) =>
-  String(set)
-    .split(',')
-    .flatMap((part) => {
-      const [start, end = start] = part.split(':').map(Number)
-      return Array.from({ length: end - start + 1 }, (_, i) => start + i)
-    })
-
 /**
  * ImapFlow returns false for a failed command, including one whose connection dropped. A dropped connection is thrown
  * as unreachable so the action stays queued instead of passing for done (see outbox.ts).
@@ -311,16 +195,6 @@ export async function uidOf(client: ImapFlow, messageId: string | null | undefin
   return uids.at(-1)
 }
 
-export async function unread(account: MailAccount) {
-  // Once the inbox is fully cached (it syncs whenever the server reports a change), the cache supplies the count, also offline.
-  if (cached.folder(account.id, 'INBOX')?.complete) return cachePages.unseen(account.id, 'INBOX')
-  const client = await imap(account)
-  // With the inbox open, the server answers STATUS from what this connection has seen, and the connection only hears of
-  // new mail at its next command or once it idles again, 15 seconds after its last one. NOOP is that command.
-  if (client.mailbox && client.mailbox.path === 'INBOX') await client.noop()
-  return ((await client.status('INBOX', { unseen: true })) || null)?.unseen ?? 0
-}
-
 /** Returns a message from Sent to the inbox, unread, as a reminder (a copy, or on Gmail the Inbox label); returns whether it was in Sent. */
 export async function sentToInbox(account: MailAccount, messageId: string | null | undefined) {
   const sent = await folderFor(account, 'sent')
@@ -339,14 +213,4 @@ export async function sentToInbox(account: MailAccount, messageId: string | null
     if (uid) await client.messageFlagsRemove(String(uid), ['\\Seen'], { uid: true })
   })
   return true
-}
-
-/** Whether someone has replied to the message with `messageId`, in the inbox or wherever mail goes once done. */
-export async function answeredBySomeone(account: MailAccount, messageId: string) {
-  const places = ['INBOX', await folderFor(account, providerOf(account).keptIn('archive'))].filter((p) => p !== undefined)
-  for (const folder of new Set(places)) {
-    const found = await inConversation(account, folder, { ids: [messageId] })
-    if (found.some((m) => m.messageId !== messageId && m.parents.includes(messageId) && m.from.address?.toLowerCase() !== account.email)) return true
-  }
-  return false
 }

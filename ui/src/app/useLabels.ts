@@ -1,4 +1,5 @@
-import { call, shownColor } from '../api'
+import { call } from '../api'
+import { shownColor } from '../../../server/mail/foldercolors.ts'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named } from '../components/Palette'
@@ -25,7 +26,7 @@ export function useLabels({
   nextAfter: (leaving: Set<Thread>) => Thread | undefined
   feedsCannot: (list: Thread[], saying: string) => boolean
 }) {
-  const { folders, refreshFolders, notify, k, nameOf } = useData()
+  const { folders, makeFolder, notify, k, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
   const { view, viewKey, latestView } = useView()
   const { latestLoad, load, hold, setMessages, setSelectedId, setChecked, setConversation, openThread, openConversation } = useList()
@@ -71,8 +72,7 @@ export function useLabels({
             group: nameOf(accountId),
             run: async () => {
               try {
-                const { path } = await call('POST /api/folders', { accountId, name, parent: null })
-                const listed = await refreshFolders()
+                const { path, folders: listed } = await makeFolder(accountId, name)
                 chooseLabels(await relabel(list, { add: [path], remove: [] }), listed)
               } catch (e) {
                 notify((e as Error).message)

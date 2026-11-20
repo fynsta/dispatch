@@ -1,6 +1,6 @@
 // A group's menu: a right-click on it in People's sidebar, or its … in the head, opens a menu at it, as Google keeps
 // groups. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, pointAt }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const navItem = (name) => [...document.querySelectorAll('nav[aria-label="People"] button')].find((b) => b.textContent.startsWith(name))
@@ -8,9 +8,6 @@ async ({ sleep, $, say, press, keydown, typeIn, click, pointAt }) => {
   const item = (name) => items().find((b) => b.firstChild?.textContent === name)
   const menu = () => items().map((b) => b.textContent).join(' | ')
   const key = (label, k = label.toLowerCase(), init = {}) => press(label, () => keydown(document.body, k, init))
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await key('G')
   await key('P')

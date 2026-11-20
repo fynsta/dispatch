@@ -6,10 +6,7 @@
 // then turns them into the WebPs the page shows (the dark run keeps only inbox and newsletter):
 //
 //   for f in site/images/**/*.png; do cwebp -quiet -q 80 -resize 2000 0 $f -o ${f%.png}.webp && rm $f; done
-async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, shot }) => {
-  const until = async (done, ms = 20000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
+async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const open = async (re) => {
@@ -123,11 +120,11 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
   // AI in a conversation.
   await open(/Team offsite/)
   keydown(document.body, 'j', { metaKey: true })
-  await until(() => $('.ai-exchange') && !$('.ai-exchange[aria-busy]'))
+  await until('the answer', () => $('.ai-exchange') && !$('.ai-exchange[aria-busy]')).catch(() => null)
   await shot('ai-summary')
   await typeIn($('.ai-panel input'), 'which week works?', 10)
   keyHere('Enter')
-  await until(() => document.querySelectorAll('.ai-exchange').length === 2 && !$('.ai-exchange[aria-busy]'))
+  await until('the second answer', () => document.querySelectorAll('.ai-exchange').length === 2 && !$('.ai-exchange[aria-busy]')).catch(() => null)
   await sleep(500)
   seen.push(`ai: ${[...document.querySelectorAll('.ai-answer')].map((a) => a.textContent.trim().slice(0, 30)).join(' | ')}`)
   await shot('ai-ask')

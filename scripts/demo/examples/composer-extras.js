@@ -1,16 +1,9 @@
 // Templates, whole messages with their files, saved from the composer and used with ; or ⌘K; and drafts in windows of
 // their own, side by side, each sending through the main window with its Undo.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top, body, pickFiles, nextWindow, showWindow, showing, inWindow }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, body, pickFiles, nextWindow, showWindow, showing, inWindow }) => {
   const seen = []
   const files = (doc = document) => [...doc.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
   const toast = () => $('.toast')?.textContent ?? ''
-  /** Waits for what the backend does, such as saving a draft, by what shows once it is done. */
-  async function until(done, timeout = 15000) {
-    for (let waited = 0; !done(); waited += 100) {
-      if (waited > timeout) throw new Error(`Waited in vain for ${done}, after ${JSON.stringify(seen)}; the composer says ${$('.composer .error, .composer .ask')?.textContent}, its text ${body()?.value}`)
-      await sleep(100)
-    }
-  }
 
   // Saving a template.
   await say('Templates: a whole message to start from, files and all', 2200)
@@ -29,7 +22,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   seen.push(`saved: ${$('.composer-foot .muted')?.textContent}`)
   await say('', 600)
   await press('Esc', () => keyHere('Escape'))
-  await until(() => !$('.composer'))
+  await until('the composer closed', () => !$('.composer'))
   await sleep(800)
 
   // Using it with ;.
@@ -47,7 +40,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   seen.push(`filled in: subject “${field('Subject').value}”, text “${body().value.split('\n')[0]}”, files ${files()}`)
   await say('Subject, text and files go in, with Lena’s name', 2600)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  await until(() => !$('.composer'))
+  await until('the composer closed', () => !$('.composer'))
   seen.push(`after ⌘↵: ${toast()}`)
   await say('')
   await sleep(6500)
@@ -83,14 +76,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   await say('Write in either, then send from the one that’s ready')
   a.body().focus()
   await press('⌘↵', () => a.keyHere('Enter', { metaKey: true }))
-  await until(() => !showing(first))
+  await until('the first window closed', () => !showing(first))
   seen.push(`window 1 after ⌘↵: ${showing(first) ? 'open' : 'closed'}; main window says “${toast()}”`)
   await say('It goes from the main window, with Undo', 2600)
   await say('Esc closes the other, kept in Drafts')
   // Back in that window, as a click in it would be.
   b.body().focus()
   await press('Esc', () => b.keyHere('Escape'))
-  await until(() => !showing(second))
+  await until('the second window closed', () => !showing(second))
   seen.push(`window 2 after Esc: ${showing(second) ? 'open' : 'closed'}`)
   await sleep(4000)
   seen.push(`at the end: ${toast()}`)

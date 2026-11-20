@@ -4,6 +4,7 @@ import pst from 'pst-extractor'
 import yauzl from 'yauzl'
 import type { PSTFolder, PSTMessage } from 'pst-extractor'
 import type { ZipFile } from 'yauzl'
+import { messageIdIn, withHeaders, withoutHeaders } from '../text/mime.ts'
 import type { FileMessage } from './mailfiles.ts'
 
 /*
@@ -229,7 +230,7 @@ function compose(fields: { from?: Person | null; to?: Person[]; cc?: Person[]; b
   return new MailComposer(options)
     .compile()
     .build()
-    .then((raw: Buffer) => (unsaid.length ? stripHeaders(raw, unsaid) : raw))
+    .then((raw: Buffer) => withoutHeaders(raw, (name) => unsaid.includes(name)))
 }
 
 function promised<T>(start: (done: (error: Error | null, value: T) => void) => void): Promise<T> {
@@ -242,34 +243,3 @@ const collect = async (stream: AsyncIterable<Buffer>) => {
   return Buffer.concat(chunks)
 }
 
-const HOW_MADE = /^(content-[\w-]+|mime-version):/i
-
-/** Replaces the headers `composed` was built with by the message's original headers, except those describing its body structure. */
-export function withHeaders(composed: Buffer, headers: string) {
-  const end = composed.indexOf('\r\n\r\n')
-  const own = unfold(composed.toString('latin1', 0, end)).filter((h) => HOW_MADE.test(h))
-  // Outlook stores the header block as received, sometimes with an extra non-header line in front.
-  const kept = unfold(headers.replace(/\r?\n/g, '\r\n')).filter((h) => /^[\x21-\x39\x3b-\x7e]+:/.test(h) && !HOW_MADE.test(h))
-  return Buffer.concat([Buffer.from([...kept, ...own].join('\r\n'), 'utf8'), composed.subarray(end)])
-}
-
-// Header lines, each joined with its folded continuation lines.
-function unfold(block: string) {
-  const lines: string[] = []
-  for (const line of block.split('\r\n')) {
-    if (/^[ \t]/.test(line) && lines.length) lines[lines.length - 1] += `\r\n${line}`
-    else if (line) lines.push(line)
-  }
-  return lines
-}
-
-function stripHeaders(raw: Buffer, names: string[]) {
-  const end = raw.indexOf('\r\n\r\n')
-  const kept = unfold(raw.toString('latin1', 0, end)).filter((h) => !names.includes(h.slice(0, h.indexOf(':')).toLowerCase()))
-  return Buffer.concat([Buffer.from(kept.join('\r\n'), 'latin1'), raw.subarray(end)])
-}
-
-const messageIdIn = (raw: Buffer) => {
-  const end = raw.indexOf('\r\n\r\n')
-  return /^message-id:[ \t]*(<[^>]+>)/im.exec(raw.toString('latin1', 0, end === -1 ? raw.length : end))?.[1] ?? null
-}

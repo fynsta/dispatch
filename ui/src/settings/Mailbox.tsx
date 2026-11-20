@@ -1,11 +1,12 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { accountName, call } from '../api'
+import { call } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
 import { AllowAccess } from './Access'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { folderName } from '../mail/folders'
 import { t } from '../i18n'
-import { filterOf } from '../mail/searches'
+import { filterOf, termOf } from '../mail/searches'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
@@ -221,8 +222,6 @@ type Draft = Pick<Filter, 'when' | 'then'> & { id?: string }
 
 /** Keeps only the `when` fields listed in `can`. */
 const onlyOf = (when: FilterWhen, can: (keyof FilterWhen)[]): FilterWhen => Object.fromEntries(Object.entries(when).filter(([key]) => can.includes(key as keyof FilterWhen)))
-/** The search term equivalent to a filter field. */
-const termOf = (key: keyof FilterWhen, when: FilterWhen) => (key === 'attachment' ? 'has:attachment' : key === 'words' ? String(when.words) : `${key}:${when[key]}`)
 
 // Folders a filter can move mail to: the user's own; Archive and Trash have their own checkboxes.
 const targetsOf = (folders: Folder[]) => folders.filter((f) => !f.role || f.role === 'snoozed').map((f) => f.path)

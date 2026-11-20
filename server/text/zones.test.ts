@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { instantOf, wallIn } from './zones.ts'
+import { instantOf, offsetIn, wallIn } from './zones.ts'
+
+describe('offsetIn', () => {
+  it('gives a zone’s offset as a Date header does', () => {
+    const now = Date.parse('2026-11-02T12:00:00Z')
+    expect(offsetIn('Asia/Kolkata', now)).toBe('+0530')
+    expect(offsetIn('America/New_York', now)).toBe('-0500')
+    expect(offsetIn('Europe/London', now)).toBe('+0000')
+  })
+})
 
 const iso = (ms: number) => new Date(ms).toISOString()
 

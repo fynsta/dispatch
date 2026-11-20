@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { Appearance } from '../../../server/api/settings.js'
+import type { Appearance } from '../../server/api/settings.js'
 
 let current: Appearance = {}
 const listeners = new Set<() => void>()

@@ -1,10 +1,7 @@
 // Six more tours in ⌘K, each of one part of Dispatch, which have you do each thing on your own mail and go on once you
 // have: Triage, Writing, Calendar & Tasks, Search, People and Make it yours.
-async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, drag, body }) => {
+async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightClick, drag, body }) => {
   const seen = []
-  const until = async (done, ms = 15000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
   const card = () => $('.tour-card h3')?.textContent
   const byText = (selector, text) => [...document.querySelectorAll(selector)].find((el) => el.textContent.includes(text))
   const note = () => seen.push(`${card()}: ${$('.tour-card p')?.textContent}`)
@@ -12,7 +9,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   const keys = (...ks) => () => ks.forEach((k) => keydown(document.body, k))
   // Waits for the card the tour goes on to, notes it and lets it be read.
   const then = async (title, hold = 1800) => {
-    await until(() => card() === title)
+    await until(`the card “${title}”`, () => card() === title).catch(() => null)
     note()
     await sleep(hold)
   }
@@ -20,7 +17,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   const next = async (hold = 1600) => {
     const was = $('.tour-card .muted')?.textContent
     await click($('.tour-card button.primary'))
-    await until(() => !$('.tour') || $('.tour-card .muted')?.textContent !== was)
+    await until('the next card', () => !$('.tour') || $('.tour-card .muted')?.textContent !== was).catch(() => null)
     if (card()) note()
     await sleep(hold)
   }
@@ -29,7 +26,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
     await typeIn($('.palette input'), name, 45)
     await sleep(400)
     await click(byText('.palette-item', name))
-    await until(() => card())
+    await until('the first card', () => card()).catch(() => null)
     note()
     await sleep(2000)
   }
@@ -47,14 +44,14 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   await then('Not now')
   seen.push(`after Z: ${document.querySelectorAll('.list .list-row').length} rows`)
   await press('H', key('h'))
-  await until(() => $('.scrim.high .palette'))
+  await until('the palette', () => $('.scrim.high .palette')).catch(() => null)
   await sleep(1400)
   await press('Esc', () => keydown($('.scrim.high .palette input'), 'Escape'))
   await then('Quiet a thread')
   await next()
   await press('⌘A', key('a', { metaKey: true }))
-  await until(() => !$('.tour'))
-  seen.push(`tour over: ${!$('.tour')}`)
+  await until('the tour over', () => !$('.tour')).catch(() => null)
+  seen.push(`tour over:${!$('.tour')}`)
   await sleep(800)
   await press('Esc', key('Escape'))
   await sleep(600)
@@ -70,10 +67,10 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   await then('Your signature', 2200)
   for (let i = 0; i < 7; i++) await next()
   await click($('.composer-foot button[aria-label="Discard"]'))
-  await until(() => $('.sheet.confirm'))
+  await until('the confirmation', () => $('.sheet.confirm')).catch(() => null)
   await sleep(900)
   await click(byText('.sheet.confirm button', 'Discard'))
-  await until(() => !$('.tour'))
+  await until('the tour over', () => !$('.tour')).catch(() => null)
   seen.push(`composer gone: ${!$('.composer')}, tour over: ${!$('.tour')}`)
   await sleep(800)
 
@@ -119,7 +116,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   await press('↵', () => field.form.requestSubmit())
   await then('Keep a search')
   await press('⌘S', () => keydown(field, 's', { metaKey: true }))
-  await until(() => $('.palette input'))
+  await until('the palette', () => $('.palette input')).catch(() => null)
   await typeIn($('.palette input'), 'Lena', 70)
   await press('↵', () => keydown($('.palette input'), 'Enter'))
   await then('As you’d say it')
@@ -137,7 +134,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   await then('People', 1400)
   await press('Esc', () => keydown(document.activeElement, 'Escape'))
   await press('G P', keys('g', 'p'))
-  await until(() => card() === 'Find someone' || card() === 'No one here yet')
+  await until('the People card', () => card() === 'Find someone' || card() === 'No one here yet').catch(() => null)
   note()
   await sleep(1800)
   // With no one in People yet, Continue ends the tour; Find someone has no one to find.
@@ -146,7 +143,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
     await press('/', key('/'))
     await sleep(300)
     await typeIn(document.activeElement, 'Le', 120)
-    await until(() => !$('.tour'))
+    await until('the tour over', () => !$('.tour')).catch(() => null)
   }
   seen.push(`people found: ${[...document.querySelectorAll('.contacts .name, .contacts [role=option]')].slice(0, 3).map((n) => n.textContent).join(' | ')}`)
   await sleep(1200)
@@ -159,12 +156,12 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   await then('Sizes')
   await drag($('.sash'), 70)
   // The test account has only the folders the server keeps, which take no color: the tour has one made first.
-  await until(() => card() === 'A folder of your own' || card() === 'Folder colors')
+  await until('the folder card', () => card() === 'A folder of your own' || card() === 'Folder colors').catch(() => null)
   note()
   await sleep(2000)
   if (card() === 'A folder of your own') {
     await click(byText('.tour-card button', 'New folder'))
-    await until(() => $('.palette input'))
+    await until('the palette', () => $('.palette input')).catch(() => null)
     await typeIn($('.palette input'), 'Receipts', 70)
     await press('↵', () => keydown($('.palette input'), 'Enter'))
     await then('Folder colors')
@@ -173,7 +170,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   await sleep(700)
   seen.push(`menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(' | ')}, card still: ${card()}`)
   await click(byText('.context-menu button', 'Color'))
-  await until(() => $('.palette input'))
+  await until('the palette', () => $('.palette input')).catch(() => null)
   await sleep(900)
   seen.push(`card while picking: ${card()}`)
   await click(byText('.palette-item', 'Green') ?? $('.palette-item'))

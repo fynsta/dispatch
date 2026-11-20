@@ -1,6 +1,6 @@
 // Read receipts: mail that asks for one says who asks, and sends it at a click; one that comes back says who opened which
 // message, and Find message opens it; ⌘⇧R in the composer asks for one; Settings → General says what to do when asked.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, top }) => {
   const seen = []
   const ask = () => $('.receipt-ask')?.textContent.trim() ?? 'none'
   const card = () => $('.note.receipt')
@@ -12,7 +12,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
   await say('Anna asks to know you opened her mail', 2400)
   await click(button(/^Send receipt$/))
   // The backend sends it in real time, slower than the page's clock.
-  for (const end = Date.now() + 15000; !/sent to/.test(ask()) && Date.now() < end; ) await sleep(200)
+  await until('the receipt sent', () => /sent to/.test(ask()), 15000).catch(() => null)
   await sleep(600)
   seen.push(`after Send receipt: ${ask()}`)
   await say('One click sends it, and it isn’t asked again', 2400)

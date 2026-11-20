@@ -3,10 +3,12 @@ import { call } from '../api'
 import { stepped } from '../listKeys'
 import { byNextBirthday, filterContacts, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/Contacts'
 import type { NewContactFields } from '../people/NewContact'
-import { useCalled, useDirectory } from '../useCalled'
+import { useCalled } from '../useCalled'
+import { useDirectory } from '../people/directory'
 import { useData } from './data'
 import { usePlace } from './places'
 import { sectionOn } from '../../../server/sections.ts'
+import { domainOf } from '../../../server/text/addresses.ts'
 import type { AddressBook, ContactGroup, Correspondent, DirectoryPerson } from '../../../server/api/people.js'
 
 /** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
@@ -176,7 +178,7 @@ export function usePeopleList({
     setContacts((list) =>
       !added || list?.some((c) => c.address === address)
         ? (list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
-        : [...(list ?? []), { address, name, organization: organization || null, title: null, domain: address.split('@')[1] ?? null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }],
+        : [...(list ?? []), { address, name, organization: organization || null, title: null, domain: address.includes('@') ? domainOf(address) : null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }],
     )
     setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
     if (added && inContacts) (setContactFilter(''), (pickWhenListed.current = address))

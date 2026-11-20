@@ -4,21 +4,20 @@ import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNod
 import { withAll } from './Contacts'
 import { ContactFacts } from './ContactFacts'
 import { AllowAccess } from '../settings/Access'
-import { displayName } from '../api'
-import { placeName, wallOf } from '../calendar/calendar'
+import { displayName } from '../../../server/text/addresses.ts'
+import { placeName, theirTime } from '../dates'
 import { placed, useZones, whyThere } from '../calendar/zones'
 import { ZonePicker } from '../calendar/ZonePicker'
 import { groupKind } from './groups'
-import { shortDate } from '../mail/MessageList'
+import { shortDate } from '../times'
 import { Avatar } from '../components/Avatar'
 import { hueFor } from '../../../server/colors.ts'
 import { labelled } from '../../../server/contacts/address-labels.ts'
-import { AccountBadge } from '../mail/Sidebar'
+import { AccountBadge } from '../components/AccountBadge'
 import { locale, t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'
-import { clock } from '../times'
-import { size } from '../compose/largest'
-import { Action } from '../mail/Toolbar'
+import { size } from '../sizes'
+import { Action } from '../components/Action'
 import { HeadActions } from '../components/SectionHead'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
@@ -397,15 +396,6 @@ function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
   )
 }
 
-/** The time in `zone` at `now`: "16:40", "02:10 tomorrow"; null when it matches the local time. */
-export function theirTime(zone: string, now: Date) {
-  const there = wallOf(now, zone)
-  const mine = wallOf(now)
-  if (there.date === mine.date && there.time === mine.time) return null
-  const time = clock(new Date(`${there.date}T${there.time}:00`))
-  const days = Math.round((Date.parse(there.date) - Date.parse(mine.date)) / 86_400_000)
-  return days > 0 ? t('{time} tomorrow', { time }) : days < 0 ? t('{time} yesterday', { time }) : time
-}
 
 /** Message count with someone and since when; says "so far" while syncing. */
 function counted(count: number, from: string, syncing: boolean) {

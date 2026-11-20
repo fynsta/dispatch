@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
-import { accountName, call } from '../api'
+import { call } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
+import { displayName } from '../../../server/text/addresses.ts'
 import { Ask, Confirm, type Answer } from '../components/Confirm'
 import type { Command } from '../components/Palette'
-import { calendarName, colorOf } from './Calendars'
+import { calendarName, colorOf } from './calendar'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
 import { EventEditor } from './EventEditor'
 import { defaultCalendar, remember, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
-import { flightText } from '../mail/Flights'
-import { stayText } from '../mail/Hotels'
-import { appointmentText, journeyText, tableText, ticketText } from '../mail/Bookings'
+import { bookingText } from '../mail/bookingText'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which as Occurrences, Occurrence } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
@@ -23,27 +23,6 @@ import { phrase } from '../../../server/text/i18n.ts'
  * editor, and the confirmations before changing or deleting (for repeating events: this one, this and following, or all).
  * `useEventActions` holds the dialogs, shared by the calendar, the day panel beside the mail and the palette.
  */
-
-/** Event notes for a booking, matching what "Add to calendar" on the booking card writes; '' for unknown kinds. */
-export function bookingText(booking: Booking) {
-  switch (booking.kind) {
-    case 'flights':
-      return flightText(booking.booked)
-    case 'hotels':
-      return stayText(booking.booked)
-    case 'trains':
-    case 'buses':
-      return journeyText(booking.booked)
-    case 'restaurants':
-      return tableText(booking.booked)
-    case 'tickets':
-      return ticketText(booking.booked)
-    case 'appointments':
-      return appointmentText(booking.booked)
-    default:
-      return ''
-  }
-}
 
 /** An event opened for editing or copying, with its booking mail if any. */
 type Opened = CalendarEvent & { booked?: Booking }
@@ -190,7 +169,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
     ...eventDraft(event, event.booked),
   })
-  const organizerOf = (event: CalendarEvent) => event.organizer?.name || event.organizer?.address || t('its organizer')
+  const organizerOf = (event: CalendarEvent) => displayName(event.organizer ?? {}) || t('its organizer')
   // Loads an event with its booking mail; if the event has no description, the mail supplies it (Gmail's own events carry only a "hidden by Google" note).
   const opened = (id: string): Promise<Opened> =>
     call('GET /api/event', { id }).then((event) =>

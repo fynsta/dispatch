@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
 import { freeTimes, isFree, settled, type Busy } from './availability.ts'
-import { DAY } from './ical.ts'
+import { DAY_MS, isDay } from '../text/dates.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../text/fold.ts'
 import * as log from '../log.ts'
@@ -71,7 +71,7 @@ export function linkId(name: string) {
 
 const MINUTE = 60_000
 // A single-use link expires two weeks after it is made (a booking's cancel token, when its meeting is over).
-const RUNS = 14 * DAY
+const RUNS = 14 * DAY_MS
 const MOST_GUESTS = 2
 const HOURLY = 5
 const LIMITS = { one: 60, all: 600 }
@@ -98,7 +98,7 @@ export function start(given: Partial<Deps>) {
  */
 function load(now = Date.now()): Data {
   const data: Data = { settings: null, personal: null, address: null, links: [], bookings: [], ...bookingData() }
-  data.bookings = data.bookings.filter((b) => Date.parse(b.end) > now - 2 * DAY)
+  data.bookings = data.bookings.filter((b) => Date.parse(b.end) > now - 2 * DAY_MS)
   return data
 }
 const save = (data: Partial<Data>) => saveBookingData(data)
@@ -111,7 +111,16 @@ export function configure(given: { settings: Data['settings']; personal?: Data['
 }
 
 const settingsOf = (data: Data) => settled(data.settings ?? undefined)
+/** A booking's event title: the settings' template with the booker's name. */
+const titleFor = (config: ReturnType<typeof settingsOf>, name: string) => (config.title || '{name}').replace(/\{name\}/g, () => name)
 const urlOf = (data: Data, id: string) => `${data.address}/book/${id}`
+const cancelLink = (data: Data, token: string) => `${data.address}/book/cancel/${token}`
+
+/** The token of the booking whose cancel link, on the server at `address`, is in `text` (its event's notes); null for none. */
+export function bookingIn(text: string, address: string) {
+  const found = text.match(/(https?:\/\/\S+?)\/book\/cancel\/([a-z0-9]+)/)
+  return found && found[1] === address.replace(/\/+$/, '') ? found[2] : null
+}
 
 /**
  * Creates a single-use link for meetings of `length` minutes on `days`, for the recipients in `to`, booking into
@@ -129,7 +138,7 @@ export function makeLink({ length, days, to, calendar }: BookingLinkFields, now 
     made: new Date(now).toISOString(),
     until: new Date(now + RUNS).toISOString(),
     length,
-    days: Array.isArray(days) ? days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [],
+    days: Array.isArray(days) ? days.filter(isDay) : [],
     to: (Array.isArray(to) ? to : []).map((a) => String(a).trim().toLowerCase()).filter(isAddress),
     calendar: typeof calendar === 'string' && calendar ? calendar : null,
     booked: null,
@@ -168,7 +177,7 @@ export function about(id: string, now = Date.now()) {
   const link = find(data, id, now)
   if (!link) return null
   const config = settingsOf(data)
-  return { kind: link.kind, name: config.name || '', line: config.line || '', lengths: link.lengths, zone: config.zone || 'UTC', to: link.to?.length === 1 ? link.to[0] : '' }
+  return { kind: link.kind, name: config.name || '', line: config.line || '', lengths: link.lengths, zone: config.zone, to: link.to?.length === 1 ? link.to[0] : '' }
 }
 
 /**
@@ -177,7 +186,7 @@ export function about(id: string, now = Date.now()) {
  */
 function busyFor(data: Data, now: number, calendar: string | null = data.settings?.bookedIn ?? null): Busy[] {
   const config = settingsOf(data)
-  const [from, to] = [now - DAY, now + (config.ahead + 2) * DAY]
+  const [from, to] = [now - DAY_MS, now + (config.ahead + 2) * DAY_MS]
   const ownBookings = standing(data).map((b) => ({ start: b.start, end: b.end }))
   return [...deps.busy(from, to, deps.counting(config.busy ?? {})), ...(calendar ? deps.busy(from, to, [calendar]) : []), ...ownBookings]
 }
@@ -214,7 +223,7 @@ export function free(length: number | string, now = Date.now(), calendar?: strin
     free: freeTimes(config, { busy, booked: booked(data), now, length: Number(length) }),
     busy: busy.map(({ start, end, allDay }) => ({ start, end, allDay: Boolean(allDay) })),
     hours: config.hours,
-    zone: config.zone || 'UTC',
+    zone: config.zone,
   }
 }
 
@@ -307,9 +316,9 @@ async function booking(id: string, form: Form, now: number) {
   const calendar = (link.calendar as string)
   const end = new Date(Date.parse(start) + length * MINUTE).toISOString()
   const token = randomLetters(20)
-  const cancelUrl = `${data.address}/book/cancel/${token}`
+  const cancelUrl = cancelLink(data, token)
   const draft = {
-    summary: (config.title || '{name}').replace(/\{name\}/g, () => name).slice(0, 200),
+    summary: titleFor(config, name).slice(0, 200),
     start,
     end,
     allDay: false,
@@ -327,7 +336,7 @@ async function booking(id: string, form: Form, now: number) {
   log.info('booking: booked', { link: link.kind, guests: guests.length })
   const note = String(form.note ?? '').trim().slice(0, 1000)
   // The note stays out of the event, which goes to the guests.
-  const when = whenText(start, config.zone || 'UTC', noticeLocale())
+  const when = whenText(start, config.zone, noticeLocale())
   deps.notice(note ? t('{name} booked {when}: “{note}”', { name, when, note }) : t('{name} booked {when}.', { name, when }))
   // Also mail the owner, so the booking reaches their phone and stays in the inbox; replies go to the booker. This mail
   // is in Dispatch's language and includes the note; the event, which goes to the guests, does not.
@@ -335,7 +344,7 @@ async function booking(id: string, form: Form, now: number) {
     subject: t('Booked: {event}, {when}', { event: draft.summary, when }),
     replyTo: address,
     text: [
-      t('{name} ({address}) booked {span}.', { name, address, span: spanText(start, end, config.zone || 'UTC') }),
+      t('{name} ({address}) booked {span}.', { name, address, span: spanText(start, end, config.zone) }),
       guests.length ? t('Guests: {guests}', { guests: guests.join(', ') }) : '',
       note ? t('Note: “{note}”', { note }) : '',
       guests.length
@@ -359,7 +368,7 @@ export function cancelling(token: string, now = Date.now()) {
   if (!stored) return null
   const config = settingsOf(data)
   const occurrence = stored.uid ? deps.occurrence(stored.calendar, stored.uid) : null
-  return { name: config.name || '', title: (config.title || '{name}').replace(/\{name\}/g, () => stored.name), start: stored.start, end: stored.end, zone: config.zone || 'UTC', gone: !occurrence || Date.parse(occurrence.start) !== Date.parse(stored.start), link: stored.link === data.personal?.id ? urlOf(data, stored.link) : null }
+  return { name: config.name || '', title: titleFor(config, stored.name), start: stored.start, end: stored.end, zone: config.zone, gone: !occurrence || Date.parse(occurrence.start) !== Date.parse(stored.start), link: stored.link === data.personal?.id ? urlOf(data, stored.link) : null }
 }
 
 /**

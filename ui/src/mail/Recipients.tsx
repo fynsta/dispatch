@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { displayName } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { useAsked } from '../useCalled'
 import type { Bodies } from './bodies'
 import { t, tx } from '../i18n'
@@ -12,6 +12,9 @@ export const FIELDS: Field[] = ['to', 'cc', 'bcc']
 
 /** Someone as a line of who a message went to names them: the user as "me". */
 export const recipientName = (person: Person, own: (p: Person) => boolean) => (own(person) ? t('me') : displayName(person))
+
+/** Someone as a message's sender or a row names them: the user as "Me". */
+export const senderName = (person: Person, own: (p: Person) => boolean) => (own(person) ? t('Me') : displayName(person))
 
 type PersonActions = { own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 

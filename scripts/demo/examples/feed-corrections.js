@@ -1,22 +1,22 @@
 // A Daring Fireball post put right after it went out: open in the reader, it takes the correction when the feed is
 // fetched again, and its ★ permalink, which the feed ends each post with, isn't shown. Then a post quoting a prompt in a
 // <pre> with long lines, which wrap rather than shrinking the post to fit them.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, shot }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, shot }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .sidebar-list .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const doc = () => $('iframe.mail')?.contentDocument
   const says = () => doc()?.body?.textContent.replace(/\s+/g, ' ').trim() ?? ''
   async function open(name, ready) {
-    for (let i = 0; i < 40 && !feedRow(name); i++) await sleep(250)
+    await until('the feed', () => feedRow(name), 10000).catch(() => null)
     await click(feedRow(name))
-    for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)
+    await until('the list', () => $('.list .list-row'), 10000).catch(() => null)
     await click($('.list .list-row'))
-    for (let i = 0; i < 60 && !ready(says()); i++) await sleep(250)
+    await until('the post', () => ready(says()), 15000).catch(() => null)
     await sleep(600)
   }
 
   const rail = () => [...document.querySelectorAll('.section-rail button')].find((b) => b.textContent.startsWith('Feeds'))
-  for (let i = 0; i < 40 && !rail(); i++) await sleep(250)
+  await until('the rail', () => rail(), 10000).catch(() => null)
   await click(rail())
 
   await open('Daring Fireball', (text) => text.includes('Jay Peters'))
@@ -29,7 +29,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, shot }) => {
   await typeIn($('.palette-input input'), 'refresh', 60)
   await sleep(500)
   await press('↵', () => keyHere('Enter'))
-  for (let i = 0; i < 60 && !says().includes('shifty'); i++) await sleep(250)
+  await until('the correction', () => says().includes('shifty'), 15000).catch(() => null)
   await sleep(600)
   seen.push(`after the feed corrected it: “${says()}”`)
   await say('Its feed puts it right, and the open post shows the correction', 3000)

@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto'
 import type { Account } from '../accounts/accounts.ts'
 import { askGoogle, googlePages, lacksScope, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
-import { GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { hasScope } from '../accounts/oauth.ts'
+import { GOOGLE_CONTACTS_WRITE_SCOPE } from '../accounts/google.ts'
 import * as log from '../log.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { googleList, seldom } from './changes.ts'
-import { GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
+import { bare, GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
 import type { GoogleDetails } from './contactfields.ts'
 import { noDetails } from './details.ts'
 import { recordId } from './duplicates.ts'
@@ -157,7 +158,6 @@ function withLabel({ type, formattedType, ...entry }: { type?: string; formatted
 /** People API `people:updateContact`. Existing addresses keep Google's type unless labelled, the organisation keeps its department, and unchanged phones, postal addresses and websites keep Google's form. */
 async function edit(account: Account, contact: string, { name, organization, title, addresses, labels, details }: Fields) {
   const person = await peopleApi(account, `${contact}?personFields=names,emailAddresses,organizations,${GOOGLE_DETAILS}`)
-  const bare = ({ metadata, ...rest }: { metadata?: unknown; [field: string]: unknown }) => rest
   const [org = {}, ...orgs] = (person.organizations ?? []).map(bare)
   const names = person.names?.[0]?.displayName === name ? person.names.map(bare) : name ? [{ unstructuredName: name }] : []
   await peopleApi(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations${details ? `,${GOOGLE_DETAILS}` : ''}`, {
@@ -187,6 +187,42 @@ async function photo(account: Account, contact: string): Promise<Picture | null>
 
 async function setPhoto(account: Account, contact: string, picture: Picture) {
   await peopleApi(account, `${contact}:updateContactPhoto`, { method: 'PATCH', body: { photoBytes: picture.data } })
+}
+
+/*
+ * Labels, made and changed with the same permission as Save to contacts. Someone added to a label who isn't a contact
+ * yet is saved as one first, since a label holds only contacts.
+ */
+
+/** Creates an empty label; returns its resource name, the group id. */
+export async function newGoogleGroup(account: Account, name: string): Promise<string> {
+  const made = await peopleApi(account, 'contactGroups', { method: 'POST', body: { contactGroup: { name } } })
+  log.info('contacts: made a label', { account: account.id })
+  return made.resourceName
+}
+
+/** Renames a label, or deletes it when `rename` is empty; its contacts are kept. */
+export async function changeGoogleLabel(account: Account, group: string, { rename }: { rename?: string | null }) {
+  if (rename) {
+    const label = await peopleApi(account, group)
+    await peopleApi(account, group, { method: 'PUT', body: { contactGroup: { name: rename, etag: label.etag } } })
+  } else await peopleApi(account, `${group}?deleteContacts=false`, { method: 'DELETE' })
+  log.info(rename ? 'contacts: renamed a label' : 'contacts: deleted a label', { account: account.id })
+}
+
+/** Adds someone to a label (saving them as a contact first if needed) or removes an address from it. */
+export async function changeGoogleGroup(account: Account, group: string, { add, remove }: { add?: { address: string; name?: string }; remove?: string }) {
+  if (add) {
+    const address = String(add.address).trim().toLowerCase()
+    const [found] = await contactsWith(account, address)
+    const contact = found ?? (await save(account, { address, name: String(add.name ?? '').trim(), organization: '' }))
+    await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
+  }
+  if (remove) {
+    const contacts = await contactsWith(account, String(remove).trim().toLowerCase())
+    if (contacts.length) await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToRemove: contacts } })
+  }
+  log.info('contacts: changed who is in a label', { account: account.id })
 }
 
 export const google: ContactSource = { people, listsPictures: true, mayWrite, save, find: async (account, address) => (await contactsWith(account, address))[0], edit, remove, photo, setPhoto }

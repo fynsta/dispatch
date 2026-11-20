@@ -1,6 +1,6 @@
 // Today among the feeds' own views, and Mark all read from the right-click menu of a folder of feeds, of Today and of the
 // rest, or from ⌘K for what shows; Z marks them unread again. The seed's feeds are served on this Mac by feeds.mjs.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, rightClick }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, rightClick }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const tree = () =>
@@ -18,7 +18,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, rightClick }) =>
   }
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
+  await until('the feeds', () => feedRow('Six Colors'), 10000).catch(() => null)
   seen.push(`feeds: ${tree()}`)
   await say('Today lists what the feeds brought today')
   await click(feedRow('Today'))

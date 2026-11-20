@@ -7,7 +7,8 @@ import { fromMail } from '../contacts/saved-names.ts'
 import { dataDir } from '../platform.ts'
 import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
 import { summary, type MessageRow } from './cachePages.ts'
-import { recipientsOf } from './cacheReading.ts'
+import { copiesOf, keptFolderFor, recipientsOf } from './cacheReading.ts'
+import { addWoken } from './woken.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
 import { previewOf } from './preview.ts'
@@ -129,7 +130,7 @@ const SCHEMA = `
     forwarded INTEGER NOT NULL DEFAULT 0,
     -- Whom to answer, its Reply-To, as JSON; null until fetched.
     reply_to TEXT,
-    -- Of recent mail, the file in cache/sources that keeps it as it came (see cacheSources.js), and the
+    -- Of recent mail, the file in cache/sources that keeps it as it came (see cacheSources.ts), and the
     -- bytes it takes; empty for one too large to keep, null until fetched.
     source TEXT,
     source_bytes INTEGER,
@@ -289,6 +290,18 @@ cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: strin
 draft?: boolean; answered?: boolean; forwarded?: boolean; bulk?: boolean; attachment?: boolean; snippet?: string
 body?: string|null; files?: File[]|null; labels?: string[]|null; zone?: string|null; emailId?: string|null
 origin?: Person|null; meeting?: boolean; list?: string
+}
+
+/**
+ * Records as woken now the messages just come into the inbox that the copy still has in the account's Snoozed folder:
+ * another app woke them, as Outlook does with what was snoozed there.
+ */
+export function wokenElsewhere(accountId: string, messageIds: (string | null)[]) {
+  const snoozed = keptFolderFor(accountId, 'snoozed')
+  if (!snoozed) return
+  const at = new Date().toISOString()
+  const back = messageIds.filter((id): id is string => copiesOf(accountId, id).some((copy) => copy.folder === snoozed))
+  if (back.length) addWoken(...back.map((messageId) => ({ accountId, folder: 'INBOX', messageId, at })))
 }
 
 /**

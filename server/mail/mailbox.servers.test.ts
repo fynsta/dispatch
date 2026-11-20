@@ -6,6 +6,7 @@ import { deliver, eventually, raw, seeder, serversReady, SIEVE, testAccount } fr
 import { settled } from '../contacts/writing.ts'
 import { block, unblock } from './block.ts'
 import * as mailbox from './mailbox.ts'
+import { setAutoReply } from './autoreply.ts'
 import * as rules from './rules.ts'
 import * as sieve from './sieve.ts'
 import * as connections from './connections.ts'
@@ -65,11 +66,11 @@ describe('Sieve on Dovecot', () => {
 
   it('sets the auto-reply', async () => {
     const reply = { enabled: true, subject: 'Away', text: 'Back on **Monday**.\nUntil then, ask "Ben".', start: '2026-10-24', end: '2026-11-01', audience: 'all' }
-    expect((await mailbox.setAutoReply(account, reply)).value).toEqual(reply)
+    expect((await setAutoReply(account, reply)).value).toEqual(reply)
     const script = await sieve.script(account, 'dispatch')
     expect(script).toContain('vacation :days 4 :subject "Away"')
     expect(script).toContain('include :personal "mine";')
-    expect((await mailbox.setAutoReply(account, { ...reply, enabled: false })).value.enabled).toBe(false)
+    expect((await setAutoReply(account, { ...reply, enabled: false })).value.enabled).toBe(false)
     expect(await sieve.script(account, 'dispatch')).not.toContain('vacation :days')
   })
 

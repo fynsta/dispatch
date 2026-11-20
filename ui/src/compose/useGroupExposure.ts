@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { addressIn } from '../../../server/text/addresses.ts'
-import { loadGroups } from './AddressInput'
+import { loadGroups } from '../people/suggestions'
 import { recipients } from './drafts'
 import type { ContactGroup } from '../../../server/api/people.js'
 import type { Draft } from '../../../server/api/compose.js'

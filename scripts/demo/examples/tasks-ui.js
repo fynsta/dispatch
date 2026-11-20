@@ -1,7 +1,7 @@
 // Tasks, reworked: stars as mail has them, the buttons over a task, notes formatted with links, steps to change and
 // reorder, putting tasks off from their menu, several picked at once, Starred and Done, and Lists' column, where a list
 // is renamed and takes tasks dropped on it; a long list name and subject no longer run into each other on a row.
-async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setValue, paste, row, act }) => {
+async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeIn, setValue, paste, row, act }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
@@ -9,10 +9,6 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
   const tool = (name) => $(`.task-tools button[aria-label="${name}"]`)
   const item = (re) => [...document.querySelectorAll('.context-menu button')].find((b) => re.test(b.textContent))
   const listItem = (re) => [...document.querySelectorAll('.task-lists-item')].find((b) => re.test(b.textContent))
-  const wait = async (check, timeout = 45000) => {
-    for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
-    return false
-  }
   // A task dragged onto a list, as the mouse drags it.
   const dropOn = act(async (from, to) => {
     await pointAt(from, 500)
@@ -27,24 +23,24 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
   })
 
   // A task from a conversation, to show a long list name and subject on one row later.
-  await wait(() => row(/Numbers for the Pitch Night/))
+  await until('the Numbers for the Pitch Night row', () => row(/Numbers for the Pitch Night/), 45000).catch(() => null)
   await click(row(/Numbers for the Pitch Night/))
   await sleep(800)
   await press('T', () => keydown(body, 't'))
-  await wait(() => $('.quick-task input'))
+  await until('the task field', () => $('.quick-task input'), 45000).catch(() => null)
   await typeIn($('.quick-task input'), 'Check the sponsor slides today')
   await press('↵', () => keydown($('.quick-task input'), 'Enter'))
-  await wait(() => !$('.quick-task'))
+  await until('the task field gone', () => !$('.quick-task'), 45000).catch(() => null)
 
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
-  await wait(() => rows().length >= 4)
+  await until('the tasks', () => rows().length >= 4, 45000).catch(() => null)
   await sleep(800)
   seen.push(`today: ${rows().join(' | ')}`)
 
   await say('Stars, as starred mail has them: on the row, on hover')
   await pointAt(taskRow(/Kick-Off/), 600)
   await click(taskRow(/Kick-Off/).querySelector('.task-row-star'))
-  await wait(() => taskRow(/Kick-Off/).querySelector('.task-row-star[aria-pressed=true]'))
+  await until('the star', () => taskRow(/Kick-Off/).querySelector('.task-row-star[aria-pressed=true]'), 45000).catch(() => null)
   seen.push(`starred from its row: ${Boolean(taskRow(/Kick-Off/).querySelector('.task-row-star[aria-pressed=true]'))}`)
   await sleep(600)
 
@@ -65,10 +61,10 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
   const adding = $('input[aria-label="Add a step"]')
   await typeIn(adding, 'Draft the story')
   await press('↵', () => keydown(adding, 'Enter'))
-  await wait(() => document.querySelectorAll('.step-title').length === 1)
+  await until('one step', () => document.querySelectorAll('.step-title').length === 1, 45000).catch(() => null)
   await sleep(400)
   await act(async () => paste(adding, { 'text/plain': '- Time it\n- Rehearse with Anna\n' }))()
-  await wait(() => document.querySelectorAll('.step-title').length === 3)
+  await until('three steps', () => document.querySelectorAll('.step-title').length === 3, 45000).catch(() => null)
   await sleep(900)
   seen.push(`steps: ${[...document.querySelectorAll('.step-title')].map((s) => s.value).join(' | ')}`)
 
@@ -78,7 +74,7 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
   await act(async () => setValue(first, 'Draft the story in three parts'))()
   await sleep(700)
   await press('⌥↓', () => keydown(first, 'ArrowDown', { altKey: true }))
-  await wait(() => document.querySelectorAll('.step-title')[1]?.value === 'Draft the story in three parts')
+  await until('the second step', () => document.querySelectorAll('.step-title')[1]?.value === 'Draft the story in three parts', 45000).catch(() => null)
   await sleep(900)
   seen.push(`steps after ⌥↓: ${[...document.querySelectorAll('.step-title')].map((s) => s.value).join(' | ')}`)
   document.activeElement?.blur()
@@ -89,12 +85,12 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
   await sleep(900)
   seen.push(`menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(' | ')}`)
   await click(item(/^Tomorrow/))
-  await wait(() => !taskRow(/Kick-Off/))
+  await until('the Kick-Off task gone', () => !taskRow(/Kick-Off/), 45000).catch(() => null)
   await sleep(900)
 
   await say('Overdue tasks move to today at once')
   await click([...document.querySelectorAll('.task-group-action')][0])
-  await wait(() => !$('.task-group.late'))
+  await until('the late group gone', () => !$('.task-group.late'), 45000).catch(() => null)
   await sleep(1000)
   seen.push(`after moving to today: ${rows().join(' | ')}`)
 
@@ -105,7 +101,7 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
   await sleep(600)
   seen.push(`picked: ${document.querySelectorAll('.task[data-marked]').length}, page says: ${$('.task-picked')?.textContent}`)
   await press('E', () => keydown(body, 'e'))
-  await wait(() => !taskRow(/receipts/))
+  await until('the receipts task gone', () => !taskRow(/receipts/), 45000).catch(() => null)
   await sleep(900)
   seen.push(`toast: ${$('[role=status]')?.textContent}`)
 
@@ -119,17 +115,17 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
 
   await say('Lists have a column of their own, as folders do')
   await press('⌘4', () => keydown(body, '4', { metaKey: true }))
-  await wait(() => $('.task-lists'))
+  await until('the lists', () => $('.task-lists'), 45000).catch(() => null)
   await sleep(700)
   await click(listItem(/New list/))
-  await wait(() => $('.palette input'))
+  await until('the palette', () => $('.palette input'), 45000).catch(() => null)
   await typeIn($('.palette input'), 'Main · Meine Aufgaben und Projekte')
   await press('↵', () => keydown($('.palette input'), 'Enter'))
-  await wait(() => listItem(/Meine Aufgaben/))
+  await until('the Meine Aufgaben list', () => listItem(/Meine Aufgaben/), 45000).catch(() => null)
   await sleep(800)
   await say('Drop tasks on a list to move them there')
   await dropOn(taskRow(/sponsor slides/), listItem(/Meine Aufgaben/))
-  await wait(() => [...document.querySelectorAll('.task-group')].some((g) => /Meine Aufgaben/.test(g.textContent) && g.nextElementSibling))
+  await until('the Meine Aufgaben group', () => [...document.querySelectorAll('.task-group')].some((g) => /Meine Aufgaben/.test(g.textContent) && g.nextElementSibling), 45000).catch(() => null)
   await sleep(900)
   await click(listItem(/Meine Aufgaben/))
   await sleep(1000)
@@ -137,7 +133,7 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, typeIn, setV
 
   await say('A long list name and subject give way on a row, cut short')
   await press('⌘1', () => keydown(body, '1', { metaKey: true }))
-  await wait(() => taskRow(/sponsor slides/))
+  await until('the sponsor slides task', () => taskRow(/sponsor slides/), 45000).catch(() => null)
   await sleep(600)
   const slides = taskRow(/sponsor slides/)
   await pointAt(slides.querySelector('.task-about'), 1800)

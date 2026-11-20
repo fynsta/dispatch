@@ -8,7 +8,7 @@ import * as scheduler from '../scheduler.ts'
 import { dataDir } from '../platform.ts'
 import { helper } from './helper.ts'
 import { during } from '../stalls.ts'
-import { linkOf } from './shortcuts.ts'
+import { messageLink } from './dispatchLinks.ts'
 import { keptSince } from '../mail/sync.ts'
 import { t } from '../text/words.ts'
 
@@ -72,7 +72,7 @@ function itemsOf(accounts: Account[], since = keptSince()) {
   for (const message of cached.forSpotlight(since, skip, MOST)) {
     const account = byId.get(message.accountId)
     if (!account || !message.messageId) continue
-    const id = linkOf(message.messageId, account.email)
+    const id = messageLink(message.messageId, account.email)
     const from = { name: message.from?.name ?? '', address: message.from?.address ?? '' }
     items.set(id, { id, domain: account.id, subject: message.subject, from, to: (message.to ?? []).map((recipient: { address: string }) => recipient.address).filter(Boolean), date: new Date(message.date).toISOString(), text: message.text ?? '' })
   }
@@ -111,27 +111,8 @@ async function step() {
   return { added: changed.length, removed: gone.length }
 }
 
-// One run at a time; a request during a run triggers one more run afterwards.
-let running: Promise<{ added: number; removed: number } | null> | null = null
-let again = false
-
 /** Syncs Spotlight with the copy once the current run ends; resolves when done and never rejects. */
-export function update() {
-  if (running) {
-    again = true
-    return running
-  }
-  running = during('spotlight', async () => {
-    let result
-    do {
-      again = false
-      result = await step().catch((error) => (log.warn('spotlight: could not update', { error }), null))
-    } while (again)
-    running = null
-    return result
-  })
-  return running
-}
+export const update = scheduler.oneAtATime(() => during('spotlight', () => step().catch((error) => (log.warn('spotlight: could not update', { error }), null))))
 
 let waiting: scheduler.Loop | undefined
 

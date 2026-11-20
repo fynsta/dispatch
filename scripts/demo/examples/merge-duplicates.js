@@ -1,7 +1,7 @@
 // Merge duplicate contacts: Anna and Jonas are each saved twice in a CardDAV address book (Radicale). ⌘K finds them; the
 // sheet keeps the fullest, shows what the merge leaves, and ↵ merges. Z takes Jonas's merge back while it waits, and it
 // is merged again; once done, Radicale holds one card for each. Mara and the reception share a number but are two people.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, pointAt }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent}${r.querySelector('.contact-more-addresses')?.textContent ?? ''}`)
   const sheet = () => $('.contact-merge')
@@ -10,9 +10,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, pointAt }) => {
   const toast = () => $('.toast')?.textContent ?? ''
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
   const here = (label, k) => press(label, () => keyHere(k))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   async function openSheet() {
     await key('⌘K', 'k', { metaKey: true })
     await until('the palette', () => $('.palette input'))

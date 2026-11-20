@@ -1,12 +1,9 @@
 // Settings, redesigned: its sections in groups, the accounts with what each is used for, a Google account's permissions
 // as one card, Calendars and Tasks as sections of their own; and adding a Google account again asks for everything it
 // lacks at once, on one consent screen. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, setValue, click, consent }) => {
+async ({ sleep, until, $, say, press, keydown, setValue, click, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(800)
 

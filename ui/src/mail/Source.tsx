@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useCalled } from '../useCalled'
 import { Dialog } from '../components/Dialog'
 import { t } from '../i18n'
+import { toClipboard } from '../clipboard'
 import type { Summary } from '../../../server/api/mail.js'
 
 // Characters shown on screen; longer sources are truncated there, but Copy copies everything.
@@ -18,7 +19,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
 
   function copy() {
     if (text === null) return
-    navigator.clipboard.writeText(text).then(() => setCopied(true))
+    void toClipboard(text).then(setCopied)
   }
 
   return (

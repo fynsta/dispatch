@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { calendarChoices, saveCalendarChoices, type CalendarChoices, type Subscription } from './choices.ts'
 import { listAccounts } from '../accounts/accounts.ts'
+import { hexColor } from '../colors.ts'
 import * as mscal from './mscal.ts'
 import { FROM_GMAIL } from './events.ts'
 import { calendarOf, first, readEvent, text } from './ical.ts'
@@ -12,7 +13,8 @@ import { t } from '../text/words.ts'
 import type { Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { addressOf, fromFile, get, subscriptionCalendars } from './subscriptions.ts'
-import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { msOf } from '../text/dates.ts'
+import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, occurrencesOfResource, ownReminders, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf, type RemoteCalendar } from './sources.ts'
 import type { CalendarAccount as Account } from './caldav.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
@@ -44,9 +46,10 @@ export function update(id: string, { name, color, hidden }: Routes['PATCH /api/c
     const { [id]: _, ...names } = choices.names
     changes.names = name.trim() ? { ...names, [id]: name.trim() } : names
   }
-  if (color === null || (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))) {
+  const hex = hexColor(color)
+  if (color === null || hex) {
     const { [id]: _, ...colors } = choices.colors
-    changes.colors = color ? { ...colors, [id]: color } : colors
+    changes.colors = hex ? { ...colors, [id]: hex } : colors
   }
   if (typeof hidden === 'boolean') changes.hidden = [...choices.hidden.filter((h) => h !== id), ...(hidden ? [id] : [])]
   saveCalendarChoices(changes)
@@ -148,15 +151,9 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
         )
         .all(to, from) as OccurrenceRow[])
   } else {
-    const sources = Object.fromEntries(
-      (data().prepare('SELECT id, source FROM calendars').all() as Pick<CalendarRow, 'id' | 'source'>[]).map((c) => [c.id, c.source]),
-    )
+    const sources = sourcesById()
     found = (data().prepare('SELECT calendar, href, ics FROM resources').all() as Pick<ResourceRow, 'calendar' | 'href' | 'ics'>[])
-      .flatMap((r) =>
-        occurrencesIn(r.ics, from, to, ownersOf(sources[r.calendar]), sources[r.calendar] === SUBSCRIPTION).map(
-          (o) => ({ ...o, calendar: r.calendar, href: r.href }),
-        ),
-      )
+      .flatMap((r) => occurrencesOfResource(r, from, to, sources))
       .sort((a, b) => a.startMs - b.startMs || Number(b.allDay) - Number(a.allDay) || a.endMs - b.endMs)
   }
   return found.filter((o) => !hiddenIds.has(o.calendar)).map(shape)

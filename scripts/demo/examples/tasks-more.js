@@ -1,7 +1,7 @@
 // Tasks, phase 4: ⌘J suggests the tasks a conversation asks of you, ↵ making each, linked to it; and a task that
 // repeats, read from the line ("every week"), whose next one is made as it is ticked off. The seed turns on AI, with a
 // stand-in that answers as the seed says.
-async ({ sleep, $, say, press, keydown, typeIn, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, row }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
@@ -9,22 +9,17 @@ async ({ sleep, $, say, press, keydown, typeIn, click, row }) => {
   const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent))
   const panel = () => $('.ai-tasks')
   const line = () => $('.quick-task input')
-  // The page runs faster than the backend does: what waits for it waits long enough on its clock.
-  const wait = async (check, timeout = 45000) => {
-    for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
-    return false
-  }
 
   await say('⌘J finds what a conversation asks of you', 1800)
-  await wait(() => row(/Contract renewal/))
+  await until('the Contract renewal row', () => row(/Contract renewal/), 45000).catch(() => null)
   await click(row(/Contract renewal/))
   await sleep(900)
   await press('⌘J', () => keydown(body, 'j', { metaKey: true }))
-  await wait(() => button(/Suggest tasks/))
+  await until('Suggest tasks', () => button(/Suggest tasks/), 45000).catch(() => null)
   await sleep(2400)
   await say('Suggest tasks lists them')
   await click(button(/Suggest tasks/))
-  await wait(() => document.querySelectorAll('.suggested-task').length)
+  await until('the suggestions', () => document.querySelectorAll('.suggested-task').length, 45000).catch(() => null)
   await sleep(1200)
   seen.push(`suggested: ${[...document.querySelectorAll('.suggested-title')].map((n) => n.textContent).join(' | ')}`)
   await say('↵ makes the one picked, linked to the conversation')
@@ -40,14 +35,14 @@ async ({ sleep, $, say, press, keydown, typeIn, click, row }) => {
 
   await say('A task that repeats: “every week”')
   await press('⇧T', () => keydown(body, 'T', { shiftKey: true }))
-  await wait(line)
+  await until('the line', line, 45000).catch(() => null)
   await typeIn(line(), 'Water the plants every week')
   await sleep(900)
   seen.push(`it read: ${$('.quick-task .quick-line-read')?.textContent}`)
   await press('↵', () => keydown(line(), 'Enter'))
   await sleep(1400)
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
-  await wait(() => rows().some((r) => r.includes('plants')))
+  await until('the plants task', () => rows().some((r) => r.includes('plants')), 45000).catch(() => null)
   await sleep(800)
   const plants = [...document.querySelectorAll('.tasks-list .task')].find((t) => t.textContent.includes('plants'))
   await click(plants)

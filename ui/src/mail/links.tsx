@@ -1,5 +1,6 @@
-// A URL in text, excluding trailing punctuation.
-const ADDRESS = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/g
+import { BARE_ADDRESS } from '../../../server/mail/markdown.ts'
+
+const ADDRESS = new RegExp(`(${BARE_ADDRESS})`, 'g')
 
 /** Turns URLs written as plain text in HTML mail into links, except inside links, form fields, scripts and styles. */
 export function linkText(doc: Document) {

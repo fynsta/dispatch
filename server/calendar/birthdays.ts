@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto'
-import { listAccounts } from '../accounts/accounts.ts'
-import { identities } from '../mail/identities.ts'
+import { everyOwnAddress } from '../mail/identities.ts'
 import { birthdayParts } from '../contacts/details.ts'
 import { savedContacts, unaddressed } from '../contacts/pictures.ts'
 import { together } from '../contacts/together.ts'
 import { fold } from '../text/fold.ts'
 import { BIRTHDAY, BIRTHDAY_OF, NO_ALARM } from './events.ts'
-import { escapeText, fold as foldLine } from '../text/contentlines.ts'
+import { escapeText, foldLine } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -23,7 +22,7 @@ type Birthday = { name: string; birthday: string; address: string | null }
 
 /** Everyone with a known birthday; `address` is null for contacts without one. */
 export async function birthdays(): Promise<Birthday[]> {
-  const own = new Set((await Promise.all(listAccounts().map((a) => identities(a)))).flat().map((i) => i.email))
+  const own = await everyOwnAddress()
   const saved = await savedContacts()
   const found: Birthday[] = []
   for (const addresses of together(saved, own)) {

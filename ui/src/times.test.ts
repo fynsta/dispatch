@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from './i18n'
-import { clock, describe as describeTime, parse, parseEvent, parseTask, sendChoices, snoozeChoices } from './times'
+import { clock, describe as describeTime, parse, parseEvent, parseTask, sendChoices, shortDate, snoozeChoices } from './times'
 
 // Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
 const now = new Date(2026, 9, 21, 10, 15)
@@ -555,5 +555,20 @@ describe('the words that lead to a time', () => {
     expect(parseTask('Report due friday', now)).toMatchObject({ title: 'Report' })
     setLanguage('de')
     expect(parseTask('Bericht bis Freitag', now)).toMatchObject({ title: 'Bericht', due: at(10, 23, 0) })
+  })
+})
+
+describe('shortDate', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('shortens the date by how recent it is', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
+    const today = new Date(2026, 9, 21, 9, 30)
+    expect(shortDate(today.toISOString())).toBe(clock(today))
+    const march = new Date(2026, 2, 5, 9)
+    expect(shortDate(march.toISOString())).toBe(march.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
+    const old = new Date(2025, 11, 31, 9)
+    expect(shortDate(old.toISOString())).toBe(old.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' }))
+    expect(shortDate(old.toISOString())).toContain('25')
   })
 })

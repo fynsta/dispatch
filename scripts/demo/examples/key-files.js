@@ -5,25 +5,22 @@
 // The keys in key-files.seed.json are test ones.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, fileOf }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, fileOf }) => {
   const seen = []
   const note = () => [...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()).join(' / ') || 'nothing'
   // The composer's buttons are icons, named by their labels.
   const lock = () => $('.composer button[aria-label=Encrypted], .composer button[aria-label="Not encrypted"]')?.getAttribute('aria-label')
   const unencryptable = () => $('.composer .unencryptable')?.textContent.trim() ?? 'nothing'
   const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
-  const until = async (test, tries = 40) => {
-    for (let i = 0; i < tries && !test(); i++) await sleep(250)
-  }
   // The reader shows in place of the list; Esc goes back to it.
   const open = async (re) => {
     if (!row(re)) await press('Esc', () => keydown(document.body, 'Escape'))
-    await until(() => row(re), 20)
+    await until('the mail', () => row(re), 5000).catch(() => null)
     await click(row(re))
-    await until(() => $('.reader .body, .reader .secured, .reader .caution'))
+    await until('the reader', () => $('.reader .body, .reader .secured, .reader .caution'), 10000).catch(() => null)
     await sleep(900)
   }
-  await until(() => $('.list-row'))
+  await until('the inbox', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1200)
   seen.push(`inbox: ${[...document.querySelectorAll('.list-row .subject')].map((r) => r.textContent).join(', ')}`)
 
@@ -46,7 +43,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await click(button(/^Add key…/))
   await sleep(500)
   await click(button(/^Add key$/))
-  await until(() => pgpKey.querySelector('.fingerprint'))
+  await until('the key', () => pgpKey.querySelector('.fingerprint'), 10000).catch(() => null)
   seen.push(`PGP key: ${pgpKey.querySelector('.certificate-what')?.textContent.trim().slice(0, 60)}`)
   await sleep(1200)
   await press('Esc', () => keydown(document.body, 'Escape'))
@@ -71,14 +68,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await typeIn(field('Subject'), 'The house')
   await typeIn(top(), 'Hi all, I will bring the key for the house. Please write back encrypted.', 36)
   await press('⌘⇧E', () => keyHere('E', { metaKey: true, shiftKey: true }))
-  await until(() => lock() === 'Encrypted', 10)
+  await until('the lock', () => lock() === 'Encrypted', 2500).catch(() => null)
   await sleep(1400)
   seen.push(`to all three: ${lock()}; can't: ${unencryptable()}`)
   await say('Encrypted to all three: Ben’s key came as a file, Max’s and Carla’s as gossip', 3200)
 
   await say('The Key button attaches Mila’s own public key')
   await click($('.composer button[aria-label=Key]'))
-  await until(() => files().length, 20)
+  await until('the key file', () => files().length, 5000).catch(() => null)
   await sleep(900)
   seen.push(`attached: ${files().join(', ')}`)
   await say('So their apps can encrypt their answers, too', 2400)
@@ -87,7 +84,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
 
   await say('In Sent, it is encrypted, with the key attached')
   await press('G T', async () => (keydown(document.body, 'g'), await sleep(80), keydown(document.body, 't')))
-  await until(() => row(/The house/))
+  await until('the sent mail', () => row(/The house/), 10000).catch(() => null)
   await open(/The house/)
   seen.push(`sent: ${note()}; files: ${[...document.querySelectorAll('.reader .file-card-name')].map((a) => a.textContent.trim()).join(', ')}`)
   await sleep(2400)

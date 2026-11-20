@@ -1,5 +1,5 @@
 // Gmail's message ID (X-GM-MSGID, column `email_id`), which is the same in every folder a message is in: finds a
-// message's copies and shares fetched data between them. cache.ts wraps these, so callers go through it.
+// message's copies and shares fetched data between them.
 import { database, inTransaction, uidsOf } from './cacheDb.ts'
 
 /** UIDs of up to `limit` messages in a folder cached before Gmail IDs were stored. */

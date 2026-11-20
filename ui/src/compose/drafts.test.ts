@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from '../../../server/mail/markdown.ts'
+import { formatPerson } from '../../../server/text/addresses.ts'
 import { blankDraft, firstName, forwardAllDraft, identityFor, isRecipient, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, typedRecipients, withFirstName } from './drafts'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Message } from '../../../server/api/mail.js'
@@ -349,6 +350,11 @@ describe('recipients', () => {
     expect(recipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
     expect(recipients('"A \\"B, C\\" D" <abcd@example.com>, ben@example.com')).toEqual(['"A \\"B, C\\" D" <abcd@example.com>', 'ben@example.com'])
     expect(recipients('')).toEqual([])
+  })
+
+  it('keeps a written person whose name has an @ or a comma whole', () => {
+    const line = formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })
+    expect(recipients(line)).toEqual([line])
   })
 
   it('splits after an <address> that more follows', () => {

@@ -1,13 +1,9 @@
 // Stills of the calendar mid-drag: empty time being made an event, an event copied with ⌥, and the menu a right-click opens.
 //
 //   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/calendar-dragging-stills.js
-async ({ sleep, $, keydown, shot }) => {
+async ({ sleep, until, $, keydown, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const waitFor = async (test, timeout = 10000) => {
-    for (const until = Date.now() + timeout; Date.now() < until; await sleep(100)) if (test()) return true
-    return false
-  }
   const eventNamed = (re) => [...document.querySelectorAll('.week .event:not(.ghost)')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
   const columns = () => [...document.querySelectorAll('.week .day-column')]
   // Presses at a point of `el`, moves by (dx, dy) and holds there, without letting go.
@@ -19,7 +15,7 @@ async ({ sleep, $, keydown, shot }) => {
   }
 
   key('g'), key('c')
-  await waitFor(() => eventNamed(/Design review/))
+  await until('the event', () => eventNamed(/Design review/), 10000).catch(() => null)
   $('.week-grid').scrollTop = 9 * 64
   await sleep(500)
 
@@ -49,7 +45,7 @@ async ({ sleep, $, keydown, shot }) => {
   const planning = eventNamed(/Q4 planning/)
   const p = planning.getBoundingClientRect()
   planning.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: p.left + 30, clientY: p.top + 20 }))
-  await waitFor(() => $('.context-menu'))
+  await until('the menu', () => $('.context-menu'), 10000).catch(() => null)
   await sleep(300)
   seen.push(`menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(', ')}`)
   await shot('event-menu')

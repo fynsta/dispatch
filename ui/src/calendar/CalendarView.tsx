@@ -1,9 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
-import { useCalled } from '../useCalled'
-import { daysOf, useWeekStart, eventAfter, eventStyle, HOUR, HOUR_LINES, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, shiftedBy, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type ZoneHours } from './calendar'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
+import { daysOf, useWeekStart, eventAfter, eventStyle, isAllDay, keyOf, movableIn, onDay, spanOf, stateOf, step, titleOf, whenOf, type Mode } from './calendar'
+import { zoneName } from '../dates'
+import { daysBetween, msOf, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
+import { AllDay, emptyMenuOn, eventTip, Hours, useCalendarLooks, useFollow, useOccurrences, useScrolledTo, useSettled } from './grid'
 import { useZoneHours } from './zones'
-import { calendarName, colorOf } from './Calendars'
+import { ANSWERS } from './answers'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
@@ -14,127 +16,19 @@ import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
-import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
+import { DayTasks, takesTasks, type CalendarTasks } from '../tasks/DayTasks'
 import { DayColumn } from './DayColumn'
 import { EventDetail, useEventMenus, type EmptyMenu } from './EventDetail'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
-import type { Task, TaskMail } from '../../../server/api/tasks.js'
+import type { TaskMail } from '../../../server/api/tasks.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
 // The grid scrolls to the hour before now, but no later than this hour.
 const OPENS_AT = 8
 
 const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), month: phrase('Month'), agenda: phrase('Agenda') }
-
-/** Loads the occurrences of the visible calendars in a span, reloading when `version` changes. A span loaded before
- * shows what it held then until it has loaded again. */
-export function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
-  const spans = useRef(new Map<string, Occurrence[]>())
-  const [last, setLast] = useState<Occurrence[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const span = `${from.toISOString()} ${to.toISOString()}`
-  const loaded = (list: Occurrence[]) => {
-    spans.current.set(span, list)
-    setLast(list)
-    setError(null)
-  }
-  useCalled('GET /api/occurrences', [{ from: from.toISOString(), to: to.toISOString() }], [span, version], loaded, { failed: (e) => setError(e.message) })
-  const found = spans.current.get(span) ?? last
-  // Until the reload finishes, list events under the IDs the server has since assigned.
-  const occurrences = useMemo(
-    () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.answer === 'declined')).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null),
-    [found, renamed, declinedHidden],
-  )
-  return { occurrences, error }
-}
-
-/** Applies server-assigned IDs (`renamed`) to the view's event state (`follow`) in the same render, so an open event never closes. */
-export function useFollow(renamed: Record<string, string> | undefined, follow: (renamed: Record<string, string>) => void) {
-  const [followed, setFollowed] = useState(renamed)
-  if (followed !== renamed) {
-    setFollowed(renamed)
-    if (renamed) follow(renamed)
-  }
-}
-
-/** Calls `onSettled` once the new event has loaded at its time, so its placeholder can be removed. */
-export function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
-  useEffect(() => {
-    if (pending?.made && list.some((o) => msOf(o.start) === msOf(pending.start) && msOf(o.end) === msOf(pending.end))) onSettled?.()
-  }, [list, pending?.made])
-}
-
-/** The hour labels down the side of the grid, with the second time zone's clock (Settings → Calendars) when one is set. */
-export function Hours({ second }: { second: ZoneHours | null }) {
-  const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
-  return (
-    <div className="hours" style={{ height: 24 * HOUR }}>
-      {HOUR_LINES.map((h, i) => (
-        <span key={h} style={{ top: h * HOUR }}>
-          {label.format(new Date(2000, 0, 1, h))}
-          {second && <small title={zoneName(second.zone)}>{second.shared[i]}</small>}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-/** Scrolls the grid to the hour before now, or to 8:00 if that is earlier. */
-function useOpenAt(ref: React.RefObject<HTMLDivElement | null>, key: string) {
-  useLayoutEffect(() => {
-    const hour = new Date().getHours()
-    // Slightly above the hour line so its label, centred on the line, isn't clipped by the header.
-    if (ref.current) ref.current.scrollTop = Math.max(0, Math.min(hour - 1, OPENS_AT) * HOUR - HOUR / 4)
-  }, [key])
-}
-
-/** A right-click on a day's own space, not on what it holds, opens `onEmptyMenu` for the day. */
-const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {
-  if (!onEmptyMenu || e.target !== e.currentTarget) return
-  e.preventDefault()
-  onEmptyMenu(day, null, e.clientX, e.clientY)
-}
-
-/** The all-day row above a day's hours. */
-export function AllDay({
-  day,
-  occurrences,
-  colors,
-  selected,
-  onOpen,
-  onNew,
-  onMenu,
-  onEmptyMenu,
-  drag,
-  extra,
-}: {
-  day: Date
-  occurrences: Occurrence[]
-  colors: (o: Occurrence) => string
-  selected: string | null
-  onOpen: (o: Occurrence) => void
-  onNew?: (day: Date) => void
-  onMenu?: (o: Occurrence, x: number, y: number) => void
-  onEmptyMenu?: EmptyMenu
-  /** Makes an event draggable to another day (see `useDayDrag`). */
-  drag?: (o: Occurrence) => HTMLAttributes<HTMLElement>
-  /** Extra content for the row, such as the day's tasks. */
-  extra?: ReactNode
-}) {
-  return (
-    <div className="all-day" onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)} onContextMenu={emptyMenuOn(day, onEmptyMenu)}>
-      {extra}
-      {occurrences
-        .filter((o) => onDay(o, day) && isAllDay(o, day))
-        .map((o) => (
-          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} {...drag?.(o)} onClick={() => onOpen(o)} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}>
-            <EventName o={o} />
-          </button>
-        ))}
-    </div>
-  )
-}
+const VIEWS = Object.keys(MODES) as Mode[]
 
 // Heights in pixels of one item row and of the date header in a month cell; the rest of the cell's height fits whole rows.
 const MONTH_ROW = 20
@@ -155,7 +49,7 @@ function useDayDrag(occurrences: Occurrence[], movable: (o: Occurrence) => boole
     const was = taken.current
     done()
     const o = was && occurrences.find((x) => x.id === was.id)
-    const by = o ? Math.round((startOfDay(day).getTime() - startOfDay(was.day).getTime()) / 86_400_000) : 0
+    const by = o ? daysBetween(was.day, day) : 0
     if (!o || !by) return
     const shift = (at: string) => shiftedBy(new Date(msOf(at)), by)
     void move(o, shift(o.start), shift(o.end), o.allDay)
@@ -173,7 +67,7 @@ function useDayDrag(occurrences: Occurrence[], movable: (o: Occurrence) => boole
       onDragEnd: done,
     }),
     onto: (day: Date): HTMLAttributes<HTMLElement> => {
-      const forTasks = tasks && takesTasks(day, tasks.data, tasks.actions)
+      const forTasks = tasks && takesTasks(day, tasks)
       return {
         onDragOver: (e) => {
           forTasks?.onDragOver?.(e)
@@ -270,7 +164,7 @@ function MonthGrid({
               <button className="month-date" aria-label={new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)} onClick={() => onShowDay(day)}>
                 {day.getDate()}
               </button>
-              {tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
+              {tasks && <DayTasks day={day} tasks={tasks} accounts={accounts} />}
               {shown.map((o) => {
                 const allDay = isAllDay(o, day)
                 return (
@@ -280,7 +174,7 @@ function MonthGrid({
                       .filter(Boolean)
                       .join(' ')}
                     style={eventStyle(colors(o))}
-                    title={[o.summary || t('Untitled event'), whenOf(o, day), o.location].filter(Boolean).join('\n')}
+                    title={eventTip(o, day)}
                     {...drag.from(o, day)}
                     onClick={() => onOpen(o)}
                     onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
@@ -312,9 +206,6 @@ export type CalendarHandle = {
   /** Shows a day and opens an event in it, found by occurrence `id` or by iCalendar `uid` (which an invitation message carries). */
   show: (day: Date, id?: string, uid?: string) => void
 }
-
-/** Tasks drawn on their days in the calendar: the data, the actions that change them, and opening one in Tasks. */
-export type CalendarTasks = { data: TaskData | null; actions: TaskActions; onOpen: (task: Task) => void }
 
 /** The calendar: a day, week, month or agenda of the visible calendars, with the selected event open beside it. */
 export const CalendarView = forwardRef<
@@ -381,14 +272,9 @@ export const CalendarView = forwardRef<
     return () => clearTimeout(timer)
   }, [wanted])
   const grid = useRef<HTMLDivElement>(null)
-  useOpenAt(grid, mode)
+  useScrolledTo(grid, Math.min(new Date().getHours() - 1, OPENS_AT), [mode])
 
-  const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
-  const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
-  const named = (o: Occurrence) => {
-    const calendar = byId.get(o.calendar)
-    return calendar && calendarName(calendar, accounts)
-  }
+  const { colors, named } = useCalendarLooks(calendars, accounts)
   const list = occurrences ?? []
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   // Only the organizer can move an event; an invitation can only be answered, or copied with ⌥.
@@ -448,20 +334,13 @@ export const CalendarView = forwardRef<
         case 'calendar-duplicate':
           if (chosen) actions.duplicate(chosen.id)
           return Boolean(chosen)
-        case 'calendar-yes':
-        case 'calendar-maybe':
-        case 'calendar-no':
-        case 'calendar-yes-quietly':
-        case 'calendar-maybe-quietly':
-        case 'calendar-no-quietly': {
+        default: {
+          const said = ANSWERS.find(({ key }) => id === key || id === `${key}-quietly`)
           // Only invitations have an answer.
-          if (!chosen?.answer) return false
-          const [, which, quietly] = id.match(/^calendar-(yes|maybe|no)(-quietly)?$/)!
-          actions.answer(chosen, which === 'yes' ? 'accepted' : which === 'maybe' ? 'tentative' : 'declined', !quietly)
+          if (!said || !chosen?.answer) return false
+          actions.answer(chosen, said.answer, !id.endsWith('-quietly'))
           return true
         }
-        default:
-          return false
       }
     },
     today: () => setAnchor(startOfDay(new Date())),
@@ -493,7 +372,7 @@ export const CalendarView = forwardRef<
           </button>
         </div>
         <div className="segmented occasional" role="group" aria-label={t('View')}>
-          {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
+          {VIEWS.map((m) => (
             <button key={m} aria-pressed={mode === m} title={titled(t(MODES[m]), key(`calendar-${m}`))} onClick={() => setMode(m)}>
               {t(MODES[m])}
             </button>
@@ -501,7 +380,7 @@ export const CalendarView = forwardRef<
         </div>
         {/* Collapses the row of view buttons into a menu when the head is too narrow. */}
         <select className="calendar-mode-menu" aria-label={t('View')} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-          {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
+          {VIEWS.map((m) => (
             <option key={m} value={m}>
               {t(MODES[m])}
             </option>
@@ -544,11 +423,11 @@ export const CalendarView = forwardRef<
               {days.map((day) => {
                 const events = list.filter((o) => onDay(o, day))
                 return (
-                  <section key={day.getTime()} className={sameDay(day, new Date()) ? 'agenda-day today' : 'agenda-day'} {...(tasks && takesTasks(day, tasks.data, tasks.actions))}>
+                  <section key={day.getTime()} className={sameDay(day, new Date()) ? 'agenda-day today' : 'agenda-day'} {...(tasks && takesTasks(day, tasks))}>
                     <h3>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</h3>
                     {tasks && (
                       <div className="agenda-tasks">
-                        <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />
+                        <DayTasks day={day} tasks={tasks} accounts={accounts} />
                       </div>
                     )}
                     {events.length === 0 && !(tasks && tasksOnDay(tasks.data?.tasks ?? [], day).length) && <p className="muted small">{t('Nothing')}</p>}
@@ -591,7 +470,7 @@ export const CalendarView = forwardRef<
                       onMenu={onMenu}
                       onEmptyMenu={onEmptyMenu}
                       drag={(o) => drag.from(o, day)}
-                      extra={tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
+                      extra={tasks && <DayTasks day={day} tasks={tasks} accounts={accounts} />}
                     />
                   </div>
                 ))}

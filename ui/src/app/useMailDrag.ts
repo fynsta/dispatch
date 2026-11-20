@@ -1,9 +1,9 @@
 import { useRef, type DragEvent } from 'react'
 import { handOver } from '../api'
 import { tn, t } from '../i18n'
-import { folderName, mayIn } from '../mail/folders'
-import { fileName } from '../mail/mailfiles'
-import type { View } from '../mail/Sidebar'
+import { folderAt, folderName, takesMail } from '../mail/folders'
+import { fileName } from '../../../server/text/filenames.ts'
+import type { View } from './view'
 import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
@@ -39,18 +39,17 @@ export function useMailDrag({ mayMove, move }: { mayMove: (list: Thread[]) => bo
     setTimeout(() => badge.remove())
   }
 
-  const folderAt = (to: View) => (folders[to.account ?? ''] ?? []).find((f) => (to.folder ? f.path === to.folder : f.role === 'inbox'))
   /** Whether the dragged conversations can be dropped into this folder: same account, not already there, and not Drafts, Starred or Snoozed. */
   function takesThreads(to: View) {
     const list = dragged.current
-    const folder = folderAt(to)
-    if (!list || !folder || folder.role === 'drafts' || folder.role === 'starred' || folder.role === 'snoozed' || !mayIn(folder, 'insert')) return false
+    const folder = folderAt(folders, to)
+    if (!list || !folder || !takesMail(folder)) return false
     return mayMove(list) && list.every((t) => t.accountId === to.account && t.folder !== folder.path)
   }
 
   function dropThreads(to: View) {
     const list = dragged.current
-    const folder = folderAt(to)
+    const folder = folderAt(folders, to)
     dragged.current = null
     if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
   }

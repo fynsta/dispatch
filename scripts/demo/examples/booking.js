@@ -2,7 +2,7 @@
 // availability in a reply, the page the link opens as Lena sees it, booking a time, the news, the mail to the owner (in
 // Mailpit's list) and the event on the Mac, cancelling, a booking link from the calendar, and an invitation in a message
 // opening its event in the calendar.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, servers, guest, showPage, shot }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, servers, guest, showPage, shot }) => {
   const seen = []
   // Off the Mac, ⌘ is Ctrl, as SYSTEM=windows or linux films it.
   const mac = /Mac/.test(navigator.platform)
@@ -10,13 +10,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
   const cmdName = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`)
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const text = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? `no ${selector}`
-  /** Waits until `check` holds, for up to `ms`. */
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   // Every notice that shows, kept, as one may come and go while the booking page is in front.
   const notices = []
   new MutationObserver(() => {
@@ -39,7 +32,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await typeIn(address, servers.dispatch.url, 20)
     await typeIn(token, servers.dispatch.token, 20)
     await click(button(/Link this (Mac|computer)/))
-    await until(() => /People book at/.test(text('.server-settings')))
+    await until('the booking address', () => /People book at/.test(text('.server-settings')))
     await say('People book at the same address', 2000)
     seen.push(
       `server: ${text('.server-settings')
@@ -49,9 +42,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await sleep(1200)
     await shot('server-public')
 
-    await until(() => $('#settings-booking'))
+    await until('the booking settings', () => $('#settings-booking'))
     await click($('#settings-booking'))
-    await until(() => $('.booking-link code'))
+    await until('the booking link', () => $('.booking-link code'))
     seen.push(`booking link: ${text('.booking-link code')}`)
     seen.push(
       `hours: ${[...document.querySelectorAll('.booking-day')].filter((d) => d.querySelector('input:checked')).length} days, lengths: ${[...document.querySelectorAll('.booking-settings .choice [aria-checked="true"]')].map((b) => b.textContent).join(', ')}`,
@@ -72,11 +65,11 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await click(row(/Time for the offsite plan/))
     await sleep(1200)
     await press('R', () => key('r'))
-    await until(() => $('.composer .rich-text'))
+    await until('the composer', () => $('.composer .rich-text'))
     await sleep(600)
     await say('Share availability, from the composer')
     await click($('.composer button[aria-label="Share availability"]'))
-    await until(() => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
+    await until('the free days', () => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
     await click($('.availability .choice [role="radio"]:nth-child(2)'))
     // The calendar it books into: the account's main one to begin with, any other picked.
     const into = $('.availability-calendar select')
@@ -97,7 +90,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await click($('.availability .switch input'))
     await sleep(600)
     await click(button(/Put in/))
-    await until(() => /\/book\/o-/.test($('.composer .rich-text').value))
+    await until('the link in the reply', () => /\/book\/o-/.test($('.composer .rich-text').value))
     const written = $('.composer .rich-text').value
     const link = written.match(/https?:\/\/\S+\/book\/o-\w+/)[0]
     seen.push(
@@ -134,16 +127,16 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await say('Booked: the invitation goes from your account, and a mail to you', 2800)
     await showPage(null)
 
-    await until(() => /booked/.test(toast()), 30000)
+    await until('the news of the booking', () => /booked/.test(toast()), 30000)
     seen.push(`notice: ${notices.find((n) => /booked/.test(n))}`)
     await say('Dispatch says so, with her note', 2600)
     await press('G C', () => (key('g'), key('c')))
-    await until(() => [...document.querySelectorAll('.week .event-title, .event-title')].some((e) => /Lena Vogel/.test(e.textContent)), 30000)
+    await until('the event', () => [...document.querySelectorAll('.week .event-title, .event-title')].some((e) => /Lena Vogel/.test(e.textContent)), 30000)
     const booked = [...document.querySelectorAll('.event-title')].find((e) => /Lena Vogel/.test(e.textContent))
     seen.push(`in the calendar: ${booked.textContent}`)
     await say('…and the meeting is in your calendar', 2200)
     await click(booked.closest('.event') ?? booked)
-    await until(() => /To cancel/.test(text('.event-detail')))
+    await until('the event’s details', () => /To cancel/.test(text('.event-detail')))
     const cancel = text('.event-detail').match(/https?:\/\/\S+\/book\/cancel\/\w+/)[0]
     seen.push(`detail: ${text('.event-detail').slice(0, 160)}`)
     await sleep(1600)
@@ -160,30 +153,30 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await showPage(saw)
     await sleep(2000)
     await showPage(null)
-    await until(() => /cancelled/.test(toast()), 30000)
+    await until('the news of the cancelling', () => /cancelled/.test(toast()), 30000)
     seen.push(`notice: ${notices.find((n) => /cancelled/.test(n))}`)
     await say('…and Dispatch tells you, as the meeting leaves your calendar', 3000)
 
     await say('A booking link from the calendar, for anyone')
     await click($('.calendar-head button[aria-label="Get a booking link"]'))
-    await until(() => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
+    await until('the free days', () => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
     seen.push(`calendar picker: ${text('.availability h2')}, ${text('.sheet-buttons')}`)
     await sleep(1600)
     await click(button(/Copy link/))
-    await until(() => /Copied a booking link/.test(toast()))
+    await until('the copied link', () => /Copied a booking link/.test(toast()))
     seen.push(`copied: ${notices.at(-1)}`)
     await sleep(1400)
     await press('G I', () => (key('g'), key('i')))
-    await until(() => !$('.calendar') && row(/Invitation: Design review/))
+    await until('the invitation', () => !$('.calendar') && row(/Invitation: Design review/))
 
     await say('An invitation in a message…')
     await click(row(/Invitation: Design review/))
-    await until(() => $('.invite-title'))
+    await until('the invitation card', () => $('.invite-title'))
     await sleep(1400)
     seen.push(`invitation: ${text('.invite .note-what')}`)
     await say('…its title opens it in the calendar', 2000)
     await click($('.invite-title'))
-    await until(() => /Design review/.test(text('.event-detail')), 15000)
+    await until('the event opened', () => /Design review/.test(text('.event-detail')), 15000)
     seen.push(`opened: ${text('.calendar-head h1')} | ${text('.event-detail').slice(0, 80)}`)
     await sleep(2400)
   } catch (e) {

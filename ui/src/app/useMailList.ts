@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { call, FEEDS } from '../api'
-import type { View } from '../mail/Sidebar'
+import type { View } from './view'
 import { hideSplash } from '../splash'
 import { t } from '../i18n'
 import { idsOf, newestFirst, pickedAfter, sizeKey, threadsOf, type Thread } from '../mail/threads'

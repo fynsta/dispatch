@@ -1,10 +1,12 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { repeatOf } from '../calendar/ical.ts'
+import { bareId, bracketed } from '../text/addresses.ts'
+import { repeatOf } from '../calendar/rrule.ts'
 import { settings } from '../settings.ts'
 import { helper } from '../system/helper.ts'
 import { t } from '../text/words.ts'
 import type { Changes, FoundList, RemindersAccount, SourceFields, SourceTask, TaskAccount } from './sources.ts'
 import type { ListRow } from './db.ts'
+import { DONE_SHOWN } from './due.ts'
 
 /*
  * Apple's Reminders on macOS through EventKit. native/reminders.swift is built into the app as dispatch-reminders, and
@@ -20,7 +22,6 @@ import type { ListRow } from './db.ts'
  */
 
 const TIMEOUT = 30_000
-const DONE_SHOWN = 30 * 86_400_000
 
 type Reminder = { remote: string; title?: string; notes?: string; due?: string; important?: boolean; done?: string; created?: string; remind?: string; repeat?: string; url?: string }
 
@@ -64,12 +65,12 @@ export async function lists(): Promise<FoundList[]> {
 }
 
 /** Converts a Message-ID to Mail's message:// link and back. messageIdOf also reads mid: URLs (RFC 2392), which CalDAV tasks use. */
-export const urlOf = (messageId: string) => `message://${encodeURIComponent(`<${messageId.replace(/^<|>$/g, '')}>`)}`
+export const urlOf = (messageId: string) => `message://${encodeURIComponent(bracketed(messageId))}`
 export function messageIdOf(url: string | null | undefined) {
   const match = String(url ?? '').match(/^(?:message:(?:\/\/)?|mid:)(.+)$/i)
   if (!match) return null
   try {
-    return decodeURIComponent(match[1]).replace(/^<|>$/g, '') || null
+    return bareId(decodeURIComponent(match[1])) || null
   } catch {
     return null
   }

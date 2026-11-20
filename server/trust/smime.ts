@@ -16,6 +16,7 @@ import type { Security } from '../api/trust.js'
 import * as keychain from './keychain.ts'
 import { contentOf, decoded, entity, signedParts, valueOf, withContent } from '../text/mime.ts'
 import { computer } from '../text/system.ts'
+import { refusal } from '../refusal.ts'
 import { language, t } from '../text/words.ts'
 
 /**
@@ -485,4 +486,21 @@ export function keychainProblem(der: Buffer, at = new Date()) {
   if (at < new Date(cert.validFrom)) return t('isn’t valid yet')
   if (cert.keyUsage && !cert.keyUsage.includes(EMAIL_PROTECTION) && !cert.keyUsage.includes(ANY_USE)) return t('isn’t for mail')
   return null
+}
+
+const keychainId = (der: Buffer) => createHash('sha256').update(der).digest('hex')
+
+/** The Keychain's identities that can sign and open mail, each with the ID `keychainIdentity` finds it by. */
+export async function keychainIdentities() {
+  return (await keychain.identities()).flatMap((der: Buffer) => (keychainProblem(der) ? [] : [{ id: keychainId(der), ...describe(der) }]))
+}
+
+/** The Keychain identity with ID `id`, with its certificate chain, as an account keeps it. */
+export async function keychainIdentity(id: string) {
+  const [found, others] = await Promise.all([keychain.identities(), keychain.certificates()])
+  const leaf = found.find((der: Buffer) => keychainId(der) === id)
+  if (!leaf) throw refusal(404, t('That certificate isn’t in the Keychain any more.'))
+  const problem = keychainProblem(leaf)
+  if (problem) throw refusal(400, t('That certificate {problem}.', { problem }))
+  return { certificates: [leaf, ...chainFrom(leaf, others)], key: null, ...describe(leaf) }
 }

@@ -1,17 +1,14 @@
 // All accounts at the top of the sidebar: every account's inbox, Sent, Done and Trash together, clearing all their Trash, the G keys going there, the +
 // that adds an account beside it, Calendar and People at the foot, and Settings → Appearance turning it off and on.
-async ({ sleep, $, say, press, keydown, click, button }) => {
+async ({ sleep, until, $, say, press, keydown, click, button }) => {
   const seen = []
   const section = (name) => [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head .name')?.textContent === name)
   const folder = (name, label) => [...(section(name)?.querySelectorAll('.item') ?? [])].find((i) => i.querySelector('.name')?.textContent === label)
   const where = () => `${document.querySelector('header h1')?.textContent}: ${[...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent} (${r.querySelector('.tag')?.textContent ?? 'no tag'})`).join(', ')}`
   const together = () => [...(section('All accounts')?.querySelectorAll('.item .name') ?? [])].map((n) => n.textContent)
   const go = (k) => (keydown(document.body, 'g'), keydown(document.body, k))
-  const until = async (test, timeout = 8000) => {
-    for (const end = Date.now() + timeout; Date.now() < end && !test(); ) await sleep(100)
-  }
 
-  await until(() => document.querySelectorAll('.list-row').length === 3)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length === 3, 8000).catch(() => null)
   await say('All accounts, at the top of the sidebar', 2200)
   seen.push(`All accounts lists: ${together().join(', ')}`)
   seen.push(where())
@@ -19,24 +16,24 @@ async ({ sleep, $, say, press, keydown, click, button }) => {
 
   await say('G T: every account’s Sent, in one list')
   await press('G T', () => go('t'))
-  await until(() => document.querySelectorAll('.list-row').length === 3)
+  await until('Sent', () => document.querySelectorAll('.list-row').length === 3, 8000).catch(() => null)
   await sleep(900)
   seen.push(where())
   await say('Each conversation tagged by its account', 2000)
 
   await click(folder('All accounts', 'Done'))
-  await until(() => document.querySelectorAll('.list-row').length === 2)
+  await until('Done', () => document.querySelectorAll('.list-row').length === 2, 8000).catch(() => null)
   await sleep(900)
   seen.push(where())
   await say('Done too, across both accounts', 1800)
 
   await click(folder('All accounts', 'Trash'))
-  await until(() => document.querySelectorAll('.list-row').length === 2)
+  await until('Trash', () => document.querySelectorAll('.list-row').length === 2, 8000).catch(() => null)
   await sleep(700)
   seen.push(where())
   await say('Trash of every account, which can be cleared at once')
   await click(button(/^Clear Trash of all accounts$/))
-  await until(() => /2 messages for good/.test($('[role=alertdialog]')?.textContent ?? ''))
+  await until('the question', () => /2 messages for good/.test($('[role=alertdialog]')?.textContent ?? ''), 8000).catch(() => null)
   seen.push(`asked: ${$('[role=alertdialog] h2')?.textContent} ${$('[role=alertdialog] .warning')?.textContent} focus on ${document.activeElement?.textContent}`)
   await say('It asks first, in red, with how many go from each', 2800)
   await say('Esc keeps them')
@@ -46,12 +43,12 @@ async ({ sleep, $, say, press, keydown, click, button }) => {
 
   await say('An account’s own folder has just its own')
   await click(folder('mila@studio.test', 'Sent'))
-  await until(() => document.querySelectorAll('.list-row').length === 2)
+  await until('the account’s Sent', () => document.querySelectorAll('.list-row').length === 2, 8000).catch(() => null)
   await sleep(900)
   seen.push(where())
 
   await click(folder('All accounts', 'Inbox'))
-  await until(() => document.querySelectorAll('.list-row').length === 3)
+  await until('the inbox again', () => document.querySelectorAll('.list-row').length === 3, 8000).catch(() => null)
   await sleep(600)
   seen.push(where())
 

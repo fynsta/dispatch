@@ -7,7 +7,7 @@
  * manager owns updates). main.ts passes no updater there and Settings shows nothing.
  */
 import * as scheduler from '../scheduler.ts'
-import type { Updates } from '../events.js'
+import type { Updates } from '../api/desktop.js'
 
 const SIX_HOURS = 6 * 3600_000
 const AT_START = 30_000

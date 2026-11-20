@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account, type Call } from '../../test/fake-backend'
 import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo, chipNames } from '../../test/app'
-import { applyAppearance } from './mail/appearance'
+import { applyAppearance } from './appearance'
 import type { Summary } from '../../server/api/mail.js'
 
 afterEach(() => {
@@ -166,6 +166,20 @@ describe('starting', () => {
     tap('Add a calendar')
     expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument()
     expect(document.querySelector('.tour')).not.toBeNull()
+  })
+
+  it('leaves out the day beside the mail while the calendar is off', async () => {
+    const server = inbox()
+    server.settings = { calendar: false }
+    await start(server)
+    runCommand('Tour: Calendar & Tasks')
+    expect(await card('Your tasks')).toBeInTheDocument()
+    go('k')
+    expect(await card('A task from a line')).toBeInTheDocument()
+    press('T', { shiftKey: true })
+    expect(await card('Say what and when')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'New task' }), { key: 'Escape' })
+    await waitFor(() => expect(document.querySelector('.tour')).toBeNull())
   })
 
   it('tours search typed in', async () => {
@@ -1153,6 +1167,7 @@ describe('settings', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Show a preview' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@example.com'], from: 'vips', preview: false } })
     fireEvent.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     expect(server.requests('POST settings').at(-1)!.body.notifications.vips).toEqual([])
   })
 

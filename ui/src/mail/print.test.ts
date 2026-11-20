@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mail } from '../../../test/fake-backend'
 import { FEEDS } from '../api'
-import { pdfName, printDocument, type Printed } from './print'
+import { printDocument, type Printed } from './print'
 import type { Message, Summary } from '../../../server/api/mail.js'
 
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -136,11 +136,3 @@ describe('HTML mail on the page', () => {
   })
 })
 
-describe('the PDF’s name', () => {
-  it('is the subject, without what file names cannot have', () => {
-    expect(pdfName('Lunch?')).toBe('Lunch.pdf')
-    expect(pdfName('Re: Q3 / Q4 numbers')).toBe('Re Q3 Q4 numbers.pdf')
-    expect(pdfName('  ')).toBe('Message.pdf')
-    expect(pdfName('x'.repeat(300))).toHaveLength(124)
-  })
-})

@@ -1,6 +1,6 @@
 // People's card for someone not saved: Save opens their contact to fill in, and Add to contact… makes the address one
 // of a saved contact's instead. The contacts are a CardDAV address book's (Radicale).
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => r.querySelector('strong').textContent)
   const row = (text) => [...document.querySelectorAll('.list-row.contact')].find((r) => r.textContent.includes(text))
@@ -9,9 +9,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   const card = () => panel()?.querySelector('.person-offer')
   const button = (label) => [...(card()?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes(label))
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}; People lists ${rows().join(' | ')}`)
-  }
 
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await key('G')

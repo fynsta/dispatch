@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeWhole } from '../files.ts'
 import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
 import * as reach from '../net/reach.ts'
@@ -26,19 +27,7 @@ const dir = () => join(dataDir(), 'kept')
 const file = (id: string) => join(dir(), `${id}.json`)
 const valid = (id: unknown) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)
 
-/** Atomic write: writes a temporary file, fsyncs it, then renames it over `path`. */
-function writeWhole(path: string, text: string) {
-  mkdirSync(dir(), { recursive: true, mode: 0o700 })
-  const temporary = `${path}.${process.pid}.tmp`
-  const fd = openSync(temporary, 'w', 0o600)
-  try {
-    writeSync(fd, text)
-    fsyncSync(fd)
-  } finally {
-    closeSync(fd)
-  }
-  renameSync(temporary, path)
-}
+const write = (kept: Kept) => writeWhole(file(kept.id), JSON.stringify(kept))
 
 function read(id: string): Kept | null {
   try {
@@ -65,7 +54,7 @@ export function list(): Kept[] {
 /** Stores `draft` while its composer is open or, with `open` false, until Drafts takes it. */
 export function keep(id: string, draft: Draft, { open = true } = {}) {
   if (!valid(id)) throw new Error(t('A kept draft needs an ID.'))
-  writeWhole(file(id), JSON.stringify({ id, draft, open, at: new Date().toISOString(), version: randomUUID() }))
+  write({ id, draft, open, at: new Date().toISOString(), version: randomUUID() })
   if (!open) settleSoon()
 }
 
@@ -88,7 +77,7 @@ let running: Promise<void> | null = null
 export function start(save: Save, saved?: (kept: Kept) => void) {
   store = save
   onSaved = saved ?? (() => {})
-  for (const kept of list()) if (kept.open) writeWhole(file(kept.id), JSON.stringify({ ...kept, open: false, quit: true }))
+  for (const kept of list()) if (kept.open) write({ ...kept, open: false, quit: true })
   reach.onChange((accountId: string, up: boolean) => up && list().some((k) => !k.open && k.draft.accountId === accountId) && settleSoon())
   settleSoon()
   timer?.stop()
@@ -120,7 +109,7 @@ export function settle() {
       } catch (error) {
         const latest = read(kept.id)
         const why = (error as Error).message
-        if (latest?.version === kept.version && latest.error !== why) writeWhole(file(kept.id), JSON.stringify({ ...latest, error: why }))
+        if (latest?.version === kept.version && latest.error !== why) write({ ...latest, error: why })
         if (!reach.unreachable(error)) log.warn('kept: Drafts did not take a draft', { account: kept.draft.accountId, error })
       }
     }

@@ -1,14 +1,11 @@
 // A label for one of a contact's addresses: Prestige writes from info@ and buchhaltung@; Edit contact labels the second
 // Buchhaltung, written to Outlook, and from then on mail, the person panel and the suggestions in To name it
 // "Prestige - Buchhaltung". Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
   const senders = () => [...document.querySelectorAll('.list-row .sender')].map((s) => s.textContent.trim())
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(2500)
   seen.push(`inbox before: ${senders().join(', ')}`)

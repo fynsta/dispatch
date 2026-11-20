@@ -1,17 +1,18 @@
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { isAddress } from '../text/addresses.ts'
 import * as cached from '../mail/cacheReading.ts'
-import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from '../accounts/graph.ts'
-import { identities } from '../mail/identities.ts'
+import { GROUP_MEMBERS_SCOPES, odataText, PEOPLE_SCOPE } from '../accounts/graph.ts'
+import { everyOwnAddress } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 import { askGraph, graphPages } from '../accounts/apis.ts'
 import { mayUse } from '../accounts/oauth.ts'
-import { googleGroups } from './pictures.ts'
+import { forget, googleGroups, labelDeleted } from './pictures.ts'
 import type { Where } from './duplicates.ts'
-import { changeGoogleGroup, changeGoogleLabel, lineOf, nameOf, newGoogleGroup } from './save-contact.ts'
+import { changeGoogleGroup, changeGoogleLabel, newGoogleGroup } from './google.ts'
+import { lineOf, nameOf } from './save-contact.ts'
 import { callOff, current, doer, rewrite, say, told, wait, waitingOf } from './writing.ts'
 import { providerOf } from '../mail/providers.ts'
 import type { Account } from '../accounts/accounts.ts'
@@ -104,10 +105,18 @@ function googleAccount(place: PlaceInput) {
   return account
 }
 
+/** Does `work` in the Google account at `place`, then reads its contacts again. */
+async function inGoogle<T>(place: Where, work: (account: Account) => Promise<T>) {
+  const account = googleAccount(place)
+  const done = await work(account)
+  forget(account.id)
+  return done
+}
+
 doer<GroupAction>('group', {
   where: (action) => nameOf(action.place),
   async run({ place, name, made }) {
-    const id = place.book ? await addressBooks.newGroup(place.book, name) : await newGoogleGroup(googleAccount(place), name)
+    const id = place.book ? await addressBooks.newGroup(place.book, name) : await inGoogle(place, (account) => newGoogleGroup(account, name))
     // Queued changes to the stand-in id now target the real group, which also survives a restart.
     rewrite((a) => ((a.kind === 'members' || a.kind === 'label') && a.group === made ? { ...a, group: id } : a))
     return id
@@ -123,7 +132,7 @@ doer<MembersAction>('members', {
   async run({ place, group, add, remove }) {
     if (standsIn(group)) throw new Error(t('That group is no longer there.'))
     if (place.book) await addressBooks.changeGroup(place.book, group, { add, remove })
-    else await changeGoogleGroup(googleAccount(place), group, { add, remove })
+    else await inGoogle(place, (account) => changeGoogleGroup(account, group, { add, remove }))
   },
   refused: ({ place, add, remove }, error) => say(t('Couldn’t change who is in a group in {place}: {error}', { place: nameOf(place), error: error.message }), Boolean(remove && !add)),
 })
@@ -133,7 +142,11 @@ doer<LabelAction>('label', {
   async run({ place, group, rename }) {
     if (standsIn(group)) throw new Error(t('That group is no longer there.'))
     if (place.book) await addressBooks.changeGroupCard(place.book, group, { rename })
-    else await changeGoogleLabel(googleAccount(place), group, { rename })
+    else
+      await inGoogle(place, async (account) => {
+        await changeGoogleLabel(account, group, { rename })
+        if (!rename) labelDeleted(account.id, group)
+      })
   },
   refused: ({ place, rename }, error) =>
     say(rename ? t('Couldn’t rename a group in {place}: {error}', { place: nameOf(place), error: error.message }) : t('Couldn’t delete a group in {place}: {error}', { place: nameOf(place), error: error.message })),
@@ -186,10 +199,8 @@ async function findGroupAddresses(failed: () => unknown) {
 
 /** Group addresses learnt from the cached mail of every account (see `learntGroups`). */
 async function fromMail() {
-  const accounts = listAccounts()
-  const own = new Set((await Promise.all(accounts.map((a) => identities(a)))).flat().map((i) => i.email.toLowerCase()))
-  const messages = accounts.flatMap((account) => cached.correspondence(account.id))
-  return learntGroups(messages, own)
+  const own = await everyOwnAddress()
+  return learntGroups(listAccounts().flatMap((account) => cached.correspondence(account.id)), own)
 }
 
 /**
@@ -255,16 +266,16 @@ export async function groupMembers(address: string) {
 /** The account a Microsoft group is known through and whether it has the permission to read the group's members; null for other groups. */
 export async function membersAllowed(address: string) {
   const group = (await groupAddresses()).find((g) => g.address === String(address ?? '').toLowerCase() && g.account)
-  const account = group && listAccounts().find((a) => a.id === group.account)
+  const account = group && findAccount(group.account)
   return account ? { account: account.id, allowed: await mayUse(account, GROUP_MEMBERS_SCOPES).catch(() => false) } : null
 }
 
 async function microsoftMembersOf(address: string): Promise<Member[] | null> {
   const group = (await groupAddresses()).find((g) => g.address === address && g.account)
-  const account = group && listAccounts().find((a) => a.id === group.account)
+  const account = group && findAccount(group.account)
   if (!account || !(await mayUse(account, GROUP_MEMBERS_SCOPES))) return null
   const get = (url: string) => askGraph(account, url, { scope: GROUP_MEMBERS_SCOPES.join(' ') })
-  const filter = encodeURIComponent(`mail eq '${address.replace(/'/g, "''")}'`)
+  const filter = encodeURIComponent(`mail eq ${odataText(address)}`)
   const [found] = (await get(`groups?$filter=${filter}&$select=id`)).value ?? []
   if (!found) return null
   // Follows Graph's pages, up to five (about 5,000 people).

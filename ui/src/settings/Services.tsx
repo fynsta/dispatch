@@ -5,21 +5,10 @@ import gmx from '../logos/gmx.svg'
 import icloud from '../logos/icloud.svg'
 import webde from '../logos/webde.svg'
 import yahoo from '../logos/yahoo.svg'
+import type { HostId } from '../../../server/accounts/services.ts'
 
 /** The provider hosting an account's mail: Google, Microsoft, a known IMAP host, or `other`. */
-export type Service = 'google' | 'microsoft' | 'icloud' | 'yahoo' | 'aol' | 'fastmail' | 'gmx' | 'webde' | 'other'
-
-export const SERVICE_NAMES: Record<Service, string> = {
-  google: 'Google',
-  microsoft: 'Microsoft',
-  icloud: 'iCloud',
-  yahoo: 'Yahoo',
-  aol: 'AOL',
-  fastmail: 'Fastmail',
-  gmx: 'GMX',
-  webde: 'WEB.DE',
-  other: 'IMAP',
-}
+export type Service = 'google' | 'microsoft' | HostId | 'other'
 
 // Logos of the other hosts (from Simple Icons and Wikimedia Commons; each file names its source) and the fraction of the
 // tile each fills: wordmarks fill more of the width than symbols.

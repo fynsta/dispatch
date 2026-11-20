@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { clockIn, daysOf, endOf, eventAfter, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes } from './calendar'
+import { daysOf, eventAfter, isAllDay, keyOf, layoutDay, movableIn, onDay, step, titleOf, whenOf, withStayTimes } from './calendar'
+import { clockIn, instantIn, wallOf } from '../dates'
+import { repeatChoices, repeatText, sameRule } from './repeat'
 import { dayKey } from '../../../server/text/dates.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
@@ -96,20 +98,8 @@ describe('repeating', () => {
     expect(said('FREQ=YEARLY;INTERVAL=2')).toBe('Every 2 years on October 22')
   })
 
-  it('reads the day a rule ends on by the clock of the event’s zone, not this Mac’s', () => {
-    // "Until 31 December" in Los Angeles is the end of that day there, 1 January in UTC and in Berlin.
-    expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z', 'America/Los_Angeles')).toEqual({ until: '2026-12-31' })
-    expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z')).toEqual({ until: '2027-01-01' })
-    expect(endOf('FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Not/AZone')).toEqual({ until: '2026-12-31' })
+  it('says the day a rule ends on by the clock of the event’s zone, not this Mac’s', () => {
     expect(repeatText('FREQ=WEEKLY;UNTIL=20270101T075959Z', { start: new Date(2026, 9, 22), zone: 'America/Los_Angeles', now: new Date(2026, 9, 22) })).toBe('Every week on Thursday, until Dec 31')
-  })
-
-  it('reads how a rule ends, a time in UTC as its day here', () => {
-    expect(endOf('FREQ=DAILY;COUNT=3')).toEqual({ count: 3 })
-    expect(endOf('FREQ=DAILY;UNTIL=20261231')).toEqual({ until: '2026-12-31' })
-    expect(endOf('FREQ=DAILY;UNTIL=20261231T225959Z')).toEqual({ until: '2026-12-31' })
-    expect(endOf('FREQ=DAILY')).toBeNull()
-    expect(withoutEnd('FREQ=DAILY;UNTIL=20261231;INTERVAL=2')).toBe('FREQ=DAILY;INTERVAL=2')
   })
 })
 

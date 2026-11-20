@@ -13,9 +13,9 @@ import type { SavedSearch } from '../api/settings.js'
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }
 
-/** The saved searches that split an account's inbox, in order. */
-export const splitsOf: (searches: SavedSearch[] | undefined, accountId: string) => SavedSearch[] = (searches = [], accountId): SavedSearch[] =>
-  searches.filter((s) => s.split && s.query?.trim() && !s.folder && (!s.role || s.role === 'inbox') && (!s.account || s.account === accountId))
+/** The saved searches that split an account's inbox, in order; without an account, those of the all-accounts inbox. */
+export const splitsOf: (searches: SavedSearch[] | undefined, accountId?: string) => SavedSearch[] = (searches = [], accountId): SavedSearch[] =>
+  searches.filter((s) => s.split && s.query?.trim() && !s.folder && (!s.role || s.role === 'inbox') && (!accountId || !s.account || s.account === accountId))
 
 /**
  * The part of an account's inbox that split `id` holds, or the inbox's own list when `id` is empty. Null when nothing

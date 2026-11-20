@@ -1,6 +1,6 @@
 // People in the sidebar, the one picked in the person panel beside, found by typing; and the menu of what can be done
 // with someone, from a contact, their profile in the panel, and a right-click on them in a conversation.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const contacts = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
@@ -15,12 +15,12 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
     await sleep(1000)
   }
   // The sidebar's People until the list has loaded.
-  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
+  await until('the list', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1500)
 
   await say('People, in the sidebar', 1200)
   await click([...document.querySelectorAll('.sidebar .item')].find((b) => b.textContent === 'People'))
-  for (let i = 0; i < 40 && !contacts().length; i++) await sleep(250)
+  await until('the contacts', () => contacts().length, 10000).catch(() => null)
   await sleep(800)
   seen.push(`contacts: ${contacts().join(', ')}`)
   await say('Everyone you’ve written to, the last first', 2000)

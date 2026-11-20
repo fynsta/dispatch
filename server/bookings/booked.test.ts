@@ -37,7 +37,11 @@ beforeEach(() => {
   // No inbox is whole in the copy here, so each search goes to the server.
   standIn(finding, { searchPage: async (account, path, query) => (state.searched.push([account.id, query]), { messages: state.found[account.id] ?? [], next: null, left: 0 }) })
   standIn(links, { linkOf: (uid) => state.links[uid] ?? null, unlinkedBookings: () => state.unlinked })
-  standIn(cached, { withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null })
+  standIn(cached, {
+    withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null,
+    withMessageIdAnywhere: (id) => state.accounts.map((account) => state.kept[`${account.id} ${id}`]).find(Boolean) ?? null,
+    folder: () => null,
+  })
   standIn(sources, { sourceOf: () => ({ message: async (folder, uid) => (state.read.push(uid), state.booked[uid] ?? {}) }) })
   standIn(flightChanges, { historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null })
   standIn(folders, {

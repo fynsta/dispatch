@@ -21,6 +21,9 @@ export const COLORS: { hue: number; name: string }[] = [
 /** An account's hue: the chosen one, else one of COLORS derived from its ID so it stays stable. */
 export const hueOf = (account: Colored): number => account.color ?? COLORS[[...account.id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % COLORS.length, 0)].hue
 
+/** The #rrggbb a color given as text starts with, in lowercase (CalDAV and Apple add an alpha: #rrggbbaa); null for anything else. */
+export const hexColor = (color: unknown): string | null => (typeof color === 'string' ? (color.match(/^#[0-9a-f]{6}/i)?.[0].toLowerCase() ?? null) : null)
+
 /** A calendar's own color, else its account's; null for neither (the UI falls back to blue). */
 export function calendarColor(calendar: Owned, accounts: Colored[] | null | undefined): string | null {
   if (calendar?.color) return calendar.color

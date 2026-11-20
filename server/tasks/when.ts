@@ -1,17 +1,17 @@
 // When tasks are due: reminder times, tasks due today and this morning, and the next occurrence of a repeating task.
-import { DAY, day } from '../calendar/ical.ts'
+import { day } from '../calendar/ical.ts'
 import { parseRule, walls } from '../calendar/recur.ts'
-import { dayKey } from '../text/dates.ts'
+import { DAY_MS, dayKey, dayOf } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { data, type TypedRow } from './db.ts'
-import { isDueBy } from './due.ts'
+import { dueDayKey, isDueBy, timed } from './due.ts'
 import { all } from './reading.ts'
 import type { Task } from '../api/tasks.js'
 
 // --- Reminders
 
 /** When to remind of a task: its reminder, else its due time if it has one; null otherwise. */
-export const remindAt = (task: Pick<Task, 'remind' | 'due'>) => task.remind ?? (task.due && task.due.length > 10 ? task.due : null)
+export const remindAt = (task: Pick<Task, 'remind' | 'due'>) => task.remind ?? (timed(task) ? task.due : null)
 
 /** Tasks whose reminder time falls in (`since`, `until`] (ms): not done, in shown lists, steps counted as tasks. */
 export function due(since: number, until: number) {
@@ -50,15 +50,15 @@ export function morningDue(at: unknown, now = new Date()) {
  * wall time is returned.
  */
 export function wallOf(due: string, typed?: string | null) {
-  if (typed && due.length > 10 && new Date(typed).toISOString() === new Date(due).toISOString()) return Date.parse(`${typed}Z`)
-  const at = due.length > 10 ? new Date(due) : new Date(`${due}T00:00:00`)
+  if (typed && timed({ due }) && new Date(typed).toISOString() === new Date(due).toISOString()) return Date.parse(`${typed}Z`)
+  const at = timed({ due }) ? new Date(due) : dayOf(due)
   return Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds())
 }
 
 export function fromWall(wall: number, timed: boolean) {
   const utc = new Date(wall)
   const at = new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds())
-  return timed ? at.toISOString() : at.toLocaleDateString('sv')
+  return timed ? at.toISOString() : dayKey(at)
 }
 
 /** The wall time as stored in TYPED when it doesn't exist locally that day (a DST gap); otherwise undefined. */
@@ -87,15 +87,15 @@ export function anchored(rule: string, wall: number) {
  * doesn't exist that day (a DST gap) is due an hour later, with `typed` set to the wall time the rule gave.
  */
 export function nextRepeat(due: string | null, rule: string, now = new Date(), typed?: string | null) {
-  const today = now.toLocaleDateString('sv')
-  const timed = Boolean(due && due.length > 10)
+  const today = dayKey(now)
+  const atTime = timed({ due })
   const start = wallOf(due ?? today, typed)
   const kept = anchored(rule, start)
   const parsed = parseRule(kept)
   // For a timed task, an UNTIL with a time ends the rule at that time (an instant when it ends in Z, else a wall time).
   // A date-only UNTIL, or any UNTIL on a day-only task, ends the rule after that day.
   const until = parsed.until?.slice(0, 8)
-  const at = timed ? parsed.until?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/) : null
+  const at = atTime ? parsed.until?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/) : null
   const limit = at && Date.UTC(+at[1], +at[2] - 1, +at[3], +at[4], +at[5], +at[6])
   const ends = (wall: number) => {
     if (!until) return false
@@ -103,11 +103,11 @@ export function nextRepeat(due: string | null, rule: string, now = new Date(), t
     return (at[7] ? Date.parse(fromWall(wall, true)) : wall) > (limit as number)
   }
   let seen = 0
-  for (const wall of walls(parsed, start, Math.max(start, wallOf(today)) + 2000 * 366 * DAY, ends)) {
+  for (const wall of walls(parsed, start, Math.max(start, wallOf(today)) + 2000 * 366 * DAY_MS, ends)) {
     if (seen++ === 0) continue
-    const next = fromWall(wall, timed)
-    if ((timed ? new Date(next).toLocaleDateString('sv') : next) < today) continue
-    const skipped = timed && typedOf(wall)
+    const next = fromWall(wall, atTime)
+    if (dueDayKey(next) < today) continue
+    const skipped = atTime && typedOf(wall)
     return { due: next, repeat: parsed.count == null ? kept : kept.replace(/COUNT=\d+/, `COUNT=${parsed.count - (seen - 1)}`), ...(skipped && { typed: skipped }) }
   }
   return null
@@ -126,10 +126,10 @@ export function nextOf(done: Task, rule: string) {
   if (!next) return null
   const { due, repeat } = next
   // Counts days by wall clock, so an 8:00 reminder stays at 8:00 across DST changes and 02:30 returns to 02:30 after the skipped night.
-  const dayOf = (at: string, kept: string | null | undefined) => Math.floor(wallOf(at, kept) / DAY)
+  const wallDay = (at: string, kept: string | null | undefined) => Math.floor(wallOf(at, kept) / DAY_MS)
   // Without a due day, the reminder's own day is the baseline and moves to the next due day.
-  const from = done.due ? dayOf(done.due, typed?.due) : done.remind ? dayOf(done.remind, typed?.remind) : 0
-  const remind = done.remind ? wallOf(done.remind, typed?.remind) + (dayOf(due, next.typed) - from) * DAY : null
+  const from = done.due ? wallDay(done.due, typed?.due) : done.remind ? wallDay(done.remind, typed?.remind) : 0
+  const remind = done.remind ? wallOf(done.remind, typed?.remind) + (wallDay(due, next.typed) - from) * DAY_MS : null
   return {
     title: done.title,
     notes: done.notes,

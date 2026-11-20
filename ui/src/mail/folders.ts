@@ -51,6 +51,13 @@ export function mayIn(f: Folder | undefined, what: 'seen' | 'flag' | 'move' | 'i
   }
 }
 
+/** The folder a view of an account shows: its `folder`, else the account's inbox. */
+export const folderAt = (folders: Record<string, Folder[]>, { account, folder }: { account?: string; folder?: string }) =>
+  (folders[account ?? ''] ?? []).find((f) => (folder ? f.path === folder : f.role === 'inbox'))
+
+/** Whether conversations can be moved into the folder: not Drafts, Starred or Snoozed (which only H fills), and allowed to take mail. */
+export const takesMail = (f: Folder) => !['drafts', 'starred', 'snoozed'].includes(f.role ?? '') && mayIn(f, 'insert')
+
 
 /**
  * An account's folders in sidebar order, each with its depth and parent: role folders first, then the user's own by

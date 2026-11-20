@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readData, writeData } from '../files.ts'
+import { snippetName } from './snippetnames.ts'
 import { t } from '../text/words.ts'
 import type { Draft, Template, TemplateInfo } from '../api/compose.js'
 
@@ -12,8 +13,11 @@ import type { Draft, Template, TemplateInfo } from '../api/compose.js'
 export const templates = (): Template[] => readData('templates.json', [])
 export const saveTemplates = (list: Template[]) => writeData('templates.json', list)
 
-/** Normalizes a name to one word without the leading `;`. */
-const nameOf = (name: unknown) => String(name ?? '').trim().replace(/^;+/, '').replace(/\s+/g, '-')
+function nameOf(name: unknown) {
+  const named = snippetName(name)
+  if (!named) throw new Error(t('A template needs a name.'))
+  return named
+}
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
@@ -27,7 +31,6 @@ export const get = (id: string) => templates().find((t) => t.id === id)
 /** Saves `draft` as the template `name`, replacing any with that name; returns it as `list` does. */
 export function save(name: string, draft: Partial<Draft>) {
   const named = nameOf(name)
-  if (!named) throw new Error(t('A template needs a name.'))
   const all = templates()
   const before = all.find((t) => sameName(t.name, named))
   const template: Template = {
@@ -46,7 +49,6 @@ export function save(name: string, draft: Partial<Draft>) {
 export function rename(id: string, name: string) {
   const named = nameOf(name)
   const all = templates()
-  if (!named) throw new Error(t('A template needs a name.'))
   if (all.some((t) => t.id !== id && sameName(t.name, named))) throw new Error(t('There is a template called ;{name} already.', { name: named }))
   saveTemplates(all.map((t) => (t.id === id ? { ...t, name: named } : t)))
 }

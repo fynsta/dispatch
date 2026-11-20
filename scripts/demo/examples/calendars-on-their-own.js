@@ -1,13 +1,10 @@
 // An account's calendars show by themselves where it allows them; one that doesn't yet offers Access its calendars,
 // which signs in again for them. Run with PROVIDERS=1, against the Microsoft stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, click, pointAt, palette }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt, palette }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await say('Two Microsoft accounts: work allowed Dispatch its calendars, the university one hasn’t yet', 3000)
   await press('G C', () => (key('g'), key('c')))

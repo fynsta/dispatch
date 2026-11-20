@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
+import { GOOGLE_CONTACTS_WRITE_SCOPE } from '../accounts/google.ts'
 import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.ts'
 import * as oauth from '../accounts/oauth.ts'
 import * as pictures from './pictures.ts'
-import { changeGoogleGroup, changeGoogleLabel, editContact, newGoogleGroup, saveContact } from './save-contact.ts'
+import { changeGoogleGroup, changeGoogleLabel, newGoogleGroup } from './google.ts'
+import { editContact, saveContact } from './save-contact.ts'
 import { onWrite, reset, resume, settled, waitingOf } from './writing.ts'
 
 // How many times the windows were told, and the notices said.
@@ -51,7 +53,7 @@ beforeEach(() => {
   google = add('google', 'me@gmail.com')
   microsoft = add('microsoft', 'me@northwind.test')
   standIn(oauth, {
-    hasScope: async (account, scope) => scope === oauth.GOOGLE_CONTACTS_WRITE_SCOPE && googleAllowed.has(account.id),
+    hasScope: async (account, scope) => scope === GOOGLE_CONTACTS_WRITE_SCOPE && googleAllowed.has(account.id),
     accessToken: async (account, scope) => {
       if (!scope) return `mail-${account.email}`
       expect(scope).toBe(CONTACTS_WRITE_SCOPE)
@@ -354,14 +356,12 @@ describe('Google labels', () => {
     await changeGoogleLabel(google, 'contactGroups/club', { rename: null })
     expect(requests[2]).toMatchObject({ path: '/v1/contactGroups/club', method: 'DELETE' })
     expect(requests[2].params.get('deleteContacts')).toBe('false')
-    expect(pictures.labelDeleted).toHaveBeenCalledWith(google.id, 'contactGroups/club')
   })
 
   it('has deleted one Google no longer has', async () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [404, { error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }]
     await changeGoogleLabel(google, 'contactGroups/club', { rename: null })
-    expect(pictures.labelDeleted).toHaveBeenCalledWith(google.id, 'contactGroups/club')
     await expect(changeGoogleLabel(google, 'contactGroups/club', { rename: 'Readers' })).rejects.toThrow('Requested entity was not found.')
   })
 
@@ -370,7 +370,6 @@ describe('Google labels', () => {
     googleAllowed.add(google.id)
     expect(await newGoogleGroup(google, 'Book club')).toBe('contactGroups/new1')
     expect(sent('/v1/contactGroups')).toEqual([{ contactGroup: { name: 'Book club' } }])
-    expect(pictures.forget).toHaveBeenCalledWith(google.id)
   })
 
   it('puts a contact in, found by address', async () => {

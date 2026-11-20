@@ -13,8 +13,9 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountNamed } from './system/shortcuts.ts'
+import { accountNamed } from './system/dispatchLinks.ts'
 import { deletesForGood } from './mail/foldernames.ts'
+import { addDays, dayKey, isDay, startOfDay } from './text/dates.ts'
 import type { All as Routes } from './api/routes.js'
 import type { Occurrence } from './api/calendar.js'
 import type { Message } from './api/mail.js'
@@ -127,17 +128,16 @@ const addresses = (options: Options, name: string) => (options.flags.get(name) ?
 const pad = (text: string, width: number) => (text.length > width ? `${text.slice(0, width - 1)}…` : text.padEnd(width))
 const clock = (date: Date) => date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const dayName = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 /**
  * Prints one line per message: unread marker, date, sender, subject, then the ID `show` takes. The subject gets the
  * width the terminal leaves; when piped (no width) it is printed whole.
  */
 function lines(messages: ShortcutsMessage[], { out, now, columns }: Terminal) {
-  const today = dateKey(now?.() ?? new Date())
+  const today = dayKey(now?.() ?? new Date())
   for (const message of messages) {
     const date = new Date(message.date)
-    const when = dateKey(date) === today ? clock(date) : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    const when = dayKey(date) === today ? clock(date) : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
     const subject = message.subject || '(no subject)'
     const room = columns ? Math.max(columns - 36 - message.id.length, 12) : subject.length
     out(`${message.unread ? '●' : ' '} ${pad(when, 6)}  ${pad(message.from, 22)}  ${pad(subject, room)}  ${message.id}\n`)
@@ -265,10 +265,9 @@ async function move(call: Call, options: Options, { out }: Terminal) {
 
 /** Parses --due into the API format: a day ('YYYY-MM-DD') or a moment (ISO string in UTC). */
 export function dueOf(text: string, now: Date) {
-  const day = (days: number) => dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days))
-  if (text === 'today') return day(0)
-  if (text === 'tomorrow') return day(1)
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text))) return text
+  if (text === 'today') return dayKey(now)
+  if (text === 'tomorrow') return dayKey(addDays(now, 1))
+  if (isDay(text)) return text
   const moment = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/.exec(text)
   if (moment && !Number.isNaN(Date.parse(`${moment[1]}T${moment[2]}`))) return new Date(`${moment[1]}T${moment[2]}`).toISOString()
   throw new Usage('--due is a day such as 2026-12-24, with a time 2026-12-24T09:30, or today or tomorrow.')
@@ -286,16 +285,16 @@ async function task(call: Call, options: Options, { out, now }: Terminal) {
 async function agenda(call: Call, options: Options, { out, now }: Terminal) {
   const days = number(options, 'days', 1)
   const today = now?.() ?? new Date()
-  const from = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  const to = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
+  const from = startOfDay(today)
+  const to = addDays(today, days)
   const events: Occurrence[] = (await call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })).sort((a, b) => a.start.localeCompare(b.start))
   if (one(options, 'json')) return out(`${JSON.stringify(events, null, 2)}\n`)
   let last = ''
   for (let day = 0; day < days; day++) {
-    const start = new Date(from.getFullYear(), from.getMonth(), from.getDate() + day)
-    const key = dateKey(start)
+    const start = addDays(from, day)
+    const key = dayKey(start)
     // An all-day event's end is exclusive (the day after its last day).
-    const shown = events.filter((event) => (event.allDay ? event.start.slice(0, 10) <= key && key < event.end.slice(0, 10) : dateKey(new Date(event.start)) === key))
+    const shown = events.filter((event) => (event.allDay ? event.start.slice(0, 10) <= key && key < event.end.slice(0, 10) : dayKey(new Date(event.start)) === key))
     if (days > 1 && key !== last) out(`${day ? '\n' : ''}${dayName(start)}\n`)
     last = key
     if (!shown.length) out(days === 1 ? 'Nothing today.\n' : '  Nothing\n')

@@ -8,7 +8,7 @@ import { detailsOf, draftOf, EditDetails } from './EditDetails'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { useWork } from '../useWork'
-import { composingKey, shown as keyShown } from '../keys'
+import { composingKey, keyOf, shown as keyShown } from '../keys'
 import type { PersonInfo } from '../../../server/api/people.js'
 
 /** The editable fields of a saved contact; `addresses` has the main address first, and `labels` their labels. */
@@ -48,7 +48,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
   // ⌘↵ saves from any field, Esc cancels; ↵ in the address field adds the typed address.
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
     if (composingKey(e)) return
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) (e.preventDefault(), void submit())
+    if (keyOf(e) === '⌘↵') (e.preventDefault(), void submit())
     else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), onCancel())
   }
 

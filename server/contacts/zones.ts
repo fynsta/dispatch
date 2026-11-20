@@ -3,7 +3,8 @@ import { organizersZones } from '../calendar/zones.ts'
 import { learnt, type Told } from './learnt-zones.ts'
 import type { Whereabouts } from '../api/people.js'
 import * as cachePages from '../mail/cachePages.ts'
-import { hereZone } from '../text/dates.ts'
+import { DAY_MS, hereZone } from '../text/dates.ts'
+import { allZones, offsetIn } from '../text/zones.ts'
 
 /*
  * Guesses each person's time zone for the event editor's guests and the person panel, from: the zone Exchange gives for
@@ -13,7 +14,7 @@ import { hereZone } from '../text/dates.ts'
  */
 
 // Mail this recent overrides the other sources when it consistently shows another zone: they moved or travel.
-const RECENT = 30 * 86_400_000
+const RECENT = 30 * DAY_MS
 const NEWEST = 3
 // Maximum messages read for sent offsets.
 const SAMPLE = 10
@@ -28,18 +29,9 @@ const MAJOR = [
   'Australia/Sydney', 'Pacific/Auckland',
 ]
 
-const formats = new Map<string, Intl.DateTimeFormat>()
-/** A zone's UTC offset at an instant in Date header form, e.g. "+0900". */
-export function offsetIn(zone: string, at: number) {
-  if (!formats.has(zone)) formats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }))
-  const name = formats.get(zone)!.formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? ''
-  const [, sign = '+', hours = '00', minutes = '00'] = name.match(/GMT([+-])(\d\d):(\d\d)/) ?? []
-  return `${sign}${hours}${minutes}`
-}
-
 let places: string[] | null = null
 // Every geographic zone the system knows; UTC and Etc/GMT±n are only offsets.
-const placesAll = () => (places ??= Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC' && !z.startsWith('Etc/')))
+const placesAll = () => (places ??= allZones().filter((z) => z !== 'UTC' && !z.startsWith('Etc/')))
 
 /** The UTC offsets (`zone`, e.g. "+0900") of their recent mail, newest first. Skips bulk mail and +0000, which Exchange and many services write regardless of the sender's zone. */
 function sentBy(address: string) {

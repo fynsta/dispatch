@@ -1,11 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
-import { listAccounts } from '../accounts/accounts.ts'
+import { hasSecret } from '../secrets.ts'
+import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import { thisMonth } from '../text/dates.ts'
 import { computer } from '../text/system.ts'
-import { reach, refused } from '../net/asking.ts'
+import { baseOf, keepKey, keyAt, keyId, reach, refused } from '../net/asking.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
@@ -57,15 +57,11 @@ const PRICES: Record<string, [ number, number, { over: number; price: [ number, 
 }
 
 const config = (): AiConfig => settings().ai ?? {}
-const secretId = (provider: AiProvider) => `ai:${provider}`
+const secretId = (provider: AiProvider) => keyId('ai', provider)
 
-function keyOf(provider: AiProvider) {
-  if (!hasSecret(secretId(provider))) return null
-  return getSecret(secretId(provider))
-}
+const keyOf = (provider: AiProvider) => keyAt(secretId(provider))
 
-/** The provider's base URL: the configured `url` if set, else the provider's default, without trailing slashes. */
-const baseOf = ({ provider, url }: Pick<AiConfig, 'provider' | 'url'>) => (url?.trim() || (provider && PROVIDERS[provider]?.url) || '').replace(/\/+$/, '')
+const baseFor = ({ provider, url }: Pick<AiConfig, 'provider' | 'url'>) => baseOf(url, provider && PROVIDERS[provider]?.url)
 
 /** Null when AI can be asked (on, with a provider, a model, and a key or server address); else the reason, for the user. */
 function readiness(c = config()) {
@@ -134,10 +130,7 @@ export function change({ key, ...changes }: AiChanges) {
   // A different key or address may list different models.
   if (key !== undefined || next.url !== before.url) lists.clear()
   updateSettings({ ai: next })
-  if (typeof key === 'string' && next.provider) {
-    if (key.trim()) setSecret(secretId(next.provider), key.trim())
-    else removeSecret(secretId(next.provider))
-  }
+  if (typeof key === 'string' && next.provider) keepKey(secretId(next.provider), key)
   return state()
 }
 
@@ -146,9 +139,18 @@ export function allow(accountId?: string) {
   const why = readiness()
   if (why) throw refusal(409, why)
   if (accountId && config().left?.includes(accountId)) {
-    const email = listAccounts().find((a) => a.id === accountId)?.email ?? t('This account')
+    const email = findAccount(accountId)?.email ?? t('This account')
     throw refusal(409, t('{account} is left out of AI in Settings → AI.', { account: email }))
   }
+}
+
+/** The accounts AI may read: all but those left out in Settings → AI. */
+export const readable = () => listAccounts().filter((account) => !config().left?.includes(account.id))
+
+/** Whose mail `items` are, once AI may read every account they are in (`allow` refuses otherwise). */
+export function ownerOf(items: { accountId: string }[]) {
+  for (const id of new Set(items.map((item) => String(item.accountId)))) allow(id)
+  return findAccount(items[0].accountId) ?? readable()[0] ?? { id: '', email: '' }
 }
 
 /**
@@ -161,7 +163,7 @@ export async function* ask({ system, prompt, feature, quick = false, maxTokens =
   const started = Date.now()
   let usage = null
   try {
-    for await (const part of STREAMS[c.provider]({ ...c, base: baseOf(c), key: keyOf(c.provider) }, { system, prompt, maxTokens }, signal)) {
+    for await (const part of STREAMS[c.provider]({ ...c, base: baseFor(c), key: keyOf(c.provider) }, { system, prompt, maxTokens }, signal)) {
       if (part.usage) usage = part.usage
       else if (part.text) yield part.text
     }
@@ -243,7 +245,7 @@ export function catalog() {
 // Each provider's model list, newest first, cached for six hours.
 const lists: Map<string, { at: number; models: Listed[] }> = new Map()
 const LISTED_FOR = 6 * 60 * 60 * 1000
-const listKey = (c: AiConfig) => `${c.provider} ${baseOf(c)}`
+const listKey = (c: AiConfig) => `${c.provider} ${baseFor(c)}`
 
 async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
   if (!c.provider || !PROVIDERS[c.provider]) throw new Error(t('Pick a provider first.'))
@@ -251,7 +253,7 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
   if (c.provider !== 'other' && !key) throw new Error(t('Add your {name} key first.', { name: PROVIDERS[c.provider].name }))
   const kept = lists.get(listKey(c))
   if (kept && !fresh && Date.now() - kept.at < LISTED_FOR) return kept.models
-  const base = baseOf(c)
+  const base = baseFor(c)
   let found: Listed[]
   if (c.provider === 'anthropic') {
     found = []

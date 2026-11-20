@@ -3,7 +3,9 @@ import { scope } from '../query.ts'
 import { anyOf, forGmail, criteria as toCriteria } from './criteria.ts'
 import { t } from '../text/words.ts'
 import { folderFor, knownFolders } from './folders.ts'
-import { inMailbox, opened, pack, type MailAccount } from './imap.ts'
+import { imap, inMailbox, opened, pack, type MailAccount } from './imap.ts'
+import * as cached from './cacheReading.ts'
+import * as cachePages from './cachePages.ts'
 import { providerOf } from './providers.ts'
 import { BODY_MOST, summaries } from './messages.ts'
 import type { SearchObject, StatusObject } from 'imapflow'
@@ -214,4 +216,25 @@ export async function listHeaders(account: MailAccount, path: string, uid: numbe
     if (!fetched) throw new Error(t('This message is gone; it may have been moved.'))
     return fetched.headers?.toString() ?? ''
   })
+}
+
+/** How many messages in the account's inbox are unread. */
+export async function unread(account: MailAccount) {
+  // Once the inbox is fully cached (it syncs whenever the server reports a change), the cache supplies the count, also offline.
+  if (cached.folder(account.id, 'INBOX')?.complete) return cachePages.unseen(account.id, 'INBOX')
+  const client = await imap(account)
+  // With the inbox open, the server answers STATUS from what this connection has seen, and the connection only hears of
+  // new mail at its next command or once it idles again, 15 seconds after its last one. NOOP is that command.
+  if (client.mailbox && client.mailbox.path === 'INBOX') await client.noop()
+  return ((await client.status('INBOX', { unseen: true })) || null)?.unseen ?? 0
+}
+
+/** Whether someone has replied to the message with `messageId`, in the inbox or wherever mail goes once done. */
+export async function answeredBySomeone(account: MailAccount, messageId: string) {
+  const places = ['INBOX', await folderFor(account, providerOf(account).keptIn('archive'))].filter((p) => p !== undefined)
+  for (const folder of new Set(places)) {
+    const found = await inConversation(account, folder, { ids: [messageId] })
+    if (found.some((m) => m.messageId !== messageId && m.parents.includes(messageId) && m.from.address?.toLowerCase() !== account.email)) return true
+  }
+  return false
 }

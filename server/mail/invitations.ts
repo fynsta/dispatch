@@ -1,4 +1,5 @@
-import { answers, type Answer } from '../calendar/answers.ts'
+import { answers, inviteKey, isAnswer, type Answer } from '../calendar/answers.ts'
+import { bookingIn } from '../calendar/booking.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { addressesOf } from './identities.ts'
 import { inviteChanges } from '../calendar/inviteChanges.ts'
@@ -10,10 +11,11 @@ import { learnZone } from '../contacts/learnt-zones.ts'
 import { meetingOf } from './meetingmail.ts'
 import { providerOf } from './providers.ts'
 import { publicAddress } from '../link.ts'
+import { peopleIn } from '../text/addresses.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message } from '../api/mail.js'
 import type { Parsed } from './messages.ts'
-import type { Invite, Rsvp } from '../api/calendar.js'
+import type { Invite } from '../api/calendar.js'
 import * as reading from '../calendar/reading.ts'
 
 /** Stores the time zone the organizer of a message's invitation used, to learn where they are (zones.ts), unless the organizer is the account's own. */
@@ -23,9 +25,6 @@ export function learnOrganizer(account: MailAccount, parsed: Pick<Parsed, 'attac
   const found = events[0] && organizerZone(events[0], zones)
   if (found && !addressesOf(account).includes(found.address)) learnZone(found.address, 'meetings', found.zone, found.at)
 }
-
-const ANSWERED = ['accepted', 'tentative', 'declined']
-const isAnswer = (a: unknown): a is Rsvp => ANSWERED.includes(a as string)
 
 /**
  * The invitation in a parsed message with the user's answer: from the account's calendar, which may ask again (Exchange
@@ -40,7 +39,7 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
   const changes = inviteChanges(account.id, { messageId: parsed.messageId, sent: parsed.date }, read)
   const occurrence = occurrenceUid(ics)
   const invite = occurrence && reading.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
-  const saved = answers()[`${account.id} ${invite.uid}`]
+  const saved = answers()[inviteKey(account.id, invite.uid)]
   const here: Exclude<Answer, string> | undefined = saved === 'kept' ? undefined : typeof saved === 'string' ? { answer: saved } : saved
   const calendar = reading.answerOf(account.id, invite.uid)
   const mine = addressesOf(account)
@@ -50,7 +49,7 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
   const said = behind ? here.answer : calendar ?? here?.answer ?? own
   const answer = isAnswer(said) ? said : null
   const answered = { ...invite, answer }
-  if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, parsed.from?.value?.[0]?.address?.toLowerCase()) }
+  if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, peopleIn(parsed.from)[0]?.address?.toLowerCase()) }
   return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }) }
 }
 
@@ -67,7 +66,7 @@ const OUTLOOK_MEETING = /https:\/\/outlook\.(office365|office|live)\.com\/owa\/\
 export function meetingAsk(parsed: Pick<Parsed, 'text' | 'from' | 'subject' | 'headers' | 'messageId'>, invite: Invite | null) {
   if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
   if (!OUTLOOK_MEETING.test(parsed.text ?? '')) return null
-  const from = [parsed.from].flat().flatMap((a) => a?.value ?? [])[0]
+  const from = peopleIn(parsed.from)[0]
   if (!from?.address) return null
   return {
     subject: parsed.subject ?? '',
@@ -129,10 +128,25 @@ export async function meetingOfMail(account: MailAccount, parsed: Parsed) {
  * `alone`, the invitation is about one occurrence of a series, given as `occurrence`.
  */
 function invited(found: ReturnType<typeof calendars.invitedIn>, alone = false) {
-  const read = found && reading.event(found.id)
+  const invite = found && inviteFrom(found, 'REQUEST')
+  return invite && { ...invite, answer: isAnswer(found.answer) ? found.answer : null, ...(alone && found.repeats && { occurrence: found.start }) }
+}
+
+/** A meeting cancelled in the calendar, as a cancelling invitation with `event`, its occurrence there. */
+function fromCalendar(found: ReturnType<typeof calendars.cancelledIn>, topic?: string) {
+  const invite = found && inviteFrom(found, 'CANCEL')
+  // Outlook prefixes the subject with a "cancelled" word, while the calendar keeps the bare title; the mail's topic is the bare title.
+  return invite && { ...invite, summary: topic && found.summary.endsWith(topic) ? topic : found.summary }
+}
+
+type Found = Pick<NonNullable<ReturnType<typeof calendars.cancelledIn>>, 'id' | 'uid' | 'summary' | 'location' | 'start' | 'end' | 'allDay' | 'repeats'>
+
+/** The calendar's event `found` as an invitation with `event`, its occurrence there; null if the calendar no longer has it. */
+function inviteFrom(found: Found, method: 'REQUEST' | 'CANCEL') {
+  const read = reading.event(found.id)
   if (!read) return null
   return {
-    method: 'REQUEST',
+    method,
     uid: found.uid,
     summary: found.summary,
     location: found.location,
@@ -141,32 +155,7 @@ function invited(found: ReturnType<typeof calendars.invitedIn>, alone = false) {
     end: found.end,
     allDay: found.allDay,
     repeats: found.repeats,
-    cancelled: false,
-    organizer: read.organizer,
-    attendees: read.attendees,
-    files: read.files,
-    answer: isAnswer(found.answer) ? found.answer : null,
-    event: found.id,
-    ...(alone && found.repeats && { occurrence: found.start }),
-  }
-}
-
-/** A meeting cancelled in the calendar, as a cancelling invitation with `event`, its occurrence there. */
-function fromCalendar(found: ReturnType<typeof calendars.cancelledIn>, topic?: string) {
-  const read = found && reading.event(found.id)
-  if (!read) return null
-  return {
-    method: 'CANCEL',
-    uid: found.uid,
-    // Outlook prefixes the subject with a "cancelled" word, while the calendar keeps the bare title; the mail's topic is the bare title.
-    summary: topic && found.summary.endsWith(topic) ? topic : found.summary,
-    location: found.location,
-    description: read.description ?? '',
-    start: found.start,
-    end: found.end,
-    allDay: found.allDay,
-    repeats: found.repeats,
-    cancelled: true,
+    cancelled: method === 'CANCEL',
     organizer: read.organizer,
     attendees: read.attendees,
     files: read.files,
@@ -185,9 +174,8 @@ export function invitationOf(bounce: { recipients: { address: string }[]; origin
     const found = calendars.invitationTo(address, { uid: bounce.original?.uid, at: at ? new Date(at).getTime() : Date.now() })
     if (!found) continue
     const { description, ...event } = found
-    const server = publicAddress()?.replace(/\/+$/, '')
-    const cancel = String(description ?? '').match(/(https?:\/\/\S+?)\/book\/cancel\/([a-z0-9]+)/)
-    return { ...event, booking: server && cancel && cancel[1] === server ? cancel[2] : null }
+    const server = publicAddress()
+    return { ...event, booking: server ? bookingIn(String(description ?? ''), server) : null }
   }
   return null
 }

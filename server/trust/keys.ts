@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import { promisify } from 'node:util'
 import { readData, writeData } from '../files.ts'
+import { expiring } from '../scheduler.ts'
 import * as log from '../log.ts'
 import { fetchPublic } from '../net/public-only.ts'
 import { followed } from '../net/http.ts'
@@ -87,19 +88,19 @@ export const keysOf = (address: string) => ([peopleKeys().pgp[address]?.key].fil
 const pems = (text: string) => [...text.matchAll(/-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----/g)].map((m) => Buffer.from(m[1].replace(/\s/g, ''), 'base64'))
 
 // Keychain answers are cached for a minute because the composer asks repeatedly while recipients are typed.
-const keychainCache: Map<string, { at: number; certificates: Buffer[] }> = new Map()
+const keychainCache = expiring<string, Buffer[]>(60_000)
 
 /** The Keychain's certificates for `address`. Reading certificates needs no permission prompt. */
 async function keychain(address: string): Promise<Buffer[]> {
   if (process.platform !== 'darwin') return []
   const cached = keychainCache.get(address)
-  if (cached && Date.now() - cached.at < 60_000) return cached.certificates
+  if (cached) return cached
   const certificates = await promisify(execFile)('/usr/bin/security', ['find-certificate', '-a', '-p', '-e', address]).then(
     ({ stdout }) => pems(stdout),
     // `security` exits with 44 when nothing matches.
     () => [],
   )
-  keychainCache.set(address, { at: Date.now(), certificates })
+  keychainCache.set(address, certificates)
   return certificates
 }
 

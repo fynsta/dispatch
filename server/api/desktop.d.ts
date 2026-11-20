@@ -1,10 +1,12 @@
 // Desktop routes (server/routes/desktop.ts): windows, system integration and Shortcuts actions.
-import type { Updates } from '../events.js'
 import type { Draft } from './compose.js'
 import type { DraftReply } from './mail.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 import type { Appearance } from './settings.js'
 import type { MessageAt } from './files.js'
+
+/** Update state (server/system/updates.ts), carried by /api/desktop and the 'update' event: `version` is running, `next` is the one found. */
+export type Updates = { status: 'idle' | 'checking' | 'downloading' | 'ready' | 'current' | 'error'; version: string; next?: string; percent?: number; error?: string }
 
 /** A function's result; a promise when the app runs the server in its own process (desktop/server.ts). */
 type Answer<T> = T | Promise<T>

@@ -3,7 +3,9 @@ import { CONTACTS, FEEDS } from '../api'
 import { t } from '../i18n'
 import { inOrder } from '../order'
 import { byId, type Place } from '../../../server/keys.ts'
-import type { View } from '../mail/Sidebar'
+import type { View } from './view'
+import { folderName, roleName } from '../mail/folders'
+import type { Folder } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
@@ -110,6 +112,15 @@ export const listOf = (section: SectionId): ListId => (section === 'feeds' ? 'fe
 export const sectionOf = (view: View): SectionId => (view.account === CONTACTS ? 'people' : view.account === FEEDS ? 'feeds' : 'mail')
 
 /** A window's title: its section, then the place in it that is shown ("Feeds – Unread"), or the section alone. */
+/** What the list shown is called: the search, People, its folder or feed, All feeds, a role across accounts, or the inbox or its split. */
+export function listTitle({ searching, inContacts, inFeeds, folder, role, split }: { searching: boolean; inContacts: boolean; inFeeds: boolean; folder?: Folder; role?: string; split?: string }) {
+  if (searching) return t('Search')
+  if (inContacts) return t('People')
+  if (folder) return inFeeds ? folder.name : folderName(folder)
+  if (inFeeds) return t('All feeds')
+  return role ? roleName(role) : (split ?? t('Inbox'))
+}
+
 export function windowTitle(id: SectionId, place = '') {
   const section = t(SECTIONS.find((s) => s.id === id)!.label)
   return place && place !== section ? `${section} – ${place}` : section

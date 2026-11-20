@@ -4,6 +4,7 @@ import { pgpInfo, smimeInfo } from '../trust/own-keys.ts'
 import { restOf, sourceOf } from '../mail/sources.ts'
 import { attachmentName, readMessage } from '../mail/reading.ts'
 import { refusal } from '../refusal.ts'
+import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Conversation } from '../api/mail.js'
@@ -31,10 +32,33 @@ export type Context = {
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
   withTaskMail: (query: string) => Promise<string>
   withdrawRead: (items?: Named[]) => void
+  /** Fetches the calendars now, and tells the windows if that changed any. */
+  calendarNews: () => unknown
 }
 
 /** Returns a writer that streams one JSON line per call, typed by the route's definition in server/api/; it writes nothing once the response has ended (e.g. the window went). */
 export const linesOf = <L>(res: Res<unknown, L>): (line: L) => void => (line) => void (!res.writableEnded && res.write(`${JSON.stringify(line)}\n`))
+
+/**
+ * Answers with the JSON lines `work` says, ending once it is done. Closing the request aborts `signal`; anything else
+ * `work` throws is logged as `failed` and said as { error } (with the `download` an error may name).
+ */
+export async function streamed<L>(res: Res<unknown, L>, failed: string, work: (say: (line: L) => void, signal: AbortSignal) => Promise<unknown>) {
+  const stop = new AbortController()
+  res.on('close', () => stop.abort())
+  res.type('application/x-ndjson')
+  const say = linesOf(res)
+  try {
+    await work(say, stop.signal)
+  } catch (error) {
+    if (!stop.signal.aborted) {
+      const { message, download } = error as Error & { download?: string }
+      log.warn(failed, { error })
+      say({ error: message, ...(download && { download }) } as L)
+    }
+  }
+  res.end()
+}
 
 /**
  * Hardens a response carrying someone else's bytes (a sender's file, a site's icon) served from Dispatch's own origin:

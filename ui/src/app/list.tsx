@@ -9,7 +9,7 @@ import { MessageList } from '../mail/MessageList'
 import { shown } from '../keys'
 import { labelsOn, sizeKey, type Thread } from '../mail/threads'
 import { taskMark } from '../tasks/tasks'
-import type { Trash } from './shared'
+import type { Trash } from '../mail/FolderDialogs'
 import type { AppScope } from './scope'
 import { listKey } from './useMailList'
 import { useEmptied } from '../useEmptied'
@@ -25,7 +25,8 @@ export function MailList(scope: AppListScope) {
   const { setOverlay } = scope.screen
   const { picked, accounts, title, inFeeds, isFeed, feedIcons, openedOut, open, tasks, calendar, people, folderOps, folderOfView, found, hovered, fetchAhead } = scope
   // Outside a search, an account's Trash offers Clear Trash over its list; the All accounts Trash clears all of them.
-  const accountOfView = accounts.find((a) => a.id === view.account)
+  const { accountOf } = scope.data
+  const accountOfView = accountOf(view.account)
   const trashesOfView: Trash[] = search
     ? []
     : view.role === 'trash'
@@ -65,7 +66,7 @@ export function MailList(scope: AppListScope) {
       isOwn={isOwn}
       accountTag={accounts.length > 1 && !view.account ? (id) => {
             // Feed rows still shown while the view changes belong to no account.
-            const account = accounts.find((a) => a.id === id)
+            const account = accountOf(id)
             return account ? { label: short(account), hue: hueOf(account) } : undefined
           } : undefined}
       folderLabel={search ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}

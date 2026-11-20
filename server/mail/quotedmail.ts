@@ -1,17 +1,15 @@
 import type { Person } from '../api/mail.js'
 import { nameOf } from '../text/addresses.ts'
 import { headerIn, personIn, trimStart } from './forwarded.ts'
-import { QUOTES, headerAt, linesWithNodes, quoteStart, type Line } from './quoting.ts'
-import { wordsFor } from '../text/languages.ts'
-import { datesIn, timesOn } from '../text/dates.ts'
-import { VOCABULARY } from '../text/vocabulary.ts'
+import { QUOTES, RULE_LINE, headerAt, linesWithNodes, quoteStart, type Line } from './quoting.ts'
+import { LANGUAGES, wordsFor } from '../text/languages.ts'
+import { datesIn, timesOn } from '../text/maildates.ts'
 
 /*
  * The earlier mails a reply quotes, read back out of its quote, so a conversation can show mail the user never got.
  * Each begins at a quoted header (From, Sent, To, Subject) or an attribution line ("On … Clara wrote:") and runs to the
  * next. Both are in the replier's app and language, which may not be the mail's.
  */
-const LANGUAGES = Object.keys(VOCABULARY)
 const MOST = 30
 const WROTE = new RegExp(wordsFor('wrote', LANGUAGES).source, 'giu')
 // Up to the last digit of the attribution's date or time (with its "AM"), or without one its last comma: what follows
@@ -50,7 +48,7 @@ function attribution(line: string): Omit<Begin, 'line' | 'end'> {
 function beginsAt(texts: string[], i: number): Begin | null {
   const line = texts[i].trim()
   if (wordsFor('reply', LANGUAGES).test(line)) return { line: i, end: i, ...attribution(line) }
-  const fields = /^-{3,}.*-{3,}$|^_{10,}$/.test(line) ? i + 1 : i
+  const fields = RULE_LINE.test(line) ? i + 1 : i
   if (fields >= texts.length || !headerAt(texts, fields)) return null
   const header = headerIn(texts.slice(i))
   return header && { ...header, line: i, end: i + header.end }

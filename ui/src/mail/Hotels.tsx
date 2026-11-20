@@ -1,27 +1,11 @@
-
 import { t, tx } from '../i18n'
-import { at, BookedCard, Between, Changed, ChangedMail, dayIn, dayOf, End, said, whenIn } from './Booked'
-import { useBooked } from './Flights'
-import { nextDay } from '../../../server/text/dates.ts'
+import { at, BookedCard, Between, Changed, ChangedMail, dayIn, dayOf, End, useBooked, type BookedCardProps } from './Booked'
+import { hotelNumbers, stayText } from './bookingText'
+import { daysBetween, nextDay } from '../../../server/text/dates.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
-import type { Hotel, Message, Summary } from '../../../server/api/mail.js'
+import type { Hotel } from '../../../server/api/mail.js'
 
-const nightsOf = (stay: Hotel) => Math.round((dayOf(stay.checkOut).getTime() - dayOf(stay.checkIn).getTime()) / 86_400_000)
-
-/** The hotel's number as this mail gives it and as other mail does in its place: [was, now], `was` undefined where none differs. */
-const hotelNumbers = ({ hotelReference, change, was }: Hotel): [string | undefined, string | undefined] =>
-  change?.hotelReference ? [hotelReference ?? '', change.hotelReference] : was ? [was.hotelReference ?? '', hotelReference] : [undefined, hotelReference]
-
-/** The calendar event description for a stay: hotel details, check-in and check-out, and the booking's and the hotel's numbers. */
-export const stayText = (stay: Hotel) => {
-  const hotelReference = hotelNumbers(stay)[1]
-  return said([stay.name, stay.address, stay.phone], [
-    `${t('Check-in')}: ${whenIn(stay.checkIn)}`,
-    `${t('Check-out')}: ${whenIn(stay.checkOut)}`,
-    stay.reference && t('Booking {codes}', { codes: stay.reference }),
-    hotelReference && t('Hotel confirmation {code}', { code: hotelReference }),
-  ])
-}
+const nightsOf = (stay: Hotel) => daysBetween(dayOf(stay.checkIn), dayOf(stay.checkOut))
 
 /** A stay's calendar event. The title matches Gmail's, which is how an existing event is found again. */
 const draftOf = (stay: Hotel): Partial<EventDraft> => ({
@@ -38,7 +22,7 @@ const draftOf = (stay: Hotel): Partial<EventDraft> => ({
  * One stay: hotel and address, check-in and check-out around the night count, the booking's and the hotel's numbers;
  * links the mail that changed or cancelled it since, and the mail it changed from.
  */
-function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay: Hotel; gmailAdds?: string; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void; onOpenMail?: (messageId: string) => void }) {
+function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay: Hotel; gmailAdds?: string } & Pick<BookedCardProps, 'onShowEvent' | 'onAddEvents' | 'onOpenMail'>) {
   const nights = nightsOf(stay)
   const [was, hotelReference] = hotelNumbers(stay)
   return (
@@ -69,7 +53,7 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
 }
 
 /** A card above the message for each hotel stay it books or cancels, with Show in calendar for stays already added. */
-export function HotelsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void; onOpenMail?: (messageId: string) => void }) {
+export function HotelsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: BookedCardProps) {
   const hotels = useBooked('hotels', message, summary, version)
   if (!hotels.length) return null
   return (

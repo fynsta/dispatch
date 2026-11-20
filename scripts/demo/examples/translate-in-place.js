@@ -2,11 +2,8 @@
 // the translation arrives, with the subject and the earlier message's row translated too. Pointing at a paragraph shows
 // what it said; a selection right-clicked is translated on its own; Always for German translates such mail as it opens.
 // Apple's translation is a stand-in (test/fake-translate.ts) answering from the seed.
-async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
-  const until = async (done, ms = 20000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
   const mail = () => $('iframe.mail')?.contentDocument
   const button = (scope, label) => [...document.querySelectorAll(`${scope} button`)].find((b) => b.textContent === label)
   const need = (el, what) => {
@@ -17,7 +14,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
 
   await say('A booking, answered in German', 1800)
   await click(need(row(/Bootsfahrt am/), 'row(/Bootsfahrt am/)'))
-  await until(() => mail()?.body?.textContent.includes('Steg 3') && $('.translate-offer'))
+  await until('the mail and the offer', () => mail()?.body?.textContent.includes('Steg 3') && $('.translate-offer')).catch(() => null)
   await sleep(1000)
   seen.push(`offer: ${$('.translate-offer')?.textContent}`)
   if (!$('.translate-offer')) return [...seen, `reader: ${$('.reader')?.innerText.slice(0, 400)}`]
@@ -26,7 +23,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await sleep(300)
   seen.push(`while translating: ${mail().querySelectorAll('[data-dispatch-pending]').length} blocks faded, subject “${$('.reader h1')?.textContent}”`)
   await say('Its text stays, faded, until the translation arrives', 1600)
-  await until(translated)
+  await until('the translation', translated).catch(() => null)
   await sleep(400)
   seen.push(`table: ${mail().querySelector('table').innerText.replace(/\s+/g, ' ')}`)
   seen.push(`link kept: ${mail().querySelector('a')?.textContent} → ${mail().querySelector('a')?.getAttribute('href')}`)
@@ -57,7 +54,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await sleep(700)
   seen.push(`menu: ${[...document.querySelectorAll('[role=menuitem]')].map((item) => item.textContent).join(', ')}`)
   await click(need([...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent.includes('Translate')), 'Translate in the menu'))
-  await until(() => $('.footnote-tip') && !$('.footnote-tip').textContent.includes('Translating'))
+  await until('the footnote translated', () => $('.footnote-tip') && !$('.footnote-tip').textContent.includes('Translating')).catch(() => null)
   seen.push(`selection: ${$('.footnote-tip')?.textContent}`)
   await sleep(2400)
   await press('Esc', () => keydown(document.body, 'Escape'))
@@ -69,17 +66,17 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await sleep(800)
   await say('Always for German translates such mail as it opens')
   await click(need(row(/Erinnerung/), 'row(/Erinnerung/)'))
-  await until(() => $('.translate-offer'))
+  await until('the offer', () => $('.translate-offer')).catch(() => null)
   await sleep(800)
   await click(need(button('.translate-offer', 'Always for German'), "button('.translate-offer', 'Always for German')"))
-  await until(translated)
+  await until('the translation', translated).catch(() => null)
   await sleep(600)
   seen.push(`reminder: ${$('.reader h1')?.textContent} / ${$('.reader-message .plain')?.textContent.slice(0, 60)}`)
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(800)
   await say('Back in the booking, it opens translated', 1200)
   await click(need(row(/Bootsfahrt am/), 'row(/Bootsfahrt am/)'))
-  await until(() => translated() && mail()?.body?.textContent.includes('Pier 3'))
+  await until('the translated mail', () => translated() && mail()?.body?.textContent.includes('Pier 3')).catch(() => null)
   await sleep(1500)
   seen.push(`reopened: ${$('.reader h1')?.textContent}; ${$('.translation-note')?.textContent}`)
   await say('')

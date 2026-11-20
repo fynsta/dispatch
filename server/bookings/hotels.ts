@@ -1,6 +1,7 @@
 import { A_PHONE, A_REFERENCE, bookingsIn, linked, plain, short, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
-import { DAY_MS, datesIn, nextDay, timesOn } from '../text/dates.ts'
-import { addressOf, first, itemsOf, wall, type Item } from '../text/markup.ts'
+import { DAY_MS, nextDay } from '../text/dates.ts'
+import { datesIn, timesOn } from '../text/maildates.ts'
+import { addressOf, first, itemsOf, nameOf, referenceOf, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Hotel } from '../api/mail.js'
 
@@ -115,12 +116,12 @@ function clean(stay: Found): Hotel | null {
 function reservation(item: Item): Found {
   const hotel = first(item.reservationFor) ?? {}
   return {
-    name: typeof hotel === 'object' ? first(hotel.name) : hotel,
+    name: nameOf(hotel),
     address: typeof hotel === 'object' ? addressOf(first(hotel.address)) : null,
     phone: typeof hotel === 'object' ? first(hotel.telephone) : null,
     checkIn: dayOrTime(first(item.checkinTime) ?? first(item.checkinDate)),
     checkOut: dayOrTime(first(item.checkoutTime) ?? first(item.checkoutDate)),
-    reference: first(item.reservationNumber) || first(item.reservationId),
+    reference: referenceOf(item),
   }
 }
 

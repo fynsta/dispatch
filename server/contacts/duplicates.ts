@@ -289,18 +289,17 @@ export function applied(content: Content, edits: Edits[]): Content {
 /** A string identifying a contact's content, to detect changes between reads; ignores provider formatting (number spacing and kind, address order). */
 export function fingerprint(r: Content): string {
   const d = r.details
-  const text = (value: string | null) => fold(value).trim()
   return JSON.stringify([
-    text(r.name),
-    text(r.organization),
-    text(r.title),
+    textKey(r.name),
+    textKey(r.organization),
+    textKey(r.title),
     [...r.addresses].sort(),
     labelList(r.labels),
-    d.phones.map((p) => phoneKey(p.value) ?? text(p.value)).sort(),
+    d.phones.map(phoneOf).sort(),
     d.places.map(placeKey).sort(),
     d.websites.map(siteKey).sort(),
     d.birthday,
-    text(d.notes),
+    textKey(d.notes),
     r.photo,
   ])
 }

@@ -1,16 +1,9 @@
 // Send, Esc and Discard close the composer at once, and saving to Drafts shows nothing.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
   const seen = []
   const words = () => $('.composer-foot .muted')?.textContent ?? 'no words'
   const open = () => ($('.composer') ? 'composer open' : 'composer closed')
   const toast = () => $('[role=status]')?.textContent ?? 'no toast'
-  const until = async (what, test, ms = 8000) => {
-    for (let waited = 0; waited < ms; waited += 50) {
-      if (test()) return true
-      await sleep(50)
-    }
-    seen.push(`never saw ${what}`)
-  }
   const write = async (subject, text) => {
     await press('C', () => keydown(document.body, 'c'))
     await sleep(500)
@@ -35,7 +28,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   await write('Notes for Monday', 'A few thoughts before the meeting.')
   await press('Esc', () => keyHere('Escape'))
   seen.push(`right after Esc: ${open()}`)
-  await until('the saved toast', () => toast().startsWith('Saved to Drafts'))
+  await until('the saved toast', () => toast().startsWith('Saved to Drafts'), 8000).catch((e) => seen.push(e.message))
   seen.push(`then: ${toast()}`)
   await sleep(1800)
 

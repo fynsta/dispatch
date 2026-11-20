@@ -1,27 +1,21 @@
 // The shield for blocked trackers opens who would have counted the open; Settings → Privacy shows every sender's images,
 // and trackers still don't load.
-async ({ sleep, $, click, keydown, row, shot }) => {
+async ({ sleep, until, $, click, keydown, row, shot }) => {
   const seen = []
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   const strip = () => $('.strip.images-off')?.textContent
   try {
-    await until(() => row(/Your order has shipped/))
+    await until('the order mail', () => row(/Your order has shipped/))
     await click(row(/Your order has shipped/))
-    await until(() => $('.trackers'))
+    await until('the trackers shield', () => $('.trackers'))
     await click($('.trackers'))
-    await until(() => $('.trackers-list'))
+    await until('the trackers list', () => $('.trackers-list'))
     seen.push(`list: ${[...document.querySelectorAll('.trackers-list li')].map((li) => li.textContent).join(' | ')}`)
     await shot('trackers-open')
 
     keydown(document.body, ',', { metaKey: true })
-    await until(() => $('#settings-privacy'))
+    await until('Privacy settings', () => $('#settings-privacy'))
     await click($('#settings-privacy'))
-    await until(() => $('.privacy'))
+    await until('the privacy page', () => $('.privacy'))
     seen.push(`privacy: ${$('.privacy').textContent.slice(0, 160)}`)
     await shot('settings-privacy')
 
@@ -30,7 +24,7 @@ async ({ sleep, $, click, keydown, row, shot }) => {
     await shot('settings-privacy-always')
     keydown(document.body, 'Escape')
     await sleep(600)
-    await until(() => !strip()?.includes('Images are off'))
+    await until('the images to show', () => !strip()?.includes('Images are off'))
     seen.push(`strip after: ${strip()}`)
     await shot('images-always')
   } catch (e) {

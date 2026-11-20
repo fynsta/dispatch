@@ -1,15 +1,9 @@
 // Recent mail is kept as it came, so offline a message never opened here shows its files and saves them.
-async ({ sleep, $, say, press, keydown, click, row, network }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, network }) => {
   const seen = []
   const files = () => [...document.querySelectorAll('.conversation .file-card')].map((a) => a.textContent.trim())
-  const until = async (check, what, ms = 40000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Never saw ${what}`)
-      await sleep(200)
-    }
-  }
   try {
-    await until(() => row(/Your ticket to Hamburg/), 'the ticket in the list')
+    await until('the ticket in the list', () => row(/Your ticket to Hamburg/), 40000)
     // The copy keeps recent mail whole in its sync round.
     await sleep(9000)
     await say('Now the connection is gone', 1800)
@@ -17,7 +11,7 @@ async ({ sleep, $, say, press, keydown, click, row, network }) => {
     await sleep(1000)
     await say('This message was never opened here', 2000)
     await click(row(/Your ticket to Hamburg/))
-    await until(() => files().length, 'its attachments', 20000)
+    await until('its attachments', () => files().length)
     await sleep(1200)
     seen.push(`offline, attachments: ${files().join(' | ')}`)
     await say('Its attachments are kept on this Mac', 2400)

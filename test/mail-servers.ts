@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import { saveAccount } from '../server/accounts/accounts.ts'
 import { setSecret } from '../server/secrets.ts'
+import { rawMessage } from './fake-imap.ts'
 
 // DISPATCH_TEST_PORTS moves every port by as much, for servers of one's own beside another's (see test/servers.sh).
 const port = (n) => n + (Number(process.env.DISPATCH_TEST_PORTS) || 0)
@@ -57,35 +58,9 @@ export async function serversReady(timeout = 45_000) {
   }
 }
 
-let counter = 0
-
-/** A plain message as raw MIME. */
-export function raw({
-  from = 'Anna Schmidt <anna@example.com>',
-  to,
-  subject = 'Hello',
-  id = `<m${++counter}-${randomUUID()}@test.local>`,
-  parents = [],
-  date = new Date(),
-  body = 'Hi there.',
-  headers = [],
-  contentType = 'text/plain; charset=utf-8',
-}) {
-  return [
-    `From: ${from}`,
-    `To: ${to}`,
-    `Subject: ${subject}`,
-    `Date: ${date.toUTCString()}`,
-    `Message-ID: ${id}`,
-    ...(parents.length ? [`In-Reply-To: ${parents.at(-1)}`, `References: ${parents.join(' ')}`] : []),
-    ...headers,
-    'MIME-Version: 1.0',
-    `Content-Type: ${contentType}`,
-    '',
-    body,
-    '',
-  ].join('\r\n')
-}
+/** A plain message as raw MIME, sent now unless `date` says, in the conversation of the Message-IDs in `parents`. */
+export const raw = ({ id = `<${randomUUID()}@test.local>`, parents = [], date = new Date(), body = 'Hi there.', ...fields }) =>
+  rawMessage({ ...fields, messageId: id, date, body: `${body}\r\n`, ...(parents.length && { inReplyTo: parents.at(-1), references: parents.join(' ') }) })
 
 /** Delivers a message to the account as its mail server would, through its Sieve script, unlike APPEND. */
 export async function deliver(account, message) {

@@ -1,19 +1,12 @@
 // Offline: the mail servers go away, and what is done meanwhile shows done at once, waits by the account in the sidebar,
 // and goes, in order, once they are back; mail sent offline goes then too.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, network }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, network }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
   const signSays = () => sign()?.getAttribute('aria-label') ?? 'no sign'
   const toast = () => $('.toast')?.textContent ?? 'no toast'
   const palette = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)
-  /** Waits until `check` holds, for up to `ms`. */
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
 
   await say('Dispatch, online', 1800)
   seen.push(`online: ${subjects().join(', ')}; ${signSays()}`)
@@ -23,7 +16,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, netw
   await sleep(800)
   await say('…and triage goes on: E marks “Q3 numbers” done')
   await press('E', () => keydown(document.body, 'e'))
-  await until(() => sign())
+  await until('the offline sign', () => sign())
   await sleep(600)
   seen.push(`after E: ${subjects().slice(0, 3).join(', ')}…; toast: ${toast()}; ${signSays()}`)
   await say('It leaves the list at once; the cloud by the account says it is offline', 2600)
@@ -36,7 +29,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, netw
   for (let i = 0; i < 5; i++) await press('J', () => keydown(document.body, 'j'))
   seen.push(`selected: ${$('.list-row[data-selected] .subject')?.textContent}`)
   await press('↵', () => keydown(document.body, 'Enter'))
-  await until(() => $('.reader .plain'))
+  await until('the reader', () => $('.reader .plain'))
   seen.push(`reading: ${$('.reader h1, .reader h2')?.textContent}: ${$('.reader .plain').textContent.slice(0, 40)}`)
   await sleep(2600)
   await press('U', () => keydown(document.body, 'u'))
@@ -50,7 +43,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, netw
   await typeIn(top(), 'Hi Lena,\n\nthe second week works best for me.', 32)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
   // Sending waits five seconds for Undo.
-  await until(() => /Not sent yet/.test(toast()), 12000)
+  await until('the not-sent toast', () => /Not sent yet/.test(toast()), 12000)
   seen.push(`sent offline: ${toast()}`)
   await sleep(2200)
   seen.push(`then: ${signSays()}`)
@@ -66,17 +59,17 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, netw
   await click(sign())
   await sleep(700)
   await click([...document.querySelectorAll('.palette-item')].find((i) => /Try again now/.test(i.textContent)))
-  await until(() => !sign(), 20000)
-  await until(() => /is back|Sent/.test(toast()), 10000)
+  await until('the sign to go', () => !sign())
+  await until('the is-back toast', () => /is back|Sent/.test(toast()), 10000)
   seen.push(`back: ${toast()}; ${signSays()}`)
   await say('What waited is done, in order, and the message has gone', 2600)
-  await until(() => /Sent “Offsite/.test(toast()), 15000).catch(() => {})
+  await until('the sent toast', () => /Sent “Offsite/.test(toast()), 15000).catch(() => null)
   seen.push(`then: ${toast()}`)
   await sleep(1500)
 
   await say('“Q3 numbers” is in Done on the server')
   await press('G E', () => (keydown(document.body, 'g'), keydown(document.body, 'e')))
-  await until(() => subjects().includes('Q3 numbers'))
+  await until('Q3 numbers', () => subjects().includes('Q3 numbers'))
   seen.push(`Done: ${subjects().join(', ')}`)
   await sleep(2200)
   await say('')

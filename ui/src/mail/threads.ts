@@ -1,6 +1,8 @@
 import { itemOf } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { locale } from '../i18n'
 import type { Person, Summary } from '../../../server/api/mail.js'
+import type { TaskMail } from '../../../server/api/tasks.js'
 
 /** A conversation: the messages of one folder that belong together, oldest first. */
 export type Thread = {
@@ -31,7 +33,25 @@ export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [..
 /** User labels on a conversation's messages, as folder paths. */
 export const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
 /** A conversation as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
-export const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
+/** The newest message that isn't a draft and has a Message-ID, by which other apps and devices find it. */
+export const newestFound = (messages: Summary[]) => messages.findLast((m) => !m.draft && m.messageId)
+
+/** What `pick` finds in the newest of the conversation's messages that has it. */
+export function newestWith<T>(thread: Thread, pick: (m: Summary) => T | null | undefined): T | undefined {
+  for (const m of [...thread.messages].reverse()) {
+    const found = pick(m)
+    if (found) return found
+  }
+}
+
+/** The mail a task made from a conversation links to: its newest message with a Message-ID; undefined without one. */
+export function mailOf(thread: Thread): TaskMail | undefined {
+  const message = newestFound(thread.messages) ?? thread.latest
+  if (!message.messageId) return undefined
+  return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, address: message.from?.address ?? null, date: message.date }
+}
+
+export const conversationOf =(t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
 
 /**
  * Groups messages into conversations, newest first: by the provider's thread ID (Gmail's) and by the Message-IDs named

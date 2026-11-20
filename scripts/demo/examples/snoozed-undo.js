@@ -1,12 +1,9 @@
 // Done in Snoozed and taken back with Z: the conversation is snoozed again and still comes back on time.
 // Run with SPEED=1, as the backend wakes it in real time.
-async ({ sleep, $, say, press, keydown, typeIn }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject').textContent}${r.querySelector('.date.wakes') ? ` (${r.querySelector('.date').title})` : ''}`).join(' | ')
   const go = (key) => press(`G ${key.toUpperCase()}`, () => (keydown(document.body, 'g'), keydown(document.body, key)))
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}: ${rows()}`)
-  }
   const picker = () => $('input[placeholder^="Snooze until"]')
 
   await until('the inbox', () => document.querySelectorAll('.list-row').length === 2)

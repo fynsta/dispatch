@@ -6,10 +6,13 @@ import { DatePicker } from '../components/DatePicker'
 import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
 import { locale, t, tn } from '../i18n'
-import { composingKey, shown } from '../keys'
-import { addDays, instantIn, linkOf, meetingName, msOf, repeatChoices, repeatText, sameRule, wallOf, whenOf } from './calendar'
-import { calendarName, colorOf } from './Calendars'
-import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
+import { composingKey, keyOf, shown } from '../keys'
+import { calendarName, colorOf, linkOf, meetingName, whenOf } from './calendar'
+import { instantIn, wallOf } from '../dates'
+import { repeatText } from './repeat'
+import { RepeatPicker } from './RepeatPicker'
+import { endOf, withoutEnd } from '../../../server/calendar/rrule.ts'
+import { changes, defaultReminders, draftFrom, endKept, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
 import { peopleIn } from '../compose/drafts'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
@@ -22,7 +25,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
-import { dayKey } from '../../../server/text/dates.ts'
+import { addDays, dayKey, dayOf, daysBetween, msOf, nextDay } from '../../../server/text/dates.ts'
 import { mayChange, movable } from '../../../server/calendar/drafted.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
@@ -86,6 +89,13 @@ export function EventEditor({
   // A Meet/Teams link created by the provider, managed by it: not a "Join:" line in the notes nor part of the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
+  const [picking, setPicking] = useState(false)
+  const changeRepeat = (changed: Partial<Fields>) => (setFields((f) => ({ ...f, ...changed })), setError(null))
+  // A rule picked with its own end (typed, or kept from elsewhere) sets the end fields from it.
+  const pickRepeat = (rule: string | null) => {
+    const end = rule && endOf(rule)
+    changeRepeat({ repeat: rule ? withoutEnd(rule) : '', ...(end && ('count' in end ? { ends: 'after', count: end.count } : { ends: 'on', until: end.until })) })
+  }
 
   function save(e?: FormEvent) {
     e?.preventDefault()
@@ -105,7 +115,7 @@ export function EventEditor({
 
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
+    if (keyOf(e) === '⌘↵') save()
     // The guest suggestion list handles Esc before it gets here.
     else if (e.key === 'Escape') onClose()
     else return
@@ -115,16 +125,15 @@ export function EventEditor({
 
   // Moving the start keeps the event's length (the end follows).
   function setStart(date: string, time: string) {
-    const length = instantIn(fields.endDate, fields.endTime, fields.endZone).getTime() - instantIn(fields.startDate, fields.startTime, fields.zone).getTime()
-    const end = wallOf(new Date(instantIn(date, time, fields.zone).getTime() + Math.max(0, length)), fields.endZone)
-    const days = Math.round((new Date(`${fields.endDate}T00:00:00`).getTime() - new Date(`${fields.startDate}T00:00:00`).getTime()) / 86_400_000)
+    const end = wallOf(endKept(instantIn(date, time, fields.zone), instantIn(fields.startDate, fields.startTime, fields.zone), instantIn(fields.endDate, fields.endTime, fields.endZone)), fields.endZone)
+    const days = daysBetween(dayOf(fields.startDate), dayOf(fields.endDate))
     setFields((f) => ({
       ...f,
       startDate: date,
       startTime: time,
       ...(f.allDay
         ? {
-            endDate: dayKey(addDays(new Date(`${date}T00:00:00`), Math.max(0, days))),
+            endDate: dayKey(addDays(dayOf(date), Math.max(0, days))),
           }
         : { endDate: end.date, endTime: end.time }),
     }))
@@ -135,7 +144,7 @@ export function EventEditor({
   // On an event shown as one day, an end before the start is on the next day.
   function setEndTime(time: string) {
     const overnight = shownAsOneDay && time < fields.startTime
-    setFields((f) => ({ ...f, endTime: time, ...(overnight && { endDate: dayKey(addDays(new Date(`${f.startDate}T00:00:00`), 1)) }) }))
+    setFields((f) => ({ ...f, endTime: time, ...(overnight && { endDate: nextDay(f.startDate) }) }))
     setError(null)
   }
 
@@ -162,6 +171,7 @@ export function EventEditor({
   const addReminder = () => set('reminders', [...fields.reminders, choices.find(([m]) => !fields.reminders.includes(m))?.[0] ?? choices[0][0]])
 
   return (
+    <>
     <Dialog
       as="form"
       high
@@ -242,7 +252,7 @@ export function EventEditor({
           )}
         </div>,
       )}
-      {content && row(<Repeat size={16} />, <RepeatField fields={fields} onChange={(changed) => (setFields((f) => ({ ...f, ...changed })), setError(null))} />, 'event-row-repeat')}
+      {content && row(<Repeat size={16} />, <RepeatField fields={fields} onChange={changeRepeat} onPick={() => setPicking(true)} />, 'event-row-repeat')}
       {content && row(<MapPin size={16} />, <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(v) => set('location', v)} />)}
       {invites &&
         row(
@@ -338,27 +348,18 @@ export function EventEditor({
         </button>
       </div>
     </Dialog>
+    {picking && <RepeatPicker title={fields.summary || t('Untitled event')} start={dayOf(fields.startDate)} rule={fields.repeat === KEPT ? null : fields.repeat || null} onPick={pickRepeat} onClose={() => setPicking(false)} />}
+    </>
   )
 }
 
-/** The editor's repeat row: frequency options derived from the start, and the end. */
-function RepeatField({ fields, onChange }: { fields: Fields; onChange: (changed: Partial<Fields>) => void }) {
-  const start = new Date(`${fields.startDate}T00:00:00`)
-  const choices = repeatChoices(start)
-  // A rule equivalent to a choice shows as that choice; any other rule is listed as itself.
-  const chosen = choices.find(([rule]) => fields.repeat && fields.repeat !== KEPT && sameRule(rule, fields.repeat, start))?.[0] ?? fields.repeat
-  const own = chosen && chosen !== KEPT && !choices.some(([rule]) => rule === chosen) ? [[chosen, repeatText(chosen, { start })] as [string, string]] : []
+/** The editor's repeat row: how it repeats, which `onPick` opens the picker for, and when it stops. */
+function RepeatField({ fields, onChange, onPick }: { fields: Fields; onChange: (changed: Partial<Fields>) => void; onPick: () => void }) {
   return (
     <div className="event-repeat-line">
-      <select aria-label={t('Repeat')} value={chosen} onChange={(e) => onChange({ repeat: e.target.value })}>
-        <option value="">{t('Doesn’t repeat')}</option>
-        {fields.repeat === KEPT && <option value={KEPT}>{t('Repeats as set elsewhere')}</option>}
-        {[...choices, ...own].map(([rule, label]) => (
-          <option key={rule} value={rule}>
-            {label}
-          </option>
-        ))}
-      </select>
+      <button type="button" aria-haspopup="dialog" title={t('How it repeats')} onClick={onPick}>
+        {fields.repeat === KEPT ? t('Repeats as set elsewhere') : fields.repeat ? repeatText(fields.repeat, { start: dayOf(fields.startDate) }) : t('Doesn’t repeat')}
+      </button>
       {fields.repeat && fields.repeat !== KEPT && (
         <>
           <select aria-label={t('Ends')} value={fields.ends} onChange={(e) => onChange({ ends: e.target.value as Fields['ends'] })}>

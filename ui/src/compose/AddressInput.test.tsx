@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { suggest, suggestGroups } from '../people/suggestions'
 import type { Contact, ContactGroup, DirectoryPerson, GroupAddress } from '../../../server/api/people.js'
 
 type Module = typeof import('./AddressInput')
@@ -122,13 +123,13 @@ describe('AddressInput', () => {
       { name: 'Søren Strauß', address: 'ss@example.dk', weight: 1 },
       { name: 'Miller Smith', address: 'ms@example.com', weight: 1 },
     ] as Contact[]
-    const found = (text: string) => module.suggest(list, text, new Set()).map((c) => c.address)
+    const found = (text: string) => suggest(list, text, new Set()).map((c) => c.address)
     expect(found('mueller')).toEqual(['jm@example.de'])
     expect(found('JURGEN')).toEqual(['jm@example.de'])
     expect(found('soren')).toEqual(['ss@example.dk'])
     expect(found('strauss')).toEqual(['ss@example.dk'])
     expect(found('Strauß')).toEqual(['ss@example.dk'])
-    expect(module.suggestGroups([{ id: 'g', name: 'Größe Gruppe', members: [{ name: '', address: 'x@y.z' }] }] as ContactGroup[], 'grosse', new Set())).toHaveLength(1)
+    expect(suggestGroups([{ id: 'g', name: 'Größe Gruppe', members: [{ name: '', address: 'x@y.z' }] }] as ContactGroup[], 'grosse', new Set())).toHaveLength(1)
   })
 
   it('suggests whom the company directories have after the people known, without repeating them', async () => {

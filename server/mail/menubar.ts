@@ -1,5 +1,7 @@
 import type { Account } from '../accounts/accounts.ts'
 import type { Summary } from '../api/mail.js'
+import { accountName } from '../accounts/names.ts'
+import { displayName } from '../text/addresses.ts'
 
 const keyOf = (m: Summary) => `${m.accountId}/${m.threadId ?? m.messageId ?? m.uid}`
 
@@ -22,10 +24,10 @@ export function latestUnread(results: { account: Account; messages: Summary[] }[
       messageId: m.messageId,
       parents: m.parents,
       threadId: m.threadId,
-      from: m.from.name || m.from.address || '',
+      from: displayName(m.from),
       subject: m.subject,
       preview: m.snippet ?? '',
       date: m.date,
-      ...(several && { account: account.label || account.email }),
+      ...(several && { account: accountName(account) }),
     }))
 }

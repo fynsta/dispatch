@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { accountName, apiLines } from '../api'
+import { apiLines } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
 import { Back, Choice, Group } from '../components/Controls'
 import { t, tn } from '../i18n'
 import type { ExportLine as Line } from '../../../server/api/files.js'

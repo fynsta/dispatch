@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { listAccounts } from '../accounts/accounts.ts'
 import { applyChanges, fetched, fetchInto, keepRows, listEach } from '../syncing.ts'
-import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waitsFor, type FileRow, type ListRow, type TaskRow } from './db.ts'
+import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waiting, type FileRow, type ListRow, type TaskRow } from './db.ts'
 import { accountOf, remindersAccount, sourceOf, type Changes, type FoundFile, type FoundList, type FoundTask } from './sources.ts'
 
 const hash = (text: string) => createHash('sha1').update(text).digest('hex').slice(0, 16)
@@ -113,11 +113,11 @@ export async function refresh(id: string) {
   const account = list && list.source !== LOCAL ? accountOf(list.source) : null
   const source = sourceOf(account)?.source
   // Skips lists with queued changes, which the server's current state would overwrite.
-  if (!list || !account || !source || waitsFor(list.source)) return false
+  if (!list || !account || !source || waiting.has(list.source)) return false
   return fetchInto(data, LISTS, id, {
     changes: () => source.changes(account, list),
     // A change was queued during the fetch; skip applying and fetch again after it is sent.
-    held: () => waitsFor(list.source),
+    held: () => waiting.has(list.source),
     apply: (changes) => applyTasks(list, changes),
     // On 404/410 the list may have been deleted remotely: rediscover, and drop it if it is gone. Otherwise record the error on the list.
     gone: async () => (await discover(list.source)) && !listRow(id),

@@ -2,13 +2,15 @@ import { Paperclip, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
 import { t, tn, tx } from '../i18n'
-import { DictationSettings } from '../voice/Dictation'
+import { DictationSettings } from './Dictation'
 import { Choice, Group, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import type { Settings, Snippet } from '../../../server/api/settings.js'
 import type { TemplateInfo } from '../../../server/api/compose.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { snippetName } from '../../../server/mail/snippetnames.ts'
+import { filesOf } from '../compose/largest'
 
 export const writingSection: SectionEntry = {
   id: 'writing',
@@ -24,9 +26,9 @@ export const writingSection: SectionEntry = {
   ],
 }
 
-/** Normalises snippets: a name is one word (typed after `;`), and empty snippets are dropped. */
+/** Normalises snippets' names, and drops empty snippets. */
 const cleaned = (snippets: Snippet[]): Snippet[] =>
-  snippets.map((s) => ({ name: s.name.trim().replace(/^;+/, '').replace(/\s+/g, '-'), text: s.text })).filter((s) => s.name && s.text.trim())
+  snippets.map((s) => ({ name: snippetName(s.name), text: s.text })).filter((s) => s.name && s.text.trim())
 
 type Props = {
   settings: Settings
@@ -117,7 +119,7 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
   const [name, setName] = useState(template.name)
   const [error, setError] = useState('')
   useEffect(() => setName(template.name), [template.name])
-  const files = template.attachments.filter((a) => !a.cid)
+  const files = filesOf(template.attachments)
   const change = (request: Promise<TemplateInfo[]>) =>
     request
       .then((list) => (setError(''), onTemplates(list)))

@@ -140,7 +140,7 @@ DISPATCH_DEBUG=imap,smtp ~/Applications/Dispatch.app/Contents/MacOS/Dispatch
 The `dispatch` command (`server/cli.ts`, `bin` in package.json) is plain Node, run as it is: `npm link` puts your checkout's
 on the PATH. Help → Install Command Line Tool writes a script into `~/.local/bin` (or `/usr/local/bin`, or WindowsApps)
 that runs it with Node 22.18 or newer, and on a Mac or Linux without one with the app itself, `Dispatch --cli …`, which
-takes half a second longer. Packaged with an asar, `server/cli.ts` and `server/shortcuts.ts` stay unpacked beside it for
+takes half a second longer. Packaged with an asar, `server/cli.ts` and the modules it imports stay unpacked beside it for
 Node (`asarUnpack`). It finds the running app by `cli.json` in the data folder, which a headless backend writes with
 `DISPATCH_CLI=1`, or by `DISPATCH_URL` and `DISPATCH_TOKEN`, so `DISPATCH_URL=http://localhost:4517 DISPATCH_TOKEN=…
 dispatch unread` also drives a standalone server.

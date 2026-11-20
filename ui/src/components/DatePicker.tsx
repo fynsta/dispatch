@@ -1,18 +1,16 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
-import { addDays, daysOf, sameDay, useWeekStart } from '../calendar/calendar'
+import { daysOf, useWeekStart } from '../calendar/calendar'
 import { locale, t } from '../i18n'
-import { dayKey } from '../../../server/text/dates.ts'
-
-const dateOf = (key: string) => new Date(`${key}T00:00:00`)
+import { addDays, addMonths, dayKey, dayOf, sameDay } from '../../../server/text/dates.ts'
 
 /** Picks a day ('YYYY-MM-DD') from a month grid; arrows move by day or week, Page Up/Down by month. */
 export function DatePicker({ label, value, min, onChange }: { label: string; value: string; min?: string; onChange: (day: string) => void }) {
   const [open, setOpen] = useState(false)
-  const [focus, setFocus] = useState(() => dateOf(value))
+  const [focus, setFocus] = useState(() => dayOf(value))
   const root = useRef<HTMLSpanElement>(null)
   const grid = useRef<HTMLDivElement>(null)
-  const day = dateOf(value)
+  const day = dayOf(value)
   const allowed = (d: Date) => !min || dayKey(d) >= min
 
   useEffect(() => {
@@ -87,8 +85,8 @@ export function MonthGrid({
       ArrowRight: () => addDays(focus, 1),
       ArrowUp: () => addDays(focus, -7),
       ArrowDown: () => addDays(focus, 7),
-      PageUp: () => month(focus, -1),
-      PageDown: () => month(focus, 1),
+      PageUp: () => addMonths(focus, -1),
+      PageDown: () => addMonths(focus, 1),
     }
     if (moves[e.key]) onFocus(moves[e.key]())
     else if (e.key === 'Enter' || e.key === ' ') allowed(focus) && onPick(focus)
@@ -105,11 +103,11 @@ export function MonthGrid({
   return (
     <div className={['date-picker-panel', className].filter(Boolean).join(' ')} {...rest} onKeyDown={onKeyDown}>
       <div className="date-picker-head">
-        <button type="button" className="icon" aria-label={t('Month before')} onClick={() => onFocus(month(focus, -1))}>
+        <button type="button" className="icon" aria-label={t('Month before')} onClick={() => onFocus(addMonths(focus, -1))}>
           <ChevronLeft size={15} />
         </button>
         <b>{first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</b>
-        <button type="button" className="icon" aria-label={t('Month after')} onClick={() => onFocus(month(focus, 1))}>
+        <button type="button" className="icon" aria-label={t('Month after')} onClick={() => onFocus(addMonths(focus, 1))}>
           <ChevronRight size={15} />
         </button>
       </div>
@@ -137,10 +135,4 @@ export function MonthGrid({
       </div>
     </div>
   )
-}
-
-/** The date `by` months away, clamped to the last day of a shorter month. */
-function month(d: Date, by: number) {
-  const moved = new Date(d.getFullYear(), d.getMonth() + by, 1)
-  return new Date(moved.getFullYear(), moved.getMonth(), Math.min(d.getDate(), new Date(moved.getFullYear(), moved.getMonth() + 1, 0).getDate()))
 }

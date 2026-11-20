@@ -2,11 +2,8 @@
 // with Enable AI features at its top, the providers as tabs over their own key and models, a model named by its family
 // with suggestions as it is typed, and what this month has cost, by model. The provider is a stand-in for Anthropic
 // (scripts/demo/ai-stub.mjs), which lists Opus, Sonnet and Haiku 5.5.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
-  const until = async (done, ms = 20000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
   const card = () => $('.tour-card h3')?.textContent
   const next = () => click($('.tour-card button.primary'))
   const byText = (selector, text) => [...document.querySelectorAll(selector)].find((el) => el.textContent.includes(text))
@@ -17,19 +14,19 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await sleep(600)
   seen.push(`palette: ${[...document.querySelectorAll('.palette-item')].map((o) => o.textContent).join(' | ')}`)
   await click(byText('.palette-item', 'Tour: AI'))
-  await until(() => card())
+  await until('the tour card', () => card()).catch(() => null)
   seen.push(`tour: ${card()} — ${$('.tour-card p')?.textContent}`)
   await sleep(2600)
   await next()
   seen.push(`tour: ${card()}`)
   await sleep(1400)
   await press('O', () => keydown(document.body, 'o'))
-  await until(() => card() === 'Sum it up')
+  await until('Sum it up', () => card() === 'Sum it up').catch(() => null)
   seen.push(`tour, opened: ${card()}`)
   await sleep(1400)
   await press('⌘J', () => keydown(document.body, 'j', { metaKey: true }))
-  await until(() => card() === 'Ask about it')
-  await until(() => $('.ai-exchange') && !$('.ai-exchange[aria-busy]'))
+  await until('Ask about it', () => card() === 'Ask about it').catch(() => null)
+  await until('the summary', () => $('.ai-exchange') && !$('.ai-exchange[aria-busy]')).catch(() => null)
   seen.push(`tour, summed up: ${card()} — ${$('.ai-answer')?.textContent}`)
   await sleep(2400)
   for (let i = 0; i < 3; i++) {
@@ -38,7 +35,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
     await sleep(1800)
   }
   await click(byText('.tour-card button', 'AI settings'))
-  await until(() => $('.ai-enable'))
+  await until('the AI settings', () => $('.ai-enable')).catch(() => null)
   seen.push(`settings: ${$('.settings-body h2')?.textContent}, tour gone: ${!$('.tour')}`)
   await sleep(600)
 
@@ -49,7 +46,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await sleep(900)
   seen.push(`OpenAI tab: ${$('.ai-provider').textContent.slice(0, 80)}`)
   await click(byText('.ai-tabs [role=tab]', 'Anthropic'))
-  await until(() => $('.ai-provider code'))
+  await until('the Anthropic key', () => $('.ai-provider code')).catch(() => null)
   await sleep(900)
   seen.push(`Anthropic tab: key ${$('.ai-provider code')?.textContent}, model ${$('[role=combobox]').value}`)
 

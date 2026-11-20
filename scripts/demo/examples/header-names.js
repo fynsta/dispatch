@@ -1,13 +1,10 @@
 // A reply from Outlook whose header names people as its address book had them ("Weber, Clara", "An: 'Mila Krause'",
 // an address in quotes) shows them as a person would write them, the user as "me" and a saved contact by the name saved;
 // the earlier mail Outlook quotes below its Cc line folds away.
-async ({ sleep, $, say, press, keydown, click }) => {
+async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const lines = () => [...document.querySelectorAll('.reader-message .recipients-line')].map((l) => l.textContent.replace(/\s+/g, ' ').trim())
   const shown = () => $('.reader-message iframe.mail')?.contentDocument?.body?.innerText.replace(/\s+/g, ' ').trim() ?? ''
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1200)
   seen.push(`list: ${[...document.querySelectorAll('.list-row')].map((r) => r.innerText.split('\n')[0]).join(' | ')}`)

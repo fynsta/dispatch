@@ -4,7 +4,6 @@ import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import { about, connection, logOut, opened, pack, type MailAccount } from './imap.ts'
 import { BODY_MOST, bodyText, htmlOf, summaries } from './messages.ts'
-import { addWoken } from './woken.ts'
 import type { FetchMessageObject, ImapFlow } from 'imapflow'
 import { headOf } from '../text/mime.ts'
 import { BODY, SUMMARY, type Listed } from './finding.ts'
@@ -104,7 +103,7 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: List
   if (!arrived.length || cached.folder(account.id, 'INBOX')?.uidvalidity !== String(opened(client).uidValidity)) return
   try {
     cache.put(account.id, 'INBOX', arrived)
-    wokenElsewhere(account.id, arrived.map((m) => m.messageId))
+    cache.wokenElsewhere(account.id, arrived.map((m) => m.messageId))
     const uids = arrived.map((m) => m.uid)
     const bodies = new Map<number, string>(uids.map((uid) => [uid, '']))
     const headers = new Map<number, string>()
@@ -118,18 +117,6 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: List
   } catch (error) {
     log.warn('watcher: could not keep new mail', { ...about(account), error })
   }
-}
-
-/**
- * Records as woken now the messages just come into the inbox that the cache still has in the account's Snoozed folder:
- * another app woke them, as Outlook does with what was snoozed there.
- */
-export function wokenElsewhere(accountId: string, messageIds: (string | null)[]) {
-  const snoozed = cached.folderList(accountId)?.find((f) => f.role === 'snoozed')?.path
-  if (!snoozed) return
-  const at = new Date().toISOString()
-  const back = messageIds.filter((id): id is string => cached.copiesOf(accountId, id).some((copy) => copy.folder === snoozed))
-  if (back.length) addWoken(...back.map((messageId) => ({ accountId, folder: 'INBOX', messageId, at })))
 }
 
 export function unwatch(id: string) {

@@ -1,6 +1,6 @@
 // The backend over HTTP: who may ask it, signing in, accounts, mail, drafts and sending, triage, events, feeds,
 // calendars and booking, tasks, the Mac app's abilities, AI and dictation.
-import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, events, withHost, account, summary, schedule, staticDir, server, broadcast, tell, close, settled, draftAt, calendarAccess, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
+import { token, base, port, shortcutsKey, api, events, withHost, account, summary, staticDir, server, broadcast, tell, close, settled, draftAt, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
 import { mkdtempSync, chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
@@ -29,6 +29,8 @@ import * as copy from './calendar/copy.ts'
 import * as calendarReading from './calendar/reading.ts'
 import * as db from './tasks/db.ts'
 import * as store from './feeds/store.ts'
+
+const { mail, smtp, oauth, pictures, identities, caller, schedule, calendarAccess } = mocks
 
 describe('Shortcuts', () => {
   const ask = async (path, key = shortcutsKey, method = 'GET') => {

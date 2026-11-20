@@ -1,12 +1,13 @@
-import { variants } from '../text/fold.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Failure } from '../net/http.ts'
-import { ago, clauses, day, type Token } from '../query.ts'
+import { clauses, type Token } from '../query.ts'
+import { contains, dated, ftsQuery } from '../mail/cacheQuery.ts'
 import { writtenIn } from '../text/languages.ts'
 import { iconLinks, withEmbedsLinked } from './rss.ts'
 import { isAbout, readArticle, showsMedia } from './article.ts'
 import { textFromHtml } from '../text/html.ts'
+import { addDays } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { firstImage, getFeed } from './fetching.ts'
 import { ALL, FOLDER, folderNames } from './folders.ts'
@@ -53,7 +54,7 @@ function ofFeeds(path: string): Where {
 
 /** ISO time of local midnight at the start of today, or `ahead` days later (the end of today for 1). */
 function today(now = new Date(), ahead = 0) {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead).toISOString()
+  return addDays(now, ahead).toISOString()
 }
 
 /** SQL over `items` selecting what the folder at `path` shows. */
@@ -114,44 +115,25 @@ export function search(path: string, text: string, now = new Date(), most = FOUN
   return rows.map((row) => summary(row, path))
 }
 
-const like = (value: string) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-
 function term({ key, value, raw }: Token, now: Date): Where | null {
   if (!value) return null
   switch (key) {
     case null: {
-      // The index holds folded text, so the query is folded too, plus the ae/oe/ue spelling of umlauts.
-      const lists = variants(value).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
-      if (!lists[0].length) return null
-      const prefix = !raw.replace(/^-/, '').startsWith('"')
-      const match = lists.map((list) => `(${prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`})`).join(' OR ')
-      return { sql: 'uid IN (SELECT rowid FROM item_text WHERE item_text MATCH ?)', params: [match] }
+      const match = ftsQuery(value, !raw.replace(/^-/, '').startsWith('"'))
+      return match ? { sql: 'uid IN (SELECT rowid FROM item_text WHERE item_text MATCH ?)', params: [match] } : null
     }
     case 'from': {
-      const likes = variants(value).map(like)
-      return { sql: `(${['feeds.title', 'author', 'feeds.url'].flatMap((c) => likes.map(() => `fold(${c}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: ['feeds.title', 'author', 'feeds.url'].flatMap(() => likes) }
+      const each = ['feeds.title', 'author', 'feeds.url'].map((column) => contains(column, value))
+      return { sql: `(${each.map((c) => c.sql).join(' OR ')})`, params: each.flatMap((c) => c.params) }
     }
-    case 'subject': {
-      const likes = variants(value).map(like)
-      return { sql: `(${likes.map(() => "fold(items.title) LIKE ? ESCAPE '\\'").join(' OR ')})`, params: likes }
-    }
+    case 'subject':
+      return contains('items.title', value)
     case 'is': {
       const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
       return flag ? { sql: flag, params: [] } : null
     }
-    case 'before':
-    case 'after':
-    case 'since': {
-      const date = day(value)
-      return date && { sql: key === 'before' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
-    }
-    case 'older_than':
-    case 'newer_than': {
-      const date = ago(value, now)
-      return date && { sql: key === 'older_than' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
-    }
     default:
-      return null
+      return dated({ key, value }, now)
   }
 }
 

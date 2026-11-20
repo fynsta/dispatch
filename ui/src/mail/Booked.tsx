@@ -1,14 +1,23 @@
-import { useState, type ReactNode } from 'react'
-import { call } from '../api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { MapsButton } from '../components/MapsButton'
+import { useCalled } from '../useCalled'
 import { EventKindIcon } from '../components/EventKindIcon'
 import { MailCard } from '../components/MailCard'
 import { locale, t } from '../i18n'
-import { mac } from '../platform'
 import { Confirm } from '../components/Confirm'
 import { clock } from '../times'
-import type { Booked, BookedEvent } from '../../../server/api/mail.js'
+import type { Booked, BookedEvent, Message, Summary } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
+
+/** The bookings of one kind in a message; refetched when the calendars change (`version`) while one has no event yet, since Gmail adds events shortly after the mail arrives. */
+export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {
+  const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
+  useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
+  const waiting = booked.some((b) => !b.event)
+  useCalled('GET /api/bookings', version && waiting ? [{ account: summary.accountId, folder: summary.folder, uid: String(summary.uid) }] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
+  return booked
+}
 
 /** The date part of a booking time ('2026-12-09', the date at the airport or hotel) as local noon, so weekday and date are that day's. */
 export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
@@ -18,16 +27,6 @@ export const at = (time?: string) => (time && time.length > 10 ? clock(new Date(
 
 /** A booking's day, e.g. "Fri, 13 Nov". */
 export const dayIn = (time: string) => dayOf(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
-
-/** A booking's full day plus its time if any, for event descriptions: "Wed, 18 Nov 2026 15:00". */
-export const whenIn = (time: string) => [dayOf(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), at(time)].filter(Boolean).join(' ')
-
-/** A booking event's description, formatted like the events Gmail creates: paragraphs of lines, skipping empty ones. */
-export const said = (...paragraphs: (string | number | false | null | undefined)[][]) =>
-  paragraphs
-    .map((lines) => lines.filter((l) => l || l === 0).join('\n'))
-    .filter(Boolean)
-    .join('\n\n')
 
 /** One end of a booking's span (or its single time): a small label over the day or time, with a line beneath. */
 export function End({ label, main, sub, out }: { label?: string; main: string; sub?: string; out?: boolean }) {
@@ -58,7 +57,6 @@ type Actions = {
  * calendar (if the event exists) or Add to calendar. A cancelled booking shows the `cancelled` text and no Add to calendar.
  */
 export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvents }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
-  const shown = event && onShowEvent ? event : null
   const adds = !event && !cancelled && draft && onAddEvents
   return (
     <div className={cancelled ? 'booked booked-cancelled' : 'booked'} aria-label={cancelled ? `${label}, ${cancelled}` : label}>
@@ -72,26 +70,43 @@ export function BookedCard({ kind, label, title, sub, details, children, told, c
       </div>
       <div className="booked-row">{children}</div>
       {told}
-      {(details || address || shown || adds) && (
-        <div className="booked-foot">
-          <span>{details}</span>
-          <span className="booked-actions">
-            {address && (
-              <button type="button" className="ghost" title={mac ? t('Show in Maps') : t('Show on Google Maps')} onClick={() => call('POST /api/maps', { place: address }).catch(() => {})}>
-                {t('Directions')}
-              </button>
-            )}
-            {shown && (
-              <button className="ghost" onClick={() => onShowEvent!(shown.start, shown.id)}>
-                {t('Show in calendar')}
-              </button>
-            )}
-            {adds && <AddToCalendar gmailAdds={gmailAdds} onAdd={() => adds([draft()])} />}
-          </span>
-        </div>
-      )}
+      <BookedFoot details={details} address={address} event={event} gmailAdds={gmailAdds} onShowEvent={onShowEvent} onAdd={adds ? () => adds([draft()]) : undefined} />
     </div>
   )
+}
+
+/** A booking card's foot: `details` (such as the booking number), Directions, and Show in calendar or Add to calendar; nothing when it has none of these. */
+export function BookedFoot({ details, address, event, gmailAdds, onShowEvent, onAdd }: Pick<Actions, 'address' | 'event' | 'gmailAdds' | 'onShowEvent'> & { details?: ReactNode; onAdd?: () => void }) {
+  const shown = event && onShowEvent ? event : null
+  if (!details && !address && !shown && !onAdd) return null
+  return (
+    <div className="booked-foot">
+      <span>{details}</span>
+      <span className="booked-actions">
+        {address && (
+          <MapsButton className="ghost" place={address}>
+            {t('Directions')}
+          </MapsButton>
+        )}
+        {shown && (
+          <button className="ghost" onClick={() => onShowEvent!(shown.start, shown.id)}>
+            {t('Show in calendar')}
+          </button>
+        )}
+        {onAdd && <AddToCalendar gmailAdds={gmailAdds} onAdd={onAdd} />}
+      </span>
+    </div>
+  )
+}
+
+/** What a card of the bookings in a message is given. */
+export type BookedCardProps = {
+  message: Message
+  summary: Summary
+  version: number
+  onShowEvent?: (start: string, id: string) => void
+  onAddEvents?: (drafts: Partial<EventDraft>[]) => void
+  onOpenMail?: (messageId: string) => void
 }
 
 /** A link to the mail that changed a booking or meeting (`label`, e.g. "Cancelled since"); clicking opens that mail. */

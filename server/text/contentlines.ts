@@ -72,7 +72,7 @@ export function quotedPrintable(value: string, charset = 'utf-8') {
 export const unescape = (value = '') => value.replace(/\\([\\;,nN])/g, (_, c: string) => (c === 'n' || c === 'N' ? '\n' : c))
 
 /** Folds a line longer than 75 octets onto continuation lines that start with a space, never splitting a UTF-8 character. */
-export function fold(line: string) {
+export function foldLine(line: string) {
   const chunks: string[] = []
   let rest = Buffer.from(line)
   while (rest.length > 75) {
@@ -87,7 +87,7 @@ export function fold(line: string) {
 }
 
 /** Lines as the text of an iCalendar or vCard file: folded, each ended with CRLF. */
-export const contentText = (lines: string[]) => lines.map(fold).join('\r\n') + '\r\n'
+export const contentText = (lines: string[]) => lines.map(foldLine).join('\r\n') + '\r\n'
 
 /** Escapes backslashes, semicolons, commas and line breaks for a text value. */
 export const escapeText = (value = '') => value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')

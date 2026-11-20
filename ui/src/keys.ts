@@ -30,6 +30,10 @@ export function refused(key: string): string | undefined {
  */
 export const composingKey = (e: KeyboardEvent | { nativeEvent: KeyboardEvent; keyCode: number }) => ('nativeEvent' in e ? e.nativeEvent : e).isComposing || e.keyCode === 229
 
+/** Whether `target` is in a field the user types into, where keys are text rather than shortcuts. Works across frames. */
+export const inField = (target: EventTarget | null) =>
+  Boolean((target as Element | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
+
 /** Every shortcut's keys on this system: the defaults plus the changes in `changed`. */
 export const keymapOf =(changed: Keymap = {}): Keymap => keymap(changed, mac)
 export const DEFAULT_KEYMAP = keymapOf()
@@ -87,6 +91,12 @@ export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlK
     shift = false
   } else return null
   return `${control ? '⌃' : ''}${alt ? '⌥' : ''}${shift ? '⇧' : ''}${command ? '⌘' : ''}${key}`
+}
+
+/** A keydown as the composer's fixed keys (`COMPOSING`) write it, taking Ctrl for ⌘ on a Mac too. */
+export function composerKey(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'getModifierState'>) {
+  const command = e.metaKey || e.ctrlKey
+  return keyOf({ key: e.key, code: e.code, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: mac && command, ctrlKey: !mac && command, getModifierState: (k) => e.getModifierState(k) })
 }
 
 const WORDS: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete' }

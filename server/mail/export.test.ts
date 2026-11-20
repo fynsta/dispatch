@@ -19,7 +19,7 @@ const reading = (folders: any[], mail: Record<string, any[]>) => ({ folders: asy
 describe('folderNames', () => {
   it('names a folder by the ones above it', () => {
     const all = [folder('Archive', 'Archive'), folder('Archive/2025', '2025', { parent: 'Archive' }), folder('Archive/2025/Q1: taxes', 'Q1: taxes', { parent: 'Archive/2025' })]
-    expect(folderNames(all[2], all)).toEqual(['Archive', '2025', 'Q1  taxes'])
+    expect(folderNames(all[2], all)).toEqual(['Archive', '2025', 'Q1 taxes'])
     expect(folderNames(all[0], all)).toEqual(['Archive'])
   })
 

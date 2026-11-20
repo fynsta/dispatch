@@ -1,11 +1,8 @@
 // Stills of the cards above a message and the event view, side by side in one look: an invitation, a guest's answer,
 // mail that came back, and an event called off in the calendar. Run with SHOTS=<folder>.
-async ({ sleep, $, press, keydown, click, row, shot }) => {
+async ({ sleep, until, $, press, keydown, click, row, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()
   for (const [subject, card, name] of [
     [/Design sprint kickoff/, '.invite', 'invitation'],

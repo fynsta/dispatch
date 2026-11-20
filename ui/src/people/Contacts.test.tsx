@@ -910,6 +910,20 @@ describe('a group shown alone', () => {
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people'))
   }, 20000)
 
+  it('shows rebound keys in its menu and in People’s commands', async () => {
+    const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+    await start({ keys: { 'people-new': ['N'], 'people-group': ['⇧A'], 'people-rename': ['⇧R'] } }, [work], (s) => s.on('GET groups', () => [board]))
+    await openContacts()
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'add anna')
+    expect([...document.querySelectorAll('.palette-item')].find((o) => o.textContent?.startsWith('Add Anna Schmidt to group…'))?.textContent).toBe('Add Anna Schmidt to group…People⇧A')
+    press('Escape')
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Board/ }))
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('Board 2 people'))
+    fireEvent.click(screen.getByRole('button', { name: 'More for Board' }))
+    expect([...screen.getByRole('menu').querySelectorAll('[role=menuitem]')].map((b) => b.textContent)).toEqual(['Write a messageN', 'Add people…⇧A', 'Rename…⇧R', 'Delete group…'])
+  })
+
   it('renames a group to no name another group has', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
     const club: ContactGroup = { ...board, id: 'contactGroups/club', name: 'Book club', members: [] }

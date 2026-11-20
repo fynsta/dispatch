@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { getAccount } from '../accounts/accounts.ts'
 import { pgpInfo, pgpIdentity, removePgp, removeSmime, savePgp, saveSmime, setPgpSigning, setSmimeSigning, smimeInfo } from '../trust/own-keys.ts'
 import { settings } from '../settings.ts'
@@ -7,8 +6,7 @@ import * as log from '../log.ts'
 import { reputation } from '../trust/reputation.ts'
 import * as pgp from '../trust/pgp.ts'
 import * as keychain from '../trust/keychain.ts'
-import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from '../trust/smime.ts'
-import { refusal } from '../refusal.ts'
+import { keychainIdentities, keychainIdentity, readIdentity } from '../trust/smime.ts'
 import { t } from '../text/words.ts'
 import type { App } from '../api/trust.js'
 
@@ -26,11 +24,7 @@ export function trustRoutes(app: App) {
   // key stays in the Keychain. `here` says whether the Keychain is available at all.
   app.get('/api/keychain/identities', async (req, res) => {
     if (!keychain.available()) return res.json({ here: false, identities: [] })
-    const found = await keychain.identities()
-    res.json({
-      here: true,
-      identities: found.flatMap((der: Buffer) => (keychainProblem(der) ? [] : [{ id: createHash('sha256').update(der).digest('hex'), ...describeCertificate(der) }])),
-    })
+    res.json({ here: true, identities: await keychainIdentities() })
   })
   app.patch('/api/accounts/:id/smime', (req, res) => res.json(setSmimeSigning(getAccount(req.params.id).id, req.body.sign)))
   // The account's PGP key, which signs its mail and decrypts mail sent to it: generated here for its address or imported
@@ -73,14 +67,4 @@ export function trustRoutes(app: App) {
     const url = req.body.url
     res.json(settings().linkSafety === true && typeof url === 'string' && url.length <= 16_384 ? reputation().matchUrls([url]) : [])
   })
-}
-
-/** The Keychain identity whose certificate has SHA-256 `id`, with its certificate chain, in the form smime.ts takes. */
-async function keychainIdentity(id: string) {
-  const [found, others] = await Promise.all([keychain.identities(), keychain.certificates()])
-  const leaf = found.find((der: Buffer) => createHash('sha256').update(der).digest('hex') === id)
-  if (!leaf) throw refusal(404, t('That certificate isn’t in the Keychain any more.'))
-  const problem = keychainProblem(leaf)
-  if (problem) throw refusal(400, t('That certificate {problem}.', { problem }))
-  return { certificates: [leaf, ...chainFrom(leaf, others)], key: null, ...describeCertificate(leaf) }
 }

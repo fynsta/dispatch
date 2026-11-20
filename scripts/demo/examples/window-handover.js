@@ -1,15 +1,8 @@
 // A draft's window closes at once on Send, Esc and Discard: the main window sends, and the server keeps the draft or lets
 // its copy in Drafts go, the newest one, even one the window was still saving (which the tests show; the test servers
 // save too quickly to catch here). Drafts holds the one closed with Esc, and nothing left over by the others.
-async ({ sleep, $, say, press, keydown, typeIn, click, nextWindow, showWindow, showing, inWindow }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, nextWindow, showWindow, showing, inWindow }) => {
   const seen = []
-  const until = async (test, ms = 10000) => {
-    for (let waited = 0; waited < ms; waited += 20) {
-      if (test()) return true
-      await sleep(20)
-    }
-    return false
-  }
   const place = { left: innerWidth * 0.29, top: innerHeight * 0.1, width: innerWidth * 0.42, height: innerHeight * 0.74 }
 
   /** A new message in a window of its own, written and saved to Drafts. */
@@ -28,7 +21,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, nextWindow, showWindow, s
   }
   const closesIn = async (id) => {
     const start = performance.now()
-    await until(() => !showing(id))
+    await until('the window to close', () => !showing(id), 10000).catch(() => null)
     return `${showing(id) ? 'still open' : `closed in ${Math.round(performance.now() - start)} ms`}`
   }
 
@@ -58,7 +51,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, nextWindow, showWindow, s
 
   await say('Drafts holds only the one kept', 1600)
   await click([...document.querySelectorAll('.sidebar a, .sidebar button, .sidebar [role=treeitem]')].find((e) => /^Drafts/.test(e.textContent.trim())))
-  await until(() => document.querySelectorAll('.list-row').length > 0, 6000)
+  await until('Drafts', () => document.querySelectorAll('.list-row').length > 0, 6000).catch(() => null)
   await sleep(2500)
   seen.push(`Drafts: ${[...document.querySelectorAll('.list-row')].map((r) => r.querySelector('.subject')?.textContent ?? r.textContent.trim().slice(0, 60)).join(' | ')}`)
   await say('')

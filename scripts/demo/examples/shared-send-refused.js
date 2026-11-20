@@ -1,15 +1,12 @@
 // A shared mailbox you may read but not send from: Exchange refuses the first reply, and the composer asks before the
 // next. Nothing says what a member may send as beforehand, so a refusal is what Dispatch remembers. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, setValue, click, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click, top }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const folderOf = (address, name) => {
     const section = [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head')?.textContent.includes(address))
     return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
-  }
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
   const reply = async (text) => {
     // In the list, the conversation is opened first; open already, R answers it.

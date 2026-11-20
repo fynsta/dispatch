@@ -1,4 +1,5 @@
 import { BrowserWindow, Menu, nativeTheme } from 'electron'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { t } from '../server/text/words.ts'
 
 /** What every window of the app's page opens with: the theme's background while the page loads, and a sandbox. */
@@ -6,6 +7,33 @@ export const pageLook = () => ({
   backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
   webPreferences: { sandbox: true, contextIsolation: true },
 })
+
+/**
+ * The windows' zoom (⌘+ and ⌘− in View) as a Chromium zoom level, changed by half a level per step (about 10% larger
+ * each ⌘+). Kept in `file` because Chromium keys its own zoom by the server's address, whose port changes every launch.
+ */
+export function keptZoom(file: () => string) {
+  let kept: number | null = null
+  function level() {
+    try {
+      kept ??= Number(JSON.parse(readFileSync(file(), 'utf8')).level) || 0
+    } catch {
+      kept = 0
+    }
+    return kept
+  }
+  /** Zooms by `steps` (negative zooms out), or back to the default size with 0, and returns the new level. */
+  function by(steps: number) {
+    kept = steps ? Math.min(Math.max(level() + steps / 2, -3), 5) : 0
+    try {
+      writeFileSync(file(), JSON.stringify({ level: kept }))
+    } catch {
+      // Not kept; the zoom lasts until Dispatch quits.
+    }
+    return kept
+  }
+  return { level, by }
+}
 
 type Needs = {
   mac: boolean

@@ -1,15 +1,18 @@
 import { CONTACTS, FEEDS } from './api'
-import { addDays, startOfDay, type Mode } from './calendar/calendar'
+import type { Mode } from './calendar/calendar'
 import { roleName } from './mail/folders'
+import { bareId, bracketed } from '../../server/text/addresses.ts'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from './compose/mailto'
-import { TOGETHER, type View } from './mail/Sidebar'
+import { TOGETHER } from './mail/Sidebar'
+import type { View } from './app/view'
 import { TASK_MODES, type TaskMode } from './tasks/tasks'
 import type { Account, Identity } from '../../server/api/accounts.js'
 import type { EventDraft } from '../../server/api/calendar.js'
 import type { Folder } from '../../server/api/mail.js'
-import { dayKey } from '../../server/text/dates.ts'
+import { dayOf, nextDay, startOfDay } from '../../server/text/dates.ts'
 import { ROLE_NAMES } from '../../server/mail/foldernames.ts'
+import { accountNamed } from '../../server/system/dispatchLinks.ts'
 
 /**
  * The dispatch: links Dispatch handles (used by Shortcuts, Raycast and scripts):
@@ -83,14 +86,14 @@ export function parseLink(url: string): AppLink | null {
   if (action.toLowerCase() === 'search') return { action: 'search', query: params.get('q') ?? params.get('query') ?? '', account }
   if (action.toLowerCase() === 'open') return { action: 'open', account, folder: params.get('folder') ?? '' }
   if (action.toLowerCase() === 'message') {
-    const id = (params.get('id') ?? '').replace(/^<|>$/g, '')
-    return id ? { action: 'message', id: `<${id}>`, account } : null
+    const id = bareId(params.get('id') ?? '')
+    return id ? { action: 'message', id: bracketed(id), account } : null
   }
   if (action.toLowerCase() === 'people') return { action: 'people' }
   if (action.toLowerCase() === 'feeds') return { action: 'feeds' }
   if (action.toLowerCase() === 'calendar') {
     const view = params.get('view')?.toLowerCase()
-    return { action: 'calendar', date: dayOf(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'month' || view === 'agenda' ? view : null }
+    return { action: 'calendar', date: linkDay(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'month' || view === 'agenda' ? view : null }
   }
   if (action.toLowerCase() === 'event') return { action: 'event', draft: eventDraft(params) }
   if (action.toLowerCase() === 'tasks') {
@@ -106,8 +109,8 @@ export function parseLink(url: string): AppLink | null {
 }
 
 /** Parses a link's day (YYYY-MM-DD or an instant) to the start of that day; null if empty or invalid. */
-function dayOf(text: string) {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00`) : text ? new Date(text) : null
+function linkDay(text: string) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(text) ? dayOf(text) : text ? new Date(text) : null
   return date && !Number.isNaN(date.getTime()) ? startOfDay(date) : null
 }
 
@@ -120,7 +123,7 @@ function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   const [start, end] = [params.get('start') ?? '', params.get('end') ?? '']
   if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
     const last = /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= start ? end : start
-    return { ...draft, allDay: true, start, end: dayKey(addDays(new Date(`${last}T00:00:00`), 1)) }
+    return { ...draft, allDay: true, start, end: nextDay(last) }
   }
   const from = start ? new Date(start) : null
   if (!from || Number.isNaN(from.getTime())) return draft
@@ -130,10 +133,6 @@ function eventDraft(params: Map<string, string>): Partial<EventDraft> {
 }
 
 const sameText = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-
-/** Finds an account by address, display name or label. */
-const accountNamed = (accounts: Account[], name: string) =>
-  accounts.find((a) => sameText(a.email, name)) ?? accounts.find((a) => sameText(a.label ?? '', name) || sameText(a.name, name))
 
 /** Finds the role a name stands for: the role itself or the name Dispatch shows for it (Done for archive), in English or the language shown. */
 const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => sameText(r, name) || sameText(ROLE_NAMES[r], name) || sameText(roleName(r), name))

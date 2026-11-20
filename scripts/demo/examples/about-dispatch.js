@@ -1,18 +1,14 @@
 // The About window, using the existing app icon and theme, without opening a native window.
-async ({ sleep, $, press, keydown, typeIn, click, say, shot }) => {
-  const until = async (test) => {
-    for (let i = 0; !test() && i < 150; i++) await sleep(100)
-    if (!test()) throw new Error('Expected state did not appear')
-  }
-  await until(() => $('.list-row'))
+async ({ sleep, until, $, press, keydown, typeIn, click, say, shot }) => {
+  await until('the inbox', () => $('.list-row'), 15000)
   await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
-  await until(() => $('.palette-input input'))
+  await until('the palette', () => $('.palette-input input'), 15000)
   await typeIn($('.palette-input input'), 'About Dispatch')
-  await until(() => [...document.querySelectorAll('.palette-item')].some((item) => item.innerText.includes('About Dispatch')))
+  await until('the About command', () => [...document.querySelectorAll('.palette-item')].some((item) => item.innerText.includes('About Dispatch')), 15000)
   await click([...document.querySelectorAll('.palette-item')].find((item) => item.innerText.includes('About Dispatch')))
-  await until(() => $('.sheet.about'))
+  await until('the About sheet', () => $('.sheet.about'), 15000)
   const about = $('.sheet.about')
-  await until(() => about.querySelector('img').complete && about.querySelector('img').naturalWidth > 0)
+  await until('the icon', () => about.querySelector('img').complete && about.querySelector('img').naturalWidth > 0, 15000)
   await say('Dispatch, its version, and the source — in one compact window', 4200)
   await say('')
   await sleep(900)

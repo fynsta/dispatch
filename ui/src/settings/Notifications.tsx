@@ -1,7 +1,7 @@
-import { AtSign, Bell, Plus, Trash2 } from 'lucide-react'
+import { AtSign, Bell, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
-import { LineSwitch } from './Connections'
+import { LineSwitch, SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
 import { Choice, Group, Switch } from '../components/Controls'
 import { t } from '../i18n'
@@ -145,13 +145,12 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
   return (
     <Group title={t('VIPs')} hint={t('Their mail always notifies. A right-click on someone makes them one.')}>
       {vips.map((vip) => (
-        <div key={vip} className="source-row vip-row">
-          <Avatar person={{ name: vip.split('@')[0], address: vip }} small />
-          <span className="source-about">{vip}</span>
-          <button className="icon" title={t('Remove')} aria-label={t('Remove {address}', { address: vip })} onClick={() => onChange(vips.filter((v) => v !== vip))}>
-            <Trash2 size={15} />
-          </button>
-        </div>
+        <SourceRow
+          key={vip}
+          mark={<Avatar person={{ name: vip.split('@')[0], address: vip }} small />}
+          name={<span className="vip-address">{vip}</span>}
+          remove={{ title: t('Remove'), label: t('Remove {address}', { address: vip }), run: () => onChange(vips.filter((v) => v !== vip)) }}
+        />
       ))}
       {!vips.length && !adding && <p className="settings-card-empty">{t('None yet.')}</p>}
       {adding ? (

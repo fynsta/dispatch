@@ -1,6 +1,6 @@
 import { cities, zones } from './data/city-data.js'
-import { AIRPORT_WORDS, airports, GENERIC } from './itineraries.ts'
-import { fold } from '../text/fold.ts'
+import { AIRPORT_WORDS, airports, GENERIC } from './airports.ts'
+import { foldedWords } from '../text/fold.ts'
 
 /*
  * Where a station or stop is, from its name alone, as mail gives no more: the city it is named after ("Shenzhenbei
@@ -26,8 +26,6 @@ const NOT_A_TOWN = new Set([
   ...'station stazione estacion gare bahnhof hauptbahnhof hbf bf central centrale centraal centrum union north south east west nord sud ost est ouest norte sur'.split(' '),
 ])
 
-const wordsOf = (text: string) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-
 // Cities by each of their folded names; built on first use.
 let byName: Map<string, City[]> | null = null
 function citiesNamed(name: string): City[] {
@@ -35,7 +33,7 @@ function citiesNamed(name: string): City[] {
     byName = new Map()
     for (const line of cities.split('\n')) {
       const [city, country, zone, population, names] = line.split('\t')
-      const own = wordsOf(city).join(' ')
+      const own = foldedWords(city).join(' ')
       for (const n of names.split('|')) byName.set(n, [...(byName.get(n) ?? []), { name: city, country, zone: zones[+zone], population: +population, own: n === own }])
     }
   }
@@ -69,7 +67,7 @@ function airportWord(word: string) {
     byOwnWord = new Map()
     for (const [code, [name, , , , size]] of Object.entries(airports)) {
       if (size < 2) continue
-      for (const w of wordsOf(name)) if (w.length >= 5 && !GENERIC.has(w) && !citiesNamed(w).length) byOwnWord.set(w, byOwnWord.has(w) ? '' : code)
+      for (const w of foldedWords(name)) if (w.length >= 5 && !GENERIC.has(w) && !citiesNamed(w).length) byOwnWord.set(w, byOwnWord.has(w) ? '' : code)
     }
   }
   return byOwnWord.get(word) || null
@@ -85,7 +83,7 @@ function airportIn(words: string[]) {
  * their people, with names in other languages counting less; else the airport it is named after. [] when it names neither.
  */
 export function guessesOf(name: string): Guess[] {
-  const words = wordsOf(name)
+  const words = foldedWords(name)
   const found = citiesIn(words)
   const airport = !found.length && airportIn(words)
   if (airport) {

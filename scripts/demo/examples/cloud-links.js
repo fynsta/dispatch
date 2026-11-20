@@ -1,7 +1,7 @@
 // Files too large to send go as links to the account's Drive, above the signature, and a pasted link to a document the
 // recipients may not open says so before sending. Run with PROVIDERS=1, for the Google account whose Drive the stand-in
 // answers.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act }) => {
   const seen = []
   const markdown = () => body().value.split('\n\n-- \n')[0]
   const files = () => [...document.querySelectorAll('.composer .files .file-card-name')].map((f) => f.textContent.trim())
@@ -24,14 +24,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, body
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   await click($('.composer-foot button[aria-label="Attach"]'))
-  for (let i = 0; i < 60 && !$('.too-large'); i++) await sleep(100)
+  await until('the warning', () => $('.too-large'), 6000).catch(() => null)
   seen.push(`files: ${files().join(', ')}`)
   seen.push(`note: ${$('.too-large')?.textContent}`)
   await sleep(1500)
 
   await say('Shared as a link to Drive instead')
   await click([...document.querySelectorAll('.too-large button')].find((b) => b.textContent === 'Share it as a link'))
-  for (let i = 0; i < 100 && /Rehearsal\.mov/.test(files().join()); i++) await sleep(100)
+  await until('the file replaced', () => !/Rehearsal\.mov/.test(files().join()), 10000).catch(() => null)
   await sleep(600)
   seen.push(`files after: ${files().join(', ')}`)
   seen.push(`text: ${JSON.stringify(markdown())}`)
@@ -45,7 +45,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, body
   })()
   await typeIn(body(), '\n\nAnd the budget: ', 40)
   await press('⌘V', () => paste(body(), { 'text/plain': 'https://docs.google.com/spreadsheets/d/1Q3bUdGeTnUmBeRs2026/edit?usp=sharing' }))
-  for (let i = 0; i < 60 && !$('.closed-documents'); i++) await sleep(100)
+  await until('the warning', () => $('.closed-documents'), 6000).catch(() => null)
   seen.push(`named: ${[...body().querySelectorAll('a')].map((a) => a.textContent).join(', ')}`)
   seen.push(`warned: ${$('.closed-documents')?.textContent}`)
   await sleep(2200)

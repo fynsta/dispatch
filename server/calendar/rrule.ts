@@ -1,5 +1,7 @@
-// Parses and writes RRULE values. Shared by the server (events, tasks) and the window's calendar, so it imports nothing
-// of the server's.
+// Parses, checks and writes RRULE values. Shared by the server (events, tasks) and the window's calendar, so it imports
+// only modules the window reads too.
+import { knownZone, localTimeIn, wallMs } from '../text/zones.ts'
+import { hereZone } from '../text/dates.ts'
 
 /**
  * Splits a rule into its parts by name, in order, with names and values uppercased and any `RRULE:` prefix dropped.
@@ -18,7 +20,71 @@ export function ruleParts(value: string | null | undefined): Record<string, stri
 /** The days of the week as a rule names them, from Sunday, as `getUTCDay` counts. */
 export const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 
-export const ruleOfParts =(parts: Record<string, string | number>): string =>
+export const ruleOfParts = (parts: Record<string, string | number>): string =>
   Object.entries(parts)
     .map(([name, value]) => `${name}=${value}`)
     .join(';')
+
+export const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
+
+const WEEKDAY = '(?:[+-]?\\d{1,2})?(?:SU|MO|TU|WE|TH|FR|SA)'
+const NUMBERS = '[+-]?\\d{1,3}(?:,[+-]?\\d{1,3})*'
+
+/** The parts Dispatch keeps of a rule, in the order it writes them, with the pattern each one's value must match. */
+const PARTS: Record<string, RegExp> = {
+  FREQ: new RegExp(`^(?:${FREQUENCIES.join('|')})$`),
+  INTERVAL: /^[1-9]\d{0,3}$/,
+  BYMONTH: new RegExp(`^${NUMBERS}$`),
+  BYMONTHDAY: new RegExp(`^${NUMBERS}$`),
+  BYDAY: new RegExp(`^${WEEKDAY}(?:,${WEEKDAY})*$`),
+  BYSETPOS: new RegExp(`^${NUMBERS}$`),
+  WKST: /^(?:SU|MO|TU|WE|TH|FR|SA)$/,
+  COUNT: /^[1-9]\d{0,3}$/,
+  UNTIL: /^\d{8}(T\d{6}Z?)?$/,
+}
+
+const inOrder = (parts: Record<string, string>) => ruleOfParts(Object.fromEntries(Object.keys(PARTS).filter((name) => name in parts).map((name) => [name, parts[name]])))
+
+/** The rule with its parts in order; null when it isn't one Dispatch keeps whole: an unknown part or value, or both COUNT and UNTIL. */
+export function validRule(value: string) {
+  const parts = ruleParts(value)
+  if (!parts.FREQ || Object.entries(parts).some(([name, v]) => !PARTS[name]?.test(v)) || (parts.COUNT && parts.UNTIL)) return null
+  return inOrder(parts)
+}
+
+/**
+ * A rule with only the parts Dispatch knows whose values are valid, and no INTERVAL=1 (as tasks keep their repeats:
+ * every weekday, the first Monday, the last day of the month). Null when there is no rule or its FREQ or INTERVAL isn't valid.
+ */
+export function repeatOf(rule: string | null | undefined) {
+  const { INTERVAL, ...parts } = ruleParts(rule)
+  if (!PARTS.FREQ.test(parts.FREQ ?? '') || (INTERVAL && !PARTS.INTERVAL.test(INTERVAL))) return null
+  const valid = Object.fromEntries(Object.entries(parts).filter(([name, v]) => PARTS[name]?.test(v)))
+  return inOrder(INTERVAL && INTERVAL !== '1' ? { ...valid, INTERVAL } : valid)
+}
+
+/** A BYDAY value's days as { nth, weekday }: `nth` 0 for every such day, `weekday` 0 for Sunday. Days it can't read are left out. */
+export const byDayOf = (value: string | null | undefined) =>
+  String(value ?? '')
+    .split(',')
+    .map((day) => day.match(/^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/))
+    .filter((m) => m != null)
+    .map(([, nth, day]) => ({ nth: nth ? +nth : 0, weekday: WEEKDAYS.indexOf(day) }))
+
+/** A rule without its COUNT or UNTIL. */
+export const withoutEnd = (rule: string) => ruleOfParts(Object.fromEntries(Object.entries(ruleParts(rule)).filter(([name]) => name !== 'COUNT' && name !== 'UNTIL')))
+
+export type RuleEnd = { count: number } | { until: string } | null
+
+/** How a rule ends: after a count, on an until day (YYYY-MM-DD on the clock in `zone`, else here), or never (null). */
+export function endOf(rule: string, zone?: string | null): RuleEnd {
+  const { COUNT, UNTIL } = ruleParts(rule)
+  if (COUNT) return { count: Number(COUNT) }
+  if (!UNTIL) return null
+  if (UNTIL.endsWith('Z')) return { until: localTimeIn(wallMs(UNTIL), knownZone(zone) ? (zone as string) : hereZone()).slice(0, 10) }
+  return { until: `${UNTIL.slice(0, 4)}-${UNTIL.slice(4, 6)}-${UNTIL.slice(6, 8)}` }
+}
+
+/** A rule without an end, made to end as `end` says. */
+export const withEnd = (rule: string, end: RuleEnd) =>
+  ruleOfParts({ ...ruleParts(rule), ...(end && ('count' in end ? { COUNT: end.count } : { UNTIL: end.until.replace(/-/g, '') })) })

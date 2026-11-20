@@ -1,5 +1,5 @@
 import { data, UNFOLDED, type ResourceRow } from './copy.ts'
-import { calendarOf, first, ianaZone, time } from './ical.ts'
+import { addressOf, calendarOf, first, ianaZone, time, tzidOf } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'
 
 // UTC and Etc/GMT±n name an offset, not a place someone is in.
@@ -10,9 +10,10 @@ const placeless = (zone: string) => zone === 'UTC' || zone.startsWith('Etc/')
  * Null without an organizer or without a known place zone (Outlook's zone names are mapped too).
  */
 export function organizerZone(event: Component, zones: Component[] = []) {
-  const organizer = first(event, 'ORGANIZER')?.value.replace(/^mailto:/i, '').toLowerCase()
+  const line = first(event, 'ORGANIZER')
+  const organizer = line && addressOf(line)
   const start = first(event, 'DTSTART')
-  const zone = ianaZone(start?.params.TZID?.replace(/^\//, ''))
+  const zone = ianaZone(tzidOf(start))
   const at = Date.parse(time(start, zones)?.at ?? '')
   return organizer && zone && !placeless(zone) && !Number.isNaN(at) ? { address: organizer, zone, at } : null
 }

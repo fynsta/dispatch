@@ -32,7 +32,7 @@ const SCHEMA = `
     done TEXT, created TEXT NOT NULL,
     -- When to remind of it, an instant; a task due at a time without one reminds then.
     remind TEXT,
-    -- How it repeats, as an iCalendar RRULE (see repeatOf in ical.js); ticked off, the next one is made.
+    -- How it repeats, as an iCalendar RRULE (see repeatOf in rrule.ts); ticked off, the next one is made.
     repeat TEXT
   );
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -137,6 +137,3 @@ onForget(forget)
 
 /** Changes queued for each account's server (see WAITING and waiting.ts), by account. */
 export const waiting = waitingTable<Action, WaitingRow>(data, 'source')
-
-/** Whether changes to the account's lists are queued for its server. */
-export const waitsFor = waiting.has

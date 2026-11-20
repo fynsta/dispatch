@@ -1,13 +1,7 @@
 // A window opened at one place keeps that place's sidebar: Feeds in a new window switches to Unread, Starred or a
 // folder there, and hiding its sidebar leaves the main window's as it is.
-async ({ sleep, $, say, click, rightClick, nextWindow, showWindow }) => {
+async ({ sleep, until, $, say, click, rightClick, nextWindow, showWindow }) => {
   const seen = []
-  async function until(done, timeout = 15000) {
-    for (let waited = 0; !done(); waited += 100) {
-      if (waited > timeout) throw new Error(`Waited in vain for ${done}, after ${JSON.stringify(seen)}`)
-      await sleep(100)
-    }
-  }
 
   await sleep(800)
   await say('Feeds can have a window of their own')
@@ -17,7 +11,7 @@ async ({ sleep, $, say, click, rightClick, nextWindow, showWindow }) => {
   const doc = win.document
   const subjects = () => [...doc.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
   const entry = (name) => [...doc.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
-  await until(() => entry('Unread') && subjects())
+  await until('the feeds', () => entry('Unread') && subjects())
   seen.push(`window: rail ${doc.querySelector('.section-rail') ? 'shown' : 'none'}, sidebar ${doc.querySelector('nav[aria-label="Feeds"]') ? 'shown' : 'none'}; All feeds: ${subjects()}`)
   await say('Its sidebar switches between them', 1800)
 

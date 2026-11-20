@@ -1,6 +1,6 @@
 // Address rules shared by the server (rejects bad input) and the window (marks bad input while typing), and what an
 // address's parts say: its domain, whether anyone reads it, whether it is at a consumer mail provider.
-import { fold } from './fold.ts'
+import { fold, spelledOut } from './fold.ts'
 
 const PART = String.raw`[^\s@<>",;]+`
 const LABEL = String.raw`[^\s@<>",;.]+`
@@ -11,6 +11,18 @@ const ADDRESS = new RegExp(`^${PART}@${LABEL}(?:\\.${LABEL})*$`)
  * and no empty part between the domain's dots. The domain needs no dot (user@localhost, intranet hosts).
  */
 export const isAddress = (text: unknown): text is string => typeof text === 'string' && text.length <= 254 && ADDRESS.test(text)
+
+/** What someone is called where they are shown: their name, else their address. */
+export const displayName = (p: { name?: string | null; address?: string | null }): string => p.name || p.address || ''
+
+type Entry = { name?: string; address?: string; group?: Entry[] }
+
+/**
+ * The people in address headers as mailparser parses them: a group (`Board: anna@x, ben@x;`) as its members, and
+ * `undisclosed-recipients:;` as nobody.
+ */
+export const peopleIn = (field: { value?: Entry[] } | { value?: Entry[] }[] | undefined): Entry[] =>
+  [field ?? []].flat().flatMap((header) => header.value ?? []).flatMap((entry) => entry.group ?? [entry])
 
 /** Someone as a To, Cc or Bcc line writes them: `Carla <carla@example.com>`, quoting a name only where it needs it ("Weber, Jonas"). */
 export const formatPerson = (p: { name?: string; address?: string }): string =>
@@ -40,7 +52,7 @@ const unquoted = (text: string) => {
 }
 
 /** A name's letters as an address may spell them: folded, and with German umlauts written out (Plößer as ploesser). */
-const spellings = (word: string) => [fold(word), fold(word.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue'))].map((w) => w.replace(/[^a-z]/g, ''))
+const spellings = (word: string) => [fold(word), spelledOut(word)].map((w) => w.replace(/[^a-z]/g, ''))
 
 /**
  * Whether "Last, First" names the person at `address`: their address spells their first name or a word of their last,
@@ -108,6 +120,15 @@ export function organisationOf(address: string): string {
   const country = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3
   return labels.slice(country ? -3 : -2).join('.')
 }
+
+/** A Message-ID (or Content-ID) without its angle brackets. */
+export const bareId = (messageId: string): string => messageId.replace(/^<|>$/g, '')
+
+/** A Message-ID in angle brackets, whether it came with them or without. */
+export const bracketed = (messageId: string): string => `<${bareId(messageId)}>`
+
+/** The search, in Gmail's syntax and Dispatch's, for the message with this Message-ID. */
+export const idQuery = (messageId: string): string => `rfc822msgid:${bareId(messageId)}`
 
 /** A Message-ID at the domain of `email`, with `local` or a new random local part. */
 export const messageIdFor = (email: string, local: string = crypto.randomUUID()): string => `<${local}@${domainOf(email)}>`

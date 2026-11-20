@@ -1,6 +1,6 @@
 // Offline, more of it: formatted mail reads from the copy as it shows online, the unread count comes from the copy, and
 // snoozing, muting and making and renaming a folder wait with the rest, and are done once the servers are back.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, network }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, network }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
@@ -12,13 +12,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, ne
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const inboxCount = () => sidebarRow('Inbox')?.querySelector('.count')?.textContent ?? '0'
   const folders = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent).join(', ')
-  /** Waits until `check` holds, for up to `ms`. */
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   async function menu(name, choice) {
     const el = sidebarRow(name)
     await pointAt(el)
@@ -38,14 +31,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, ne
   await sleep(800)
   await say('…and a newsletter still opens formatted, from the copy on this Mac')
   seen.push(`offline: ${subjects().join(', ')}`)
-  await until(() => row(/October at Northwind/), 8000)
+  await until('the October mail', () => row(/October at Northwind/), 8000)
   await click(row(/October at Northwind/))
-  await until(() => $('.reader iframe.mail'))
+  await until('the mail', () => $('.reader iframe.mail'))
   await sleep(800)
   const frame = $('.reader iframe.mail').contentDocument
   seen.push(`reading offline: ${frame?.querySelector('h1')?.textContent}; ${frame?.querySelectorAll('td').length} table cells`)
   await say('As it shows online, without its pictures', 2600)
-  await until(() => inboxCount() !== seen[0].match(/unread (\d+)/)[1], 5000).catch(() => {})
+  await until('the unread count', () => inboxCount() !== seen[0].match(/unread (\d+)/)[1], 5000).catch(() => null)
   seen.push(`inbox unread after reading offline: ${inboxCount()}`)
   await say('Reading it counts too: the unread count comes from this Mac', 2400)
   await press('Esc', () => keydown(document.body, 'Escape'))
@@ -103,14 +96,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, ne
   await click(sign())
   await sleep(700)
   await click(item(/Try again now/))
-  await until(() => !sign(), 25000)
-  await until(() => /is back/.test(toast()), 10000).catch(() => {})
+  await until('the sign to go', () => !sign(), 25000)
+  await until('the is-back toast', () => /is back/.test(toast()), 10000).catch(() => null)
   seen.push(`back: ${toast()}`)
   await say('All of it is done on the server, in order', 2600)
 
   await say('“Team offsite in May” waits in Snoozed until tomorrow')
   await press('G H', () => (keydown(document.body, 'g'), keydown(document.body, 'h')))
-  await until(() => subjects().includes('Team offsite in May'), 15000).catch(() => {})
+  await until('the snoozed mail', () => subjects().includes('Team offsite in May'), 15000).catch(() => null)
   seen.push(`Snoozed: ${subjects().join(', ')}`)
   await sleep(1800)
   await say('…and Customers is a folder on the server')

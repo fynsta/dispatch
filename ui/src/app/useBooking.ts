@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
+import { dayMonth } from '../times'
 import { named, type Command } from '../components/Palette'
 import { useData } from './data'
 import { useScreen } from './screen'
+import { toClipboard } from '../clipboard'
 import type { BookingLink, BookingState } from '../../../server/api/link.js'
 
 /**
@@ -26,10 +28,7 @@ export function useBooking() {
 
   function copyBookingLink(url = bookable?.url) {
     if (!url) return
-    navigator.clipboard
-      .writeText(url)
-      .then(() => notify(t('Copied your booking link')))
-      .catch((e) => notify(e.message))
+    void toClipboard(url).then((copied) => copied && notify(t('Copied your booking link')))
   }
 
   /** ⌘K → Booking links: lists the open links made from messages (recipients, expiry) so each can be closed. */
@@ -41,7 +40,7 @@ export function useBooking() {
       return notify((e as Error).message)
     }
     if (!links.length) return notify(t('No booking links made from messages are open.'))
-    const until = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+    const until = (iso: string) => dayMonth(new Date(iso))
     setOverlay({
       name: 'palette',
       placeholder: t('Close a booking link…'),

@@ -1,14 +1,11 @@
 // Folders other users share: under Shared in the sidebar, another's inbox by whose it is; Done takes their mail to their
 // Done folder, and a folder shared to be read only keeps its mail where it is.
-async ({ sleep, $, say, press, keydown, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const nav = () => [...document.querySelectorAll('nav .item')]
   const item = (name) => nav().find((b) => b.querySelector('.name')?.textContent === name)
   const toast = () => $('.toast')?.textContent
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => subjects().length >= 2)
   await until('the shared folders', () => item('support@test.local'))
   await sleep(1200)

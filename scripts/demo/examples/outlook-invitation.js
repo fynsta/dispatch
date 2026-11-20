@@ -1,15 +1,11 @@
 // An invitation Outlook forwards to its own accounts as a link, without the invitation: Exchange says which meeting it
 // is, and the card shows it from the calendar Exchange put it in, with Yes, Maybe and No, answered there. Run with
 // PROVIDERS=1, against the Microsoft stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const answerButton = (re) => [...document.querySelectorAll('.invite-answers button')].find((b) => re.test(b.textContent.trim()))
   const card = () => $('.invite')?.textContent.replace(/\s+/g, ' ').trim() ?? 'none'
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
-
   await until('the inbox', () => row(/Team Weekly/))
   await say('Outlook forwards an invitation to its own accounts as a link, without the invitation itself', 3200)
   await click(row(/Team Weekly/))

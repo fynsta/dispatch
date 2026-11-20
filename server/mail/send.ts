@@ -10,10 +10,13 @@ import { graphToken, needsAccess } from '../accounts/apis.ts'
 import { sendGmail } from './sendGmail.ts'
 import { formatPerson, messageIdFor } from '../text/addresses.ts'
 import { htmlToText } from '../text/html.ts'
-import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE, sendMime } from '../accounts/graph.ts'
+import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE } from '../accounts/graph.ts'
+import { sendMime } from './graphmail.ts'
 import { sender } from './identities.ts'
 import { encryptionTo } from '../trust/keys.ts'
 import * as log from '../log.ts'
+import { expiring } from '../scheduler.ts'
+import { DAY_MS } from '../text/dates.ts'
 import * as pgp from '../trust/pgp.ts'
 import { coverNote, protect } from '../trust/protect.ts'
 import { sendRefused } from './sharedMailboxes.ts'
@@ -24,7 +27,7 @@ import type { MailAccount } from './imap.ts'
 import type { Draft } from '../api/compose.js'
 import type { Server } from '../api/accounts.js'
 import { isFormatted, messageHtml, plainOf } from './markdown.ts'
-import { isLocal } from './imap.ts'
+import { isLoopback } from '../net/public-only.ts'
 import { saveToSent } from './drafts.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -49,16 +52,15 @@ function reaching(account: MailAccount) {
     port,
     secure: port === 465,
     // Other ports must upgrade with STARTTLS and never fall back to plain text.
-    requireTLS: port !== 465 && !isLocal(host),
-    ignoreTLS: isLocal(host),
+    requireTLS: port !== 465 && !isLoopback(host),
+    ignoreTLS: isLoopback(host),
     ...log.smtpTrace(account),
   }
 }
 
 const transport = (account: MailAccount, auth: { user: string; pass: string }) => nodemailer.createTransport({ ...reaching(account), auth })
 
-const KEPT_LARGEST = 24 * 60 * 60_000
-const largestKnown: Map<string, { largest: number | null; at: number }> = new Map() // account id → { largest, at }
+const largestKnown = expiring<string, number | null>(DAY_MS) // account id → largest
 
 /**
  * Largest message in bytes (as sent) the account's server accepts: the documented limit for Google and Microsoft, the
@@ -70,7 +72,7 @@ export async function largest(account: MailAccount): Promise<number | null> {
   if (known) return known
   if (!account.smtp?.host) return null
   const kept = largestKnown.get(account.id)
-  if (kept && kept.at > Date.now() - KEPT_LARGEST) return kept.largest
+  if (kept !== undefined) return kept
   const connection = new SMTPConnection({ ...reaching(account), connectionTimeout: 10_000, greetingTimeout: 10_000 })
   try {
     // Connecting sends EHLO (again after STARTTLS); no login needed.
@@ -80,7 +82,7 @@ export async function largest(account: MailAccount): Promise<number | null> {
     })
     // The SIZE value from EHLO, which nodemailer doesn't expose; 0 if the server gave none.
     const said = (connection as any)._maxAllowedSize || null
-    largestKnown.set(account.id, { largest: said, at: Date.now() })
+    largestKnown.set(account.id, said)
     return said
   } catch (error) {
     log.warn('send: could not ask how large a message may be', { account: account.id, error })

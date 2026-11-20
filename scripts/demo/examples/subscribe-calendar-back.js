@@ -1,11 +1,7 @@
 // Subscribing to a calendar, left with Esc, goes back to where it was asked for: the inbox from ⌘K, Settings →
 // Calendars from there.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click }) => {
   const seen = []
-  const until = async (test, ms = 15000) => {
-    for (const end = Date.now() + ms; !test() && Date.now() < end; ) await sleep(100)
-    return test()
-  }
   const field = () => $('input[aria-label="Calendar address"]')
   const where = () => ($('.settings') ? `Settings → ${$('.settings-body h2')?.textContent}` : `${$('.section-head-heading')?.textContent ?? 'the window'}`)
   const run = async (name) => {
@@ -15,10 +11,10 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
     await click([...document.querySelectorAll('.palette-item')].find((i) => i.children[0]?.textContent === name))
   }
 
-  await until(() => $('.list-row'))
+  await until('the inbox', () => $('.list-row')).catch(() => null)
   await say('⌘K → Subscribe to a calendar', 1200)
   await run('Subscribe to a calendar')
-  await until(() => field())
+  await until('the field', () => field()).catch(() => null)
   await sleep(900)
   await say('Esc goes back to the inbox')
   await press('Esc', () => keyHere('Escape'))
@@ -27,10 +23,10 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
 
   await say('From Settings → Calendars…')
   await run('Manage calendars')
-  await until(() => $('.settings'))
+  await until('Settings', () => $('.settings')).catch(() => null)
   await sleep(800)
   await click([...document.querySelectorAll('.settings-body button')].find((b) => b.textContent.trim() === 'Subscribe to a calendar'))
-  await until(() => field())
+  await until('the field', () => field()).catch(() => null)
   await sleep(900)
   await say('…Esc goes back to Settings')
   await press('Esc', () => keyHere('Escape'))

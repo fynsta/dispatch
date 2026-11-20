@@ -2,11 +2,11 @@
 // (fetching.ts), on schedule or on demand.
 import * as log from '../log.ts'
 import { dueAgain, fetchRounds } from '../syncing.ts'
-import { LISTS, LOCAL, data, type ListRow } from './db.ts'
+import { LISTS, LOCAL, data, waiting, type ListRow } from './db.ts'
 import { discover, refresh } from './fetching.ts'
 import * as reminders from './reminders.ts'
 import { REMINDERS, remindersAccount, setRemindersShown } from './sources.ts'
-import { flush, onWrite, sourcesWaiting, told } from './waiting.ts'
+import { flush, onWrite, told } from './waiting.ts'
 import type { Loop } from '../scheduler.ts'
 
 // Lists are fetched every five minutes; the interval doubles after each failure, up to a day.
@@ -16,7 +16,7 @@ const LONGEST = 24 * 3600_000
 /** Sends the changes queued for one account (`source`) or all; returns whether any were sent. */
 async function flushAll(source?: string) {
   let sent = false
-  for (const waiting of sourcesWaiting().filter((s) => !source || s === source)) sent = (await flush(waiting)) || sent
+  for (const line of waiting.lines().filter((s) => !source || s === source)) sent = (await flush(line)) || sent
   return sent
 }
 

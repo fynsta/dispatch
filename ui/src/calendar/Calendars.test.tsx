@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarName } from './Calendars'
+import { calendarName } from './calendar'
 import type { Account } from '../../../server/api/accounts.js'
 
 describe('a calendar’s name beside other accounts’', () => {

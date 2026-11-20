@@ -2,15 +2,15 @@ import { CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
-import { lengthText } from './BookingSettings'
-import { calendarName } from './Calendars'
+import { calendarName } from './calendar'
 import type { Account } from '../../../server/api/accounts.js'
 import { locale, t } from '../i18n'
-import { clock } from '../times'
+import { clock, lengthText } from '../times'
 import { Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
+import { addDays, dayKey } from '../../../server/text/dates.ts'
 
 const DAYS = 14
 
@@ -67,11 +67,9 @@ export function Availability({
 
   const days = useMemo(() => {
     const today = new Date()
-    today.setHours(0, 0, 0, 0)
     return Array.from({ length: DAYS }, (_, i) => {
-      const start = new Date(today)
-      start.setDate(today.getDate() + i)
-      return { key: start.toLocaleDateString('sv'), start: start.getTime(), weekday: start.getDay() }
+      const start = addDays(today, i)
+      return { key: dayKey(start), start: start.getTime(), weekday: start.getDay() }
     })
   }, [])
 
@@ -83,7 +81,7 @@ export function Availability({
     return [Math.min(...ranges.map((r) => minutes(r[0]))), Math.max(...ranges.map((r) => minutes(r[1])))]
   }, [times])
 
-  const freeOn = (key: string) => (times?.free ?? []).filter((x) => new Date(x.start).toLocaleDateString('sv') === key)
+  const freeOn = (key: string) => (times?.free ?? []).filter((x) => dayKey(new Date(x.start)) === key)
   const offered = days.filter((d) => freeOn(d.key).length && !left.has(d.key))
 
   function toggle(key: string) {

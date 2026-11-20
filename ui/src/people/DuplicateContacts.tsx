@@ -10,6 +10,7 @@ import { titled } from '../keys'
 import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
 import type { Account } from '../../../server/api/accounts.js'
+import { toClipboard } from '../clipboard'
 import type { DuplicateGroup } from '../../../server/api/people.js'
 
 type Contact = DuplicateGroup['records'][number]
@@ -140,7 +141,7 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
                   </dd>
                 </div>
               )}
-              <ContactFacts details={merged.details} onCopy={(text) => void navigator.clipboard?.writeText(text).catch(() => {})} />
+              <ContactFacts details={merged.details} onCopy={(text) => void toClipboard(text)} />
             </dl>
           </div>
           {failure && (

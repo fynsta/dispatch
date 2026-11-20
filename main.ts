@@ -1,22 +1,22 @@
-import { app, BrowserWindow, dialog, nativeImage, nativeTheme, safeStorage, screen, session, shell, systemPreferences, type MediaAccessPermissionRequest, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, safeStorage, screen, session, shell, systemPreferences, type MediaAccessPermissionRequest, type OpenDialogOptions } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServerProcess } from './desktop/server.ts'
-import { safeName } from './server/mail/save-files.ts'
-import { drawable } from './server/mail/filekinds.ts'
+import { quickLook, removePreviews, thumbnail } from './desktop/previews.ts'
 import { createUpdates } from './server/system/updates.ts'
+import { messageLink } from './server/system/dispatchLinks.ts'
 import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
 import { forget, tell } from './desktop/connections.ts'
 import { menuBar } from './desktop/menu.ts'
-import { trayItem, unreadWords } from './desktop/menubar.ts'
+import { trayItem, unreadDot, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print, printToFolder } from './desktop/print.ts'
-import { appWindows } from './desktop/windows.ts'
+import { appWindows, keptZoom } from './desktop/windows.ts'
 import type { Abilities } from './server/api/desktop.js'
 import type { Senders, ServerEvent } from './server/events.js'
 
@@ -72,7 +72,7 @@ const SPOTLIGHT = 'com.apple.corespotlightitem'
 function activityLink(type: string, info: any) {
   if (type === SPOTLIGHT) return typeof info?.kCSSearchableItemActivityIdentifier === 'string' ? info.kCSSearchableItemActivityIdentifier : null
   if (type !== HANDOFF || typeof info?.messageId !== 'string') return null
-  return `dispatch://message?id=${encodeURIComponent(info.messageId)}&account=${encodeURIComponent(info.account ?? '')}`
+  return messageLink(info.messageId, info.account ?? '')
 }
 app.on('will-continue-activity', (event, type) => [HANDOFF, SPOTLIGHT].includes(type) && event.preventDefault())
 app.on('continue-activity', (event, type, info) => {
@@ -131,31 +131,15 @@ function bringForward() {
   show()
 }
 
-// Window zoom (⌘+ and ⌘− in View) as a Chromium zoom level, changed by half a level per step (about 10% larger each ⌘+).
-// Stored in a file here because Chromium keys its own zoom by the server's address, whose port changes every launch.
-const zoomFile = () => join(app.getPath('userData'), 'zoom.json')
-let zoom = null
-function zoomed() {
-  try {
-    zoom ??= Number(JSON.parse(readFileSync(zoomFile(), 'utf8')).level) || 0
-  } catch {
-    zoom = 0
-  }
-  return zoom
-}
+const zoom = keptZoom(() => join(app.getPath('userData'), 'zoom.json'))
 
 /** Zooms every main window and draft by `by` steps (negative zooms out); 0 resets to the default size. */
 function zoomBy(by: number) {
-  zoom = by ? Math.min(Math.max(zoomed() + by / 2, -3), 5) : 0
-  for (const window of [...mainWindows(), ...drafts.values()]) window.webContents.setZoomLevel(zoom)
-  try {
-    writeFileSync(zoomFile(), JSON.stringify({ level: zoom }))
-  } catch {
-    // Not persisted; the zoom lasts until Dispatch quits.
-  }
+  const level = zoom.by(by)
+  for (const window of [...mainWindows(), ...drafts.values()]) window.webContents.setZoomLevel(level)
 }
 
-const appWindow = appWindows({ mac, icon: icon('Dispatch.png'), origin: () => origin, openFromMail, zoomLevel: zoomed, takeKeysFrom: (window) => menu.takeKeysFrom(window) })
+const appWindow = appWindows({ mac, icon: icon('Dispatch.png'), origin: () => origin, openFromMail, zoomLevel: zoom.level, takeKeysFrom: (window) => menu.takeKeysFrom(window) })
 
 /**
  * Opens a main window, known to the server by `id`. Next to another one it opens slightly lower and to the right of
@@ -185,7 +169,7 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
   window.on('closed', () => (mains.delete(window), tellShown()))
   window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&focus=1' : ''}`)
   if (link && !told) server.tell({ type: 'link', url: link }, id)
-  if (windows && badged) window.setOverlayIcon(dot(), unreadWords(badged))
+  if (windows && badged) window.setOverlayIcon(unreadDot(), unreadWords(badged))
   return window
 }
 
@@ -257,55 +241,8 @@ function badge(text: string) {
   badged = text
   tray.badge(text)
   if (mac) return app.dock?.setBadge(text)
-  if (windows) for (const window of mainWindows()) window.setOverlayIcon(text ? dot() : null, text ? unreadWords(text) : '')
+  if (windows) for (const window of mainWindows()) window.setOverlayIcon(text ? unreadDot() : null, text ? unreadWords(text) : '')
   else app.setBadgeCount(Number(text) || 0)
-}
-
-/** A 16-pixel red dot with an anti-aliased edge, used as the taskbar overlay icon. */
-function dot() {
-  const size = 16
-  const pixels = Buffer.alloc(size * size * 4)
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const cover = Math.max(0, Math.min(1, 7.5 - Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2)))
-      // BGRA, premultiplied: #e5484d.
-      pixels.set([0x4d, 0x48, 0xe5, 255].map((c) => Math.round(c * cover)), (y * size + x) * 4)
-    }
-  return nativeImage.createFromBitmap(pixels, { width: size, height: size })
-}
-
-// Quick Look and thumbnails need a file, so an attachment is written into a temporary folder that is removed when
-// Dispatch quits.
-let previews: string | undefined
-function previewFile(filename: string, content: Buffer) {
-  previews ??= mkdtempSync(join(tmpdir(), 'dispatch-quicklook-'))
-  // One folder per file keeps the original file name, which Quick Look shows and uses to determine the file type.
-  const folder = mkdtempSync(join(previews, 'file-'))
-  const path = join(folder, safeName(basename(filename)))
-  writeFileSync(path, content)
-  return path
-}
-
-function quickLook(filename: string, content: Buffer) {
-  const path = previewFile(filename, content)
-  ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
-}
-
-/**
- * A small picture of a document's first page, as the Finder shows it; null where the system has none for its kind. Only
- * a file that is a document by its name and its first bytes is handed to the system, as the sender chose both.
- */
-async function thumbnail(filename: string, content: Buffer) {
-  if (!drawable(safeName(basename(filename)), content)) return null
-  const path = previewFile(filename, content)
-  try {
-    const image = await nativeImage.createThumbnailFromPath(path, { width: 96, height: 96 })
-    return image.isEmpty() ? null : image.toPNG()
-  } catch {
-    return null
-  } finally {
-    rmSync(dirname(path), { recursive: true, force: true })
-  }
 }
 
 /** Opens a page in the browser without bringing it forward (macOS is asked not to activate it). */
@@ -400,7 +337,7 @@ async function installCommand() {
 // seconds; a send cut off ends up in Drafts at the next start.
 let loggedOut = false
 app.on('will-quit', (event) => {
-  if (previews) rmSync(previews, { recursive: true, force: true })
+  removePreviews()
   if (server) for (const [name, as, secret] of connections()) forget(app.getPath('userData'), name, as, secret)
   if (loggedOut || !server) return
   event.preventDefault()

@@ -6,27 +6,32 @@
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { documentOf } from '../../../server/mail/doclinks.ts'
-import { PERMISSIONS } from '../../../server/accounts/oauth.ts'
+import { PERMISSIONS, PROVIDERS } from '../../../server/accounts/oauth.ts'
+import { GMAIL_SCOPE, GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE, GOOGLE_DRIVE_SCOPE, GOOGLE_FREE_BUSY_SCOPE, GOOGLE_TASKS_SCOPE, GOOGLE_UPLOAD_SCOPE } from '../../../server/accounts/google.ts'
+import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, GROUP_MEMBERS_SCOPES, MAILBOX_SCOPES, PEOPLE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, toGraph, UPLOAD_SCOPE } from '../../../server/accounts/graph.ts'
 import { instantOf } from '../../../server/text/zones.ts'
 import { fakeTasks } from '../../../test/fake-tasks.ts'
+import { dayAt } from '../seeding.mjs'
 
-const GMAIL_SCOPE = 'https://mail.google.com/'
-const GOOGLE_CONTACTS = 'https://www.googleapis.com/auth/contacts'
-const GOOGLE_READ_CONTACTS = ['https://www.googleapis.com/auth/contacts.readonly', GOOGLE_CONTACTS]
-const GRAPH_READ_CONTACTS = ['https://graph.microsoft.com/Contacts.Read', 'https://graph.microsoft.com/Contacts.ReadWrite']
-const GRAPH_WRITE_CONTACTS = 'https://graph.microsoft.com/Contacts.ReadWrite'
-const GOOGLE_TASKS = 'https://www.googleapis.com/auth/tasks'
-const GOOGLE_FREE_BUSY = 'https://www.googleapis.com/auth/calendar.events.freebusy'
-const GRAPH_TASKS = 'https://graph.microsoft.com/Tasks.ReadWrite'
-const DRIVE = 'https://www.googleapis.com/auth/drive.metadata.readonly'
-const GRAPH_FILES = 'https://graph.microsoft.com/Files.Read.All'
-const DRIVE_UPLOADS = 'https://www.googleapis.com/auth/drive.file'
-const GRAPH_UPLOADS = 'https://graph.microsoft.com/Files.ReadWrite'
+const GOOGLE_READ_CONTACTS = [GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE]
+const GRAPH_READ_CONTACTS = [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE]
+const MAILBOX = MAILBOX_SCOPES.split(' ')
 // What Microsoft asks for with every token, which needs no consent of its own here.
-const BASIC = new Set(['openid', 'email', 'profile', 'offline_access', 'https://outlook.office.com/IMAP.AccessAsUser.All'])
+const BASIC = new Set(PROVIDERS.microsoft.scope.split(' '))
 
 const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const scopeShort = (status) => answer({ error: { code: status, message: 'Request had insufficient authentication scopes.', status: 'PERMISSION_DENIED', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }, status)
+const graphDenied = () => answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
+const driveDenied = () => answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403)
+const notInDemo = () => answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
+/** A mailbox's inbox and archive at `rest` (mailFolders/…), as Graph gives them, with IDs that start with `prefix`. */
+function mailFolders(rest, prefix = '') {
+  const folder = (name) => ({ id: `${prefix}${name.toLowerCase()}-id`, displayName: name, childFolderCount: 0 })
+  if (rest === 'mailFolders/inbox') return answer(folder('Inbox'))
+  if (rest === 'mailFolders/archive') return answer(folder('Archive'))
+  if (rest === 'mailFolders') return answer({ value: [folder('Inbox'), folder('Archive')] })
+  return null
+}
 const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' })).toString('base64url'), 'demo'].join('.')
 
 /**
@@ -51,9 +56,10 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * members once they allow shared mailboxes, as `send` lets them (true, Send As; 'behalf', only on its behalf; false, neither);
  * `outlookMail.sent(from, raw)` files what Graph sends in the Sent Items of the
  * mailbox it went from.
+ * Days in the seed count from the midnight `zero`.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
+export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -116,12 +122,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   // Gmail's settings, which keep what is written to them, and the calendars, as the seed gives them.
   const outlook = new Map(accounts.filter((a) => a.kind === 'microsoft').map((a) => [a.email, { rules: [], reply: { status: 'disabled', externalAudience: 'all', internalReplyMessage: '', externalReplyMessage: '' } }]))
   const settings = new Map(accounts.map((a) => [a.email, { vacation: { enableAutoReply: false, ...vacation[a.email] }, filters: [], sendAs: [{ sendAsEmail: a.email, displayName: a.name, isPrimary: true, verificationStatus: 'accepted', signature: signatures[a.email] ? `<div>${signatures[a.email]}</div>` : '' }] }]))
-  const at = (day, time, minutes = 0) => {
-    const d = new Date()
-    d.setDate(d.getDate() + day)
-    d.setHours(...time.split(':').map(Number), 0, 0)
-    return new Date(d.getTime() + minutes * 60_000).toISOString()
-  }
+  const at = (day, time, minutes = 0) => new Date(dayAt(zero, day, time).getTime() + minutes * 60_000).toISOString()
   const calendarsOf = (email) => (calendars[email] ?? []).map((c, i) => ({ ...c, id: `cal${i}@group.calendar.google.com` }))
 
   function gmailApi(url, init, email) {
@@ -171,7 +172,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   function calendarApi(url, init, email) {
     const path = url.pathname.replace('/calendar/v3/', '')
     if (path === 'freeBusy' && init?.method === 'POST') {
-      if (!has(email, [GOOGLE_FREE_BUSY])) return scopeShort(403)
+      if (!has(email, [GOOGLE_FREE_BUSY_SCOPE])) return scopeShort(403)
       const { items } = JSON.parse(init.body)
       return answer({ calendars: Object.fromEntries(items.map(({ id }) => [id, busyOf(id) ? { busy: busyOf(id) } : { errors: [{ domain: 'global', reason: 'notFound' }], busy: [] }])) })
     }
@@ -240,7 +241,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     if (path === 'contactGroups') {
       if (!has(email, GOOGLE_READ_CONTACTS)) return scopeShort(403)
       if (init?.method === 'POST') {
-        if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+        if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
         const { name: label } = JSON.parse(init.body).contactGroup
         labelsMade.set(email, [...(labelsMade.get(email) ?? []), label])
         return answer({ resourceName: groupName(label), name: label, formattedName: label, groupType: 'USER_CONTACT_GROUP' })
@@ -256,7 +257,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     // Who is in a label, changed by the contacts' names for them, people/<address>.
     const modify = path.match(/^(contactGroups\/[^/]+)\/members:modify$/)
     if (modify && init?.method === 'POST') {
-      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
       const label = labelsOf(email).find((l) => groupName(l) === modify[1])
       const { resourceNamesToAdd = [], resourceNamesToRemove = [] } = JSON.parse(init.body)
       for (const c of book.get(email).saved) {
@@ -268,7 +269,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     }
     if (path === 'otherContacts') return answer({ otherContacts: book.get(email).other.map(googlePerson) })
     if (path === 'people:createContact' && init?.method === 'POST') {
-      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
       const body = JSON.parse(init.body)
       const contact = { name: body.names?.[0]?.unstructuredName ?? '', email: body.emailAddresses[0].value, organization: body.organizations?.[0]?.name ?? '' }
       book.get(email).saved.push(contact)
@@ -279,7 +280,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const own = path.match(/^(people\/[^:]+):(deleteContact|updateContactPhoto)$/)
     const which = own && book.get(email).saved.findIndex((c) => resourceOf(c) === own[1])
     if (own && which >= 0 && ['DELETE', 'PATCH'].includes(init?.method)) {
-      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
       const [contact] = own[2] === 'deleteContact' ? book.get(email).saved.splice(which, 1) : [book.get(email).saved[which]]
       console.log(`demo-contacts: ${email} ${own[2] === 'deleteContact' ? 'deleted' : `gave a picture (${Buffer.from(JSON.parse(init.body).photoBytes, 'base64').length} bytes) to`} ${contact.name}`)
       return answer({})
@@ -289,7 +290,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const contact = update && book.get(email).saved.find((c) => resourceOf(c) === update[1])
     if (contact && !update[2]) return answer(googlePerson(contact))
     if (contact && init?.method === 'PATCH') {
-      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
       const body = JSON.parse(init.body)
       for (const field of url.searchParams.get('updatePersonFields').split(',')) {
         if (field === 'names') contact.name = body.names?.[0]?.displayName ?? body.names?.[0]?.unstructuredName ?? ''
@@ -300,7 +301,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify(Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'etag')))}`)
       return answer(googlePerson(contact))
     }
-    return answer({ error: { message: 'Not in the demo.' } }, 404)
+    return notInDemo()
   }
 
   // Events deleted through Graph, by their IDs, which the delta leaves out from then on.
@@ -321,7 +322,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   }
 
   function outlookCalendar(path, url, email, init) {
-    const graphTime = (iso) => ({ dateTime: iso.replace('Z', '0000'), timeZone: 'UTC' })
     const mine = calendarsOf(email).map((c, i) => ({ ...c, id: `AAMk-cal${i}` }))
     const series = new Map()
     const viewOf = (calendar) =>
@@ -333,9 +333,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
         const invited = e.organizer && { attendees: [{ emailAddress: organizer.emailAddress, status: { response: 'organizer' } }, ...guests], responseStatus: { response: answered.get(id) ?? e.answer ?? 'accepted' } }
         const whole = { id, iCalUId: `${id}@outlook`, subject: e.summary, location: { displayName: e.location ?? '' }, showAs: 'busy', isReminderOn: false, organizer, isOrganizer: !e.organizer, ...invited, ...(e.cancelled && { isCancelled: true }) }
         if (deleted.has(id)) return []
-        if (!e.weeks) return [{ ...whole, type: 'singleInstance', start: graphTime(at(e.day, e.at)), end: graphTime(at(e.day, e.at, e.minutes)) }]
-        series.set(id, { ...whole, type: 'seriesMaster', start: graphTime(at(e.day, e.at)), end: graphTime(at(e.day, e.at, e.minutes)), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', numberOfOccurrences: e.weeks } } })
-        return Array.from({ length: e.weeks }, (_, n) => ({ id: `${id}-${n}`, type: 'occurrence', seriesMasterId: id, start: graphTime(at(e.day + 7 * n, e.at)), end: graphTime(at(e.day + 7 * n, e.at, e.minutes)) }))
+        if (!e.weeks) return [{ ...whole, type: 'singleInstance', start: toGraph(at(e.day, e.at)), end: toGraph(at(e.day, e.at, e.minutes)) }]
+        series.set(id, { ...whole, type: 'seriesMaster', start: toGraph(at(e.day, e.at)), end: toGraph(at(e.day, e.at, e.minutes)), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', numberOfOccurrences: e.weeks } } })
+        return Array.from({ length: e.weeks }, (_, n) => ({ id: `${id}-${n}`, type: 'occurrence', seriesMasterId: id, start: toGraph(at(e.day + 7 * n, e.at)), end: toGraph(at(e.day + 7 * n, e.at, e.minutes)) }))
       })
     const madeIn = (calendar, since = 0) => madeEvents.slice(since).filter((m) => m.calendar === calendar && !deleted.has(m.event.id)).map((m) => m.event)
     const views = new Map(mine.map((c) => [c.id, [...viewOf(c), ...madeIn(c.id)]]))
@@ -355,7 +355,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const calendar = decodeURIComponent(making[1])
       const body = JSON.parse(init.body)
       const id = `${calendar}-made${madeEvents.length}`
-      const utc = ({ dateTime, timeZone }) => graphTime(new Date(instantOf(dateTime.slice(0, 19), timeZone)).toISOString())
+      const utc = ({ dateTime, timeZone }) => toGraph(instantOf(dateTime.slice(0, 19), timeZone))
       const owner = byEmail.get(email)?.name ?? ''
       const event = { showAs: 'busy', isReminderOn: false, ...body, id, iCalUId: `${id}@outlook`, type: 'singleInstance', start: utc(body.start), end: utc(body.end), organizer: { emailAddress: { name: owner, address: email } }, isOrganizer: true }
       madeEvents.push({ calendar, event })
@@ -369,7 +369,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     }
     if (path === 'me/calendar/getSchedule' && init?.method === 'POST') {
       const { schedules } = JSON.parse(init.body)
-      const item = (b) => ({ status: 'busy', start: graphTime(b.start), end: graphTime(b.end) })
+      const item = (b) => ({ status: 'busy', start: toGraph(b.start), end: toGraph(b.end) })
       return answer({ value: schedules.map((s) => (busyOf(s) ? { scheduleId: s, scheduleItems: busyOf(s).map(item) } : { scheduleId: s, error: { message: 'Not in this organisation.', responseCode: 'UnknownUser' } })) })
     }
     const view = path.match(/^me\/calendars\/([^/]+)\/calendarView\/delta$/)
@@ -385,7 +385,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
 
   async function graph(url, init, email) {
     const path = url.pathname.replace('/v1.0/', '')
-    const denied403 = () => answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
     // Sending, from the signed-in mailbox or a shared one, as base64 MIME; Exchange files the copy where it went from.
     const sending = path.match(/^(?:me|users\/([^/]+))\/sendMail$/)
     if (sending && init?.method === 'POST') {
@@ -393,12 +392,12 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const raw = Buffer.from(String(init.body), 'base64')
       const refuse = () => answer({ error: { code: 'ErrorSendAsDenied', message: 'The user account which was used to submit this request does not have the right to send mail on behalf of the specified sending account.' } }, 403)
       if (sending[1]) {
-        if (!has(email, ['https://graph.microsoft.com/Mail.Send.Shared'])) return denied403()
+        if (!has(email, [SHARED_SEND_SCOPE])) return graphDenied()
         const mailbox = shared.find((m) => m.email === from)
         // `send`: true (Send As, the default), 'behalf' (Send on Behalf only) or false (neither).
         if (!mailbox?.members.includes(email) || (mailbox.send ?? true) !== true) return refuse()
       } else {
-        if (!has(email, ['https://graph.microsoft.com/Mail.Send'])) return denied403()
+        if (!has(email, [GRAPH_SEND_SCOPE])) return graphDenied()
         // From another address, as Exchange does: on that mailbox's behalf, for a member with Send on Behalf, with them as
         // Sender and the copy in their own Sent Items.
         const said = raw.toString('utf8').match(/^From:.*<([^>]+)>/im)?.[1] ?? raw.toString('utf8').match(/^From:\s*(\S+@\S+)/im)?.[1]
@@ -414,22 +413,21 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     }
     // The groups among whom the account writes to, which Graph's /me/people filters for.
     if (path === 'me/people') {
-      if (!has(email, ['https://graph.microsoft.com/People.Read'])) return denied403()
+      if (!has(email, [PEOPLE_SCOPE])) return graphDenied()
       const value = (groups[email] ?? []).map((g) => ({ displayName: g.name, scoredEmailAddresses: [{ address: g.address }], personType: { class: 'Group', subclass: g.subclass ?? 'UnifiedGroup' } }))
       return answer({ value })
     }
     // A group by its address, and who is in it (a group's `members`, { name, address } each), for an account an admin let
     // read groups' members.
-    const MEMBERS = ['https://graph.microsoft.com/GroupMember.Read.All', 'https://graph.microsoft.com/User.ReadBasic.All']
     const all = Object.values(groups).flat()
     if (path === 'groups') {
-      if (!has(email, MEMBERS)) return denied403()
+      if (!has(email, GROUP_MEMBERS_SCOPES)) return graphDenied()
       const mail = url.searchParams.get('$filter')?.match(/^mail eq '(.*)'$/)?.[1]?.toLowerCase()
       return answer({ value: all.filter((g) => g.address.toLowerCase() === mail).map((g) => ({ id: g.address })) })
     }
     const ofGroup = path.match(/^groups\/([^/]+)\/members$/)
     if (ofGroup) {
-      if (!has(email, MEMBERS)) return denied403()
+      if (!has(email, GROUP_MEMBERS_SCOPES)) return graphDenied()
       const found = all.find((g) => g.address === decodeURIComponent(ofGroup[1]))
       return answer({ value: (found?.members ?? []).map((m) => ({ displayName: m.name, mail: m.address })) })
     }
@@ -438,19 +436,13 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     // A shared mailbox's calendars (the seed's `calendars` by its address), for members who allow them.
     if (other && /^calendars?\b|^events\b/.test(other[2])) {
       const mailbox = shared.find((m) => m.email === decodeURIComponent(other[1]))
-      if (!mailbox?.members.includes(email) || !has(email, ['https://graph.microsoft.com/Calendars.ReadWrite.Shared'])) return denied403()
-      return outlookCalendar(`me/${other[2]}`, url, mailbox.email, init) ?? answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
+      if (!mailbox?.members.includes(email) || !has(email, [SHARED_CALENDAR_SCOPE])) return graphDenied()
+      return outlookCalendar(`me/${other[2]}`, url, mailbox.email, init) ?? notInDemo()
     }
     if (other) {
       const mailbox = shared.find((m) => m.email === decodeURIComponent(other[1]))
-      if (!mailbox || !has(email, ['https://graph.microsoft.com/Mail.Read.Shared'])) return denied403()
-      if (!mailbox.members.includes(email)) return denied403()
-      const folder = (id, displayName) => ({ id, displayName, childFolderCount: 0 })
-      const rest = other[2]
-      if (rest === 'mailFolders/inbox') return answer(folder('shared-inbox-id', 'Inbox'))
-      if (rest === 'mailFolders/archive') return answer(folder('shared-archive-id', 'Archive'))
-      if (rest === 'mailFolders') return answer({ value: [folder('shared-inbox-id', 'Inbox'), folder('shared-archive-id', 'Archive')] })
-      return answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
+      if (!mailbox?.members.includes(email) || !has(email, [SHARED_READ_SCOPE])) return graphDenied()
+      return mailFolders(other[2], 'shared-') ?? notInDemo()
     }
     if (calendars[email] && byEmail.get(email)?.kind === 'microsoft') {
       const fromCalendar = outlookCalendar(path, url, email, init)
@@ -459,7 +451,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     // Exchange's meeting messages, found by their Message-ID, as Mail.ReadBasic reads them; a message not about a meeting is
     // a plain one.
     if (path === 'me/messages' && url.searchParams.get('$filter')) {
-      if (!has(email, ['https://graph.microsoft.com/Mail.ReadBasic'])) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
+      if (!has(email, MAILBOX)) return graphDenied()
       const id = url.searchParams.get('$filter').match(/^internetMessageId eq '(.*)'$/)?.[1]?.replace(/''/g, "'")
       return answer({ value: id ? [{ id: `msg-${Buffer.from(id).toString('base64url')}` }] : [] })
     }
@@ -467,21 +459,20 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     if (read) {
       const meeting = meetings[Buffer.from(decodeURIComponent(read[1]), 'base64url').toString()]
       if (!meeting) return answer({ '@odata.type': '#microsoft.graph.message', id: read[1], subject: '' })
-      const graphTime = (iso) => ({ dateTime: iso.replace('Z', '0000'), timeZone: 'UTC' })
       return answer({
         '@odata.type': '#microsoft.graph.eventMessage',
         id: read[1],
         subject: meeting.subject,
         meetingMessageType: meeting.type,
         isAllDay: false,
-        startDateTime: graphTime(at(meeting.day, meeting.at)),
-        endDateTime: graphTime(at(meeting.day, meeting.at, meeting.minutes)),
+        startDateTime: toGraph(at(meeting.day, meeting.at)),
+        endDateTime: toGraph(at(meeting.day, meeting.at, meeting.minutes)),
         location: { displayName: meeting.location ?? '' },
         ...(url.searchParams.get('$expand') === 'microsoft.graph.eventMessage/event' && { event: meetingEvent(email, meeting) }),
       })
     }
     if (path === 'me/contacts' && init?.method === 'POST') {
-      if (!has(email, [GRAPH_WRITE_CONTACTS])) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
+      if (!has(email, [CONTACTS_WRITE_SCOPE])) return graphDenied()
       const body = JSON.parse(init.body)
       const contact = { id: `AAMk-${randomUUID().slice(0, 8)}`, name: body.displayName ?? '', email: body.emailAddresses[0].address, organization: body.companyName ?? '' }
       book.get(email).saved.push(contact)
@@ -492,8 +483,11 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     // and `named` each address's own name, where one was written.
     const outlookPerson = (c) => ({ id: (c.id ??= `AAMk-${randomUUID().slice(0, 8)}`), displayName: c.name, emailAddresses: [c.email, ...(c.emails ?? [])].filter(Boolean).map((address) => ({ address, name: c.named?.[address] ?? c.name })), companyName: c.organization || null, jobTitle: c.title || null, ...c.fields })
     if (path === 'me/contacts') {
-      if (!has(email, GRAPH_READ_CONTACTS)) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
-      return answer({ value: book.get(email).saved.map(outlookPerson) })
+      if (!has(email, GRAPH_READ_CONTACTS)) return graphDenied()
+      // As outlook.ts finds a contact by an address: emailAddresses/any(a:a/address eq '…').
+      const address = url.searchParams.get('$filter')?.match(/a\/address eq '(.*)'\)$/)?.[1]?.replace(/''/g, "'").toLowerCase()
+      const saved = book.get(email).saved.filter((c) => !address || [c.email, ...(c.emails ?? [])].some((e) => e?.toLowerCase() === address))
+      return answer({ value: saved.map(outlookPerson) })
     }
     // One contact, read, changed, deleted or given a picture.
     const one = path.match(/^me\/contacts\/([^/]+)(\/photo\/\$value)?$/)
@@ -501,7 +495,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     if (one && index >= 0) {
       const contact = book.get(email).saved[index]
       const method = init?.method ?? 'GET'
-      if (method !== 'GET' && !has(email, [GRAPH_WRITE_CONTACTS])) return denied403()
+      if (method !== 'GET' && !has(email, [CONTACTS_WRITE_SCOPE])) return graphDenied()
       if (one[2] && method === 'GET') return answer({ error: { code: 'ErrorItemNotFound', message: 'No picture.' } }, 404)
       if (one[2]) {
         console.log(`demo-contacts: ${email} gave a picture (${Buffer.from(await new Response(init.body).arrayBuffer()).length} bytes) to ${contact.name}`)
@@ -522,14 +516,12 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       return answer(outlookPerson(contact))
     }
     // No contact folders but the default one.
-    if (path === 'me/contactFolders') return has(email, GRAPH_READ_CONTACTS) ? answer({ value: [] }) : answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
+    if (path === 'me/contactFolders') return has(email, GRAPH_READ_CONTACTS) ? answer({ value: [] }) : graphDenied()
     // The mailbox's own folders, inbox rules and automatic replies, which Outlook's filters and auto-reply sheets read and write.
     const own = outlook.get(email)
     if (own) {
-      const folder = (id, displayName) => ({ id, displayName, childFolderCount: 0 })
-      if (path === 'me/mailFolders/inbox') return answer(folder('inbox-id', 'Inbox'))
-      if (path === 'me/mailFolders/archive') return answer(folder('archive-id', 'Archive'))
-      if (path === 'me/mailFolders') return answer({ value: [folder('inbox-id', 'Inbox'), folder('archive-id', 'Archive')] })
+      const folders = mailFolders(path.replace(/^me\//, ''))
+      if (folders) return folders
       if (path === 'me/mailFolders/inbox/messageRules' && (init?.method ?? 'GET') === 'GET') return answer({ value: own.rules })
       if (path === 'me/mailFolders/inbox/messageRules' && init?.method === 'POST') return answer((own.rules.push({ id: `rule${own.rules.length + 1}`, ...JSON.parse(init.body) }), own.rules.at(-1)), 201)
       if (path.startsWith('me/mailFolders/inbox/messageRules/') && init?.method === 'DELETE') {
@@ -540,7 +532,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       if (path === 'me/mailboxSettings' && init?.method === 'PATCH') return answer(Object.assign(own, { reply: JSON.parse(init.body).automaticRepliesSetting ?? own.reply }))
     }
     // Pictures, colleagues and mail folders: none, as before an admin allows them.
-    return answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
+    return notInDemo()
   }
 
   /** A document's name, by Drive's file ID or the link Graph's shares have it by, where the account has it and allowed it. */
@@ -548,7 +540,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const google = url.host === 'www.googleapis.com' && url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)
     const shared = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/shares\/u!([^/]+)\/driveItem$/)
     if (!google && !shared) return null
-    if (!has(email, [google ? DRIVE : GRAPH_FILES])) return google ? scopeShort(403) : answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403)
+    if (!has(email, [google ? GOOGLE_DRIVE_SCOPE : FILES_SCOPE])) return google ? scopeShort(403) : driveDenied()
     const at = (files[email] ?? []).findIndex((f) =>
       google ? documentOf(f.link)?.id === decodeURIComponent(google[1]) : f.link === Buffer.from(shared[1], 'base64url').toString(),
     )
@@ -565,7 +557,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const item = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/drives\/drive\/items\/doc-(\d+)\/permissions$/)
     if (!item) return null
     const file = files[email]?.[Number(item[1])]
-    if (!file?.shared) return answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403)
+    if (!file?.shared) return driveDenied()
     return answer({
       value: [
         { roles: ['owner'], grantedToV2: { user: { email } } },
@@ -577,7 +569,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   /** Files put in Drive or OneDrive, as Dispatch puts those too large to send, and the links to them. */
   async function uploads(url, init, email) {
     const method = init?.method ?? 'GET'
-    const denied = (google) => (google ? scopeShort(403) : answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403))
+    const denied = (google) => (google ? scopeShort(403) : driveDenied())
     // The file itself, to where starting the upload said, which is on the same path.
     if (url.host === 'www.googleapis.com' && method === 'PUT' && uploading.has(String(url))) {
       const { name } = uploading.get(String(url))
@@ -586,7 +578,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       return answer({ id, webViewLink: uploaded.at(-1).link })
     }
     if (url.host === 'www.googleapis.com' && (url.pathname === '/drive/v3/files' || url.pathname === '/upload/drive/v3/files')) {
-      if (!has(email, [DRIVE_UPLOADS])) return denied(true)
+      if (!has(email, [GOOGLE_UPLOAD_SCOPE])) return denied(true)
       if (method === 'GET') return answer({ files: folders.has(email) ? [{ id: folders.get(email) }] : [] })
       if (url.pathname === '/drive/v3/files') return answer({ id: folders.set(email, `folder-${email}`).get(email) })
       const name = JSON.parse(String(init.body)).name
@@ -594,10 +586,10 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       uploading.set(location, { email, name, kind: 'google' })
       return new Response(null, { status: 200, headers: { location } })
     }
-    if (url.host === 'www.googleapis.com' && url.pathname.match(/^\/drive\/v3\/files\/[^/]+\/permissions$/)) return has(email, [DRIVE_UPLOADS]) ? answer({ id: 'anyoneWithLink' }) : denied(true)
+    if (url.host === 'www.googleapis.com' && url.pathname.match(/^\/drive\/v3\/files\/[^/]+\/permissions$/)) return has(email, [GOOGLE_UPLOAD_SCOPE]) ? answer({ id: 'anyoneWithLink' }) : denied(true)
     const session = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/me\/drive\/root:\/Dispatch\/(.+):\/createUploadSession$/)
     if (session) {
-      if (!has(email, [GRAPH_UPLOADS])) return denied(false)
+      if (!has(email, [UPLOAD_SCOPE])) return denied(false)
       const location = `https://graph.microsoft.com/upload/${uploading.size + 1}`
       uploading.set(location, { email, name: decodeURIComponent(session[1]), kind: 'microsoft' })
       return answer({ uploadUrl: location })
@@ -610,7 +602,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       return answer({ id: `up-${uploaded.length}` }, 201)
     }
     const link = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/me\/drive\/items\/up-(\d+)\/createLink$/)
-    if (link) return has(email, [GRAPH_UPLOADS]) ? answer({ link: { webUrl: uploaded[Number(link[1]) - 1].link } }) : denied(false)
+    if (link) return has(email, [UPLOAD_SCOPE]) ? answer({ link: { webUrl: uploaded[Number(link[1]) - 1].link } }) : denied(false)
     return null
   }
 
@@ -636,11 +628,11 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     // Tasks, once the account allowed them: Google says its scope is short, Microsoft that access is denied.
     const email = whose(init)
     const forTasks = url.host === 'tasks.googleapis.com' || (url.host === 'graph.microsoft.com' && url.pathname.startsWith('/v1.0/me/todo/'))
-    if (forTasks && !has(email, [GOOGLE_TASKS, GRAPH_TASKS])) return url.host === 'tasks.googleapis.com' ? scopeShort(403) : answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
+    if (forTasks && !has(email, [GOOGLE_TASKS_SCOPE, TASKS_SCOPE])) return url.host === 'tasks.googleapis.com' ? scopeShort(403) : graphDenied()
     const fromTasks = tasks.answer(url, init, email)
     if (fromTasks) return fromTasks
     if (url.host === 'graph.microsoft.com') return graph(url, init, whose(init))
-    return answer({ error: { message: 'Not in the demo.' } }, 404)
+    return notInDemo()
   }
 
   /** Where Dispatch would open the provider's sign-in page in the browser: kept for the consent screen instead. */

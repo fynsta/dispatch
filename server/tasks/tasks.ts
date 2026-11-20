@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { isDay, repeatOf } from '../calendar/ical.ts'
+import { repeatOf } from '../calendar/rrule.ts'
+import { hexColor } from '../colors.ts'
 import * as log from '../log.ts'
-import { dayKey, isTime } from '../text/dates.ts'
+import { isDay, isTime } from '../text/dates.ts'
 import { sameName } from '../text/fold.ts'
 import { computer } from '../text/system.ts'
 import { t } from '../text/words.ts'
@@ -11,6 +12,7 @@ import { attach, attachCopy, file, type Opened } from './files.ts'
 import { lists, task } from './reading.ts'
 import { kindOf, listSource, writerFor, type Source } from './sources.ts'
 import { tooLong } from './limits.ts'
+import { keptDue } from './due.ts'
 import { current, making, reaching, remoteOf, unwaitTask, wait } from './waiting.ts'
 import { nextOf } from './when.ts'
 import type { GoneTask, ListFields, Task, TaskFields, TaskMail, TaskUpload } from '../api/tasks.js'
@@ -89,7 +91,8 @@ function unused(name: string, list?: string) {
 /** A list color as lowercase #rrggbb, or null for the account's or accent color. */
 function colorOf(color: unknown) {
   if (color == null || color === '') return null
-  if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase()
+  const hex = hexColor(color)
+  if (hex) return hex
   throw new Error(t('That is not a color.'))
 }
 
@@ -263,7 +266,7 @@ function keeping(id: string, fields: Fields) {
 }
 
 /** Fields as the source will keep them, for the local copy: a due time is cut to its day when the source keeps no times (Google). */
-const asKept = <F extends Fields>(source: Source, fields: F): F => (!source.KEEPS.time && fields.due && fields.due.length > 10 ? { ...fields, due: dayKey(new Date(fields.due)) } : fields)
+const asKept = <F extends Fields>(source: Source, fields: F): F => (fields.due ? { ...fields, due: keptDue(fields.due, source.KEEPS.time) } : fields)
 
 /** Writes the given fields to the local task row. */
 function setRow(id: string, before: Pick<TaskRow, 'done'>, fields: Fields) {

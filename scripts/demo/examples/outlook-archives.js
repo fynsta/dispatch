@@ -1,19 +1,13 @@
 // Outlook's archives, a .pst from Outlook for Windows and an .olm from Outlook for Mac, import with their folders into a
 // folder named after the file; and a conversation dragged out of the list carries itself as a file for the Finder.
 // The .pst is the Enron sample pst-extractor comes with; the .olm is made here, as Outlook for Mac writes one.
-async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
   const title = () => $('header h1')?.textContent ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => r.querySelector('.subject')?.textContent)
   const sidebarNames = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent)
   const folderItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === name)
-  const until = async (check, what, timeout = 30000) => {
-    for (let waited = 0; !check(); waited += 100) {
-      if (waited > timeout) throw new Error(`Never saw ${what}; the toast said “${toast()}”`)
-      await sleep(100)
-    }
-  }
   const palette = async (words) => {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
     await typeIn($('.palette input'), words, 45)
@@ -125,17 +119,17 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   await click(folderItem('Done'))
   await sleep(700)
   await dropOn(await fileOf('node_modules/pst-extractor/example/testdata/enron.pst', 'Enron mailbox.pst'))
-  await until(() => /imported/.test(toast()), 'the .pst import finish', 60000)
+  await until('the .pst import finish', () => /imported/.test(toast()), 60000)
   seen.push(`pst: ${toast()}; showing ${title()}`)
   await say('…goes into a folder named after it, with all its folders', 2400)
   seen.push(`opened: ${title()}, ${subjects().length} conversations`)
   seen.push(`sidebar: ${sidebarNames().join(' | ')}`)
   await click(folderItem('TW-Commercial Group'))
-  await until(() => subjects().length > 3, 'TW-Commercial Group')
+  await until('TW-Commercial Group', () => subjects().length > 3, 30000)
   seen.push(`TW-Commercial Group: ${subjects().length} conversations, first ${subjects()[0]}`)
   await sleep(600)
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes("New OBA's")))
-  await until(() => document.querySelector('.conversation .reader-message'), "New OBA's open")
+  await until("New OBA's open", () => document.querySelector('.conversation .reader-message'), 30000)
   await sleep(500)
   seen.push(`attachments: ${document.querySelectorAll('.conversation .attachments a, .conversation .file').length}`)
   await say('Each with its sender, recipients, date and files', 2600)
@@ -152,17 +146,17 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   await palette('import mail')
-  await until(() => /imported into Outlook/.test(toast()), 'the .olm import')
+  await until('the .olm import', () => /imported into Outlook/.test(toast()), 30000)
   seen.push(`olm: ${toast()}; showing ${title()}: ${subjects().join(' | ')}`)
   await say('Read, unread and flagged as they were in Outlook', 2600)
   await click(folderItem('Clients'))
-  await until(() => subjects().includes('Contract signed'), 'Clients')
+  await until('Clients', () => subjects().includes('Contract signed'), 30000)
   seen.push(`Clients: ${subjects().join(' | ')}; starred ${[...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.star')).length}`)
   await sleep(1500)
 
   await say('And out: a conversation dragged from the list carries itself as a file for the Finder')
   await click(folderItem('Inbox'))
-  await until(() => subjects().some((s) => s?.includes('Team offsite')), 'the inbox')
+  await until('the inbox', () => subjects().some((s) => s?.includes('Team offsite')), 30000)
   const row = [...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Q3 numbers'))
   // The row shown leaving the window, as it would for the Finder; the drop there is the Mac's, which no window shows here.
   await act(async () => {

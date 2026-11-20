@@ -8,7 +8,7 @@ import { mboxEntry, messagesIn } from './mailfiles.ts'
 import * as connections from './connections.ts'
 import * as mailMessages from './messages.ts'
 import * as finding from './finding.ts'
-import * as changes from './changes.ts'
+import { importInto } from './importing.ts'
 import * as mailFolders from './folders.ts'
 
 let account
@@ -44,7 +44,7 @@ describe('export and import against Dovecot', () => {
     ])
 
     await client.mailboxCreate('Imported')
-    const counts = await changes.importInto(account, 'Imported', messagesIn(Readable.from([file])))
+    const counts = await importInto(account, 'Imported', messagesIn(Readable.from([file])))
     expect(counts).toEqual({ imported: 2, skipped: 0, failed: 0 })
     expect(await subjectsIn('Imported')).toEqual([
       ['Grüße aus Köln', false, true],
@@ -65,7 +65,7 @@ describe('export and import against Dovecot', () => {
   it('imports a file again without what the folder already has, and exports only the messages asked for', async () => {
     const extra = Buffer.from(`From x Tue Oct 20 07:30:00 2026\nStatus: O\nX-Status: F\n${raw({ to: account.email, subject: 'One more', id: '<more@test.local>' }).replace(/\r\n/g, '\n')}`)
     const file = Buffer.concat([await mboxOf('Imported'), extra])
-    expect(await changes.importInto(account, 'Imported', messagesIn(Readable.from([file])))).toEqual({ imported: 1, skipped: 2, failed: 0 })
+    expect(await importInto(account, 'Imported', messagesIn(Readable.from([file])))).toEqual({ imported: 1, skipped: 2, failed: 0 })
     expect((await subjectsIn('Imported')).find(([s]) => s === 'One more')).toEqual(['One more', false, true])
 
     const uid = (await finding.page(account, 'Imported')).messages.find((m) => m.subject === 'One more').uid
@@ -77,7 +77,7 @@ describe('export and import against Dovecot', () => {
 
   it('imports an Outlook archive into a folder named after it', async () => {
     const enron = join(createRequire(import.meta.url).resolve('pst-extractor').replace(/dist\/.*$/, ''), 'example/testdata/enron.pst')
-    const importing = (into) => changes.importInto(account, into, messagesIn(createReadStream(enron)), { name: 'enron.pst' })
+    const importing = (into) => importInto(account, into, messagesIn(createReadStream(enron)), { name: 'enron.pst' })
     // Folders can't go in the inbox, so the archive's goes at the top.
     expect(await importing('INBOX')).toEqual({ imported: 71, skipped: 0, failed: 0, folder: 'enron', shown: 'enron/lokay-m/MLOKAY (Non-Privileged)/Personal' })
     const listed = (await client.list()).filter((f) => f.path.startsWith('enron'))

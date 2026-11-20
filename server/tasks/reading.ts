@@ -3,10 +3,10 @@ import { listAccounts } from '../accounts/accounts.ts'
 import { LOCAL, data, type FileRow, type ListRow, type TaskRow } from './db.ts'
 import { REMINDERS, SOURCES, kindOf } from './sources.ts'
 import { current, waitsUnreached } from './waiting.ts'
-import type { Task, TaskFile, TaskList } from '../api/tasks.js'
-
-// Tasks done longer ago than this are kept but not listed.
-const DONE_SHOWN = 30 * 86_400_000
+import * as cached from '../mail/cacheReading.ts'
+import { displayName } from '../text/addresses.ts'
+import type { Task, TaskFile, TaskList, TaskMail } from '../api/tasks.js'
+import { DONE_SHOWN } from './due.ts'
 // Features of a local list.
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 
@@ -61,8 +61,15 @@ const shape = (row: TaskRead, files: TaskFile[] = []): Task => ({
   created: row.created,
   position: row.position ?? null,
   attachments: files,
-  mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, address: row.address ?? null, date: row.date ?? null } : null,
+  mail: row.message_id ? mailOf({ messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, address: row.address ?? null, date: row.date ?? null }) : null,
 })
+
+/** The mail a task was made from, filled in from the copy of mail where only the task's server knew it, or the task predates keeping the sender's address. */
+function mailOf(mail: TaskMail): TaskMail {
+  if (mail.subject && mail.address) return mail
+  const found = cached.withMessageIdAnywhere(mail.messageId)
+  return found ? { ...mail, accountId: found.accountId, subject: found.subject, from: displayName(found.from ?? {}) || null, address: found.from?.address ?? null, date: found.date } : mail
+}
 
 // A file still queued for its server has a placeholder ID starting with `w` (see attach); no other ID does.
 const fileShape = (f: Pick<FileRow, 'id' | 'name' | 'type' | 'size'>): TaskFile => ({ id: f.id, name: f.name, type: f.type, size: f.size, ...(f.id.startsWith('w') && { adding: true }) })

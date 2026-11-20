@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { addWoken } from './woken.ts'
+import { wokenNow } from './woken.ts'
 import { isTime } from '../text/dates.ts'
-import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
+import { findAccount, getAccount, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
 import { moveFrom, onMoved, onUndone } from './moving.ts'
@@ -19,6 +19,7 @@ import type { Conversation, Snoozing, Summary } from '../api/mail.js'
 import type { Went } from './send.ts'
 import * as folders from './folders.ts'
 import * as changes from './changes.ts'
+import { answeredBySomeone } from './finding.ts'
 import * as mailDrafts from './drafts.ts'
 
 /*
@@ -84,9 +85,6 @@ let elsewhere: (job: Job) => boolean = (): boolean => false
 const changed = () => emit({ type: 'scheduled' })
 const update = (change: (list: Job[]) => Job[]) => saveJobs(change(jobs()))
 const drop = (id: string) => update((list) => list.filter((j) => j.id !== id))
-const accountOf = (id: string) => listAccounts().find((a) => a.id === id)
-/** Brings a message back at the top of the folder's list, rather than where its date would put it. */
-const woken = (accountId: string, folder: string, messageId: string) => addWoken({ accountId, folder, messageId, at: new Date().toISOString() })
 const setJob = (id: string, fields: Partial<Fields>) => update((list) => list.map((j) => (j.id === id ? { ...j, ...fields } : j)))
 const matches = (items: (Item & { uid?: number | null })[]) => (m: Item) => items.some((i) => (i.uid != null && i.uid === m.uid) || (i.messageId && i.messageId === m.messageId))
 
@@ -403,7 +401,7 @@ function run(): Promise<void> {
 
 /** Moves a snoozed conversation back with its newest message unread, like new mail; queued if offline. */
 async function wake(job: Snooze) {
-  const account = accountOf(job.accountId)
+  const account = findAccount(job.accountId)
   // A removed account has nothing left to wake.
   if (!account) {
     drop(job.id)
@@ -415,7 +413,7 @@ async function wake(job: Snooze) {
     const restored = (await outbox.restore(account, job, { wake: true }))!
     const back = restored.find((m) => m.was === newest?.was && m.uid) ?? restored.findLast((m) => m.uid)
     if (back) await outbox.flag(account, job.to, [back.uid as number], '\\Seen', false)
-    if (newest?.messageId) woken(account.id, job.to, newest.messageId)
+    if (newest?.messageId) wokenNow(account.id, job.to, newest.messageId)
     drop(job.id)
     log.info('schedule: woke a snoozed conversation', { job: job.id, account: account.id, back: restored.filter((m) => m.uid).length, of: job.messages.length })
     emit({ type: 'mail', accountId: account.id })
@@ -430,7 +428,7 @@ async function wake(job: Snooze) {
 function wakeHere(job: SnoozeHere) {
   drop(job.id)
   const newest = job.messages.at(-1)
-  if (newest?.messageId && accountOf(job.accountId)) woken(job.accountId, job.folder, newest.messageId)
+  if (newest?.messageId && findAccount(job.accountId)) wokenNow(job.accountId, job.folder, newest.messageId)
   log.info('schedule: woke a conversation snoozed here', { job: job.id, account: job.accountId })
   emit({ type: 'mail', accountId: job.accountId })
   changed()
@@ -438,16 +436,16 @@ function wakeHere(job: SnoozeHere) {
 
 /** An unanswered message returns to the top of the inbox, unread, at its reminder time; an answered one is just dropped. */
 async function followUp(job: Remind) {
-  const account = accountOf(job.accountId)
+  const account = findAccount(job.accountId)
   if (!account) {
     drop(job.id)
     return changed()
   }
   const name = job.subject ? t('“{subject}”', { subject: job.subject }) : t('your message')
   try {
-    if (!(await changes.answeredBySomeone(account, job.messageId))) {
+    if (!(await answeredBySomeone(account, job.messageId))) {
       const back = await changes.sentToInbox(account, job.messageId)
-      if (back) woken(account.id, 'INBOX', job.messageId)
+      if (back) wokenNow(account.id, 'INBOX', job.messageId)
       emit({ type: 'notice', text: back ? t('No reply yet to {name}; it is back in your inbox.', { name }) : t('No reply yet to {name}.', { name }), alert: true })
       if (back) emit({ type: 'mail', accountId: account.id })
     }
@@ -475,7 +473,7 @@ const notSent = (draft: Draft, gone: boolean, error: string) =>
  */
 async function send(job: Send) {
   const { draft } = job
-  const account = accountOf(draft.accountId)
+  const account = findAccount(draft.accountId)
   // Without its account it can be neither sent nor put in Drafts; it stays so it can be taken off the schedule and sent from another account.
   if (!account) return orphaned(job)
   const sending = new Date().toISOString()
@@ -542,7 +540,7 @@ async function sendHeld(job: Send) {
     }
     const gone = failureOf(e) === 'mayHaveGone'
     try {
-      const account = accountOf(draft.accountId)
+      const account = findAccount(draft.accountId)
       if (account && !draft.saved) await backInDrafts(account, draft)
       drop(job.id)
       log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
@@ -564,7 +562,7 @@ async function sendHeld(job: Send) {
  */
 async function unsure(job: Send) {
   const { draft } = job
-  const account = accountOf(draft.accountId)
+  const account = findAccount(draft.accountId)
   if (!account) return orphaned(job)
   try {
     // A message held for Undo still has its copy in Drafts.

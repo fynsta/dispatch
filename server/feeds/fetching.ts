@@ -4,7 +4,7 @@ import { dueAgain, fetched, fetchInto, leftAlone, rounds } from '../syncing.ts'
 import { get, getImage, type Options } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { iconLinks, readFeed, type Feed as Read, type Item } from './rss.ts'
-import type { Loop } from '../scheduler.ts'
+import { pool, type Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import { ALL, FOLDER } from './folders.ts'
 import { data, feedOf, FEEDS, inTransaction, type FeedRow, type ItemRow } from './store.ts'
@@ -180,12 +180,8 @@ export const feedsIn = (path: string) =>
  */
 export async function soon(path: string, now = Date.now()) {
   const toFetch = feedsIn(path).filter((f) => !(f.checked && Date.parse(f.checked) + RECENT > now) && !leftAlone(f, now))
-  const work = async () => {
-    let fetched = NOTHING
-    for (let next = toFetch.shift(); next; next = toFetch.shift()) fetched = both(fetched, await refresh(next.id))
-    return fetched
-  }
-  const fetched = (await Promise.all(Array.from({ length: 4 }, work))).reduce(both)
+  const fourAtATime = pool(4)
+  const fetched = (await Promise.all(toFetch.map((feed) => fourAtATime(() => refresh(feed.id))))).reduce(both, NOTHING)
   if (anything(fetched)) notify()
   return fetched
 }

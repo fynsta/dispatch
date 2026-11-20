@@ -1868,6 +1868,17 @@ describe('asking before sending', () => {
       expect(onSend.mock.calls[0][0].attachments.map((a: Attachment) => a.filename)).toEqual(['notes.pdf'])
     })
 
+    it('removes the largest picture in the text when it is what makes them too large', async () => {
+      const photo = { filename: 'photo.png', contentType: 'image/png', size: 8_000_000, content: 'AAAA', cid: 'p1@dispatch' }
+      open({ to: 'anna@example.com', subject: 'Photo', text: 'Look:\n![photo](cid:p1@dispatch)', attachments: [photo, file('notes.pdf', 500_000)] }, {}, tenMegabytes)
+      await waitFor(() => expect(note()).not.toBeNull())
+      send()
+      fireEvent.click(screen.getByRole('button', { name: /Remove the largest/ }))
+      expect(note()).toBeNull()
+      expect(body().value).not.toContain('cid:p1@dispatch')
+      expect(document.querySelector('.composer .files')).toHaveTextContent('notes.pdf')
+    })
+
     describe('shared as links', () => {
       const google = { ...me, kind: 'google' as const }
       const link = 'https://drive.google.com/file/d/f1/view'
@@ -1979,7 +1990,7 @@ describe('asking before sending', () => {
       expect(server.requests('POST links/access').at(-1)!.body).toEqual({ account: 'a1', links: [link], recipients: ['anna@example.com', 'mia@partner.de'] })
       const opened = vi.spyOn(window, 'open').mockReturnValue(null)
       fireEvent.click(screen.getByRole('button', { name: 'Open it to share it' }))
-      expect(opened).toHaveBeenCalledWith(link, '_blank', 'noreferrer')
+      expect(opened).toHaveBeenCalledWith(link, '_blank', 'noopener,noreferrer')
       fireEvent.click(screen.getByRole('button', { name: 'Remove mia@partner.de' }))
       await waitFor(() => expect(screen.queryByText(/isn’t shared with/)).toBeNull(), { timeout: 2000 })
     })
@@ -2001,9 +2012,15 @@ describe('asking before sending', () => {
       await waitFor(() => expect(screen.getByText('Dispatch can’t see who may open “Q3 Budget”.')).toBeInTheDocument(), { timeout: 2000 })
       const opened = vi.spyOn(window, 'open').mockReturnValue(null)
       fireEvent.click(screen.getByRole('button', { name: 'Open it' }))
-      expect(opened).toHaveBeenCalledWith(link, '_blank', 'noreferrer')
+      expect(opened).toHaveBeenCalledWith(link, '_blank', 'noopener,noreferrer')
       send()
       await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    })
+
+    it('asks for a bare link without the punctuation after it', async () => {
+      const { server } = open({ to: 'mia@partner.de', text: `The budget is at ${link}.` }, {}, notShared)
+      await waitFor(() => expect(screen.getByText('“Q3 Budget” isn’t shared with mia@partner.de.')).toBeInTheDocument(), { timeout: 2000 })
+      expect(server.requests('POST links/access').at(-1)!.body.links).toEqual([link])
     })
 
     it('asks nothing when no link is to a document, or there are no recipients yet', async () => {

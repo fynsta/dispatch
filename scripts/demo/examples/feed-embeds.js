@@ -1,8 +1,8 @@
 // A feed item's embeds as links: a YouTube video as its thumbnail under a play button, a chart as a card.
-async ({ sleep, $, click, shot }) => {
+async ({ sleep, until, $, click, shot }) => {
   const seen = []
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)
+  await until('the list', () => $('.list .list-row'), 10000).catch(() => null)
   await click($('.list .list-row'))
   let picture = null
   for (let i = 0; i < 40 && !picture?.complete; i++) {

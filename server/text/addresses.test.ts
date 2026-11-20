@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, domainOf, isAddress, isFreeMail, isRobot, messageIdFor, named, nameOf, organisationOf, takesNoReplies } from './addresses.ts'
+import { addressIn, displayName, domainOf, formatPerson, isAddress, isFreeMail, isRobot, messageIdFor, named, nameOf, organisationOf, takesNoReplies } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -103,5 +103,24 @@ describe('the name a header gives someone', () => {
     const anna = { name: 'Anna Schmidt', address: 'anna@example.org' }
     expect(named(anna)).toBe(anna)
     expect(named({ name: 'Schmidt, Anna', address: 'anna@example.org' })).toEqual(anna)
+  })
+})
+
+describe('someone shown and written', () => {
+  it('shows a person by name, else address', () => {
+    expect(displayName({ name: 'Anna', address: 'anna@example.com' })).toBe('Anna')
+    expect(displayName({ name: '', address: 'anna@example.com' })).toBe('anna@example.com')
+    expect(displayName({})).toBe('')
+  })
+
+  it('writes a person as an address line', () => {
+    expect(formatPerson({ name: 'Anna', address: 'anna@example.com' })).toBe('Anna <anna@example.com>')
+    expect(formatPerson({ address: 'anna@example.com' })).toBe('anna@example.com')
+    expect(formatPerson({})).toBe('')
+  })
+
+  it('quotes a name that has an @, a comma or a quote', () => {
+    expect(formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })).toBe('"Support@ACME, Inc" <s@acme.com>')
+    expect(formatPerson({ name: 'Anna "Ace" Schmidt', address: 'anna@example.com' })).toBe('"Anna \\"Ace\\" Schmidt" <anna@example.com>')
   })
 })

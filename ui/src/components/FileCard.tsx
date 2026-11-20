@@ -1,9 +1,9 @@
 import { Download, FileIcon, FileLock, Paperclip, X } from 'lucide-react'
 import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { t, tn } from '../i18n'
-import { size } from '../compose/largest'
-import { isPicture, kindOf, nameParts } from '../../../server/mail/filekinds.ts'
-import { safeName } from '../mail/mailfiles'
+import { size } from '../sizes'
+import { isPicture, kindOf } from '../../../server/mail/filekinds.ts'
+import { nameParts, safeName } from '../../../server/text/filenames.ts'
 
 type CardFile = { filename: string; contentType: string; size: number; locked?: boolean; pages?: number }
 
@@ -16,7 +16,7 @@ const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} page', '{n
  */
 export function dragOut(file: CardFile, href: string) {
   const type = /^[\w.+-]+\/[\w.+-]+$/.test(file.contentType) ? file.contentType : 'application/octet-stream'
-  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${type}:${safeName(file.filename) || 'attachment'}:${new URL(href, location.href)}`)
+  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${type}:${safeName(file.filename)}:${new URL(href, location.href)}`)
 }
 
 /** How many files something holds, in words. */

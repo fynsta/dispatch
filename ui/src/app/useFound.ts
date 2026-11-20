@@ -6,9 +6,14 @@ import { matches, topLevel } from '../tasks/tasks'
 import type { Correspondent } from '../../../server/api/people.js'
 import type { Task } from '../../../server/api/tasks.js'
 import type { Occurrence } from '../../../server/api/calendar.js'
+import { tokens } from '../../../server/query.ts'
 
 /** A mail search's plain words, without operators like from: or is:, which only apply to mail. */
-export const plainWords = (searched: string) => searched.replace(/(^|\s)-?[\w-]+:("[^"]*"|\S+)/g, ' ').trim()
+export const plainWords = (searched: string) =>
+  tokens(searched)
+    .filter((token) => !token.key)
+    .map((token) => token.raw)
+    .join(' ')
 
 /**
  * Events, tasks and people that match a mail search (`searched`, '' for none). Tasks and people match only its

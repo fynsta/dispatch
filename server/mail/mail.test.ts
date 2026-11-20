@@ -9,6 +9,7 @@ import { standIn } from '../../test/stand-in.ts'
 import { standInImapFlow } from '../../test/fake-imapflow.ts'
 import { setSecret } from '../secrets.ts'
 import { addWoken } from './woken.ts'
+import { textOfBytes } from '../text/mime.ts'
 import { peopleKeys } from '../trust/keys.ts'
 import { savePgp } from '../trust/own-keys.ts'
 import * as cache from './cache.ts'
@@ -108,24 +109,24 @@ describe('connecting', () => {
 
   it('makes one connection per account for requests at the same time', async () => {
     const account = imapAccount()
-    await Promise.all([mailFolders.folders(account), changes.unread(account), finding.page(account, 'INBOX')])
-    await changes.unread(account)
+    await Promise.all([mailFolders.folders(account), finding.unread(account), finding.page(account, 'INBOX')])
+    await finding.unread(account)
     expect(host.connections).toHaveLength(1)
   })
 
   it('connects again once the connection has dropped', async () => {
     const account = imapAccount()
-    await changes.unread(account)
+    await finding.unread(account)
     host.connections[0].drop()
-    await changes.unread(account)
+    await finding.unread(account)
     expect(host.connections).toHaveLength(2)
   })
 
   it('tries again after a failed connection', async () => {
     const account = imapAccount()
     host.failConnect = 1
-    await expect(changes.unread(account)).rejects.toThrow('ECONNREFUSED')
-    await expect(changes.unread(account)).resolves.toBe(0)
+    await expect(finding.unread(account)).rejects.toThrow('ECONNREFUSED')
+    await expect(finding.unread(account)).resolves.toBe(0)
     expect(host.connections).toHaveLength(2)
   })
 
@@ -346,7 +347,7 @@ describe('flags', () => {
   it('counts the unread messages in the inbox', async () => {
     host.add('INBOX', [{}, { flags: ['\\Seen'] }, {}])
     host.add('Archive', {})
-    expect(await changes.unread(imapAccount())).toBe(2)
+    expect(await finding.unread(imapAccount())).toBe(2)
   })
 
   it('hears of new mail before counting', async () => {
@@ -354,10 +355,10 @@ describe('flags', () => {
     host.add('INBOX', {})
     host.add('Archive', {})
     await finding.page(account, 'Archive', 1)
-    await changes.unread(account)
+    await finding.unread(account)
     expect(host.called('noop')).toHaveLength(0)
     await finding.page(account, 'INBOX', 1)
-    await changes.unread(account)
+    await finding.unread(account)
     expect(host.called('noop')).toHaveLength(1)
   })
 })
@@ -903,17 +904,17 @@ describe('why a message would not come', () => {
   const failed = (responseText, code) => Object.assign(new Error('Command failed'), { responseText, code })
 
   it('says in words what the server answered', () => {
-    expect(changes.failedWhy(gmail, failed('[ALERT] Too many simultaneous connections. (Failure)')).message).toBe(
+    expect(mailImap.failedWhy(gmail, failed('[ALERT] Too many simultaneous connections. (Failure)')).message).toBe(
       'Gmail has too many connections open for me@gmail.com just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.',
     )
-    expect(changes.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a passing problem/)
-    expect(changes.failedWhy(gmail, Object.assign(new Error('Connection not available'), { code: 'NoConnection' })).message).toBe('Gmail broke off the connection before it sent this message. Try again in a moment.')
-    expect(changes.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com wouldn’t send this message: “Message is too large.”')
+    expect(mailImap.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a passing problem/)
+    expect(mailImap.failedWhy(gmail, Object.assign(new Error('Connection not available'), { code: 'NoConnection' })).message).toBe('Gmail broke off the connection before it sent this message. Try again in a moment.')
+    expect(mailImap.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com wouldn’t send this message: “Message is too large.”')
   })
 
   it('leaves an error the server said nothing more of as it was', () => {
     const error = new Error('Something else')
-    expect(changes.failedWhy(gmail, error)).toBe(error)
+    expect(mailImap.failedWhy(gmail, error)).toBe(error)
   })
 })
 
@@ -1869,8 +1870,8 @@ describe('the images HTML shows from its own parts', () => {
 
 describe('Show original', () => {
   it('reads 8-bit mail in an older charset as text, not replacement characters', () => {
-    expect(mailMessages.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'utf8'))).toBe('Subject: Grüße\r\n\r\nschön')
-    expect(mailMessages.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'latin1'))).toBe('Subject: Grüße\r\n\r\nschön')
+    expect(textOfBytes(Buffer.from('Subject: Grüße\r\n\r\nschön', 'utf8'))).toBe('Subject: Grüße\r\n\r\nschön')
+    expect(textOfBytes(Buffer.from('Subject: Grüße\r\n\r\nschön', 'latin1'))).toBe('Subject: Grüße\r\n\r\nschön')
   })
 })
 

@@ -1,3 +1,4 @@
+import { browse } from '../browser'
 import { Editor } from './Editor'
 import { t } from '../i18n'
 
@@ -20,7 +21,7 @@ export function NotesEditor({ value, onChange, onBlur, readOnly }: { value: stri
           const link = (e.target as HTMLElement).closest('a[href]')
           if (!link) return
           e.preventDefault()
-          window.open(link.getAttribute('href')!, '_blank', 'noreferrer')
+          browse(link.getAttribute('href')!)
         }}
       />
     </div>

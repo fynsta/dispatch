@@ -1,7 +1,7 @@
 import { Plus, Send, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
-import { accountName } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
 import { Group } from '../components/Controls'
 import { t } from '../i18n'
 import type { SectionEntry } from './sections'

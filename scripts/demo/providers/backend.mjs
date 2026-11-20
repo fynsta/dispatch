@@ -4,8 +4,8 @@
 // the default, or 'microsoft') on the account and each of `others`, `labels` ({ name, color }) and, per message, its
 // `labels`, `thread` (an ID) and `messageId` besides; `contacts`, `allowed` and `taskLists` by account address, as
 // apis.mjs takes them, and `calendars` and `vacation` likewise. A contact with `photo: true` gets a portrait, drawn here
-// and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS. `settings`, `ai` and `feeds` are as
-// seed.mjs takes them, set through the server's own routes once it runs. `groups` are the groups a Microsoft account
+// and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS. `settings`, `ai`, `voice` and `feeds`
+// are as seed.mjs takes them (seeding.mjs), set through the server's own routes once it runs. `groups` are the groups a Microsoft account
 // writes to, by its address, as apis.mjs takes them. `shared` are Microsoft shared mailboxes,
 // { email, name, members, send }: a mailbox of its own on Outlook's host, which only its `members` (addresses of the seed's
 // Microsoft accounts) open, and send from unless `send` is false, and which a message's `account` may name; the driver adds them, as Dispatch has none at first.
@@ -14,17 +14,18 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { dateHeader, FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.ts'
+import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providers } from './apis.mjs'
+import { contentOf, dayZero, seedSettings, vevent } from '../seeding.mjs'
 
-const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS, DEMO_AI, DEMO_FEEDS } = process.env
+const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS } = process.env
 const seed = JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
 const labels = seed.labels ?? []
 const accounts = [seed.account, ...(seed.others ?? [])].map((a) => ({ kind: 'google', ...a }))
 const sharedMailboxes = seed.shared ?? []
 
 // `taskLists` give tasks a `day` (from today) for a due day, as the other seeds' times are.
-const dayOf = (days) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('sv')
-const dated = (t) => ({ ...t, ...(t.day !== undefined && { due: dayOf(t.day) }), ...(t.steps && { steps: t.steps.map(dated) }) })
+const dated = (t) => ({ ...t, ...(t.day !== undefined && { due: dayKey(addDays(new Date(), t.day)) }), ...(t.steps && { steps: t.steps.map(dated) }) })
 const taskLists = Object.fromEntries(Object.entries(seed.taskLists ?? {}).map(([email, lists]) => [email, lists.map((l) => ({ ...l, tasks: (l.tasks ?? []).map(dated) }))]))
 const threads = Object.fromEntries((seed.messages ?? []).filter((m) => m.thread && m.messageId).map((m) => [m.thread, m.messageId]))
 const staticDir = fileURLToPath(new URL('../../../dist/ui', import.meta.url))
@@ -49,7 +50,7 @@ const photographed = Object.fromEntries(
     })])),
   ]),
 )
-const fake = providers({ accounts, calendars: seed.calendars, busy: seed.busy, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, denied: seed.denied, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
+const fake = providers({ accounts, zero: dayZero(seed), calendars: seed.calendars, busy: seed.busy, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, denied: seed.denied, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
   threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
   // As Gmail files what it sends: in All Mail, labelled Sent, and in the conversation it was sent into.
   sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
@@ -89,26 +90,14 @@ const sharedHosts = Object.fromEntries(
     return [m.email, host]
   }),
 )
-const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+/** An `ics` invitation to `account`, a day ahead at 10:00 unless it says. */
+const invitation = (ics, account) =>
+  vevent({ day: 1, at: '10:00', ...ics, uid: `${ics.uid ?? 'demo-invite'}@demo.test`, organizer: ics.organizer.email, organizerName: ics.organizer.name, attendees: [{ address: account.email, name: account.name, rsvp: true }] }, dayZero(seed), 'REQUEST')
 function sourceOf(m, account, date) {
   const own = `${account.name} <${account.email}>`
-  const common = { from: m.from ?? own, to: m.to ?? own, cc: m.cc, subject: m.subject, date: dateHeader(date, m.zone), ...(m.messageId && { messageId: m.messageId }), inReplyTo: m.inReplyTo, references: m.references, headers: m.headers }
-  const parts = []
-  if (m.html) parts.push(['multipart/alternative; boundary="alt"', `--alt\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${m.text}\r\n--alt\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${m.html}\r\n--alt--`])
-  const text = parts[0] ?? ['text/plain; charset=utf-8', m.text]
-  let ics = null
-  if (m.ics) {
-    const at = new Date(Date.now() + (m.ics.day ?? 1) * 86_400_000)
-    const [h, min] = (m.ics.at ?? '10:00').split(':').map(Number)
-    at.setHours(h, min, 0, 0)
-    const end = new Date(at.getTime() + (m.ics.minutes ?? 60) * 60_000)
-    ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Demo//EN', 'METHOD:REQUEST', 'BEGIN:VEVENT', `UID:${m.ics.uid ?? 'demo-invite'}@demo.test`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(end)}`, `SUMMARY:${m.ics.summary}`, ...(m.ics.location ? [`LOCATION:${m.ics.location}`] : []), `ORGANIZER;CN=${m.ics.organizer.name}:mailto:${m.ics.organizer.email}`, `ATTENDEE;CN=${account.name};PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
-  }
-  if (!m.attachments?.length && !ics) return rawMessage({ ...common, contentType: text[0], body: text[1] })
-  const body = [`--mix\r\nContent-Type: ${text[0]}\r\n\r\n${text[1]}`]
-  if (ics) body.push(`--mix\r\nContent-Type: text/calendar; method=REQUEST; charset=utf-8\r\n\r\n${ics}`)
-  for (const a of m.attachments ?? []) body.push(`--mix\r\nContent-Type: ${a.type ?? 'application/pdf'}; name="${a.filename}"\r\nContent-Disposition: attachment; filename="${a.filename}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${a.base64 ?? Buffer.from(a.text ?? a.filename).toString('base64')}`)
-  return rawMessage({ ...common, contentType: 'multipart/mixed; boundary="mix"', body: `${body.join('\r\n')}\r\n--mix--` })
+  const fields = { from: m.from ?? own, to: m.to ?? own, cc: m.cc, subject: m.subject, date: dateHeader(date, m.zone), ...(m.messageId && { messageId: m.messageId }), inReplyTo: m.inReplyTo, references: m.references, headers: m.headers }
+  const attachments = (m.attachments ?? []).map((a) => ({ type: 'application/pdf', text: a.filename, ...a }))
+  return rawMessage({ ...fields, ...contentOf({ text: m.text, html: m.html, attachments, calendar: m.ics && { method: 'REQUEST', text: invitation(m.ics, account) } }) })
 }
 for (const m of seed.messages ?? []) {
   const mailbox = sharedMailboxes.find((s) => s.email === m.account)
@@ -150,28 +139,4 @@ const { startServer } = await import('../../../server/index.ts')
 const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal, keepCache: true })
 console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
 
-// The rest of the seed, as seed.mjs gives it: `settings`, `ai` (the stand-in on DEMO_AI) and `feeds` (served on DEMO_FEEDS).
-const api = async (path, body, method = 'POST') => {
-  const response = await fetch(`http://127.0.0.1:${DEMO_PORT}/api/${path}`, { method, headers: { 'x-dispatch-token': DEMO_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`)
-  return response.json()
-}
-if (seed.settings) await api('settings', seed.settings)
-if (seed.ai) await api('ai', { on: true, provider: 'anthropic', url: DEMO_AI, key: 'sk-ant-demo-4f2a', style: seed.ai.style ?? '' }, 'PUT')
-if (seed.feeds?.length) {
-  await api('settings', { feeds: true })
-  for (const name of seed.feedFolders ?? []) await api('feeds/folders', { name })
-  for (const [n, feed] of seed.feeds.entries()) {
-    // The feeds' site starts beside the backend, so the first tries may find it not yet there.
-    let id
-    for (let tries = 0; !id; tries++) {
-      try {
-        ;({ id } = await api('feeds', { url: `${DEMO_FEEDS}/${n}/feed.xml` }))
-      } catch (e) {
-        if (tries > 20) throw e
-        await new Promise((r) => setTimeout(r, 500))
-      }
-    }
-    if (feed.folder) await api(`feeds/${id}`, { folder: feed.folder }, 'PATCH')
-  }
-}
+await seedSettings(seed)

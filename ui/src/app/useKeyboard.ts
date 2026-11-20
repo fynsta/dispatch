@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { commanded, lookup, type Place } from '../../../server/keys.ts'
-import { asCommand, composingKey, keyOf } from '../keys'
+import { asCommand, composingKey, inField, keyOf } from '../keys'
 import { useData } from './data'
 import { keyPlace } from './sections'
 import { useList } from './listing'
@@ -44,9 +44,9 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) also work, after the reading keys.
       const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
       const found = keyIn(place) ?? (place === 'reading' && besideList ? keyIn('list') : undefined)
-      const inField = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
+      const typing = inField(e.target)
       // With ⌘ or ⌃: the palette opens over anything, settings over anything but the composer, the sidebar toggles from a field too.
-      if (found === 'palette' && (commanded(key) || !(composing || inField))) {
+      if (found === 'palette' && (commanded(key) || !(composing || typing))) {
         e.preventDefault()
         runShortcut(found)
         return
@@ -63,7 +63,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         return
       }
       // ⌘S saves the typed search, even from its field.
-      if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
+      if (typing && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
       // A control focused by keyboard (not click) keeps the keys that press it or move on from it.
       const target = e.target as HTMLElement
       if (['Tab', '⇧Tab', '↵', 'Space'].includes(key) && target?.matches?.(':focus-visible') && target.closest(CONTROLS)) return
@@ -96,8 +96,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         return
       }
       // With the person panel open (⇧I), its keys take precedence.
-      const typed = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
-      if (personThread && people.personRow !== null && people.onPersonKey(typed)) {
+      if (personThread && people.personRow !== null && people.onPersonKey(found, key)) {
         e.preventDefault()
         return
       }

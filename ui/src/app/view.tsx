@@ -1,10 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
-import type { View } from '../mail/Sidebar'
 import { CONTACTS, FEEDS } from '../api'
 import { useData } from './data'
 import { usePlace } from './places'
 import { listOf, sectionOf, type ListId } from './sections'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
+
+/**
+ * A list of mail: an account's folder; without `folder`, one account's inbox (or all accounts' inbox without
+ * `account`); with `role` and no account, every account's folder with that role (all Sent, say). `split` selects one
+ * of an inbox's splits.
+ */
+export type View = { account?: string; folder?: string; role?: string; split?: string }
 
 const PEOPLE: View = { account: CONTACTS }
 

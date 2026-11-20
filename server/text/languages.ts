@@ -1,6 +1,6 @@
 import { franc, francAll } from 'franc-min'
 import { VOCABULARY, SHARED } from './vocabulary.ts'
-import { monthKey, monthsFor } from './dates.ts'
+import { monthKey, monthsFor } from './maildates.ts'
 
 /* Detects the languages a message is written in, independent of the app's display language. All languages with evidence
  * are kept: a reply, its quote and a booking's labels may differ. Short fragments need vocabulary evidence; statistical
@@ -51,6 +51,9 @@ const probes = Object.fromEntries(
   ]),
 )
 
+/** Every language with vocabulary, for words a mail may hold in a language other than its own, such as a quoted header's. */
+export const LANGUAGES = Object.keys(VOCABULARY)
+
 export type MailText = { text?: string | null; subject?: string | null; html?: string | null | false }
 
 /** The supported languages declared in HTML or evidenced by the text; [] when none is clear. */
@@ -75,7 +78,7 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
   for (const match of sample.matchAll(/\d{1,2}(?:\.|st|nd|rd|th)?\s+(\p{L}{3,20})|(\p{L}{3,20})\s+\d{1,2}/gu)) {
     const month = monthKey(match[1] ?? match[2])
     if (monthsFor([]).has(month)) found.add('en')
-    else for (const language of Object.keys(VOCABULARY)) if (monthsFor([language]).has(month)) found.add(language)
+    else for (const language of LANGUAGES) if (monthsFor([language]).has(month)) found.add(language)
   }
   // Checking a bounded number of paragraphs finds a second language without a footer dominating the whole message.
   const prose = proseOf(sample)
@@ -110,7 +113,7 @@ const proseOf = (text: string) => text.replace(/https?:\/\/\S+|\S+@\S+\.\S+|\p{D
 const CLOSE = 0.95
 
 /** The patterns for a feature, limited to the message's languages, plus language-independent labels. */
-export function patternsFor(feature: string, languages: string[] = Object.keys(VOCABULARY)): RegExp[] {
+export function patternsFor(feature: string, languages: string[] = LANGUAGES): RegExp[] {
   return [
     ...new Set([SHARED[feature], ...languages.map((language) => VOCABULARY[language]?.[feature])].filter(Boolean)),
   ]

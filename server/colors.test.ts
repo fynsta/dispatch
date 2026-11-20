@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarColor, COLORS, hueOf, initialsOf, listColor } from './colors.ts'
+import { calendarColor, COLORS, hexColor, hueOf, initialsOf, listColor } from './colors.ts'
 
 const home = { id: 'a1' }
 
@@ -17,6 +17,12 @@ describe('colors', () => {
     expect(calendarColor({ color: null, source: 'a1' }, [{ id: 'a1' }])).toBeNull()
     expect(listColor({ color: null, source: 'a1' }, [{ id: 'a1', color: 145 }])).toBe('hsl(145 55% 55%)')
     expect(listColor({ color: null, source: 'local' }, [{ id: 'a1' }])).toBeNull()
+  })
+
+  it('reads a color as #rrggbb, without the alpha a server may add', () => {
+    expect(hexColor('#1BADF8FF')).toBe('#1badf8')
+    expect(hexColor('blue')).toBeNull()
+    expect(hexColor(null)).toBeNull()
   })
 })
 

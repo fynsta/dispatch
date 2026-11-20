@@ -255,10 +255,22 @@ export function imagesOff(html: string, shown: string[] = []): { html: string; a
     const sources = shown.includes(src) && sourceOf(src)
     if (sources) sources.forEach((source) => allowed.add(source))
     // A shown image loads only its src, not the other URLs of its srcset.
-    return tag.replace(sources ? /\b(srcset)(\s*=)/gi : /\b(src|srcset)(\s*=\s*["']?\s*(?:https?:)?\/\/)/gi, 'data-blocked-$1$2')
+    return tag.replace(sources ? /\b(srcset)(\s*=)/gi : IMAGE_SOURCES, 'data-blocked-$1$2')
   })
   return { html: off, allowed: [...allowed] }
 }
+
+/** The HTML with stylesheet links taken out and remote images, backgrounds and posters turned off, as printing wants it. */
+export const remoteOff = (html: string) => html.replace(/<link\b[^>]*>/gi, '').replace(LOADING_REMOTE, 'data-blocked-$1$2')
+
+/** Whether the mail would load anything from the web (images, backgrounds, styles, fonts), any of which can tell the sender it was opened. */
+export const hasRemoteContent = (html: string) =>
+  // Whitespace and quotes are each matched in only one way, so long runs of whitespace take linear time.
+  /\b(?:src|srcset|background|poster)\s*=\s*(?:["']\s*)?(?:https?:)?\/\/|url\(\s*(?:["']\s*)?(?:https?:)?\/\/|<link\b[^<>]*\bhref\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i.test(html)
+
+const remoteIn = (attributes: string) => new RegExp(String.raw`\b(${attributes})(\s*=\s*["']?\s*(?:https?:)?\/\/)`, 'gi')
+const IMAGE_SOURCES = remoteIn('src|srcset')
+const LOADING_REMOTE = remoteIn('src|srcset|background|poster')
 
 /** An image URL as Content-Security-Policy sources: scheme, host and path, with characters that would end a source percent-escaped. */
 function sourceOf(src: string): string[] | null {

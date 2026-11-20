@@ -22,8 +22,11 @@ export function systemLanguage(preferred: readonly (string | undefined)[] = []):
 export const translated = (table: Table, text: string, context?: string): string => table[context ? `${context}|${text}` : text] ?? text
 
 /** `text` with its `{name}` placeholders filled from `vars`. */
-export const fill = (text: string, vars?: Vars): string =>
+const fill = (text: string, vars?: Vars): string =>
   vars ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : text
+
+/** `text` as `table` has it in `context`, its placeholders filled from `vars`: what each side's `t` says. */
+export const say = (table: Table, text: string, vars?: Vars, context?: string): string => fill(translated(table, text, context), vars)
 
 /** The English a table's key stands for, without its context. */
 export const englishOf = (key: string): string => key.slice(key.indexOf('|') + 1)

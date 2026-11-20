@@ -1,6 +1,7 @@
 // A search (query.ts) as the mail servers take it: an IMAP SEARCH for most hosts, Gmail's own syntax for Gmail. The copy
 // of mail answers the same search in cacheQuery.ts.
 import { ago, bytes, clauses, day, gmailLabel, isMe, type Token } from '../query.ts'
+import { bareId } from '../text/addresses.ts'
 import type { SearchObject } from 'imapflow'
 
 /** A search for messages any of `list` finds; undefined for an empty list. */
@@ -46,7 +47,7 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
       return { header: { 'content-type': 'multipart/mixed' }, or: [{ text: value }] }
     // The message with that Message-ID (how a task refers to its source mail).
     case 'rfc822msgid':
-      return { header: { 'message-id': value.replace(/^<|>$/g, '') } }
+      return { header: { 'message-id': bareId(value) } }
     case 'is': {
       // Bulk mail is recognized from its headers (see isBulk in mail/messages.ts).
       if (value.toLowerCase() === 'bulk') return { or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] }

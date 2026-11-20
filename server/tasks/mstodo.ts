@@ -1,11 +1,13 @@
 import { askGraph, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
-import { TASKS_SCOPE } from '../accounts/graph.ts'
-import { repeatOf } from '../calendar/ical.ts'
+import { fromGraph, TASKS_SCOPE, toGraph } from '../accounts/graph.ts'
+import { repeatOf } from '../calendar/rrule.ts'
 import { recurrenceOf, ruleFrom } from '../calendar/graphRepeats.ts'
 import type { Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 import type { ListRow } from './db.ts'
+import { dueDayKey } from './due.ts'
 import { phrase } from '../text/i18n.ts'
+import { dayKey } from '../text/dates.ts'
 import { htmlToText } from '../text/html.ts'
 import type { CalendarAccount } from '../calendar/caldav.ts'
 
@@ -55,8 +57,6 @@ export async function lists(account: CalendarAccount): Promise<FoundList[]> {
   return items.filter((l) => l.wellknownListName !== 'flaggedEmails').map((l) => ({ remote: l.id, name: l.displayName || 'Tasks', color: null, writable: l.isOwner !== false }))
 }
 
-/** Converts Graph's { dateTime, timeZone } (requested in UTC) to an ISO instant. */
-const instant = (time: { dateTime?: string } | null | undefined) => (time?.dateTime ? new Date(`${time.dateTime.replace(/Z$/, '').slice(0, 23)}Z`).toISOString() : null)
 /** Plain text of a Graph body, which is plain or HTML. */
 const textOf = (body: { content?: string; contentType?: string } | null | undefined) => (body?.contentType === 'html' ? htmlToText(body.content) : (body?.content ?? '')).trim()
 
@@ -70,9 +70,9 @@ function taskOf(task: any) {
     notes: textOf(task.body),
     due: task.dueDateTime?.dateTime ? task.dueDateTime.dateTime.slice(0, 10) : null,
     important: task.importance === 'high',
-    done: task.status === 'completed' ? (instant(task.completedDateTime) ?? task.lastModifiedDateTime ?? new Date().toISOString()) : null,
+    done: task.status === 'completed' ? (fromGraph(task.completedDateTime) ?? task.lastModifiedDateTime ?? new Date().toISOString()) : null,
     created: task.createdDateTime ?? new Date().toISOString(),
-    remind: task.isReminderOn ? instant(task.reminderDateTime) : null,
+    remind: task.isReminderOn ? fromGraph(task.reminderDateTime) : null,
     repeat: ruleOf(task.recurrence, task.dueDateTime?.dateTime?.slice(0, 10)),
     messageId: mail?.externalId ?? null,
     subject: mail?.displayName ?? null,
@@ -160,17 +160,17 @@ export async function download(account: CalendarAccount, list: ListRow, task: So
 const ruleOf = (recurrence: any, due: string | undefined) => repeatOf(recurrence && ruleFrom({ ...recurrence, range: { ...recurrence.range, startDate: due } }))
 
 /** A rule as To Do's recurrence, from the due day, or today. */
-const recurrenceFor = (rule: string, due: string | null | undefined) => recurrenceOf(rule, due?.length === 10 ? due : new Date(due ?? Date.now()).toLocaleDateString('sv'), null)
+const recurrenceFor = (rule: string, due: string | null | undefined) => recurrenceOf(rule, due ? dueDayKey(due) : dayKey(new Date()), null)
 
 function bodyOf(fields: SourceFields) {
   const body: Record<string, unknown> = {}
   if (typeof fields.title === 'string') body.title = fields.title
   if (typeof fields.notes === 'string') body.body = { content: fields.notes, contentType: 'text' }
-  if ('due' in fields) body.dueDateTime = fields.due ? { dateTime: `${fields.due.length === 10 ? fields.due : new Date(fields.due).toLocaleDateString('sv')}T00:00:00.0000000`, timeZone: 'UTC' } : null
+  if ('due' in fields) body.dueDateTime = fields.due ? { dateTime: `${dueDayKey(fields.due)}T00:00:00.0000000`, timeZone: 'UTC' } : null
   if (typeof fields.important === 'boolean') body.importance = fields.important ? 'high' : 'normal'
   if (typeof fields.done === 'boolean') body.status = fields.done ? 'completed' : 'notStarted'
   if ('repeat' in fields) body.recurrence = fields.repeat ? recurrenceFor(fields.repeat, fields.due) : null
-  if ('remind' in fields) Object.assign(body, fields.remind ? { isReminderOn: true, reminderDateTime: { dateTime: new Date(fields.remind).toISOString().replace('Z', ''), timeZone: 'UTC' } } : { isReminderOn: false })
+  if ('remind' in fields) Object.assign(body, fields.remind ? { isReminderOn: true, reminderDateTime: toGraph(fields.remind) } : { isReminderOn: false })
   return body
 }
 

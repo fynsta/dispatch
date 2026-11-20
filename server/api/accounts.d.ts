@@ -1,5 +1,6 @@
 // Accounts' routes (server/routes/accounts.ts): adding, changing and removing accounts, server discovery, signing in.
 import type { App as AppOf, Elsewhere } from './routes.js'
+import type { HostId } from '../accounts/services.ts'
 
 /**
  * `label` and `color` (a hue) are what the user set in Dispatch. `calendar` is the address of its calendars once
@@ -41,7 +42,7 @@ export type Identity = { name: string; email: string; source: 'account' | 'googl
 /** A mail server, IMAP or SMTP. */
 export type Server = { host: string; port: number }
 /** A host Dispatch recognizes, for its icon. */
-export type HostService = { id: 'icloud' | 'yahoo' | 'aol' | 'fastmail' | 'gmx' | 'webde'; name: string }
+export type HostService = { id: HostId; name: string }
 /**
  * How to sign in to an address: Google, Microsoft, or a password plus the servers found for it (`found`: from
  * Thunderbird's provider database, not guessed). `note` says what the host requires instead of the usual password

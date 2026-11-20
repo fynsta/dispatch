@@ -1,16 +1,10 @@
 // Mail from another app comes in as .eml and mbox files, dropped on the window or picked from ⌘K, into the folder shown;
 // a message goes out as .eml, a conversation or a folder as mbox. The files saved are fetched again here and counted.
-async ({ sleep, $, say, press, keydown, typeIn, click, act }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, act }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent}${r.matches('.unread') ? ' (unread)' : ''}`)
   const folderItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === name)
-  const until = async (check, what, timeout = 20000) => {
-    for (let waited = 0; !check(); waited += 100) {
-      if (waited > timeout) throw new Error(`Never saw ${what}`)
-      await sleep(100)
-    }
-  }
 
   // Apple Mail's export: one mbox file, each message after its "From " line, with Status saying read (R) and X-Status flagged (F).
   const message = ([from, subject, date, text, status, more = '']) =>
@@ -78,16 +72,16 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act }) => {
   await sleep(800)
   await say('…and drop its export on the window')
   await dropOn(exported, 'Inbox.mbox')
-  await until(() => /imported/.test(toast()), 'the import finish')
+  await until('the import finish', () => /imported/.test(toast()))
   seen.push(`toast: ${toast()}`)
-  await until(() => subjects().length >= 4, 'the imported mail')
+  await until('the imported mail', () => subjects().length >= 4)
   await say('Each keeps its date, and whether it was read or flagged', 2600)
   seen.push(`Done: ${subjects().join(' | ')}`)
   seen.push(`starred: ${[...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.star')).map((r) => r.querySelector('.subject')?.textContent)}`)
 
   await say('Importing the same file again adds only what is new')
   await dropOn(exported, 'Inbox.mbox')
-  await until(() => /already there/.test(toast()), 'the second import finish')
+  await until('the second import finish', () => /already there/.test(toast()))
   seen.push(`again: ${toast()}`)
   await sleep(1800)
 
@@ -101,16 +95,16 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act }) => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   await palette('import mail')
-  await until(() => /Contract draft|1 message imported/.test(toast()) && /imported/.test(toast()), 'the .eml import')
+  await until('the .eml import', () => /Contract draft|1 message imported/.test(toast()) && /imported/.test(toast()))
   seen.push(`eml: ${toast()}`)
-  await until(() => subjects().some((s) => s.startsWith('Contract draft')), 'the .eml in the list')
+  await until('the .eml in the list', () => subjects().some((s) => s.startsWith('Contract draft')))
   await sleep(1500)
 
   await say('And out again: a message as .eml, a conversation or a folder as mbox')
   await click(folderItem('Inbox'))
   await sleep(900)
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Team offsite')))
-  await until(() => document.querySelectorAll('.conversation .reader-message').length === 3, 'the conversation open')
+  await until('the conversation open', () => document.querySelectorAll('.conversation .reader-message').length === 3)
   await sleep(600)
   await palette('save this message as .eml')
   await sleep(1200)

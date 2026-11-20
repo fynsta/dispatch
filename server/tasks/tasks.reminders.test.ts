@@ -20,6 +20,8 @@ const stored = (title) => state().lists.flatMap((l) => l.reminders).find((r) => 
 const own = () => reading.lists().filter((l) => l.source === tasksSources.REMINDERS)
 const named = (title) => reading.all().find((t) => t.title === title)
 
+// Reminders done over a month ago aren't read.
+const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString()
 const LISTS = [
   {
     remote: 'CAL-HOME',
@@ -36,7 +38,7 @@ const LISTS = [
     color: '#007aff',
     reminders: [
       { remote: 'R3', title: 'Answer Anna', notes: '', due: null, important: false, done: null, created: '2026-10-20T08:00:00.000Z', remind: null, repeat: null, url: 'message://%3Cq4@acme.de%3E' },
-      { remote: 'R4', title: 'Send the invoice', notes: '', due: null, important: false, done: '2026-10-21T10:00:00.000Z', created: '2026-10-19T08:00:00.000Z', remind: null, repeat: null, url: 'mid:inv%40acme.de' },
+      { remote: 'R4', title: 'Send the invoice', notes: '', due: null, important: false, done: YESTERDAY, created: '2026-10-19T08:00:00.000Z', remind: null, repeat: null, url: 'mid:inv%40acme.de' },
     ],
   },
 ]
@@ -75,7 +77,7 @@ describe('Apple’s Reminders', () => {
     expect(named('Call the dentist')).toMatchObject({ due: '2026-10-24T13:30:00.000Z', remind: null })
     // Apple's Mail links as message:, CalDAV's tasks as mid:; both open the conversation here.
     expect(named('Answer Anna').mail).toMatchObject({ messageId: 'q4@acme.de' })
-    expect(named('Send the invoice')).toMatchObject({ done: '2026-10-21T10:00:00.000Z', mail: { messageId: 'inv@acme.de' } })
+    expect(named('Send the invoice')).toMatchObject({ done: YESTERDAY, mail: { messageId: 'inv@acme.de' } })
   })
 
   it('makes, changes and deletes reminders, linking mail as Apple’s Mail does', async () => {

@@ -1,31 +1,16 @@
-import { useEffect, useState } from 'react'
-import { useCalled } from '../useCalled'
 import { locale, t, tx } from '../i18n'
-import { AddToCalendar, at, Changed, ChangedMail, dayIn, dayOf, said, whenIn } from './Booked'
+import { at, BookedFoot, Changed, ChangedMail, dayIn, dayOf, useBooked, type BookedCardProps } from './Booked'
+import { city, flightText } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
-import type { Booked, Flight, Message, Summary } from '../../../server/api/mail.js'
+import type { Flight } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
-
-/** The bookings of one kind in a message; refetched when the calendars change (`version`) while one has no event yet, since Gmail adds events shortly after the mail arrives. */
-export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {
-  const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
-  useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
-  const waiting = booked.some((b) => !b.event)
-  useCalled('GET /api/bookings', version && waiting ? [{ account: summary.accountId, folder: summary.folder, uid: String(summary.uid) }] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
-  return booked
-}
-
-/** A flight endpoint in words: its city, else the airport's name or code. */
-const city = (p: Flight['from']) => p.city ?? p.name ?? p.code ?? '?'
-
-/** A duration as "5 h 40", or "45 min" under an hour. */
-export const length = (minutes: number) =>
-  minutes < 60 ? t('{n} min', { n: minutes }) : minutes % 60 ? t('{h} h {m}', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') }) : t('{h} h', { h: minutes / 60 })
+import { daysBetween } from '../../../server/text/dates.ts'
+import { lengthText } from '../times'
 
 /** Days between departure and arrival by the local clocks at the airports: "+1" for the next day, '' for the same day. */
 function later(flight: Flight) {
   if (!flight.arrives) return ''
-  const days = Math.round((dayOf(flight.arrives).getTime() - dayOf(flight.departs).getTime()) / 86_400_000)
+  const days = daysBetween(dayOf(flight.departs), dayOf(flight.arrives))
   return days > 0 ? `+${days}` : ''
 }
 
@@ -88,7 +73,7 @@ function Stub({ flight }: { flight: Flight }) {
             <Moved was={moved.departs[0]} now={moved.departs[1]} />
           </span>
         </span>
-        <span className="flight-stub-length">{flight.minutes && !change?.departs && !change?.arrives ? length(flight.minutes) : ''}</span>
+        <span className="flight-stub-length">{flight.minutes && !change?.departs && !change?.arrives ? lengthText(flight.minutes) : ''}</span>
         <span className="flight-stub-end flight-stub-to">
           <span className="flight-stub-code" title={flight.to.name ?? city(flight.to)}>
             {flight.to.code ?? city(flight.to)}
@@ -109,16 +94,6 @@ function Stub({ flight }: { flight: Flight }) {
   )
 }
 
-/** An airport on one line: "Zurich Airport (ZRH)". */
-const airport = (p: Flight['from']) => [p.name ?? city(p), p.code && p.code !== (p.name ?? city(p)) && `(${p.code})`].filter(Boolean).join(' ')
-
-/** The calendar event description for a flight: flight, airports and times, booking reference and seat. */
-export const flightText = (flight: Flight) =>
-  said(
-    [[flight.name, `${flight.airline} ${flight.number}`].filter(Boolean).join(' '), `${airport(flight.from)} → ${airport(flight.to)}`],
-    [`${t('Departs')}: ${whenIn(flight.departs)}`, flight.arrives && `${t('Arrives')}: ${whenIn(flight.arrives)}`, flight.reference && t('Booking {codes}', { codes: flight.reference }), flight.seat && t('Seat {seat}', { seat: flight.seat })],
-  )
-
 /** A flight's calendar event. The title matches Gmail's, which is how an existing event is found again. */
 const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<EventDraft> => ({
   summary: t('Flight to {city} ({number})', { city: city(flight.to), number: `${flight.airline} ${flight.number}` }),
@@ -136,11 +111,10 @@ const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<Eve
  * mail this one changes and later mail that changed or cancelled them, and a foot with the booking code, Show in
  * calendar (for the first flight that has an event) and Add to calendar for those that have none.
  */
-export function FlightsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void; onOpenMail?: (messageId: string) => void }) {
+export function FlightsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: BookedCardProps) {
   const flights = useBooked('flights', message, summary, version)
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
-  const shown = flights.find((f) => f.event)?.event
   // A changed or cancelled flight is never added, since this mail's details no longer hold.
   const missing = flights.filter((f) => !f.event && f.span && !f.change && !f.cancelled)
   // The mails that changed the flights (later ones via `change`, earlier ones via `was`), each listed once.
@@ -155,24 +129,18 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
         return (
           <div key={`${flight.airline}${flight.number}${flight.departs}`} className="flight-stub-leg">
             <Stub flight={flight} />
-            {waits && <div className="flight-stub-change">{t('Change in {city} · {length}', { city: city(flight.to), length: length(waits) })}</div>}
+            {waits && <div className="flight-stub-change">{t('Change in {city} · {length}', { city: city(flight.to), length: lengthText(waits) })}</div>}
           </div>
         )
       })}
       {onOpenMail && <ChangedMail before={mails('was')} since={mails('change').map((mail) => ({ mail, cancelled: cancelledBy(mail.messageId) }))} onOpen={onOpenMail} />}
-      {(references.length > 0 || (shown && onShowEvent) || adds) && (
-        <div className="flight-stubs-foot">
-          <span>{references.length > 0 && tx('Booking {codes}', { codes: <b key="codes">{references.join(', ')}</b> })}</span>
-          <span className="flight-stubs-actions">
-            {shown && onShowEvent && (
-              <button className="ghost" onClick={() => onShowEvent(shown.start, shown.id)}>
-                {t('Show in calendar')}
-              </button>
-            )}
-            {adds && <AddToCalendar gmailAdds={message.gmailAdds} onAdd={() => adds(missing.map((f) => draftOf(f, f.span!)))} />}
-          </span>
-        </div>
-      )}
+      <BookedFoot
+        details={references.length > 0 && tx('Booking {codes}', { codes: <b key="codes">{references.join(', ')}</b> })}
+        event={flights.find((f) => f.event)?.event}
+        gmailAdds={message.gmailAdds}
+        onShowEvent={onShowEvent}
+        onAdd={adds ? () => adds(missing.map((f) => draftOf(f, f.span!))) : undefined}
+      />
     </section>
   )
 }

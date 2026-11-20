@@ -1,16 +1,12 @@
 // An all-day event in the week's all-day row, dragged from Wednesday to Friday, as in the month.
-async ({ sleep, $, say, press, keydown, pointAt, act }) => {
+async ({ sleep, until, $, say, press, keydown, pointAt, act }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const waitFor = async (test, timeout = 10000) => {
-    for (const until = Date.now() + timeout; Date.now() < until; await sleep(100)) if (test()) return true
-    return false
-  }
   const days = () => [...document.querySelectorAll('.week-head .week-day')]
   const offsiteOn = () => days().findIndex((d) => /Offsite/.test(d.querySelector('.all-day')?.textContent ?? ''))
 
   await press('G C', () => (key('g'), key('c')))
-  await waitFor(() => offsiteOn() >= 0)
+  await until('the event', () => offsiteOn() >= 0, 10000).catch(() => null)
   const from = days()[offsiteOn()]
   const to = days()[offsiteOn() + 2]
   const chip = [...from.querySelectorAll('.all-day-event')].find((e) => /Offsite/.test(e.textContent))
@@ -31,7 +27,7 @@ async ({ sleep, $, say, press, keydown, pointAt, act }) => {
     chip.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: transfer }))
   })()
   await pointAt(null)
-  await waitFor(() => days()[offsiteOn()] === to)
+  await until('the event moved', () => days()[offsiteOn()] === to, 10000).catch(() => null)
   seen.push(`offsite now on ${days()[offsiteOn()]?.querySelector('.weekday').textContent}`)
   await say('It moves there, all day still', 2400)
   await say('')

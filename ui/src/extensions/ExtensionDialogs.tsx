@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { DatePicker } from '../components/DatePicker'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
-import { composingKey, shown, titled } from '../keys'
+import { composingKey, keyOf, shown, titled } from '../keys'
 import { useListKeys } from '../listKeys'
 import { QuoteFrame } from '../compose/QuoteFrame'
-import { useDarkScheme } from '../mail/appearance'
+import { useDarkScheme } from '../appearance'
 import type { Dispatch, Field, MessageContent, Reviewed, Values } from '../../../extensions/dispatch'
 
 type Form = Parameters<Dispatch['ui']['form']>[0]
@@ -18,7 +18,7 @@ export type Asked =
   | { kind: 'review'; review: Review; resolve: (ids: string[] | null) => void }
   | { kind: 'progress'; label: string; done: number; total: number; stop: () => void }
 
-const isSend = (e: KeyboardEvent) => e.key === 'Enter' && (e.metaKey || e.ctrlKey)
+const isSend = (e: KeyboardEvent) => keyOf(e) === '⌘↵'
 
 export function ExtensionDialog({ asked, onClose }: { asked: Asked; onClose: () => void }) {
   if (asked.kind === 'form') return <ExtensionForm form={asked.form} onDone={(values) => (onClose(), asked.resolve(values))} />

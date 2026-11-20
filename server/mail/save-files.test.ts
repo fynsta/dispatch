@@ -2,36 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { numbered, safeName, saveFiles } from './save-files.ts'
-
-describe('safeName', () => {
-  it('keeps a plain name', () => expect(safeName('Q3 report.pdf')).toBe('Q3 report.pdf'))
-
-  it('takes no folders, colons or control characters', () => {
-    expect(safeName('../../etc/passwd')).toBe('etc passwd')
-    expect(safeName('a:b\\c.txt')).toBe('a b c.txt')
-    expect(safeName('.bashrc')).toBe('bashrc')
-    expect(safeName('bad\u0000name\n.txt')).toBe('badname.txt')
-  })
-
-  it('cuts a name the file system would refuse', () => {
-    const long = safeName(`${'long name '.repeat(40)}.pdf`)
-    expect(Buffer.byteLength(long)).toBeLessThanOrEqual(200)
-    expect(long.endsWith('.pdf')).toBe(true)
-    expect(Buffer.byteLength(safeName(`${'ä'.repeat(300)}.txt`))).toBeLessThanOrEqual(200)
-  })
-
-  it('leaves out what Windows does not take', () => {
-    expect(safeName('NUL.txt')).toBe('_NUL.txt')
-    expect(safeName('invoice.pdf.exe.')).toBe('invoice.pdf.exe')
-    expect(safeName('what?.pdf')).toBe('what .pdf')
-  })
-
-  it('names a file without one', () => {
-    expect(safeName(undefined)).toBe('attachment')
-    expect(safeName('...', 'attachment-2')).toBe('attachment-2')
-  })
-})
+import { saveFiles } from './save-files.ts'
 
 it('saves the other files too when one has a very long name', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dispatch-save-'))
@@ -42,15 +13,6 @@ it('saves the other files too when one has a very long name', async () => {
   ])
   expect(saved).toHaveLength(3)
   expect(readdirSync(dir)).toHaveLength(3)
-})
-
-describe('numbered', () => {
-  it('numbers a copy before its extension, as the Finder does', () => {
-    expect(numbered('report.pdf', 1)).toBe('report.pdf')
-    expect(numbered('report.pdf', 2)).toBe('report 2.pdf')
-    expect(numbered('archive.tar.gz', 3)).toBe('archive.tar 3.gz')
-    expect(numbered('README', 2)).toBe('README 2')
-  })
 })
 
 describe('saveFiles', () => {

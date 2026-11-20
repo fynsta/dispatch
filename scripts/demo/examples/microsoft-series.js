@@ -1,13 +1,10 @@
 // A Microsoft account's repeating events have their titles: Graph sends their occurrences with no more than their times
 // and their series, and Dispatch takes the title, place and the rest from the series. Run with PROVIDERS=1, against the
 // Microsoft stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, click }) => {
+async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await say('A Microsoft account at work, with weekly meetings in its calendar', 2400)
   await press('G C', () => (key('g'), key('c')))

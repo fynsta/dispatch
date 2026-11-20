@@ -67,7 +67,7 @@
 }
 
 /* Settings → Notifications: a VIP's line, their picture beside their address, and the field that adds one. */
-.connections .settings-card > .vip-row .source-about {
+.vip-address {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

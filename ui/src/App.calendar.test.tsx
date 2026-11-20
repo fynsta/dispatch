@@ -40,6 +40,11 @@ async function start(server = withCalendar()) {
 
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const go = (key: string) => (press('g'), press(key))
+const pickRepeat = (typed: string) => {
+  const field = screen.getByRole('textbox', { name: 'How it repeats' })
+  fireEvent.change(field, { target: { value: typed } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+}
 const agendaRows = () => [...document.querySelectorAll('.agenda-row .agenda-what')].map((n) => n.textContent)
 
 afterEach(() => {
@@ -1064,7 +1069,7 @@ describe('making and changing events', () => {
     let editor = await screen.findByRole('dialog', { name: 'Edit event' })
     expect(within(editor).getByRole('heading', { name: 'Party' })).toBeTruthy()
     for (const field of ['Title', 'Where', 'Notes', 'Guests', 'Meeting link']) expect(within(editor).queryByRole('textbox', { name: field })).toBeNull()
-    expect(within(editor).queryByRole('combobox', { name: 'Repeat' })).toBeNull()
+    expect(within(editor).queryByTitle('How it repeats')).toBeNull()
     fireEvent.change(within(editor).getByRole('combobox', { name: 'Reminder 1' }), { target: { value: '30' } })
     fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Party@' + at(1, 20), which: 'all', reminders: [30] } }]))
@@ -1294,9 +1299,8 @@ describe('making and changing events', () => {
     fireEvent.change(again, { target: { value: 'Review fri 3pm' } })
     fireEvent.keyDown(again, { key: 'Tab' })
     const editor = await screen.findByRole('dialog', { name: 'New event' })
-    const repeat = within(editor).getByRole('combobox', { name: 'Repeat' })
-    expect(repeat).toHaveValue('')
-    fireEvent.change(repeat, { target: { value: 'FREQ=WEEKLY;INTERVAL=2' } })
+    fireEvent.click(within(editor).getByRole('button', { name: 'Doesn’t repeat' }))
+    pickRepeat('2 weeks')
     fireEvent.change(within(editor).getByRole('combobox', { name: 'Ends' }), { target: { value: 'after' } })
     fireEvent.change(within(editor).getByRole('spinbutton', { name: 'Times' }), { target: { value: '6' } })
     fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
@@ -1332,9 +1336,9 @@ describe('making and changing events', () => {
     await waitFor(() => expect(document.querySelector('.event-detail-repeats')?.textContent).toContain('Every day, 10 times'))
     press('e')
     const editor = await screen.findByRole('dialog', { name: 'Edit event' })
-    expect(within(editor).getByRole('combobox', { name: 'Repeat' })).toHaveValue('FREQ=DAILY')
     expect(within(editor).getByRole('spinbutton', { name: 'Times' })).toHaveValue(10)
-    fireEvent.change(within(editor).getByRole('combobox', { name: 'Repeat' }), { target: { value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' } })
+    fireEvent.click(within(editor).getByRole('button', { name: 'Every day' }))
+    pickRepeat('Every weekday')
     fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
     // How it repeats is never one occurrence's alone.
     const asked = await screen.findByRole('alertdialog', { name: 'Change how “Yoga” repeats?' })

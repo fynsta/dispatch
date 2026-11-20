@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
+import { idQuery } from '../../server/text/addresses.ts'
 import { call, CONTACTS, FEEDS, focusedWindow } from './api'
-import { folderName, roleName } from './mail/folders'
 import { parseLink, resolveLink } from './links'
 import { focusBack } from './focusBack'
 import type { Command } from './components/Palette'
 import type { ReaderControl } from './mail/Reader'
 import { useImages } from './mail/reading'
-import type { View } from './mail/Sidebar'
-import { shown } from './keys'
+import type { View } from './app/view'
+import { Kbd } from './components/Kbd'
 import { sizeKey, type Thread } from './mail/threads'
 import { feedActions } from './app/feeds'
 import { folderActions } from './app/folders'
@@ -40,7 +40,7 @@ import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { listOf, offNotice, sectionOf, sectionsOn, windowTitle } from './app/sections'
+import { listOf, listTitle, offNotice, sectionOf, sectionsOn, windowTitle } from './app/sections'
 import { sectionOn } from '../../server/sections.ts'
 import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
@@ -77,7 +77,7 @@ function Main() {
   const screen = useScreen()
   const looking = useView()
   const {
-    accounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, bodies, conversations, settings, setSettings,
+    accounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, bodies, conversations, settings,
     saveSettings, k, desktop, identities, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
@@ -377,7 +377,7 @@ function Main() {
 
   function findMail(messageId: string, accountId?: string, split?: string) {
     const where = { ...inboxFor(accountId), ...(split && { split }) }
-    const query = `rfc822msgid:${messageId}`
+    const query = idQuery(messageId)
     lists.mail.pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
     setView(where)
     searchFor(query)
@@ -386,9 +386,7 @@ function Main() {
   }
 
   function trust(address: string) {
-    const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
-    setSettings((s) => ({ ...s, imagesFrom }))
-    call('POST /api/settings', { imagesFrom }).catch((e) => notify(e.message))
+    saveSettings({ imagesFrom: [...new Set([...(settings.imagesFrom ?? []), address])] })
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
@@ -400,10 +398,10 @@ function Main() {
 
   // Separate windows and the links that open them; the outbox for mail waiting on unreachable servers.
   const windows = windowLinks({ ...shared, view, search, current, section, sections })
-  const outboxOps = outboxActions({ ...shared, outbox, scheduled, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
+  const outboxOps = outboxActions({ ...shared, outbox, scheduled, reminders: data.reminders, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
   // Creating, changing and deleting the user's folders from ⌘K and the sidebar menus.
-  const folderOps = folderActions({ ...shared, folders, refreshFolders, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, importInput, download })
+  const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, importInput, download })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
 
@@ -418,19 +416,7 @@ function Main() {
   })
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
-  const title = searching
-    ? t('Search')
-    : inContacts
-      ? t('People')
-      : folderOfView
-        ? inFeeds
-          ? folderOfView.name
-          : folderName(folderOfView)
-        : inFeeds
-          ? t('All feeds')
-          : view.role
-            ? roleName(view.role)
-            : (splitShown?.name ?? t('Inbox'))
+  const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
   const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   // What of the section a window's title names: the search, or the list, but nothing where the section shows all of itself.
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
@@ -443,7 +429,7 @@ function Main() {
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
   // A shortcut's first key formatted for hints and tours.
-  const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
+  const kb = (id: string) => k(id) && <Kbd key={id} keys={k(id)!} />
 
   const tour = useTour({
     calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Account } from '../accounts/accounts.ts'
 import { gmail } from '../accounts/apis.ts'
+import { idQuery } from '../text/addresses.ts'
 import { accessToken } from '../accounts/oauth.ts'
 import { t } from '../text/words.ts'
 
@@ -8,7 +9,7 @@ const UPLOAD = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/s
 
 /** Gmail's thread ID for the message with Message-ID `id`; null if the account has no such message. */
 async function threadOf(account: Account, id: string): Promise<string | null> {
-  const q = `rfc822msgid:${id.replace(/^<|>$/g, '')}`
+  const q = idQuery(id)
   const { messages } = await gmail(account, `messages?${new URLSearchParams({ q, maxResults: '1', includeSpamTrash: 'true' })}`)
   return messages?.[0]?.threadId ?? null
 }

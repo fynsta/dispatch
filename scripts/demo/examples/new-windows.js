@@ -1,15 +1,8 @@
 // More windows: ⇧⌘O opens the conversation picked in a window of its own, and Calendar, right-clicked in the sidebar,
 // opens in another, beside the mail.
-async ({ sleep, $, say, press, keydown, click, rightClick, row, nextWindow, showWindow, inWindow }) => {
+async ({ sleep, until, $, say, press, keydown, click, rightClick, row, nextWindow, showWindow, inWindow }) => {
   const seen = []
   const subject = (doc) => doc.querySelector('.reader h1, .reader .subject')?.textContent?.trim()
-  /** Waits for what another window does, by what shows in it. */
-  async function until(done, timeout = 15000) {
-    for (let waited = 0; !done(); waited += 100) {
-      if (waited > timeout) throw new Error(`Waited in vain for ${done}, after ${JSON.stringify(seen)}`)
-      await sleep(100)
-    }
-  }
 
   await sleep(800)
   await say('A conversation can have a window of its own', 1800)
@@ -20,7 +13,7 @@ async ({ sleep, $, say, press, keydown, click, rightClick, row, nextWindow, show
   await press('⇧⌘O', () => keydown(document.body, 'O', { metaKey: true, shiftKey: true }))
   const first = await nextWindow()
   const one = await showWindow(first, { left: innerWidth * 0.3, top: innerHeight * 0.06, width: innerWidth * 0.45, height: innerHeight * 0.84 })
-  await until(() => subject(one.document))
+  await until('the conversation window', () => subject(one.document))
   seen.push(`picked “${picked}”; its window reads “${subject(one.document)}”, sidebar ${one.document.querySelector('.sidebar') ? 'shown' : 'none'}, list ${one.document.querySelector('.list-row') ? 'shown' : 'none'}, title “${one.document.title}”; the main window ${$('.reader') ? 'reads too' : 'still shows the list'}`)
   await say('Just the conversation, while the inbox stays put', 2400)
 
@@ -32,7 +25,7 @@ async ({ sleep, $, say, press, keydown, click, rightClick, row, nextWindow, show
   await click([...document.querySelectorAll('.context-menu [role=menuitem]')].find((i) => /new window/.test(i.textContent)))
   const second = await nextWindow()
   const two = await showWindow(second, { left: innerWidth * 0.18, top: innerHeight * 0.12, width: innerWidth * 0.66, height: innerHeight * 0.8 })
-  await until(() => two.document.querySelector('.calendar'))
+  await until('the calendar window', () => two.document.querySelector('.calendar'))
   seen.push(`second window: calendar ${two.document.querySelector('.calendar') ? 'shows' : 'missing'}, sidebar ${two.document.querySelector('.sidebar') ? 'shown' : 'none'}; main window ${$('.calendar') ? 'shows the calendar' : 'still shows the mail'}`)
   await say('The calendar alone, beside your mail', 2600)
 

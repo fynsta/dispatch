@@ -1,8 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { originalAt, piecesIn, showTranslations, type Piece } from '../ai/inPlace'
-import { useAppearance } from './appearance'
+import { useAppearance } from '../appearance'
 import { darken } from './dark'
 import { t } from '../i18n'
+import { inField } from '../keys'
+import { decoded } from '../compose/mailto'
 import { personOf } from './forwards'
 import { linkText } from './links'
 import { imagesOff } from './images'
@@ -12,11 +14,19 @@ import videoPlayerStyle from '../styles/video-player.css?raw'
 import appFont from '@fontsource-variable/dm-sans/opsz.css?inline'
 
 // Mail is shown with its own styles in a script-free frame; links open in a new window, which the app hands to the browser.
-// The frame can't read the app's CSS tokens, so its colors repeat those of styles.css, light and dark.
+// The frame and printing can't read the app's CSS tokens, so these repeat those of styles.css, light and dark.
+export const MAIL_COLOURS = {
+  light: { ink: '#192127', page: '#fff', link: '#245acb', line: '#e2e7eb', muted: '#525e66' },
+  dark: { ink: '#e6ebee', page: '#12171b', link: '#8cadf8', line: '#283038', muted: '#a3aeb5' },
+}
+
+/** How mail shows a quote, in the frame and printed. */
+export const quoteStyle = ({ line, muted }: (typeof MAIL_COLOURS)['light']) => `blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }`
+
 export const frameStyle = (dark: boolean, size: number) => {
-  const [scheme, ink, page, link, line, muted] = dark
-    ? ['dark', '#e6ebee', '#12171b', '#8cadf8', '#283038', '#a3aeb5']
-    : ['light', '#192127', '#fff', '#245acb', '#e2e7eb', '#525e66']
+  const scheme = dark ? 'dark' : 'light'
+  const colours = MAIL_COLOURS[scheme]
+  const { ink, page, link, line, muted } = colours
   // No referrer: allowed remote images mustn't learn the local server's origin and port.
   return `<base target="_blank"><meta name="referrer" content="no-referrer"><style>
   :root { color-scheme: ${scheme}; }
@@ -47,7 +57,7 @@ export const frameStyle = (dark: boolean, size: number) => {
   /* What ⌘F found, and the match gone to (findInPage.ts). */
   ::highlight(find) { background-color: ${link}38; }
   ::highlight(find-current) { background-color: ${link}80; }
-  blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
+  ${quoteStyle(colours)}
   /* The mail a forward passes on (forwards.tsx), as styles/forwarded.css shows it in plain text. */
   .dispatch-forwarded { margin: 1.2em 0 0; border: 1px solid ${line}; border-radius: 8px; background: color-mix(in srgb, ${ink} 2.5%, ${page}); }
   .dispatch-forwarded:first-child { margin-top: 0; }
@@ -207,7 +217,7 @@ export function MailFrame({
     // Forwards keys typed while the mail has focus to the app's shortcuts, except keys typed into a field in the mail
     // (a survey's), which the window would otherwise see as coming from no field. Caps Lock is passed as `modifierCapsLock`.
     doc.onkeydown = (e) => {
-      if ((e.target as Element | null)?.closest?.('input, textarea, select')) return
+      if (inField(e.target)) return
       const { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable } = e
       const modifierCapsLock = e.getModifierState?.('CapsLock')
       window.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable, modifierCapsLock }))
@@ -247,9 +257,7 @@ export function MailFrame({
       const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
       const href = link?.getAttribute('href') ?? ''
       if (link?.matches('[role="doc-noteref"], .footnote-anchor, .footnote-ref, sup > a[href^="#"]') && href.startsWith('#')) {
-        let id = href.slice(1)
-        try { id = decodeURIComponent(id) } catch {}
-        const place = doc.getElementById(id)
+        const place = placeIn(doc, href.slice(1))
         const content = place?.closest('.footnote')?.querySelector('.footnote-content') ?? place
         const note = content?.cloneNode(true) as Element | undefined
         note?.querySelectorAll('[role="doc-backlink"], .footnote-backref, .reversefootnote, .dispatch-back').forEach((back) => back.remove())
@@ -278,13 +286,15 @@ export function MailFrame({
   )
 }
 
+/** The element a `#id` link names, by its id or else its name. */
+function placeIn(doc: Document, id: string): Element | null {
+  const name = decoded(id)
+  return name ? (doc.getElementById(name) ?? doc.getElementsByName(name)[0] ?? null) : null
+}
+
 /** Scrolls to the element a `#id` link names (centered in the reader) and highlights it briefly: a whole footnote rather than just its number. */
 function goTo(doc: Document, id: string) {
-  let name = id
-  try {
-    name = decodeURIComponent(id)
-  } catch {}
-  const place = name ? (doc.getElementById(name) ?? doc.getElementsByName(name)[0]) : null
+  const place = placeIn(doc, id)
   if (!place) return
   const reducedMotion = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   place.scrollIntoView?.({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })

@@ -1,8 +1,8 @@
 // How the Shortcuts actions reach Dispatch. What opens something goes as a dispatch: link, as Shortcuts' Open URLs
 // would send it, and Dispatch opens it in its window. What reads, the unread count and messages found, asks Dispatch's
 // local server, with the key it gives the actions alone: Dispatch writes its address and that key to shortcuts.json in
-// its data folder while it runs (main.js), and the server answers that key only under /api/shortcuts/, which reads and
-// sends nothing (server/shortcuts.js). Where Dispatch isn't running, it is opened behind the app in front, and asked once
+// its data folder while it runs (main.ts), and the server answers that key only under /api/shortcuts/, which reads and
+// sends nothing (server/system/shortcuts.ts). Where Dispatch isn't running, it is opened behind the app in front, and asked once
 // it has written the file again.
 
 import AppKit

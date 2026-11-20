@@ -3,7 +3,7 @@ import { standIn } from '../../test/stand-in.ts'
 import * as settings from '../settings.ts'
 import * as answers from './answers.ts'
 import * as calendars from './calendars.ts'
-import { timesFor } from './proposals.ts'
+import { timesFor } from './freebusy.ts'
 
 let busy = []
 let booking = undefined

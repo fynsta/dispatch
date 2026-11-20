@@ -2,13 +2,9 @@
 // opens and as it closes, and an event moved, before the calendar has loaded it there.
 //
 //   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/calendar-release-stills.js
-async ({ sleep, $, keydown, setValue, shot }) => {
+async ({ sleep, until, $, keydown, setValue, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const waitFor = async (test, timeout = 10000) => {
-    for (const until = Date.now() + timeout; Date.now() < until; await sleep(20)) if (test()) return true
-    return false
-  }
   const eventNamed = (re) => [...document.querySelectorAll('.week .event:not(.ghost):not(.making-event)')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
   const columns = () => [...document.querySelectorAll('.week .day-column')]
   const dragOn = async (el, x, y, dx, dy) => {
@@ -19,7 +15,7 @@ async ({ sleep, $, keydown, setValue, shot }) => {
   }
 
   key('g'), key('c')
-  await waitFor(() => eventNamed(/Design review/))
+  await until('the event', () => eventNamed(/Design review/), 10000).catch(() => null)
   $('.week-grid').scrollTop = 9 * 64
   await sleep(500)
 
@@ -28,7 +24,7 @@ async ({ sleep, $, keydown, setValue, shot }) => {
   await sleep(30)
   seen.push(`let go: outline ${$('.making-event') ? 'drawn' : 'gone'}, editor ${$('form[aria-label="New event"]') ? 'open' : 'not yet'}`)
   await shot('release-make')
-  await waitFor(() => $('.event-title-input'))
+  await until('the title field', () => $('.event-title-input'), 10000).catch(() => null)
   seen.push(`editor open, outline ${$('.making-event') ? 'drawn' : 'gone'}`)
   const title = $('.event-title-input')
   setValue(title, 'Budget review')
@@ -36,7 +32,7 @@ async ({ sleep, $, keydown, setValue, shot }) => {
   ;[...document.querySelectorAll('.event-editor button')].find((b) => /Make event/.test(b.textContent)).click()
   // Every frame until the event shows: the outline, or the event, never neither.
   let gaps = 0
-  for (const until = Date.now() + 4000; Date.now() < until && !eventNamed(/Budget review/); await sleep(5)) if (!$('.making-event') && !$('form[aria-label="New event"]')) gaps++
+  for (const end = Date.now() + 4000; Date.now() < end && !eventNamed(/Budget review/); await sleep(5)) if (!$('.making-event') && !$('form[aria-label="New event"]')) gaps++
   await sleep(30)
   seen.push(`made: ${eventNamed(/Budget review/) ? 'shown' : 'missing'}, frames with neither: ${gaps}, outline left: ${$('.making-event') ? 'yes' : 'no'}`)
   await shot('after-make')
@@ -46,7 +42,7 @@ async ({ sleep, $, keydown, setValue, shot }) => {
   const before = review.querySelector('.event-when').textContent
   await dragOn(review, r.left + 20, r.top + 10, 0, 64)
   let back = 0
-  for (const until = Date.now() + 4000; Date.now() < until && eventNamed(/Design review/)?.querySelector('.event-when').textContent === before; await sleep(5)) {
+  for (const end = Date.now() + 4000; Date.now() < end && eventNamed(/Design review/)?.querySelector('.event-when').textContent === before; await sleep(5)) {
     if (!$('.event.ghost') && eventNamed(/Design review/)?.querySelector('.event-when').textContent === before) back++
   }
   seen.push(`moved: ${before} → ${eventNamed(/Design review/)?.querySelector('.event-when').textContent}, frames back at the old time: ${back}`)

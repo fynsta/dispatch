@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, shiftedBy, startOfDay, stateOf, whenOf } from './calendar'
+import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, stateOf, whenOf } from './calendar'
+import { daysBetween, msOf, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import type { EmptyMenu } from './EventDetail'
 import { EventName } from './EventName'
+import { eventTip } from './grid'
 import { t } from '../i18n'
 import { clock } from '../times'
 import type { Occurrence } from '../../../server/api/calendar.js'
@@ -173,7 +175,7 @@ export function DayColumn({
     const minutes = Math.round(((dy / HOUR) * 60) / SNAP) * SNAP
     // Day column under the pointer (week view); a single-day view keeps its day.
     const column = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('day-column')) as HTMLElement | undefined
-    const over = column?.dataset.day ? Math.round((new Date(column.dataset.day).getTime() - startOfDay(day).getTime()) / 86_400_000) : drag.days
+    const over = column?.dataset.day ? daysBetween(day, new Date(column.dataset.day)) : drag.days
     const width = (e.currentTarget.closest('.day-column') as HTMLElement | null)?.clientWidth ?? 0
     setDrag({
       ...drag,
@@ -293,7 +295,7 @@ export function DayColumn({
                 .filter(Boolean)
                 .join(' ')}
               style={{ ...eventStyle(colors(o)), ...box, height: (shownHeight / 60) * HOUR - 2 }}
-              title={[o.summary || t('Untitled event'), whenOf(o), o.location].filter(Boolean).join('\n')}
+              title={eventTip(o)}
               onPointerDown={(e) => down(e, o)}
               onPointerMove={moveTo}
               onPointerUp={() => up(o)}

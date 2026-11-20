@@ -1,12 +1,9 @@
 // A guest proposes another time for a meeting of the user's, who moves it there; then the user proposes another time
 // for an invitation that clashes with their lunch.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const review = () => [...document.querySelectorAll('.event')].filter((e) => /Design review/.test(e.textContent))
 
   await until('the proposal', () => row(/New time proposed/))

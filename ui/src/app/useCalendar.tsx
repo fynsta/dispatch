@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { inOrder } from '../order'
 import { call } from '../api'
 import type { Command } from '../components/Palette'
-import { startOfDay, type Mode } from '../calendar/calendar'
+import type { Mode } from '../calendar/calendar'
+import { dayOf, startOfDay } from '../../../server/text/dates.ts'
 import type { CalendarHandle } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
 import { t } from '../i18n'
@@ -83,7 +84,7 @@ export function useCalendar() {
     setShowInCalendar({ day, id, mode, uid })
   }
   /** Shows an invitation's day in the calendar, opening its event once it is in one. */
-  const showInvite = (invite: Invite) => showEvent(new Date(invite.allDay ? `${invite.start.slice(0, 10)}T00:00:00` : invite.start), undefined, undefined, invite.uid)
+  const showInvite = (invite: Invite) => showEvent(invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start), undefined, undefined, invite.uid)
 
   /** Records an invitation read in conversation `threadId`: its time is marked in the day panel, which moves to its day. */
   function inviteRead(threadId: string, invite: Message['invite']) {

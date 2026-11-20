@@ -11,24 +11,26 @@ import { PersonPanel } from '../people/PersonPanel'
 import { PeoplePicked } from '../people/PeoplePicked'
 import { EditContact } from '../people/EditContact'
 import { PersonFoot, PersonInPeople } from '../people/PersonInPeople'
-import { msOf } from '../calendar/calendar'
+import { msOf } from '../../../server/text/dates.ts'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
 import { translatableOf } from '../ai/Translation'
+import { Kbd } from '../components/Kbd'
 import { Kept } from '../components/Kept'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
 import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
-import { labelsOn } from '../mail/threads'
-import { Action, fitting, HeadMore, PickAll } from '../mail/Toolbar'
-import { TaskStrip, TasksView } from '../tasks/TasksView'
+import { labelsOn, mailOf } from '../mail/threads'
+import { fitting, HeadMore, PickAll } from '../mail/Toolbar'
+import { Action } from '../components/Action'
+import { TasksView } from '../tasks/TasksView'
+import { TaskStrip } from '../tasks/TaskStrip'
 import { sectionBadges } from './badges'
 import { listOf, placeOf, SECTIONS } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIZES, TASK_DETAIL_WIDTH } from './sizes'
-import { mailOf } from './useTasks'
 import type { AppScope } from './scope'
 import type * as React from 'react'
 
@@ -188,7 +190,7 @@ function conversationActions(scope: AppLayoutScope) {
                   icon={<Check size={18} />}
                   label={t('Done')}
                   keys={k('done')}
-                  disabled={none || (!openThread && ['drafts', 'sent', 'all', 'archive', 'spam', 'trash'].includes(viewRole ?? '')) || targets.every(isDoneless)}
+                  disabled={none || targets.every(isDoneless)}
                   onClick={() => markDone(targets)}
                 />
               )}
@@ -449,7 +451,7 @@ function listPage(scope: AppLayoutScope) {
   const { calendarOn } = calendar
   const { tasksOn, taskData } = tasks
   const { isOwn } = people
-  const { accounts, besideList, arrived, lone, kb, messageList, startAt, safetyVersion, isFeed, reader, images, removeInvite, answeredInvite, openMail } = scope
+  const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, isFeed, reader, images, removeInvite, answeredInvite, openMail } = scope
   return openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
@@ -459,7 +461,7 @@ function listPage(scope: AppLayoutScope) {
               thread={openThread}
               conversation={shownConversation}
               sending={(m) => outgoingOf(m)?.state}
-              account={accounts.find((a) => a.id === openThread.accountId)}
+              account={scope.data.accountOf(openThread.accountId)}
               aliases={identities[openThread.accountId]?.map((i) => i.email)}
               bodies={bodies}
               safetyVersion={safetyVersion}
@@ -600,6 +602,7 @@ function sidePanels(scope: AppLayoutScope) {
               <PersonInPeople
                 info={people.personInfo}
                 calendars={calendar.calendars}
+                accounts={accounts}
                 onEvent={(o) => calendar.showEvent(new Date(msOf(o.start)), o.id)}
                 onSave={people.canSave(shownPerson.address!) ? () => people.saveShown() : undefined}
                 onAddToContact={people.canAddToContact(shownPerson.address!) ? () => people.addShownToContact() : undefined}
@@ -657,7 +660,7 @@ function hintsFooter(scope: AppLayoutScope) {
         const keys = pressed ? [pressed] : ids.map(k).filter((key) => key !== undefined)
         return keys.length > 0 && (
           <span key={label}>
-            {keys.map((key) => <kbd key={key}>{key}</kbd>).flatMap((el, i) => (i ? [' ', el] : [el]))} {t(label)}
+            {keys.map((key) => <Kbd key={key} keys={key} />).flatMap((el, i) => (i ? [' ', el] : [el]))} {t(label)}
           </span>
         )
       })}

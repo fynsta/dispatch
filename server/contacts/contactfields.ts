@@ -43,7 +43,8 @@ export function googleDetails(person: GoogleDetails): ContactDetails {
 }
 
 const GOOGLE_FIELD = { phones: 'phoneNumbers', places: 'addresses', websites: 'urls' } as const
-const bare = <T extends Kept>({ metadata, ...rest }: T) => rest
+/** A People API entry without its read-only `metadata`, to send back. */
+export const bare = <T extends Kept>({ metadata, ...rest }: T) => rest
 
 /**
  * The details as People API fields for `people:updateContact`. Entries the contact `person` already has and that are

@@ -1,11 +1,8 @@
 // The calendar's sidebar has a right-click menu on every calendar, task list and group: Show only this and Show all,
 // Hide all from an account's head, and New event in it… on a calendar. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, click, rightClick }) => {
+async ({ sleep, until, $, say, press, keydown, click, rightClick }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const sidebar = () => $('nav[aria-label="Calendar"]')
   const row = (name) => [...sidebar().querySelectorAll('button[aria-pressed]')].find((b) => b.textContent.trim() === name)
   const head = (name) => [...sidebar().querySelectorAll('.account-head')].find((h) => h.textContent.includes(name))

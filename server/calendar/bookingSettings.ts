@@ -1,4 +1,4 @@
-import { listAccounts, type Account } from '../accounts/accounts.ts'
+import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { bookable, handOver, publicAddress } from '../link.ts'
 import type { BookingHanded } from '../api/link.js'
@@ -32,7 +32,7 @@ export function bookingDefaults() {
   const name = first?.name || ''
   const writable = writing.writable()
   const into = writable.find((calendar) => calendar.id === (first && mainCalendar(first.id, writable))) ?? writable[0]
-  const kind = listAccounts().find((candidate: Account) => candidate.id === into?.source)?.kind
+  const kind = findAccount(into?.source)?.kind
   return {
     ...DEFAULTS,
     busy: {},

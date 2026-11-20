@@ -1,10 +1,13 @@
 import type * as React from 'react'
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { call } from '../api'
+import { useContextMenu } from '../components/ContextMenu'
+import { carriesFiles, readFile } from '../files'
 import { t } from '../i18n'
 import { useAsked } from '../useCalled'
 import { type RichText } from './Editor'
-import { filesLimit, filesSize, largestOf, size } from './largest'
+import { filesLimit, filesOf, filesSize, largestOf } from './largest'
+import { size } from '../sizes'
 import type { Edit } from './rich'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, Draft } from '../../../server/api/compose.js'
@@ -33,8 +36,6 @@ type Scope = {
 
 /** The draft's files: a forward's arriving, attaching, inline images, the server's size limit, and sending large ones as links. */
 export function useComposerFiles({ attaching, draft, setDraft, latest, own, arrived, unqueue, setError, unask, ownEnd, apply }: Scope) {
-  // The right-click menu of an attached file; `at` is its index in the draft's attachments.
-  const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   // Files being uploaded to the account's Drive or OneDrive to be sent as links; sending waits for them like for arriving files.
   const [uploading, setUploading] = useState<Attachment[]>([])
@@ -79,7 +80,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   function overLimit() {
     const going: Attachment[] = []
     let left = total
-    for (const file of draft.attachments.filter((a) => !a.cid).sort((a, b) => b.size - a.size)) {
+    for (const file of filesOf(draft.attachments).sort((a, b) => b.size - a.size)) {
       if (left <= limit) break
       going.push(file)
       left -= file.size
@@ -114,10 +115,22 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   }
 
   const add = (added: Attachment[]) => setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
+  /** Removes the attachment at index `at` in the draft's attachments. */
+  const removeFile = (at: number) => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, i) => i !== at) }))
 
   async function attach(list: FileList | File[] | null) {
-    add(await Promise.all([...(list ?? [])].map(read)))
+    add(await Promise.all([...(list ?? [])].map(readFile)))
   }
+
+  const { open, menu: fileMenu } = useContextMenu()
+  /** The right-click menu of the attachment at index `at`. */
+  const openFileMenu = (e: MouseEvent, at: number) =>
+    open(e, [
+      { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => removeFile(at) },
+      ...(canShare && !uploading.includes(draft.attachments[at])
+        ? [{ id: 'file-share', label: t('Share as a link to your {cloud}', { cloud }), group: '', run: () => void shareAsLinks([draft.attachments[at]]) }]
+        : []),
+    ])
 
   // Data URLs of images just inserted into the text, so they display before the draft state has the attachments.
   const pictures = useRef(new Map<string, string>())
@@ -134,7 +147,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
     if (all.length > images.length) attach(all.filter((f) => !images.includes(f)))
     if (!images.length) return
     const { selectionStart: from, selectionEnd: to } = area
-    const added = await Promise.all(images.map(async (f) => ({ ...(await read(f)), cid: `${crypto.randomUUID()}@dispatch` })))
+    const added = await Promise.all(images.map(async (f) => ({ ...(await readFile(f)), cid: `${crypto.randomUUID()}@dispatch` })))
     add(added)
     for (const a of added) pictures.current.set(`cid:${a.cid}`, `data:${a.contentType};base64,${a.content}`)
     const insert = added.map((a) => `![${a.filename.replace(/[[\]]/g, '')}](cid:${a.cid})`).join('\n')
@@ -161,21 +174,8 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   }
 
   return {
-    files, fileMenu, setFileMenu, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
+    files, fileMenu, openFileMenu, removeFile, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
     serverSaid, total, limit, tooLarge, canShare, cloud, unshared, inside, overLimit, shareAsLinks,
     attach, imageSrc, putIn, filesOver, setFilesOver, dropping,
   }
-}
-
-/** Whether the drag carries files (from Finder, say) rather than text or an in-app item. */
-export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))
-
-export function read(file: File): Promise<Attachment> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () =>
-      resolve({ filename: file.name, contentType: file.type || 'application/octet-stream', size: file.size, content: String(reader.result).split(',')[1] })
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
 }

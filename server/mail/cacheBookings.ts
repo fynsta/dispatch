@@ -1,13 +1,14 @@
 // Flight and stay bookings each message contains (booked and cancelled; for flights also booking codes and named
 // flights), as parsed by flights.ts and hotels.ts, and the meeting an invitation sets, stored alongside the cache. Lets
-// a message's card show what became of them (flightChanges.ts, stayChanges.ts, inviteChanges.ts). cache.ts owns the
-// database; a message no longer cached contributes nothing.
+// a message's card show what became of them (flightChanges.ts, stayChanges.ts, inviteChanges.ts). cache.ts opens the
+// database (cacheDb.ts); a message no longer cached contributes nothing.
 import { gunzipSync } from 'node:zlib'
 import { database } from './cacheDb.ts'
 import type { TaskMail } from '../api/tasks.js'
 import type { Said } from '../bookings/flightChanges.ts'
 import type { SaidOfStays } from '../bookings/stayChanges.ts'
 import type { SaidOfInvite } from '../calendar/inviteChanges.ts'
+import { displayName } from '../text/addresses.ts'
 
 /** Another message's data plus a link to it (`mail`), its sender address and its send time. */
 export type Besides<S = Said> = S & { mail: TaskMail; address: string; sent: string }
@@ -71,7 +72,7 @@ function besides(table: Table, accountId: string, messageId: string | null, meet
   ).map((r) => {
     const from = JSON.parse(r.sender)
     return {
-      mail: { messageId: r.message_id, accountId, subject: r.subject, from: from?.name || from?.address || null, date: r.sent },
+      mail: { messageId: r.message_id, accountId, subject: r.subject, from: displayName(from ?? {}) || null, date: r.sent },
       address: from?.address ?? '',
       sent: r.sent,
       ...Object.fromEntries(KEPT[table].map((k) => [k, JSON.parse(r[k])])),
@@ -79,23 +80,17 @@ function besides(table: Table, accountId: string, messageId: string | null, meet
   })
 }
 
-/**
- * Up to `most` cached messages, newest first, that mention one of the flight `numbers` ("QR124", written "QR124" or
- * "QR 124"), have no stored flight data yet and have text or HTML cached: { messageId, date, subject, html, text }.
- */
-export function unreadAbout(accountId: string, numbers: string[], most = 30) {
-  const phrases = numbers.flatMap((n) => {
-    const [, airline, digits] = n.toLowerCase().match(/^(\w\w)(\d+)$/) as RegExpMatchArray
-    return [`${airline}${digits}`, `${airline} ${digits}`]
-  })
-  return unread('flights', accountId, phrases, most)
-}
-
-/** Like unreadAbout, for messages mentioning one of `phrases` (booking numbers, or hotels' names) that have no stored stay data yet. */
-export const unreadStays = (accountId: string, phrases: string[], most = 30) => unread('stays', accountId, phrases, most)
-
 /** Stay data of all stored messages, in the shape of staysBesides. */
 export const keptStays = (accountId: string) => besides('stays', accountId, null) as Besides<SaidOfStays>[]
+
+/**
+ * Up to `most` cached messages, newest first, that mention one of `phrases` (flight numbers as mail writes them), have no
+ * stored flight data yet and have text or HTML cached: { messageId, date, subject, html, text }.
+ */
+export const unreadFlights = (accountId: string, phrases: string[], most = 30) => unread('flights', accountId, phrases, most)
+
+/** Like unreadFlights, for messages mentioning one of `phrases` (booking numbers, or hotels' names) that have no stored stay data yet. */
+export const unreadStays = (accountId: string, phrases: string[], most = 30) => unread('stays', accountId, phrases, most)
 
 function unread(table: Table, accountId: string, phrases: string[], most: number) {
   const db = database()

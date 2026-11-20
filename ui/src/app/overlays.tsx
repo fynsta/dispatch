@@ -40,11 +40,14 @@ import { Tour } from '../components/Tour'
 import { When } from '../components/When'
 import { WritingSettings } from '../settings/Writing'
 import { TaskListSettings } from '../tasks/TaskLists'
-import { ClearTrash } from './folders'
+import { ClearTrash, DeleteFolder } from '../mail/FolderDialogs'
+import { DeleteTaskList } from '../tasks/DeleteTaskList'
+import { listName } from '../tasks/tasks'
 import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour } from './tours'
 import type { AppScope } from './scope'
 import { ToastLine } from './toast'
 import { useKeyHints } from './keyHints'
+import { toClipboard } from '../clipboard'
 import { sectionOn } from '../../../server/sections.ts'
 
 /** Everything drawn over the window: tours, palette, sheets, settings, composer, drop hint, toast and menus. */
@@ -143,8 +146,12 @@ function sheetOverlays(scope: AppOverlaysScope) {
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'file' && <FileViewer summary={overlay.summary} files={overlay.files} at={overlay.at} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.followed} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'delete-folder' && folderOps.deleteFolderDialog(overlay, () => setOverlay(null))}
-      {overlay?.name === 'delete-task-list' && tasks.deleteListDialog(overlay.list, () => setOverlay(null))}
+      {overlay?.name === 'delete-folder' && (
+        <DeleteFolder {...overlay} onConfirm={() => folderOps.confirmDeleteFolder(overlay.account, overlay.folder)} onClose={() => setOverlay(null)} />
+      )}
+      {overlay?.name === 'delete-task-list' && (
+        <DeleteTaskList name={listName(overlay.list, accounts)} tasks={tasks.tasksIn(overlay.list)} onConfirm={() => tasks.confirmDeleteTaskList(overlay.list)} onClose={() => setOverlay(null)} />
+      )}
       {overlay?.name === 'delete-for-good' && (
         <Confirm
           title={tn(overlay.messages, 'Delete {n} message for good?', 'Delete {n} messages for good?')}
@@ -195,10 +202,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onCopyOwn={() => (setOverlay(null), booking.copyBookingLink())}
           onInsert={(text) => {
             setOverlay(null)
-            navigator.clipboard
-              .writeText(text)
-              .then(() => notify(t('Copied a booking link')))
-              .catch((e) => notify(e.message))
+            void toClipboard(text).then((copied) => copied && notify(t('Copied a booking link')))
           }}
           onClose={() => setOverlay(null)}
         />
@@ -366,7 +370,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
 /** The composer, the file-drop hint, the toast and the context menus. */
 function writingOverlays(scope: AppOverlaysScope) {
   const { people, booking } = scope
-  const { isDoneless, rowMenu, closeRowMenu } = scope.triage
+  const { isDoneless, rowMenu } = scope.triage
   const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow, bccRequest, setExposed } = scope.composer
   const { filesOver } = scope.fileDrop
   const { importFolder, importInput, importFiles } = scope.files
@@ -424,7 +428,7 @@ function writingOverlays(scope: AppOverlaysScope) {
         />
       )}
       <ToastLine undo={undoLast} undoKey={kb('undo')} />
-      {rowMenu && <ContextMenu x={rowMenu.x} y={rowMenu.y} items={rowMenu.items} withKeys onClose={closeRowMenu} />}
+      {rowMenu}
       {people.personMenu && <ContextMenu x={people.personMenu.x} y={people.personMenu.y} items={people.personCommands(people.personMenu.person, true)} onClose={people.closePersonMenu} />}
       {people.groupMenu && <ContextMenu x={people.groupMenu.x} y={people.groupMenu.y} items={people.groupMenuCommands(people.groupMenu.group)} withKeys onClose={people.closeGroupMenu} />}
     </>

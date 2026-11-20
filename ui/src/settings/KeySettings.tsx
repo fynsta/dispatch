@@ -2,7 +2,7 @@ import { ChevronRight, Keyboard, Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { has } from '../../../server/text/fold.ts'
 import { t, tx } from '../i18n'
-import { clash, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
+import { changesOf, clash, clashes, commanded, sameKeys, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
 import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
 import { Hint } from '../components/Controls'
 import type { SectionEntry } from './sections'
@@ -18,9 +18,6 @@ export const shortcutsSection: SectionEntry = {
 // How long a key waits for a second key to form a sequence such as G I.
 const SEQUENCE_WAIT = 1000
 
-const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])
-/** The shortcuts whose keys differ from their defaults; this is what the settings store. */
-const changesOf = (keymap: Keymap): Keymap => Object.fromEntries(Object.entries(keymap).filter(([id, keys]) => !sameKeys(keys, DEFAULT_KEYMAP[id] ?? [])))
 /** A shortcut an extension's command adds, under its extension's name. */
 type Added = { id: string; label: string; group: string }
 
@@ -100,7 +97,7 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     next[id] = replacing ? mine.map((k) => (k === replacing ? key : k)) : [...mine, key]
     // The replaced key goes back to the shortcut it was originally taken from.
     const back = replacing ? giveBack(next, id, [replacing]) : []
-    onSave(changesOf(next))
+    onSave(changesOf(next, DEFAULT_KEYMAP))
     setNotice([others.length ? t('{key} is {name}’s now, no longer {others}’s', { key: spokenKey(key), name: label(id), others: either(others) }) : '', gotBack(back)].filter(Boolean).join(' '))
   }
 
@@ -124,7 +121,7 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
   function remove(id: string, key: string) {
     const next: Keymap = { ...keymap, [id]: keysOf(id).filter((k) => k !== key) }
     const back = giveBack(next, id, [key])
-    onSave(changesOf(next))
+    onSave(changesOf(next, DEFAULT_KEYMAP))
     setNotice([keysOf(id).length > 1 ? t('{name} has one key less', { name: label(id) }) : t('{name} has no key now, only the palette runs it', { name: label(id) }), gotBack(back)].filter(Boolean).join(' '))
   }
 
@@ -133,13 +130,13 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     const next: Keymap = { ...keymap, [id]: defaultsOf(id) }
     const taken = defaultsOf(id).flatMap((key) => take(next, id, key))
     const back = giveBack(next, id, keysOf(id).filter((k) => !defaultsOf(id).includes(k)))
-    onSave(changesOf(next))
+    onSave(changesOf(next, DEFAULT_KEYMAP))
     setNotice([taken.length ? t('{name} has its own keys again, no longer {others}’s', { name: label(id), others: either([...new Set(taken)]) }) : '', gotBack(back)].filter(Boolean).join(' '))
   }
 
   const words = filter.trim().toLowerCase()
   const shown = (id: string) => !words || has(label(id), words) || keysOf(id).some((k) => spokenKey(k).toLowerCase() === words || k.toLowerCase() === words)
-  const changed = Object.keys(changesOf(keymap)).length > 0
+  const changed = Object.keys(changesOf(keymap, DEFAULT_KEYMAP)).length > 0
 
   return (
     <div className="key-settings">

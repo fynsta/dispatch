@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
+import { GOOGLE_DRIVE_SCOPE } from '../accounts/google.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { closedTo, documentName, documentOf, shareId } from './doclinks.ts'
 import { FILES_SCOPE } from '../accounts/graph.ts'
@@ -27,7 +28,7 @@ beforeEach(() => {
   allowed = new Set()
   asked = []
   names = {}
-  standIn(oauth, { hasScope: async (account, scope) => scope === oauth.GOOGLE_DRIVE_SCOPE && allowed.has(account.id) })
+  standIn(oauth, { hasScope: async (account, scope) => scope === GOOGLE_DRIVE_SCOPE && allowed.has(account.id) })
   standIn(oauth, { accessToken: async (account, scope) => {
     if (!scope) return `mail-${account.id}`
     expect(scope).toBe(FILES_SCOPE)

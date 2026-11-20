@@ -7,13 +7,15 @@
  * any number of ">") gets one more ">" prefix, which reading removes.
  */
 
+import { simpleParser } from 'mailparser'
 import { createWriteStream } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { archiveKind, archiveMessages } from './archives.ts'
-import { crlf, headerIn } from '../text/mime.ts'
+import { crlf, headerIn, withoutHeaders } from '../text/mime.ts'
+import { fileName } from '../text/filenames.ts'
 import { t } from '../text/words.ts'
 
 const NL = 10
@@ -21,10 +23,10 @@ const NL = 10
 /** A message read from a mail file; `folders` (Outlook archives only) are the folders it was in. */
 export type FileMessage = { raw: Buffer; messageId: string | null; seen: boolean; flagged: boolean; deleted?: boolean; date?: Date; folders?: string[] }
 
-/** A file name for a message: the subject without slashes or colons, plus `ext`. */
-export function fileName(subject: string | null | undefined, ext: string) {
-  const name = String(subject ?? '').replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
-  return `${name || 'Message'}.${ext}`
+/** The .eml file name for the message `source`, from its subject, which may be encoded or in another charset. */
+export async function emlName(source: Buffer) {
+  const end = source.indexOf('\r\n\r\n')
+  return fileName((await simpleParser(end === -1 ? source : source.subarray(0, end + 4))).subject, 'eml')
 }
 
 /**
@@ -205,15 +207,9 @@ function described(raw: Buffer, fromLine = ''): FileMessage {
   if (labels?.includes('unread')) seen = false
   if (labels?.includes('starred')) flagged = true
   const date = [header('Date'), fromLine.replace(/^From \S*\s*/, '').trim()].map((d) => d && new Date(d)).find((d) => d && !Number.isNaN(d.getTime()))
-  return { raw: unkept(raw, end), messageId: header('Message-ID') || null, seen, flagged, deleted, date: (date as Date | undefined) ?? undefined }
+  return { raw: withoutHeaders(raw, (name) => KEPT.test(name)), messageId: header('Message-ID') || null, seen, flagged, deleted, date: (date as Date | undefined) ?? undefined }
 }
 
 // Headers that hold flags (including Google's labels) belong to the file, not the mail: they are removed after reading,
 // so a message exported again carries only its current flags.
-const KEPT = /^(?:status|x-status|x-mozilla-[\w-]+|x-gmail-labels):/i
-function unkept(raw: Buffer, end: number) {
-  if (end === -1) return raw
-  const lines = raw.toString('latin1', 0, end).split('\r\n')
-  const kept = lines.filter((line, i) => !KEPT.test(line) && !(/^[ \t]/.test(line) && lines.slice(0, i).findLast((l) => !/^[ \t]/.test(l))?.match(KEPT)))
-  return kept.length === lines.length ? raw : Buffer.concat([Buffer.from(kept.join('\r\n'), 'latin1'), raw.subarray(end)])
-}
+const KEPT = /^(?:status|x-status|x-mozilla-[\w-]+|x-gmail-labels)$/

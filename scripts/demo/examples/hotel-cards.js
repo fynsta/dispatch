@@ -1,13 +1,7 @@
 // Mail that books a hotel shows the stay in a card above it: from the text of a Booking.com confirmation, which carries no
 // markup, and from the LodgingReservation a hotel's own mail carries, with Show in calendar for the stay Gmail put there.
-async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
   const seen = []
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   const card = () => $('.booked-cards')
   const lines = () => [...document.querySelectorAll('.booked-head, .booked-row, .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
   const back = () => press('U', () => keydown(document.body, 'u'))
@@ -58,12 +52,12 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
       subject: 'Your week in Zermatt',
       html: `<script type="application/ld+json">${JSON.stringify(lodging)}</script><p>Dear Mila,</p><p>we look forward to welcoming you to Zermatt.</p>`,
     })
-    await until(() => row(/Pinecrest Inn/) && row(/Zermatt/))
+    await until('both mails', () => row(/Pinecrest Inn/) && row(/Zermatt/))
     await sleep(1500)
 
     await say('A hotel booking shows its stay above the message', 2400)
     await click(row(/Pinecrest Inn/))
-    await until(card)
+    await until('the card', card)
     seen.push(`booking.com: ${lines().join(' | ')}`)
     await pointAt(card())
     await shot('hotel-booking')
@@ -78,12 +72,12 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await say('A hotel’s own mail carries markup, which is read first', 2600)
     await click(row(/Zermatt/))
-    await until(() => card() && /Bergsicht/.test(lines().join()))
+    await until('the stay’s card', () => card() && /Bergsicht/.test(lines().join()))
     seen.push(`markup: ${lines().join(' | ')}`)
     await pointAt(card())
     await say('A week in Zermatt, which Gmail put in the calendar', 2600)
     await click(button(/Show in calendar/))
-    await until(() => $('.calendar') && /Stay at Hotel Bergsicht/.test($('.calendar').innerText))
+    await until('the stay in the calendar', () => $('.calendar') && /Stay at Hotel Bergsicht/.test($('.calendar').innerText))
     seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Stay at Hotel Bergsicht/)[0]}`)
     await sleep(3000)
   } catch (e) {

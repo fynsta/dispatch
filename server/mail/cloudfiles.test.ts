@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
+import { GOOGLE_UPLOAD_SCOPE } from '../accounts/google.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { PIECE, upload } from './cloudfiles.ts'
 import { UPLOAD_SCOPE } from '../accounts/graph.ts'
@@ -35,7 +36,7 @@ beforeEach(() => {
   allowed = new Set()
   asked = []
   answers = []
-  standIn(oauth, { hasScope: async (account, scope) => scope === oauth.GOOGLE_UPLOAD_SCOPE && allowed.has(account.id) })
+  standIn(oauth, { hasScope: async (account, scope) => scope === GOOGLE_UPLOAD_SCOPE && allowed.has(account.id) })
   standIn(oauth, { accessToken: async (account, scope) => {
     if (!scope) return `mail-${account.id}`
     expect(scope).toBe(UPLOAD_SCOPE)
@@ -109,7 +110,7 @@ describe('OneDrive', () => {
     answers = oneDriveAnswers()
     const size = PIECE * 2 + 5
     expect(await upload(microsoft, { ...file(size), filename: 'Q3: Pitch.mov' })).toEqual({ link: 'https://1drv.ms/v/s!Pitch', scope: 'anyone' })
-    expect(asked[0]).toMatchObject({ url: `${GRAPH}me/drive/root:/Dispatch/Q3_%20Pitch.mov:/createUploadSession`, body: { item: { '@microsoft.graph.conflictBehavior': 'rename' } } })
+    expect(asked[0]).toMatchObject({ url: `${GRAPH}me/drive/root:/Dispatch/Q3%20Pitch.mov:/createUploadSession`, body: { item: { '@microsoft.graph.conflictBehavior': 'rename' } } })
     const pieces = asked.filter((a) => a.method === 'PUT')
     expect(pieces.map((p) => p.body)).toEqual([PIECE, PIECE, 5])
     // The upload's address carries what it may; the token isn't sent there.

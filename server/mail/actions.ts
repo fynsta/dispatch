@@ -1,4 +1,5 @@
 import { getDomain } from 'tldts'
+import { webUrl } from '../net/hosts.ts'
 import { domainOf } from '../text/addresses.ts'
 import { first, itemsOf } from '../text/markup.ts'
 
@@ -23,18 +24,13 @@ export function actionOf(html: string | null | undefined, from: string | null | 
   return action?.url ? { name: action.name, url: action.url.href } : null
 }
 
-export type Action = { name: string; url: URL | null }
+type Action = { name: string; url: URL | null }
 
 /** A URL from a string, an EntryPoint's urlTemplate or the first of an array; only http and https. */
 function urlOf(value: any): URL | null {
   if (Array.isArray(value)) return urlOf(value[0])
   if (value && typeof value === 'object') return urlOf(value.url ?? value.urlTemplate)
-  try {
-    const url = new URL(String(value ?? '').trim())
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
-  } catch {
-    return null
-  }
+  return webUrl(value)
 }
 
 const named: (name: unknown, url: URL | null) => Action = (name, url): Action => ({ name: typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, LONGEST) : '', url })

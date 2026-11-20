@@ -2,9 +2,10 @@
 // mail. ↵ opens the conversation in Dispatch; the dropdown limits the search to one account.
 
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showToast, Toast } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { Account, ask, Message } from "./dispatch";
+import { ask, Message } from "./dispatch";
+import { useAccounts } from "./useAccounts";
 
 const LIMIT = "50";
 
@@ -12,11 +13,7 @@ export default function SearchMail() {
   const [text, setText] = useState("");
   const [account, setAccount] = useState("");
   const query = text.trim() || "is:unread";
-  const { data: accounts } = useCachedPromise(
-    async () => (await ask<{ accounts: Account[] }>("accounts")).accounts,
-    [],
-    { keepPreviousData: true },
-  );
+  const accounts = useAccounts();
   const { data, isLoading, error } = usePromise(
     async (q: string, from: string) =>
       (await ask<{ messages: Message[] }>("find", { q, account: from || undefined, limit: LIMIT })).messages,

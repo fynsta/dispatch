@@ -1,5 +1,5 @@
 import { calendarChoices, type Subscription } from './choices.ts'
-import { listAccounts } from '../accounts/accounts.ts'
+import { findAccount } from '../accounts/accounts.ts'
 import * as caldav from './caldav.ts'
 import * as gcal from './gcal.ts'
 import * as mscal from './mscal.ts'
@@ -57,7 +57,7 @@ export const kindOfAccount = (account: Account | Subscription | null | undefined
 export function ownerOf(source: string | undefined, id?: string): Account | Subscription | null {
   if (source === SUBSCRIPTION) return calendarChoices().subscriptions.find((s) => s.id === id) ?? null
   if (source === BIRTHDAYS) return {} as Account
-  return listAccounts().find((a: Account) => a.id === source) ?? null
+  return findAccount(source) ?? null
 }
 
 export const kindOf = (source: string | undefined) =>

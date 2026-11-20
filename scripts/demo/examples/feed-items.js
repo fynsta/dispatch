@@ -3,18 +3,18 @@
 // to the page it is about; a web address that a Bite Code note gives as text, a link; and a Techmeme item, whose
 // headline's article is the page it is about. The seed's feeds are served on this Mac by feeds.mjs; Substack's pictures
 // come from its own servers.
-async ({ sleep, $, say, click, pointAt }) => {
+async ({ sleep, until, $, say, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const doc = () => $('iframe.mail')?.contentDocument
   /** Opens the one item of the feed called `name`, once its frame has `ready`. */
   async function open(name, ready) {
     await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-    for (let i = 0; i < 40 && !feedRow(name); i++) await sleep(250)
+    await until('the feed', () => feedRow(name), 10000).catch(() => null)
     await click(feedRow(name))
-    for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)
+    await until('the list', () => $('.list .list-row'), 10000).catch(() => null)
     await click($('.list .list-row'))
-    for (let i = 0; i < 60 && !(doc() && ready(doc())); i++) await sleep(250)
+    await until('the item', () => doc() && ready(doc()), 15000).catch(() => null)
     await sleep(600)
   }
 

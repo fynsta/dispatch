@@ -1,5 +1,6 @@
-import { fold } from '../text/fold.ts'
-import { BEFORE, DAY_MS, datesIn, timesOn } from '../text/dates.ts'
+import { foldedWords } from '../text/fold.ts'
+import { DAY_MS } from '../text/dates.ts'
+import { BEFORE, datesIn, timesOn } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
 import { languagesOf, wordsFor } from '../text/languages.ts'
 import { first, itemsOf, type Item } from '../text/markup.ts'
@@ -52,6 +53,11 @@ export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[
 
 export const withCancelled = <B>({ booked, cancelled }: { booked: B[]; cancelled: B[] }) => [...booked, ...cancelled.map((b) => ({ ...b, cancelled: true as const }))]
 
+const overlaid = (primary: object | undefined, fallback: object | undefined) => ({ ...fallback, ...Object.fromEntries(Object.entries(primary ?? {}).filter(([, v]) => v)) })
+
+/** A journey or flight as `primary` gives it, with what it leaves empty, its stops' too, taken from `fallback`. */
+export const completedBy = <F extends { from?: object; to?: object }>(primary: F, fallback: F): F => ({ ...overlaid(primary, fallback), from: overlaid(primary.from, fallback.from), to: overlaid(primary.to, fallback.to) }) as F
+
 export const A_PHONE = /^\+?[\d\s().\-/]{6,24}$/
 export const A_REFERENCE = /^[A-Z0-9][A-Z0-9./\-]{3,23}$/i
 
@@ -84,10 +90,7 @@ export const callsOff = (called: boolean[], subject: string | null | undefined, 
   called.length ? called.every(Boolean) : wordsFor('cancelled', languages).test(String(subject ?? ''))
 
 /** "Frankfurt(Main)Hbf" and "frankfurt main hbf" come out the same. */
-export const plain = (value: string | null | undefined) =>
-  fold(value)
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
+export const plain = (value: string | null | undefined) => foldedWords(value).join(' ')
 
 export function sameName(nameA: string | null | undefined, nameB: string | null | undefined) {
   const [plainA, plainB] = [plain(nameA), plain(nameB)]

@@ -221,12 +221,44 @@ export const SHORTCUTS: Shortcut[] = [
   shortcut(phrase('More'), ANYWHERE, 'calendar')('subscribe-calendar', phrase('Subscribe to a calendar')),
 ]
 
+/** The composer's keys, fixed like the editor's: the composer, its buttons, the tours and the shortcuts sheet read them here. */
+export const COMPOSING = {
+  send: '⌘↵',
+  'send-done': '⌥⌘↵',
+  'send-later': '⇧⌘↵',
+  remind: '⇧⌘H',
+  receipt: '⇧⌘R',
+  sign: '⇧⌘S',
+  encrypt: '⇧⌘E',
+  protect: '⇧⌘L',
+  'pop-out': '⇧⌘O',
+  find: '⌘F',
+  replace: '⌥⌘F',
+  'find-next': '⌘G',
+  'find-previous': '⇧⌘G',
+  ai: '⌘J',
+  dictate: '⌘D',
+  'dictate-language': '⇧⌘D',
+} as const
+
+/** The editor's formatting keys, fixed too. */
+export const EDITING = {
+  bold: '⌘B',
+  italic: '⌘I',
+  strike: '⇧⌘X',
+  code: '⌘E',
+  link: '⌘K',
+  bullets: '⇧⌘8',
+  numbers: '⇧⌘7',
+  quote: '⇧⌘9',
+} as const
+
 /** Fixed keys per place; they work alongside the shortcuts and can't be assigned to one. */
 const FIXED: Record<Place, Record<string, string>> = {
   list: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   reading: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   calendar: { '↓': 'calendar-next', '↑': 'calendar-previous', '↵': 'calendar-open' },
-  tasks: { '↓': 'task-next', '↑': 'task-previous', '↵': 'task-open', Tab: 'task-step' },
+  tasks: { '↓': 'task-next', '↑': 'task-previous', '↵': 'task-open' },
   people: { '↓': 'people-next', '↑': 'people-previous', '↵': 'people-open' },
 }
 
@@ -243,6 +275,11 @@ export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
   const extensions = Object.entries(changed).filter(([id]) => isExtensionShortcut(id))
   return Object.fromEntries([...SHORTCUTS.map((s) => [s.id, changed[s.id] ?? defaults[s.id] ?? s.keys]), ...extensions])
 }
+
+export const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])
+
+/** What `keymap` was given to make `all` from `defaults`: the shortcuts whose keys differ, which the settings store. */
+export const changesOf = (all: Keymap, defaults: Keymap): Keymap => Object.fromEntries(Object.entries(all).filter(([id, keys]) => !sameKeys(keys, defaults[id] ?? [])))
 
 export const byId: Map<string, Shortcut> = new Map(SHORTCUTS.map((s) => [s.id, s]))
 const placesOf = (id: string) => byId.get(id)?.places ?? ANYWHERE

@@ -11,8 +11,7 @@
   overflow: hidden;
 }
 
-.flight-stub-leg + .flight-stub-leg,
-.flight-stubs-foot {
+.flight-stub-leg + .flight-stub-leg {
   border-top: 1px solid var(--line);
 }
 
@@ -166,28 +165,6 @@
 .flight-stub-cancelled .flight-stub-whose span:first-child {
   font-weight: 600;
   color: var(--danger);
-}
-
-.flight-stubs-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-  min-height: 44px;
-  padding: var(--s1) var(--s2) var(--s1) var(--s4);
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-
-.flight-stubs-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-}
-
-.flight-stubs-foot b {
-  letter-spacing: 0.04em;
-  color: var(--fg);
 }
 
 /* Narrow, whose flight goes under the route. */

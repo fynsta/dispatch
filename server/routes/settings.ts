@@ -1,7 +1,6 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import { calendarOn, peopleOn, settings, tasksOn, updateSettings } from '../settings.ts'
 import * as ai from '../ai/ai.ts'
-import * as calendars from '../calendar/calendars.ts'
 import * as identities from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { feedsOn } from '../feeds/source.ts'
@@ -18,7 +17,7 @@ import * as store from '../feeds/store.ts'
 import * as following from '../feeds/following.ts'
 
 /** Routes for reading and changing settings, and for exporting and importing them as a file. */
-export function settingsRoutes(app: App, { broadcast, desktop, restart, speak }: Context) {
+export function settingsRoutes(app: App, { broadcast, calendarNews, desktop, restart, speak }: Context) {
   // `ai` is Settings → AI from ai.ts, without the key.
   // `appleTranslates` is the languages Apple's translation has on this Mac.
   const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: calendarOn(), tasks: tasksOn(), people: peopleOn(), ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
@@ -49,7 +48,7 @@ export function settingsRoutes(app: App, { broadcast, desktop, restart, speak }:
     const { opml, ...result } = importSettings(String(req.body.text ?? ''))
     const imported = settings()
     settingsChanged(Object.fromEntries(PORTABLE.filter((key) => key in imported).map((key) => [key, imported[key]])))
-    if (calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
+    calendarNews()
     const followed = opml ? await following.importOpml(opml) : null
     if (followed?.added) broadcast({ type: 'mail', accountId: FEEDS })
     log.info('settings: imported a settings file', { settings: result.settings, templates: result.templates, missing: result.missing.length, feeds: followed?.added ?? 0 })

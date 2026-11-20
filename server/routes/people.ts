@@ -1,4 +1,4 @@
-import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as addressBooks from '../contacts/addressbooks.ts'
 import { block, unblock } from '../mail/block.ts'
@@ -14,7 +14,7 @@ import { keepApart, keepCopy } from '../contacts/copies.ts'
 import { t } from '../text/words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import type { App } from '../api/people.js'
-import type { Context } from './shared.ts'
+import { inert, type Context } from './shared.ts'
 import * as correspondents from '../mail/correspondents.ts'
 
 /** Routes for people: contacts, pictures, the person panel, groups, blocking, address books and directories. */
@@ -42,7 +42,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     const picture = await pictures.pictureOf(String(req.query.address ?? ''))
     // A miss is cached too, so a list of people with no pictures doesn't ask again for each.
     if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
-    res.set({ 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" }).type(picture.type).send(picture.data)
+    inert(res).set('cache-control', 'private, max-age=3600').type(picture.type).send(picture.data)
   })
 
   // Who someone is and how they relate to you, for the person panel (person.ts).
@@ -136,7 +136,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   app.delete('/api/address-books/:id', (req, res) => {
     const owner = addressBooks.list().find((book) => book.id === req.params.id)?.account
     addressBooks.remove(req.params.id)
-    if (owner && listAccounts().some((account) => account.id === owner)) saveAccount({ ...getAccount(owner), contacts: null })
+    if (owner && findAccount(owner)) saveAccount({ ...getAccount(owner), contacts: null })
     res.json({})
     changed()
   })

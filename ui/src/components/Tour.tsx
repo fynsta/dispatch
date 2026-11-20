@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { phrase } from '../../../server/text/i18n.ts'
-import { titled } from '../keys'
+import { inField, titled } from '../keys'
 
 /** Every tour, each started from ⌘K as "Tour: <name>". Add new tours here. */
 export const TOURS = [
@@ -118,7 +118,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
   // own use of it (back from a conversation) goes before, which it marks by preventing the default.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== 'Escape' || document.querySelector('.scrim, .composer') || (e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]')) return
+      if (e.key !== 'Escape' || document.querySelector('.scrim, .composer') || inField(e.target)) return
       setTimeout(() => e.defaultPrevented || onClose())
     }
     window.addEventListener('keydown', onKeyDown)

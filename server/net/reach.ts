@@ -27,9 +27,9 @@ export function unreachable(error: unknown): boolean {
   return /^(Connection not available|Socket closed unexpectedly|Unexpected close|fetch failed)/i.test(e.message ?? '')
 }
 
-/** For a fetch's `.catch`: throws "could not reach" or "took too long", keeping the original as `cause` for `unreachable`. */
+/** For a fetch's `.catch`: throws "could not reach" or "took too long", which `unreachable` holds, as no answer came. */
 export const notReached = (host: string) => (error: Error) => {
-  throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Couldn’t reach {host}.', { host }), { cause: error })
+  throw Object.assign(new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Couldn’t reach {host}.', { host }), { cause: error }), { unreachable: true })
 }
 
 /** Whether `error` means the server answered but couldn't do it just now (e.g. too many connections); a retry later would succeed, unlike a refusal. */

@@ -1,17 +1,13 @@
 // New Message: opens Dispatch's composer prefilled with these fields; sending happens there.
 
 import { Action, ActionPanel, closeMainWindow, Form, Icon, open } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { Account, ask, linkTo } from "./dispatch";
+import { linkTo } from "./dispatch";
+import { useAccounts } from "./useAccounts";
 
 type Fields = { to: string; cc: string; subject: string; body: string; from: string };
 
 export default function NewMessage() {
-  const { data: accounts } = useCachedPromise(
-    async () => (await ask<{ accounts: Account[] }>("accounts")).accounts,
-    [],
-    { keepPreviousData: true },
-  );
+  const accounts = useAccounts();
 
   async function write(fields: Fields) {
     await open(

@@ -6,19 +6,19 @@
 
 import { Forward } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { displayName } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { Avatar } from '../components/Avatar'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { t } from '../i18n'
 import { stamp } from '../times'
 import { forwardInText, mayForward, wrapForwards, type ForwardHeader } from '../../../server/mail/forwarded.ts'
+import { parseMailto } from '../compose/mailto'
 import { linkify } from './links'
-import { Named, recipientName } from './Recipients'
+import { Named, recipientName, senderName } from './Recipients'
 import type { Person } from '../../../server/api/mail.js'
 
 type Own = (person: Person) => boolean
 
-const nameOf = (person: Person, own: Own) => (own(person) ? t('Me') : displayName(person))
 const toOf = (to: Person[], own: Own) => (to.length ? t('to {name}', { name: to.map((p) => recipientName(p, own)).join(', ') }) : '')
 
 /** The header's date formatted for the UI if it parses; otherwise as the forwarding app wrote it. */
@@ -43,7 +43,7 @@ export function markForwards(html: string, subject: string, own: Own): string | 
     const kind = make('span', 'dispatch-forwarded-kind', t('Forwarded'))
     kind.insertAdjacentHTML('afterbegin', FORWARD)
     // The sender link opens the person panel (handled in MailFrame).
-    const name = from.address && !own(from) ? Object.assign(make('a', 'dispatch-forwarded-from', nameOf(from, own)), { href: `mailto:${from.address}`, title: t('About {name}', { name: displayName(from) }) }) : make('strong', 'dispatch-forwarded-from', nameOf(from, own))
+    const name = from.address && !own(from) ? Object.assign(make('a', 'dispatch-forwarded-from', senderName(from, own)), { href: `mailto:${from.address}`, title: t('About {name}', { name: displayName(from) }) }) : make('strong', 'dispatch-forwarded-from', senderName(from, own))
     if (from.name) name.dataset.name = from.name
     const line = make('span', 'dispatch-forwarded-line')
     line.append(name)
@@ -59,7 +59,7 @@ export function markForwards(html: string, subject: string, own: Own): string | 
 }
 
 /** The person a card's sender link in the frame refers to. */
-export const personOf = (link: HTMLAnchorElement): Person => ({ name: link.dataset.name, address: link.href.replace(/^mailto:/i, '') })
+export const personOf = (link: HTMLAnchorElement): Person => ({ name: link.dataset.name, address: parseMailto(link.href).to })
 
 type Actions = { own: Own; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 
@@ -88,7 +88,7 @@ function ForwardedCard({ header: { from, date, to }, own, onPerson, onPersonMenu
           </span>
           <span>
             <Named person={from} onPerson={own(from) ? undefined : onPerson} onMenu={onPersonMenu}>
-              <strong>{nameOf(from, own)}</strong>
+              <strong>{senderName(from, own)}</strong>
             </Named>
             {to.length > 0 && <span className="muted"> {toOf(to, own)}</span>}
           </span>

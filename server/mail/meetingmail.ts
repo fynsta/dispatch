@@ -1,4 +1,6 @@
 import { graph } from '../accounts/apis.ts'
+import { fromGraph } from '../accounts/graph.ts'
+import { graphMessages } from './graphmail.ts'
 import * as log from '../log.ts'
 import type { MailAccount } from './imap.ts'
 
@@ -16,12 +18,8 @@ const kept: Map<string, { meeting: Meeting | null; until: number }> = new Map() 
 const FAILED_FOR = 10 * 60_000
 const LARGEST = 500
 
-/** Converts a Graph UTC time ("2026-10-23T09:30:00.0000000") to an ISO instant, or to a date for all-day meetings. */
-const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => {
-  const at = time?.dateTime?.replace(/\.\d+$/, '')
-  if (!at) return null
-  return allDay ? at.slice(0, 10) : new Date(`${at}Z`).toISOString()
-}
+/** A Graph UTC time as an ISO instant, or as a day for an all-day meeting. */
+const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => (allDay ? (time?.dateTime?.slice(0, 10) ?? null) : fromGraph(time))
 
 /**
  * The meeting a Microsoft account's message is about, from Exchange. `type` is Graph's meetingMessageType
@@ -35,9 +33,7 @@ export async function meetingOf(account: MailAccount, messageId: string): Promis
   let meeting: Meeting | null = null
   let until = Infinity
   try {
-    const filter = `internetMessageId eq '${messageId.replace(/'/g, "''")}'`
-    const found = await graph(account, `me/messages?$filter=${encodeURIComponent(filter)}&$select=id&$top=1`)
-    const id = found?.value?.[0]?.id
+    const id = (await graphMessages(account, messageId))[0]?.id
     const message = id && (await graph(account, `me/messages/${encodeURIComponent(id)}`, { headers: { prefer: 'outlook.timezone="UTC"' } }))
     if (!message) meeting = { type: 'none' }
     else {

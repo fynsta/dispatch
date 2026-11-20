@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useSyncExternalStore, type ReactNode } from 'react'
-import { englishOf, fill, translated, systemLanguage as supported, type Language, type Table, type Vars } from '../../server/text/i18n.ts'
+import { englishOf, say, translated, systemLanguage as supported, type Language, type Table, type Vars } from '../../server/text/i18n.ts'
 import { GERMAN } from './locales/de'
 import { store, stored } from './stored'
 export const LANGUAGES: [Language, string][] = [
@@ -80,7 +80,7 @@ export const useLanguage = () => useSyncExternalStore(subscribe, () => current)
 
 /** Translates `text` and fills `{name}` placeholders from `vars`; a `context` picks its translation there. */
 export function t(text: string, vars?: Vars, context?: string): string {
-  return fill(translated(TABLES[current], text, context), vars)
+  return say(TABLES[current], text, vars, context)
 }
 
 /** Reverse lookup: the English source of a text that `t` translated; returns `text` itself if it isn't a translation. */

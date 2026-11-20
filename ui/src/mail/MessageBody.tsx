@@ -1,13 +1,14 @@
 import { ArrowUpRight, BadgeCheck, Ellipsis, Globe, ImageOff, Lock, Moon, ShieldAlert, Sun } from 'lucide-react'
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl } from '../api'
 import { foreign, SelectionTranslation, TranslateOffer, TranslationNote, useTranslated, type Translating } from '../ai/Translation'
-import { useAppearance, useDarkScheme } from './appearance'
+import { useAppearance, useDarkScheme } from '../appearance'
 import { Ask } from '../components/Confirm'
-import { ContextMenu } from '../components/ContextMenu'
+import { useContextMenu } from '../components/ContextMenu'
+import { browse } from '../browser'
+import { download } from '../files'
 import { paintsItself } from './dark'
 import { MailFrame } from './MailFrame'
-import type { Command } from '../components/Palette'
 import { BounceCard } from './Bounce'
 import { FlightsCard } from './Flights'
 import { HotelsCard } from './Hotels'
@@ -20,11 +21,11 @@ import { titled, useKey } from '../keys'
 import { trimQuote } from './quotes'
 import { ForwardedText, markForwards } from './forwards'
 import { linkify } from './links'
-import { siteOfPage, useFramePictures } from './images'
+import { hasRemoteContent, siteOfPage, useFramePictures } from './images'
 import { Trackers } from './Trackers'
 import { LinkAddress, LinkTip } from './LinkTip'
 import type { Props } from './Reader'
-import { senderDomain, linkCommands } from './reading'
+import { linkCommands, pageLink, senderDomain } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
 import { MessageFiles } from './MessageFiles'
 import { Strip } from '../components/Strip'
@@ -32,6 +33,7 @@ import { standingWarnings } from '../../../server/trust/warnings.ts'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import type { Security } from '../../../server/api/trust.js'
 import { trimTextQuote } from '../../../server/mail/quoting.ts'
+import { toClipboard } from '../clipboard'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -137,8 +139,7 @@ export function MessageBody({
   // Others' messages, unless they are known to be in the reading language or one nothing here translates.
   const translatedHere = translating.shown && (!message?.language || foreign(message.language, translating))
   const translated = useTranslated({ accountId: summary.accountId, texts: translatedHere ? (html ? framed : paragraphs) : null, from: message?.language, by: translating.by })
-  // The right-click menu of a file or link in the message, at the pointer.
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const { openAt, menu } = useContextMenu({ withKeys: true })
   // The link under the pointer (its URL shows at the reader's foot), and a clicked link that asks before opening.
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
@@ -193,55 +194,35 @@ export function MessageBody({
   /** File menu: Quick Look, Save…, and Save all when the message has more files. */
   function fileMenu(a: Message['attachments'][number], x: number, y: number) {
     const group = t('File')
-    const href = attachmentUrl(summary, a.index)
-    const save = () => {
-      const link = document.createElement('a')
-      link.href = href
-      link.download = a.filename
-      link.click()
-    }
-    setMenu({
-      x,
-      y,
-      items: [
-        ...(quickLook?.shows(a) ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => quickLook.open(summary, a.index) }] : []),
-        { id: 'file-save', label: t('Save…'), group, run: save },
-        ...(onSaveAll && (message?.attachments.length ?? 0) > 1
-          ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: message!.attachments.length }), group, keys: key('save-attachments'), run: () => onSaveAll(summary) }]
-          : []),
-      ],
-    })
+    openAt(x, y, [
+      ...(quickLook?.shows(a) ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => quickLook.open(summary, a.index) }] : []),
+      { id: 'file-save', label: t('Save…'), group, run: () => download(attachmentUrl(summary, a.index), a.filename) },
+      ...(onSaveAll && (message?.attachments.length ?? 0) > 1
+        ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: message!.attachments.length }), group, keys: key('save-attachments'), run: () => onSaveAll(summary) }]
+        : []),
+    ])
   }
 
-  function linkMenu(url: string, x: number, y: number) {
-    setMenu({ x, y, items: linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open)) })
-  }
+  const linkItems = (url: string) => linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open))
+  const linkMenu = (url: string, x: number, y: number) => openAt(x, y, linkItems(url))
 
   /** Menu for selected text: copy it, or translate it into the reading language when something translates. */
   function selectionMenu(text: string, x: number, y: number) {
     const group = t('Selection')
-    setMenu({
-      x,
-      y,
-      items: [
-        { id: 'selection-copy', label: t('Copy'), group, run: () => void navigator.clipboard?.writeText(text).catch(() => {}) },
-        ...(translating.translates() ? [{ id: 'selection-translate', label: t('Translate'), group, run: () => setPicked({ text, x, y }) }] : []),
-      ],
-    })
+    openAt(x, y, [
+      { id: 'selection-copy', label: t('Copy'), group, run: () => void toClipboard(text) },
+      ...(translating.translates() ? [{ id: 'selection-translate', label: t('Translate'), group, run: () => setPicked({ text, x, y }) }] : []),
+    ])
   }
 
   /** Menu for a blocked image: show just it, copy its URL, plus the commands of the link it sits in, if any. */
   function imageMenu(src: string, x: number, y: number, link?: string) {
     const group = t('Image')
-    setMenu({
-      x,
-      y,
-      items: [
-        { id: 'image-show', label: t('Show image'), group, run: () => showOne(src) },
-        { id: 'image-copy', label: t('Copy image address'), group, run: () => void navigator.clipboard?.writeText(src).catch(() => {}) },
-        ...(link ? linkCommands(link, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(link, open)) : []),
-      ],
-    })
+    openAt(x, y, [
+      { id: 'image-show', label: t('Show image'), group, run: () => showOne(src) },
+      { id: 'image-copy', label: t('Copy image address'), group, run: () => void toClipboard(src) },
+      ...(link ? linkItems(link) : []),
+    ])
   }
 
   // An invitation is read again when the calendars change, as it may have been answered since, on another of the
@@ -272,7 +253,6 @@ export function MessageBody({
         <span className="spinner" />
       </div>
     )
-  const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = images.shows(summary, message)
   const asked = images.asks(summary, message)
   const domain = senderDomain(asked)
@@ -280,18 +260,11 @@ export function MessageBody({
   // title links to the post.
   const page = message.external ?? message.link
   const externalAddress = message.external ? message.external.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : ''
-  const pageLink = (url: string) => ({
-    href: url,
-    target: '_blank',
-    rel: 'noopener noreferrer',
-    title: titled(t('Open in the browser'), key('browser')),
-    onClick: (e: MouseEvent) => onOpenLink && (e.preventDefault(), onOpenLink(url)),
-    onContextMenu: (e: MouseEvent) => (e.preventDefault(), linkMenu(url, e.clientX, e.clientY)),
-  })
+  const linkTo = (url: string) => pageLink(url, key('browser'), onOpenLink, (e) => (e.preventDefault(), linkMenu(url, e.clientX, e.clientY)))
   return (
     <>
       {message.external ? (
-        <a className="linked-page" {...pageLink(message.external)}>
+        <a className="linked-page" {...linkTo(message.external)}>
           <PageIcon uid={summary.uid} fallback />
           <span className="linked-page-text">
             <span className="host">{shownHost(message.external)}</span>
@@ -301,7 +274,7 @@ export function MessageBody({
         </a>
       ) : (
         page && (
-          <a className="item-link" {...pageLink(page)}>
+          <a className="item-link" {...linkTo(page)}>
             <PageIcon uid={summary.uid} />
             {tx('Read on {site}', {
               site: (
@@ -375,7 +348,7 @@ export function MessageBody({
             </>
           }
         >
-          <span>{asked && asked !== sender ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
+          <span>{asked && asked !== from ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
         </Strip>
       )}
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
@@ -429,7 +402,7 @@ export function MessageBody({
           <Ellipsis size={16} />
         </button>
       )}
-      {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
+      {menu}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
       {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
       {asking && <LinkAsk {...asking} onClose={() => setAsking(null)} />}
@@ -472,7 +445,7 @@ function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: 
 
 /** Confirmation before opening a link in a suspicious message: shows where it goes (host large) and why to doubt it. ↵ and Esc don't open; opening needs a click, or Tab then ↵. */
 function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
-  const open = () => (onOpen ? onOpen() : void window.open(url, '_blank', 'noreferrer'))
+  const open = () => (onOpen ? onOpen() : browse(url))
   return (
     <Ask className="confirm-alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={[{ label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]} onClose={onClose}>
       <p className="link-goes">{t('It goes to')}</p>
@@ -485,8 +458,3 @@ function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: stri
     </Ask>
   )
 }
-
-/** Whether the mail would load anything from the web (images, backgrounds, styles, fonts), any of which can tell the sender it was opened. */
-export const hasRemoteContent = (html: string) =>
-  // Whitespace and quotes are each matched in only one way, so long runs of whitespace take linear time.
-  /\b(?:src|srcset|background|poster)\s*=\s*(?:["']\s*)?(?:https?:)?\/\/|url\(\s*(?:["']\s*)?(?:https?:)?\/\/|<link\b[^<>]*\bhref\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i.test(html)

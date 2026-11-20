@@ -1,13 +1,7 @@
 // A travel agency’s mail giving the hotel’s confirmation number, as Trip.com’s, changes the booking rather than making one: the mail that booked
 // the stay shows the hotel’s new number in place of its own, opening the mail that gave it, and that mail the one it changed from.
-async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, shot }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, shot }) => {
   const seen = []
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   const card = () => $('.booked-cards')
   const text = (el) => el?.innerText.replace(/\s+/g, ' ').trim() ?? 'none'
   const hotel = 'Lakeside Pine Hotel (Two Rivers Area)'
@@ -32,7 +26,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, shot }) =>
       subject: `[Booking confirmation] Your booking at ${hotel} has been confirmed-NoReply`,
       html: stay(`Your stay at ${hotel} is confirmed</p><p>Hotel confirmation number: 1688900000001982`),
     })
-    await until(() => row(/has been confirmed/))
+    await until('the confirmation', () => row(/has been confirmed/))
     await sleep(800)
     await say('Tripsy confirms a stay, with the hotel’s number', 2200)
     await open(/has been confirmed/)
@@ -48,7 +42,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, shot }) =>
       html: stay(`Your hotel confirmation number has been provided by ${hotel}</p><p>Updated hotel confirmation number: Y2BS0000110003`),
     })
     await back()
-    await until(() => row(/has been provided/))
+    await until('the hotel’s number', () => row(/has been provided/))
     await say('Then the hotel gives a number of its own', 2000)
     await open(/has been provided/, () => card() && /changed from/i.test(card().innerText))
     seen.push(`provided: ${text(card())}`)
@@ -57,7 +51,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, shot }) =>
     await say('Its mail shows the stay as changed from the booking', 2600)
 
     await back()
-    await until(() => row(/has been confirmed/))
+    await until('the confirmation again', () => row(/has been confirmed/))
     await open(/has been confirmed/, () => card() && /changed since/i.test(card().innerText))
     seen.push(`confirmed since: ${text(card())}`)
     await pointAt(card())

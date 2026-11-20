@@ -1,7 +1,7 @@
 // A feed with 68 unread posts, more than the list's first page of 50: reading them counts all 68 at the top, and J goes
 // on past the fiftieth as the rest loads. Then ⌘K turns the feed round, oldest first; Settings → Feeds is a section of
 // its own, and a right-click on a feed manages it.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const position = () => $('.position')?.textContent ?? 'none'
@@ -10,11 +10,11 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const j = () => press('J', () => keydown(document.body, 'j'))
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !feedRow('Unread'); i++) await sleep(250)
+  await until('the feed', () => feedRow('Unread'), 10000).catch(() => null)
   seen.push(`Unread in the sidebar: ${feedRow('Unread')?.querySelector('.count')?.textContent}`)
   await say('68 unread posts in a feed', 1600)
   await click(feedRow('Unread'))
-  for (let i = 0; i < 40 && subjects().length < 50; i++) await sleep(250)
+  await until('the items', () => subjects().length >= 50, 10000).catch(() => null)
   seen.push(`rows loaded: ${subjects().length}, first ${subjects()[0]}`)
   await say('The list loads 50 at a time', 1400)
   await press('O', () => keydown(document.body, 'o'))
@@ -53,7 +53,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await sleep(600)
   seen.push(`palette: ${[...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim()).join(', ')}`)
   await press('↵', () => keyHere('Enter'))
-  for (let i = 0; i < 40 && !subjects()[0]?.startsWith('#1:'); i++) await sleep(250)
+  await until('the first item', () => subjects()[0]?.startsWith('#1:'), 10000).catch(() => null)
   seen.push(`oldest first: ${subjects().slice(0, 3).join(' | ')}`)
   await say('To read a feed in the order it was written', 2000)
 

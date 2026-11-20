@@ -1,8 +1,10 @@
 import { askGoogle, gmail, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
-import { GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { hasScope } from '../accounts/oauth.ts'
+import { GOOGLE_TASKS_SCOPE } from '../accounts/google.ts'
 import type { Changes, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 import type { ListRow } from './db.ts'
+import { dueDayKey } from './due.ts'
 import { phrase } from '../text/i18n.ts'
 import type { CalendarAccount } from '../calendar/caldav.ts'
 
@@ -100,11 +102,7 @@ export async function changes(account: CalendarAccount, list: ListRow): Promise<
 }
 
 /** A due value as Google takes it: the day at midnight UTC, dropping any time. */
-function dueOf(due: string | null | undefined) {
-  if (!due) return null
-  const day = due.length === 10 ? due : new Date(due).toLocaleDateString('sv')
-  return `${day}T00:00:00.000Z`
-}
+const dueOf = (due: string | null | undefined) => (due ? `${dueDayKey(due)}T00:00:00.000Z` : null)
 
 function bodyOf(fields: SourceFields) {
   const body: Record<string, unknown> = {}

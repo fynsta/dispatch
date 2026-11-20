@@ -1,7 +1,7 @@
 // What a saved contact holds besides: Anna's numbers, address, birthday, website and note in the person panel; Edit
 // contact adds a number and a birthday to Jonas, written to Google; People by birthday; and the Birthdays calendar, one
 // for every account, Grandma's without an address too, and Google's own birthday events left out. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
   const facts = () => [...document.querySelectorAll('aside.person .person-facts > div')].map((d) => d.innerText.replace(/\s+/g, ' ').trim())
@@ -14,10 +14,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     select.value = value
     select.dispatchEvent(new Event('change', { bubbles: true }))
     await sleep(500)
-  }
-  // The backend keeps real time while the page runs faster: wait for what it does by what shows.
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1200)

@@ -1,21 +1,18 @@
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
-import { saveReceipt } from '../mail/receipts.ts'
+import { findAccount, getAccount, listAccounts } from '../accounts/accounts.ts'
+import { answerReceipt } from '../mail/outgoing.ts'
 import { settings } from '../settings.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as identities from '../mail/identities.ts'
-import * as log from '../log.ts'
 import * as mailbox from '../mail/mailbox.ts'
+import { autoReply, setAutoReply } from '../mail/autoreply.ts'
 import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import * as schedule from '../mail/schedule.ts'
-import * as smtp from '../mail/send.ts'
 import { all as allSources, restOf, roleView, sourceOf, type Source } from '../mail/sources.ts'
 import { moveMail } from '../mail/moving.ts'
 import { ID as FEEDS } from '../feeds/store.ts'
-import { readMessage } from '../mail/reading.ts'
-import { BOOKED } from '../bookings/inMail.ts'
+import { BOOKED } from '../bookings/kinds.ts'
 import { providerOf } from '../mail/providers.ts'
-import { askedBy, receiptFor } from '../mail/receipts.ts'
 import { inboxOf } from '../mail/splits.ts'
 import * as sync from '../mail/sync.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
@@ -92,11 +89,11 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   })
 
   // The account's auto-reply, stored with its mail (mailbox.ts), or null when its host supports none.
-  app.get('/api/autoreply', async (req, res) => res.json(await mailbox.autoReply(getAccount(req.query.account))))
+  app.get('/api/autoreply', async (req, res) => res.json(await autoReply(getAccount(req.query.account))))
 
   app.put('/api/autoreply', async (req, res) => {
     const { accountId, ...value } = req.body
-    res.json(await mailbox.setAutoReply(getAccount(accountId), value))
+    res.json(await setAutoReply(getAccount(accountId), value))
   })
 
   // The account's filters, stored with its mail where the host supports it, else by Dispatch; each change returns them all.
@@ -215,26 +212,10 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
     res.json((Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])) as Booked))
   })
 
-  // Answers a message's read-receipt request: with `send`, the receipt goes to the requested address from the user's
-  // address the message was sent to; either way the message is flagged $MDNSent and noted here so it isn't asked again.
-  // `automatically` means the setting sent it, not the user.
+  // Answers a message's read-receipt request (receipts.ts).
   app.post('/api/receipt', async (req, res) => {
     const { accountId, folder, uid, send, automatically = false } = req.body
-    const account = getAccount(accountId)
-    const parsed = await readMessage(account, folder, uid)
-    const asked = askedBy(parsed)
-    if (!asked) return res.status(400).json({ error: t('This message asks for no read receipt.') })
-    if (send) {
-      const own = new Set(identities.ownAddresses().map((a) => a.toLowerCase()))
-      const to = [parsed.to, parsed.cc].flat().flatMap((a) => a?.value ?? []).find((p) => own.has(p.address?.toLowerCase() ?? ''))?.address?.toLowerCase()
-      const from = await identities.sender(account, to).catch(() => ({ name: account.name, address: account.email }))
-      const raw = await receiptFor(parsed, from, { automatically })
-      // Not saved to Sent, like other mail apps; Gmail and Microsoft save it there themselves.
-      await smtp.deliver(account, raw, { from: from.address, recipients: [asked.address], inReplyTo: parsed.messageId, toSent: false })
-    }
-    if (parsed.messageId) saveReceipt(parsed.messageId, send ? 'sent' : 'refused')
-    await outbox.flag(account, folder, [Number(uid)], '$MDNSent', true).catch((error) => log.warn('receipt: not marked $MDNSent', { account: account.id, error }))
-    log.info(send ? 'receipt: sent' : 'receipt: refused', { account: account.id, automatically })
+    await answerReceipt(getAccount(accountId), { folder, uid }, { send: Boolean(send), automatically })
     res.json({ sent: Boolean(send) })
   })
 
@@ -244,7 +225,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
     const sizes: Record<string, number> = {}
     const where: Map<string, string[]> = new Map()
     for (const { key, accountId, folder, threadId, ids } of req.body.conversations ?? []) {
-      if (accountId === FEEDS || !cached.isOpen() || !listAccounts().some((candidate) => candidate.id === accountId)) continue
+      if (accountId === FEEDS || !cached.isOpen() || !findAccount(accountId)) continue
       const account = getAccount(accountId)
       const at = `${accountId}\n${folder}`
       if (!where.has(at)) where.set(at, await finding.conversationFolders(account, folder).catch(() => []))

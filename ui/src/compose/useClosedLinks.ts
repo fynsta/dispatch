@@ -4,6 +4,7 @@ import { listed, t } from '../i18n'
 import { useCalled } from '../useCalled'
 import { addressedTo } from './drafts'
 import { ownText } from './forgotten'
+import { BARE_ADDRESS } from '../../../server/mail/markdown.ts'
 import type { ClosedLink, Draft } from '../../../server/api/compose.js'
 
 /**
@@ -13,7 +14,7 @@ import type { ClosedLink, Draft } from '../../../server/api/compose.js'
  */
 export function useClosedLinks(draft: Draft) {
   const [closed, setClosed] = useState<ClosedLink[]>([])
-  const linked = useMemo(() => [...new Set([...ownText(draft.text).matchAll(/https:\/\/[^\s()<>[\]]+/g)].map((m) => m[0]))].join(' '), [draft.text])
+  const linked = useMemo(() => [...new Set([...ownText(draft.text).matchAll(new RegExp(BARE_ADDRESS, 'g'))].map((m) => m[0]))].join(' '), [draft.text])
   const everyone = addressedTo(draft).join(',')
   const asksAccess = Boolean(linked && everyone)
   useEffect(() => {

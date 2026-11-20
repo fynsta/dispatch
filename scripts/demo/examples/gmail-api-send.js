@@ -1,12 +1,9 @@
 // A Gmail account sends through Gmail's API, over HTTPS: a reply goes into its conversation, and Gmail files the copy in
 // Sent, where it shows in the conversation. Run with PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/,
 // whose log in backend.log (KEEP=1) says what Gmail's API was given.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, top }) => {
   const seen = []
   const messages = () => [...document.querySelectorAll('.conversation .reader-message')].map((m) => `${m.querySelector('strong')?.textContent}:${m.classList.contains('is-sending') ? 'sending' : 'message'}`).join(', ')
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await say('Anna asks about Thursday, in a Gmail account', 2000)
   await click(row(/Northwind kickoff/))

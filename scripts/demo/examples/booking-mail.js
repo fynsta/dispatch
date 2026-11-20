@@ -1,11 +1,8 @@
 // A flight Gmail put in the calendar says what its booking mail does, which Google keeps from other apps, and shows that
 // mail; Edit makes it an event of one's own in its place, as Google lets no other app change Gmail's. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, pointAt }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const text = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? ''
   const doha = () => [...document.querySelectorAll('.week .event')].find((e) => /Doha/.test(e.querySelector('.event-title')?.textContent ?? ''))
 

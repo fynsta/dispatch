@@ -19,7 +19,7 @@ import { database } from './cacheDb.ts'
 import * as mailConnections from './connections.ts'
 import * as mailFolders from './folders.ts'
 import * as imap from './imap.ts'
-import * as changes from './changes.ts'
+import * as finding from './finding.ts'
 import * as mailMessages from './messages.ts'
 
 vi.mock('imapflow', { spy: true })
@@ -294,7 +294,7 @@ describe('unread counts', () => {
     await sync.soon(account, 'INBOX')
     host.messages('INBOX')[0].flags.add('\\Seen')
     const asked = host.called('status').length
-    expect(await changes.unread(account)).toBe(2)
+    expect(await finding.unread(account)).toBe(2)
     expect(host.called('status')).toHaveLength(asked)
   })
 })

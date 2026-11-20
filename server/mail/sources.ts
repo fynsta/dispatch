@@ -1,4 +1,4 @@
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as cached from './cacheReading.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { keepLinks } from '../calendar/links.ts'
@@ -9,6 +9,7 @@ import { learnOrganizer, meetingOfMail } from './invitations.ts'
 import * as outbox from './outbox.ts'
 import { providerOf } from './providers.ts'
 import { roleSearch } from './foldernames.ts'
+import { idQuery } from '../text/addresses.ts'
 import { serversOnly, tokens } from '../query.ts'
 import * as sync from './sync.ts'
 import type { MailAccount } from './imap.ts'
@@ -20,7 +21,6 @@ import * as cachePages from './cachePages.ts'
 import * as reading from '../calendar/reading.ts'
 import * as mailFolders from './folders.ts'
 import * as finding from './finding.ts'
-import * as changes from './changes.ts'
 import * as mailMessages from './messages.ts'
 
 type ConversationOf = { threadId?: string | null; ids?: string[] }
@@ -159,7 +159,7 @@ function mailSource(account: MailAccount): Source {
     },
     // Changes the server can't receive yet are queued in the outbox and shown as done in the cache.
     setFlag: (path: string, uids: (number | string)[], flag: keyof typeof FLAGS, value: boolean) => outbox.flag(account, path, uids, FLAGS[flag], value),
-    unread: () => changes.unread(account),
+    unread: () => finding.unread(account),
     move: (folder: string, items: Item[], to: To) => outbox.move(account, folder, items, to),
     restore: (move: Moved) => outbox.restore(account, move),
   }
@@ -179,7 +179,7 @@ async function onServer(account: MailAccount, split?: Split | null) {
       const found = await finding.search(account, 'INBOX', `${q} in:inbox`, split.own, SPLIT_MOST)
       return (
         found
-          .flatMap((m) => (m.messageId ? [`rfc822msgid:${m.messageId.replace(/^<|>$/g, '')}`] : []))
+          .flatMap((m) => (m.messageId ? [idQuery(m.messageId)] : []))
           .join(' OR ') || 'rfc822msgid:none@dispatch.invalid'
       )
     }),
@@ -260,7 +260,7 @@ export async function firstFound<T>(accounts: MailAccount[], query: string, read
 export async function callingOff(id: string): Promise<Item | null> {
   const event = reading.event(id)
   const organizer = event?.cancelled && event.organizer?.address
-  const account = organizer && listAccounts().find((a: MailAccount) => a.id === calendars.accountIdOf(event.calendar))
+  const account = organizer && findAccount(calendars.accountIdOf(event.calendar))
   if (!account) return null
   const found = await firstFound([account], `in:inbox from:${organizer} "${event.summary.replace(/"/g, '')}"`, async (account, m) => {
     const parsed = await mailMessages.message(account, m.folder, m.uid).catch(() => null)

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
-import { Hours } from './CalendarView'
+import { Hours } from './grid'
 import { useGuestClocks } from './GuestClocks'
 import { useZoneHours, ZonesProvider } from './zones'
 import type { Person } from '../../../server/api/mail.js'

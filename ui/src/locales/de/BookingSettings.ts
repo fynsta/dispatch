@@ -29,8 +29,6 @@ export default {
   'Your name': 'Dein Name',
   'A sentence': 'Ein Satz',
   'Pick a time for a call.': 'Wähle eine Zeit für ein Gespräch.',
-  '{n} min': '{n} Min.',
-  '{n} h': '{n} Std.',
   '{n} hour': '{n} Stunde',
   '{n} hours': '{n} Stunden',
   '{n} day': '{n} Tag',

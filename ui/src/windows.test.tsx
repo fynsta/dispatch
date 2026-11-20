@@ -51,3 +51,10 @@ it('the ? sheet names ⇧↵ as Shift+Enter on Windows', () =>
     render(<Shortcuts onClose={() => {}} />)
     expect(screen.getByText('Find in the conversation, reading; then ↵ / Shift+Enter next / previous')).toBeInTheDocument()
   }))
+
+it('the key bar names ⌘K as Ctrl+K on Windows', () =>
+  onWindows(async () => {
+    const { start } = await import('../../test/app')
+    await start()
+    expect([...document.querySelectorAll('footer.hints kbd')].map((k) => k.textContent)).toContain('Ctrl+K')
+  }))

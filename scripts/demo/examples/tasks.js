@@ -1,26 +1,21 @@
 // Tasks (TASKS.md): a task from a conversation with T, and ⌘↵ to mark the conversation Done as well; the mark and the
 // strip on a conversation with a task; Tasks with G then K, its keys, and a task from anywhere with ⇧T. The seed has a
 // list of tasks on Radicale beside the account's calendar, and tasks on this Mac.
-async ({ sleep, $, say, press, keydown, typeIn, setValue, click, row, button }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, row, button }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
   const groups = () => [...document.querySelectorAll('.task-group')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())
   const picked = () => $('.tasks-list .task[data-selected] .task-title')?.textContent
   const line = () => $('.quick-task input')
-  // The page runs faster than the servers do: what waits for them waits long enough on its clock.
-  const wait = async (check, timeout = 45000) => {
-    for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
-    return false
-  }
 
   await say('Tasks, beside your mail', 1800)
-  await wait(() => row(/Q4 roadmap review/))
+  await until('the Q4 roadmap review row', () => row(/Q4 roadmap review/), 45000).catch(() => null)
   await click(row(/Q4 roadmap review/))
   await sleep(900)
   await say('T makes a task from the conversation you’re reading')
   await press('T', () => keydown(body, 't'))
-  await wait(line)
+  await until('the line', line, 45000).catch(() => null)
   seen.push(`T opened the line with: ${line()?.value}`)
   await sleep(700)
   setValue(line(), '')
@@ -29,21 +24,21 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, row, button }) 
   seen.push(`it read: ${$('.quick-task .quick-line-read')?.textContent}`)
   await say('⌘↵ makes it, and marks the conversation Done')
   await press('⌘↵', () => keydown(line(), 'Enter', { metaKey: true }))
-  await wait(() => !line())
+  await until('the line gone', () => !line(), 45000).catch(() => null)
   await sleep(1500)
   seen.push(`after ⌘↵, reading the next: ${$('.reader h1')?.textContent}`)
 
   await say('Or ↵ alone, to keep the mail where it is')
   await press('U', () => keydown(body, 'u'))
-  await wait(() => row(/Contract renewal/))
+  await until('the Contract renewal row', () => row(/Contract renewal/), 45000).catch(() => null)
   await click(row(/Contract renewal/))
   await sleep(900)
   await press('T', () => keydown(body, 't'))
-  await wait(line)
+  await until('the line', line, 45000).catch(() => null)
   setValue(line(), '')
   await typeIn(line(), 'Send Anna both signed copies friday !')
   await press('↵', () => keydown(line(), 'Enter'))
-  await wait(() => $('.task-strip'))
+  await until('the task strip', () => $('.task-strip'), 45000).catch(() => null)
   await sleep(600)
   seen.push(`strip: ${$('.task-strip')?.textContent}`)
   await say('The conversation shows its task above it, to tick off right there', 2600)
@@ -54,7 +49,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, row, button }) 
 
   await say('G then K shows all your tasks')
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
-  await wait(() => rows().length)
+  await until('the tasks', () => rows().length, 45000).catch(() => null)
   await sleep(800)
   seen.push(`Today: ${groups().join(' / ')}: ${rows().join(' | ')}`)
   await say('Today: what’s overdue and what’s due, from every list', 2600)
@@ -71,7 +66,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, row, button }) 
   await press('K', () => keydown(body, 'k'))
   await sleep(400)
   await press('H', () => keydown(body, 'h'))
-  await wait(() => $('input[aria-label="When it is due"]'))
+  await until('the due field', () => $('input[aria-label="When it is due"]'), 45000).catch(() => null)
   await typeIn($('input[aria-label="When it is due"]'), 'mon')
   await sleep(500)
   await press('↵', () => keydown($('input[aria-label="When it is due"]'), 'Enter'))
@@ -89,7 +84,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, row, button }) 
 
   await say('⇧T makes a task from anywhere')
   await press('⇧T', () => keydown(body, 'T', { shiftKey: true }))
-  await wait(line)
+  await until('the line', line, 45000).catch(() => null)
   await typeIn(line(), 'Water Jonas’s plants tomorrow 18:00')
   await sleep(700)
   await press('↵', () => keydown(line(), 'Enter'))
@@ -104,7 +99,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, row, button }) 
   await sleep(1200)
   seen.push(`picked with mail: ${picked()}`)
   await press('⇧O', () => keydown(body, 'O', { shiftKey: true }))
-  await wait(() => $('.reader h1')?.textContent.includes('Q4'))
+  await until('the Q4 mail', () => $('.reader h1')?.textContent.includes('Q4'), 45000).catch(() => null)
   await sleep(1500)
   seen.push(`opened: ${$('.reader h1')?.textContent}`)
   await say('', 600)

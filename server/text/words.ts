@@ -4,7 +4,7 @@
  * the rules the window's text follows too (i18n.ts). words.test.ts checks that every text marked in main.ts and the
  * server has an entry and that every notice goes through `t`.
  */
-import { fill, translated, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
+import { say, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
 
 /** German translations, keyed by the English text, or `context|text` where a context sets one apart. */
 export const GERMAN = {
@@ -57,7 +57,7 @@ export const GERMAN = {
   Bell: 'Glocke',
   Drop: 'Tropfen',
   Rise: 'Aufstieg',
-  // main.ts: the folder Save all saves attachments into.
+  // main.ts and routes/files.ts: picking the folder Save all or an export saves into.
   'Save All Attachments': 'Alle Anhänge speichern',
   'Export Mail': 'E-Mails exportieren',
   Save: 'Speichern',
@@ -418,6 +418,7 @@ export const GERMAN = {
   'That event can no longer be read.': 'Dieses Ereignis kann nicht mehr gelesen werden.',
   'That is not a time an event can have.': 'Diese Zeit kann ein Ereignis nicht haben.',
   'An event cannot end before it starts.': 'Ein Ereignis kann nicht enden, bevor es beginnt.',
+  'That is not a way an event can repeat.': 'So kann sich ein Ereignis nicht wiederholen.',
   'There is no invitation to answer.': 'Es gibt keine Einladung zu beantworten.',
   'There is no event to invite to.': 'Es gibt kein Ereignis, zu dem eingeladen werden kann.',
   // feeds.ts and rss.js
@@ -751,7 +752,7 @@ export const GERMAN = {
   'Whisper stopped ({code}).': 'Whisper wurde beendet ({code}).',
   'Whisper couldn’t start: {error}': 'Whisper konnte nicht starten: {error}',
   'Whisper took too long to start.': 'Whisper hat zu lange zum Starten gebraucht.',
-  // Groups and shared mailboxes (see GROUPS.md).
+  // Groups and shared mailboxes.
   'Microsoft hasn’t allowed Dispatch to open shared mailboxes for this account.': 'Microsoft hat Dispatch nicht erlaubt, für dieses Konto geteilte Postfächer zu öffnen.',
   'Microsoft hasn’t allowed Dispatch to open shared mailboxes for this account yet.': 'Microsoft hat Dispatch noch nicht erlaubt, für dieses Konto geteilte Postfächer zu öffnen.',
   'Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.': 'Deine Organisation lässt dich nicht von {address} senden. Ein Exchange-Admin kann dir dafür „Senden als“ oder „Senden im Auftrag von“ erlauben.',
@@ -817,7 +818,7 @@ export const language = () => current
 export const locale = () => (current === 'de' ? 'de' : undefined)
 
 /** Translates `text` into the current language and fills `{name}` placeholders from `vars`; a `context` picks its translation there. */
-export const t = (text: string, vars?: Vars, context?: string) => fill(translated(TABLES[current], text, context), vars)
+export const t = (text: string, vars?: Vars, context?: string) => say(TABLES[current], text, vars, context)
 
 /** Translates `one` or `other` depending on `n`, filling `{n}` and `vars`. */
 export const tn = (n: number, one: string, other: string, vars?: Vars, context?: string) => t(n === 1 ? one : other, { n, ...vars }, context)

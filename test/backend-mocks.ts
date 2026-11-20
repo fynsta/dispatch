@@ -172,9 +172,9 @@ export function standInMocks() {
       'renameFolderOnServer', 'deleteFoldersOnServer',
     ]),
   )
-  standIn(finding, some(mocks.mail, ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders']))
+  standIn(finding, some(mocks.mail, ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders', 'unread']))
   standIn(drafts, some(mocks.mail, ['discardDraft', 'saveDraft', 'draftCount', 'draftReplies']))
-  standIn(changes, some(mocks.mail, ['refresh', 'setFlag', 'move', 'restore', 'unread', 'emptyFolder', 'uidFor']))
+  standIn(changes, some(mocks.mail, ['refresh', 'setFlag', 'move', 'restore', 'emptyFolder', 'uidFor']))
   standIn(correspondents, some(mocks.mail, ['contacts']))
   standIn(watch, some(mocks.mail, ['watch']))
   standIn(connections, some(mocks.mail, ['forget', 'reconnect', 'closeAll']))

@@ -10,7 +10,6 @@ import * as outbox from './outbox.ts'
 import * as scheduler from '../scheduler.ts'
 import { during } from '../stalls.ts'
 import { t } from '../text/words.ts'
-import { wokenElsewhere } from './watch.ts'
 import type { FetchMessageObject as Fetched, FetchQueryObject as Query, MailboxObject, SearchObject, StatusObject, ImapFlow } from 'imapflow'
 import { headOf } from '../text/mime.ts'
 import type { FolderState as State } from './cacheReading.ts'
@@ -406,7 +405,7 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   const keep = async (fetched: Map<number, Fetched>) => {
     const summarised = await mailMessages.summaries(account, path, [...fetched.values()], { full: true })
     cache.put(account.id, path, summarised)
-    if (path === 'INBOX') wokenElsewhere(account.id, summarised.map((m) => m.messageId))
+    if (path === 'INBOX') cache.wokenElsewhere(account.id, summarised.map((m) => m.messageId))
     // An interrupted first sync resumes from here next time.
     if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cached.folder(account.id, path))
   }

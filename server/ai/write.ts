@@ -1,4 +1,5 @@
 import { htmlToText } from '../text/html.ts'
+import { user, type Me } from './summary.ts'
 import type { WriteRequest } from '../api/ai.js'
 
 /*
@@ -15,7 +16,7 @@ const QUOTE_LIMIT = 60_000
  * Prompt for `draft` (instruction, text, selected, quote, replying, to, cc, subject, tidy, names) from `me`. `quote` is the
  * HTML quoted by a reply, or by a forward when `replying` is false; `original` is the same as plain text.
  */
-export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }: Partial<WriteRequest>, me: { name?: string; email: string }, style = '') {
+export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }: Partial<WriteRequest>, me: Me, style = '') {
   const request = instruction.trim()
   // A plain-text original is quoted in the draft with a leading > per line; the UI sends it separately as `original`.
   const mail = quote ? htmlToText(quote).trim() : String(plain).replace(/^[ \t]*>[ \t]?/gm, '').trim()
@@ -56,7 +57,7 @@ export function writing({ instruction = '', text = '', selected = '', quote = ''
 
   const prompt = [heading, original, ...task, ask].filter(Boolean).join('\n\n')
   const system = [
-    `You write email in Dispatch, a mail client, for ${me.name ? `${me.name} <${me.email}>` : me.email}. What you write goes into their draft, which they read before they send it.`,
+    `You write email in Dispatch, a mail client, for ${user(me)}. What you write goes into their draft, which they read before they send it.`,
     [
       '- Answer with the text of the message alone: no subject line, no signature (Dispatch adds theirs below), no remarks about what you did, no placeholders such as [Name]; leave out what you don’t know.',
       '- Plain paragraphs. Markdown only where it helps, for a list or a word in bold.',

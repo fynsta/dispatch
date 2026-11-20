@@ -3,10 +3,11 @@ import { connect as tls } from 'node:tls'
 import { getSecret } from '../secrets.ts'
 import * as log from '../log.ts'
 import { isDown, unreachable } from '../net/reach.ts'
+import { expiring } from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
 import type { Server } from '../api/accounts.js'
-import { isLocal } from './imap.ts'
+import { isLoopback } from '../net/public-only.ts'
 
 /*
  * ManageSieve (RFC 5804): how hosts that filter with Sieve (e.g. Dovecot) accept filter and auto-reply scripts. It runs
@@ -20,7 +21,7 @@ const FRESH = 10 * 60_000 // how long a host's reported capabilities are cached
 
 type SieveAccount = MailAccount & { sieve?: Server }
 
-const probes: Map<string, { extensions: string[] | null; at: number }> = new Map() // account id → { extensions: string[] | null, at }
+const probes = expiring<string, string[] | null>((extensions) => (extensions ? FRESH : RETRY)) // account id → its extensions, null for none
 
 /** Where the account's host accepts Sieve scripts: { host, port } (the IMAP host on 4190). */
 const serverOf = (account: SieveAccount) => account.sieve ?? { host: (account.imap as Server).host, port: PORT }
@@ -32,15 +33,15 @@ const serverOf = (account: SieveAccount) => account.sieve ?? { host: (account.im
 export async function available(account: SieveAccount): Promise<{ extensions: string[] } | null> {
   if (account.kind !== 'password') return null
   const known = probes.get(account.id)
-  if (known && known.at > Date.now() - (known.extensions ? FRESH : RETRY)) return known.extensions && { extensions: known.extensions }
+  if (known !== undefined) return known && { extensions: known }
   try {
     const extensions = await session(account, async (s) => s.extensions)
-    probes.set(account.id, { extensions, at: Date.now() })
+    probes.set(account.id, extensions)
     return { extensions }
   } catch (error) {
     // If the host is unreachable we learn nothing about Sieve support, so don't cache a "no".
     if (isDown(account.id) && unreachable(error)) throw error
-    probes.set(account.id, { extensions: null, at: Date.now() })
+    probes.set(account.id, null)
     log.info('sieve: the host takes no Sieve scripts', { account: account.id, host: serverOf(account).host, error })
     return null
   }
@@ -89,7 +90,7 @@ class Session {
     const s = new Session(account, await connected(tcp({ host, port })))
     let capabilities = await s.response()
     // Any host other than the local machine must upgrade to TLS before the password is sent.
-    if (!isLocal(host)) {
+    if (!isLoopback(host)) {
       if (!capabilities.lines.some(([name]) => name.toUpperCase() === 'STARTTLS')) throw new Error(t('{host} offers no TLS for Sieve.', { host }))
       await s.command('STARTTLS')
       s.attach(await connected(tls({ socket: s.socket, servername: host }), 'secureConnect'))

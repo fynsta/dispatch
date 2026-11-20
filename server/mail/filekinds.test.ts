@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawable, hasPages, kindOf, lookOf, nameParts } from './filekinds.ts'
+import { drawable, hasPages, kindOf, lookOf } from './filekinds.ts'
 
 describe('a file’s kind', () => {
   it('is its extension, up to four letters', () => {
@@ -9,7 +9,6 @@ describe('a file’s kind', () => {
 
   it('has a short name for a long extension', () => {
     expect(kindOf('BoardingPass.pkpass', 'application/vnd.apple.pkpass').label).toBe('PASS')
-    expect(nameParts('BoardingPass.pkpass')).toEqual({ stem: 'BoardingPass', ext: '.pkpass' })
   })
 
   it('comes from the type of a file without an extension', () => {
@@ -25,9 +24,6 @@ describe('a file’s kind', () => {
     expect(kindOf('setup', 'application/x-apple-diskimage')).toEqual({ label: '', tone: 'other' })
   })
 
-  it('takes no dot in a name for an extension', () => {
-    expect(nameParts('Mr. Smith’s long-awaited report')).toEqual({ stem: 'Mr. Smith’s long-awaited report', ext: '' })
-  })
 })
 
 describe('a file the system may draw the first page of', () => {

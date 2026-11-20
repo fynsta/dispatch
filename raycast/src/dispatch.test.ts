@@ -1,13 +1,12 @@
-// The Raycast commands' way to Dispatch, against Dispatch's own server (server/index.js), as the app runs it.
+// The Raycast commands' way to Dispatch, against Dispatch's own server (server/index.ts), as the app runs it.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-// @ts-expect-error: the server is plain JavaScript
 import { saveAccount } from "../../server/accounts/accounts.ts";
-// @ts-expect-error: the server is plain JavaScript
 import { startServer } from "../../server/index.ts";
+import { dispatchLink } from "../../server/system/dispatchLinks.ts";
 import { ask, DispatchError, linkTo } from "./dispatch";
 
 const dir = mkdtempSync(join(tmpdir(), "dispatch-raycast-"));
@@ -76,5 +75,12 @@ describe("links", () => {
       "dispatch://compose?to=anna%40example.com&subject=Lunch+on+Friday%3F",
     );
     expect(linkTo("open")).toBe("dispatch://open");
+  });
+
+  // Raycast's store takes an extension on its own, so it can't import the app's builder.
+  it("are the ones the app builds", () => {
+    const fields = { to: "anna@example.com, ben@example.com", subject: "Lunch & more?", body: "See you\nat 12", from: undefined };
+    expect(linkTo("compose", fields)).toBe(dispatchLink("compose", fields));
+    expect(linkTo("message", { id: "<m1@example.com>", account: "me@example.com" })).toBe(dispatchLink("message", { id: "<m1@example.com>", account: "me@example.com" }));
   });
 });

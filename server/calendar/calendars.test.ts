@@ -116,7 +116,7 @@ describe('subscriptions', () => {
     expect(calendar).toMatchObject({
       source: 'subscription',
       name: 'Team',
-      color: '#1BADF8',
+      color: '#1badf8',
       writable: false,
       hidden: false,
       error: null,
@@ -230,11 +230,11 @@ describe('choices', () => {
     expect(summaries(calendars.between(soon, soon + 24 * HOUR, { hidden: true }))).toEqual(['Lunch'])
     expect(calendars.update(id, { name: '', color: null, hidden: false })).toMatchObject({
       name: 'Team',
-      color: '#1BADF8',
+      color: '#1badf8',
       hidden: false,
     })
     // A color that is not one is left as it is.
-    expect(calendars.update(id, { color: 'red' })).toMatchObject({ color: '#1BADF8' })
+    expect(calendars.update(id, { color: 'red' })).toMatchObject({ color: '#1badf8' })
   })
 
   it('refuses a calendar that does not exist', () => {

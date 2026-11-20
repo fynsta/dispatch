@@ -1,17 +1,15 @@
 import express from 'express'
-import { listAccounts, type Account } from '../accounts/accounts.ts'
+import { findAccount } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import * as smtp from '../mail/send.ts'
 import * as booking from './booking.ts'
-import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf, linkPage, ZONE_SCRIPT, zoneOr, type Form } from './bookpage.ts'
+import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf, linkPage, words, ZONE_SCRIPT, type Form } from './bookpage.ts'
+import { zoneOr } from '../text/zones.ts'
 import * as calendars from './calendars.ts'
 import { draftOf } from './events.ts'
 import type { Broadcast } from '../events.js'
 import * as copy from './copy.ts'
 import * as writing from './writing.ts'
-
-const ownerOfCalendar = (id: string) =>
-  listAccounts().find((a: Account) => a.id === copy.list().find((c) => c.id === id)?.source) ?? null
 
 /** Connects the booking server (booking.ts) to the calendars: busy times, event creation and removal, notices, owner mail. */
 export function startBooking({ broadcast }: { broadcast: Broadcast }) {
@@ -44,7 +42,7 @@ export function startBooking({ broadcast }: { broadcast: Broadcast }) {
     notice: (text) => broadcast({ type: 'notice', text, alert: true, booking: true }),
     // The booking stands even if this mail fails; the notice above has already told the user.
     mailOwner: async (calendar, { subject, text, replyTo }) => {
-      const owner = ownerOfCalendar(calendar)
+      const owner = findAccount(calendars.accountIdOf(calendar))
       if (!owner) return
       try {
         await smtp.send(owner, { to: owner.email, subject, text, replyTo })
@@ -77,7 +75,7 @@ export function bookingPages(app: { set(name: string, value: unknown): void; use
       'x-dispatch': 'booking',
     })
     if (booking.allowed(req.ip)) return next()
-    res.status(429).type('text').send(lang(req) === 'de' ? 'Versuche es später noch einmal.' : 'Try again later.')
+    res.status(429).type('text').send(words(lang(req))('Try again later.'))
   })
   app.get('/book', (req, res) => res.send(homePage({ lang: lang(req) })))
   app.get('/book/zone.js', (req, res) => res.type('js').send(ZONE_SCRIPT))

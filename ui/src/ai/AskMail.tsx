@@ -1,9 +1,10 @@
 import { CalendarDays, Sparkles } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { apiStream } from '../api'
-import { msOf } from '../calendar/calendar'
+import { msOf } from '../../../server/text/dates.ts'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
-import { locale, t, tn, tx } from '../i18n'
+import { t, tn, tx } from '../i18n'
+import { mediumDay } from '../times'
 import { Dialog } from '../components/Dialog'
 import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
@@ -188,13 +189,13 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
                   <CalendarDays size={14} aria-label={t('Event')} />
                 </strong>
                 <span className="ask-subject">{s.event.summary || t('Untitled event')}</span>
-                <time className="muted small">{new Date(msOf(s.event.start)).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
+                <time className="muted small">{mediumDay(new Date(msOf(s.event.start)))}</time>
               </>
             ) : (
               <>
                 <strong>{s.summary.from.name || s.summary.from.address}</strong>
                 <span className="ask-subject">{s.summary.subject || t('(no subject)')}</span>
-                <time className="muted small">{new Date(s.summary.date).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
+                <time className="muted small">{mediumDay(new Date(s.summary.date))}</time>
               </>
             )}
           </button>

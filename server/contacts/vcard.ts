@@ -198,14 +198,19 @@ export function writeGroup({ uid = randomUUID(), name }: { uid?: string; name: s
 /** A property's upper-cased name without group prefix (`item1.`) or parameters. */
 const local = (line: string) => line.split(':')[0].split(';')[0].replace(/^[^.]*\./, '').toUpperCase()
 
-/** The unfolded lines of vCard `text` without the properties named in `drop`, with `add` inserted before END:VCARD. */
-function withLines(text: string, drop: string[], add: string[]) {
-  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
-  const kept = lines.filter((l) => !drop.includes(local(l)))
+/** The lines of vCard `text`, unfolded. */
+const unfolded = (text: string) => text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
+
+/** A card's unfolded `lines` as vCard text, without those `dropped`, with `add` inserted before END:VCARD. */
+function rewritten(lines: string[], dropped: (line: string) => boolean, add: string[]) {
+  const kept = lines.filter((l) => !dropped(l))
   kept.splice(kept.findLastIndex((l) => l.trim().toUpperCase() === 'END:VCARD'), 0, ...add)
   while (kept.at(-1) === '') kept.pop()
   return contentText(kept)
 }
+
+/** vCard `text` without the properties named in `drop`, with `add` inserted before END:VCARD. */
+const withLines = (text: string, drop: string[], add: string[]) => rewritten(unfolded(text), (l) => drop.includes(local(l)), add)
 
 /** Splits a full name as Outlook and Apple show it: first word given name, the rest family name. A Western-name guess, so an unchanged name keeps its existing parts. */
 export const nameParts = (name: string) => {
@@ -226,7 +231,7 @@ const nameLines = (name: string) => {
  * department, and the name parts when the name is unchanged.
  */
 export function withContact(text: string, { name, organization = '', title = '', addresses, labels = {}, details }: { name: string; organization?: string; title?: string; addresses: string[]; labels?: AddressLabels; details?: ContactDetails }) {
-  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
+  const lines = unfolded(text)
   const emails = lines.filter((l) => local(l) === 'EMAIL')
   const valueOf = (line: string) => line.slice(line.indexOf(':') + 1).replace(/^mailto:/i, '').trim().toLowerCase()
   const department = parts(lines.find((l) => local(l) === 'ORG')?.split(/:(.*)/s)[1] ?? '')[1] ?? ''
@@ -234,7 +239,8 @@ export function withContact(text: string, { name, organization = '', title = '',
   const renamed = !card || readCard(card).name !== name
   const four = lines.some((l) => /^VERSION:4/i.test(l.trim()))
   const emailLabels = lines.filter((l) => local(l) === 'X-ABLABEL' && emails.some((e) => lineGroup(e) && lineGroup(e) === lineGroup(l)))
-  return withLines(lines.filter((l) => !emailLabels.includes(l)).join('\r\n'), [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE', ...(details ? DETAIL_LINES : [])], [
+  const replaced = [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE', ...(details ? DETAIL_LINES : [])]
+  return rewritten(lines, (l) => emailLabels.includes(l) || replaced.includes(local(l)), [
     ...(renamed ? nameLines(name) : []),
     ...labelledEmails(lines, addresses.map((a) => ({ line: emails.find((l) => valueOf(l) === a) ?? `EMAIL;TYPE=INTERNET:${a}`, label: labels[a] })), emailLabels),
     ...(organization || department ? [`ORG:${escapeText(organization)}${department ? `;${escapeText(department)}` : ''}`] : []),
@@ -301,15 +307,12 @@ export const withName = (text: string, name: string) => withLines(text, ['FN', '
  * values), using the card's own member property: vCard 4's MEMBER or Apple's X-ADDRESSBOOKSERVER-MEMBER.
  */
 export function withMember(text: string, { add = null, remove = [] }: { add?: string | null; remove?: string[] }) {
-  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
+  const lines = unfolded(text)
   const isMember = (line: string) => local(line) === 'MEMBER' || local(line) === 'X-ADDRESSBOOKSERVER-MEMBER'
   const valueOf = (line: string) => line.slice(line.indexOf(':') + 1).trim().toLowerCase()
   const gone = remove.map((r) => r.toLowerCase())
-  const kept = lines.filter((l) => !(isMember(l) && gone.includes(valueOf(l))))
-  if (add && !kept.some((l) => isMember(l) && valueOf(l) === add.toLowerCase())) {
-    const four = kept.some((l) => local(l) === 'KIND')
-    kept.splice(kept.findLastIndex((l) => l.trim().toUpperCase() === 'END:VCARD'), 0, `${four ? 'MEMBER' : 'X-ADDRESSBOOKSERVER-MEMBER'}:${add}`)
-  }
-  while (kept.at(-1) === '') kept.pop()
-  return contentText(kept)
+  const removed = (line: string) => isMember(line) && gone.includes(valueOf(line))
+  const there = lines.some((l) => !removed(l) && isMember(l) && valueOf(l) === add?.toLowerCase())
+  const four = lines.some((l) => local(l) === 'KIND')
+  return rewritten(lines, removed, add && !there ? [`${four ? 'MEMBER' : 'X-ADDRESSBOOKSERVER-MEMBER'}:${add}`] : [])
 }

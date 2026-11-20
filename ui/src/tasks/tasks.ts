@@ -1,11 +1,11 @@
-import { accountName } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
 import { listColor as colorOfList } from '../../../server/colors.ts'
-import { has } from '../../../server/text/fold.ts'
-import { isDueBy } from '../../../server/tasks/due.ts'
-import { dayKey } from '../../../server/text/dates.ts'
-import { addDays, msOf, sameDay, startOfDay } from '../calendar/calendar'
+import { hasWords } from '../../../server/text/fold.ts'
+import { isDueBy, timed } from '../../../server/tasks/due.ts'
+import { addDays, dayKey, daysBetween, msOf, sameDay, startOfDay } from '../../../server/text/dates.ts'
 import { locale, t } from '../i18n'
 import { computer } from '../platform'
+import { store, stored } from '../stored'
 import { ahead, clock, dayText, describe, type TaskLine } from '../times'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
@@ -32,8 +32,6 @@ export type TaskGroup = { key: string; label: string; detail?: string; late?: bo
 
 /** Midnight of the due day, or null. */
 export const dueDay = (task: Pick<Task, 'due'>) => (task.due ? startOfDay(new Date(msOf(task.due))) : null)
-/** Whether the task is due at a time of day rather than on a day. */
-export const timed = (task: Pick<Task, 'due'>) => Boolean(task.due && task.due.length > 10)
 /** Whether a task is overdue: past its time, or past its due day. */
 export function late(task: Pick<Task, 'due' | 'done'>, now = new Date()) {
   if (!task.due || task.done) return false
@@ -69,8 +67,7 @@ export const dueOf = (line: Pick<TaskLine, 'due' | 'timed'>) => (!line.due ? nul
 /** Display name of a list: "account · list", "Reminders · list", or a local list's own name (the first is "On this Mac" until renamed). */
 export function listName(list: TaskList | undefined, accounts: Account[]) {
   if (!list) return t('No list')
-  // The default local list is stored as "On this Mac" but displayed translated (and as "this computer" on Windows and Linux).
-  if (list.source === 'local') return list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name
+  if (list.source === 'local') return ownName(list)
   // Apple's default list is already called Reminders; don't repeat the word.
   if (list.kind === 'reminders') return [t('Reminders'), 'Reminders'].includes(list.name) ? list.name : `${t('Reminders')} · ${list.name}`
   const account = accounts.find((a) => a.id === list.source)
@@ -86,7 +83,7 @@ export function listGroups(lists: TaskList[], accounts: Account[]): { id: string
   ].filter((g) => g.lists.length > 0)
 }
 
-/** A list's own name under its group heading; the default local list is translated. */
+/** A list's own name under its group heading. The default local list is stored as "On this Mac" but shown translated (and as "this computer" on Windows and Linux). */
 export const ownName = (list: TaskList) => (list.source === 'local' && list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name)
 
 /** Whether a group holds a single list with the group's own name (the lone "On this Mac" list), shown as one row without a heading. */
@@ -100,6 +97,17 @@ export function listFor(lists: TaskList[], { accountId, last }: { accountId?: st
   const writable = lists.filter((l) => l.writable && !l.hidden)
   return (accountId && writable.find((l) => l.source === accountId)) || writable.find((l) => l.id === last) || writable[0] || null
 }
+
+const LAST_LIST = 'tasks.list'
+/** The list a task was last made in, which a new one goes to by default. */
+export const lastList = () => stored<string>(LAST_LIST)
+export const rememberList = (id: string) => store(LAST_LIST, id)
+
+/** Whether a task, not a step, can have `what`: its list keeps it. */
+export const canHave = (task: Pick<Task, 'list' | 'parent'>, lists: TaskList[], what: keyof TaskList['keeps']) => !task.parent && lists.find((l) => l.id === task.list)?.keeps[what] !== false
+
+/** Whether all the tasks can be starred. */
+export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 && tasks.every((task) => canHave(task, lists, 'important'))
 
 /** User-defined order; tasks never reordered come last, by creation time. */
 export const byOrder = (a: Task, b: Task) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.created.localeCompare(b.created)
@@ -166,11 +174,7 @@ export const notesLine = (notes: string) =>
     .find(Boolean) ?? ''
 
 /** Whether every word of `text` appears in the task's title or notes. */
-export function matches(task: Task, text: string) {
-  const words = text.split(/\s+/).filter(Boolean)
-  const said = `${task.title} ${task.notes}`
-  return words.every((w) => has(said, w))
-}
+export const matches = (task: Task, text: string) => hasWords(`${task.title} ${task.notes}`, text)
 
 /**
  * The groups of each view mode. Today: overdue, then today's, with tasks done today and undated tasks (to plan) folded
@@ -206,7 +210,7 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
     const groups = new Map<string, TaskGroup>()
     for (const task of open.filter((t) => t.due && dueDay(t)! > today)) {
       const day = dueDay(task)!
-      const days = Math.round((day.getTime() - today.getTime()) / 86_400_000)
+      const days = daysBetween(today, day)
       const group: Omit<TaskGroup, 'tasks'> =
         days < 8
           ? { key: dayKey(day), label: days === 1 ? t('Tomorrow') : short(day, { weekday: 'long' }), detail: short(day, { weekday: days === 1 ? 'short' : undefined, day: 'numeric', month: 'short' }) }

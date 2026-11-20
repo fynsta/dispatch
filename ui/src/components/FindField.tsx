@@ -1,8 +1,8 @@
 import { Mails, Search, X } from 'lucide-react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { t } from '../i18n'
-import { composingKey, shown, titled } from '../keys'
-import { Action } from '../mail/Toolbar'
+import { composingKey, keyOf, shown, titled } from '../keys'
+import { Action } from './Action'
 import { HeadSearch } from './SectionHead'
 
 /**
@@ -44,7 +44,7 @@ export function FindField({
           onKeyDown={(e) => {
             if (composingKey(e)) return
             if (e.key === 'Escape') onClose()
-            else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && all) all()
+            else if (keyOf(e) === '⌘↵' && all) all()
             else if (!onKeyDown?.(e)) return
             e.preventDefault()
             e.stopPropagation()

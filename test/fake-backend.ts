@@ -2,7 +2,9 @@
 // and /api/events as a stand-in that tests push events into.
 import { act } from '@testing-library/react'
 import { vi } from 'vitest'
-import { FEEDS, formatPerson } from '../ui/src/api'
+import { FEEDS } from '../ui/src/api'
+import { formatPerson } from '../server/text/addresses.ts'
+import { msOf } from '../server/text/dates.ts'
 import type { Account, Identity } from '../server/api/accounts.js'
 import type { AutoReply, Filter, Folder, Message, Moved, Muted, Summary } from '../server/api/mail.js'
 import type { Booking, CalendarEvent, CalendarInfo, Occurrence } from '../server/api/calendar.js'
@@ -42,8 +44,6 @@ export const FOLDERS: Folder[] = [
 ]
 
 export const account = (id: string, email: string, name = ''): Account => ({ id, kind: 'password', name, email })
-
-const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
 /** An occurrence in a calendar, `c1` unless said, from `start` to `end`: ISO instants, or days for an all-day one. */
 export function occurrence(summary: string, start: string, end: string, fields: Partial<Occurrence> = {}): Occurrence {

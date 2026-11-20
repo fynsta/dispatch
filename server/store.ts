@@ -67,8 +67,7 @@ export function openStore(file: string, { version, schema, migrations = {}, rebu
     const steps: (Migration | undefined)[] | null = stored === 0 || stored > version ? null : Array.from({ length: version - stored }, (_, i) => migrations[stored + i + 1])
     const rebuild = stored !== 0 && (!steps || steps.includes(undefined))
     if (rebuild && !rebuildable) throw new Error(stored > version ? newer : `${file} has no way from version ${stored} to ${version}`)
-    db.exec('BEGIN')
-    try {
+    transaction(db, () => {
       if (rebuild) {
         // Dropping a full-text virtual table drops its shadow tables; dropping a table drops its indexes and triggers.
         const tables = (db.prepare("SELECT name, type FROM pragma_table_list WHERE schema = 'main' AND type IN ('table', 'virtual', 'view') AND name NOT LIKE 'sqlite_%'").all() as { name: string, type: string }[])
@@ -77,11 +76,7 @@ export function openStore(file: string, { version, schema, migrations = {}, rebu
       if (stored === 0 || rebuild) db.exec(schema)
       else for (const step of (steps as Migration[])) typeof step === 'function' ? step(db) : db.exec(step)
       db.exec(`PRAGMA user_version = ${version}`)
-      db.exec('COMMIT')
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
-    }
+    })
     // Return the dropped tables' space to the disk.
     if (rebuild) db.exec('VACUUM')
     return db

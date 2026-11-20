@@ -1,5 +1,5 @@
 import { Hash, Mails, Plus, SquarePen } from 'lucide-react'
-import { displayName } from '../api'
+import { displayName, domainOf } from '../../../server/text/addresses.ts'
 import { Avatar } from '../components/Avatar'
 import { t, tn } from '../i18n'
 import { shown as keyShown, useKey } from '../keys'
@@ -27,7 +27,7 @@ export function PeoplePicked({ people, onWrite, onAddToGroup, onNewGroup, onSear
           <li key={p.address}>
             <Avatar person={p} small />
             <span>{displayName(p)}</span>
-            <span className="muted">{p.address?.split('@')[1]}</span>
+            <span className="muted">{p.address && domainOf(p.address)}</span>
           </li>
         ))}
         {people.length > LISTED && <li className="muted small">{t('and {n} more', { n: people.length - LISTED })}</li>}

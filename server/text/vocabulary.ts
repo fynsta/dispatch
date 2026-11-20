@@ -101,6 +101,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     arrival: /^ankunft\b/iu,
     forward: /weitergeleitete (?:nachricht|konversation)|anfang der weitergeleiteten nachricht/iu,
     forwardSubject: /^\s*wg\s*:/iu,
+    replySubject: /^\s*(?:aw|antw|antwort)\s*:/iu,
     original: /Ursprüngliche Nachricht|Originalnachricht/iu,
     reply: /^Am .{4,300}schrieb .{1,200}:\s*$/imu,
     wrote: /(?<!\p{L})(?:Uhr\s+)?schrieb(?!\p{L})/iu,
@@ -212,6 +213,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     arrival: /^arrivo\b/iu,
     forward: /messaggio inoltrato|inizio messaggio inoltrato/iu,
     forwardSubject: /^\s*i\s*:/iu,
+    replySubject: /^\s*r\s*:/iu,
     reply: /^Il .{4,300}ha scritto\s*:\s*$/imu,
     wrote: /(?<!\p{L})ha scritto(?!\p{L})/iu,
     from: /^Da\s*:\s*.+$/imu,
@@ -274,6 +276,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     arrival: /^aankomst\b/iu,
     forward: /doorgestuurd bericht|begin doorgestuurd bericht/iu,
     forwardSubject: /^\s*doorst\s*:/iu,
+    replySubject: /^\s*antw\s*:/iu,
     reply: /^Op .{4,300}schreef .{1,200}:\s*$/imu,
     wrote: /(?<!\p{L})schreef(?!\p{L})/iu,
     from: /^Van\s*:\s*.+$/imu,
@@ -363,6 +366,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     arrival: /^przylot\b/iu,
     forward: /wiadomość przekazana|przekazana wiadomość/iu,
     forwardSubject: /^\s*pd\s*:/iu,
+    replySubject: /^\s*odp\s*:/iu,
     reply: /^.{4,300}napisał(?:a)?\s*:\s*$/imu,
     wrote: /(?<!\p{L})napisał(?:a)?(?!\p{L})/iu,
     from: /^Od\s*:\s*.+$/imu,
@@ -407,6 +411,8 @@ export const SHARED: Record<string, RegExp> = {
   phone: /^tel\.?(?!\p{L})\s*:?\s*/iu,
   reference: /^(?:pnr|codice pnr)(?!\p{L})\s*:?\s*/iu,
   issued: /\bNV[AB]\b/u,
+  // Re in every language, SV in the Nordic ones and VS in Finnish, which have no vocabulary of their own.
+  replySubject: /^\s*(?:re|sv|vs)\s*(?:\[\d+\])?\s*[:：]/iu,
 }
 
 /** The words of a typed time, as a quick line reads it: alternatives in lower case, whole words, as regex sources. */

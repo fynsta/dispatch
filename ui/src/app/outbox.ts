@@ -3,25 +3,31 @@ import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './shared'
 import type { Outbox } from '../../../server/api/compose.js'
-import type { Scheduled } from '../../../server/api/later.js'
+import type { Reminder, Scheduled } from '../../../server/api/later.js'
+import { timeInSentence } from '../times'
+
+/** A message's subject and recipients as a command names them. */
+export const addressed = ({ subject, to }: { subject?: string | null; to: string }) => ({ subject: subject || t('(no subject)'), to: to.replace(/[\s,]+$/, '') })
 
 /**
  * Actions on everything queued for unreachable servers: offline changes (to call off), mail sent offline (to edit),
  * retrying, and reply reminders (to stop waiting).
  */
 export function outboxActions({
-  accounts,
+  accountOf,
   notify,
   setOverlay,
   outbox,
   scheduled,
+  reminders,
   refreshOutbox,
   refreshScheduled,
   editScheduled,
   reload,
-}: Pick<Shared, 'accounts' | 'notify' | 'setOverlay'> & {
+}: Pick<Shared, 'accountOf' | 'notify' | 'setOverlay'> & {
   outbox: Outbox
   scheduled: Scheduled
+  reminders: Reminder[]
   refreshOutbox: () => void
   refreshScheduled: () => void
   /** Takes a message off the schedule and reopens it in the composer. */
@@ -29,19 +35,25 @@ export function outboxActions({
   /** Reloads the list, keeping the pages below the newest. */
   reload: () => void
 }) {
-  const emailOf = (id: string) => accounts?.find((a) => a.id === id)?.email ?? id
+  const emailOf = (id: string) => accountOf(id)?.email ?? id
+  const editCommand = (s: Scheduled['sends'][number], group: string) => ({ id: `send:${s.id}`, ...named('Edit {subject} to {to}', addressed(s)), group, accountId: s.accountId, run: () => editScheduled(s.id) })
   const waitingCommands = (): (Command & { accountId?: string })[] => [
     ...outbox.waiting.filter((w) => !w.wakes).map((w) => ({ id: `outbox:${w.id}`, label: t('Call off: {what}', { what: w.what }), group: t('Waiting for {account}', { account: emailOf(w.accountId) }), accountId: w.accountId, run: () => callOff(w.id) })),
-    ...scheduled.sends
-      .filter((s) => s.soon)
-      .map((s) => ({
-        id: `send:${s.id}`,
-        ...named('Edit {subject} to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
-        group: t('Waiting for {account} to send', { account: emailOf(s.accountId) }),
-        accountId: s.accountId,
-        run: () => editScheduled(s.id),
-      })),
+    ...scheduled.sends.filter((s) => s.soon).map((s) => editCommand(s, t('Waiting for {account} to send', { account: emailOf(s.accountId) }))),
     ...(outbox.offline.length || outbox.waiting.length ? [{ id: 'outbox-retry', label: t('Try again now'), group: t('Offline'), run: tryAgain }] : []),
+  ]
+
+  /** Messages scheduled for later, to edit, and reply reminders, to stop. */
+  const laterCommands = (): Command[] => [
+    ...scheduled.sends
+      .filter((s) => !s.soon)
+      .map((s) => editCommand(s, s.error ? t('Not sent yet: {error}', { error: s.error }) : t('Scheduled for {time}', { time: timeInSentence(new Date(s.at)) }))),
+    ...reminders.map((r) => ({
+      id: `remind:${r.id}`,
+      ...named('Stop waiting for a reply to {subject}', { subject: r.subject || t('(no subject)') }),
+      group: t('Back {time} if nobody answers', { time: timeInSentence(new Date(r.at)) }),
+      run: () => cancelReminder(r.id),
+    })),
   ]
 
   /** Cancels a queued offline change; the list reverts to how it was before. */
@@ -77,5 +89,5 @@ export function outboxActions({
       .finally(refreshScheduled)
   }
 
-  return { tryAgain, showWaiting, cancelReminder, waitingCommands }
+  return { tryAgain, showWaiting, waitingCommands, laterCommands }
 }

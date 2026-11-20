@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import * as log from './log.ts'
 import { dataDir } from './platform.ts'
 
@@ -61,12 +61,18 @@ export function readData(name: string, fallback: any): any {
   }
 }
 
-/** Writes atomically: to a temporary file (mode 0600) beside it, then renames it over the target. */
+/** Writes the data file `name` atomically (see writeWhole). */
 export function writeData(name: string, value: unknown) {
-  mkdirSync(dataDir(), { recursive: true })
   const path = file(name)
-  const temporary = file(`.${name}.${process.pid}.${randomUUID()}.tmp`)
   const text = JSON.stringify(value, null, 2)
+  writeWhole(path, text)
+  parsed.set(path, { stamp: stampOf(statSync(path, { bigint: true })), value: frozen(JSON.parse(text)) })
+}
+
+/** Writes `text` to `path` atomically: to a temporary file (mode 0600) beside it, fsynced, then renamed over the target. */
+export function writeWhole(path: string, text: string) {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  const temporary = join(dirname(path), `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`)
   const fd = openSync(temporary, 'w', 0o600)
   try {
     writeSync(fd, text)
@@ -83,5 +89,4 @@ export function writeData(name: string, value: unknown) {
     unlinkSync(temporary)
     throw error
   }
-  parsed.set(path, { stamp: stampOf(statSync(path, { bigint: true })), value: frozen(JSON.parse(text)) })
 }

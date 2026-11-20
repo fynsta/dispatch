@@ -48,19 +48,23 @@ export function codeOf({ subject = '', text = '', html = '' }: { subject?: strin
   const languages = languagesOf({ subject, text, html }) as string[]
   const codeWords = wordsFor('code', languages)
   if (html && codeWords.test(`${subject}\n${text}\n${html}`)) {
-    const { document } = parseHTML(html.slice(0, READ * 10))
+    const head = html.slice(0, READ * 10)
+    const { document } = parseHTML(head)
     // A styled code element beats a nearby order or phone number, but the message must still use code words.
     const codes = new Set(
       [...document.querySelectorAll('*')]
         .filter((e) => setApart(e) && CODE_ELEMENT.test(e.textContent.trim()))
-        .map((e) => e.textContent.trim().replace(/[ -]/g, '')),
+        .map((e) => typed(e.textContent.trim())),
     )
     const preferred = codes.size === 1 ? [...codes][0] : null
-    const found = codeIn(subject ?? '', htmlToText(html.slice(0, READ * 10)), languages, preferred)
+    const found = codeIn(subject ?? '', htmlToText(head), languages, preferred)
     if (found) return found
   }
   return codeIn(subject ?? '', text ?? '', languages)
 }
+
+/** A code as it is typed, without the spaces or hyphens it is grouped with. */
+const typed = (code: string) => code.replace(/[ -]/g, '')
 
 /** Whether the element looks like a code display: a <code>/<kbd>/<samp> tag, or styled or named like one. */
 function setApart(element: Element) {
@@ -86,6 +90,7 @@ function codeIn(subject: string, text: string, languages: string[], preferred: s
   if (!labels.length) return null
   let best: { code: string; score: number } | null = null
   const consider: (code: string, start: number, end: number, mixed: boolean) => void = (code, start, end, mixed): void => {
+    const asTyped = typed(code)
     const alone = aloneOnLine(all, start, end)
     const distance = Math.min(
       ...labels.map((s) => {
@@ -93,7 +98,7 @@ function codeIn(subject: string, text: string, languages: string[], preferred: s
           const gap = all.slice(s.end, start)
           // A number between label and candidate, as in "registration number 304580906 and authorisation code of
           // LB002119 … LT-08130", is what the label refers to, unless the mail styles the candidate as the code.
-          if (/\d{3}/.test(gap) && code.replace(/[ -]/g, '') !== preferred) return Infinity
+          if (/\d{3}/.test(gap) && asTyped !== preferred) return Infinity
           // Must come right after the label ("code: X7K2PQ") or alone on its own line below it.
           if (mixed && !alone && !/^[\s:：]*(?:\p{L}{1,8})?[\s:：]*$/iu.test(gap)) return Infinity
           return gap.length <= (alone ? LINE_AFTER : AFTER) ? gap.length : Infinity
@@ -106,8 +111,8 @@ function codeIn(subject: string, text: string, languages: string[], preferred: s
     if (distance === Infinity) return
     // A year ("© 2026") isn't a code, unless the label comes right before it.
     if (/^(?:19|20)\d\d$/.test(code) && distance > 3) return
-    const score = distance - (alone ? 60 : 0) - (code.replace(/[ -]/g, '') === preferred ? 120 : 0)
-    if (!best || score < best.score) best = { code: code.replace(/[ -]/g, ''), score }
+    const score = distance - (alone ? 60 : 0) - (asTyped === preferred ? 120 : 0)
+    if (!best || score < best.score) best = { code: asTyped, score }
   }
   for (const m of all.matchAll(DIGITS)) {
     const start = m.index + m[0].length - m[1].length

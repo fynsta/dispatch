@@ -6,7 +6,7 @@ import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { anchor, authority } from '../../test/smime.ts'
 import { listAccounts, saveAccount } from '../accounts/accounts.ts'
-import * as graph from '../accounts/graph.ts'
+import * as graph from './graphmail.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { savePgp, saveSmime } from '../trust/own-keys.ts'
 import { setSecret } from '../secrets.ts'
@@ -23,7 +23,7 @@ import { PROVIDER_LARGEST } from './providers.ts'
 vi.mock('nodemailer', { spy: true })
 vi.mock('./drafts.ts', { spy: true })
 vi.mock('../accounts/oauth.ts', { spy: true })
-vi.mock('../accounts/graph.ts', { spy: true })
+vi.mock('./graphmail.ts', { spy: true })
 
 const transport = { sendMail: vi.fn(async () => ({})), verify: vi.fn(async () => true) }
 const { createTransport } = nodemailer

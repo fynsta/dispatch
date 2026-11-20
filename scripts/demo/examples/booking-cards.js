@@ -1,13 +1,7 @@
 // Mail that books a train, a table, a ticket or an appointment shows it in a card above it, read from the markup it carries
 // or from its text, with Show in calendar for the event Gmail made of it, else Add to calendar.
-async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
   const seen = []
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   const card = () => $('.booked-cards')
   const lines = () => [...document.querySelectorAll('.booked-cards .booked-head, .booked-cards .booked-row, .booked-cards .booked-foot, .booked-change')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
   const back = () => press('U', () => keydown(document.body, 'u'))
@@ -58,12 +52,12 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
       subject: 'Your appointment with Swapfiets',
       html: `<p>Hi Mila,</p><p>Your appointment with Swapfiets is confirmed. See you soon!</p>${cells(['When', `${long(bike)}, 17:30`], ['Where', 'Swapfiets Store Frankfurt'], ['Address:', 'Ahornstraße 98, 60316 Frankfurt am Main'])}`,
     })
-    await until(() => row(/Order 842163957201/) && row(/Bellavista/) && row(/Rams/) && row(/Swapfiets/))
+    await until('the mail', () => row(/Order 842163957201/) && row(/Bellavista/) && row(/Hawks/) && row(/Swapfiets/))
     await sleep(1500)
 
     await say('A train booking shows its journey above the message', 2400)
     await click(row(/Order 842163957201/))
-    await until(card)
+    await until('the card', card)
     seen.push(`train: ${lines().join(' | ')}`)
     await pointAt(card())
     await shot('train-booking')
@@ -77,7 +71,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await say('A table at a restaurant, and for how many', 2400)
     await click(row(/Bellavista/))
-    await until(() => card() && /Bellavista/.test(lines().join()))
+    await until('the Bellavista card', () => card() && /Bellavista/.test(lines().join()))
     seen.push(`table: ${lines().join(' | ')}`)
     await pointAt(card())
     await shot('table-booking')
@@ -88,7 +82,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await say('Tickets, read from the markup they carry, with the seats', 2800)
     await click(row(/Hawks/))
-    await until(() => card() && /Meridian/.test(lines().join()))
+    await until('the Meridian card', () => card() && /Meridian/.test(lines().join()))
     seen.push(`ticket: ${lines().join(' | ')}`)
     await pointAt(card())
     await shot('ticket-booking')
@@ -99,7 +93,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await say('An appointment Gmail hasn’t put in the calendar yet', 2600)
     await click(row(/Swapfiets/))
-    await until(() => card() && /Swapfiets/.test(lines().join()))
+    await until('the Swapfiets card', () => card() && /Swapfiets/.test(lines().join()))
     seen.push(`appointment: ${lines().join(' | ')}`)
     await pointAt(button(/Add to calendar/))
     await say('Add to calendar makes it, titled as Gmail would', 2600)
@@ -109,9 +103,9 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await say('Show in calendar opens the game’s event', 2200)
     await click(row(/Hawks/))
-    await until(() => card() && button(/Show in calendar/))
+    await until('Show in calendar', () => card() && button(/Show in calendar/))
     await click(button(/Show in calendar/))
-    await until(() => $('.calendar') && /Seattle Hawks vs\. Denver Peaks/.test($('.calendar').innerText))
+    await until('the event in the calendar', () => $('.calendar') && /Seattle Hawks vs\. Denver Peaks/.test($('.calendar').innerText))
     seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Seattle Hawks vs\. Denver Peaks/)[0]}`)
     await sleep(3500)
   } catch (e) {

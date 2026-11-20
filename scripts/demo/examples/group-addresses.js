@@ -1,13 +1,10 @@
 // Group addresses: mail that came to you through a Microsoft 365 group says "to Team" in the list, the person panel
 // says what the group is, ⇧L answers it, and the organisation's distribution lists are suggested in To, marked as what they are. Run with
 // PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => subjects().length >= 2)
   await until('“to Team”', () => $('.list-row .to-group'))
   await sleep(1200)

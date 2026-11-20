@@ -1,13 +1,12 @@
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { findAccount, getAccount } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { doer, say, told, wait } from './writing.ts'
 import * as log from '../log.ts'
 import { isAddress } from '../text/addresses.ts'
-import { forget, labelDeleted, recordAt, savedContacts } from './pictures.ts'
+import { forget, recordAt, savedContacts } from './pictures.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
 import type { Content, Where } from './duplicates.ts'
-import { contactsWith, peopleApi } from './google.ts'
 import { sourceOf } from './sources.ts'
 import type { ContactSource, Fields } from './sources.ts'
 import { cleanLabels } from './address-labels.ts'
@@ -53,7 +52,7 @@ type EditAction = SaveAction & { title: string; addresses: string[]; labels: Add
 export const lineOf = (place: Where) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
 
 /** A place's display name for notices: the account's address or the address book's name. */
-export const nameOf = (place: Where) => (place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : (listAccounts().find((a: Account) => a.id === place.account)?.email ?? ''))
+export const nameOf = (place: Where) => (place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : (findAccount(place.account)?.email ?? ''))
 
 /** Queues adding `address` as a contact (`name`, `organization`) to the account or `{ book }`, unless saved already. Throws at once when the account lacks the permission, so it can be requested. */
 export async function saveContact(account: Target, { address, name = '', organization = '' }: { address: string; name?: string; organization?: string }) {
@@ -183,53 +182,4 @@ async function setPicture(place: Where, picture: Picture) {
   const { account, source } = writerAt(place)
   await source.setPhoto(account, place.contact!, picture)
   forget(account.id)
-}
-
-/*
- * Contact group writes: Google labels, made and changed with the same permission as Save to contacts. Someone added to
- * a label who isn't a contact yet is saved as one first, since a label holds only contacts.
- */
-
-/** Creates an empty label in a Google account; returns its resource name, the group id. */
-export async function newGoogleGroup(account: Account, name: string) {
-  const made = await peopleApi(account, 'contactGroups', { method: 'POST', body: { contactGroup: { name } } })
-  forget(account.id)
-  log.info('contacts: made a label', { account: account.id })
-  return made.resourceName
-}
-
-/** Renames a Google label, or deletes it when `rename` is empty; its contacts are kept. */
-export async function changeGoogleLabel(account: Account, group: string, { rename }: { rename?: string | null }) {
-  if (rename) {
-    const label = await peopleApi(account, group)
-    await peopleApi(account, group, { method: 'PUT', body: { contactGroup: { name: rename, etag: label.etag } } })
-  } else {
-    await peopleApi(account, `${group}?deleteContacts=false`, { method: 'DELETE' })
-    labelDeleted(account.id, group)
-  }
-  forget(account.id)
-  log.info(rename ? 'contacts: renamed a label' : 'contacts: deleted a label', { account: account.id })
-}
-
-/** Adds someone to a Google label (saving them as a contact first if needed) or removes an address from it. */
-export async function changeGoogleGroup(account: Account, group: string, { add, remove }: { add?: { address: string; name?: string }; remove?: string }) {
-  if (add) {
-    const address = String(add.address).trim().toLowerCase()
-    let [contact] = await contactsWith(account, address)
-    if (!contact) {
-      const name = String(add.name ?? '').trim()
-      const made = await peopleApi(account, 'people:createContact?personFields=names,emailAddresses', {
-        method: 'POST',
-        body: { ...(name && { names: [{ unstructuredName: name }] }), emailAddresses: [{ value: address }] },
-      })
-      contact = made.resourceName
-    }
-    await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
-  }
-  if (remove) {
-    const contacts = await contactsWith(account, String(remove).trim().toLowerCase())
-    if (contacts.length) await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToRemove: contacts } })
-  }
-  forget(account.id)
-  log.info('contacts: changed who is in a label', { account: account.id })
 }

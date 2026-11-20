@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import { BlockList, isIPv4 } from 'node:net'
+import { hostOf } from './net/hosts.ts'
+import { hostIn, isLoopback, isPrivateAddress } from './net/public-only.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
@@ -129,8 +132,6 @@ export function handOverEach(key: string, items: () => { id: string; body: () =>
 
 let emit: Broadcast = () => {}
 let timer: scheduler.Loop | null = null
-let ticking: Promise<unknown> | null = null
-let again = false
 let events: scheduler.Loop | null = null // the server's news stream, while linked
 let listening = false // whether that stream is open
 
@@ -146,41 +147,36 @@ export const publicAddress = () => (linked() ? (settings().server?.public ?? nul
 /** Tells the windows what a part heard from the server or changed here. */
 export const announce = (event: ServerEvent) => emit(event)
 
+const TAILNET = new BlockList()
+TAILNET.addSubnet('100.64.0.0', 10)
+/** Whether `host` is a Tailscale name or address, which only the user's own devices reach. */
+const onTailnet = (host: string) => host.endsWith('.ts.net') || (isIPv4(host) && TAILNET.check(host))
+
 /** Whether `url` may carry passwords: HTTPS, or HTTP only to this machine or a Tailscale address (the traffic stays local or encrypted). */
 export function safe(url: string) {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return false
-  }
-  if (parsed.protocol === 'https:') return true
-  if (parsed.protocol !== 'http:') return false
-  const host = parsed.hostname.replace(/^\[|\]$/g, '')
-  // 127.* counts only as an IP address; a name like 127.evil.example.com is not local.
-  if (['localhost', '::1'].includes(host) || /^127\.\d+\.\d+\.\d+$/.test(host) || host.endsWith('.ts.net')) return true
-  const [first, second] = host.split('.').map(Number)
-  return first === 100 && second >= 64 && second < 128 && /^\d+\.\d+\.\d+\.\d+$/.test(host)
+  const host = hostIn(url)
+  if (host === null) return false
+  const { protocol } = new URL(url)
+  return protocol === 'https:' || (protocol === 'http:' && (isLoopback(host) || onTailnet(host)))
 }
 
 /** The reason `url` can't be the server's public address, as a message; null when it can. */
 export function publicProblem(url: string) {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return t('That isn’t an address.')
-  }
+  const host = hostIn(url)
+  if (host === null) return t('That isn’t an address.')
   // The demo's local server (scripts/demo/run.sh) stands in for a public one.
-  if (process.env.DISPATCH_LOCAL_BOOKING === '1' && /^(127\.0\.0\.1|localhost)$/.test(parsed.hostname)) return null
-  if (parsed.protocol !== 'https:') return t('People book through it from anywhere, so it needs an https:// address.')
-  const host = parsed.hostname.replace(/^\[|\]$/g, '')
-  if (['localhost', '::1'].includes(host) || /^127\.\d+\.\d+\.\d+$/.test(host) || host.endsWith('.localhost')) return t('That address is this machine’s own, which nobody else reaches.')
+  if (process.env.DISPATCH_LOCAL_BOOKING === '1' && isLoopback(host)) return null
+  if (new URL(url).protocol !== 'https:') return t('People book through it from anywhere, so it needs an https:// address.')
+  if (isLoopback(host)) return t('That address is this machine’s own, which nobody else reaches.')
   if (host.endsWith('.ts.net')) return t('That is a Tailscale address, which only your own devices reach.')
-  const [first, second] = host.split('.').map(Number)
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && ((first === 100 && second >= 64 && second < 128) || first === 10 || (first === 192 && second === 168) || (first === 172 && second >= 16 && second < 32)))
-    return t('That address is a private network’s, which people outside don’t reach.')
+  if (isPrivateAddress(host)) return t('That address is a private network’s, which people outside don’t reach.')
   return null
+}
+
+/** An address as typed, without a trailing slash, and with https:// when it names no scheme. */
+const addressFrom = (typed: string) => {
+  const address = String(typed ?? '').trim().replace(/\/+$/, '')
+  return !address || /^[a-z]+:\/\//i.test(address) ? address : `https://${address}`
 }
 
 /** Whether booking is available: linked to a server with a public address, and calendars on. */
@@ -192,13 +188,12 @@ export const bookable = () => Boolean(publicAddress()) && calendarOn()
  */
 export async function setPublic(address: string) {
   if (!linked()) throw new Error(t('Link Dispatch to a server first.'))
-  address = String(address ?? '').trim().replace(/\/+$/, '')
+  address = addressFrom(address)
   if (!address) {
     updateSettings({ server: { ...settings().server, public: undefined } })
     soon()
     return { public: null, answers: null }
   }
-  if (!/^[a-z]+:\/\//i.test(address)) address = `https://${address}`
   const problem = publicProblem(address)
   if (problem) throw new Error(problem)
   updateSettings({ server: { ...settings().server, public: address } })
@@ -251,19 +246,18 @@ export async function call(method: string, path: string, body?: unknown, { url =
  * unreachable or rejects the token.
  */
 export async function link(url: string, token: string) {
-  url = String(url ?? '').trim().replace(/\/+$/, '')
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`
+  url = addressFrom(url)
   if (!safe(url)) throw new Error(computer(t('Passwords go to the server, so it needs an https:// address (or http:// on this Mac or over Tailscale).')))
   const hello = await call('GET', '/api/link', undefined, { url, token: String(token ?? '').trim() }).catch((error) => {
-    throw error.status ? error : new Error(t('No Dispatch server answers at {host}.', { host: new URL(url).host }))
+    throw error.status ? error : new Error(t('No Dispatch server answers at {host}.', { host: hostOf(url) }))
   })
-  if (!hello.dispatch) throw new Error(t('What answers at {host} isn’t a Dispatch server.', { host: new URL(url).host }))
+  if (!hello.dispatch) throw new Error(t('What answers at {host} isn’t a Dispatch server.', { host: hostOf(url) }))
   setSecret(TOKEN, String(token).trim())
   // Use the same address for booking unless only this Mac or its network can reach it; a different one can be set later.
   const open = !publicProblem(url) && (await answersAt(url))
   updateSettings({ server: { url, ...(open && { public: url }) } })
   saveHandedOver({})
-  log.info('link: linked to a Dispatch server', { host: new URL(url).host })
+  log.info('link: linked to a Dispatch server', { host: hostOf(url) })
   listen()
   await tick()
   return status()
@@ -317,25 +311,16 @@ export function soon() {
 }
 
 /** Hands the server what changed since last time, stage by stage. */
-function tick() {
-  if (!linked()) return Promise.resolve()
-  if (ticking) {
-    again = true
-    return ticking
-  }
-  ticking = during('link', handAll)
+const tick = scheduler.oneAtATime(async () => {
+  if (!linked()) return
+  await during('link', handAll)
     .then(() => (state = { reachable: true, error: null, at: new Date().toISOString() }))
     .catch((error) => {
       if (state.error !== error.message) log.warn('link: could not hand over to the Dispatch server', { error })
       state = { ...state, reachable: false, error: error.message }
     })
-    .finally(() => {
-      ticking = null
-      emit({ type: 'server' })
-      if (again) (again = false), tick()
-    })
-  return ticking
-}
+  emit({ type: 'server' })
+})
 
 async function handAll() {
   let failure: unknown = null

@@ -5,21 +5,24 @@
  * can see, the link stays as pasted. The same permission gives who may open a document, so sending a link to people
  * who can't open it can ask first.
  */
-import { FILES_SCOPE, GRAPH } from '../accounts/graph.ts'
+import { askGoogle, askGraph } from '../accounts/apis.ts'
+import { FILES_SCOPE, notConsented, oneDriveAt } from '../accounts/graph.ts'
 import * as log from '../log.ts'
+import { expiring } from '../scheduler.ts'
 import { domainOf } from '../text/addresses.ts'
-import { accessToken, GOOGLE_DRIVE_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { hasScope } from '../accounts/oauth.ts'
+import { DRIVE, GOOGLE_DRIVE_SCOPE } from '../accounts/google.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { ClosedLink } from '../api/compose.js'
 
-const TIMEOUT = 10_000
-const KEPT = 10 * 60_000
+// What Drive and Graph answer for a document the account can't see.
+const UNSEEN = [403, 404]
 
 export type Document = { provider: 'google'; id: string } | { provider: 'microsoft'; id?: undefined }
 
 export type Readers = { anyone: boolean; domains: string[]; people: string[]; unsure: boolean }
 
-const known: Map<string, { name: string; at: number }> = new Map() // link → { name, at }
+const known = expiring<string, string>(10 * 60_000) // link → its document's name
 
 /** The provider of the document a link points to (with the file ID for Google); null for other links. */
 export function documentOf(link: string): Document | null {
@@ -35,28 +38,32 @@ export function documentOf(link: string): Document | null {
     const id = url.pathname.match(/\/(?:d|folders)\/([\w-]{10,})/)?.[1] ?? url.searchParams.get('id')
     return id ? { provider: 'google', id } : null
   }
-  if (host === '1drv.ms' || host === 'onedrive.live.com' || host.endsWith('.sharepoint.com')) return { provider: 'microsoft' }
-  return null
+  return oneDriveAt(host) ? { provider: 'microsoft' } : null
 }
 
 /** Graph's ID for a shared link: u! and the link in base64url (see "Accessing shared DriveItems"). */
 export const shareId = (link: string) => `u!${Buffer.from(link).toString('base64url')}`
 
-async function ask(url: string, token: string): Promise<string | null> {
-  const response = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT) })
-  if (!response.ok) return null
-  return (await response.json()).name ?? null
+/**
+ * What Drive or Graph answers at `path` as `account`; undefined where the account can't see the document, or where a
+ * Google account hasn't granted the permission. Microsoft refuses the token instead, which `quietly` passes over.
+ */
+async function askAs(account: Account, provider: Document['provider'], path: string): Promise<any> {
+  if (provider === 'microsoft') return askGraph(account, path, { scope: FILES_SCOPE, absent: UNSEEN })
+  if (await hasScope(account, GOOGLE_DRIVE_SCOPE)) return askGoogle(account, `${DRIVE}${path}`, { name: 'Drive', absent: UNSEEN })
 }
 
+/** `asked`, or null where it failed; logged unless the account hasn't consented. */
+const quietly = <T>(asked: Promise<T>, what: string, account: Account) =>
+  asked.catch((error) => {
+    if (!notConsented(error)) log.warn(`doclinks: could not ask ${what}`, { account: account.id, provider: account.kind, error })
+    return null
+  })
+
 /** The document's name as `account` sees it; null if the account can't see it or hasn't granted the permission. */
-async function nameAs(account: Account, document: Document, link: string) {
-  if (document.provider === 'google') {
-    if (!(await hasScope(account, GOOGLE_DRIVE_SCOPE))) return null
-    return ask(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(document.id)}?fields=name&supportsAllDrives=true`, await accessToken(account))
-  }
-  // Microsoft refuses to issue a token for a scope the account hasn't granted.
-  const token = await accessToken(account, FILES_SCOPE).catch(() => null)
-  return token && ask(`${GRAPH}shares/${shareId(link)}/driveItem?$select=name`, token)
+async function nameAs(account: Account, document: Document, link: string): Promise<string | null> {
+  const path = document.provider === 'google' ? `files/${encodeURIComponent(document.id)}?fields=name&supportsAllDrives=true` : `shares/${shareId(link)}/driveItem?$select=name`
+  return (await askAs(account, document.provider, path))?.name ?? null
 }
 
 /**
@@ -67,14 +74,11 @@ export async function documentName(link: string, accounts: Account[]) {
   const document = documentOf(link)
   if (!document) return null
   const kept = known.get(link)
-  if (kept && kept.at > Date.now() - KEPT) return kept.name
+  if (kept) return kept
   for (const account of accounts.filter((a) => a.kind === document.provider)) {
-    const name = await nameAs(account, document, link).catch((error) => {
-      log.warn('doclinks: could not ask for a document’s name', { account: account.id, provider: document.provider, error })
-      return null
-    })
+    const name = await quietly(nameAs(account, document, link), 'for a document’s name', account)
     if (!name) continue
-    known.set(link, { name, at: Date.now() })
+    known.set(link, name)
     return name
   }
   return null
@@ -90,13 +94,9 @@ async function openersAs(account: Account, document: Document, link: string): Pr
   const domain = domainOf(account.email)
   const readers: Readers = { anyone: false, domains: [], people: [], unsure: false }
   if (document.provider === 'google') {
-    if (!(await hasScope(account, GOOGLE_DRIVE_SCOPE))) return null
-    const response = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(document.id)}?fields=name,permissions(type,emailAddress,domain)&supportsAllDrives=true`,
-      { headers: { authorization: `Bearer ${await accessToken(account)}` }, signal: AbortSignal.timeout(TIMEOUT) },
-    )
-    if (!response.ok) return null
-    const { name, permissions } = await response.json()
+    const file = await askAs(account, 'google', `files/${encodeURIComponent(document.id)}?fields=name,permissions(type,emailAddress,domain)&supportsAllDrives=true`)
+    if (!file) return null
+    const { name, permissions } = file
     // Drive reveals permissions only to users who can share the file, and never for a file in a shared drive.
     if (!permissions) return { name }
     for (const p of permissions) {
@@ -107,14 +107,8 @@ async function openersAs(account: Account, document: Document, link: string): Pr
     }
     return { name, ...readers }
   }
-  const token = await accessToken(account, FILES_SCOPE).catch(() => null)
-  if (!token) return null
-  const get = async (path: string) => {
-    const response = await fetch(`${GRAPH}${path}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT) })
-    return response.ok ? response.json() : null
-  }
-  const item = await get(`shares/${shareId(link)}/driveItem?$select=id,name,parentReference`)
-  const permissions = item && (await get(`drives/${item.parentReference.driveId}/items/${item.id}/permissions`))?.value
+  const item = await askAs(account, 'microsoft', `shares/${shareId(link)}/driveItem?$select=id,name,parentReference`)
+  const permissions = item && (await askAs(account, 'microsoft', `drives/${item.parentReference.driveId}/items/${item.id}/permissions`))?.value
   if (!permissions) return null
   for (const p of permissions) {
     if (p.link?.scope === 'anonymous') readers.anyone = true
@@ -141,10 +135,7 @@ export async function closedTo(links: string[], recipients: string[], accounts: 
     if (!document) continue
     let unseen: ClosedLink | null = null
     for (const account of accounts.filter((a) => a.kind === document.provider)) {
-      const readers = await openersAs(account, document, link).catch((error) => {
-        log.warn('doclinks: could not ask who may open a document', { account: account.id, provider: document.provider, error })
-        return null
-      })
+      const readers = await quietly(openersAs(account, document, link), 'who may open a document', account)
       if (!readers) continue
       if (!('anyone' in readers)) {
         unseen ??= { link, name: readers.name, people: null }
@@ -154,7 +145,7 @@ export async function closedTo(links: string[], recipients: string[], accounts: 
       if (readers.anyone || readers.unsure) break
       const people = recipients.filter((r) => {
         const address = r.toLowerCase()
-        return address !== account.email.toLowerCase() && !readers.people.includes(address) && !readers.domains.includes((address.split('@').pop() as string))
+        return address !== account.email.toLowerCase() && !readers.people.includes(address) && !readers.domains.includes(domainOf(address))
       })
       if (people.length) closed.push({ link, name: readers.name ?? null, people })
       break

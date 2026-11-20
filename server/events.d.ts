@@ -1,3 +1,6 @@
+import type { Updates } from './api/desktop.js'
+import type { Item } from './api/mail.js'
+
 /**
  * Every event the server sends to the windows on /api/events. Senders are checked against it (`npm run typecheck`);
  * the window reads it in ui/src/app/useServerEvents.ts. `Draft` is the draft a draft window hands over to send.
@@ -36,19 +39,13 @@ export type ServerEvent<Draft = Record<string, unknown>> =
   // From the desktop app: a mailto: or dispatch: link opened, a reply typed into a notification, a menu bar command.
   | { type: 'mailto'; url: string }
   | { type: 'link'; url: string }
-  | { type: 'reply'; item: Item; text: string }
+  | { type: 'reply'; item: Required<Item>; text: string }
   | { type: 'command'; id: string }
   // Demo only: a window opened or closed in the filmed page (scripts/demo/helpers.js).
   | { type: 'demo-window'; id: string; open: boolean; main?: boolean; link?: string }
 
 /** Events sent to a draft window. */
 export type WindowEvent = { type: 'close' }
-
-/** A message referenced by a notification. */
-export type Item = { accountId: string; folder: string; uid: number; messageId: string | null }
-
-/** Update state (server/updates.js), carried by /api/desktop and the 'update' event: `version` is running, `next` is the one found. */
-export type Updates = { status: 'idle' | 'checking' | 'downloading' | 'ready' | 'current' | 'error'; version: string; next?: string; percent?: number; error?: string }
 
 export type Broadcast = (event: ServerEvent) => void
 /** Sends to one main window: `to` if given, else the one open longest. Waits if it isn't listening yet. */

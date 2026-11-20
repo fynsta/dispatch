@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call, events } from '../api'
-import { applyAppearance } from '../mail/appearance'
+import { applyAppearance } from '../appearance'
 import { setLanguage, t, useLanguage } from '../i18n'
 import { setWeekStart } from '../calendar/calendar'
 import { Composer } from './Composer'

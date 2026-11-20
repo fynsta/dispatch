@@ -1,0 +1,28 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "midweek": true,
+  "calendars": [
+    {
+      "name": "Personal",
+      "color": "#34C759",
+      "events": [
+        { "summary": "Dentist", "day": 0, "at": "09:00", "minutes": 45 },
+        { "summary": "Climbing", "day": 2, "at": "18:00", "minutes": 90 }
+      ]
+    }
+  ],
+  "reminders": {
+    "access": "full",
+    "lists": [
+      {
+        "name": "Reminders",
+        "color": "#FF9500",
+        "reminders": [
+          { "title": "Water the plants", "day": 0 },
+          { "title": "Call the dentist", "day": 1, "at": "14:30" }
+        ]
+      }
+    ]
+  }
+}

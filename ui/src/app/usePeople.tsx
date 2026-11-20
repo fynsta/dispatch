@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { inOrder } from '../order'
-import { accountName, call, displayName, FEEDS, formatPerson, itemOf } from '../api'
+import { call, FEEDS, itemOf } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
+import { displayName, formatPerson } from '../../../server/text/addresses.ts'
 import type { ContactFields } from '../people/EditContact'
 import { withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
 import { stepped } from '../listKeys'
@@ -22,6 +24,7 @@ import { useCalled } from '../useCalled'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup, PersonFile, PersonInfo } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
+import { toClipboard } from '../clipboard'
 import type { Draft } from '../../../server/api/compose.js'
 import type { Settings } from '../../../server/api/settings.js'
 
@@ -68,7 +71,7 @@ export function usePeople({
   trust: (address: string) => void
 }) {
   const { openThread, openConversation } = useList()
-  const { accounts, settings, setSettings, saveSettings, notify, ownAddresses, isOwn, bodies } = useData()
+  const { accounts, settings, saveSettings, notify, ownAddresses, isOwn, bodies, k } = useData()
   const { setOverlay, remember } = useScreen()
   /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
@@ -86,7 +89,7 @@ export function usePeople({
   const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
   // The address books that Save to contacts may add to.
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
-  const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay })
+  const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, k })
   const groupOrder = settings.sidebar?.order?.peopleGroups
   const groups = useMemo(() => unordered && inOrder(unordered, (g) => g.id, groupOrder), [unordered, groupOrder])
   const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, addressBooks, showPeople })
@@ -175,11 +178,7 @@ export function usePeople({
     afterSaving: (address) => address === shownAddress && personVisible && setEditing(address),
   })
 
-  function savePerson(changes: NonNullable<Settings['person']>) {
-    const next = { ...settings.person, ...changes }
-    setSettings((s) => ({ ...s, person: next }))
-    call('POST /api/settings', { person: next }).catch((e) => notify(e.message))
-  }
+  const savePerson = (changes: NonNullable<Settings['person']>) => saveSettings({ person: { ...settings.person, ...changes } })
 
   /** I: hides or shows the panel when it fits beside the conversation; otherwise toggles it over the conversation. */
   function togglePerson() {
@@ -248,7 +247,7 @@ export function usePeople({
     const inGroup = (groups ?? []).find((g) => g.id === person.inGroup)
     return [
       // C writes to them, except in People where C creates a contact.
-      { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
+      { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : k('compose'), run: () => writeToPerson(person) },
       { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(mailWith(address)) },
       { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`${mailWith(address)} has:attachment`) },
       { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
@@ -259,7 +258,7 @@ export function usePeople({
         ? { id: 'person-vip', ...says(t('Remove from VIPs'), named('Remove {name} from VIPs', { name })), group, run: () => setVip(address, name, false) }
         : { id: 'person-vip', ...says(t('Make a VIP'), named('Make {name} a VIP', { name })), group, run: () => setVip(address, name, true) },
       ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
-      ...(people[address]?.savedIn ? [{ id: 'person-edit', ...says(t('Edit contact'), named('Edit {name}', { name })), group, keys: inContacts ? 'E' : undefined, run: () => editPerson(address) }] : []),
+      ...(people[address]?.savedIn ? [{ id: 'person-edit', ...says(t('Edit contact'), named('Edit {name}', { name })), group, keys: inContacts ? k('people-edit') : undefined, run: () => editPerson(address) }] : []),
       ...copyAccounts(address).map((a) => ({
         id: `person-copy ${a.id}`,
         ...says(t('Keep a copy in {account}', { account: accountName(a) }), named('Keep a copy of {name} in {account}', { name, account: accountName(a) })),
@@ -270,13 +269,13 @@ export function usePeople({
       ...(canAddToContact(address)
         ? [{ id: 'person-add-to', ...says(t('Add to contact…'), named('Add {name} to a contact…', { name })), group, run: () => addToContact({ name, address }) }]
         : []),
-      ...(groupPlaces().length ? [{ id: 'person-group', ...says(t('Add to group…'), named('Add {name} to group…', { name })), group, keys: inContacts ? '⇧G' : undefined, run: () => void addToGroup([{ name, address }]) }] : []),
+      ...(groupPlaces().length ? [{ id: 'person-group', ...says(t('Add to group…'), named('Add {name} to group…', { name })), group, keys: inContacts ? k('people-group') : undefined, run: () => void addToGroup([{ name, address }]) }] : []),
       ...(inGroup
         ? [{ id: 'person-ungroup', ...says(t('Remove from {group}', { group: inGroup.name }), named('Remove {name} from {group}', { name, group: inGroup.name })), group, run: () => void takeOut(inGroup, { name, address }) }]
         : []),
       settings.blocked?.[address]
         ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address) }
-        : { id: 'person-block', ...says(t('Block'), named('Block {name}', { name })), group, run: () => blockPerson(address, name) },
+        : { id: 'person-block', ...says(t('Block'), named('Block {name}', { name })), group, danger: true, run: () => blockPerson(address, name) },
     ]
   }
 
@@ -284,9 +283,7 @@ export function usePeople({
 
   /** Adds or removes a VIP; VIP mail always notifies (see Settings → Notifications). */
   function setVip(address: string, name: string, on: boolean) {
-    const notifications = { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) }
-    setSettings((s) => ({ ...s, notifications }))
-    call('POST /api/settings', { notifications }).catch((e) => notify((e as Error).message))
+    saveSettings({ notifications: { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) } })
     notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
   }
 
@@ -449,41 +446,37 @@ export function usePeople({
   }
 
   function copyAddress(address: string) {
-    navigator.clipboard
-      ?.writeText(address)
-      .then(() => notify(t('Copied {address}', { address })))
-      .catch(() => {})
+    void toClipboard(address).then((copied) => copied && notify(t('Copied {address}', { address })))
   }
 
-  /** Keys while the keyboard is in the panel (after ⇧I): move between rows and act on the current one. */
-  function onPersonKey(key: string): boolean {
+  /** Keys while the keyboard is in the panel (after ⇧I): the list's shortcut `id`s, or the arrows, move between rows and act on the current one. */
+  function onPersonKey(id: string | undefined, key: string): boolean {
     const row = personRow === null ? undefined : personRows[personRow]
-    switch (key) {
-      case 'j':
-      case 'ArrowDown':
-      case 'k':
-      case 'ArrowUp':
-        setPersonRow((r) => stepped(r ?? 0, key === 'j' || key === 'ArrowDown' ? 1 : -1, Math.max(personRows.length, 1)))
+    const act = key === '↓' ? 'next' : key === '↑' ? 'previous' : key === '↵' ? 'open' : key === 'Space' ? 'look' : key === 'Esc' ? 'person-into' : id
+    switch (act) {
+      case 'next':
+      case 'previous':
+        setPersonRow((r) => stepped(r ?? 0, act === 'next' ? 1 : -1, Math.max(personRows.length, 1)))
         return true
-      case 'Enter':
-      case 'o':
+      case 'open':
+      case 'open-all':
         if (row) openPersonRow(row)
         return true
-      case ' ':
+      case 'look':
         if (row?.kind === 'file' && shows(row.file)) quickLookPersonFile(row.file)
         return true
-      case 'c':
+      case 'compose':
         writeToPerson()
         return true
-      case '.':
+      case 'menu':
+      case 'person-menu':
         openPersonMenu(shownPerson)
         return true
-      case '/':
+      case 'search':
         setPersonRow(null)
         searchFor(mailWith(shownAddress!))
         return true
-      case 'Escape':
-      case 'I':
+      case 'person-into':
         setPersonRow(null)
         setPersonOver(false)
         return true

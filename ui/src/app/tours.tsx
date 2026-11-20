@@ -1,13 +1,14 @@
 import { Fragment, type ReactNode } from 'react'
 import { t, tx } from '../i18n'
-import { shown } from '../keys'
+import { Kbd } from '../components/Kbd'
 import { mac } from '../platform'
+import { COMPOSING, EDITING } from '../../../server/keys.ts'
 import type { TourStep } from '../components/Tour'
 
 /** Renders a shortcut's current key for tour text. */
 type Kb = (id: string) => ReactNode
 /** Renders a key that isn't a configurable shortcut (e.g. in the composer). */
-const key = (keys: string) => <kbd key={keys}>{shown(keys)}</kbd>
+const key = (keys: string) => <Kbd key={keys} keys={keys} />
 /** Wraps a text's pieces in keyed fragments, since the same key can appear twice. */
 const keyed = (pieces: ReactNode[]) => <>{pieces.map((piece, i) => <Fragment key={i}>{piece}</Fragment>)}</>
 /** Selector for a rail section (or Settings), matched by its translated name. */
@@ -235,7 +236,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer('.composer-text'),
       title: t('Write as it shows'),
-      text: keyed(tx('Bold shows as bold, with no marks. Type a word, select it and press {bold}.', { bold: key('⌘B') })),
+      text: keyed(tx('Bold shows as bold, with no marks. Type a word, select it and press {bold}.', { bold: key(EDITING.bold) })),
       optional: true,
       over: true,
       watch: () => () => Boolean(document.querySelector(inComposer('.composer-text strong'))),
@@ -250,21 +251,21 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer('.composer-foot .primary'),
       title: t('Send'),
-      text: keyed(tx('{key} sends it, and {undo} takes it back for a few seconds after.', { key: key('⌘↵'), undo: kb('undo') })),
+      text: keyed(tx('{key} sends it, and {undo} takes it back for a few seconds after.', { key: key(COMPOSING.send), undo: kb('undo') })),
       optional: true,
       over: true,
     },
     {
       target: inComposer(`.composer-foot button[aria-label="${t('Later')}"]`),
       title: t('Send later'),
-      text: keyed(tx('{key} sends it at a time you pick, such as tomorrow morning or “mon 9am”.', { key: key('⇧⌘↵') })),
+      text: keyed(tx('{key} sends it at a time you pick, such as tomorrow morning or “mon 9am”.', { key: key(COMPOSING['send-later']) })),
       optional: true,
       over: true,
     },
     {
       target: inComposer(`.composer-foot button[aria-label="${t('Remind')}"]`),
       title: t('Remind me'),
-      text: keyed(tx('{key} brings the message back to your inbox if nobody answers by a time you pick.', { key: key('⇧⌘H') })),
+      text: keyed(tx('{key} brings the message back to your inbox if nobody answers by a time you pick.', { key: key(COMPOSING.remind) })),
       optional: true,
       over: true,
     },
@@ -285,7 +286,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer(`.composer-head button[aria-label="${t('Open in its own window')}"]`),
       title: t('A window of its own'),
-      text: keyed(tx('{key} moves the message to a window of its own, to read your mail beside it.', { key: key('⇧⌘O') })),
+      text: keyed(tx('{key} moves the message to a window of its own, to read your mail beside it.', { key: key(COMPOSING['pop-out']) })),
       optional: true,
       over: true,
     },
@@ -303,7 +304,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
 /**
  * The calendar and tasks tour: opening each, adding a calendar if none can hold events yet, creating an event and a
  * task from one line, the day panel, and (on a Mac) Apple's Reminders. Steps that ask for something advance once it
- * is done; sections turned off in Settings → Views are skipped.
+ * is done; sections turned off in Settings → Sections are skipped.
  */
 export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { kb: Kb; calendar: boolean; tasks: boolean; live: Live; addCalendar: () => void; reminders: () => void }): TourStep[] {
   const view = () => document.querySelector('header .segmented [aria-pressed="true"]')?.textContent
@@ -379,20 +380,24 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           },
         ]
       : []),
-    {
-      title: t('The day beside your mail'),
-      text: keyed(tx('In your mail, {key} shows today’s events and tasks beside it. Go back with {inbox} and press {key}.', { inbox: kb('inbox'), key: kb('day-panel') })),
-      optional: true,
-      watch: () => () => Boolean(document.querySelector('.day-panel')),
-    },
-    ...(mac && tasks
+    ...(calendar
       ? [
           {
-            target: '.day-panel',
-            title: t('Apple’s Reminders'),
-            text: <>{t('Your lists in Apple’s Reminders can show here and in Tasks too.')}</>,
-            action: { label: t('Show your Reminders'), run: reminders },
+            title: t('The day beside your mail'),
+            text: keyed(tx('In your mail, {key} shows today’s events and tasks beside it. Go back with {inbox} and press {key}.', { inbox: kb('inbox'), key: kb('day-panel') })),
+            optional: true,
+            watch: () => () => Boolean(document.querySelector('.day-panel')),
           },
+          ...(mac && tasks
+            ? [
+                {
+                  target: '.day-panel',
+                  title: t('Apple’s Reminders'),
+                  text: <>{t('Your lists in Apple’s Reminders can show here and in Tasks too.')}</>,
+                  action: { label: t('Show your Reminders'), run: reminders },
+                },
+              ]
+            : []),
         ]
       : []),
   ]

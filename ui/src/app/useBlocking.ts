@@ -3,7 +3,8 @@ import { t, tn } from '../i18n'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
-import type { Cursor, Moved, Page, Summary } from '../../../server/api/mail.js'
+import { everything } from '../mail/everything'
+import type { Moved } from '../../../server/api/mail.js'
 
 /** Blocking someone and unblocking them; `listAgain` lists People anew, where a blocked person is listed apart. */
 export function useBlocking({ listAgain }: { listAgain: () => void }) {
@@ -19,17 +20,7 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
 
   const refreshBlocked = () => refreshSettings('blocked')
 
-  /** Everything from `address`, on every page of the search, up to 5000 messages. */
-  async function allMailFrom(address: string) {
-    const found: Summary[] = []
-    let at: Cursor | null = null
-    do {
-      const page: Page = await call('GET /api/messages', { q: `from:${address}`, cursor: at ? JSON.stringify(at) : undefined })
-      found.push(...page.messages)
-      at = page.cursor
-    } while (at && found.length < 5000)
-    return found.filter((m) => m.from.address?.toLowerCase() === address)
-  }
+  const allMailFrom = async (address: string) => (await everything({ q: `from:${address}` })).filter((m) => m.from.address?.toLowerCase() === address)
 
   /** Blocks someone: a filter in every account sends their future mail to Spam, and their existing mail moves there now. Z undoes both. */
   async function blockPerson(address: string, name: string) {

@@ -1,5 +1,5 @@
 // A conversation's row, under the pointer, has Delete beside Star and Done, which moves it to Trash; Z brings it back.
-async ({ sleep, act, $, say, press, keydown, click, row }) => {
+async ({ sleep, until, act, $, say, press, keydown, click, row }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
   // The pointer here is drawn, so :hover never applies; the row it is on shows its buttons as a real one would.
@@ -8,7 +8,7 @@ async ({ sleep, act, $, say, press, keydown, click, row }) => {
   document.head.append(style)
   const point = (r) => (document.querySelectorAll('.list-row.pointed').forEach((p) => p.classList.remove('pointed')), r?.classList.add('pointed'))
 
-  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
+  await until('the list', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1500)
   seen.push(`list: ${subjects()}`)
   const sale = row(/Autumn sale/)
@@ -27,7 +27,7 @@ async ({ sleep, act, $, say, press, keydown, click, row }) => {
   await sleep(1200)
   await say('Z brings it back')
   await press('Z', () => keydown(document.body, 'z'))
-  for (let i = 0; i < 40 && !row(/Autumn sale/); i++) await sleep(250)
+  await until('the Autumn sale mail', () => row(/Autumn sale/), 10000).catch(() => null)
   await sleep(1200)
   seen.push(`after Z: ${subjects()}`)
   await sleep(800)

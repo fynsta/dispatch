@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { saveAccount } from '../accounts/accounts.ts'
 import { saveCalendarChoices } from './choices.ts'
 import * as calendars from './calendars.ts'
-import { fold } from '../text/contentlines.ts'
+import { foldLine } from '../text/contentlines.ts'
 import { flush } from './writing.ts'
 import * as sources from './sources.ts'
 import * as copy from './copy.ts'
@@ -206,7 +206,7 @@ describe('a change to an event', () => {
       'SUMMARY:Standup',
       'ORGANIZER:mailto:me@example.com',
       'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com',
-      fold(`X-DISPATCH-SERIES:${series}`),
+      foldLine(`X-DISPATCH-SERIES:${series}`),
       ...more,
     ]
     const standups = () => calendars.between(soon - HOUR, soon + 14 * 24 * HOUR).filter((o) => o.summary === 'Standup')

@@ -1,14 +1,14 @@
 import { useState, type MouseEvent } from 'react'
-import { displayName } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 import { describe } from '../times'
-import { addDays, minuteOn, msOf, startOfDay } from './calendar'
+import { minuteOn } from './calendar'
 import type { Account } from '../../../server/api/accounts.js'
 import type { FreeBusy, Span } from '../../../server/api/calendar.js'
 import type { Person } from '../../../server/api/mail.js'
-import { dayKey } from '../../../server/text/dates.ts'
+import { addDays, dayKey, msOf, startOfDay } from '../../../server/text/dates.ts'
 
 const HOUR = 3_600_000
 const HALF_HOUR = HOUR / 2

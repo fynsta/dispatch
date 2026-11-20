@@ -1,6 +1,7 @@
 import type { Account } from './accounts.ts'
 import { betaOf, GRAPH, graphUser, MAILBOX_SCOPES, notConsented, SHARED_READ_SCOPE } from './graph.ts'
-import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.ts'
+import { accessToken, hasScope } from './oauth.ts'
+import { GMAIL_SETTINGS_SCOPE } from './google.ts'
 import { notReached } from '../net/reach.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
@@ -70,9 +71,13 @@ export async function askGoogle(account: Asker, url: string, { name, scope, refu
   if (scope && !(await hasScope(account, scope))) throw refused()
   const { ok, status, answer } = await answerOf(name, url, await accessToken(account), call)
   if (ok) return answer
-  const failed = refusal(name, status, answer, { reasons: [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((detail: { reason?: string }) => detail.reason ?? '') })
+  const failed = googleRefusal(name, status, answer)
   throw refused && lacksScope(failed) ? refused() : failed
 }
+
+/** The error for Google's refusal `answer`, with its `reasons`; for a request askGoogle can't make, such as an upload. */
+export const googleRefusal = (name: string, status: number, answer: any) =>
+  refusal(name, status, answer, { reasons: [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((detail: { reason?: string }) => detail.reason ?? '') })
 
 /** All pages of a Google listing, each fetched with `page(pageToken)`: their `field` items, and the sync token the last page returns. */
 export async function googlePages(page: (pageToken: string | undefined) => Promise<any>, field = 'items') {
@@ -121,7 +126,8 @@ type GraphAccess = { scope?: string; refused?: () => Error; forbidden?: (said?: 
 
 const graphUrl = (url: string) => (url.startsWith('http') ? url : `${GRAPH}${url}`)
 
-const graphRefusal = (status: number, answer: any, forbidden?: (said?: string) => Error) =>
+/** The error for Graph's refusal `answer`: `forbidden` with Graph's message for a 401 or 403 when given. */
+export const graphRefusal = (status: number, answer: any, forbidden?: (said?: string) => Error) =>
   (status === 401 || status === 403) && forbidden ? forbidden(answer.error?.message) : refusal('Microsoft', status, answer, { code: answer.error?.code })
 
 /** All pages of a Graph listing from `first`, each fetched with `page(url)`, up to `most` pages: their items, and the delta link the last page returns. */

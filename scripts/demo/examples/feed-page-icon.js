@@ -1,12 +1,12 @@
 // The icon of the page an item opens, beside its link in the reader.
-async ({ sleep, say, click, pointAt }) => {
+async ({ sleep, until, say, click, pointAt }) => {
   const feed = () => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((el) => el.querySelector('.name')?.textContent === 'A Blog')
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !feed(); i++) await sleep(250)
+  await until('the feed', () => feed(), 10000).catch(() => null)
   await click(feed())
-  for (let i = 0; i < 40 && !document.querySelector('.list .list-row'); i++) await sleep(250)
+  await until('the list', () => document.querySelector('.list .list-row'), 10000).catch(() => null)
   await click(document.querySelector('.list .list-row'))
-  for (let i = 0; i < 40 && !document.querySelector('.item-link .page-icon')?.naturalWidth; i++) await sleep(250)
+  await until('the page icon', () => document.querySelector('.item-link .page-icon')?.naturalWidth, 10000).catch(() => null)
   const link = document.querySelector('.item-link')
   const seen = [`link: ${link?.textContent.trim()}`, `page icon loaded: ${Boolean(link?.querySelector('img')?.naturalWidth)}`]
   await pointAt(link)

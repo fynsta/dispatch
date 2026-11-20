@@ -1,14 +1,11 @@
 // A meeting called off in Outlook, deleted in the calendar: the mail that called it off is marked done with it. Run with
 // PROVIDERS=1, against the Microsoft stand-ins in scripts/demo/providers/; the seed is cancelled-meeting's.
-async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent.trim()))
   const tomas = () => [...document.querySelectorAll('.week .event')].find((e) => /Tomas/.test(e.textContent))
   const rows = () => [...document.querySelectorAll('.list .row, [role="row"]')].map((r) => r.textContent.replace(/\s+/g, ' ').trim().slice(0, 60))
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await until('the inbox', () => row(/Mila x Tomas/))
   seen.push(`inbox before: ${Boolean(row(/Mila x Tomas/))}`)

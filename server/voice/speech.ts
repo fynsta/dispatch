@@ -1,5 +1,5 @@
-import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
-import { reach, refused } from '../net/asking.ts'
+import { hasSecret } from '../secrets.ts'
+import { baseOf, keepKey, keyAt, keyId, reach, refused } from '../net/asking.ts'
 import { t } from '../text/words.ts'
 import type { SpeechProvider } from '../api/voice.js'
 import { phrase } from '../text/i18n.ts'
@@ -22,28 +22,21 @@ const PROVIDERS: Record<SpeechProvider, { name: string; url?: string; model: str
 /** The provider config for a name from a request or settings; undefined for names not in PROVIDERS (such as "constructor"). */
 export const known =(provider?: string | null) => (provider && Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[(provider as SpeechProvider)] : undefined)
 
-const secretId = (provider?: string | null) => `speech:${provider}`
+const secretId = (provider?: string | null) => keyId('speech', String(provider))
+const AI_OPENAI = keyId('ai', 'openai')
 
 /** The key for `provider`: its own, or for OpenAI the one from Settings → AI; null if none. */
-export function keyOf(provider?: string | null) {
-  if (hasSecret(secretId(provider))) return getSecret(secretId(provider))
-  if (provider === 'openai' && hasSecret('ai:openai')) return getSecret('ai:openai')
-  return null
-}
+export const keyOf = (provider?: string | null) => keyAt(secretId(provider)) ?? (provider === 'openai' ? keyAt(AI_OPENAI) : null)
 
 /** Whether the key in use is Settings → AI's rather than the provider's own. */
-export const borrowed = (provider: string) => provider === 'openai' && !hasSecret(secretId(provider)) && hasSecret('ai:openai')
+export const borrowed = (provider: string) => provider === 'openai' && !hasSecret(secretId(provider)) && hasSecret(AI_OPENAI)
 
 /** Stores `key` for `provider`, or removes it when empty. */
-export function saveKey(provider: string, key: string) {
-  if (key.trim()) setSecret(secretId(provider), key.trim())
-  else removeSecret(secretId(provider))
-}
+export const saveKey = (provider: string, key: string) => keepKey(secretId(provider), key)
 
 export type Provider = { provider?: string | null; url?: string; model?: string };
 
-/** The provider's base URL: its own address, or the one given for another server. */
-const baseOf = ({ provider, url }: Provider) => (url?.trim() || known(provider)?.url || '').replace(/\/+$/, '')
+const baseFor = ({ provider, url }: Provider) => baseOf(url, known(provider)?.url)
 
 /** A user-readable reason the provider can't be used yet, or null when it is ready. */
 export function readiness({ provider, url, model }: Provider = {}) {
@@ -70,7 +63,7 @@ export async function transcribe(config: Provider, audio: Buffer, { language, pr
   if (language) form.append('language', language)
   if (prompt) form.append('prompt', prompt)
   if (partial) form.append('partial', 'true')
-  const base = baseOf(config)
+  const base = baseFor(config)
   const response = await reach(asked(config.provider), base, `${base}${path}`, { method: 'POST', body: form, headers: headers(keyOf(config.provider)), signal })
   if (!response.ok) throw await refused(asked(config.provider), response)
   const body = await response.json().catch(() => ({}))
@@ -81,7 +74,7 @@ export async function transcribe(config: Provider, audio: Buffer, { language, pr
 export async function models(config: Provider) {
   const why = readiness({ ...config, model: config.model || 'any' })
   if (why) throw new Error(why)
-  const base = baseOf(config)
+  const base = baseFor(config)
   const response = await reach(asked(config.provider), base, `${base}/models`, { headers: headers(keyOf(config.provider)) })
   if (!response.ok) throw await refused(asked(config.provider), response)
   const ids: string[] = ((await response.json()).data ?? []).map((model: { id: string }) => model.id).sort()

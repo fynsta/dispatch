@@ -1,7 +1,7 @@
 import type { Account } from '../accounts/accounts.ts'
 import { askGraph, graphBytes, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
-import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, graphUser, notConsented, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
+import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, graphUser, notConsented, odataText, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
 import { accessToken } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
@@ -108,7 +108,7 @@ async function profile(account: Account, address: string): Promise<Profile | und
   const select = '$select=displayName,jobTitle,department,companyName,mail,proxyAddresses'
   const get = (url: string) => askGraph(account, url, { scope: PROFILE_SCOPE, absent: [400, 404] })
   // As for pictures, look up by sign-in name, else by mail address, which may differ.
-  const user = (await get(`${graphUser(address)}?${select}`)) ?? (await get(`users?$filter=${encodeURIComponent(`mail eq '${address.replace(/'/g, "''")}'`)}&${select}`))?.value?.[0]
+  const user = (await get(`${graphUser(address)}?${select}`)) ?? (await get(`users?$filter=${encodeURIComponent(`mail eq ${odataText(address)}`)}&${select}`))?.value?.[0]
   if (!user) return
   const addresses: string[] = [user.mail, ...(user.proxyAddresses ?? []).filter((p: string) => /^smtp:/i.test(p)).map((p: string) => p.slice(5))].filter(Boolean)
   return {
@@ -162,7 +162,7 @@ async function save(account: Account, { address, name, organization }: { address
 
 /** The id of the Outlook contact with `address`, or undefined. */
 async function find(account: Account, address: string) {
-  const filter = encodeURIComponent(`emailAddresses/any(a:a/address eq '${address.replace(/'/g, "''")}')`)
+  const filter = encodeURIComponent(`emailAddresses/any(a:a/address eq ${odataText(address)})`)
   return (await contactsApi(account, `?$filter=${filter}&$select=id`)).value?.[0]?.id
 }
 

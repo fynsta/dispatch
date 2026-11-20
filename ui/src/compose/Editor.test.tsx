@@ -64,6 +64,13 @@ describe('Editor', () => {
     expect(hrefOf('  ')).toBe('')
   })
 
+  it('opens the link field with ⌘K on a Cyrillic layout', () => {
+    render(<Host start="Hi" />)
+    // A Russian layout reports the letter typed (л) as the key, and K as the physical key.
+    fireEvent.keyDown(text(), { key: 'л', code: 'KeyK', keyCode: 75, metaKey: true })
+    expect(screen.getByRole('form', { name: 'Link' })).toBeInTheDocument()
+  })
+
   it('marks an empty editor with a class of its own', () => {
     render(<Host />)
     expect(text()).toHaveClass('rich-blank')

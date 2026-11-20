@@ -1,12 +1,9 @@
 // A group known from mail alone, as a Google Group is: mail from several people that came to you through one address
 // says "to Hiking", the address is suggested as a group, and ⇧L answers it.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => subjects().length >= 3)
   // The copy of mail is made as the inbox shows; the groups it shows are asked for again once it is.
   await until('“to Hiking”', () => $('.list-row .to-group'), 60000)

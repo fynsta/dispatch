@@ -1,11 +1,11 @@
-import { ChevronDown, Play, Sparkles } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Play, Sparkles } from 'lucide-react'
+import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { locale, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
-import { stepOf, useListKeys } from '../listKeys'
 import { useCalled } from '../useCalled'
 import { Group, Hint, Switch } from '../components/Controls'
+import { KeyField, ModelField, type Provider } from './ProviderFields'
 import type { SectionEntry } from './sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AiCatalog, AiChanges, AiProvider, AiState } from '../../../server/api/ai.js'
@@ -24,8 +24,7 @@ export const aiSection: SectionEntry = {
   ],
 }
 
-/** Each provider's display name, the page where API keys are created (`keys`), and the key prefix (`looks`) shown as placeholder. */
-const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: string }> = {
+const PROVIDERS: Record<AiProvider, Provider> = {
   anthropic: { name: 'Anthropic', keys: 'https://console.anthropic.com/settings/keys', looks: 'sk-ant-…' },
   openai: { name: 'OpenAI', keys: 'https://platform.openai.com/api-keys', looks: 'sk-…' },
   gemini: { name: 'Google Gemini', keys: 'https://aistudio.google.com/apikey', looks: 'AIza…' },
@@ -53,8 +52,6 @@ export const OFF: AiState = {
  * server's resulting state. `onTour` starts the AI tour, which is offered until it has been taken once.
  */
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
-  const [key, setKey] = useState('')
-  const [replacing, setReplacing] = useState(false)
   const [catalog, setCatalog] = useState<AiCatalog | null>(null)
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -73,18 +70,10 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
     }
   }
 
-  async function saveKey() {
-    if (!key.trim()) return
-    if (!(await save({ key }))) return
-    setKey('')
-    setReplacing(false)
-  }
-
   // A different provider has different models and its own key to check.
   useEffect(() => {
     setCatalog(null)
     setChecked(null)
-    setReplacing(false)
   }, [state.provider])
 
   // Lists the provider's models as soon as it can be queried, which also verifies the key (or shows why it fails),
@@ -105,7 +94,6 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
     { failed: (e) => (setCatalog(null), setChecked({ ok: false, text: e.message })) },
   )
 
-  const onKeyField = (e: KeyboardEvent) => e.key === 'Enter' && (e.preventDefault(), saveKey())
   // The model a family name currently stands for: the server's answer after each change, else looked up in the catalog.
   const resolvedOf = (value: string | null, which: 'model' | 'quick') =>
     state.resolved[which] ?? catalog?.families.find((f) => f.name.toLowerCase() === value?.trim().toLowerCase())?.id ?? null
@@ -187,39 +175,9 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
               )}
 
               {provider && (
-                <div className="stacked">
-                  <span>{state.provider === 'other' ? t('Key, if it needs one') : t('Key')}</span>
-                  {state.key && !replacing ? (
-                    <div className="ai-key">
-                      <code>…{state.key}</code>
-                      <button className="ghost" onClick={() => setReplacing(true)}>
-                        {t('Replace')}
-                      </button>
-                      <button className="ghost" onClick={() => save({ key: '' })}>
-                        {t('Remove')}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="ai-key">
-                      <input type="password" aria-label={t('Key')} value={key} placeholder={provider.looks ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setKey(e.target.value)} onKeyDown={onKeyField} />
-                      <button className="primary" disabled={!key.trim()} onClick={saveKey}>
-                        {t('Save')}
-                      </button>
-                    </div>
-                  )}
-                  {provider.keys && (
-                    <Hint>
-                      {tx('Get one at {link}. Kept encrypted.', {
-                        link: (
-                          <a key="link" href={provider.keys}>
-                            {provider.keys.replace(/^https:\/\//, '')}
-                          </a>
-                        ),
-                      })}
-                    </Hint>
-                  )}
-                  {state.provider !== 'other' && reachable && !replacing && checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
-                </div>
+                <KeyField key={state.provider} label={state.provider === 'other' ? t('Key, if it needs one') : t('Key')} saved={state.key} provider={provider} onSave={(key) => save({ key })}>
+                  {state.provider !== 'other' && reachable && checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
+                </KeyField>
               )}
 
               {provider && (
@@ -265,147 +223,6 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
         </>
       )}
       {error && <p className="error">{error}</p>}
-    </div>
-  )
-}
-
-type ModelOption = { value: string; note?: string }
-
-/** Suggestions matching the typed text: model families first (with the model each stands for), then individual models. */
-function optionsFor(catalog: AiCatalog | null, typed: string): ModelOption[] {
-  if (!catalog) return []
-  const words = typed.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-  const fits = (...texts: (string | undefined)[]) => words.every((w) => texts.some((text) => text?.toLowerCase().includes(w)))
-  return [
-    ...catalog.families.filter((f) => fits(f.name, f.id)).map((f) => ({ value: f.name, note: t('now {model}', { model: f.id }) })),
-    ...catalog.models.filter((id) => fits(id, catalog.names[id])).map((id) => ({ value: id, note: catalog.names[id] !== id ? catalog.names[id] : undefined })),
-  ]
-}
-
-/**
- * A model field that accepts a family name ("Opus", meaning the newest of it) or a model ID. Typing shows matching
- * suggestions from the provider's list below the field; ▾ lists all of them; ↑/↓ move, ↵ or a click picks. Saved
- * when a suggestion is picked or the field loses focus.
- */
-function ModelField({
-  label,
-  value,
-  placeholder,
-  catalog,
-  resolved,
-  onSave,
-  after,
-  children,
-}: {
-  label: string
-  value: string
-  placeholder: string
-  catalog: AiCatalog | null
-  /** The model the typed family currently stands for. */
-  resolved: string | null
-  onSave: (value: string) => void
-  after?: ReactNode
-  children?: ReactNode
-}) {
-  const [text, setText] = useState(value)
-  const [open, setOpen] = useState<'typed' | 'all' | null>(null)
-  const [active, setActive] = useState(-1)
-  const field = useRef<HTMLInputElement>(null)
-  const saved = useRef(value)
-  const id = useId()
-  useEffect(() => {
-    setText(value)
-    saved.current = value
-  }, [value])
-
-  const options = open ? optionsFor(catalog, open === 'all' ? '' : text) : []
-  const picked = options[active]
-  const move = useListKeys({ count: options.length, index: active, onIndex: setActive, wrap: true, field: true })
-
-  function take(next: string) {
-    setOpen(null)
-    setActive(-1)
-    setText(next)
-    if (next.trim() === saved.current) return
-    saved.current = next.trim()
-    onSave(next.trim())
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (stepOf(e)) {
-      e.preventDefault()
-      if (!open) return void (setOpen(text.trim() ? 'typed' : 'all'), setActive(0))
-      move(e)
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      take(picked ? picked.value : text)
-    } else if (e.key === 'Escape' && open) {
-      // Closes the list, not Settings.
-      e.stopPropagation()
-      setOpen(null)
-      setActive(-1)
-    }
-  }
-
-  return (
-    <div className="stacked">
-      <span id={`${id}-label`}>{label}</span>
-      <div className="ai-key">
-        <div className="model-field">
-          <input
-            ref={field}
-            role="combobox"
-            aria-labelledby={`${id}-label`}
-            aria-expanded={options.length > 0}
-            aria-controls={`${id}-list`}
-            aria-autocomplete="list"
-            aria-activedescendant={picked ? `${id}-${active}` : undefined}
-            value={text}
-            placeholder={placeholder}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(e) => (setText(e.target.value), setOpen('typed'), setActive(-1))}
-            onKeyDown={onKeyDown}
-            onBlur={() => take(text)}
-          />
-          <button
-            type="button"
-            className="icon small"
-            tabIndex={-1}
-            aria-label={t('All models')}
-            title={t('All models')}
-            disabled={!catalog}
-            // Keeps focus in the field instead of moving it to the button.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => (setOpen((o) => (o === 'all' ? null : 'all')), setActive(-1), field.current?.focus())}
-          >
-            <ChevronDown size={14} />
-          </button>
-          {options.length > 0 && (
-            <div className="suggestions model-options" role="listbox" id={`${id}-list`} aria-label={label}>
-              {options.map((o, i) => (
-                <div
-                  key={o.value}
-                  id={`${id}-${i}`}
-                  role="option"
-                  aria-selected={i === active}
-                  className="suggestion"
-                  data-selected={i === active || undefined}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setActive(i)}
-                  onClick={() => take(o.value)}
-                >
-                  <span>{o.value}</span>
-                  {o.note && <span className="muted">{o.note}</span>}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-        {after}
-      </div>
-      {resolved && value.trim() && <Hint>{t('Now {model}', { model: resolved })}</Hint>}
-      {children}
     </div>
   )
 }

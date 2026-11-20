@@ -1,9 +1,9 @@
 import { Globe } from 'lucide-react'
 import { useState } from 'react'
-import { displayName } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { t } from '../i18n'
-import { clockIn, placeName, wallOf } from './calendar'
+import { clockIn, placeName } from '../dates'
 import { placed, useZones, whyThere } from './zones'
 import { ZonePicker } from './ZonePicker'
 import type { Person } from '../../../server/api/mail.js'
@@ -25,11 +25,7 @@ export function useGuestClocks(guests: (Person & { address: string })[], at: Dat
   const guessed = (address: string) => found[address.toLowerCase()]
   const whereOf = (address: string) => placed(picked, address, guessed(address))
   const zoneOf = (address: string) => whereOf(address)?.zone ?? zone
-  const here = wallOf(at, zone)
-  const away = (address: string) => {
-    const wall = wallOf(at, zoneOf(address))
-    return wall.date !== here.date || wall.time !== here.time
-  }
+  const away = (address: string) => !clockIn(at, zoneOf(address), zone).same
 
   function clock(address: string) {
     const guest = guests.find((g) => g.address.toLowerCase() === address.toLowerCase())
@@ -37,13 +33,13 @@ export function useGuestClocks(guests: (Person & { address: string })[], at: Dat
     // Picking the guessed zone (or the event's zone when nothing is guessed) clears the pick.
     const choose = (z: string) => pick(address, z === (guessed(address)?.zone ?? zone) ? null : z)
     const label = t('Time zone of {name}', { name: guest ? displayName(guest) : address })
-    if (!away(address))
+    const { text, up, days, same } = clockIn(at, there, zone)
+    if (same)
       return (
         <ZonePicker className="guest-clock guest-clock-none" label={label} value={there} onChange={choose}>
           <Globe size={11} />
         </ZonePicker>
       )
-    const { text, up, days } = clockIn(at, there, zone)
     const where = whereOf(address)!
     const title = `${t('{time} in {zone}', { time: text, zone: placeName(where, at) })}\n${whyThere(where)}`
     return (

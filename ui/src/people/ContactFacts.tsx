@@ -1,8 +1,7 @@
 import { Cake, Globe, MapPin, NotebookText, Phone } from 'lucide-react'
 import { birthdayParts, KIND_NAMES, nextBirthday, placeLines, placeText, siteLink, type ContactDetails } from '../../../server/contacts/details.ts'
-import { call } from '../api'
+import { MapsButton } from '../components/MapsButton'
 import { locale, t, tn } from '../i18n'
-import { mac } from '../platform'
 
 /** A saved contact's extra details as fact lines in the person panel: phone numbers (click to copy), postal addresses (open in Maps), birthday, websites and note. */
 export function ContactFacts({ details, onCopy }: { details: ContactDetails; onCopy: (text: string) => void }) {
@@ -30,10 +29,10 @@ export function ContactFacts({ details, onCopy }: { details: ContactDetails; onC
           </dt>
           <dd className="person-lines">
             {details.places.map((p, i) => (
-              <button key={i} title={mac ? t('Show in Maps') : t('Show on Google Maps')} onClick={() => call('POST /api/maps', { place: placeText(p) }).catch(() => {})}>
+              <MapsButton key={i} place={placeText(p)}>
                 <span className="person-place">{placeLines(p).join('\n')}</span>
                 <span className="muted small">{t(KIND_NAMES[p.kind])}</span>
-              </button>
+              </MapsButton>
             ))}
           </dd>
         </div>

@@ -1,24 +1,54 @@
-import { Bell, CalendarDays, CirclePlus, Clock, Mail, Repeat } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { call } from '../api'
-import { addDays, repeatText, startOfDay } from '../calendar/calendar'
-import { Choose, type Option } from '../components/Choose'
-import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
-import { t, tn, tx } from '../i18n'
-import { shown } from '../keys'
-import { store, stored } from '../stored'
-import { dueDay, dueOf, dueText, listColor, listFor, listName, snoozes, withOrder } from './tasks'
-import { on, parseTask, read } from '../times'
-import type { NewTask, TaskActions, TaskData } from './TasksView'
+import { repeatText } from '../calendar/repeat'
+import { RepeatPicker } from '../calendar/RepeatPicker'
+import { t, tn } from '../i18n'
+import { dueDay, dueText, lastList, listFor, listName, rememberList, withOrder } from './tasks'
+import { QuickTask } from './QuickTask'
+import { DuePicker, RemindPicker } from './TaskPickers'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
-import { read as readFile } from '../compose/useComposerFiles'
-import { dayKey } from '../../../server/text/dates.ts'
+import { readFile } from '../files'
+import { dayKey, startOfDay } from '../../../server/text/dates.ts'
 import { tooLong } from '../../../server/tasks/limits.ts'
+import { keptDue } from '../../../server/tasks/due.ts'
 
-const LAST_LIST = 'tasks.list'
-const lastList = () => stored<string>(LAST_LIST)
-const rememberList = (id: string) => store(LAST_LIST, id)
+export type TaskData = { lists: TaskList[]; tasks: Task[] }
+
+/** Prefill for a new task: typed text, the source conversation, the list, what ⌘↵ also does (`andDone`), and, from a link, the due date (unless the text sets one) and notes. */
+export type NewTask = { text?: string; mail?: TaskMail; list?: string; andDone?: { label: string; run: () => void }; due?: string | null; notes?: string }
+
+export type TaskActions = {
+  /** Opens the quick-entry line. */
+  create: (from?: NewTask) => void
+  change: (task: Task, patch: TaskFields) => Promise<Task | null>
+  /** Marks tasks done, or not done when all are already done. */
+  toggleDone: (tasks: Task | Task[]) => void
+  remove: (tasks: Task | Task[]) => void
+  /** Stars tasks, or removes their stars. */
+  star: (tasks: Task[], on: boolean) => void
+  /** Sets the due date immediately, without the picker. */
+  setDue: (tasks: Task[], due: string | null) => void
+  /** Opens the due-date picker. */
+  pickDue: (tasks: Task | Task[]) => void
+  /** Opens the reminder picker. */
+  pickRemind: (task: Task) => void
+  /** Opens the repeat picker. */
+  pickRepeat: (task: Task) => void
+  /** Creates a step from the task's page. */
+  addStep: (task: Task, title: string) => Promise<void>
+  /** Adds or removes a file on a task's page. */
+  attach: (task: Task, files: File[]) => Promise<void>
+  detach: (task: Task, file: TaskFile) => Promise<void>
+  /** Creates a task immediately, in the list of the account `mail` came from or else the last used list (used for suggestions). */
+  make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
+  /** Reorders `ids` among themselves (see `reordered` in tasks.ts); Z undoes it. */
+  order: (ids: string[], undoable?: boolean) => Promise<void>
+  /** Opens the list picker, where the app offers it. */
+  pickList?: (tasks: Task[]) => void
+  /** Opens the conversation a task came from, where the app offers it. */
+  openMail?: (mail: TaskMail) => void
+}
 
 /**
  * Task operations, applied optimistically on screen and then confirmed by the server, plus the quick-entry line and
@@ -169,7 +199,7 @@ export function useTaskActions({
   async function makeNow(fields: TaskFields, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
     if (!list) throw new Error(t('There is no list to make it in.'))
-    const due = fields.due && fields.due.length > 10 && !list.keeps.time ? dayKey(new Date(fields.due)) : fields.due
+    const due = fields.due ? keptDue(fields.due, list.keeps.time) : fields.due
     const made = await make(list.id, { ...fields, due }, mail)
     notify(t('Made {title} in {list}', { title: made.title, list: listName(list, accounts) }), true)
     return made
@@ -221,7 +251,9 @@ export function useTaskActions({
       )}
       {repeating && (
         <RepeatPicker
-          task={repeating}
+          title={repeating.title}
+          start={dueDay(repeating) ?? startOfDay(new Date())}
+          rule={repeating.repeat}
           onPick={(repeat) => {
             change(repeating, { repeat, ...(repeat && !repeating.due && { due: dayKey(new Date()) }) }).then((changed) => changed && remember(() => void change(changed, { repeat: repeating.repeat })))
             notify(repeat ? t('Repeats: {how}', { how: repeatText(repeat) }) : t('Repeats no more'), true)
@@ -232,171 +264,4 @@ export function useTaskActions({
     </>
   )
   return { actions, element, open: Boolean(making || dating || reminding || repeating) }
-}
-
-/**
- * Quick entry of a task as one line, parsed while typing: ↵ creates it in the list it names, ⌘↵ creates it and runs
- * `from.andDone` (marks the source conversation Done), Tab creates it and shows it in Tasks for more detail.
- */
-function QuickTask({
-  lists,
-  accounts,
-  from,
-  onMake,
-  onClose,
-}: {
-  lists: TaskList[]
-  accounts: Account[]
-  from: NewTask
-  onMake: (list: string, fields: TaskFields, then: 'close' | 'done' | 'show') => Promise<void>
-  onClose: () => void
-}) {
-  const [text, setText] = useState(from.text ?? '')
-  const list = (from.list && lists.find((l) => l.id === from.list && l.writable)) || listFor(lists, { accountId: from.mail?.accountId, last: lastList() })
-  const line = useMemo(() => parseTask(text), [text])
-  const keepsTime = list?.keeps.time !== false
-  // The day or time typed in the line, else the one the task came with.
-  const due = line.due ? dueOf({ ...line, timed: line.timed && keepsTime }) : (from.due ?? null)
-
-  async function send(how: Sent) {
-    if (!list) return
-    if (!line.title.trim()) throw new Error(t('Give the task a name, as “Send Anna the contract friday”.'))
-    const refused = tooLong(list.kind, { title: line.title, notes: from.notes })
-    if (refused) throw new Error(t(refused.text, refused.values))
-    const then = how === 'tab' ? 'show' : how === 'command' && from.andDone ? 'done' : 'close'
-    await onMake(list.id, { title: line.title, due, important: line.important, ...(from.notes && { notes: from.notes }), ...(line.repeat && list.keeps.repeat && { repeat: line.repeat }) }, then)
-    onClose()
-  }
-
-  return (
-    <QuickLine
-      className="quick-task"
-      icon={<CirclePlus size={16} />}
-      label={from.mail ? t('New task from this conversation') : t('New task')}
-      placeholder={t('New task… “Send Anna the contract friday 10:00 !”')}
-      text={text}
-      selected
-      hint={(enter) => (
-        <>
-          {tx('{enter} in {list}', { enter, list: listName(list ?? undefined, accounts) })}
-          {from.andDone && (
-            <>
-              {' '}
-              · <kbd>{shown('⌘↵')}</kbd> {from.andDone.label}
-            </>
-          )}{' '}
-          · {tx('{tab} to open it in Tasks', { tab: <kbd key="k">Tab</kbd> })}
-        </>
-      )}
-      onText={setText}
-      onSend={send}
-      onClose={onClose}
-    >
-      <QuickRead
-        color={listColor(list ?? undefined, accounts)}
-        what={
-          <>
-            {line.important && <span className="important">!</span>}
-            {line.title || <span className="muted">{t('Untitled task')}</span>}
-          </>
-        }
-      >
-        <span className="muted">
-          {due && due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />} {due ? dueText(due, new Date(), { full: true }) : t('No day')}
-          {line.timed && !keepsTime && ` · ${t('{list} keeps the day alone', { list: listName(list ?? undefined, accounts) })}`}
-        </span>
-        {line.repeat && (
-          <span className="muted">
-            <Repeat size={12} /> {list?.keeps.repeat === false ? t('{list} keeps no repeats', { list: listName(list, accounts) }) : repeatText(line.repeat)}
-          </span>
-        )}
-      </QuickRead>
-      {from.notes && <div className="palette-item muted small quick-task-notes">{from.notes}</div>}
-      {from.mail && (
-        <div className="palette-item quick-task-mail">
-          <Mail size={13} />
-          <span>{tx('Linked to {subject}', { subject: <strong key="s">{from.mail.subject || t('the conversation')}</strong> })}</span>
-        </div>
-      )}
-    </QuickLine>
-  )
-}
-
-/** Picker for a due date: today, tomorrow, the weekend, next week, none, or a typed day or time such as "fri 10:00". */
-function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {
-  const now = new Date()
-  return (
-    <Choose
-      icon={<CalendarDays size={16} />}
-      label={t('When it is due')}
-      placeholder={tasks.length > 1 ? tn(tasks.length, 'When is {n} task due? Or type “fri”, “3.11. 10:00”', 'When are {n} tasks due? Or type “fri”, “3.11. 10:00”') : t('When is “{title}” due? Or type “fri”, “3.11. 10:00”', { title: tasks[0].title })}
-      options={[...snoozes(now), { label: t('No day'), due: null }].map((c) => timeOption(c.label, c.due, now))}
-      read={(typed) => {
-        const found = read(typed, now, { past: true })
-        return found && timeOption('', found.timed ? found.at.toISOString() : dayKey(found.at), now)
-      }}
-      nothing={t('That is not a day: try “tomorrow”, “fri 10:00” or “3.11.”')}
-      onPick={onPick}
-      onClose={onClose}
-    />
-  )
-}
-
-/** A due or remind time to pick, with its full date and time as the hint, or as the label for a typed one. */
-const timeOption = (label: string, value: string | null, now: Date): Option<string | null> => {
-  const full = value ? dueText(value, now, { full: true }) : undefined
-  return { label: label || full!, value, hint: full }
-}
-
-/** Picker for a reminder: at the due time (if timed), that day's morning, this evening, tomorrow morning, none, or a typed time such as "fri 9:00". */
-function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: string | null) => void; onClose: () => void }) {
-  const now = new Date()
-  const at = (day: Date, hour: number) => on(day, 0, hour)
-  const day = task.due ? dueDay(task)! : null
-  const choices = [
-    ...(task.due && task.due.length > 10 && Date.parse(task.due) > now.getTime() ? [{ label: t('When it is due'), remind: task.due }] : []),
-    ...(day && at(day, 9) > now ? [{ label: t('That morning'), remind: at(day, 9).toISOString() }] : []),
-    ...(now.getHours() < 18 ? [{ label: t('This evening'), remind: at(now, 18).toISOString() }] : []),
-    { label: t('Tomorrow morning'), remind: at(addDays(now, 1), 9).toISOString() },
-    { label: t('No reminder'), remind: null },
-  ]
-  return (
-    <Choose
-      icon={<Bell size={16} />}
-      label={t('When to remind')}
-      placeholder={t('When to remind of “{title}”? Or type “fri 9:00”', { title: task.title })}
-      options={choices.map((c) => timeOption(c.label, c.remind, now))}
-      read={(typed) => {
-        const found = read(typed, now)
-        return found && timeOption('', (found.timed ? found.at : at(found.at, 9)).toISOString(), now)
-      }}
-      nothing={t('That is not a time: try “tomorrow 9:00” or “fri 18:00”.')}
-      onPick={onPick}
-      onClose={onClose}
-    />
-  )
-}
-
-/** Picker for a repeat rule: never, daily, weekly, every two weeks, monthly, yearly, or typed such as "every 3 days". */
-function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: string | null) => void; onClose: () => void }) {
-  const presets = ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', 'FREQ=YEARLY']
-  // A rule no preset matches (custom days or end, set by another app) is offered first as it is, so ↵ keeps it.
-  const kept = task.repeat && !presets.includes(task.repeat) ? [task.repeat] : []
-  const option = (repeat: string): Option<string | null> => ({ label: repeatText(repeat), value: repeat })
-  return (
-    <Choose
-      icon={<Repeat size={16} />}
-      label={t('How it repeats')}
-      placeholder={t('How does “{title}” repeat? Or type “every 3 days”', { title: task.title })}
-      options={[...[...kept, ...presets].map(option), { label: t('Doesn’t repeat'), value: null }]}
-      // Typed text is parsed as a rule; "3 days" means every 3 days, in English or German.
-      read={(typed) => {
-        const rule = parseTask(typed).repeat ?? parseTask(`every ${typed}`).repeat ?? parseTask(`alle ${typed}`).repeat
-        return rule ? option(rule) : null
-      }}
-      nothing={t('That is not a way to repeat: try “every 3 days” or “every month”.')}
-      onPick={(repeat) => repeat !== task.repeat && onPick(repeat)}
-      onClose={onClose}
-    />
-  )
 }

@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react'
-import { isAddress } from '../../../server/text/addresses.ts'
+import { displayName, isAddress } from '../../../server/text/addresses.ts'
 import { sameName } from '../../../server/text/fold.ts'
-import { call, displayName } from '../api'
-import { forgetGroups, loadGroups } from '../compose/AddressInput'
+import { call } from '../api'
+import { forgetGroups, loadGroups } from '../people/suggestions'
 import type { ContactPlace } from '../people/NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import type { Overlay } from './shared'
+import { askName, type Overlay } from './shared'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
@@ -21,11 +21,14 @@ export function useGroups({
   addressBooks,
   notify,
   setOverlay,
+  k,
 }: {
   accounts: Account[] | null
   addressBooks: AddressBook[]
   notify: (text: string) => void
   setOverlay: (overlay: Overlay) => void
+  /** A shortcut's first key. */
+  k: (id: string) => string | undefined
 }) {
   // Null until /api/groups answers.
   const [groups, setGroups] = useState<ContactGroup[] | null>(null)
@@ -56,11 +59,12 @@ export function useGroups({
   /** ⌘K → New group: asks for the place, then the name; `people` become its first members. */
   function newGroup(people: Person[] = []) {
     choosePlace((place) =>
-      setOverlay({
-        name: 'palette',
-        commands: [],
+      askName(setOverlay, {
         placeholder: t('Name of the new group…'),
-        typed: (name: string) => (taken(name) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: placeName(place), run: () => void makeGroup(place, name, people) }),
+        group: placeName(place),
+        label: (name) => named('New group {name}', { name }),
+        onName: (name) => void makeGroup(place, name, people),
+        refused: (name) => (taken(name) ? '' : null),
       }),
     )
   }
@@ -123,23 +127,16 @@ export function useGroups({
 
   /** Rename group: asks for the new name in the palette. */
   function renameGroup(group: ContactGroup) {
-    setOverlay({
-      name: 'palette',
-      commands: [],
+    askName(setOverlay, {
       placeholder: t('New name for {group}…', { group: group.name }),
-      typed: (name: string) =>
-        name.trim() && name.trim() !== group.name && !taken(name, groups ?? [], group)
-          ? {
-              id: 'group-rename',
-              ...named('Rename to {name}', { name: name.trim() }),
-              group: group.name,
-              run: () =>
-                void call('PATCH /api/groups', { place: group.place, id: group.id, name: name.trim() })
-                  .then(() => notify(t('Renamed {group} to {name}', { group: group.name, name: name.trim() })))
-                  .catch((e) => notify((e as Error).message))
-                  .finally(groupsChanged),
-            }
-          : null,
+      group: group.name,
+      label: (name) => named('Rename to {name}', { name }),
+      onName: (name) =>
+        void call('PATCH /api/groups', { place: group.place, id: group.id, name })
+          .then(() => notify(t('Renamed {group} to {name}', { group: group.name, name })))
+          .catch((e) => notify((e as Error).message))
+          .finally(groupsChanged),
+      refused: (name) => (name === group.name || taken(name, groups ?? [], group) ? '' : null),
     })
   }
 
@@ -160,11 +157,12 @@ export function useGroups({
   /** A group's menu commands; `shown` is true when People shows the group alone, which is where its keys work. */
   function groupCommands(group: ContactGroup, known: Person[], write: () => void, shown: boolean): Command[] {
     const area = group.name
+    const key = (id: string) => (shown ? k(id) : undefined)
     return [
-      { id: 'group-write', label: t('Write a message'), group: area, keys: shown ? 'C' : undefined, run: write },
-      { id: 'group-add', label: t('Add people…'), group: area, keys: shown ? '⇧G' : undefined, run: () => addPeople(group, known) },
-      { id: 'group-rename', label: t('Rename…'), group: area, keys: shown ? 'R' : undefined, run: () => renameGroup(group) },
-      { id: 'group-delete', label: t('Delete group…'), group: area, run: () => deleteGroup(group) },
+      { id: 'group-write', label: t('Write a message'), group: area, keys: key('people-new'), run: write },
+      { id: 'group-add', label: t('Add people…'), group: area, keys: key('people-group'), run: () => addPeople(group, known) },
+      { id: 'group-rename', label: t('Rename…'), group: area, keys: key('people-rename'), run: () => renameGroup(group) },
+      { id: 'group-delete', label: t('Delete group…'), group: area, danger: true, run: () => deleteGroup(group) },
     ]
   }
 

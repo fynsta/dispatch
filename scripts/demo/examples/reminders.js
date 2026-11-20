@@ -1,7 +1,7 @@
 // Apple's Reminders in Tasks: Manage task lists → Show your Reminders, which macOS asks about once (the stand-in,
-// test/fake-reminders.js, answers yes in its place); their lists beside the others, a reminder's page, one ticked off
+// test/fake-reminders.ts, answers yes in its place); their lists beside the others, a reminder's page, one ticked off
 // that repeats, and one the iPhone adds through iCloud showing at once. The seed's `reminders` are what Reminders holds.
-async ({ sleep, $, say, press, keydown, click, row, reminders }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, reminders }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
@@ -10,31 +10,27 @@ async ({ sleep, $, say, press, keydown, click, row, reminders }) => {
   const taskRow = (title) => [...document.querySelectorAll('.tasks-list .task')].find((t) => t.querySelector('.task-title')?.textContent === title)
   const listed = (lists) => lists.map((l) => `${l.name}: ${l.reminders.map((r) => `${r.title}${r.done ? ' (done)' : ''}${r.due ? ` due ${r.due}` : ''}${r.repeat ? ` ${r.repeat}` : ''}`).join(', ')}`).join(' / ')
   // The page runs faster than the backend does: what waits for it waits long enough on its clock.
-  const wait = async (check, timeout = 45000) => {
-    for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
-    return false
-  }
 
-  await wait(() => row(/Contract renewal/))
+  await until('the Contract renewal mail', () => row(/Contract renewal/), 45000).catch(() => null)
   await say('Tasks, and your Reminders beside them', 1600)
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
-  await wait(() => rows().length && button(/Manage task lists/))
+  await until('Manage task lists', () => rows().length && button(/Manage task lists/), 45000).catch(() => null)
   await sleep(1000)
   seen.push(`Today before: ${rows().join(' | ')}`)
 
   await say('Manage task lists → Show your Reminders')
   await click(button(/Manage task lists/))
-  await wait(() => button(/Show your Reminders/))
+  await until('Show your Reminders', () => button(/Show your Reminders/), 45000).catch(() => null)
   await sleep(1400)
   seen.push(`sheet says: ${[...document.querySelectorAll('.calendar-group')].find((g) => /Reminders/.test(g.querySelector('h3')?.textContent))?.textContent}`)
   await say('macOS asks once whether Dispatch may see them', 2200)
   await click(button(/Show your Reminders/))
-  await wait(() => button(/Stop showing Reminders/))
+  await until('Stop showing Reminders', () => button(/Stop showing Reminders/), 45000).catch(() => null)
   await sleep(1200)
   seen.push(`lists shown: ${[...document.querySelectorAll('.task-lists .source-about > span:first-child')].map((n) => n.textContent).join(' | ')}`)
   await say('Each of their lists shows, in its own color', 2000)
   await click($('.sheet .close'))
-  await wait(() => rows().includes('Water the plants'))
+  await until('Water the plants', () => rows().includes('Water the plants'), 45000).catch(() => null)
   await sleep(1200)
   seen.push(`Today after: ${groups().join(' / ')}`)
 
@@ -54,7 +50,7 @@ async ({ sleep, $, say, press, keydown, click, row, reminders }) => {
   await press('⌘4', () => keydown(body, '4', { metaKey: true }))
   await sleep(1200)
   await reminders({ list: 'Groceries', title: 'Bread', day: 0 })
-  await wait(() => rows().includes('Bread'))
+  await until('Bread', () => rows().includes('Bread'), 45000).catch(() => null)
   await sleep(1600)
   seen.push(`Lists: ${groups().join(' / ')}`)
   await say('', 600)

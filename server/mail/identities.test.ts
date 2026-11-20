@@ -3,7 +3,7 @@ import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { forget, identities, pushSignatures, sender } from './identities.ts'
+import { addressedAs, everyOwnAddress, forget, identities, pushSignatures, sender } from './identities.ts'
 import * as cached from './cacheReading.ts'
 import * as oauth from '../accounts/oauth.ts'
 
@@ -106,6 +106,23 @@ describe('identities', () => {
     sendAs = 403
     updateSettings({ identities: { [a.id]: [{ name: 'Typed', email: 'typed@example.com' }] } })
     expect((await identities(a)).map((i) => i.email)).toEqual(['me@gmail.com', 'typed@example.com'])
+  })
+})
+
+describe('addressedAs', () => {
+  it('is the identity the people name, else the account itself', async () => {
+    const a = account()
+    updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }] } })
+    expect(await addressedAs(a, [{ address: 'anna@else.example' }, { address: 'Help@example.com' }])).toEqual({ name: 'Support', address: 'help@example.com' })
+    expect(await addressedAs(a, [{ address: 'anna@else.example' }])).toEqual({ name: 'Me', address: 'me@example.com' })
+  })
+})
+
+describe('everyOwnAddress', () => {
+  it('holds every account’s identities, lowercased', async () => {
+    const a = account({ email: 'Me@Example.com' })
+    updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'Help@example.com' }] } })
+    expect(await everyOwnAddress()).toEqual(new Set(['me@example.com', 'help@example.com']))
   })
 })
 

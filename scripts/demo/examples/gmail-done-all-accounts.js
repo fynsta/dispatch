@@ -1,12 +1,9 @@
 // All accounts' Done holds Gmail's mail out of the inbox beside the other accounts' Done, though Gmail has no Done folder.
 // Run with PROVIDERS=1, against the Gmail and Microsoft stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
 
   await until('the inbox', () => row(/Team offsite/) && row(/Q3 numbers/))
   seen.push(`inbox: ${subjects()}`)

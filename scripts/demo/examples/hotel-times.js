@@ -1,13 +1,7 @@
 // A stay whose mail says when to check in and out shows those times in the calendar: a check-in and a check-out at their
 // hours, besides its nights all day, each opening the stay.
-async ({ sleep, $, say, click, row, deliver, pointAt, button }) => {
+async ({ sleep, until, $, say, click, row, deliver, pointAt, button }) => {
   const seen = []
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   // This week's Wednesday, from which the seed counts its days, as the calendar's weeks begin on Sunday.
   const today = new Date()
   const on = (day) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + 3 + day)
@@ -31,24 +25,24 @@ async ({ sleep, $, say, click, row, deliver, pointAt, button }) => {
       subject: 'Your stay in Zermatt',
       html: `<script type="application/ld+json">${JSON.stringify(lodging)}</script><p>Dear Mila,</p><p>we look forward to welcoming you to Zermatt.</p>`,
     })
-    await until(() => row(/Zermatt/))
+    await until('the stay’s mail', () => row(/Zermatt/))
     await sleep(1200)
 
     await say('A hotel’s mail says when to check in and out', 2400)
     await click(row(/Zermatt/))
-    await until(() => button(/Show in calendar/))
+    await until('Show in calendar', () => button(/Show in calendar/))
     await pointAt($('.booked-cards'))
     await sleep(1800)
     await say('Its stay in the calendar is all day, as Gmail made it', 2400)
     await click(button(/Show in calendar/))
-    await until(() => part('Check-in · Hotel Bergsicht') && part('Check-out · Hotel Bergsicht'))
+    await until('the check-in and check-out', () => part('Check-in · Hotel Bergsicht') && part('Check-out · Hotel Bergsicht'))
     seen.push(`calendar: ${events().join(' | ')}`)
     await pointAt(part('Check-in'))
     await say('Dispatch shows check-in at 15:00 on the first day…', 2600)
     await pointAt(part('Check-out'))
     await say('…and check-out by 10:00 on the last, the nights all day between', 2800)
     await click(part('Check-out'))
-    await until(() => $('.event-detail') && /Stay at Hotel Bergsicht/.test($('.event-detail').innerText))
+    await until('the stay', () => $('.event-detail') && /Stay at Hotel Bergsicht/.test($('.event-detail').innerText))
     seen.push(`opened: ${$('.event-detail').innerText.split('\n')[0]}`)
     await say('Each opens the stay', 2400)
     await pointAt(null)

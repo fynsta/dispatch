@@ -1,5 +1,5 @@
 import { A_REFERENCE, plain, sameName, short, startsAt, type BookingEvent } from './bookings.ts'
-import { first, wall, type Item } from '../text/markup.ts'
+import { first, nameOf, referenceOf, wall, type Item } from '../text/markup.ts'
 import { placesOf, type Guess } from './places.ts'
 import { instantOf } from '../text/zones.ts'
 import type { Journey } from '../api/mail.js'
@@ -22,17 +22,16 @@ export function reservation(item: Item, trip: Trip): Found {
   const number = String(first(made[trip.number]) ?? '').trim()
   const name = trip.name ? String(first(made[trip.name]) ?? '').trim() : ''
   const company = first(made.provider) ?? first(made[trip.company])
-  const nameOf = (place: any) => (place && typeof place === 'object' ? first(place.name) : place)
   return {
     line: /\p{L}/u.test(number) || !name ? number : `${name} ${number}`,
-    operator: company && typeof company === 'object' ? first(company.name) : company,
+    operator: nameOf(company),
     from: { name: nameOf(first(made[trip.departure])), platform: first(made.departurePlatform) },
     to: { name: nameOf(first(made[trip.arrival])), platform: first(made.arrivalPlatform) },
     departs: first(made.departureTime),
     arrives: first(made.arrivalTime),
     coach: String(first(seat.seatSection) ?? '').match(/\d+[A-Z]?/i)?.[0],
     seat: first(seat.seatNumber),
-    reference: first(item.reservationNumber) || first(item.reservationId),
+    reference: referenceOf(item),
   }
 }
 

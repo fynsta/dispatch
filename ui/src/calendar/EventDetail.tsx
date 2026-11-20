@@ -1,16 +1,21 @@
 import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Phone, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { splitNotes, type DialIn } from '../../../server/calendar/notes.ts'
 import { NotesEditor } from '../compose/NotesEditor'
-import { copyCode } from '../mail/Code'
+import { browse } from '../browser'
+import { toClipboard } from '../clipboard'
 import { turns } from '../../../server/contacts/details.ts'
 import { useState } from 'react'
-import { call } from '../api'
+import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
-import { eventStyle, meetingName, msOf, repeatText, whenOf } from './calendar'
+import { eventStyle, meetingName, whenOf } from './calendar'
+import { msOf } from '../../../server/text/dates.ts'
+import { repeatText } from './repeat'
+import { ANSWERS } from './answers'
 import { EventFileCards } from './EventFiles'
 import { dayDraft, slotDraft } from './eventDrafts'
 import { clock } from '../times'
-import { bookingText, type EventActions } from './Events'
+import { type EventActions } from './Events'
+import { bookingText } from '../mail/bookingText'
 import { locale, t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
@@ -18,8 +23,7 @@ import { MailCard } from '../components/MailCard'
 import { named, type Command } from '../components/Palette'
 import { titled, useKey } from '../keys'
 import { linkify } from '../mail/links'
-import { Action } from '../mail/Toolbar'
-import { mac } from '../platform'
+import { Action } from '../components/Action'
 import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -35,9 +39,9 @@ function placeOf(place: string, meeting: string | null) {
       return <a href={meeting} target="_blank" rel="noreferrer">{place}</a>
   }
   return (
-    <button type="button" className="event-place" title={mac ? t('Show in Maps') : t('Show on Google Maps')} onClick={() => call('POST /api/maps', { place }).catch(() => {})}>
+    <MapsButton className="event-place" place={place}>
       {place}
-    </button>
+    </MapsButton>
   )
 }
 
@@ -72,13 +76,13 @@ function DialInFacts({ dialIn }: { dialIn: DialIn }) {
 function CopiedOnClick({ label, shown, copies = shown }: { label?: string; shown: string; copies?: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <button className="event-dial-code" title={t('Copy')} onClick={() => void copyCode(copies).then(setCopied)}>
+    <button className="event-dial-code" title={t('Copy')} onClick={() => void toClipboard(copies).then(setCopied)}>
       {label && <span className="muted">{label}</span>} {copied ? t('Copied') : shown}
     </button>
   )
 }
 
-const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
+const GUEST_ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
 /** One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows them in People. */
 export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
@@ -153,13 +157,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
             <div className="event-going">
               <span>{t('Going?')}</span>
               <div className="segmented" role="group" aria-label={t('Going?')}>
-                {(
-                  [
-                    ['accepted', phrase('Yes'), 'calendar-yes'],
-                    ['tentative', phrase('Maybe'), 'calendar-maybe'],
-                    ['declined', phrase('No'), 'calendar-no'],
-                  ] as const
-                ).map(([value, label, shortcut]) => (
+                {ANSWERS.map(({ answer: value, label, key: shortcut }) => (
                   <button key={value} aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={(e) => actions.answer(event, value, !e.altKey)}>
                     {t(label)}
                   </button>
@@ -231,7 +229,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
                           )}
                           {organizes(a) && <span className="muted"> · {t('Organizer')}</span>}
                         </span>
-                        <span className="attendee-answer">{ANSWERS[a.status] ? t(ANSWERS[a.status]) : a.status}</span>
+                        <span className="attendee-answer">{GUEST_ANSWERS[a.status] ? t(GUEST_ANSWERS[a.status]) : a.status}</span>
                       </li>
                     ))}
                   </ul>
@@ -310,7 +308,7 @@ function EventMenu({
             id: 'event-join',
             ...named('Join {meeting}', { meeting: meetingName(event.meeting) }),
             group: 'Event',
-            run: () => void window.open(event.meeting!, '_blank', 'noreferrer'),
+            run: () => browse(event.meeting!),
           },
         ]
       : []),
@@ -332,17 +330,9 @@ function EventMenu({
       run: () => actions.duplicate(event.id),
     },
     ...(writable && !event.mine && event.answer && !event.cancelled
-      ? (
-          [
-            ['accepted', phrase('Going: Yes')],
-            ['tentative', phrase('Going: Maybe')],
-            ['declined', phrase('Going: No')],
-          ] as const
-        )
-          .filter(([value]) => value !== event.answer)
-          .map(([value, label]) => ({
+      ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, going }) => ({
             id: `event-${value}`,
-            label: t(label),
+            label: t(going),
             group: 'Event',
             run: () => actions.answer(event, value),
           }))
@@ -353,6 +343,7 @@ function EventMenu({
             id: 'event-delete',
             label: t('Delete…'),
             group: 'Event',
+            danger: true,
             run: () => actions.remove(event),
           },
         ]

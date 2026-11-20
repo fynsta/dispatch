@@ -1,16 +1,18 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
-import { displayName, FEEDS } from '../api'
+import { FEEDS } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
-import { locale, t } from '../i18n'
-import { clock } from '../times'
+import { t } from '../i18n'
+import { shortDate } from '../times'
 import { filesOf, type Thread } from './threads'
+import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
 import { titled, useKey } from '../keys'
 import { useSelectedInView } from '../listKeys'
 import { mac } from '../platform'
-import { useAppearance } from './appearance'
+import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
 import { useRowMotion } from '../useRowMotion'
@@ -208,9 +210,9 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="line">
                 <span className="subject">{thread.subject || t('(no subject)')}</span>
                 {thread.latest.origin && (
-                  <span className="list-origin" title={t('Forwarded from {name}', { name: nameOf(thread.latest.origin, isOwn) })}>
+                  <span className="list-origin" title={t('Forwarded from {name}', { name: senderName(thread.latest.origin, isOwn) })}>
                     <Forward size={11} aria-hidden />
-                    <span>{nameOf(thread.latest.origin, isOwn)}</span>
+                    <span>{senderName(thread.latest.origin, isOwn)}</span>
                   </span>
                 )}
                 {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
@@ -302,7 +304,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 {/* Newest first, like Outlook; clicking opens the conversation at that message. */}
                 {openedOut.messagesOf(thread).toReversed().map((m) => (
                   <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
-                    <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : isOwn(m.from) ? t('me') : displayName(m.from)}</span>
+                    <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : recipientName(m.from, isOwn)}</span>
                     <span className="snippet">{m.snippet}</span>
                     <span className="date">{shortDate(m.date)}</span>
                   </button>
@@ -325,9 +327,6 @@ function scrollerOf(element: Element): Element | null {
   for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
   return null
 }
-
-/** A person's name for a row, with the user shown as Me (used for the original sender of a forward). */
-const nameOf = (person: Person, isOwn: (person: Person) => boolean) => (isOwn(person) ? t('Me') : displayName(person))
 
 const firstNameOf = (person: Person) => displayName(person).split(/[\s@]/)[0]
 
@@ -366,7 +365,7 @@ export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, f
     !thread.latest.draft && count > 1 && t('{n} messages', { n: count }),
     drafted && t('Draft'),
     thread.subject || t('(no subject)'),
-    thread.latest.origin && t('Forwarded from {name}', { name: nameOf(thread.latest.origin, isOwn) }),
+    thread.latest.origin && t('Forwarded from {name}', { name: senderName(thread.latest.origin, isOwn) }),
     answered && t('Answered'),
     forwarded && t('Forwarded'),
     thread.starred && t('Starred'),
@@ -423,14 +422,6 @@ function face(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean
   return thread.messages.findLast((m) => !isOwn(m.from))?.from ?? thread.latest.from
 }
 
-/** The time for today, day and month for this year, otherwise the short numeric date. */
-export function shortDate(iso: string) {
-  const date = new Date(iso)
-  const now = new Date()
-  if (date.toDateString() === now.toDateString()) return clock(date)
-  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
-  return date.toLocaleDateString(locale(), { day: 'numeric', month: 'numeric', year: '2-digit' })
-}
 
 /** A Gmail label on a conversation, in its color; with `onClick` it is a button that shows the label's list. */
 export function Label({ name, color, onClick }: { name: string; color?: string; onClick?: () => void }) {

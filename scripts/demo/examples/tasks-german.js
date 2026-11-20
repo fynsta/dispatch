@@ -1,14 +1,10 @@
 // Tasks in German: Settings → General → Deutsch, then a still of each of Tasks' screens, to check that the German fits.
 // Run with SHOTS=<folder>.
-async ({ sleep, $, say, press, keydown, click, row, typeIn, shot }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, typeIn, shot }) => {
   const seen = []
   const body = document.body
   const radio = (text) => [...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === text)
-  const wait = async (check, timeout = 45000) => {
-    for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
-    return false
-  }
-  await wait(() => document.querySelector('.list-row'))
+  await until('the inbox', () => document.querySelector('.list-row'), 45000).catch(() => null)
   await press('⌘,', () => keydown(body, ',', { metaKey: true }))
   await sleep(800)
   await click(radio('Deutsch'))
@@ -25,17 +21,17 @@ async ({ sleep, $, say, press, keydown, click, row, typeIn, shot }) => {
   await click(row(/Contract renewal/))
   await sleep(900)
   await press('T', () => keydown(body, 't'))
-  await wait(() => $('.quick-task input'))
+  await until('the task field', () => $('.quick-task input'), 45000).catch(() => null)
   await sleep(600)
   await shot('task-line')
   await press('↵', () => keydown($('.quick-task input'), 'Enter'))
-  await wait(() => $('.task-strip'))
+  await until('the task strip', () => $('.task-strip'), 45000).catch(() => null)
   await sleep(800)
   await shot('task-strip')
   seen.push(`strip: ${$('.task-strip')?.textContent}`)
 
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
-  await wait(() => document.querySelectorAll('.tasks-list .task').length > 2)
+  await until('the tasks', () => document.querySelectorAll('.tasks-list .task').length > 2, 45000).catch(() => null)
   await sleep(1000)
   await shot('today')
   seen.push(`today: ${$('.tasks-head h1')?.textContent} / ${[...document.querySelectorAll('.task-group')].map((g) => g.textContent).join(' / ')}`)
@@ -56,7 +52,7 @@ async ({ sleep, $, say, press, keydown, click, row, typeIn, shot }) => {
   await click($('.calendars .close'))
   await sleep(500)
   await press('G C', () => (keydown(body, 'g'), keydown(body, 'c')))
-  await wait(() => document.querySelectorAll('.day-task').length)
+  await until('the day’s tasks', () => document.querySelectorAll('.day-task').length, 45000).catch(() => null)
   await sleep(1000)
   await shot('calendar')
   await press('?', () => keydown(body, '?'))

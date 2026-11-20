@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fold } from '../../../server/text/fold.ts'
+import { snippetName } from '../../../server/mail/snippetnames.ts'
 import { call } from '../api'
 import { signatureOf, swapSignature, withFirstName } from './drafts'
 import type { RichText } from './Editor'
@@ -83,7 +84,7 @@ export function useSnippets(scope: SnippetsScope) {
     const { quote, inReplyTo, references, forwarding, forward, saved, remind, ...rest } = draft
     try {
       await onSaveTemplate(name, { ...rest, text: swapSignature(draft.text, signatureOf(signatures, draft.accountId, draft.from), undefined).trimEnd() })
-      setStatus(t('Saved as the template ;{name}', { name: name.trim().replace(/^;+/, '').replace(/\s+/g, '-') }))
+      setStatus(t('Saved as the template ;{name}', { name: snippetName(name) }))
     } catch (e) {
       setError((e as Error).message)
     }

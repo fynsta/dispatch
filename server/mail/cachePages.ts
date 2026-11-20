@@ -1,9 +1,8 @@
 // Cache reads shaped for the list: pages of a folder or inbox split, search results, conversations and a person's mail.
-// cache.ts owns the database and re-exports these, so callers go through it.
 import { fold as folded } from '../text/fold.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { counted, database } from './cacheDb.ts'
-import { like, matching } from './cacheQuery.ts'
+import { like, matching, type Condition } from './cacheQuery.ts'
 import { woken } from './woken.ts'
 import type { Summary } from '../api/mail.js'
 import type { Split } from './splits.ts'
@@ -18,8 +17,6 @@ labels: string|null; html: Uint8Array|null; zone: string|null; action: string|nu
 reply_to: string|null; source: string|null; source_bytes: number|null; email_id: string|null; origin: string|null
 meeting: number|null; list: string|null
 }
-
-export type Condition = { sql: string; params: (string | number)[] }
 
 // Maximum search results per account.
 const FOUND = 200

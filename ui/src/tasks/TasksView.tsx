@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, ChevronRight, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Star } from 'lucide-react'
+import { ChevronDown, ChevronRight, ListChecks, Mail, Paperclip, Plus, Repeat, Star } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import { FindButton, FindField } from '../components/FindField'
 import { Sash } from '../components/Sash'
@@ -9,80 +9,23 @@ import { Empty } from '../components/EmptyArt'
 import { useEmptied } from '../useEmptied'
 import { useRowMotion } from '../useRowMotion'
 import { useSettling } from './useSettling'
-import { repeatText, startOfDay } from '../calendar/calendar'
+import { repeatText } from '../calendar/repeat'
 import { locale, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
 import { useSelectedInView } from '../listKeys'
-import { listStyle, Picked, starrable, TaskPage, TaskTools, Tick } from './TaskPage'
-import { dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
+import { DueIcon, listStyle, Picked, TaskPage, TaskTools, Tick } from './TaskPage'
+import { canHave, dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, starrable, stepsOf, TASK_MODES, type TaskGroup, type TaskMode } from './tasks'
+import type { TaskActions, TaskData } from './taskActions'
+import { TaskMenu } from './TaskMenu'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
-import { dayKey } from '../../../server/text/dates.ts'
+import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
+import { dayKey, startOfDay } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 /*
- * Tasks (see TASKS.md and design/tasks.html): the view that replaces the list and reader, the selected task's page, the
- * quick-entry line, the due-date picker, and the strip above a conversation that has a task. `useTaskActions` holds the
- * operations, shared by the view, the reader and the palette.
+ * Tasks (see TASKS.md and design/tasks.html): the view that replaces the list and reader, with the selected task's page
+ * beside it. `useTaskActions` holds the operations, shared by the view, the reader and the palette.
  */
-
-export type TaskData = { lists: TaskList[]; tasks: Task[] }
-
-/** Prefill for a new task: typed text, the source conversation, the list, what ⌘↵ also does (`andDone`), and, from a link, the due date (unless the text sets one) and notes. */
-export type NewTask = { text?: string; mail?: TaskMail; list?: string; andDone?: { label: string; run: () => void }; due?: string | null; notes?: string }
-
-export type TaskActions = {
-  /** Opens the quick-entry line. */
-  create: (from?: NewTask) => void
-  change: (task: Task, patch: TaskFields) => Promise<Task | null>
-  /** Marks tasks done, or not done when all are already done. */
-  toggleDone: (tasks: Task | Task[]) => void
-  remove: (tasks: Task | Task[]) => void
-  /** Stars tasks, or removes their stars. */
-  star: (tasks: Task[], on: boolean) => void
-  /** Sets the due date immediately, without the picker. */
-  setDue: (tasks: Task[], due: string | null) => void
-  /** Opens the due-date picker. */
-  pickDue: (tasks: Task | Task[]) => void
-  /** Opens the reminder picker. */
-  pickRemind: (task: Task) => void
-  /** Opens the repeat picker. */
-  pickRepeat: (task: Task) => void
-  /** Creates a step from the task's page. */
-  addStep: (task: Task, title: string) => Promise<void>
-  /** Adds or removes a file on a task's page. */
-  attach: (task: Task, files: File[]) => Promise<void>
-  detach: (task: Task, file: TaskFile) => Promise<void>
-  /** Creates a task immediately, in the list of the account `mail` came from or else the last used list (used for suggestions). */
-  make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
-  /** Reorders `ids` among themselves (see `reordered` in tasks.ts); Z undoes it. */
-  order: (ids: string[], undoable?: boolean) => Promise<void>
-  /** Opens the list picker, where the app offers it. */
-  pickList?: (tasks: Task[]) => void
-  /** Opens the conversation a task came from, where the app offers it. */
-  openMail?: (mail: TaskMail) => void
-}
-
-/** Task context menu (right-click or `.`) wherever a task appears (Tasks, calendar, day panel, conversation strip), each item with its key. `onOpen` shows the task in Tasks from elsewhere. */
-function TaskMenu({ task, lists, actions, x, y, onOpen, onClose }: { task: Task; lists: TaskList[]; actions: TaskActions; x: number; y: number; onOpen?: () => void; onClose: () => void }) {
-  const key = useKey()
-  const list = lists.find((l) => l.id === task.list)
-  const own = !task.parent
-  const item = (id: string, label: string, run: () => void, keyOf?: string, group = 'Task'): Command => ({ id, label, group, keys: keyOf && key(keyOf), run })
-  const items: Command[] = [
-    ...(onOpen ? [item('task-show', t('Open in Tasks'), onOpen)] : []),
-    item('task-done', task.done ? t('Not done') : t('Done'), () => actions.toggleDone(task), 'task-done'),
-    ...(task.done ? [] : snoozes(new Date()).filter((s) => s.due !== task.due).map((s) => item(`task-snooze-${s.label}`, s.label, () => actions.setDue([task], s.due), undefined, 'Snooze'))),
-    item('task-due', t('Another day…'), () => actions.pickDue(task), 'task-due', 'Snooze'),
-    ...(own && list?.keeps.reminder !== false ? [item('task-remind', t('Remind…'), () => actions.pickRemind(task), 'task-remind')] : []),
-    ...(own && list?.keeps.repeat !== false ? [item('task-repeat', t('Repeat…'), () => actions.pickRepeat(task), 'task-repeat')] : []),
-    ...(own && list?.keeps.important !== false ? [item('task-important', task.important ? t('Unstar') : t('Star'), () => actions.star([task], !task.important), 'task-important')] : []),
-    ...(own && actions.pickList ? [item('task-list', t('Move to another list…'), () => actions.pickList!([task]), 'task-list')] : []),
-    ...(task.mail && actions.openMail ? [item('task-mail', t('Open the conversation'), () => actions.openMail!(task.mail!), 'task-mail')] : []),
-    item('task-delete', t('Delete'), () => actions.remove(task), 'task-delete'),
-  ]
-  return <ContextMenu x={x} y={y} items={items} withKeys onClose={onClose} />
-}
 
 /** Drag-to-reorder state of a row: its drag handlers, and where a task dragged over it would land. */
 type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
@@ -153,7 +96,7 @@ function TaskRow({
         ) : (
           task.due && (
             <span className={['due', late(task, now) && 'late', today && !late(task, now) && 'today'].filter(Boolean).join(' ')}>
-              {task.due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />}
+              <DueIcon due={task.due} size={12} />
               {dueText(task.due, now)}
             </span>
           )
@@ -402,10 +345,10 @@ export const TasksView = forwardRef<
           if (chosen.length) actions.pickDue(chosen)
           return Boolean(chosen.length)
         case 'task-remind':
-          if (task && !task.parent && lists.find((l) => l.id === task.list)?.keeps.reminder !== false) actions.pickRemind(task)
+          if (task && canHave(task, lists, 'reminder')) actions.pickRemind(task)
           return Boolean(task)
         case 'task-repeat':
-          if (task && !task.parent && lists.find((l) => l.id === task.list)?.keeps.repeat !== false) actions.pickRepeat(task)
+          if (task && canHave(task, lists, 'repeat')) actions.pickRepeat(task)
           return Boolean(task)
         case 'task-list':
           if (chosen.length && chosen.every((t) => !t.parent)) onPickList(chosen)
@@ -607,73 +550,3 @@ export const TasksView = forwardRef<
     </div>
   )
 })
-
-/** Strip above a conversation that has a task: tick ring, the task with its due date, and a link to it in Tasks. */
-export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists: TaskList[]; actions: TaskActions; onOpen: () => void }) {
-  const key = useKey()
-  const now = new Date()
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  return (
-    <div className="task-strip" role="note" aria-label={t('Task: {title}', { title: task.title })} onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY }))}>
-      {menu && <TaskMenu task={task} lists={lists} actions={actions} {...menu} onOpen={onOpen} onClose={() => setMenu(null)} />}
-      <Tick task={task} onToggle={() => actions.toggleDone(task)} />
-      <span className="what">
-        <strong>{task.title}</strong>
-        {task.due && <span className={late(task, now) ? 'due late' : 'due'}>{t('due {when}', { when: dueText(task.due, now, { full: true, inSentence: true }) })}</span>}
-      </span>
-      <button className="ghost" title={titled(t('Open in Tasks'), key('tasks'))} onClick={onOpen}>
-        {t('Open in Tasks')}
-      </button>
-    </div>
-  )
-}
-
-
-/** Drag data type carrying a task's ID, for a calendar day to accept the drop. */
-const TASK_DRAGGED = 'application/x-dispatch-task'
-
-/** Drop handlers for a calendar day: a dropped task becomes due that day, keeping its time of day. */
-export function takesTasks(day: Date, data: TaskData | null, actions: TaskActions): Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDrop'> {
-  return {
-    onDragOver: (e) => e.dataTransfer.types.includes(TASK_DRAGGED) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'move')),
-    onDrop: (e) => {
-      const task = data?.tasks.find((t) => t.id === e.dataTransfer.getData(TASK_DRAGGED))
-      if (!task) return
-      e.preventDefault()
-      e.stopPropagation()
-      const at = task.due && task.due.length > 10 ? new Date(task.due) : null
-      const due = at ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), at.getHours(), at.getMinutes()).toISOString() : dayKey(day)
-      if (due !== task.due) actions.setDue([task], due)
-    },
-  }
-}
-
-/** A day's tasks in the calendar or the day panel, above the hours next to the all-day events: each has a tick ring, a click shows it in Tasks, and dragging it to another day (see `takesTasks`) makes it due then. */
-export function DayTasks({ day, data, accounts, actions, onOpen }: { day: Date; data: TaskData | null; accounts: Account[]; actions: TaskActions; onOpen: (task: Task) => void }) {
-  const now = new Date()
-  const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
-  const shown = tasksOnDay(data?.tasks ?? [], day, now)
-  if (!shown.length) return null
-  return (
-    <>
-      {menu && <TaskMenu {...menu} lists={data?.lists ?? []} actions={actions} onOpen={() => onOpen(menu.task)} onClose={() => setMenu(null)} />}
-      {shown.map((task) => (
-        <div
-          key={task.id}
-          className="day-task"
-          data-done={task.done ? '' : undefined}
-          draggable={!task.done}
-          onDragStart={(e) => (e.stopPropagation(), e.dataTransfer.setData(TASK_DRAGGED, task.id), (e.dataTransfer.effectAllowed = 'move'))}
-          style={listStyle(listColor(data?.lists.find((l) => l.id === task.list), accounts))}
-          onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setMenu({ task, x: e.clientX, y: e.clientY }))}
-        >
-          <Tick task={task} onToggle={() => actions.toggleDone(task)} size="step" />
-          <button className={late(task, now) ? 'day-task-title late' : 'day-task-title'} title={task.due ? `${task.title} · ${dueText(task.due, now, { full: true })}` : task.title} onClick={() => onOpen(task)}>
-            {task.due && task.due.length > 10 && !late(task, now) && <span className="muted">{dueText(task.due, now)} </span>}
-            {task.title}
-          </button>
-        </div>
-      ))}
-    </>
-  )
-}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { accountName } from '../api'
+import { accountName } from '../../../server/accounts/names.ts'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { useWork } from '../useWork'

@@ -3,6 +3,7 @@ import MimeNode from 'nodemailer/lib/mime-node'
 import { readData, writeData } from '../files.ts'
 import { settings } from '../settings.ts'
 import { groups, valueOf } from './bounce.ts'
+import { peopleIn } from '../text/addresses.ts'
 
 /*
  * Read receipts (Message Disposition Notifications, RFC 8098). A message asks for one with a Disposition-Notification-To
@@ -19,12 +20,11 @@ export const saveReceipt = (messageId: string, how: 'sent' | 'refused') => write
 const REPORT = /^message\/(global-)?disposition-notification$/i
 const HEADERS = /^text\/(rfc822|global)-headers$/i
 
-const people = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((a) => a.value ?? [])
 const header = (parsed: ParsedMail, name: string) => (parsed.headers?.get(name) as AddressObject | undefined)
 
 /** Where the message asks for its receipt to be sent ({ address, name }), or null if it doesn't ask. */
 export function askedBy(parsed: ParsedMail) {
-  const [asked] = people(header(parsed, 'disposition-notification-to'))
+  const [asked] = peopleIn(header(parsed, 'disposition-notification-to'))
   return asked?.address ? { address: asked.address.toLowerCase(), name: asked.name ?? '' } : null
 }
 
@@ -40,9 +40,9 @@ export function receiptAsked(parsed: ParsedMail, { flags, own = [], careful = fa
   if (how === 'never' || !asked) return null
   if (flags?.has('$MDNSent') || (parsed.messageId && receiptsAnswered()[parsed.messageId])) return null
   const mine: Set<string | undefined> = new Set(own.map((a) => a.toLowerCase()))
-  if (mine.has(people(parsed.from)[0]?.address?.toLowerCase())) return null
-  const returnPath = people(header(parsed, 'return-path'))[0]?.address?.toLowerCase()
-  const toUser = [...people(parsed.to), ...people(parsed.cc)].some((p) => mine.has(p.address?.toLowerCase()))
+  if (mine.has(peopleIn(parsed.from)[0]?.address?.toLowerCase())) return null
+  const returnPath = peopleIn(header(parsed, 'return-path'))[0]?.address?.toLowerCase()
+  const toUser = [...peopleIn(parsed.to), ...peopleIn(parsed.cc)].some((p) => mine.has(p.address?.toLowerCase()))
   return { ...asked, auto: how === 'always' && !careful && toUser && returnPath === asked.address }
 }
 
@@ -101,7 +101,7 @@ export async function receiptOf(parsed: ParsedMail) {
     .trim()
     .toLowerCase()
   if (!disposition) return null
-  const by = (valueOf(fields['final-recipient'] || fields['original-recipient']) || people(parsed.from)[0]?.address || '').toLowerCase()
+  const by = (valueOf(fields['final-recipient'] || fields['original-recipient']) || peopleIn(parsed.from)[0]?.address || '').toLowerCase()
   const attached = parsed.attachments.find((a) => HEADERS.test(a.contentType))
   const headers = attached && (await simpleParser(attached.content).catch(() => null))
   const messageId = fields['original-message-id'] || headers?.messageId || null

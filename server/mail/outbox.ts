@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
@@ -20,7 +20,7 @@ import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder } from '../api/mail.js'
 import type { ServerEvent } from '../events.js'
 import type { ImapFlow } from 'imapflow'
-import { changesFolderList, changesFolders, delimiterOf, describe, nameIn, pathsOf, takenOut, uidFolder, uidsIn, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
+import { changesFolderList, changesFolders, describe, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
 import * as mailFolders from './folders.ts'
@@ -69,8 +69,6 @@ function rewrite(accountId: string, change: (action: Action) => Action) {
 }
 const changed = () => emit({ type: 'outbox' })
 const key = (accountId: string, folder: string, uid: number) => `${accountId}\n${folder}\n${uid}`
-// Placeholder UID: negative so it never matches a server UID; random so placeholders from before a restart don't collide.
-const standIn = () => -randomInt(1, 2 ** 31)
 
 /**
  * Snapshots the Gmail messages `emailIds` names (gmail-copy.ts) before an action changes the copy. Returns what to call
@@ -273,7 +271,7 @@ export function empty(account: Account, path: string) {
   return uids.length
 }
 
-/** Sets a Gmail label's color (one of mailbox.ts's FOLDER_COLORS, or null for none). */
+/** Sets a Gmail label's color (one of FOLDER_COLORS, or null for none). */
 export function color(account: Account, path: string, color: string | null) {
   keep(() => ({ kind: 'color', accountId: account.id, path, color }))
 }
@@ -396,8 +394,8 @@ function putBackInCopy(action: Action) {
     if (action.kind === 'make') mailFolders.keepFolders(account, list.filter((f: Folder) => f.path !== action.path))
     if (action.kind === 'delete') mailFolders.keepFolders(account, [...list, ...action.folders])
     if (action.kind === 'rename') {
-      const delimiter = delimiterOf(accountId)
-      const back = { path: action.from, name: (action.from.split(delimiter).at(-1) as string), parent: action.from.includes(delimiter) ? action.from.slice(0, action.from.lastIndexOf(delimiter)) : null }
+      const delimiter = mailFolders.delimiterOf(accountId)
+      const back = { path: action.from, ...mailFolders.placeOf(action.from, delimiter) }
       cache.renameFolder(accountId, action.to, action.from, delimiter)
       mailFolders.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
     }
@@ -478,8 +476,8 @@ const accounts = queue({
     return { account, check: validities(account), missing: [] }
   },
   async apply({ action }: Entry, { account, check, missing }: Run) {
-    const without = missing.find((path) => pathsOf(action).some((p) => mailFolders.within(p, path, delimiterOf(account.id))))
-    if (without) throw new Error(t('the server did not make the folder “{name}”', { name: nameIn(without, account.id) }))
+    const without = missing.find((path) => pathsOf(action).some((p) => mailFolders.within(p, path, mailFolders.delimiterOf(account.id))))
+    if (without) throw new Error(t('the server did not make the folder “{name}”', { name: mailFolders.nameIn(without, account.id) }))
     await unchanged(check, action)
     await replay(account, action)
   },
@@ -660,7 +658,7 @@ async function unchanged(check: Run['check'], action: Action) {
   const folder = uidFolder(action)
   if (!folder || !action.uidvalidity) return
   const now = await check.of(folder)
-  if (now && now !== String(action.uidvalidity)) throw new Error(t('“{folder}” was made anew on the server since, so its messages are no longer the ones you chose', { folder: nameIn(folder, action.accountId) }))
+  if (now && now !== String(action.uidvalidity)) throw new Error(t('“{folder}” was made anew on the server since, so its messages are no longer the ones you chose', { folder: mailFolders.nameIn(folder, action.accountId) }))
 }
 
 /**

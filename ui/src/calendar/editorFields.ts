@@ -1,8 +1,10 @@
-import { formatPerson } from '../api'
+import { formatPerson } from '../../../server/text/addresses.ts'
 import { peopleIn } from '../compose/drafts'
-import { addDays, endOf, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
+import { linkOf } from './calendar'
+import { instantIn, wallOf } from '../dates'
+import { endOf, withEnd, withoutEnd } from '../../../server/calendar/rrule.ts'
 import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.js'
-import { dayKey, hereZone } from '../../../server/text/dates.ts'
+import { addDays, dayKey, hereZone, msOf, nextDay } from '../../../server/text/dates.ts'
 import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
 
 /** The editor's form state: dates and times as typed, on the wall clock in `zone`. */
@@ -89,15 +91,14 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
 function ruleFrom(fields: Fields) {
   if (fields.repeat === KEPT) return undefined
   if (!fields.repeat) return null
-  const end = fields.ends === 'on' ? `;UNTIL=${fields.until.replace(/-/g, '')}` : fields.ends === 'after' ? `;COUNT=${Math.max(1, Math.round(fields.count) || 1)}` : ''
-  return `${fields.repeat}${end}`
+  return withEnd(fields.repeat, fields.ends === 'on' ? { until: fields.until } : fields.ends === 'after' ? { count: Math.max(1, Math.round(fields.count) || 1) } : null)
 }
 
 /** Converts the fields to a draft: instants for timed events, days for all-day ones. */
 export function draftFrom(fields: Fields): EventDraft {
   const start = fields.allDay ? fields.startDate : instantIn(fields.startDate, fields.startTime, fields.zone).toISOString()
   const endDay = fields.endDate < fields.startDate ? fields.startDate : fields.endDate
-  const end = fields.allDay ? dayKey(addDays(new Date(`${endDay}T00:00:00`), 1)) : instantIn(fields.endDate, fields.endTime, fields.endZone).toISOString()
+  const end = fields.allDay ? nextDay(endDay) :instantIn(fields.endDate, fields.endTime, fields.endZone).toISOString()
   return {
     summary: fields.summary.trim(),
     location: fields.location.trim(),
@@ -135,6 +136,9 @@ export function changes(before: EventDraft, after: EventDraft): Partial<EventDra
   if (before.repeat !== after.repeat && after.repeat !== undefined) patch.repeat = after.repeat
   return patch
 }
+
+/** Where a span from `from` to `to` ends once its start moves to `start`: it keeps its length. */
+export const endKept = (start: Date, from: Date, to: Date) => new Date(start.getTime() + Math.max(0, to.getTime() - from.getTime()))
 
 export function rezoned(fields: Fields, zone: string, endZone: string): Fields {
   const start = wallOf(instantIn(fields.startDate, fields.startTime, fields.zone), zone)

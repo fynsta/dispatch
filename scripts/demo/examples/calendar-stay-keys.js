@@ -1,14 +1,8 @@
 // J and K go through the week's events past a stay whose check-in and check-out show at their times: those are the
 // stay, selected with it, and J goes on to the next event.
-async ({ sleep, $, say, press, keydown, click, row, deliver, button }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, deliver, button }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
-  const until = async (check, ms = 20000) => {
-    for (let waited = 0; !check(); waited += 200) {
-      if (waited > ms) throw new Error(`Waited in vain: ${check}`)
-      await sleep(200)
-    }
-  }
   // This week's Wednesday, from which the seed counts its days, as the calendar's weeks begin on Sunday.
   const today = new Date()
   const on = (day) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + 3 + day)
@@ -31,11 +25,11 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, button }) => {
     subject: 'Your stay in Zermatt',
     html: `<script type="application/ld+json">${JSON.stringify(lodging)}</script><p>Dear Mila,</p><p>we look forward to welcoming you to Zermatt.</p>`,
   })
-  await until(() => row(/Zermatt/))
+  await until('the mail', () => row(/Zermatt/))
   await click(row(/Zermatt/))
-  await until(() => button(/Show in calendar/))
+  await until('Show in calendar', () => button(/Show in calendar/))
   await click(button(/Show in calendar/))
-  await until(() => part('Check-in · Hotel Bergsicht') && part('Check-out · Hotel Bergsicht'))
+  await until('the stay in the calendar', () => part('Check-in · Hotel Bergsicht') && part('Check-out · Hotel Bergsicht'))
   await press('U', () => key('u'))
   $('.week-grid').scrollTop = 8 * 64
   await sleep(600)

@@ -1,7 +1,7 @@
 // The composer formats as it is written: Markdown typed turns into what it formats, the toolbar and ⌘B, ⌘I, ⌘K do the
 // rest, Markdown and formatted text paste as what they show, and a Google Docs link pasted alone shows the document's name.
 // Run with PROVIDERS=1, for the Google account whose Drive the stand-in answers.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act }) => {
   const seen = []
   const tools = (name) => $(`.rich-tools button[aria-label="${name}"]`)
   const markdown = () => body().value.split('\n\n-- \n')[0]
@@ -50,7 +50,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, body
   await typeIn(body(), 'The numbers: ', 45)
   await press('⌘V', () => paste(body(), { 'text/plain': 'https://docs.google.com/spreadsheets/d/1Q3bUdGeTnUmBeRs2026/edit?usp=sharing' }))
   seen.push(`pasted: ${body().querySelector('a:last-of-type')?.textContent}`)
-  for (let i = 0; i < 40 && !/Q3 Budget/.test(markdown()); i++) await sleep(100)
+  await until('the Q3 Budget link', () => /Q3 Budget/.test(markdown()), 4000).catch(() => null)
   seen.push(`named: ${[...body().querySelectorAll('a')].map((a) => `${a.textContent} → ${a.getAttribute('href')}`).join(', ')}`)
   await sleep(1800)
 

@@ -27,7 +27,10 @@ const LEFT_OUT = ['spam', 'trash', 'drafts']
 /** The paths of the account's Spam, Trash and Drafts, whose mail says nothing of whom the user writes with. */
 export const leftOut = (accountId: string) => (folderList(accountId) ?? []).filter((f) => LEFT_OUT.includes(f.role ?? '')).map((f) => f.path)
 
-const inboxOf = (accountId: string) => folderList(accountId)?.find((f) => f.role === 'inbox')?.path ?? 'INBOX'
+/** The path of the account's folder with `role` as last listed, without asking the server. */
+export const keptFolderFor = (accountId: string, role: string) => folderList(accountId)?.find((f) => f.role === role)?.path
+
+const inboxOf = (accountId: string) => keptFolderFor(accountId, 'inbox') ?? 'INBOX'
 
 /** People as "Name <address>" joined by commas; a name containing a comma ("Müller, Hans") is kept whole. */
 export function recipientsOf(text: string) {
@@ -100,6 +103,13 @@ export function withMessageId(accountId: string, messageId: string | null | unde
   if (!db || !messageId) return null
   const row = db.prepare('SELECT * FROM messages WHERE account = ? AND message_id = ? ORDER BY date DESC LIMIT 1').get(accountId, messageId) as MessageRow | undefined
   return row ? summary(row) : null
+}
+
+/** The newest cached copy of the message with `messageId` in the first account that has it; null if none. */
+export function withMessageIdAnywhere(messageId: string | null | undefined) {
+  const holders = new Set(accountsWith(messageId))
+  const holder = listAccounts().find((account) => holders.has(account.id))
+  return holder ? withMessageId(holder.id, messageId) : null
 }
 
 /** Every cached copy of the message with `messageId` in an account, by folder and UID (on Gmail there is one per label). */

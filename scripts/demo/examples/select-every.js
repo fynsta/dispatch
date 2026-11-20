@@ -1,17 +1,17 @@
 // ⌘A picks every conversation of the inbox, also those below the pages loaded, so that ⇧U marks all of it read. In a
 // search, the bar's box picks all it finds, and E marks them done.
-async ({ sleep, $, say, press, keydown, typeIn, click }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click }) => {
   const seen = []
   const rows = () => document.querySelectorAll('.list-row').length
   const picked = () => $('.picked')?.textContent ?? 'none'
   // Until all have come, the bar says it is selecting them.
   const gathered = async () => {
-    for (let i = 0; i < 40 && /Selecting/.test(picked()); i++) await sleep(250)
+    await until('the selection', () => !/Selecting/.test(picked()), 10000).catch(() => null)
   }
   const unread = () => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === 'Inbox')?.querySelector('.count')?.textContent ?? '0'
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
 
-  for (let i = 0; i < 60 && rows() < 10; i++) await sleep(250)
+  await until('the rows', () => rows() >= 10, 15000).catch(() => null)
   await sleep(800)
   seen.push(`inbox: ${rows()} rows loaded, ${unread()} unread`)
   await say('⌘A picks every one of the inbox, loaded or not')
@@ -29,7 +29,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   await sleep(500)
   await typeIn($('form.search input'), 'from:digest', 60)
   await press('↵', () => $('form.search input').form.requestSubmit())
-  for (let i = 0; i < 40 && !document.querySelector('.list-row'); i++) await sleep(250)
+  await until('the results', () => document.querySelector('.list-row'), 10000).catch(() => null)
   $('form.search input').blur()
   await sleep(1500)
   await click($('.pick-all'))

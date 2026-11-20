@@ -57,7 +57,6 @@ export default {
   'Or make a {meeting} link': 'Oder einen {meeting}-Link erstellen',
   'Add notes': 'Notizen hinzufügen',
   'It stops repeating before it starts.': 'Es hört auf, sich zu wiederholen, bevor es beginnt.',
-  Repeat: 'Wiederholen',
   'Repeats as set elsewhere': 'Wiederholt sich, wie anderswo eingestellt',
   'Doesn’t repeat': 'Wiederholt sich nicht',
   Ends: 'Endet',

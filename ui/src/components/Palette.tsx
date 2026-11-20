@@ -4,7 +4,8 @@ import { commandRan } from '../focusBack'
 import { english, t, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
 import { useListKeys } from '../listKeys'
-import { plain, rank } from '../meaning'
+import { rank } from '../meaning'
+import { fold } from '../../../server/text/fold.ts'
 import { Dialog } from './Dialog'
 import { store, stored } from '../stored'
 
@@ -64,7 +65,7 @@ export function Palette({
   const list = useRef<HTMLDivElement>(null)
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
-  const query = plain(text).trim().replace(/\s+/g, ' ')
+  const query = fold(text).trim().replace(/\s+/g, ' ')
   const asTyped = typed && text.trim() ? typed(text.trim()) : null
   const own = typeof asTyped === 'string' ? null : asTyped
   const refused = typeof asTyped === 'string' ? asTyped : null

@@ -1,11 +1,8 @@
 // Right-click menus where there were none: empty time in the calendar, events in the day beside the mail, and around
 // the lists in the Tasks and People sidebars. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, click, rightClick }) => {
+async ({ sleep, until, $, say, press, keydown, click, rightClick }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   const menu = () => [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent.trim()).join(', ')
   const item = (re) => [...document.querySelectorAll('[role="menuitem"]')].find((b) => re.test(b.textContent))
   const closeMenu = async () => (keydown(document.activeElement, 'Escape'), await sleep(600))

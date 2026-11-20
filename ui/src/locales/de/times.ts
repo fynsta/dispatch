@@ -1,4 +1,7 @@
 export default {
+  '{h} h {m}': '{h} Std. {m}',
+  '{h} h': '{h} Std.',
+  '{n} min': '{n} Min.',
   'Later today': 'Später heute',
   'This evening': 'Heute Abend',
   Tomorrow: 'Morgen',

@@ -1,6 +1,6 @@
 // Blocking someone from the menu of what can be done with them, which sends what they sent to Trash and Z takes back;
 // and Settings → Calendar and People, which turns either off and lists who is blocked.
-async ({ sleep, $, say, press, keydown, keyHere, click }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, click }) => {
   const seen = []
   const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
   const choose = (label) => click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith(label)))
@@ -10,7 +10,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
   const section = (name) => [...document.querySelectorAll('.settings-window nav button, [role=tab], .sections button')].find((b) => b.textContent.trim() === name)
   const toggle = (name) => [...document.querySelectorAll('[role=switch]')].find((s) => s.closest('label')?.textContent.trim().startsWith(name))
-  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
+  await until('the inbox', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1500)
   seen.push(`inbox: ${inbox().join(', ')}`)
 

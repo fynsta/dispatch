@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { listAccounts } from '../accounts/accounts.ts'
+import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import { latestUnread } from '../mail/menubar.ts'
 import { quietAccounts } from '../unread.ts'
-import { accountNamed, accountsOf as shortcutsAccountsOf, found as shortcutsFound } from '../system/shortcuts.ts'
+import { accountsOf as shortcutsAccountsOf, found as shortcutsFound } from '../system/shortcuts.ts'
+import { accountNamed } from '../system/dispatchLinks.ts'
 import { sourceOf } from '../mail/sources.ts'
 import * as spotlight from '../system/spotlight.ts'
 import { activityOf, webpageOf } from '../system/handoff.ts'
@@ -147,7 +148,7 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     res.json({})
     if (!desktop?.reading) return
     const { accountId, messageId } = req.body
-    const account = listAccounts().find((candidate) => candidate.id === accountId)
+    const account = findAccount(accountId)
     if (!account || !messageId) return desktop.reading(null)
     const webpage = await webpageOf(account, messageId)
     if (turn === handingOff) desktop.reading({ ...activityOf(account, messageId), webpage })

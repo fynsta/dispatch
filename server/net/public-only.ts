@@ -53,18 +53,32 @@ export function isPrivate(address: string, family: string | number) {
   return PRIVATE.check(address, 'ipv6') || (inside !== null && PRIVATE.check(inside, 'ipv4'))
 }
 
+/** Whether a host name or IP address, IPv6 in brackets or not, is this machine itself: localhost, 127.x.x.x or ::1. */
+export function isLoopback(host: string) {
+  const bare = host.replace(/^\[|\]$/g, '').toLowerCase()
+  return bare === 'localhost' || bare.endsWith('.localhost') || bare === '::1' || /^(?:::ffff:)?127\.\d+\.\d+\.\d+$/.test(bare)
+}
+
+/** A URL's host without IPv6's brackets; null when it isn't a URL. */
+export function hostIn(url: string | URL) {
+  try {
+    return new URL(url).hostname.replace(/^\[|\]$/g, '')
+  } catch {
+    return null
+  }
+}
+
+/** Whether `host` is an IP address of this machine or its network. */
+export const isPrivateAddress = (host: string) => isIP(host) !== 0 && isPrivate(host, isIP(host))
+
 const refused = () => Object.assign(new Error(t('That address is inside your own network.')), { code: 'PRIVATE' })
 
 /** Whether a URL points inside: a private IP, or a local name. A name's resolved addresses are checked by `publicLookup`. */
 export function pointsInside(url: string | URL) {
-  let host: string
-  try {
-    host = new URL(url).hostname.replace(/^\[|\]$/g, '')
-  } catch {
-    return true
-  }
+  const host = hostIn(url)
+  if (host === null) return true
   if (isIP(host)) return isPrivate(host, isIP(host))
-  return !host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')
+  return !host || isLoopback(host) || host.endsWith('.local')
 }
 
 /**

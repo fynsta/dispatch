@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MessageList, shortDate } from './MessageList'
-import { clock } from '../times'
+import { MessageList } from './MessageList'
+import { shortDate } from '../times'
 import { threadsOf, type Thread } from './threads'
-import { applyAppearance } from './appearance'
+import { applyAppearance } from '../appearance'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
 const me = { name: 'Me', address: 'me@example.com' }
@@ -456,18 +456,5 @@ describe('mail that came through a group', () => {
     await waitFor(() => expect(view.container.querySelectorAll('.to-group')).toHaveLength(1))
     const row = [...view.container.querySelectorAll('.list-row')].find((r) => r.textContent?.includes('Offsite'))!
     expect(row.querySelector('.to-group')).toHaveTextContent('to Team')
-  })
-})
-
-describe('shortDate', () => {
-  it('shortens the date by how recent it is', () => {
-    vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
-    const today = new Date(2026, 9, 21, 9, 30)
-    expect(shortDate(today.toISOString())).toBe(clock(today))
-    const march = new Date(2026, 2, 5, 9)
-    expect(shortDate(march.toISOString())).toBe(march.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
-    const old = new Date(2025, 11, 31, 9)
-    expect(shortDate(old.toISOString())).toBe(old.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' }))
-    expect(shortDate(old.toISOString())).toContain('25')
   })
 })

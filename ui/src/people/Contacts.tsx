@@ -1,13 +1,14 @@
 import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
 import { Fragment, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import { has } from '../../../server/text/fold.ts'
+import { hasWords } from '../../../server/text/fold.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
-import { displayName } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
+import { daysBetween } from '../../../server/text/dates.ts'
 import { locale, t, tn } from '../i18n'
 import { shown as keyShown, titled, useKey } from '../keys'
 import { useListKeys } from '../listKeys'
-import { shortDate } from '../mail/MessageList'
-import { Action } from '../mail/Toolbar'
+import { dayMonth, shortDate } from '../times'
+import { Action } from '../components/Action'
 import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
 import { FindButton, FindField } from '../components/FindField'
@@ -17,12 +18,7 @@ import { PEOPLE_LISTS } from './PeopleSidebar'
 
 /** Contacts whose name, addresses or organisation contain every word of `filter`, in their original order. */
 export function filterContacts(contacts: Correspondent[], filter: string) {
-  const words = filter.split(/\s+/).filter(Boolean)
-  if (!words.length) return contacts
-  return contacts.filter((c) => {
-    const text = [c.name, c.address, ...(c.addresses ?? []), c.organization, c.domain].filter(Boolean).join(' ')
-    return words.every((w) => has(text, w))
-  })
+  return contacts.filter((c) => hasWords([c.name, c.address, ...(c.addresses ?? []), c.organization, c.domain].filter(Boolean).join(' '), filter))
 }
 
 /** Search query for all mail with someone, across any of their addresses. */
@@ -47,8 +43,7 @@ function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
     return /\p{L}/u.test(first) ? first : '#'
   }
   if (!c.last) return t('No mail yet')
-  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const days = Math.round((day(now) - day(new Date(c.last))) / 86_400_000)
+  const days = daysBetween(new Date(c.last), now)
   return days <= 0 ? t('Today') : days < 7 ? t('This week') : days < 31 ? t('This month') : t('Earlier')
 }
 
@@ -300,7 +295,7 @@ function birthdayBand(c: Correspondent, now: Date) {
 /** The next birthday as "Today", "Tomorrow" or a date; the first two are accented. */
 function birthdayOf(birthday: string, now: Date) {
   const { date, days, turns } = nextBirthday(birthday, now)
-  const when = days === 0 ? t('Today') : days === 1 ? t('Tomorrow') : date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+  const when = days === 0 ? t('Today') : days === 1 ? t('Tomorrow') : dayMonth(date)
   return (
     <span className={days <= 1 ? 'date contact-waits' : 'date'} title={turns ? t('Turns {n}', { n: turns }) : undefined}>
       {when}

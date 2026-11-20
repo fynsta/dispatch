@@ -1,21 +1,21 @@
 // Items that say little in their feed's own words: a podcast's episode, played where it is read; a video as YouTube's
 // feeds send it, its picture and description; and a post whose picture's address is relative to its site, which shows.
 // The seed's feeds are served on this Mac by feeds.mjs.
-async ({ sleep, say, click }) => {
+async ({ sleep, until, say, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const frame = () => document.querySelector('.reader iframe')?.contentDocument
   const open = async (feed, subject, ready) => {
     await click(feedRow(feed))
-    for (let i = 0; i < 20 && !row(subject); i++) await sleep(250)
+    await until('the row', () => row(subject), 5000).catch(() => null)
     await click(row(subject))
-    for (let i = 0; i < 40 && !ready(frame()); i++) await sleep(250)
+    await until('the item', () => ready(frame()), 10000).catch(() => null)
     await sleep(600)
   }
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !feedRow('Kottke'); i++) await sleep(250)
+  await until('the feed', () => feedRow('Kottke'), 10000).catch(() => null)
   await say('A podcast’s episode', 1000)
   await open('The Talk Show', 'Ep. 412', (doc) => doc?.querySelector('audio'))
   seen.push(`episode: ${frame()?.body.textContent.trim()} | audio: ${frame()?.querySelector('audio')?.getAttribute('src')}`)

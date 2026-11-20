@@ -1,6 +1,6 @@
 // Changing contact groups: Add to group… on a person, a new group from ⌘K, and taking a member out of a group shown from
 // People's sidebar, as Google keeps them. Run with PROVIDERS=1; the seed is contact-groups'.
-async ({ sleep, $, say, press, keydown, typeIn, click }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const row = (name) => [...document.querySelectorAll('.list-row.contact')].find((r) => r.querySelector('strong')?.textContent === name)
@@ -21,9 +21,6 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
     await typeIn(document.querySelector('.palette input'), text)
     await sleep(500)
     await press('↵', () => keydown(document.querySelector('.palette input'), 'Enter'))
-  }
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await key('G')

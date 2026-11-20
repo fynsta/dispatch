@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path'
 import { crc32 } from 'node:zlib'
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
-import { archiveKind, olmMessages, pstMessages, withHeaders } from './archives.ts'
+import { archiveKind, olmMessages, pstMessages } from './archives.ts'
+import { withHeaders } from '../text/mime.ts'
 
 const folder = mkdtempSync(join(tmpdir(), 'dispatch-archives-'))
 const all = async (messages) => {

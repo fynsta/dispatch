@@ -1,4 +1,3 @@
-import { simpleParser } from 'mailparser'
 import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
@@ -6,14 +5,16 @@ import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import { backup } from '../mail/backup.ts'
 import { lookOf } from '../mail/filekinds.ts'
-import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
+import { emlName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
+import { fileName } from '../text/filenames.ts'
+import { accountName } from '../accounts/names.ts'
 import { saveFiles } from '../mail/save-files.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
 import { language, t } from '../text/words.ts'
-import { attachmentAt, inert, linesOf, misfit, needsApp, type Context } from './shared.ts'
+import { attachmentAt, inert, misfit, needsApp, streamed, type Context } from './shared.ts'
 import type { App, MessageAt } from '../api/files.js'
 import * as mailMessages from '../mail/messages.ts'
-import * as changes from '../mail/changes.ts'
+import { importInto } from '../mail/importing.ts'
 import * as mailFolders from '../mail/folders.ts'
 
 /** The page to print or save as PDF, as the window's print.ts made it, with the addresses it may load from the web. */
@@ -50,10 +51,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
     const { account, folder, uid } = chosen ? { account: chosen.accountId, folder: chosen.folder, uid: chosen.uid } : (req.query as MessageAt)
     const source = await mailMessages.original(getAccount(account), folder, Number(uid))
     if (!source) return res.status(404).json({ error: t('This message is gone; it may have been moved.') })
-    // Parse only the headers for the subject; it may be encoded or in another charset.
-    const end = source.indexOf('\r\n\r\n')
-    const headers = end === -1 ? source : source.subarray(0, end + 4)
-    inert(res).attachment(fileName((await simpleParser(headers)).subject, 'eml')).type('message/rfc822').send(source)
+    inert(res).attachment(await emlName(source)).type('message/rfc822').send(source)
   })
 
   // Registers messages chosen to save as a file ([{ accountId, folder, uid }]) under an ID from the window, since there may
@@ -102,7 +100,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
     const { account: accountId, folder, name } = req.query
     const account = getAccount(accountId)
     try {
-      const counts = await changes.importInto(account, folder, messagesIn(req as unknown as AsyncIterable<Uint8Array>), {
+      const counts = await importInto(account, folder, messagesIn(req as unknown as AsyncIterable<Uint8Array>), {
         name,
         onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: t('Importing… {n} messages so far', { n: imported.toLocaleString(language()) }) }),
       })
@@ -125,15 +123,11 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
     const include = { mail: req.body.mail === true, contacts: req.body.contacts === true, calendars: req.body.calendars === true }
     if ((format !== 'eml' && format !== 'mbox') || !Object.values(include).some(Boolean)) throw misfit()
     const accounts = req.body.accounts ? req.body.accounts.map((id) => getAccount(id)) : listAccounts().filter((account) => !account.via)
-    res.type('application/x-ndjson')
-    const say = linesOf(res)
-    // If the request is dropped while the folder is being asked for, don't start once one is picked.
-    const stop = new AbortController()
-    res.on('close', () => stop.abort())
-    const into = await desk.chooseFolder(t('Export Mail'))
-    if (stop.signal.aborted) return
-    if (!into) return (say({ declined: true }), res.end())
-    try {
+    await streamed(res, 'export: could not write', async (say, signal) => {
+      const into = await desk.chooseFolder(t('Export Mail'))
+      // The request was dropped while the folder was being asked for.
+      if (signal.aborted) return
+      if (!into) return say({ declined: true })
       const done = await backup({
         into,
         day: new Date().toISOString().slice(0, 10),
@@ -141,15 +135,12 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
         format,
         include,
         reading: { folders: mailFolders.folders, sources: (account, path, options) => mailMessages.sources(account, path, undefined, options) },
-        signal: stop.signal,
-        onFolder: (account, path) => say({ folder: path, account: account.label || account.email }),
+        signal,
+        onFolder: (account, path) => say({ folder: path, account: accountName(account) }),
         onMessages: (messages) => messages % 25 === 0 && say({ messages }),
       })
       say({ done: { ...done, folder: basename(done.folder) } })
-    } catch (error) {
-      if (!stop.signal.aborted) (log.warn('export: could not write', { error }), say({ error: (error as Error).message }))
-    }
-    res.end()
+    })
   })
 
   app.get('/api/attachment', async (req, res) => {

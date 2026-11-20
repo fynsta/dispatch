@@ -1,9 +1,10 @@
-import { simpleParser } from 'mailparser'
-import { mkdir, open, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, open, utimes, type FileHandle } from 'node:fs/promises'
 import { once } from 'node:events'
-import { extname, join } from 'node:path'
-import { fileName, mboxEntry, takeoutLabels, withTakeoutLabels } from './mailfiles.ts'
-import { numbered, safeName } from './save-files.ts'
+import { basename, dirname, join } from 'node:path'
+import { emlName, mboxEntry, takeoutLabels, withTakeoutLabels } from './mailfiles.ts'
+import { freshName, writeFresh } from './save-files.ts'
+import { safeName } from '../text/filenames.ts'
+import { accountName } from '../accounts/names.ts'
 import type { MailAccount } from './imap.ts'
 import type { Folder } from '../api/mail.js'
 
@@ -42,7 +43,7 @@ export async function exportMail(account: MailAccount, into: string, { format, r
   const result = { folders: 0, messages: 0, failed: [] as { folder: string; error: string }[] }
   const google = account.kind === 'google'
   const all = (await reading.folders(account)).filter((f) => !f.url && !f.shared && (!google || GMAIL_KEPT.includes(f.role ?? '')))
-  const root = join(into, safeName(account.label || account.email, 'Account'))
+  const root = join(into, safeName(accountName(account), 'Account'))
   for (const folder of all) {
     if (signal?.aborted) break
     onFolder(folder.path)
@@ -70,16 +71,9 @@ async function* labelled(messages: AsyncIterable<Source>, role: string | null) {
 
 /** Creates a new file at `path`, numbering it if one exists: case-insensitive file systems treat folders "Work" and "work" as one, and they would overwrite each other. */
 async function newFile(path: string) {
-  const ext = extname(path)
-  const base = path.slice(0, path.length - ext.length)
-  for (let n = 1; ; n++) {
-    try {
-      // The number goes before the extension only; a folder named Projects.2025 contains a dot that isn't one.
-      return await open(n < 2 ? path : `${base} ${n}${ext}`, 'wx')
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-    }
-  }
+  let file: FileHandle | undefined
+  await freshName(basename(path), async (name) => (file = await open(join(dirname(path), name), 'wx')))
+  return file as FileHandle
 }
 
 /** Streams `messages` into one .mbox file; a disk error fails this folder, not the server. */
@@ -109,20 +103,11 @@ async function writeEmls(folder: string, messages: AsyncIterable<Source>, signal
   for await (const m of messages) {
     if (signal?.aborted) break
     if (!m.source) continue
-    // Parse only the headers to get the subject, which may be MIME-encoded or in another charset.
-    const end = m.source.indexOf('\r\n\r\n')
-    const name = fileName((await simpleParser(end === -1 ? m.source : m.source.subarray(0, end + 4))).subject, 'eml')
-    for (let n = next.get(name) ?? 1; ; n++) {
-      try {
-        // 'wx' fails if the name exists, so nothing is overwritten.
-        await writeFile(join(folder, numbered(name, n)), m.source, { flag: 'wx' })
-        next.set(name, n + 1)
-        if (m.internalDate) await utimes(join(folder, numbered(name, n)), new Date(m.internalDate), new Date(m.internalDate)).catch(() => {})
-        break
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      }
-    }
+    const name = await emlName(m.source)
+    const n = next.get(name) ?? 1
+    const saved = await writeFresh(folder, name, m.source, n)
+    next.set(name, n + 1)
+    if (m.internalDate) await utimes(join(folder, saved), new Date(m.internalDate), new Date(m.internalDate)).catch(() => {})
     written()
   }
 }

@@ -8,7 +8,7 @@ vi.mock('../api', { spy: true })
 const actions = (waiting: { id: string; accountId: string; at: string; what: string }[]) => {
   const setOverlay = vi.fn()
   const ops = outboxActions({
-    accounts: [{ id: 'a1', email: 'kim@example.com' }],
+    accountOf: (id?: string | null) => (id === 'a1' ? { id: 'a1', email: 'kim@example.com' } : undefined),
     notify: vi.fn(),
     setOverlay,
     outbox: { offline: ['a1'], waiting },

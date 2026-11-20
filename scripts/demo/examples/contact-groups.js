@@ -1,15 +1,11 @@
 // Contact groups: a Google account's labels are suggested in the recipients field, and picking one puts in all its
 // members; People's sidebar lists them under Groups, ⇧⌘4 goes from one to the next, and Write to all writes to all of
 // one. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
-  // The backend keeps real time while the page runs faster: wait for what it does by what shows.
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await sleep(1200)
 

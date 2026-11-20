@@ -44,7 +44,6 @@ export default {
   'Fast, {size}': 'Schnell, {size}',
   'Speech provider': 'Sprachdienst',
   'The key in Settings → AI': 'Der Schlüssel aus Einstellungen → KI',
-  'Made at {link}.': 'Erstellt auf {link}.',
   'Its usual one': 'Sein übliches',
   'Nothing heard yet.': 'Noch nichts gehört.',
   'Tidy up what I dictate with AI': 'Diktiertes mit KI aufräumen',

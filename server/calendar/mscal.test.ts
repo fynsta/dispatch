@@ -12,7 +12,7 @@ import { unreachable } from '../net/reach.ts'
 import * as calendars from './calendars.ts'
 import { saveCalendarChoices } from './choices.ts'
 import * as copy from './copy.ts'
-import { fold } from '../text/contentlines.ts'
+import { foldLine } from '../text/contentlines.ts'
 import * as mscal from './mscal.ts'
 import * as reading from './reading.ts'
 import * as writing from './writing.ts'
@@ -471,7 +471,7 @@ describe('writing to Microsoft calendars', () => {
   it('answers the series of an occurrence kept with its long series line folded', async () => {
     const series = `AAMk-standup-series-${'x'.repeat(120)}`
     stored[series] = { id: series, responseRequested: true }
-    const kept = { ...occurrence(2), ics: `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\n${fold(`X-DISPATCH-SERIES:${series}`)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n` }
+    const kept = { ...occurrence(2), ics: `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\n${foldLine(`X-DISPATCH-SERIES:${series}`)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n` }
     await mscal.respond(account, calendar, kept, 'declined')
     expect(written).toEqual([{ method: 'POST', path: `/me/events/${series}/decline`, body: { sendResponse: true } }])
   })

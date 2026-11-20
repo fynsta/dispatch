@@ -40,6 +40,19 @@ export function popoverAt(icon: Rectangle, work: Rectangle, size = POPOVER) {
   }
 }
 
+/** A 16-pixel red dot with an anti-aliased edge, the taskbar's overlay icon for unread mail on Windows. */
+export function unreadDot() {
+  const size = 16
+  const pixels = Buffer.alloc(size * size * 4)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const cover = Math.max(0, Math.min(1, 7.5 - Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2)))
+      // BGRA, premultiplied: #e5484d.
+      pixels.set([0x4d, 0x48, 0xe5, 255].map((c) => Math.round(c * cover)), (y * size + x) * 4)
+    }
+  return nativeImage.createFromBitmap(pixels, { width: size, height: size })
+}
+
 /**
  * The tray icon's file in assets/: on a Mac the logo's stamp as a template image, which the menu bar tints, with a dot
  * while mail is unread (`unread` is the badge text); elsewhere the app icon.

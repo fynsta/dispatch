@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fold, foldMap, has, variants } from './fold.ts'
+import { fold, foldedWords, foldMap, has, hasWords, variants } from './fold.ts'
 
 describe('fold', () => {
   it('takes off case and accents, in any form of Unicode', () => {
@@ -63,5 +63,19 @@ describe('has', () => {
     expect(has('Herr Müller', 'mueller')).toBe(true)
     expect(has('Herr Mueller', 'müller')).toBe(true)
     expect(has('Herr Miller', 'mueller')).toBe(false)
+  })
+})
+
+describe('hasWords', () => {
+  it('finds every word, in any order', () => {
+    expect(hasWords('Café Müller, Zürich', 'zurich cafe')).toBe(true)
+    expect(hasWords('Café Müller', 'cafe bern')).toBe(false)
+    expect(hasWords('Café Müller', '  ')).toBe(true)
+  })
+})
+
+describe('foldedWords', () => {
+  it('splits at anything but letters and digits', () => {
+    expect(foldedWords('Frankfurt(Main)Hbf – Gleis 7')).toEqual(['frankfurt', 'main', 'hbf', 'gleis', '7'])
   })
 })

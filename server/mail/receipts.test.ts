@@ -51,6 +51,11 @@ describe('receiptAsked', () => {
     expect(receiptAsked(await asking({ to: 'team@example.org' }), { own: OWN }).auto).toBe(false)
     expect(receiptAsked(await asking(), { own: OWN, careful: true }).auto).toBe(false)
   })
+
+  it('counts the user named in a group of To as a direct recipient', async () => {
+    updateSettings({ receipts: 'always' })
+    expect(receiptAsked(await asking({ to: 'Board: Me <me@example.com>, Ben <ben@example.org>;' }), { own: OWN }).auto).toBe(true)
+  })
 })
 
 describe('receiptFor', () => {

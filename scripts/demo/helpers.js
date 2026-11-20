@@ -8,6 +8,15 @@ window.demo = (() => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const $ = (selector) => document.querySelector(selector)
 
+  /** What `ready()` gives once it gives something, asked every 100 ms; after `ms` it fails, saying it waited in vain for `what`. */
+  async function until(what, ready, ms = 20000) {
+    for (const end = Date.now() + ms; ; await sleep(100)) {
+      const value = await ready()
+      if (value) return value
+      if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
+    }
+  }
+
   let acting = 0
   /** `fn`, filmed in full while it runs, as a caption held to be read is. */
   const act =
@@ -96,8 +105,7 @@ window.demo = (() => {
   /** Runs a command from ⌘K: opens the palette, types `command` and presses ↵ on what it finds first. */
   async function palette(command) {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
-    for (const end = Date.now() + 5000; !$('.palette-input input'); await sleep(50)) if (Date.now() > end) throw new Error('The palette didn’t open')
-    const input = $('.palette-input input')
+    const input = await until('the palette', () => $('.palette-input input'), 5000)
     await typeIn(input, command, 30)
     await sleep(300)
     await press('↵', () => keydown(input, 'Enter'))
@@ -130,6 +138,17 @@ window.demo = (() => {
 
   /** The drawn pointer alone moves no real mouse, so what shows on hover wouldn't: this moves the real one with it (see record.cjs). */
   const mouseTo = (x, y) => console.log(`demo-mouse:${x} ${y}`)
+  /** Shows the drawn pointer with its tip at (x, y). */
+  function placePointer(x, y) {
+    pointer.style.opacity = 1
+    pointer.style.left = `${x - 4}px`
+    pointer.style.top = `${y - 2}px`
+  }
+  const pointerTo = (x, y) => (placePointer(x, y), mouseTo(x, y))
+  function middleOf(el) {
+    const r = rectOf(el)
+    return [r.left + r.width / 2, r.top + r.height / 2]
+  }
 
   /**
    * Moves the pointer onto `el`, scrolled into view, and the mouse with it, and rests there for `hold` ms: pointing alone
@@ -142,13 +161,7 @@ window.demo = (() => {
       return sleep(300)
     }
     await reveal(el)
-    const r = rectOf(el)
-    const x = r.left + r.width / 2
-    const y = r.top + r.height / 2
-    pointer.style.opacity = 1
-    pointer.style.left = `${x - 4}px`
-    pointer.style.top = `${y - 2}px`
-    mouseTo(x, y)
+    pointerTo(...middleOf(el))
     await sleep(hold)
   }
 
@@ -161,13 +174,24 @@ window.demo = (() => {
     // The middle of what shows of it, as a frame taller than the window has its own middle below it.
     const x = r.left + r.width / 2
     const y = (Math.max(r.top, 0) + Math.min(r.top + r.height, innerHeight)) / 2
-    pointer.style.opacity = 1
-    pointer.style.left = `${x - 4}px`
-    pointer.style.top = `${y - 2}px`
-    mouseTo(x, y)
+    pointerTo(x, y)
     await sleep(300)
     console.log(`demo-wheel:${x} ${y} ${dx} ${dy}`)
     await sleep(600)
+  }
+
+  /**
+   * Presses the pointer down on `el`'s middle with `more` (a button, keys held), as a click starts. Gives the mouse
+   * event's fields, and whether mousedown went on, which a page cancels to keep focus where it is.
+   */
+  async function pressOn(el, more) {
+    pointer.style.transform = 'scale(.85)'
+    await sleep(120)
+    pointer.style.transform = ''
+    const [clientX, clientY] = middleOf(el)
+    const at = { bubbles: true, cancelable: true, clientX, clientY, ...more }
+    el.dispatchEvent(new (realm(el).PointerEvent)('pointerdown', { ...at, pointerType: 'mouse' }))
+    return { at, pressed: el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', at)) }
   }
 
   /** Moves the pointer onto `el` and clicks it; `hold` ({ altKey: true, label: '⌥' }, say) holds keys, as `drag` does. */
@@ -176,15 +200,9 @@ window.demo = (() => {
     if (!el) throw new Error('Nothing to click')
     await pointAt(el)
     if (label) (key.textContent = label), (key.style.opacity = 1), await sleep(400)
-    pointer.style.transform = 'scale(.85)'
-    await sleep(120)
-    pointer.style.transform = ''
+    const { at, pressed } = await pressOn(el, modifiers)
     // A real click moves focus to what it clicks, so a focus ring follows it, unless pressing it says not to, as the
     // composer's toolbar does to keep the caret in the text.
-    const r = rectOf(el)
-    const at = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, ...modifiers }
-    el.dispatchEvent(new (realm(el).PointerEvent)('pointerdown', { ...at, pointerType: 'mouse' }))
-    const pressed = el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', at))
     if (pressed) el.focus?.()
     if (Object.keys(modifiers).length) el.dispatchEvent(new (realm(el).MouseEvent)('click', at))
     else el.click()
@@ -197,13 +215,7 @@ window.demo = (() => {
   async function rightClick(el) {
     if (!el) throw new Error('Nothing to right-click')
     await pointAt(el)
-    const r = rectOf(el)
-    pointer.style.transform = 'scale(.85)'
-    await sleep(120)
-    pointer.style.transform = ''
-    const at = { bubbles: true, cancelable: true, button: 2, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
-    el.dispatchEvent(new (realm(el).PointerEvent)('pointerdown', { ...at, pointerType: 'mouse' }))
-    el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', at))
+    const { at } = await pressOn(el, { button: 2 })
     el.dispatchEvent(new (realm(el).MouseEvent)('contextmenu', at))
     await sleep(500)
   }
@@ -216,9 +228,7 @@ window.demo = (() => {
     const { label, ...modifiers } = hold
     if (!el) throw new Error('Nothing to drag')
     await pointAt(el)
-    const r = rectOf(el)
-    const x = r.left + r.width / 2
-    const y = r.top + r.height / 2
+    const [x, y] = middleOf(el)
     // `dx` may be a list of stops, gone through in one hold: [260, 0, 260] drags out, back and out again.
     const stops = Array.isArray(dx) ? dx : [dx]
     let at = [0, 0]
@@ -234,9 +244,7 @@ window.demo = (() => {
       for (let step = 1; step <= 30; step++) {
         at = [fromX + ((stop - fromX) * step) / 30, fromY + ((toY - fromY) * step) / 30]
         fire('pointermove')
-        pointer.style.left = `${x + at[0] - 4}px`
-        pointer.style.top = `${y + at[1] - 2}px`
-        mouseTo(x + at[0], y + at[1])
+        pointerTo(x + at[0], y + at[1])
         await sleep(25)
       }
       if (stops.length > 1) await sleep(500)
@@ -255,13 +263,9 @@ window.demo = (() => {
    * hit-tests it as a real drag, into a message's frame too (see record.cjs).
    */
   async function dragFile(path, stops, end = 'drop') {
-    const points = stops.map((stop) => {
-      if (Array.isArray(stop)) return stop
-      const r = rectOf(stop)
-      return [r.left + r.width / 2, r.top + r.height / 2]
-    })
+    const points = stops.map((stop) => (Array.isArray(stop) ? stop : middleOf(stop)))
     const send = (type, [x, y]) => console.log(`demo-filedrag:${type} ${x} ${y} ${path}`)
-    pointer.style.opacity = 1
+    placePointer(...points[0])
     send('dragEnter', points[0])
     let at = points[0]
     for (const point of end === 'leave' ? [...points, [innerWidth + 20, points.at(-1)[1]]] : points) {
@@ -269,8 +273,7 @@ window.demo = (() => {
       for (let step = 1; step <= 20; step++) {
         at = [fromX + ((point[0] - fromX) * step) / 20, fromY + ((point[1] - fromY) * step) / 20]
         send('dragOver', at)
-        pointer.style.left = `${at[0] - 4}px`
-        pointer.style.top = `${at[1] - 2}px`
+        placePointer(...at)
         await sleep(25)
       }
       await sleep(500)
@@ -349,10 +352,7 @@ window.demo = (() => {
 
   /** The ID of the next window opened, a draft's or a main one, that this has not returned yet, once it is. */
   async function nextWindow(timeout = 10000) {
-    for (let waited = 0; opened.length === given; waited += 100) {
-      if (waited > timeout) throw new Error('No window opened')
-      await sleep(100)
-    }
+    await until('a window to open', () => opened.length > given, timeout)
     return opened[given++]
   }
 
@@ -375,10 +375,7 @@ window.demo = (() => {
     desk.append(frame)
     const title = setInterval(() => (bar.querySelector('.title').textContent = page.contentDocument?.title || (main ? 'Dispatch' : 'New message')), 100)
     shown.set(id, { frame, title })
-    for (let waited = 0; !page.contentDocument?.querySelector(main ? '.content header' : '.composer .rich-text'); waited += 100) {
-      if (waited > 10000) throw new Error(main ? 'The window shows no app' : 'The window shows no composer')
-      await sleep(100)
-    }
+    await until(main ? 'the window’s app' : 'the window’s composer', () => page.contentDocument?.querySelector(main ? '.content header' : '.composer .rich-text'), 10000)
     requestAnimationFrame(() => ((frame.style.opacity = 1), (frame.style.transform = 'none')))
     await sleep(400)
     return page.contentWindow
@@ -411,10 +408,7 @@ window.demo = (() => {
   const saved = (pdf) => pdfs.push(pdf)
   /** The next PDF made that this has not returned yet, once it is. */
   async function nextPdf(timeout = 15000) {
-    for (let waited = 0; pdfs.length === taken; waited += 100) {
-      if (waited > timeout) throw new Error('No PDF was made')
-      await sleep(100)
-    }
+    await until('a PDF', () => pdfs.length > taken, timeout)
     return pdfs[taken++]
   }
 
@@ -431,83 +425,46 @@ window.demo = (() => {
     await sleep(350)
   }
 
-  // The mail servers going away and coming back, as record.cjs does it and says when it is done.
-  let switched = null
-  /** Cuts the mail servers off, as a lost connection would (`false`), or brings them back (`true`), and waits until it is so. */
-  async function network(on) {
-    const done = new Promise((resolve) => (switched = resolve))
-    console.log(`demo-network:${on ? 'on' : 'off'}`)
-    await done
-  }
-  const networked = () => switched?.()
-
-  // Mail arriving, which record.cjs delivers (deliver.mjs) and says when it is in the inbox.
-  let delivering = null
-  /** Delivers a message to `to`'s inbox on the test servers, as another mail server would: { to, from, subject, text or html, headers }. */
-  async function deliver(message) {
-    const done = new Promise((resolve) => (delivering = resolve))
-    console.log(`demo-deliver:${JSON.stringify(message)}`)
-    await done
-  }
-  const delivered = () => delivering?.()
-
-  // The stand-ins answer through record.cjs, as the page may ask only its own server.
+  // What the page can't do itself (Docker, the stand-ins, files of this checkout), asked of record.cjs, which `answer`s.
   const asked = new Map()
   let asks = 0
+  function ask(kind, payload = null) {
+    const id = ++asks
+    console.log(`demo-ask:${id} ${kind} ${JSON.stringify(payload)}`)
+    return new Promise((resolve, reject) => asked.set(id, { resolve, reject }))
+  }
+  function answer(id, value, error) {
+    const waiting = asked.get(id)
+    asked.delete(id)
+    if (error) waiting?.reject(new Error(error))
+    else waiting?.resolve(value)
+  }
+
+  /** Cuts the mail servers off, as a lost connection would (`false`), or brings them back (`true`), and waits until it is so. */
+  const network = (on) => ask('network', on)
+  /** Delivers a message to `to`'s inbox on the test servers, as another mail server would: { to, from, subject, text or html, headers }. */
+  const deliver = (message) => ask('deliver', message)
+
   function provider(path, method = 'GET') {
     if (!window.demoProviders) throw new Error('Google’s and Microsoft’s stand-ins need PROVIDERS=1')
-    const id = ++asks
-    console.log(`demo-providers:${id} ${method} ${path}`)
-    return new Promise((resolve) => asked.set(id, resolve))
+    return ask('providers', { path, method })
   }
-  const answered = (id, body) => (asked.get(id)?.(body), asked.delete(id))
 
-  // Apple's Reminders as the stand-in keeps them (reminders.mjs), which record.cjs reads and changes for the driver.
-  const remindersAsked = new Map()
-  let remindersAsks = 0
   /**
    * Reminders' lists as they are now, [{ name, reminders: [{ title, due, done, … }] }]; with `add`, { list, title, day },
    * after adding a reminder to the list named, as the iPhone would through iCloud.
    */
-  function reminders(add = null) {
-    const id = ++remindersAsks
-    console.log(`demo-reminders:${id} ${JSON.stringify(add)}`)
-    return new Promise((resolve) => remindersAsked.set(id, resolve))
-  }
-  const remindersRead = (id, lists) => (remindersAsked.get(id)?.(lists), remindersAsked.delete(id))
-
-  // Spotlight as the stand-in keeps what Dispatch gave it (test/fake-spotlight.js), and what Shortcuts' actions read, asked
-  // as they ask it (native/shortcuts/Dispatch.swift), both through record.cjs.
-  const spotlightAsked = new Map()
-  let spotlightAsks = 0
+  const reminders = (add = null) => ask('reminders', add)
   /** The items Spotlight holds whose subject or text has `query` in it: [{ id, subject, from, text, … }]. */
-  function spotlight(query) {
-    const id = ++spotlightAsks
-    console.log(`demo-spotlight:${id} ${query}`)
-    return new Promise((resolve) => spotlightAsked.set(id, resolve))
-  }
-  const spotlightRead = (id, items) => (spotlightAsked.get(id)?.(items), spotlightAsked.delete(id))
-  const shortcutAsked = new Map()
-  let shortcutAsks = 0
+  const spotlight = (query) => ask('spotlight', query)
   /** What a Shortcuts action reads: shortcut('unread'), shortcut('find', { q: 'is:unread', limit: '5' }), shortcut('accounts'). */
-  function shortcut(what, query = {}) {
-    const id = ++shortcutAsks
-    console.log(`demo-shortcut:${id} ${what} ${JSON.stringify(query)}`)
-    return new Promise((resolve) => shortcutAsked.set(id, resolve))
-  }
-  const shortcutRead = (id, answer) => (shortcutAsked.get(id)?.(answer), shortcutAsked.delete(id))
+  const shortcut = (what, query = {}) => ask('shortcut', { what, query })
 
   /** A file of this checkout, by its path from the top, as a File named `name`, to drop or pick: an archive to import, say. */
-  const reading = new Map()
-  let reads = 0
-  function fileOf(path, name = path.split('/').at(-1), type = '') {
-    const id = ++reads
-    console.log(`demo-file:${id} ${path}`)
-    return new Promise((resolve, reject) =>
-      reading.set(id, (content) => (content === null ? reject(new Error(`No file ${path} in this checkout`)) : resolve(new File([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))], name, { type })))),
-    )
+  async function fileOf(path, name = path.split('/').at(-1), type = '') {
+    const content = await ask('file', path)
+    return new File([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))], name, { type })
   }
-  const fileRead = (id, content) => (reading.get(id)?.(content), reading.delete(id))
 
   // Google's or Microsoft's consent page, which signing in again opens in the browser: with PROVIDERS=1 the stand-ins in
   // providers/ keep it, and this draws it over the app, as the browser would show it, for the driver to allow.
@@ -532,12 +489,7 @@ window.demo = (() => {
    * with `allow: false`, Cancel, which leaves it waiting). Returns what was asked: { provider, email, scopes }.
    */
   async function consent({ allow = true, timeout = 15000 } = {}) {
-    let signIn = null
-    for (let waited = 0; !signIn; waited += 200) {
-      if (waited > timeout) throw new Error('Dispatch opened no sign-in page')
-      signIn = await provider('/pending')
-      if (!signIn) await sleep(200)
-    }
+    const signIn = await until('Dispatch to open a sign-in page', () => provider('/pending'), timeout)
     const google = signIn.provider === 'google'
     const page = document.createElement('div')
     page.style.cssText = 'position:absolute;inset:0;background:rgba(10,14,18,.55);display:flex;align-items:center;justify-content:center;pointer-events:auto;opacity:0;transition:opacity .3s'
@@ -580,19 +532,12 @@ window.demo = (() => {
     await sleep(after * 1000)
   }
 
-  // Someone else's browser, as record.cjs keeps it offscreen, for pages people outside see, such as booking pages.
-  const guestAsked = new Map()
-  let guestAsks = 0
   /**
-   * Does in that browser what `action` says, { go: address }, { fill: { selector: value } } or { click: selector }, and
-   * returns { url, text, image } of the page then, whose picture showPage(saw) shows over the app.
+   * Does in someone else's browser, which record.cjs keeps offscreen, what `action` says: { go: address }, { fill: {
+   * selector: value } } or { click: selector }. Returns { url, text, image } of the page then, whose picture
+   * showPage(saw) shows over the app.
    */
-  function guest(action) {
-    const id = ++guestAsks
-    console.log(`demo-guest:${id} ${JSON.stringify(action)}`)
-    return new Promise((resolve) => guestAsked.set(id, resolve))
-  }
-  const guestSaw = (id, saw) => (guestAsked.get(id)?.(saw), guestAsked.delete(id))
+  const guest = (action) => ask('guest', action)
 
   /** The contacts saved at the providers' stand-ins so far: { account, provider, name, email, organization } each. */
   const savedContacts = () => provider('/created')
@@ -600,7 +545,7 @@ window.demo = (() => {
   const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
 
   return {
-    ...{ sleep, $, shot, savedContacts, contactChanged, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
+    ...{ sleep, until, $, shot, savedContacts, contactChanged, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

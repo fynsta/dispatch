@@ -1,13 +1,10 @@
-import * as flightData from './data/flight-data.js'
+import { airlines, airports, GENERIC } from './airports.ts'
 import { sentOf, type Mail } from './bookings.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
-import { datesIn, nextDay, timesOn, type Day } from '../text/dates.ts'
+import { nextDay } from '../text/dates.ts'
+import { datesIn, timesOn, type Day } from '../text/maildates.ts'
 import { laidOutLines, linesIn, linesOf } from './text.ts'
-import { fold } from '../text/fold.ts'
-
-export type Airport = [ name: string, city: string, country: string, timeZone: string, size: number, served: number, also: string ]
-export const airports = flightData.airports as unknown as Record<string, Airport>
-export const airlines = (flightData.airlines as Record<string, string>)
+import { foldedWords } from '../text/fold.ts'
 
 export type Token = { i: number; key: string; airline: string; number: string }
 export type Near = { i: number; line: string }
@@ -123,7 +120,13 @@ export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text
   return new Set(routes).size === routes.length ? read : []
 }
 
-export const numbersIn = (mail: Mail) => flightsNamed(mail).map((f) => `${f.airline}${f.number}`)
+/** A flight's number as one word ("QR124"), by which mail about it is matched. */
+export const flightNumber = (flight: { airline: string; number: string }) => `${flight.airline}${flight.number}`
+
+/** How mail may write a flight's number: "QR124" or "QR 124". */
+export const writtenNumbers = (flight: { airline: string; number: string }) => [flightNumber(flight), `${flight.airline} ${flight.number}`]
+
+export const numbersIn = (mail: Mail) => flightsNamed(mail).map(flightNumber)
 
 /** For mail that only names a flight, as a cancellation does: "Your flight LH692 on 26.07.2021 from Stavanger to Reykjavik is cancelled." */
 export function flightsNamed({ html, text, subject, date, sender }: Mail) {
@@ -370,15 +373,9 @@ function airportsIn(near: Near[], at: number) {
   return closest([...pairs, ...apart], at)
 }
 
-export const AIRPORT_WORDS = new Set('airport airports arpt aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani terminal'.split(' '))
-/** Words that don't tell airports apart: "International", "Flughafen". */
-export const GENERIC = new Set([
-  ...AIRPORT_WORDS,
-  ...'international internacional internazionale internationale intl int intern regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(' '),
-])
 const NAME_LONGEST = 50
 const NAME_WORDS = 4
-const allWordsOf = (text: string) => fold(text).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1)
+const allWordsOf = (text: string) => foldedWords(text).filter((w) => w.length > 1)
 const wordsOf = (text: string) => allWordsOf(text).filter((w) => !GENERIC.has(w))
 
 // Some country names are also airports ("China Bay"). Built on first use.

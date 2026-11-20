@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
-import { signatureBlock, signatureOf } from './drafts'
+import { signatureFor } from './drafts'
 import { ownText } from './forgotten'
 import type { Draft, Saved } from '../../../server/api/compose.js'
 
@@ -50,7 +50,7 @@ export function useDraftSaving({ initial, draft, latest, forwarding, signatures,
   const isEmpty = (d: Draft) => {
     const answering = Boolean(initial.inReplyTo || initial.forwarding || initial.forward)
     const given = (field: 'to' | 'cc' | 'bcc' | 'subject') => !d[field] || (answering && d[field] === initial[field])
-    const signature = signatureBlock(signatureOf(signatures, d.accountId, d.from))
+    const signature = signatureFor(signatures, d)
     const text = signature ? d.text.replace(signature, '') : d.text
     return given('to') && given('cc') && given('bcc') && given('subject') && !d.attachments.length && (d.text.trim() === signature.trim() || !(answering ? ownText(text) : text).trim())
   }

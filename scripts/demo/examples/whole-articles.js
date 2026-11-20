@@ -1,16 +1,16 @@
 // A feed's items show the whole article from their pages where the feed sends less; a feed's right-click keeps it to
 // what it sends, and back. The seed's feed is served on this Mac by feeds.mjs, its item's page holding the whole review.
-async ({ sleep, say, click, pointAt }) => {
+async ({ sleep, until, say, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const words = () => document.querySelector('.reader iframe')?.contentDocument?.body.innerText.trim() ?? ''
   const open = async (subject) => {
     if (!row(subject)) await click(feedRow('Six Colors'))
-    for (let i = 0; i < 20 && !row(subject); i++) await sleep(250)
+    await until('the row', () => row(subject), 5000).catch(() => null)
     if (!row(subject)) throw new Error(`No row ${subject}: ${[...document.querySelectorAll('.list .list-row .subject')].map((s) => s.textContent).join(' | ')} / ${seen.join(' / ')}`)
     await click(row(subject))
-    for (let i = 0; i < 40 && !words(); i++) await sleep(250)
+    await until('the article', () => words(), 10000).catch(() => null)
     await sleep(800)
   }
   const menu = async (name, item) => {
@@ -27,7 +27,7 @@ async ({ sleep, say, click, pointAt }) => {
   }
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
+  await until('the feed', () => feedRow('Six Colors'), 10000).catch(() => null)
   await click(feedRow('Six Colors'))
   await say('The feed sends a line; the whole review shows', 1200)
   await open('Hands on with the new iPad')

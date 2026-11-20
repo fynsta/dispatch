@@ -1,14 +1,11 @@
 // A mailbox that shares its folders with the account: its inbox lists with its own unread count under Shared, and a reply
 // to its mail goes out as that mailbox, which the From line offers among the account's addresses.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top, shot }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, top, shot }) => {
   const seen = []
   const nav = () => [...document.querySelectorAll('nav .item')]
   const item = (name) => nav().find((b) => b.querySelector('.name')?.textContent === name)
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const fromSelect = () => [...document.querySelectorAll('.composer label.field')].find((l) => l.textContent.startsWith('From'))?.querySelector('select')
-  async function until(what, ready, ms = 20000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the shared inbox', () => item('support@test.local'))
   await until('its unread count', () => item('support@test.local').textContent.match(/\d/))
   await sleep(800)

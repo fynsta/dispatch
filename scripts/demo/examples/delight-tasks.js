@@ -1,14 +1,10 @@
 // Clicking Done with the mouse a third time teaches its key; marking mail unread bumps Mail's count on the rail; a ticked
 // task pops, stays a moment, then slides into Done, and ticking the last of today says all is done.
-async ({ sleep, $, say, press, keydown, pointAt, row }) => {
+async ({ sleep, until, $, say, press, keydown, pointAt, row }) => {
   const seen = []
   const body = document.body
   const toast = () => $('.toast')?.textContent ?? 'none'
   const tasks = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
-  const wait = async (check, timeout = 30000) => {
-    for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
-    return false
-  }
   const clickDone = async () => {
     const first = $('.rows > .list-row')
     await pointAt(first)
@@ -20,7 +16,7 @@ async ({ sleep, $, say, press, keydown, pointAt, row }) => {
     await sleep(700)
   }
 
-  await wait(() => row(/Lunch on Friday/))
+  await until('the inbox', () => row(/Lunch on Friday/), 30000).catch(() => null)
   await say('Done, clicked with the mouse…', 1400)
   await clickDone()
   await clickDone()
@@ -28,7 +24,7 @@ async ({ sleep, $, say, press, keydown, pointAt, row }) => {
   await clickDone()
   await pointAt(null)
   seen.push(`after the third click: ${toast()}`)
-  await wait(() => /press/.test(toast()), 8000)
+  await until('the hint', () => /press/.test(toast()), 8000).catch(() => null)
   seen.push(`then: ${toast()}`)
   await say('…says its key, once', 3000)
 
@@ -50,7 +46,7 @@ async ({ sleep, $, say, press, keydown, pointAt, row }) => {
   await sleep(1200)
 
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
-  await wait(() => tasks().length)
+  await until('the tasks', () => tasks().length, 30000).catch(() => null)
   await sleep(800)
 
   seen.push(`today: ${tasks().join(' | ')}`)
@@ -60,11 +56,11 @@ async ({ sleep, $, say, press, keydown, pointAt, row }) => {
     await sleep(60)
     seen.push(`just after E: ${tasks().join(' | ')}, popping: ${Boolean($('.tick.popping'))}`)
   })
-  await wait(() => tasks().length === 1)
+  await until('the task to go', () => tasks().length === 1, 30000).catch(() => null)
   seen.push(`after: ${tasks().join(' | ')}`)
   await sleep(800)
   await press('E', () => keydown(body, 'e'))
-  await wait(() => $('.empty'))
+  await until('the empty list', () => $('.empty'), 30000).catch(() => null)
   seen.push(`empty: ${$('.empty')?.textContent}, emptied: ${$('.empty-art')?.classList.contains('emptied')}`)
   await say('All done for today', 3000)
   await say('')

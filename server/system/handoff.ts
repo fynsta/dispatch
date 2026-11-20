@@ -1,4 +1,5 @@
 import { graphMessages } from '../mail/graphmail.ts'
+import { bareId, idQuery } from '../text/addresses.ts'
 import * as log from '../log.ts'
 import type { MailAccount } from '../mail/imap.ts'
 
@@ -15,8 +16,8 @@ const LARGEST = 500
 /** The webmail page for the message; null when the account's host has none. */
 export async function webpageOf(account: MailAccount, messageId: string | null | undefined): Promise<string | null> {
   if (!messageId) return null
-  const bare = messageId.replace(/^<|>$/g, '')
-  if (account.kind === 'google') return `https://mail.google.com/mail/u/${encodeURIComponent(account.email)}/#search/rfc822msgid%3A${encodeURIComponent(bare)}`
+  const bare = bareId(messageId)
+  if (account.kind === 'google') return `https://mail.google.com/mail/u/${encodeURIComponent(account.email)}/#search/${encodeURIComponent(idQuery(bare))}`
   if (account.kind !== 'microsoft') return null
   const key = `${account.id} ${messageId}`
   if (kept.has(key)) return kept.get(key) ?? null

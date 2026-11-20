@@ -1,9 +1,13 @@
 // Helpers shared by the reader and the message body: link commands, host names and image permissions.
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { domainOf, organisationOf } from '../../../server/text/addresses.ts'
 import { FEEDS } from '../api'
+import { browse } from '../browser'
+import { titled } from '../keys'
+import { parseMailto } from '../compose/mailto'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
+import { toClipboard } from '../clipboard'
 import type { Message, Summary } from '../../../server/api/mail.js'
 
 /**
@@ -12,15 +16,25 @@ import type { Message, Summary } from '../../../server/api/mail.js'
  */
 export function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?: (url: string, behind: boolean) => void, opensBehind = false, beforeOpen?: (open: () => void) => boolean): Command[] {
   const group = t('Link')
-  const address = /^mailto:/i.test(url) ? decodeURIComponent(url.slice(7).split('?')[0]) : ''
+  const address = /^mailto:/i.test(url) ? parseMailto(url).to : ''
   const other = opensBehind ? { id: 'link-front', label: t('Open in front') } : { id: 'link-behind', label: t('Open behind Dispatch') }
   const guarded = (open: () => void) => () => { if (!beforeOpen?.(open)) open() }
   return [
-    ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: guarded(() => { if (onOpenLink) onOpenLink(url); else window.open(url, '_blank', 'noreferrer') }) }]),
+    ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: guarded(() => (onOpenLink ?? browse)(url)) }]),
     ...(address || !onOpenAs ? [] : [{ ...other, group, run: guarded(() => onOpenAs(url, !opensBehind)) }]),
-    { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
+    { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void toClipboard(address || url) },
   ]
 }
+
+/** A link to a web page: a click opens it as `onOpenLink` does (else in the browser), and a right-click calls `onMenu`. */
+export const pageLink = (url: string, browserKey: string | undefined, onOpenLink: ((url: string) => void) | undefined, onMenu: (e: MouseEvent) => void) => ({
+  href: url,
+  target: '_blank',
+  rel: 'noopener noreferrer',
+  title: titled(t('Open in the browser'), browserKey),
+  onClick: (e: MouseEvent) => onOpenLink && (e.preventDefault(), onOpenLink(url)),
+  onContextMenu: onMenu,
+})
 
 /**
  * Decides whose remote images show (reader, printing, reply quotes): every message's when Settings → Privacy says

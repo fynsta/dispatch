@@ -8,6 +8,7 @@ import { readCards, readGroups, withMember, writeCard, writeGroup, type Card } f
 import { t } from '../text/words.ts'
 import type { AddressBook } from '../api/people.js'
 import { escapeHtml as escape } from '../text/escape.ts'
+import { domainOf } from '../text/addresses.ts'
 
 /*
  * CardDAV client (RFC 6352) for iCloud, Fastmail, Nextcloud, mailbox.org, Posteo and others. Discovers the server from the
@@ -53,7 +54,7 @@ const request: (book: AddressBook, url: string, options?: { site?: string } & Re
  */
 export function candidates(email: string | null | undefined, given: string | null | undefined, host: string | null | undefined) {
   if (given) return [/^[a-z]+:\/\//i.test(given) ? given : `https://${given}`]
-  const domain = String(email ?? '').split('@')[1]
+  const domain = email?.includes('@') && domainOf(email)
   if (!domain) return []
   const hosts = ([host, domain].filter(Boolean) as string[])
   const known = KNOWN.find((k) => hosts.some((h) => k.mail.test(h)))
@@ -194,28 +195,28 @@ async function fetchCards(book: AddressBook, remote: string, hrefs: string[]) {
   return found
 }
 
-/** Creates a card named by a new UID, never overwriting an existing one (If-None-Match). Returns the UID. */
-export async function add(book: AddressBook, remote: string, person: { name?: string; address: string; organization?: string }) {
+const VCARD = 'text/vcard; charset=utf-8'
+
+/** Puts the card `cardOf(uid)` named by a new UID into the address book `remote`, never over an existing one (If-None-Match). Returns the UID. */
+async function putNew(book: AddressBook, remote: string, cardOf: (uid: string) => string) {
   const uid = randomUUID()
   const href = new URL(`${uid}.vcf`, remote.endsWith('/') ? remote : `${remote}/`).href
-  await request(book, href, { method: 'PUT', body: writeCard({ ...person, uid }), headers: { 'content-type': 'text/vcard; charset=utf-8', 'if-none-match': '*' } })
+  await request(book, href, { method: 'PUT', body: cardOf(uid), headers: { 'content-type': VCARD, 'if-none-match': '*' } })
   return uid
 }
 
-/** Creates an empty group as its own card. Returns its UID. */
-export async function addGroup(book: AddressBook, remote: string, name: string) {
-  const uid = randomUUID()
-  const href = new URL(`${uid}.vcf`, remote.endsWith('/') ? remote : `${remote}/`).href
-  await request(book, href, { method: 'PUT', body: writeGroup({ uid, name }), headers: { 'content-type': 'text/vcard; charset=utf-8', 'if-none-match': '*' } })
-  return uid
-}
+/** Creates a contact's card; returns its UID. */
+export const add = (book: AddressBook, remote: string, person: { name?: string; address: string; organization?: string }) => putNew(book, remote, (uid) => writeCard({ ...person, uid }))
+
+/** Creates an empty group as its own card; returns its UID. */
+export const addGroup = (book: AddressBook, remote: string, name: string) => putNew(book, remote, (uid) => writeGroup({ uid, name }))
 
 /** Adds and removes group members (see `withMember`); fails if the card changed meanwhile (If-Match). */
 export const changeGroup = (book: AddressBook, group: Kept, change: Parameters<typeof withMember>[1]) => rewrite(book, group, withMember(group.card, change))
 
 /** Replaces a card with `body`; fails if the card changed meanwhile (If-Match). */
 export async function rewrite(book: AddressBook, card: Pick<Kept, 'href' | 'etag'>, body: string) {
-  const headers = { 'content-type': 'text/vcard; charset=utf-8', ...(card.etag && { 'if-match': card.etag }) }
+  const headers = { 'content-type': VCARD, ...(card.etag && { 'if-match': card.etag }) }
   await request(book, card.href, { method: 'PUT', body, headers })
 }
 

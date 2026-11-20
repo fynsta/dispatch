@@ -507,6 +507,6 @@ describe('a message’s link', () => {
     await start(server)
     link('numbers@test')
     await waitFor(() => expect(reading()?.textContent).toContain('Quarterly numbers'))
-    expect(searched(server).at(-1)!.params.get('q')).toBe('rfc822msgid:<numbers@test>')
+    expect(searched(server).at(-1)!.params.get('q')).toBe('rfc822msgid:numbers@test')
   })
 })

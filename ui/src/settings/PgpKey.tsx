@@ -6,6 +6,7 @@ import { useWork } from '../useWork'
 import { either, t } from '../i18n'
 import { longDay } from '../times'
 import { Switch } from '../components/Controls'
+import { toClipboard } from '../clipboard'
 import type { Account, PgpKey } from '../../../server/api/accounts.js'
 
 /** Splits a fingerprint into groups of four so two can be compared by eye. */
@@ -38,8 +39,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   const copy = () =>
     run(async () => {
       const { key: armored } = await call('GET /api/accounts/:id/pgp/public', { id: account.id })
-      if (armored) await navigator.clipboard.writeText(armored)
-      setCopied(true)
+      if (armored && (await toClipboard(armored))) setCopied(true)
     })
 
   if (key === undefined && !error) return <span className="spinner" />

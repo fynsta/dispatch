@@ -7,7 +7,7 @@ import { saveAccount } from '../accounts/accounts.ts'
 import * as copy from '../calendar/copy.ts'
 import * as cache from '../mail/cache.ts'
 import { learnZone } from './learnt-zones.ts'
-import { offsetIn, whereabouts } from './zones.ts'
+import { whereabouts } from './zones.ts'
 
 // This Mac is in Berlin (vitest.config.ts). Now is the 2nd of November 2026.
 const now = Date.parse('2026-11-02T12:00:00Z')
@@ -32,14 +32,6 @@ afterEach(() => {
   cache.close()
   copy.close()
   resetData()
-})
-
-describe('offsetIn', () => {
-  it('gives a zone’s offset as a Date header does', () => {
-    expect(offsetIn('Asia/Kolkata', now)).toBe('+0530')
-    expect(offsetIn('America/New_York', now)).toBe('-0500')
-    expect(offsetIn('Europe/London', now)).toBe('+0000')
-  })
 })
 
 describe('where someone seems to be', () => {

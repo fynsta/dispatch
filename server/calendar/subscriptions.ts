@@ -2,6 +2,7 @@
 import { calendarOf, text } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
+import { hexColor } from '../colors.ts'
 import { get as getPage, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { calendarChoices, saveCalendarChoices, type Subscription } from './choices.ts'
@@ -31,8 +32,7 @@ function follow(subscription: Subscription, moved: string) {
 
 /** A subscription's calendar is a single resource; the file may carry its own name and color. */
 export function fromFile(fetched: Pick<Fetched, 'body' | 'etag'>,{ calendar }: { calendar: Component }) {
-  const color = text(calendar, 'X-APPLE-CALENDAR-COLOR').match(/^#[0-9a-f]{6}/i)?.[0] ?? null
-  return { name: text(calendar, 'X-WR-CALNAME') || null, color, all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
+  return { name: text(calendar, 'X-WR-CALNAME') || null, color: hexColor(text(calendar, 'X-APPLE-CALENDAR-COLOR')), all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
 }
 
 /** Normalizes a typed address: webcal:// and a missing scheme both become https://. */

@@ -2,14 +2,11 @@
 // back. The provider is a stand-in for Anthropic (scripts/demo/ai-stub.mjs) answering with the seed's replies.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top }) => {
   const seen = []
   const bar = () => $('.write-bar')
   const line = () => bar()?.querySelector('input')
   const own = () => ($('.composer .rich-text')?.value ?? '').split('\n\n-- \n')[0].replace(/\n/g, ' ⏎ ')
-  const until = async (done, ms = 20000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
   const send = () => keyHere('Enter', { metaKey: true })
 
   await say('Write with AI, with your own key', 1800)
@@ -34,7 +31,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await typeIn(line(), 'second week, but I can only do Tue to Thu', 45)
   await press('↵', () => keyHere('Enter'))
   await say('It writes into the draft as it comes, above the signature')
-  await until(() => !bar())
+  await until('the bar gone', () => !bar()).catch(() => null)
   seen.push(`reply: ${own()}`)
   await sleep(1600)
 
@@ -43,7 +40,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await sleep(900)
   seen.push(`line asks: ${line()?.placeholder ?? 'no line'}`)
   await click(button(/^Shorter$/))
-  await until(() => !bar())
+  await until('the bar gone', () => !bar()).catch(() => null)
   seen.push(`shorter: ${own()}`)
   await sleep(1600)
   await say('⌘Z puts back what was there')
@@ -66,7 +63,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   seen.push(`line asks: ${line()?.placeholder ?? 'no line'}`)
   await typeIn(line(), 'frag Anna, ob sie Donnerstag Zeit für Mittagessen hat', 40)
   await press('↵', () => keyHere('Enter'))
-  await until(() => !bar())
+  await until('the bar gone', () => !bar()).catch(() => null)
   seen.push(`new message: ${own()}`)
   await sleep(1600)
   await press('⌘↵', send)

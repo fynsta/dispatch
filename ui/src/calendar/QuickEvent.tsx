@@ -4,12 +4,12 @@ import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { locale, t, tx } from '../i18n'
 import { shown } from '../keys'
 import { parseEvent, type EventLine } from '../times'
-import { msOf, repeatText, whenOf } from './calendar'
-import { calendarName, colorOf } from './Calendars'
+import { calendarName, colorOf, whenOf } from './calendar'
+import { repeatText } from './repeat'
 import { defaultCalendar } from './eventDrafts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
-import { dayKey } from '../../../server/text/dates.ts'
+import { dayKey, msOf } from '../../../server/text/dates.ts'
 
 /** Converts a parsed line to a draft: one hour (or all day) from its start, plus its repeat rule. */
 function draftOf(line: EventLine): Partial<EventDraft> {

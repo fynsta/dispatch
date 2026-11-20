@@ -1,8 +1,10 @@
 import { useRef, type RefObject } from 'react'
 import { apiFile, attachmentUrl, call, emlFile, FEEDS, handOver, importMail } from '../api'
-import { folderName } from '../mail/folders'
+import { download } from '../files'
+import { folderAt, folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
-import { pdfName, printDocument } from '../mail/print'
+import { printDocument } from '../mail/print'
+import { fileName } from '../../../server/text/filenames.ts'
 import type { QuickLook } from '../mail/FileViewer'
 import { lookOf } from '../../../server/mail/filekinds.ts'
 import { useScreen } from './screen'
@@ -41,37 +43,44 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   const look: QuickLook = { shows: (file) => Boolean(lookOf(file)) || desktop.quickLook, open: quickLook }
 
   /**
-   * ⌘P prints the open conversation and Save as PDF saves it, as one document with every message (folded or not), or
-   * with `one` only the message N and P are on. The desktop app renders it out of sight, then shows the print dialog or
-   * produces a PDF that is downloaded like an attachment.
+   * The open conversation as one document to print, with every message (folded or not), or with `one` only the
+   * message N and P are on; undefined when nothing is open. `making` runs once there is something to make.
    */
-  async function print(as: 'print' | 'pdf', one = false) {
-    const printable = openThread && reader.current?.printable(one)
-    if (!openThread || !printable?.messages.length) return
+  async function printable(one: boolean, making = () => {}) {
+    const shown = openThread && reader.current?.printable(one)
+    if (!openThread || !shown?.messages.length) return
     const subject = openThread.subject || t('(no subject)')
-    if (as === 'pdf') notify(t('Making the PDF…'))
+    making()
+    const messages = await Promise.all(shown.messages.map((m) => bodies.get(m)))
+    return { subject, page: printDocument(subject, shown.messages.map((summary, i) => ({ summary, message: messages[i], images: images.shows(summary, messages[i]) }))) }
+  }
+
+  /** ⌘P: the desktop app renders the conversation out of sight, then shows the print dialog. */
+  async function print(one = false) {
     try {
-      const messages = await Promise.all(printable.messages.map((m) => bodies.get(m)))
-      const page = printDocument(subject, printable.messages.map((summary, i) => ({ summary, message: messages[i], images: images.shows(summary, messages[i]) })))
-      if (as === 'print') return void (await call('POST /api/print', { ...page, title: subject }))
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(await apiFile('POST /api/pdf', page))
-      link.download = pdfName(subject)
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+      const made = await printable(one)
+      if (made) await call('POST /api/print', { ...made.page, title: made.subject })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** Save as PDF: the desktop app makes the PDF, which is downloaded like an attachment. */
+  async function savePdf(one = false) {
+    try {
+      const made = await printable(one, () => notify(t('Making the PDF…')))
+      if (!made) return
+      saveBlob(await apiFile('POST /api/pdf', made.page), fileName(made.subject, 'pdf', t('Message')))
       clearToast()
     } catch (e) {
       notify((e as Error).message)
     }
   }
 
-  // Downloads a file from the server like a PDF.
-  function download(url: string) {
-    const link = document.createElement('a')
-    link.href = url
-    // Empty: the browser uses the file name the server sends (the subject or folder name).
-    link.download = ''
-    link.click()
+  function saveBlob(blob: Blob, name: string) {
+    const href = URL.createObjectURL(blob)
+    download(href, name)
+    setTimeout(() => URL.revokeObjectURL(href), 60_000)
   }
 
   /** Saves the message N and P are on as an .eml file. */
@@ -80,11 +89,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     if (!message || message.accountId === FEEDS) return
     try {
       const { blob, name } = await emlFile(message)
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+      saveBlob(blob, name)
     } catch (e) {
       notify((e as Error).message)
     }
@@ -114,12 +119,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     try {
       const message = await bodies.get(summary)
       if (!canSaveAll) {
-        for (const a of message.attachments) {
-          const link = document.createElement('a')
-          link.href = attachmentUrl(summary, a.index)
-          link.download = a.filename
-          link.click()
-        }
+        for (const a of message.attachments) download(attachmentUrl(summary, a.index), a.filename)
         return
       }
       const saved = await call('POST /api/attachments/save', { account: summary.accountId, folder: summary.folder, uid: summary.uid })
@@ -133,7 +133,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   function importFolder() {
     if (!view.account || view.account === FEEDS || (!view.folder && view.role && view.role !== 'inbox')) return undefined
     // An account view without a folder is its inbox.
-    const folder = folders[view.account]?.find((f) => (view.folder ? f.path === view.folder : f.role === 'inbox'))
+    const folder = folderAt(folders, view)
     return folder && { account: view.account, folder, name: folderName(folder) }
   }
 
@@ -176,5 +176,5 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   }
   const importInput = useRef<HTMLInputElement>(null)
 
-  return { look, print, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput }
+  return { look, print, savePdf, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput }
 }

@@ -1,4 +1,5 @@
 import { call } from '../api'
+import { queued, touched } from './prefetch'
 import { idsOf, oldestFirst, type Thread } from './threads'
 import type { Summary } from '../../../server/api/mail.js'
 
@@ -39,8 +40,6 @@ export function withOwn(thread: Thread, found: Summary[]) {
 export function conversationStore(most = MOST): Conversations {
   // Least recently used first.
   const kept = new Map<string, Entry>()
-  let waiting: Thread[] = []
-  let busy = false
 
   function fetchNow(thread: Thread) {
     const key = keyOf(thread)
@@ -53,31 +52,13 @@ export function conversationStore(most = MOST): Conversations {
     return loading
   }
 
-  function get(thread: Thread) {
-    const key = keyOf(thread)
-    const entry = kept.get(key)
-    if (!entry) return fetchNow(thread)
-    kept.delete(key)
-    kept.set(key, entry)
-    return entry.loading
-  }
-
-  function next() {
-    if (busy) return
-    const thread = waiting.shift()
-    if (!thread) return
-    busy = true
-    get(thread).finally(() => ((busy = false), next()))
-  }
+  const get = (thread: Thread) => touched(kept, keyOf(thread))?.loading ?? fetchNow(thread)
 
   return {
     ready: (thread) => kept.get(keyOf(thread))?.found,
     get,
     refresh: fetchNow,
-    ahead(threads) {
-      waiting = threads.filter((t, i) => !kept.has(keyOf(t)) && threads.findIndex((u) => u.id === t.id) === i)
-      next()
-    },
+    ahead: queued(get, (thread) => kept.has(keyOf(thread))),
     forget: () => kept.clear(),
   }
 }

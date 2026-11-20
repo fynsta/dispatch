@@ -1,44 +1,32 @@
-import { randomUUID } from 'node:crypto'
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { firstOf, getAccount, listAccounts } from '../accounts/accounts.ts'
 import { jobs } from '../mail/schedule.ts'
-import * as cache from '../mail/cache.ts'
-import * as cached from '../mail/cacheReading.ts'
-import { draftOfHtml, quoteOf } from '../mail/drafts.ts'
+import { draftAt } from '../mail/drafts.ts'
 import * as kept from '../mail/kept.ts'
 import * as log from '../log.ts'
-import { readMessage } from '../mail/reading.ts'
 import * as outbox from '../mail/outbox.ts'
-import { formatPerson } from '../text/addresses.ts'
 import { upload } from '../mail/cloudfiles.ts'
 import { closedTo, documentName } from '../mail/doclinks.ts'
 import * as schedule from '../mail/schedule.ts'
-import * as sync from '../mail/sync.ts'
 import * as templates from '../mail/templates.ts'
 import { t } from '../text/words.ts'
-import { newestCopy, saveDraft, sendNow } from '../mail/outgoing.ts'
+import { deleteDrafts, newestCopy, saveDraft, sendNow, undeleteDrafts } from '../mail/outgoing.ts'
 import { isTime } from '../text/dates.ts'
 import type { Context } from './shared.ts'
 import type { App, Saved } from '../api/compose.js'
-import type { AddressObject } from 'mailparser'
-import * as drafts from '../mail/drafts.ts'
 import * as connections from '../mail/connections.ts'
 
 /** Routes for writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files. */
 export function composeRoutes(app: App, { broadcast }: Context) {
   // The name of the shared document a link pasted into the composer points to, looked up through the message's account first, then the others.
   app.get('/api/links/name', async (req, res) => {
-    const first = String(req.query.account ?? '')
-    const accounts = listAccounts()
-    res.json({ name: await documentName(String(req.query.url ?? ''), [...accounts.filter((account) => account.id === first), ...accounts.filter((account) => account.id !== first)]) })
+    res.json({ name: await documentName(String(req.query.url ?? ''), firstOf(listAccounts(), req.query.account)) })
   })
 
   // Documents linked in a message that some recipients may not be able to open, checked through the message's account first, then the others.
   app.post('/api/links/access', async (req, res) => {
-    const first = String(req.body.account ?? '')
-    const accounts = listAccounts()
     const links = (req.body.links ?? []).map(String)
     const recipients = (req.body.recipients ?? []).map(String)
-    res.json({ closed: await closedTo(links, recipients, [...accounts.filter((account) => account.id === first), ...accounts.filter((account) => account.id !== first)]) })
+    res.json({ closed: await closedTo(links, recipients, firstOf(listAccounts(), req.body.account)) })
   })
 
   // Uploads a file too large to send to the account's Drive or OneDrive, so a link can replace it.
@@ -50,47 +38,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   // A saved draft, to continue writing it.
   app.get('/api/draft', async (req, res) => {
     const { account, folder, uid } = req.query
-    const parsed = await readMessage(getAccount(account), folder, uid)
-    // The UID belongs to the copy of the folder at that time; in a recreated folder it is another message's.
-    const uidvalidity = cached.folder(account, folder)?.uidvalidity
-    const list = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(formatPerson).join(', ')
-    const from = parsed.from?.value[0]?.address?.toLowerCase()
-    // A draft written in Gmail or another program is read from its HTML (mail/drafts.ts).
-    const elsewhere = draftOfHtml(parsed.html)
-    res.json({
-      accountId: account,
-      // A draft written from another of the account's identities keeps that sender.
-      ...(from && from !== getAccount(account).email && { from }),
-      to: list(parsed.to),
-      cc: list(parsed.cc),
-      bcc: list(parsed.bcc),
-      subject: parsed.subject ?? '',
-      text: elsewhere ? elsewhere.text : (parsed.text ?? '').replace(/\n$/, ''),
-      inReplyTo: parsed.inReplyTo,
-      references: [parsed.references].flat().filter((id): id is string => Boolean(id)),
-      // A forward records which message it forwards (X-Forwarded-Message-ID, as Apple Mail does).
-      ...(parsed.headers?.get('x-forwarded-message-id') && { forwarding: String(parsed.headers.get('x-forwarded-message-id')) }),
-      // The read receipt request, as written.
-      ...(parsed.headers?.get('disposition-notification-to') && { receipt: true }),
-      // The chosen reminder-if-no-reply time and whether to sign.
-      ...(isTime(String(parsed.headers?.get('x-dispatch-remind') ?? '')) && { remind: String(parsed.headers.get('x-dispatch-remind')) }),
-      ...(parsed.headers?.get('x-dispatch-sign') && { sign: parsed.headers.get('x-dispatch-sign') === 'yes' }),
-      // Include the images its Markdown shows; images of the quoted original are already in the quote.
-      attachments: parsed.attachments
-        .filter((attachment) => !attachment.related || (attachment.cid && parsed.text?.includes(`cid:${attachment.cid}`)))
-        .map((attachment) => ({
-          filename: attachment.filename ?? 'attachment',
-          contentType: attachment.contentType,
-          size: attachment.size,
-          content: attachment.content.toString('base64'),
-          ...(attachment.related && { cid: attachment.cid }),
-        })),
-      ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
-      ...(elsewhere?.quote && { quote: elsewhere.quote }),
-      // A draft saved encrypted stays encrypted.
-      ...(parsed.security?.encrypted?.ok && { encrypt: true }),
-      saved: { accountId: account, folder, uid: Number(uid), ...(uidvalidity && { uidvalidity }) },
-    })
+    res.json(await draftAt(getAccount(account), { folder, uid }))
   })
 
   // Saves a draft in its account's Drafts folder, replacing the previously saved version, and returns where it is now.
@@ -141,41 +89,11 @@ export function composeRoutes(app: App, { broadcast }: Context) {
     res.json({})
   })
 
-  // Deleted drafts are removed permanently, not moved to Trash (as Gmail discards them). Each is held here for a while so
-  // Undo can save it to Drafts again: from the local copy, else as read from the server just before deletion. Until the
-  // deletion reaches the server, Undo simply cancels it.
-  const discarded: Map<string, { accountId: string; raw: Buffer | null; queued: string | null }[]> = new Map() // undo token → [{ accountId, raw, queued }]
-  outbox.onDiscarded((id, raw) => {
-    for (const list of discarded.values()) for (const one of list) if (one.queued === id) one.raw = raw
-  })
-  app.post('/api/drafts/delete', async (req, res) => {
-    const deleted: { accountId: string; raw: Buffer | null; queued: string | null }[] = []
-    for (const item of req.body.items ?? []) {
-      const account = getAccount(item.accountId)
-      // Keep the raw bytes: a draft from another app may be 8-bit text in its own charset, which a string would alter.
-      const raw = cache.keptSource(account.id, item.folder, Number(item.uid))
-      const queued = await outbox.discard(account, item, { read: !raw })
-      if (raw || queued) deleted.push({ accountId: account.id, raw, queued })
-    }
-    const undo = deleted.length ? randomUUID() : null
-    if (undo) discarded.set(undo, deleted)
-    if (discarded.size > 20) discarded.delete((discarded.keys().next().value as string))
-    res.json({ undo })
-  })
+  // Deleting drafts, until Undo (outgoing.ts).
+  app.post('/api/drafts/delete', async (req, res) => res.json({ undo: await deleteDrafts(req.body.items ?? []) }))
   app.post('/api/drafts/undelete', async (req, res) => {
-    const deleted = discarded.get(req.body.undo)
-    if (!deleted) return res.status(404).json({ error: t('That can’t be undone.') })
-    discarded.delete(req.body.undo)
-    const restored = []
-    for (const { accountId, raw, queued } of deleted) {
-      // A deletion still queued is cancelled, leaving the draft in Drafts as it was; one already executed without a read copy is lost.
-      if (queued && outbox.cancel(queued)) continue
-      if (!raw) continue
-      const account = getAccount(accountId)
-      const at = await drafts.saveDraft(account, raw, null)
-      sync.soon(account, at.folder)
-      restored.push({ accountId, ...at })
-    }
+    const restored = await undeleteDrafts(req.body.undo)
+    if (!restored) return res.status(404).json({ error: t('That can’t be undone.') })
     for (const accountId of new Set(restored.map((draft) => draft.accountId))) broadcast({ type: 'mail', accountId })
     res.json({ restored })
   })

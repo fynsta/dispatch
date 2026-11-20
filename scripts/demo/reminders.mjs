@@ -3,29 +3,19 @@
 // day, at, important, repeat, done }] }] }, `day` from today and `at` a time on it. Without them, one empty list that
 // macOS has not been asked about yet. Run by run.sh: node reminders.mjs <seed> <file>.
 import { readFileSync } from 'node:fs'
-import { remindersFile } from '../../test/fake-reminders.ts'
+import { reminderWith, remindersFile } from '../../test/fake-reminders.ts'
+import { dayKey } from '../../server/text/dates.ts'
+import { dayAt } from './seeding.mjs'
 
 const [seedFile, file] = process.argv.slice(2)
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, 'utf8')).reminders : null
-const pad = (n) => String(n).padStart(2, '0')
-const dayOf = (days) => {
-  const at = new Date()
-  at.setDate(at.getDate() + days)
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
-}
+const dueOf = (r) => (r.day == null ? null : r.at ? dayAt(new Date(), r.day, r.at).toISOString() : dayKey(dayAt(new Date(), r.day)))
 
 let count = 0
 const reminderOf = (r) => ({
-  remote: `DEMO-${++count}`,
-  title: r.title,
-  notes: r.notes ?? '',
-  due: r.day == null ? null : r.at ? new Date(`${dayOf(r.day)}T${r.at}:00`).toISOString() : dayOf(r.day),
-  important: Boolean(r.important),
+  ...reminderWith({ title: r.title, notes: r.notes ?? '', due: dueOf(r), important: Boolean(r.important), repeat: r.repeat ?? null }, `DEMO-${++count}`),
   done: r.done ? new Date(Date.now() - 3600_000).toISOString() : null,
   created: new Date(Date.now() - 86_400_000).toISOString(),
-  remind: null,
-  repeat: r.repeat ?? null,
-  url: null,
 })
 
 remindersFile(file, {

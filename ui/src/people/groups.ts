@@ -1,31 +1,21 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { useAsked } from '../useCalled'
+import { cached } from './suggestions'
 import { t } from '../i18n'
 import type { GroupAddress } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
 
-// Cache of the server's known group addresses (see groups.js), keyed by address. Refetched after ten minutes or on
-// `askGroupAddressesAgain` (new mail may reveal more).
-let known: { at: number; list: Promise<Map<string, GroupAddress>> } | null = null
+// The server's known group addresses (see groups.js), keyed by address. New mail may reveal more.
+const known = cached(() => call('GET /api/group-addresses').then((list) => new Map(list.map((g) => [g.address, g]))), new Map<string, GroupAddress>())
 const hearing = new Set<(groups: Map<string, GroupAddress>) => void>()
 
 /** Refetches the group addresses (new mail arrived) and notifies subscribers. */
 export function askGroupAddressesAgain() {
-  known = null
+  known.forget()
   loadGroupAddresses().then((found) => hearing.forEach((hear) => hear(found)))
 }
-export function loadGroupAddresses() {
-  if (!known || known.at < Date.now() - 10 * 60_000) {
-    known = {
-      at: Date.now(),
-      list: call('GET /api/group-addresses')
-        .then((list) => new Map(list.map((g) => [g.address, g])))
-        .catch(() => ((known = null), new Map())),
-    }
-  }
-  return known.list
-}
+export const loadGroupAddresses = known.load
 
 /** The known group addresses by address; empty until loaded. */
 export function useGroupAddresses() {

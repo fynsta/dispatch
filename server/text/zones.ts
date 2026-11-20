@@ -24,17 +24,42 @@ export function wallIn(instant: number | string | Date, zone: string) {
   return `${parts.year}${parts.month}${parts.day}T${parts.hour}${parts.minute}${parts.second}`
 }
 
+/** The YYYY-MM-DD day of a YYYYMMDD… wall time. */
+export const dayOfWall = (wall: string) => `${wall.slice(0, 4)}-${wall.slice(4, 6)}-${wall.slice(6, 8)}`
+
 /** An instant as the time on the clock in the known IANA zone `zone`, as bookings write it: '2026-04-03T10:40'. */
 export function localTimeIn(instant: number | string | Date, zone: string) {
   const wall = wallIn(instant, zone) as string
-  return `${wall.slice(0, 4)}-${wall.slice(4, 6)}-${wall.slice(6, 8)}T${wall.slice(9, 11)}:${wall.slice(11, 13)}`
+  return `${dayOfWall(wall)}T${wall.slice(9, 11)}:${wall.slice(11, 13)}`
 }
+
+/** The YYYY-MM-DD day an instant falls on in the known IANA zone `zone`. */
+export const dayIn = (instant: number | string | Date, zone: string) => dayOfWall(wallIn(instant, zone) as string)
 
 /** Whether the runtime knows this IANA zone. */
 export const knownZone = (zone: string | null | undefined) => Boolean(zone) && clockOf(zone as string) != null
 
 /** A YYYYMMDDTHHMMSS wall time as ms, its digits read as UTC. */
 export const wallMs = (wall: string) => Date.UTC(+wall.slice(0, 4), +wall.slice(4, 6) - 1, +wall.slice(6, 8), +wall.slice(9, 11), +wall.slice(11, 13), +wall.slice(13, 15))
+
+/** An instant as the time on the clock in the known IANA zone `zone`, in ms with its digits read as UTC. */
+export const clockMs = (instant: number | string, zone: string) => wallMs(wallIn(instant, zone) as string)
+
+const offsets = new Map<string, Intl.DateTimeFormat>()
+/** A zone's UTC offset at an instant in Date header form, e.g. "+0900". */
+export function offsetIn(zone: string, at: number) {
+  if (!offsets.has(zone)) offsets.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }))
+  const name = offsets.get(zone)!.formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? ''
+  const [, sign = '+', hours = '00', minutes = '00'] = name.match(/GMT([+-])(\d\d):(\d\d)/) ?? []
+  return `${sign}${hours}${minutes}`
+}
+
+let zones: string[] | null = null
+/** Every IANA zone the runtime knows; UTC alone where it can't list them. */
+export const allZones = () => (zones ??= (Intl as { supportedValuesOf?: (key: 'timeZone') => string[] }).supportedValuesOf?.('timeZone') ?? ['UTC'])
+
+/** `zone` if it is UTC or one of `allZones`, else `fallback`. */
+export const zoneOr = (zone: string, fallback: string) => (zone && (zone === 'UTC' || allZones().includes(zone)) ? zone : fallback)
 
 /**
  * The instant (ms) a wall time stands for on the clock in the IANA zone `zone`: given as ms with its digits read as UTC,

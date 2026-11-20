@@ -9,7 +9,7 @@ import { inboxOf, noisyOf, splitsOf } from './mail/splits.ts'
 import type { Unread } from './api/desktop.js'
 import * as reading from './feeds/reading.ts'
 import * as cachePages from './mail/cachePages.ts'
-import * as changes from './mail/changes.ts'
+import * as finding from './mail/finding.ts'
 import * as mailDrafts from './mail/drafts.ts'
 
 /** Shared mailboxes excluded from notifications; they are also excluded from the Dock and menu bar counts. */
@@ -33,7 +33,7 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
   const searches = await withSplitMail(settings().searches)
   // An account that fails counts as zero.
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
-    const unread = await changes.unread(account)
+    const unread = await finding.unread(account)
     // Splits are counted only once the whole inbox is cached ('' is the inbox's own list); the Dock count skips quiet splits.
     if (!cached.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
     const splits = Object.fromEntries(

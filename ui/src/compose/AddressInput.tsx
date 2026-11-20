@@ -1,17 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { fold, variants } from '../../../server/text/fold.ts'
-import { call, formatPerson } from '../api'
-import { addressIn } from '../../../server/text/addresses.ts'
+import { addressIn, formatPerson } from '../../../server/text/addresses.ts'
 import { isRecipient, personOf, recipients, typedRecipients } from './drafts'
+import { isTaken, loadContacts, loadGroups, suggest, suggestGroups } from '../people/suggestions'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
 import { composingKey, keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
-import { useDirectory } from '../useCalled'
+import { useDirectory } from '../people/directory'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { RecipientEditor, type Part } from './RecipientEditor'
+import { toClipboard } from '../clipboard'
 import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.js'
 
 /** Offset where the chip part of the field ends: just after the last comma, semicolon or line break outside quotes and <…>. */
@@ -44,70 +45,6 @@ export type OtherField = { label: string; place: 'above' | 'below'; value: strin
 
 // The chip being dragged, from whichever field: dropped in another, it leaves its own.
 let dragged: { entry: string; index: number; field: HTMLElement; leave: () => void } | null = null
-
-// Contacts and contact groups are cached and refetched after ten minutes.
-let contacts: { at: number; list: Promise<Contact[]> } | null = null
-export function loadContacts() {
-  if (!contacts || contacts.at < Date.now() - 10 * 60_000) {
-    contacts = { at: Date.now(), list: call('GET /api/contacts').catch(() => ((contacts = null), [])) }
-  }
-  return contacts.list
-}
-let groups: { at: number; list: Promise<ContactGroup[]> } | null = null
-/** Clears the cached contact groups (after a change) so the next suggestions refetch. */
-export const forgetGroups = () => void (groups = null)
-
-export function loadGroups() {
-  if (!groups || groups.at < Date.now() - 10 * 60_000) {
-    groups = { at: Date.now(), list: call('GET /api/groups').catch(() => ((groups = null), [])) }
-  }
-  return groups.list
-}
-
-/** Whether the whole address is already a recipient. */
-const isTaken = (taken: Set<string>, address: string) => taken.has(address.toLowerCase())
-
-/** Up to 6 contacts with a name word or address starting with `text`; names and addresses that start with it rank first. */
-export function suggest(list: Contact[], text: string, taken: Set<string>) {
-  const terms = variants(text.trim())
-  if (!terms[0]) return []
-  // Ranks by the better of the typed text and its ae/oe/ue variant for ä/ö/ü.
-  const rank = (c: Contact) => {
-    const name = fold(c.name)
-    const address = fold(c.address)
-    const by = (term: string) => {
-      if (name.startsWith(term) || address.startsWith(term)) return 0
-      if (name.split(/[\s.,'-]+/).some((word) => word.startsWith(term))) return 1
-      return term.length > 2 && address.includes(term) ? 2 : -1
-    }
-    const found = terms.map(by).filter((r) => r >= 0)
-    return found.length ? Math.min(...found) : -1
-  }
-  return list
-    .map((c) => ({ c, rank: rank(c) }))
-    .filter(({ c, rank }) => rank >= 0 && !isTaken(taken, c.address))
-    .sort((a, b) => a.rank - b.rank || b.c.weight - a.c.weight)
-    .slice(0, 6)
-    .map(({ c }) => c)
-}
-
-/** Up to 3 contact groups with a name word starting with `text` (whole-name matches first), skipping groups whose members are all taken. */
-export function suggestGroups(list: ContactGroup[], text: string, taken: Set<string>) {
-  const terms = variants(text.trim())
-  if (!terms[0]) return []
-  const rank = (g: ContactGroup) => {
-    const name = fold(g.name)
-    const by = (term: string) => (name.startsWith(term) ? 0 : name.split(/[\s.,'-]+/).some((word) => word.startsWith(term)) ? 1 : -1)
-    const found = terms.map(by).filter((r) => r >= 0)
-    return found.length ? Math.min(...found) : -1
-  }
-  return list
-    .map((g) => ({ g, rank: rank(g) }))
-    .filter(({ g, rank }) => rank >= 0 && g.members.some((m) => !isTaken(taken, m.address)))
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, 3)
-    .map(({ g }) => g)
-}
 
 type Suggestion = { kind: 'person'; person: Contact } | { kind: 'group'; group: ContactGroup }
 const suggestionKey = (s: Suggestion) => (s.kind === 'person' ? s.person.address : `group ${s.group.id}`)
@@ -244,7 +181,7 @@ export function AddressInput({
 
   const nearest = (place: OtherField['place']) => (place === 'above' ? others.filter((o) => o.place === 'above').at(-1) : others.find((o) => o.place === 'below'))
 
-  const copy = (i: number) => void navigator.clipboard?.writeText(shown[i])
+  const copy = (i: number) => void toClipboard(shown[i])
 
   function edited(i: number, entry: string | undefined, back: boolean) {
     setEditing(null)

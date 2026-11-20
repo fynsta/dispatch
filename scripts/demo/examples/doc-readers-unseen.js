@@ -1,6 +1,6 @@
 // A linked document whose readers Drive doesn't show (someone else's file) is named in the note beside one not shared
 // with the recipient; sending asks only about the second. Run with PROVIDERS=1 and SHOTS=<folder> for stills.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top, body, paste, shot }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, field, top, body, paste, shot }) => {
   const seen = []
   await say('Two documents for Anna', 1200)
   await press('C', () => keydown(document.body, 'c'))
@@ -12,7 +12,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top, body, paste
   await press('⌘V', () => paste(body(), { 'text/plain': 'https://docs.google.com/spreadsheets/d/1Q3bUdGeTnUmBeRs2026/edit?usp=sharing' }))
   await typeIn(body(), '\n\nand Jonas’s script: ', 20)
   await press('⌘V', () => paste(body(), { 'text/plain': 'https://docs.google.com/document/d/1PiTcHdEcKbYJoNaS2026/edit' }))
-  for (let i = 0; i < 60 && $('.closed-documents')?.children.length !== 2; i++) await sleep(100)
+  await until('the note', () => $('.closed-documents')?.children.length === 2, 6000).catch(() => null)
   await sleep(600)
   seen.push(`note: ${$('.closed-documents')?.textContent}`)
   seen.push(`buttons: ${[...document.querySelectorAll('.closed-documents button')].map((b) => b.textContent).join(', ')}`)

@@ -1,5 +1,5 @@
 // Sent names whom the mail went to, not the user who wrote it.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, field, top }) => {
   const seen = []
   const senders = () => [...document.querySelectorAll('.list-row .sender')].map((s) => s.textContent)
   const send = () => keyHere('Enter', { metaKey: true })
@@ -26,7 +26,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, top 
 
   await say('In Sent, each row says whom it went to')
   await press('G T', () => (keydown(document.body, 'g'), keydown(document.body, 't')))
-  for (let i = 0; i < 40 && senders().length < 2; i++) await sleep(250)
+  await until('the sent rows', () => senders().length >= 2, 10000).catch(() => null)
   await sleep(1500)
   seen.push(`Sent rows: ${JSON.stringify(senders())}`)
   await say('“To anna, ben” and “To Lena Vogel”, with their pictures', 2600)

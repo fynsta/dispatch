@@ -1,31 +1,27 @@
 // Making and changing events: a new one from one line with B, one dragged to another time, an invitation answered with Y,
 // the editor with a guest (whose invitation reaches Mailpit), and deleting, a repeating event asking which.
-async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
+async ({ sleep, until, $, say, press, keydown, click, drag, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const keyIn = (el, k, modifiers) => keydown(el, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
-  const waitFor = async (test, timeout = 10000) => {
-    for (const until = Date.now() + timeout; Date.now() < until; await sleep(100)) if (test()) return true
-    return false
-  }
   const eventNamed = (re) => [...document.querySelectorAll('.week .event')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
   const when = (re) => eventNamed(re)?.querySelector('.event-when')?.textContent ?? eventNamed(re)?.title.split('\n')[1]
 
   await say('Making events in Dispatch', 1600)
   await press('G C', () => (key('g'), key('c')))
-  await waitFor(() => eventNamed(/Design review/))
+  await until('the event', () => eventNamed(/Design review/), 10000).catch(() => null)
   seen.push(`week: ${texts('.week .event-title').join(', ')}`)
 
   await say('B makes an event from one line, anywhere')
   await press('B', () => key('b'))
-  await waitFor(() => $('input[aria-label="New event"]'))
+  await until('the new event line', () => $('input[aria-label="New event"]'), 10000).catch(() => null)
   const line = $('input[aria-label="New event"]')
   await typeIn(line, 'Lunch with Anna tomorrow 12:30 for 1h at Café Rosa', 45)
   seen.push(`read as: ${$('.quick-event .quick-line-read')?.textContent}`)
   await say('…read as it is typed: what, when, how long and where', 2800)
   await press('↵', () => keyIn(line, 'Enter'))
-  await waitFor(() => eventNamed(/Lunch with Anna/))
+  await until('the lunch', () => eventNamed(/Lunch with Anna/), 10000).catch(() => null)
   seen.push(`made: Lunch with Anna, ${when(/Lunch with Anna/)}`)
   await say('↵ makes it in the calendar', 2000)
 
@@ -33,16 +29,16 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   const review = eventNamed(/Design review/)
   seen.push(`design review before: ${when(/Design review/)}`)
   await drag(review, 0, 64)
-  await waitFor(() => /15:00|3:00/.test(when(/Design review/) ?? ''))
+  await until('the new time', () => /15:00|3:00/.test(when(/Design review/) ?? ''), 10000).catch(() => null)
   seen.push(`design review after the drag: ${when(/Design review/)}`)
   await sleep(1400)
 
   await say('Y answers an invitation in the calendar')
   await click(eventNamed(/Q4 planning/))
-  await waitFor(() => $('.event-detail .invite-answers'))
+  await until('the answers', () => $('.event-detail .invite-answers'), 10000).catch(() => null)
   await sleep(800)
   await press('Y', () => key('y'))
-  await waitFor(() => $('.event-detail .invite-answers button[aria-pressed="true"]'))
+  await until('the answer given', () => $('.event-detail .invite-answers button[aria-pressed="true"]'), 10000).catch(() => null)
   seen.push(`answered: ${$('.event-detail .invite-answers button[aria-pressed="true"]')?.textContent}`)
   await say('…and Lena hears that Mila is coming', 2400)
   await press('Esc', () => key('Escape'))
@@ -50,12 +46,12 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
 
   await say('Tab opens the whole editor, to invite someone')
   await press('C', () => key('c'))
-  await waitFor(() => $('input[aria-label="New event"]'))
+  await until('the new event line', () => $('input[aria-label="New event"]'), 10000).catch(() => null)
   const second = $('input[aria-label="New event"]')
   await typeIn(second, 'Climbing fri 7pm for 2h at Boulderhalle', 45)
   await sleep(600)
   await press('Tab', () => keyIn(second, 'Tab'))
-  await waitFor(() => $('form[aria-label="New event"]'))
+  await until('the new event form', () => $('form[aria-label="New event"]'), 10000).catch(() => null)
   const guests = $('.event-editor input[aria-label="Guests"]')
   await typeIn(guests, 'jonas', 60)
   await sleep(700)
@@ -67,7 +63,7 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   await sleep(900)
   seen.push(`editor: ${$('.event-title-input')?.value}, guests ${guests.value}, reminder ${reminder.value} min`)
   await click([...document.querySelectorAll('.event-editor button')].find((b) => /Make event/.test(b.textContent)))
-  await waitFor(() => eventNamed(/Climbing/))
+  await until('the climbing', () => eventNamed(/Climbing/), 10000).catch(() => null)
   seen.push(`made: Climbing, ${when(/Climbing/)}`)
   await say('Jonas gets an invitation by mail, from Mila’s account', 2600)
 
@@ -75,11 +71,11 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   await click(eventNamed(/Dentist/))
   await sleep(500)
   await press('#', () => key('#'))
-  await waitFor(() => $('[role="alertdialog"]'))
+  await until('the question', () => $('[role="alertdialog"]'), 10000).catch(() => null)
   seen.push(`asked: ${$('[role="alertdialog"] h2')?.textContent}`)
   await sleep(1200)
   await click([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /Delete/.test(b.textContent)))
-  await waitFor(() => !eventNamed(/Dentist/))
+  await until('the dentist gone', () => !eventNamed(/Dentist/), 10000).catch(() => null)
   seen.push(`after deleting: ${texts('.week .event-title').join(', ')}`)
 
   await say('A repeating event asks: this one, or all of them?')
@@ -88,11 +84,11 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   await click(standups.at(-1))
   await sleep(400)
   await press('#', () => key('#'))
-  await waitFor(() => $('[role="alertdialog"]'))
+  await until('the question', () => $('[role="alertdialog"]'), 10000).catch(() => null)
   seen.push(`asked: ${$('[role="alertdialog"] h2')?.textContent} — ${$('[role="alertdialog"] p')?.textContent}`)
   await sleep(1600)
   await press('T', () => keyIn($('[role="alertdialog"]'), 't'))
-  await waitFor(() => [...document.querySelectorAll('.week .event')].filter((e) => /Standup/.test(e.textContent)).length === before - 1)
+  await until('one standup gone', () => [...document.querySelectorAll('.week .event')].filter((e) => /Standup/.test(e.textContent)).length === before - 1, 10000).catch(() => null)
   seen.push(`standups this week: ${before} → ${[...document.querySelectorAll('.week .event')].filter((e) => /Standup/.test(e.textContent)).length}`)
   await say('T takes this one away; the rest stay', 2400)
   await say('')

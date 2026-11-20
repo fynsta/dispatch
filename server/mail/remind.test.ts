@@ -3,12 +3,14 @@ import { dataFile, resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import * as changes from './changes.ts'
 import * as drafts from './drafts.ts'
+import * as finding from './finding.ts'
 import * as schedule from './schedule.ts'
 import * as smtp from './send.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { woken } from './woken.ts'
 
 vi.mock('./changes.ts', { spy: true })
+vi.mock('./finding.ts', { spy: true })
 vi.mock('./drafts.ts', { spy: true })
 vi.mock('./send.ts', { spy: true })
 
@@ -33,7 +35,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   events = []
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
-  standIn(changes, { answeredBySomeone: async () => false, sentToInbox: async () => true, setFlag: async () => {}, restore: async () => undefined })
+  standIn(changes, { sentToInbox: async () => true, setFlag: async () => {}, restore: async () => undefined })
+  standIn(finding, { answeredBySomeone: async () => false })
   standIn(drafts, { saveDraft: async () => undefined })
   standIn(smtp, { send: async () => ({ messageId: '<went@example.com>' }), compose: async () => undefined })
 })
@@ -72,7 +75,7 @@ describe('reminders', () => {
   })
 
   it('just lets go of a reminder whose message was answered', async () => {
-    vi.mocked(changes.answeredBySomeone).mockResolvedValue(true)
+    vi.mocked(finding.answeredBySomeone).mockResolvedValue(true)
     await begin([reminder()])
     expect(changes.sentToInbox).not.toHaveBeenCalled()
     expect(events.filter((e) => e.type === 'notice')).toEqual([])
@@ -87,7 +90,7 @@ describe('reminders', () => {
   })
 
   it('tries again a minute later when the host cannot be reached', async () => {
-    vi.mocked(changes.answeredBySomeone).mockRejectedValue(new Error('ECONNREFUSED'))
+    vi.mocked(finding.answeredBySomeone).mockRejectedValue(new Error('ECONNREFUSED'))
     await begin([reminder()])
     expect(schedule.jobs()).toEqual([{ ...reminder(), retry: iso(MINUTE), error: 'ECONNREFUSED' }])
   })

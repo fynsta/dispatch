@@ -3,12 +3,13 @@ import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { account, day, FakeServer, mail, Refusal, type Call } from '../../../test/fake-backend'
 import { framed } from '../../../test/frames'
-import { applyAppearance } from './appearance'
+import { applyAppearance } from '../appearance'
 import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
-import { SecurityNote, hasRemoteContent } from './MessageBody'
+import { SecurityNote } from './MessageBody'
+import { hasRemoteContent } from './images'
 import { frameStyle, keepSizes, opensOutside, readOnly } from './MailFrame'
 import { linkText } from './links'
 import { keyOf } from '../keys'
@@ -1399,7 +1400,7 @@ describe('links in mail', () => {
     expect(window.open).not.toHaveBeenCalled()
     click(doc.querySelector('a')!)
     fireEvent.click(screen.getByRole('button', { name: 'Open anyway' }))
-    expect(window.open).toHaveBeenCalledWith(ELSTER, '_blank', 'noreferrer')
+    expect(window.open).toHaveBeenCalledWith(ELSTER, '_blank', 'noopener,noreferrer')
   })
 
   it('asks before a link whose text is another site’s address', async () => {

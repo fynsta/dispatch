@@ -1,6 +1,6 @@
 // ⌘K finds Done, Star, Mark read and Delete for the conversation under the cursor, each with its key, by the words
 // they'd be looked for by: "archive" finds Done, "flag" Star.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, row }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, row }) => {
   const seen = []
   const input = () => $('.palette-input input')
   const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
@@ -18,7 +18,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, row }) => {
     seen.push(`then: ${toast()}; list: ${subjects()}`)
   }
 
-  for (let i = 0; i < 40 && !row(/Q3 numbers/); i++) await sleep(250)
+  await until('Q3 numbers', () => row(/Q3 numbers/), 10000).catch(() => null)
   await say('Triage from ⌘K', 1600)
   await press('J', () => keydown(document.body, 'j'))
   await sleep(600)

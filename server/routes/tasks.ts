@@ -1,7 +1,6 @@
-import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
+import { getAccount, saveAccount } from '../accounts/accounts.ts'
 import { showTasks } from '../allowed.ts'
 import { tasksOn, updateSettings } from '../settings.ts'
-import * as cached from '../mail/cacheReading.ts'
 import * as log from '../log.ts'
 import * as tasks from '../tasks/tasks.ts'
 import * as appleReminders from '../tasks/reminders.ts'
@@ -15,21 +14,10 @@ import * as db from '../tasks/db.ts'
 
 /** Routes for tasks: lists, tasks, their files and reminders. */
 export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
-  // Lists and tasks (tasks.ts): listing, creating, changing, deleting and fetching. A task made from mail carries `mail`,
-  // { messageId, accountId, subject, from, address, date }; if only the task's server knew the mail, or the task predates
-  // keeping the sender's address, the details are filled in from the local mail copy.
-  const withMail = (given: Partial<Task> | null) => {
-    const task = given as Task
-    if (!task?.mail || (task.mail.subject && task.mail.address)) return task
-    for (const account of listAccounts()) {
-      const found = cached.withMessageId(account.id, task.mail.messageId)
-      if (found) return { ...task, mail: { ...task.mail, accountId: account.id, subject: found.subject, from: found.from?.name || found.from?.address || null, address: found.from?.address ?? null, date: found.date } }
-    }
-    return task
-  }
-  // `reminders`: whether Apple's Reminders can be shown here (a Mac) and whether they are.
+  // Lists and tasks (tasks.ts): listing, creating, changing, deleting and fetching. `reminders`: whether Apple's Reminders
+  // can be shown here (a Mac) and whether they are.
   app.get('/api/tasks', (req, res) =>
-    res.json({ lists: reading.lists(), tasks: reading.all().map(withMail), reminders: { here: appleReminders.available(), shown: appleReminders.shown() } }),
+    res.json({ lists: reading.lists(), tasks: reading.all(), reminders: { here: appleReminders.available(), shown: appleReminders.shown() } }),
   )
 
   // Shows Apple's Reminders once the user allows access when macOS asks. If refused, `privacy` is set: macOS asks only
@@ -61,26 +49,26 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     const mail = from?.messageId ? from : undefined
     const task = await tasks.create(String(list ?? reading.firstList()), fields, { mail })
     broadcast({ type: 'tasks' })
-    res.json(withMail(task))
+    res.json(task as Task)
   })
 
   app.patch('/api/tasks/:id', async (req, res) => {
     const task = await tasks.change(req.params.id, req.body)
     broadcast({ type: 'tasks' })
-    res.json(withMail(task))
+    res.json(task as Task)
   })
 
   // A task's files: add one (filename, contentType, bytes in base64), remove one, or fetch one to open or save.
   app.post('/api/tasks/:id/files', async (req, res) => {
     const task = await files.attach(req.params.id, req.body)
     broadcast({ type: 'tasks' })
-    res.json(withMail(task))
+    res.json(task as Task)
   })
 
   app.delete('/api/tasks/:id/files/:file', async (req, res) => {
     const task = await files.detach(req.params.id, req.params.file)
     broadcast({ type: 'tasks' })
-    res.json(withMail(task))
+    res.json(task as Task)
   })
 
   app.get('/api/tasks/files/:file', async (req, res) => {
@@ -100,7 +88,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     if (!Array.isArray(req.body.gone) || !req.body.gone.length) return res.status(400).json({ error: t('There is nothing to make again.') })
     const task = await tasks.restore(req.body.gone)
     broadcast({ type: 'tasks' })
-    res.json(withMail(task))
+    res.json(task as Task)
   })
 
   // Shows a Google or Microsoft account's tasks once it allows them; an IMAP account's come with its calendars.

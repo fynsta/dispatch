@@ -1,5 +1,6 @@
 import { simpleParser, type ParsedMail } from 'mailparser'
 import { inviteText, readInvite } from '../calendar/invite.ts'
+import { peopleIn } from '../text/addresses.ts'
 import type { Bounce, Message } from '../api/mail.js'
 
 /*
@@ -80,7 +81,7 @@ export async function bounceOf(parsed: ParsedMail) {
   const messageId = headers?.messageId || valueOf(about['x-original-message-id']) || null
   const ics = headers && inviteText(headers.attachments ?? [])
   const uid = (ics && readInvite(ics)?.uid) || null
-  const original = headers || messageId ? { subject: headers?.subject ?? '', date: headers?.date?.toISOString() ?? null, messageId, to: [headers?.to].flat().filter((a) => a !== undefined).flatMap((a) => a.value), uid } : null
+  const original = headers || messageId ? { subject: headers?.subject ?? '', date: headers?.date?.toISOString() ?? null, messageId, to: peopleIn(headers?.to), uid } : null
   return { delayed: recipients.every((r) => r.action === 'delayed'), recipients, original }
 }
 

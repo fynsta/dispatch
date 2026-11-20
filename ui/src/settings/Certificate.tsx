@@ -1,6 +1,7 @@
 import { ShieldCheck } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { call } from '../api'
+import { readFile } from '../files'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
 import { either, t } from '../i18n'
@@ -39,12 +40,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
     e.preventDefault()
     if (!chosen) return
     run(async () => {
-      const content = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
-        reader.onerror = () => reject(reader.error)
-        reader.readAsDataURL(chosen)
-      })
+      const { content } = await readFile(chosen)
       setCertificate(await call('POST /api/accounts/:id/smime', { id: account.id }, { file: content, password }))
       setChosen(null)
       setPassword('')

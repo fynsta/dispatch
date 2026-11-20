@@ -44,7 +44,7 @@ beforeEach(() => {
   standIn(pictures, { profileOf: async () => undefined, savedContacts: async () => new Map() })
   standIn(groups, { groupAddresses: async () => [], groupMembers: async () => null, membersAllowed: async () => null })
   standIn(calendar, { search: () => [] })
-  standIn(identities, { identities: async (account) => [{ email: account.email }, { email: `alias@${account.email.split('@')[1]}` }] })
+  standIn(identities, { everyOwnAddress: async () => new Set(['me@work.example', 'alias@work.example', 'me@home.example', 'alias@home.example']) })
 })
 
 afterEach(() => {

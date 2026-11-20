@@ -2,7 +2,7 @@
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
 import { t } from '../text/words.ts'
-import { data, deleteRow, inTransaction, listRow, waiting, waitsFor, type FileRow, type ListRow, type TaskRow, type WaitingRow } from './db.ts'
+import { data, deleteRow, inTransaction, listRow, waiting, type FileRow, type ListRow, type TaskRow, type WaitingRow } from './db.ts'
 import { refresh, setFiles, taskIdFor } from './fetching.ts'
 import { REMINDERS, accountOf, sourceOf, type Source, type SourceFields, type TaskAccount } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
@@ -28,21 +28,15 @@ export const told = (renamed?: Record<string, string>) => hooks.changed(renamed)
 
 // --- Queued changes
 
-export const sourcesWaiting = waiting.lines
-
 /** Queued changes in a list, excluding the one being sent now, which can no longer be edited or cancelled. */
 export const waitingIn = (list: Pick<ListRow, 'id' | 'source'>): Waiting[] =>
   (data().prepare('SELECT seq, action FROM waiting WHERE list = ? ORDER BY seq').all(list.id) as Pick<WaitingRow, 'seq' | 'action'>[])
     .filter((w) => w.seq !== lines.doing(list.source))
     .map((w) => ({ seq: w.seq, action: JSON.parse(w.action) }))
 
-const setWaiting = waiting.set
-
-export const unwait = waiting.drop
-
 /** Cancels a task's queued changes, except the one being sent now. */
 export function unwaitTask(id: string) {
-  for (const w of (data().prepare("SELECT seq, source FROM waiting WHERE json_extract(action, '$.task') = ?").all(id) as Pick<WaitingRow, 'seq' | 'source'>[])) if (lines.doing(w.source) !== w.seq) unwait(w.seq)
+  for (const w of (data().prepare("SELECT seq, source FROM waiting WHERE json_extract(action, '$.task') = ?").all(id) as Pick<WaitingRow, 'seq' | 'source'>[])) if (lines.doing(w.source) !== w.seq) waiting.drop(w.seq)
 }
 
 /** Whether the server is creating this locally created task right now. */
@@ -81,7 +75,7 @@ export async function reaching<T>(list: Pick<ListRow, 'source'>, work: (() => T 
 const soon = (source: string) => lines.soon(source)
 
 /** Whether queued changes are waiting because the server can't be reached, not just because they haven't been sent yet. */
-export const waitsUnreached = (source: string) => lines.isDown(source) && waitsFor(source)
+export const waitsUnreached = (source: string) => lines.isDown(source) && waiting.has(source)
 
 /**
  * Processes each account's queued changes in order (see queue.ts). A change the server refuses is dropped and reported;
@@ -96,8 +90,8 @@ const lines = queue({
     const next = waiting.first(source)
     return next && { id: next.seq, list: next.list, action: next.action }
   },
-  lines: sourcesWaiting,
-  drop: unwait,
+  lines: waiting.lines,
+  drop: waiting.drop,
   begin: (source: string) => ({ account: accountOf(source), renamed: {} }),
   async apply({ list: listId, action }: Entry, run: Run) {
     const list = listRow(listId)
@@ -108,7 +102,7 @@ const lines = queue({
   // A refused create removes the local task and its queued changes; a refused attach removes the local file.
   refuse({ id, action }: Entry) {
     inTransaction(() => {
-      unwait(id)
+      waiting.drop(id)
       if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
       if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
     })
@@ -171,7 +165,7 @@ async function replay(list: ListRow, account: TaskAccount, action: Action): Prom
       if (!file) return
       const added = await keeper.attach(account, list, { remote }, { name: file.name, type: file.type, size: file.size, content: Buffer.from((file.content as Uint8Array)).toString('base64') })
       // A detach queued while the attach was in flight must use the file's new remote ID.
-      for (const w of waitingIn(list).filter((w) => w.action.kind === 'detach' && w.action.file === action.file)) setWaiting(w.seq, { ...w.action, remote: added })
+      for (const w of waitingIn(list).filter((w) => w.action.kind === 'detach' && w.action.file === action.file)) waiting.set(w.seq, { ...w.action, remote: added })
     }
     const kept = await keeper.files(account, list, { remote })
     const queued = waitingIn(list).flatMap((w) => (w.action.kind === 'attach' && w.action.task === action.task ? [w.action.file] : []))
@@ -208,7 +202,7 @@ function renamed(made: string, listId: string, remote: string) {
         // A remove queued while the create was in flight needs the remote ID the server assigned.
         ...(action.kind === 'remove' && action.task === made && { remote }),
       }
-      if (JSON.stringify(next) !== JSON.stringify(action)) setWaiting(w.seq, next)
+      if (JSON.stringify(next) !== JSON.stringify(action)) waiting.set(w.seq, next)
     }
   })
   return id

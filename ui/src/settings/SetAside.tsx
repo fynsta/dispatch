@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { createPortal } from 'react-dom'
 import { Back } from '../components/Controls'
 import { t } from '../i18n'
+import { hasWords } from '../../../server/text/fold.ts'
 
 /** Orders names as people count: shop2 before shop10. */
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -37,7 +38,7 @@ export function SetAside({ label, items, undo, onUndo }: { label: string; items:
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   if (!items.length) return null
-  const shown = items.filter(([, name]) => name.toLowerCase().includes(filter.trim().toLowerCase())).sort(([, a], [, b]) => byName.compare(a, b))
+  const shown = items.filter(([, name]) => hasWords(name, filter)).sort(([, a], [, b]) => byName.compare(a, b))
   return (
     <>
       <button type="button" className="setting-link" onClick={() => setOpen(true)}>

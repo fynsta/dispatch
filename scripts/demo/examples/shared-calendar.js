@@ -1,11 +1,8 @@
 // A Microsoft shared mailbox's calendar: Calendars offers to show it as any account's, the account it opens through allows
 // it once, and its events come into the calendar. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, setValue, palette, click, consent }) => {
+async ({ sleep, until, $, say, press, keydown, setValue, palette, click, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button, .settings button')].find((b) => re.test(b.textContent))
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 1)
   await sleep(600)
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))

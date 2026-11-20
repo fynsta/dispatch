@@ -1,6 +1,6 @@
 // New contact: in People, the button at the top and C both type someone new in, starting from what People was searched
 // for, and save them to Outlook or Google, both of which allowed it before; People lists them, picked. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, typeIn, click, savedContacts }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, savedContacts }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
@@ -8,9 +8,6 @@ async ({ sleep, $, say, press, keydown, typeIn, click, savedContacts }) => {
   const input = (label) => [...sheet().querySelectorAll('label')].find((l) => l.firstElementChild?.textContent === label)?.querySelector('input, select')
   const names = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const picked = () => $('.list-row.contact[data-selected] strong')?.textContent
-  async function until(what, ready, ms = 15000) {
-    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
-  }
   async function choose(select, text) {
     const option = [...select.options].find((o) => o.textContent.includes(text))
     await click(select)

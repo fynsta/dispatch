@@ -2,9 +2,8 @@
 
 import type { Account } from '../../server/api/accounts.js'
 import type { StreamPart } from '../../server/api/ai.js'
-import type { Person, Summary } from '../../server/api/mail.js'
+import type { Summary } from '../../server/api/mail.js'
 import type { All, Answer, Args, At, Body, Lines, Params, Streams } from '../../server/api/routes.js'
-import { phrase } from '../../server/text/i18n.ts'
 
 /** The account ID that feeds use in views, summaries, and the per-account folder and unread counts. */
 export const FEEDS = 'feeds'
@@ -138,22 +137,6 @@ export async function apiFile<K extends keyof All>(route: K, body: Body<K>): Pro
   return (await request(route, address(route), { json: body })).blob()
 }
 
-/** The folder colors, taken from Gmail's label colors: `color` is Gmail's value, `shown` is the stronger one Dispatch draws so it reads on white. */
-export const FOLDER_COLORS = [
-  { color: '#fb4c2f', shown: '#e03a22', name: phrase('Red') },
-  { color: '#ffad47', shown: '#f08a00', name: phrase('Orange') },
-  { color: '#fad165', shown: '#e5a800', name: phrase('Yellow') },
-  { color: '#16a766', shown: '#0f9d58', name: phrase('Green') },
-  { color: '#2da2bb', shown: '#1a8fa6', name: phrase('Teal') },
-  { color: '#4a86e8', shown: '#2f6fe0', name: phrase('Blue') },
-  { color: '#a479e2', shown: '#8a4fd6', name: phrase('Purple') },
-  { color: '#f691b3', shown: '#e8548a', name: phrase('Pink') },
-  { color: '#999999', shown: '#7a7a7a', name: phrase('Gray') },
-]
-
-/** The color to draw for a folder color: the stronger variant for a known one, else the color itself. */
-export const shownColor = (color?: string) => (color ? (FOLDER_COLORS.find((c) => c.color === color)?.shown ?? color) : undefined)
-
 export const query = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)])).toString()
 
@@ -214,17 +197,4 @@ export const settingsFileUrl = () => urlOf('GET /api/settings/file')
 /** Server-sent events: new mail, a clicked notification, and so on. */
 export const events = (window?: string) => new EventSource(urlOf('GET /api/events', window ? { window } : mainWindow ? { main: mainWindow } : {}))
 
-export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
-
-/** The account's full display name: its label, else its address. */
-export const accountName = (a: Account) => a.label || a.email
-
-/** The account's short display name: its label, else its domain, or its address when another account shares the domain. */
-export function shortName(a: Account, accounts: Account[]) {
-  if (a.label) return a.label
-  const domain = a.email.split('@')[1]
-  return accounts.filter((b) => b.email.endsWith(`@${domain}`)).length > 1 ? a.email : domain
-}
-
-export const displayName = (p: Person) => p.name || p.address || 'Unknown'
-export { formatPerson } from '../../server/text/addresses.ts'
+export const itemOf = (m: Pick<Summary, 'accountId' | 'folder' | 'uid' | 'messageId'>) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })

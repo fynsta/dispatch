@@ -1,6 +1,8 @@
 import { call } from '../api'
+import { queued, touched } from './prefetch'
 import { isQuoted, quotedMessage } from './quoted'
-import type { Booked, Message, Summary } from '../../../server/api/mail.js'
+import { BOOKED } from '../../../server/bookings/kinds.ts'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 /**
  * A cache of message bodies, plus background prefetching so opening a message shows it at once.
@@ -30,9 +32,6 @@ export type Bodies = {
   forgetCalendared: () => void
 }
 
-// The booking kinds a message can contain, each of which may have a calendar event.
-const BOOKED = { flights: true, hotels: true, trains: true, buses: true, restaurants: true, tickets: true, appointments: true } satisfies Record<keyof Booked, true>
-
 // A mail body never changes under its UID, so a cached one stays valid except for S/MIME handling; a feed item's changes
 // when its feed corrects it or switches to whole articles. Beyond this many characters in total, the least recently used are dropped.
 const LIMIT = 20_000_000
@@ -41,12 +40,12 @@ const LIMIT = 20_000_000
 // while that is still arriving.
 type Entry = { loading: Promise<Message>; message?: Message; size: number; feed?: string; version?: number; whole?: Promise<Message> }
 
+const sizeOf = (message: Message) => (message.html?.length ?? 0) + message.text.length
+
 export function bodyStore(limit = LIMIT): Bodies {
   // Keyed by message ID, least recently used first.
   const kept = new Map<string, Entry>()
   let used = 0
-  let waiting: Summary[] = []
-  let busy = false
 
   function forget(id: string, entry: Entry) {
     kept.delete(id)
@@ -62,12 +61,7 @@ export function bodyStore(limit = LIMIT): Bodies {
 
   function get(m: Summary): Promise<Message> {
     if (isQuoted(m)) return get(m.quoted.in).then((reply) => quotedMessage(m, reply))
-    const entry = keptFor(m)
-    if (entry) {
-      kept.delete(m.id)
-      kept.set(m.id, entry)
-      return entry.loading
-    }
+    if (keptFor(m)) return touched(kept, m.id)!.loading
     const loading = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid) })
     const fresh: Entry = { loading, size: 0, feed: m.feed, version: m.version }
     kept.set(m.id, fresh)
@@ -82,7 +76,7 @@ export function bodyStore(limit = LIMIT): Bodies {
           fresh.whole = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), whole: '1' }).then(
             (article) => {
               if (kept.get(m.id) !== fresh) return article
-              const size = (article.html?.length ?? 0) + article.text.length
+              const size = sizeOf(article)
               kept.set(m.id, { loading: Promise.resolve(article), message: article, size, feed: m.feed, version: m.version })
               used += size - fresh.size
               return article
@@ -94,7 +88,7 @@ export function bodyStore(limit = LIMIT): Bodies {
           )
           fresh.whole.catch(() => {})
         }
-        fresh.size = (message.html?.length ?? 0) + message.text.length
+        fresh.size = sizeOf(message)
         used += fresh.size
         // The meeting's other mail, cached before, doesn't yet say this mail moved it.
         const moved = message.invite?.was?.mail && message.invite.uid
@@ -108,19 +102,6 @@ export function bodyStore(limit = LIMIT): Bodies {
       () => kept.get(m.id) === fresh && kept.delete(m.id),
     )
     return loading
-  }
-
-  function next() {
-    if (busy) return
-    const m = waiting.shift()
-    if (!m) return
-    busy = true
-    get(m)
-      .catch(() => {})
-      .finally(() => {
-        busy = false
-        next()
-      })
   }
 
   function forgetWhere(stale: (entry: Entry) => boolean) {
@@ -137,18 +118,15 @@ export function bodyStore(limit = LIMIT): Bodies {
     ready,
     get,
     whole: (m) => (isQuoted(m) ? get(m) : (keptFor(m)?.whole ?? get(m))),
-    ahead(ms) {
-      waiting = ms.filter((m, i) => !keptFor(m) && ms.findIndex((n) => n.id === m.id) === i)
-      next()
-    },
+    ahead: queued(get, (m) => Boolean(keptFor(m))),
     keep(m, message) {
-      const size = (message.html?.length ?? 0) + message.text.length
+      const size = sizeOf(message)
       kept.set(m.id, { loading: Promise.resolve(message), message, size })
       used += size
     },
     forgetSecured: () => forgetWhere((entry) => Boolean(entry.message?.security)),
     forgetFeed: (feed) => forgetWhere((entry) => entry.feed === feed),
     forgetSafety: () => forgetWhere((entry) => !entry.feed),
-    forgetCalendared: () => forgetWhere(({ message }) => Boolean(message?.invite) || (Object.keys(BOOKED) as (keyof Booked)[]).some((kind) => message?.[kind]?.length)),
+    forgetCalendared: () => forgetWhere(({ message }) => Boolean(message?.invite) || BOOKED.some((kind) => message?.[kind]?.length)),
   }
 }

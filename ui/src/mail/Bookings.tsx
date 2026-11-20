@@ -1,21 +1,21 @@
 import type { ReactNode } from 'react'
-import { countryName, t, tx } from '../i18n'
-import { at, BookedCard, Between, dayIn, End, said, whenIn } from './Booked'
-import { length, useBooked } from './Flights'
-import type { Appointment, Booked, Journey, Message, Restaurant, Stop, Summary, Ticket } from '../../../server/api/mail.js'
+import { t, tx } from '../i18n'
+import { at, BookedCard, Between, dayIn, End, useBooked, type BookedCardProps } from './Booked'
+import { appointmentText, journeyText, platformOf, seated, stopLocation, tableText, ticketText } from './bookingText'
+import { lengthText } from '../times'
+import type { Appointment, Booked, Journey, Restaurant, Ticket } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
-import { fold } from '../../../server/text/fold.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import { hereZone } from '../../../server/text/dates.ts'
 import { instantOf } from '../../../server/text/zones.ts'
 
-type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void }
+type Props = Omit<BookedCardProps, 'onOpenMail'>
 
 /** Duration between two times, each on the clock in its zone (this Mac's when unknown), e.g. "3 h 16"; '' if either has no time of day. */
 function between(from: string, to: string | undefined, fromZone = hereZone(), toZone = fromZone) {
   if (!to || from.length <= 10 || to.length <= 10) return ''
   const minutes = Math.round((instantOf(to, toZone) - instantOf(from, fromZone)) / 60_000)
-  return minutes > 0 ? length(minutes) : ''
+  return minutes > 0 ? lengthText(minutes) : ''
 }
 
 /** Details joined with " · ", skipping empty ones. */
@@ -43,37 +43,6 @@ const timed = (summary: string, start: string, end: string | undefined, hours: n
     ...(endTimeZone !== timeZone && { endTimeZone }),
   }
 }
-
-const platformOf = (p?: string) => (p ? t('Platform {platform}', { platform: p }) : '')
-
-/** Where a stop is, for a map to find: its name, its city unless the name holds it, and its country. */
-const stopLocation = ({ name, city, country }: Stop) =>
-  [name, city && !fold(name).includes(fold(city)) && city, country && countryName(country)].filter(Boolean).join(', ')
-
-/** The calendar event description for a train or bus: line, stops, times, platforms, coach and seat, booking reference. */
-export const journeyText = (journey: Journey) =>
-  said(
-    [[journey.operator, journey.line].filter(Boolean).join(' '), `${journey.from.name} → ${journey.to.name}`],
-    [
-      [`${t('Departs')}: ${whenIn(journey.departs)}`, platformOf(journey.from.platform)].filter(Boolean).join(' · '),
-      journey.arrives && [`${t('Arrives')}: ${whenIn(journey.arrives)}`, platformOf(journey.to.platform)].filter(Boolean).join(' · '),
-      journey.coach && t('Coach {coach}', { coach: journey.coach }),
-      journey.seat && t('Seat {seat}', { seat: journey.seat }),
-      journey.reference && t('Booking {codes}', { codes: journey.reference }),
-    ],
-  )
-
-/** The calendar event description for a table: restaurant, time, party size, booking reference. */
-export const tableText = (table: Restaurant) =>
-  said([table.name, table.address, table.phone], [whenIn(table.start), table.party && t('{n} people', { n: table.party }), table.reference && t('Booking {codes}', { codes: table.reference })])
-
-/** The calendar event description for a ticket: event and venue, time, seat, booking reference. */
-export const ticketText = (ticket: Ticket) =>
-  said([ticket.name, ticket.venue, ticket.address], [whenIn(ticket.start), seated(ticket), ticket.reference && t('Booking {codes}', { codes: ticket.reference })])
-
-/** The calendar event description for an appointment: who and where, time, booking reference. */
-export const appointmentText = (appointment: Appointment) =>
-  said([appointment.name, appointment.address, appointment.phone], [whenIn(appointment.start), appointment.reference && t('Booking {codes}', { codes: appointment.reference })])
 
 type JourneyKind = 'trains' | 'buses'
 
@@ -163,10 +132,6 @@ function RestaurantsCard({ message, summary, version, ...props }: Props) {
     </section>
   )
 }
-
-/** A ticket's seating: "Section 112 · Row 10 · Seats 5, 6". */
-const seated = (ticket: Ticket) =>
-  line(ticket.section && t('Section {section}', { section: ticket.section }), ticket.row && t('Row {row}', { row: ticket.row }), ticket.seats && (/[,–-]/.test(ticket.seats) ? t('Seats {seats}', { seats: ticket.seats }) : t('Seat {seat}', { seat: ticket.seats }))).join('')
 
 /** Tickets for games, concerts and the like; their calendar events are titled by the ticket's own name. */
 function TicketsCard({ message, summary, version, ...props }: Props) {

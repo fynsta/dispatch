@@ -1,8 +1,9 @@
 // Translates a search query (words, phrases, operators) into SQL over the cache's full-text index and columns.
 import { fold as folded, variants } from '../text/fold.ts'
+import { bracketed } from '../text/addresses.ts'
 import { ago, clauses, day, type Token } from '../query.ts'
 
-export type Condition = { sql: string; params: string[] }
+export type Condition = { sql: string; params: (string | number)[] }
 
 // Text is compared in fold.ts's folded form because SQL's LIKE and lower() only fold ASCII.
 export const like = (value: string) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
@@ -25,17 +26,24 @@ const likeAny: (expression: string, value: string) => Condition = (expression, v
   return { sql: `(${found.map(() => `${expression} LIKE ? ESCAPE '\\'`).join(' OR ')})`, params: found }
 }
 
-const contains: (column: string, value: string) => Condition = (column, value): Condition => likeAny(`fold(${column})`, value)
+/** SQL for `column`, folded, containing `value` or one of its transliteration variants. */
+export const contains: (column: string, value: string) => Condition = (column, value): Condition => likeAny(`fold(${column})`, value)
 
-/** FTS5 match for words or a phrase. Each word is quoted so none is read as FTS syntax; with `prefix` each matches as a prefix. */
-function words(text: string, prefix: boolean): Condition {
-  // The index holds folded text, so the query is folded too, including the ae/oe/ue spellings of ä/ö/ü.
+/**
+ * The FTS5 query for words or a phrase, over an index of folded text. Each word is quoted so none is read as FTS syntax;
+ * with `prefix` each matches as a prefix. Null for text of only punctuation.
+ */
+export function ftsQuery(text: string, prefix: boolean) {
   const lists = variants(text.replace(/^"|"$/g, '')).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
-  // A query of only punctuation matches nothing.
-  if (!lists[0].length) return { sql: '0', params: [] }
+  if (!lists[0].length) return null
   const found = lists.map((list) => (prefix ? list.map((w: string) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`))
-  const match = found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
-  return { sql: 'rowid IN (SELECT rowid FROM text WHERE text MATCH ?)', params: [match] }
+  return found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
+}
+
+/** FTS5 match for words or a phrase (see ftsQuery); text of only punctuation matches nothing. */
+function words(text: string, prefix: boolean): Condition {
+  const match = ftsQuery(text, prefix)
+  return match ? { sql: 'rowid IN (SELECT rowid FROM text WHERE text MATCH ?)', params: [match] } : { sql: '0', params: [] }
 }
 
 /**
@@ -84,23 +92,18 @@ function term({ key, value, raw }: Token, now: Date, own: string[] = []): Condit
     // Gmail's operator: the message with that Message-ID, with or without angle brackets. `IS` rather than `=` so a
     // message without a Message-ID counts as not matching instead of yielding NULL (which `-rfc822msgid:` would drop).
     case 'rfc822msgid':
-      return { sql: 'message_id IS ?', params: [`<${value.replace(/^<|>$/g, '')}>`] }
+      return { sql: 'message_id IS ?', params: [bracketed(value)] }
     case 'is': {
       const flags: Record<string, string> = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1', bulk: 'bulk = 1' }
       const flag = flags[value.toLowerCase()]
       return flag ? { sql: flag, params: [] } : null
     }
-    case 'before':
-    case 'after':
-    case 'since': {
-      const date = day(value)
-      return date && { sql: key === 'before' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
-    }
-    case 'older_than':
-    case 'newer_than': {
-      const date = ago(value, now)
-      return date && { sql: key === 'older_than' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
-    }
   }
-  return null
+  return dated({ key, value }, now)
+}
+
+/** SQL on a `date` column for before:, after:, since:, older_than: and newer_than:; null for any other term or a date it can't read. */
+export function dated({ key, value }: Pick<Token, 'key' | 'value'>, now: Date): Condition | null {
+  const date = key === 'before' || key === 'after' || key === 'since' ? day(value) : key === 'older_than' || key === 'newer_than' ? ago(value, now) : null
+  return date && { sql: key === 'before' || key === 'older_than' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
 }

@@ -1,7 +1,7 @@
 import { TextWriter, Uint8ArrayReader, ZipReader } from '@zip.js/zip.js'
-import { wallIn } from '../text/zones.ts'
-import { BEFORE } from '../text/dates.ts'
-import { airports } from './itineraries.ts'
+import { knownZone, localTimeIn } from '../text/zones.ts'
+import { BEFORE } from '../text/maildates.ts'
+import { airportZone } from './airports.ts'
 import type { Found } from './flights.ts'
 
 /*
@@ -64,10 +64,9 @@ function fromSemantics(semantics: any) {
 function local(value: unknown, code: string) {
   const text = String(value ?? '')
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return null
-  const zone = airports[code]?.[3]
+  const zone = airportZone(code)
   if (!/(?:Z|[+-]00:?00)$/.test(text) || !zone) return text.slice(0, 16)
-  const wall = wallIn(Date.parse(text), zone)
-  return wall && `${wall.slice(0, 4)}-${wall.slice(4, 6)}-${wall.slice(6, 8)}T${wall.slice(9, 11)}:${wall.slice(11, 13)}`
+  return knownZone(zone) ? localTimeIn(Date.parse(text), zone) : null
 }
 
 /** Reads "M1MORGAN/ALEX        EABC123 ZRHDOHQR 0096 123Y012A0045 100": fixed-width legs, each followed by a field whose size it states. */

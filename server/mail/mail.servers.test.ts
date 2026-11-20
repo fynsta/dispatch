@@ -6,7 +6,6 @@ import * as finding from './finding.ts'
 import * as imap from './imap.ts'
 import * as mailFolders from './folders.ts'
 import * as mailMessages from './messages.ts'
-import * as changes from './changes.ts'
 import * as drafts from './drafts.ts'
 import * as correspondents from './correspondents.ts'
 import * as mailWatch from './watch.ts'
@@ -161,9 +160,9 @@ describe('mail against Dovecot', () => {
 
   it('counts unread mail in the inbox', async () => {
     await listed('INBOX')
-    const before = await changes.unread(account)
+    const before = await finding.unread(account)
     await put('INBOX', { subject: 'Unread one' })
-    expect(await changes.unread(account)).toBe(before + 1)
+    expect(await finding.unread(account)).toBe(before + 1)
   })
 
   it('marks done and moves back with the UIDs the server gives', async () => {

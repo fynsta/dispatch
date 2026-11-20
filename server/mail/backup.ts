@@ -1,35 +1,20 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { calendarFiles } from '../calendar/export.ts'
 import { cardsOf } from '../contacts/addressbooks.ts'
 import { exportMail, type Format, type Reading } from './export.ts'
-import { numbered, safeName } from './save-files.ts'
+import { freshName, writeFresh } from './save-files.ts'
+import { safeName } from '../text/filenames.ts'
 import type { MailAccount } from './imap.ts'
 
 /** Creates a new folder "Dispatch export <day>" in `into`, numbered if it exists, so exports never mix or overwrite. */
-async function freshFolder(into: string, day: string) {
-  for (let n = 1; ; n++) {
-    const path = join(into, numbered(`Dispatch export ${day}`, n))
-    try {
-      await mkdir(path)
-      return path
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-    }
-  }
-}
+const freshFolder = async (into: string, day: string) => join(into, await freshName(`Dispatch export ${day}`, (name) => mkdir(join(into, name))))
 
 /** Writes each of `texts` into `folder` as `<name>.<ext>`, numbering duplicate names. */
 async function writeAll(folder: string, ext: string, texts: { name: string; text: string }[]) {
   if (!texts.length) return
   await mkdir(folder, { recursive: true })
-  const used = new Map<string, number>()
-  for (const { name, text } of texts) {
-    const base = safeName(name, 'Untitled')
-    const n = (used.get(base) ?? 0) + 1
-    used.set(base, n)
-    await writeFile(join(folder, numbered(`${base}.${ext}`, n)), text)
-  }
+  for (const { name, text } of texts) await writeFresh(folder, `${safeName(name, 'Untitled')}.${ext}`, text)
 }
 
 /**

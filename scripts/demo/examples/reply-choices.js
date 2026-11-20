@@ -1,10 +1,7 @@
 // Replying to the message chosen in a conversation, quoting only the text selected in it, forwarding the whole
 // conversation, and Send and mark done.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, body, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, body, top }) => {
   const seen = []
-  const until = async (done, ms = 15000) => {
-    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
-  }
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const sections = () => [...document.querySelectorAll('section.reader-message')]
   const composing = () => !!$('.composer')
@@ -12,7 +9,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
   // The quote of formatted mail, shown in its frame below the text.
   const showQuote = async () => {
     await click(button(/^\s*Quoted message/))
-    await until(() => $('.composer .quoted iframe')?.contentDocument?.body?.textContent)
+    await until('the quote', () => $('.composer .quoted iframe')?.contentDocument?.body?.textContent, 15000).catch(() => null)
     await sleep(900)
     return $('.composer .quoted iframe').contentDocument.body.textContent.replace(/\s+/g, ' ').trim()
   }
@@ -24,7 +21,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
 
   await say('Replying in a conversation', 1600)
   await click(row(/Offsite plans/))
-  await until(() => document.querySelectorAll('.conversation .reader-message').length === 3)
+  await until('the messages', () => document.querySelectorAll('.conversation .reader-message').length === 3, 15000).catch(() => null)
   await sleep(800)
 
   await say('P goes back to the first message')
@@ -35,7 +32,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
   seen.push(`focused: ${$('[data-focused] strong')?.textContent}`)
   await say('R answers that one, not the newest')
   await press('R', () => key('r'))
-  await until(composing)
+  await until('the composer', composing, 15000).catch(() => null)
   await sleep(1200)
   seen.push(`reply to the first: To ${field('To')?.value}; quotes "${quoted().match(/> shall we hold[^\n]*/)?.[0]}"`)
   await typeIn(top(), 'Friday suits me.', 45)
@@ -54,7 +51,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
   await sleep(1400)
   await say('…and its own Reply quotes only that')
   await click(sections()[1].querySelector('[aria-label="Reply to this message"]'))
-  await until(composing)
+  await until('the composer', composing, 15000).catch(() => null)
   await sleep(1400)
   seen.push(`selection reply: To ${field('To')?.value}; quote says "${await showQuote()}"`)
   await say('Only the selected lines are quoted', 1800)
@@ -63,7 +60,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
 
   await say('⇧F forwards the whole conversation')
   await press('⇧F', () => key('F', { shiftKey: true }))
-  await until(composing)
+  await until('the composer', composing, 15000).catch(() => null)
   await sleep(1200)
   const forwarded = await showQuote()
   seen.push(`forward: subject ${field('Subject')?.value}; ${(forwarded.match(/From: /g) ?? []).length} messages: ${forwarded.slice(0, 400)}`)
@@ -74,7 +71,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
 
   await say('Send and mark done')
   await press('R', () => key('r'))
-  await until(composing)
+  await until('the composer', composing, 15000).catch(() => null)
   await sleep(900)
   await typeIn(top(), 'Here is the agenda: arrival at ten, the session until lunch.', 40)
   await press('⌘⌥↵', () => keyHere('Enter', { metaKey: true, altKey: true }))

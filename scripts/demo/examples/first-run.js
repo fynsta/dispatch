@@ -1,13 +1,10 @@
 // A first run: the welcome with the address alone, the service's mark once it is looked up (Google, iCloud with its
 // app-password note, IMAP for the test host), a server that isn't there said in words, and the tour of the first inbox.
 // The seed leaves Dispatch without an account (`welcome`), and `servers` has the test servers' ports to type in.
-async ({ sleep, $, say, press, keydown, setValue, typeIn, click, button, servers }) => {
+async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, servers }) => {
   const seen = []
   const input = (label) => [...document.querySelectorAll('label')].find((l) => l.querySelector('span')?.textContent === label)?.querySelector('input')
   const address = () => $('.welcome-field input')
-  const until = async (test, ms = 15000) => {
-    for (const end = Date.now() + ms; !test(); await sleep(200)) if (Date.now() > end) throw new Error(`Waited in vain for ${test}`)
-  }
   const replace = async (el, text) => (setValue(el, ''), await typeIn(el, text))
   const service = () => `${$('.service-icon')?.classList[1]}: ${$('.service-head')?.textContent}`
   const tour = () => $('.tour-card h3')?.textContent ?? 'no tour'
@@ -15,11 +12,11 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, button, servers
   async function lookUp(text) {
     await replace(address(), text)
     await click($('.welcome-field .go'))
-    await until(() => $('.service-head'))
+    await until('the service', () => $('.service-head'))
   }
   async function back() {
     await click(button(/Back/))
-    await until(() => address())
+    await until('the address field', () => address())
   }
 
   await sleep(1600)
@@ -41,7 +38,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, button, servers
   await typeIn(input('Your name, as recipients see it'), 'Nora Becker')
   await typeIn(input('Password'), 'pass')
   await click(button(/^Add account$/))
-  await until(() => $('.accounts .error'))
+  await until('the error', () => $('.accounts .error'))
   seen.push(`no server: ${$('.accounts .error').textContent}`)
   await say('A server that isn’t there is said in words, and its settings open', 3000)
   await replace(input('IMAP server'), 'localhost')
@@ -50,20 +47,20 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, button, servers
   await replace(document.querySelectorAll('.server .port input')[1], String(servers.smtp))
   await click(button(/^Add account$/))
 
-  await until(() => $('.tour-card') && $('.list .list-row[data-selected]'))
+  await until('the tour', () => $('.tour-card') && $('.list .list-row[data-selected]'))
   await sleep(900)
   seen.push(`tour: ${tour()} (${$('.tour-card .muted').textContent})`)
   await say('The first inbox starts a tour, pointing at one thing at a time', 3000)
   await press('J', () => keydown(document.body, 'j'))
-  await until(() => tour() !== 'Your inbox')
+  await until('the next step', () => tour() !== 'Your inbox')
   seen.push(`after J: ${tour()}`)
   await say('Doing what a step asks goes on to the next', 2400)
   await press('O', () => keydown(document.body, 'o'))
-  await until(() => tour() === 'Back to the list')
+  await until('the “Back to the list” step', () => tour() === 'Back to the list')
   seen.push(`after O: ${tour()}`)
   await sleep(1600)
   await press('U', () => keydown(document.body, 'u'))
-  await until(() => tour() === 'Done with it')
+  await until('the “Done with it” step', () => tour() === 'Done with it')
   seen.push(`after U: ${tour()}`)
   await say('The rest goes on with Next', 2200)
   for (let i = 0; i < 3; i++) {

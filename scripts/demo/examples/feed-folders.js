@@ -1,7 +1,7 @@
 // Folders of feeds, made and used from the sidebar as in NetNewsWire: a right-click on Feeds makes one, which stays empty
 // until a feed goes in; a feed's menu moves it there, and dragging does too; a folder's menu renames and deletes it.
 // The seed's feeds are served on this Mac by feeds.mjs.
-async ({ sleep, $, say, press, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const input = () => $('.palette-input input')
   const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
@@ -23,7 +23,7 @@ async ({ sleep, $, say, press, keyHere, typeIn, click, pointAt }) => {
   }
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
+  await until('the feed', () => feedRow('Six Colors'), 10000).catch(() => null)
   seen.push(`feeds: ${tree()}`)
   await say('Feeds, in folders, as NetNewsWire keeps them', 1800)
 

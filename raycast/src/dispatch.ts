@@ -1,7 +1,7 @@
 // How the Raycast commands reach Dispatch; the Shortcuts actions work the same way (native/shortcuts/Dispatch.swift).
 // Opening something goes through a dispatch: link. Reading asks Dispatch's local server with a key meant only for this:
 // while running, Dispatch writes its address and that key to shortcuts.json in its data folder, and the server accepts
-// the key only under /api/shortcuts/, which cannot change or send anything (server/shortcuts.js).
+// the key only under /api/shortcuts/, which cannot change or send anything (server/system/shortcuts.ts).
 // When Dispatch isn't running, it is opened behind the frontmost app and asked again once it rewrites the file.
 
 import { execFile } from "node:child_process";
@@ -9,7 +9,10 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** A message as the server returns it; `link` is the dispatch: link that opens its conversation. */
+/**
+ * A message as the server returns it (`ShortcutsMessage` in server/api/desktop.d.ts, which Raycast's store can't import);
+ * `link` is the dispatch: link that opens its conversation.
+ */
 export type Message = {
   link: string;
   subject: string;

@@ -130,7 +130,7 @@ export async function folders(account: MailAccount): Promise<AccountFolder[]> {
         // Another user's Sent or Trash isn't the user's own: the role is theirs, which is where Done and Delete move their mail.
         role: shared ? null : role,
         // The parent folder the sidebar indents it under; it may be missing from the listing if it holds only folders.
-        parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
+        parent: placeOf(f.path, f.delimiter).parent,
         ...(shared && { shared: { ...shared, role: shared.inbox ? 'inbox' : (ROLES[f.specialUse ?? ''] ?? roleByName(f.name)) } }),
       }
     })
@@ -275,6 +275,18 @@ export async function snoozeFolder(account: MailAccount) {
 
 /** Whether `path` is `folder` itself or inside it, with levels separated by `delimiter`. */
 export const within = (path: string, folder: string, delimiter: string) => path === folder || path.startsWith(folder + delimiter)
+
+/** A folder's name and the path of the folder it is in (null at the top), split at the last `delimiter`: a dot in a name is part of it. */
+export function placeOf(path: string, delimiter: string | null | undefined) {
+  const at = delimiter ? path.lastIndexOf(delimiter) : -1
+  return at < 0 ? { name: path, parent: null } : { name: path.slice(at + (delimiter as string).length), parent: path.slice(0, at) }
+}
+
+/** What separates a folder from the one it is in, on the account's server as last listed. */
+export const delimiterOf = (accountId: string) => cache.folderDelimiter(accountId) ?? '/'
+
+/** A folder's name: its last path segment on the account's server. */
+export const nameIn = (path: string, accountId: string) => placeOf(path, delimiterOf(accountId)).name
 
 /** The account's folders as `knownFolders` has them, plus the hierarchy delimiter the server uses. */
 export async function folderTree(account: MailAccount): Promise<Tree> {

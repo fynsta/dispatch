@@ -1,7 +1,7 @@
 // A feed's item, read below the list, offers no person panel: there is nobody to show, where a message shows its sender.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, click }) => {
+async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const state = () =>
@@ -13,7 +13,7 @@ async ({ sleep, $, say, press, keydown, click }) => {
   seen.push(`message: ${state()}`)
   await say('A message shows its sender beside it', 2000)
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
+  await until('the feed', () => feedRow('Six Colors'), 10000).catch(() => null)
   await click(feedRow('Six Colors'))
   await sleep(1000)
   await press('↵', () => keydown(document.body, 'Enter'))

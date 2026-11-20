@@ -1,6 +1,5 @@
-import { languagesOf, wordsFor, patternsFor } from '../text/languages.ts'
+import { LANGUAGES, languagesOf, wordsFor, patternsFor } from '../text/languages.ts'
 import { isAddress } from '../text/addresses.ts'
-import { VOCABULARY } from '../text/vocabulary.ts'
 
 // Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
 const QUOTE_CLASSES = ['gmail_quote_container', 'gmail_quote', 'moz-cite-prefix', 'yahoo_quoted']
@@ -9,8 +8,8 @@ const TO_THE_END = QUOTE_IDS.map((id) => `#${id}`).join(', ')
 export const QUOTES = [...QUOTE_CLASSES.map((name) => `.${name}`), TO_THE_END, 'blockquote[type="cite"]'].join(', ')
 const LONGEST_ATTRIBUTION = 300
 
-// The labels of a header that quotes a mail are in the replier's language, which may not be the mail's.
-const LANGUAGES = Object.keys(VOCABULARY)
+/** A line apps draw above the header of a mail they quote or forward: "---------- Forwarded message ---------" or a rule of underscores. */
+export const RULE_LINE = /^-{3,}.*-{3,}$|^_{10,}$/
 const FIELD = /^[^:：\n]{1,30}[:：]\s*\S/
 const LABEL = /^[^:：\n]{1,30}[:：]/
 const BLOCKS = 'div, p, blockquote'
@@ -124,7 +123,7 @@ function headerBlock(element: Element): boolean {
 /** Whether a quote runs to the end of the mail: a marker that does, or a header with no marker around it. */
 export const runsToEnd = (quote: Element): boolean => quote.matches(TO_THE_END) || headerBlock(quote)
 
-export const isAttribution = (element: Element): boolean => {
+const isAttribution = (element: Element): boolean => {
   const text = element.textContent?.trim() ?? ''
   return (
     text.length > 0 &&
@@ -172,13 +171,39 @@ function unmarkedQuoteStart(document: Document): ChildNode | null {
   return first && outermost(first, document.body)
 }
 
+/**
+ * Where a quote found by its marker or header begins: at the attribution above it ("On Monday, Anna wrote:"), or above
+ * one that runs to the end at Outlook's rule or "Original Message" line; else at the quote itself.
+ */
+export function quoteBeginning(quote: Element): Element {
+  const before = quote.previousElementSibling
+  if (!before) return quote
+  const belongs = runsToEnd(quote) ? before.matches('hr, #appendonsend') || isOriginalLine(before.textContent?.trim() ?? '', LANGUAGES) : isAttribution(before)
+  return belongs ? before : quote
+}
+
+/** Removes `start` and everything after it to the end of the document; returns what it removed, in order. */
+export function cutFrom(document: Document, start: ChildNode): ChildNode[] {
+  const removed: ChildNode[] = []
+  for (
+    let from: ChildNode | null = start, parent: ParentNode | null = start.parentNode;
+    parent;
+    from = parent.nextSibling, parent = parent === document.body ? null : parent.parentNode
+  ) {
+    for (let node = from; node;) {
+      const next = node.nextSibling
+      removed.push(node)
+      node.remove()
+      node = next
+    }
+  }
+  return removed
+}
+
 function markedQuoteStart(document: Document, quote: Element): Element | null {
   if (forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return null
   const toEnd = runsToEnd(quote)
-  let start: Element = quote
-  const before = quote.previousElementSibling
-  if (before && (toEnd ? before.matches('hr, #appendonsend') || isOriginalLine(before.textContent?.trim() ?? '', LANGUAGES) : isAttribution(before)))
-    start = before
+  const start = quoteBeginning(quote)
   if (forwardedStart(textWithBreaks(start)) >= 0) return null
   let above = false
   for (let node: Node | null = start; node && node !== document.body; node = node.parentNode) {
@@ -201,22 +226,22 @@ function markedQuoteStart(document: Document, quote: Element): Element | null {
 export function trimQuoteDocument(document: Document, subject = ''): boolean {
   const start = quoteStart(document, subject)
   if (!start) return false
-  for (
-    let from: ChildNode | null = start, parent: ParentNode | null = start.parentNode;
-    parent;
-    from = parent.nextSibling, parent = parent === document.body ? null : parent.parentNode
-  ) {
-    for (let node = from; node;) {
-      const next = node.nextSibling
-      node.remove()
-      node = next
-    }
-  }
+  cutFrom(document, start)
   return true
 }
 
 /** Whether the subject has a forward prefix (checked in all languages, since a short subject can't be language-detected). */
 export const forwardSubject = (subject: string): boolean => patternsFor('forwardSubject').some((p) => p.test(subject))
+
+/** Whether the subject has a reply prefix, in any language. */
+export const replySubject = (subject: string): boolean => patternsFor('replySubject').some((p) => p.test(subject))
+
+/** The subject without the reply and forward prefixes in front of it, however many. */
+export function bareSubject(subject: string): string {
+  const prefixes = [...patternsFor('replySubject'), ...patternsFor('forwardSubject')]
+  for (let prefix = prefixes.find((p) => p.test(subject)); prefix; prefix = prefixes.find((p) => p.test(subject))) subject = subject.replace(prefix, '')
+  return subject.trim()
+}
 
 export function forwardedStart(text: string, languages: string[] = languagesOf({ text })): number {
   const pattern = wordsFor('forward', languages)

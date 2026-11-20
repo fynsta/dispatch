@@ -7,10 +7,11 @@
  */
 import { escapeHtml } from '../text/escape.ts'
 
-const QUOTE_STYLE ='margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
-const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
-const QUOTED = /^ {0,3}>/
-const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
+/** The style of a quote's <blockquote>, in sent Markdown and in a reply's quoted mail. */
+export const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
+export const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
+export const QUOTED = /^ {0,3}>/
+export const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
 // Headings only slightly larger than body text, unlike the browser defaults.
 const HEADING_STYLE: Record<number, string> = { 1: 'font-size:1.4em', 2: 'font-size:1.2em', 3: 'font-size:1.05em' }
 
@@ -118,12 +119,11 @@ export function isFormatted(markdown: string | null | undefined, quote?: string 
 /** Markdown as HTML where it formats something; null where it reads the same as plain text. */
 export const formattedHtml = (markdown: string) => (isFormatted(markdown) ? markdownToHtml(markdown.trim()) : null)
 
+const ADDRESS_OR_ESCAPE = new RegExp(String.raw`(${BARE_ADDRESS})|\\([\\\x60*_[\]()#+\-.!>~])`, 'g')
+
 /** Markdown that formats nothing, as plain text: removes backslash escapes except inside URLs, which are sent as written. */
 export const plainOf = (markdown: string | null | undefined) =>
-  (markdown ?? '').replace(
-    /(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])|\\([\\`*_[\]()#+\-.!>~])/g,
-    (whole, address, escaped) => address ?? escaped,
-  )
+  (markdown ?? '').replace(ADDRESS_OR_ESCAPE, (whole, address, escaped) => address ?? escaped)
 
 // A reply's or forward's quoted original follows the written text, marked so a saved draft can separate them again.
 export const QUOTE_START = '<div data-dispatch-quote>'

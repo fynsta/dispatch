@@ -1,8 +1,10 @@
 import { CalendarDays, CircleCheck, Users, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { displayName } from '../api'
-import { msOf, whenOf } from '../calendar/calendar'
-import { locale, t, tn } from '../i18n'
+import { displayName } from '../../../server/text/addresses.ts'
+import { dayAndTime } from '../calendar/calendar'
+import { msOf } from '../../../server/text/dates.ts'
+import { useCalendarLooks } from '../calendar/grid'
+import { t, tn } from '../i18n'
 import { dueText, late, listColor, listName } from '../tasks/tasks'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
@@ -34,12 +36,7 @@ export function Found({
   onPerson: (address: string) => void
 }) {
   const now = new Date()
-  const colorOf = (id: string) => calendars.find((c) => c.id === id)?.color ?? 'var(--accent)'
-  const dayOf = (o: Occurrence) => {
-    const start = new Date(msOf(o.start))
-    const year = start.getFullYear() === now.getFullYear() ? undefined : 'numeric'
-    return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', year }).format(start)
-  }
+  const { colors } = useCalendarLooks(calendars, accounts)
   return (
     <>
       <FoundGroup
@@ -51,9 +48,9 @@ export function Found({
           <Row
             key={o.id}
             className={[msOf(o.end) <= now.getTime() && 'past', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')}
-            color={colorOf(o.calendar)}
+            color={colors(o)}
             what={o.summary || t('Untitled event')}
-            when={`${dayOf(o)} · ${whenOf(o)}${o.location ? ` · ${o.location}` : ''}`}
+            when={[dayAndTime(o, now), o.location].filter(Boolean).join(' · ')}
             onClick={() => onEvent(o)}
           />
         )}
@@ -86,7 +83,7 @@ export function Found({
           <Row
             key={p.address}
             color="var(--muted)"
-            what={p.name || displayName({ address: p.address })}
+            what={displayName(p)}
             when={[p.address, p.organization].filter(Boolean).join(' · ')}
             onClick={() => onPerson(p.address)}
           />

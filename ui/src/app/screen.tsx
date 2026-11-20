@@ -32,9 +32,9 @@ export function useScreen(): Screen {
 
 /** The accounts, settings, notify, overlay and undo helpers that most screen parts need. */
 export function useShared(): Shared {
-  const { accounts, settings, setSettings, saveSettings, notify, k } = useData()
+  const { accounts, accountOf, settings, setSettings, saveSettings, notify, k } = useData()
   const { setOverlay, openSettings, remember } = useScreen()
-  return { accounts, settings, setSettings, saveSettings, notify, setOverlay, openSettings, remember, k }
+  return { accounts, accountOf, settings, setSettings, saveSettings, notify, setOverlay, openSettings, remember, k }
 }
 
 export function ScreenProvider({ children }: { children: ReactNode }) {

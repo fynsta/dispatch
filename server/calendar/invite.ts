@@ -1,7 +1,8 @@
-import { block, calendarOf, cn, first, readEvent, stamp, text, time } from './ical.ts'
+import { block, calendarOf, cn, first, readEvent, stamp, text, time, tzidOf } from './ical.ts'
 import { wallIn } from '../text/zones.ts'
-import { components, contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
+import { contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
+import { textOfBytes } from '../text/mime.ts'
 import type { Person } from '../api/mail.js'
 
 /*
@@ -84,29 +85,17 @@ const attendee = (me: Person, answer: string, comment = '') =>
  * occurrence starting then.
  */
 function iTip(ics: string, method: string, extraNames: string[], lines: string[], now: Date, key: string | null = null) {
-  const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
-  const events = calendar?.children.filter((c) => c.name === 'VEVENT') ?? []
-  const timeZones = calendar?.children.filter((c) => c.name === 'VTIMEZONE') ?? []
-  const event = key ? events.find((e) => time(first(e, 'RECURRENCE-ID'), timeZones)?.at === key) : (events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0])
-  if (!calendar || !event) throw new Error(t('There is no invitation to answer.'))
+  const { events = [], zones = [] } = calendarOf(ics) ?? {}
+  const event = key ? events.find((e) => time(first(e, 'RECURRENCE-ID'), zones)?.at === key) : (events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0])
+  if (!event) throw new Error(t('There is no invitation to answer.'))
   const kept = event.lines.filter((l) => ['UID', 'RECURRENCE-ID', 'SEQUENCE', 'SUMMARY', 'ORGANIZER', ...extraNames].includes(l.name))
   const used = new Set(kept.map((l) => l.params.TZID).filter(Boolean))
-  const zones = calendar.children.filter((z) => z.name === 'VTIMEZONE' && used.has(text(z, 'TZID')))
-  const message = [
-    'BEGIN:VCALENDAR',
-    'PRODID:-//Dispatch//Dispatch//EN',
-    'VERSION:2.0',
-    `METHOD:${method}`,
-    ...zones.flatMap(block),
-    'BEGIN:VEVENT',
-    ...kept.map((l) => l.raw),
-    `DTSTAMP:${stamp(now)}`,
-    ...lines,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ]
-  return contentText(message)
+  return itipText(method, zones.filter((z) => used.has(text(z, 'TZID'))), ['BEGIN:VEVENT', ...kept.map((l) => l.raw), `DTSTAMP:${stamp(now)}`, ...lines, 'END:VEVENT'])
 }
+
+/** An iTIP message with `method`: the time zones `zones` and then `body` in a VCALENDAR. */
+const itipText = (method: string, zones: Component[], body: string[]) =>
+  contentText(['BEGIN:VCALENDAR', 'PRODID:-//Dispatch//Dispatch//EN', 'VERSION:2.0', `METHOD:${method}`, ...zones.flatMap(block), ...body, 'END:VCALENDAR'])
 
 /** The words a reply's subject and text use for each answer. */
 const ANSWER_WORDS: Record<string, string> = { accepted: 'Accepted', tentative: 'Tentatively accepted', declined: 'Declined' }
@@ -161,11 +150,7 @@ function decoded(part: Part) {
   } catch {
     // An unknown charset is treated as none.
   }
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(part.content)
-  } catch {
-    return new TextDecoder('windows-1252').decode(part.content)
-  }
+  return textOfBytes(part.content)
 }
 
 /**
@@ -173,11 +158,9 @@ function decoded(part: Part) {
  * identifies a single occurrence of a repeating event to cancel on its own.
  */
 export function requestFor(ics: string, uid: string, { method = 'REQUEST', key = null }: { method?: string; key?: string | null } = {}) {
-  const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
-  const events = (calendar?.children ?? []).filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid)
-  if (!calendar || !events.length) throw new Error(t('There is no event to invite to.'))
-  const zones = calendar.children.filter((c) => c.name === 'VTIMEZONE')
-  const head = ['BEGIN:VCALENDAR', 'PRODID:-//Dispatch//Dispatch//EN', 'VERSION:2.0', `METHOD:${method}`, ...zones.flatMap(block)]
+  const read = calendarOf(ics)
+  const events = (read?.events ?? []).filter((e) => text(e, 'UID') === uid)
+  if (!read || !events.length) throw new Error(t('There is no event to invite to.'))
   let body: string[]
   if (method === 'CANCEL') {
     const master = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0]
@@ -186,14 +169,14 @@ export function requestFor(ics: string, uid: string, { method = 'REQUEST', key =
     const recurrence = key && occurrenceLine(master, key)
     body = ['BEGIN:VEVENT', ...kept.filter((l) => !(recurrence && /^RRULE/i.test(l))), ...(recurrence ? [recurrence] : []), `SEQUENCE:${sequence}`, `DTSTAMP:${stamp(new Date())}`, 'STATUS:CANCELLED', 'END:VEVENT']
   } else body = events.flatMap((e) => block({ ...e, lines: e.lines.filter((l) => l.name !== 'DTSTAMP').concat(({ raw: `DTSTAMP:${stamp(new Date())}` } as Line)) }))
-  return contentText([...head, ...body, 'END:VCALENDAR'])
+  return itipText(method, read.zones, body)
 }
 
 /** A RECURRENCE-ID line for the occurrence at `key`, in the same form (date, zoned or UTC) as the event's DTSTART. */
 function occurrenceLine(master: Component, key: string) {
   const start = first(master, 'DTSTART')
   if (key.length === 10) return `RECURRENCE-ID;VALUE=DATE:${key.replace(/-/g, '')}`
-  const tzid = start?.params.TZID?.replace(/^\//, '')
+  const tzid = tzidOf(start)
   const wall = tzid && wallIn(Date.parse(key), tzid)
   return wall ? `RECURRENCE-ID;TZID=${tzid}:${wall}` : `RECURRENCE-ID:${stamp(new Date(key))}`
 }

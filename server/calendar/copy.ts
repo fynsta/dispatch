@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
-import { listAccounts, type Account } from '../accounts/accounts.ts'
+import { findAccount } from '../accounts/accounts.ts'
 import { addressesOf } from '../mail/identities.ts'
 import { NO_ALARM } from './events.ts'
-import { calendarOf, DAY, duration, first, text } from './ical.ts'
+import { addressOf, calendarOf, duration, first, text } from './ical.ts'
+import { DAY_MS, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { dataDir } from '../platform.ts'
 import { standIns } from '../queue.ts'
@@ -79,7 +80,7 @@ export type BookedRow = { uid: string; account: string; message_id: string; kind
 export type WaitingRow = { seq: number; calendar: string; action: string }
 export type Window = { from: number; to: number }
 
-export const MONTH = 30 * DAY
+export const MONTH = 30 * DAY_MS
 // Occurrences are stored from BEHIND ago to AHEAD from now, and recomputed once a month.
 const BEHIND = 6 * MONTH
 const AHEAD = 18 * MONTH
@@ -155,7 +156,7 @@ export function kept(now = Date.now()): Window {
 
 /** The addresses whose RSVPs count in a calendar: the account's own and its send-as addresses. */
 export const ownersOf = (source: string | undefined) => {
-  const account = listAccounts().find((a: Account) => a.id === source)
+  const account = findAccount(source)
   return new Set(account ? addressesOf(account) : [])
 }
 const owners: Map<string | undefined, Set<string>> = new Map()
@@ -205,10 +206,7 @@ export function occurrencesIn(ics: string, from: number, to: number, ownAddresse
   return expand(read.events, read.zones, from, to).map((o) => {
     const status = text(o.event, 'STATUS').toUpperCase()
     const transparent = text(o.event, 'TRANSP').toUpperCase() === 'TRANSPARENT'
-    const ownAttendee = o.event.lines.find(
-      (l) => l.name === 'ATTENDEE' && ownAddresses.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
-    )
-    const answer = ownAttendee ? (ownAttendee.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null
+    const answer = ownAnswer(o.event, ownAddresses)
     return {
       uid: o.uid,
       key: o.key,
@@ -229,10 +227,24 @@ export function occurrencesIn(ics: string, from: number, to: number, ownAddresse
   })
 }
 
+/** Each calendar's source, by its ID: the account's ID, 'subscription' or 'birthdays'. */
+export const sourcesById = (): Record<string, string> =>
+  Object.fromEntries((data().prepare('SELECT id, source FROM calendars').all() as Pick<CalendarRow, 'id' | 'source'>[]).map((c) => [c.id, c.source]))
+
+/** A stored resource's occurrences between `from` and `to` (ms), worked out from its text; `sources` is `sourcesById()`. */
+export const occurrencesOfResource = ({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, from: number, to: number, sources: Record<string, string>) =>
+  occurrencesIn(ics, from, to, ownersOf(sources[calendar]), sources[calendar] === SUBSCRIPTION).map((o) => ({ ...o, calendar, href }))
+
 /** Whether the calendar owner owns the event (organizes it, or it has no organizer) rather than being invited. */
 export const isMine = (event: Component, ownAddresses: Set<string>) => {
   const organizer = first(event, 'ORGANIZER')
-  return !organizer || ownAddresses.has(organizer.value.replace(/^mailto:/i, '').toLowerCase())
+  return !organizer || ownAddresses.has(addressOf(organizer))
+}
+
+/** How the calendar owner answered the event ('accepted', 'needs-action', …); null when they aren't invited. */
+export function ownAnswer(event: Component, ownAddresses: Set<string>) {
+  const own = event.lines.find((l) => l.name === 'ATTENDEE' && ownAddresses.has(addressOf(l)))
+  return own ? (own.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null
 }
 
 /**
@@ -264,9 +276,6 @@ export function keepReminders(calendar: string, uid: string, minutes: number[]) 
   else delete kept[uid]
   saveCalendarChoices({ reminders: { ...all, [calendar]: kept } })
 }
-
-/** An occurrence's start or end in ms: an ISO instant, or local midnight for a date-only value. */
-export const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
 export type OccurrenceKey = Pick<OccurrenceRow, 'calendar' | 'href' | 'uid' | 'key'>
 

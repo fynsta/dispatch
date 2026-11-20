@@ -1,6 +1,6 @@
 // What a shortcut of server/keys.ts does, by its ID: when it can, what it is called and what it runs. Keys
 // (`shortcut`), the palette (`offer`) and the menu bar (`runAction`) all look it up here.
-import { lookup, SHORTCUTS } from '../../../server/keys.ts'
+import { byId, lookup, SHORTCUTS } from '../../../server/keys.ts'
 import { mboxUrl } from '../api'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
@@ -22,14 +22,14 @@ export type ActionScope = Pick<
   triage: Pick<
     AppScope['triage'],
     | 'isDoneless' | 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe'
-    | 'isMuted' | 'toggleMute' | 'spam' | 'openInBrowser' | 'mailingListOf'
+    | 'isMuted' | 'toggleMute' | 'spam' | 'openInBrowser' | 'opensPage' | 'mailingListOf'
   >
   data: Pick<AppScope['data'], 'keymap' | 'desktop' | 'settings' | 'bodies'>
   screen: Pick<AppScope['screen'], 'undoLast' | 'setOverlay'>
   looking: Pick<AppScope['looking'], 'viewRole' | 'search' | 'searchText'>
   saved: Pick<AppScope['saved'], 'saveSearch' | 'shownSaved'>
   nav: Pick<AppScope['nav'], 'openSearch' | 'goTo'>
-  files: Pick<AppScope['files'], 'print' | 'saveEml' | 'withFiles' | 'saveAttachments' | 'saveMbox' | 'importFolder' | 'importInput' | 'download'>
+  files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'withFiles' | 'saveAttachments' | 'saveMbox' | 'importFolder' | 'importInput' | 'download'>
   windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere' | 'openHereLabel'>
   calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView'>
   tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'taskFrom' | 'tasksView'>
@@ -59,14 +59,20 @@ const mailOn = (s: ActionScope) => s.mailOnly && Boolean(s.list.current)
 const targets = (s: ActionScope) => s.list.targets()
 const always = () => true
 
+/** The calendar, Tasks or People, when shortcut `id` works there alone. */
+function ownPlace(id: string) {
+  const places = byId.get(id)?.places
+  return places?.length === 1 && ['calendar', 'tasks', 'people'].includes(places[0]) ? places[0] : undefined
+}
+
 /** Whether shortcut `id` is one the calendar, Tasks or People run themselves while shown. */
-export const isSectionsOwn = (id: string, section: SectionId) =>
-  (id.startsWith('calendar-') && section === 'calendar') || (/^tasks?-/.test(id) && section === 'tasks') || id.startsWith('people-')
+export const isSectionsOwn = (id: string, section: SectionId) => ownPlace(id) === section
 
 /** Runs a shortcut of the calendar's, Tasks' or People's own, as their keys do. */
 export function actInSection(id: string, s: ActionScope): boolean {
-  if (id.startsWith('calendar-')) return Boolean(s.calendar.calendarView.current?.act(id))
-  if (/^tasks?-/.test(id)) return Boolean(s.tasks.tasksView.current?.act(id))
+  const place = ownPlace(id)
+  if (place === 'calendar') return Boolean(s.calendar.calendarView.current?.act(id))
+  if (place === 'tasks') return Boolean(s.tasks.tasksView.current?.act(id))
   return s.people.actContacts(id)
 }
 
@@ -240,14 +246,14 @@ const ACTION_BY_ID: Record<string, Action> = {
   browser: {
     group: ACTIONS,
     label: () => t('Open in the browser'),
-    available: (s) => targets(s).some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? s.data.bodies.ready(m)?.action)),
+    available: (s) => targets(s).some(s.triage.opensPage),
     pressable: always,
     run: (s) => s.triage.openInBrowser(targets(s)),
   },
 
   'find-in': { group: ACTIONS, label: () => t('Find in the conversation'), available: (s) => Boolean(s.list.openThread), run: (s) => Boolean(s.reader.current?.act('find')) },
-  print: { group: ACTIONS, label: () => t('Print'), available: (s) => Boolean(s.list.openThread && s.data.desktop.print), run: (s) => s.files.print('print') },
-  'save-pdf': { group: ACTIONS, label: () => t('Save as PDF'), available: (s) => Boolean(s.list.openThread && s.data.desktop.pdf), run: (s) => s.files.print('pdf') },
+  print: { group: ACTIONS, label: () => t('Print'), available: (s) => Boolean(s.list.openThread && s.data.desktop.print), run: (s) => s.files.print() },
+  'save-pdf': { group: ACTIONS, label: () => t('Save as PDF'), available: (s) => Boolean(s.list.openThread && s.data.desktop.pdf), run: (s) => s.files.savePdf() },
   'save-eml': {
     group: ACTIONS,
     label: (s) => (s.openConversationLength > 1 ? t('Save this message as .eml') : t('Save as .eml')),

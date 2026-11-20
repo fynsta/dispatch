@@ -7,7 +7,7 @@
  * structure and a stored draft reads back unchanged.
  */
 import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model'
-import { BARE_ADDRESS, inline as inlineHtml } from '../../../server/mail/markdown.ts'
+import { BARE_ADDRESS, HEADING, inline as inlineHtml, LIST_ITEM, QUOTED } from '../../../server/mail/markdown.ts'
 
 /** A Markdown change: `from`–`to` is replaced by `insert`, then `select` (offsets in the resulting Markdown) is selected. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] }
@@ -91,11 +91,6 @@ export const schema = new Schema({
 
 const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item } = schema.nodes
 export const parser = Parser.fromSchema(schema)
-
-// Same block syntax as server/mail/markdown.ts.
-const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
-const QUOTED = /^ {0,3}>/
-const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
 
 /** Whether the inline tags in `html` close in the order they opened (browsers repair crossed tags inconsistently). */
 function wellNested(html: string) {
@@ -217,7 +212,8 @@ const RANK = ['link', 'strong', 'em', 'strike']
 const ranked = (marks: readonly Mark[]) => marks.filter((m) => m.type.name !== 'code').sort((a, b) => RANK.indexOf(a.type.name) - RANK.indexOf(b.type.name))
 // A `_` between two of these never formats (snake_case); next to another `_` it can (__init__).
 const WORD = /[\p{L}\p{N}]/u
-const BARE = new RegExp(`^${BARE_ADDRESS}$`)
+/** A web address and nothing else. */
+export const BARE = new RegExp(`^${BARE_ADDRESS}$`)
 
 type Piece = { node: Node; pm: number; marks: Mark[]; text?: string; code: boolean }
 type Style = { em: string; strong: string }
@@ -310,21 +306,20 @@ export function serialize(doc: Node): Written {
     const tried = known ? [known] : formatted ? STYLES : [STYLES[0]]
     const lineStart = markdown.length
     const saved = { text: text.length, anchors: anchors.length, plain: plain.length }
-    for (const style of tried) {
+    const lineIn = (style: Style) => {
       markdown = markdown.slice(0, lineStart)
       text = text.slice(0, saved.text)
       anchors.length = saved.anchors
       plain.length = saved.plain
       line(pieces, style)
-      if (tried.length === 1 || Fragment.from(inline(markdown.slice(lineStart), true)).eq(node.content)) return void styles.set(node, style)
+      styles.set(node, style)
+    }
+    for (const style of tried) {
+      lineIn(style)
+      if (tried.length === 1 || Fragment.from(inline(markdown.slice(lineStart), true)).eq(node.content)) return
     }
     // No style round-trips exactly (e.g. a plain-text address, which becomes a link); fall back to the default.
-    markdown = markdown.slice(0, lineStart)
-    text = text.slice(0, saved.text)
-    anchors.length = saved.anchors
-    plain.length = saved.plain
-    line(pieces, STYLES[0])
-    styles.set(node, STYLES[0])
+    lineIn(STYLES[0])
   }
 
   function line(pieces: Piece[], style: Style) {

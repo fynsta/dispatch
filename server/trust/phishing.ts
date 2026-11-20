@@ -1,10 +1,11 @@
 import { domainToASCII, domainToUnicode } from 'node:url'
 import libmime from 'libmime'
 import type { ParsedMail } from 'mailparser'
-import addressparser from 'nodemailer/lib/addressparser'
 import { getDomain, parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
-import { domainOf } from '../text/addresses.ts'
+import type { Person } from '../api/mail.js'
+import { forwardInText, personIn } from '../mail/forwarded.ts'
+import { domainOf, peopleIn } from '../text/addresses.ts'
 import { linksIn } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
 import { headerIn, headOf } from '../text/mime.ts'
@@ -143,7 +144,7 @@ const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
  */
 export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
   if (!parsed.html || fromUser(parsed, own, account)) return []
-  const sender = home([parsed.from?.value ?? []].flat()[0]?.address?.split('@').pop())
+  const sender = home(domainOf([parsed.from?.value ?? []].flat()[0]?.address))
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
@@ -178,40 +179,28 @@ function namesFile(text: string, href: string, suffix: string | null) {
   }
 }
 
-// Markers mail apps write above forwarded messages, in German, English and neighboring languages.
-const FORWARDED = /\b(?:fwd?|wg|tr|rv|enc|doorst|vs|vb)\s*:/i
-const FORWARD_LINE = /forwarded message|weitergeleitete nachricht|anfang der weitergeleiteten|begin forwarded message|message transféré|messaggio inoltrato|mensaje reenviado|doorgestuurd bericht/i
-const FROM_LINE = /^(?:from|von|de|da|van|från|fra|od)\s*:\s*(.*)$/i
-const SUBJECT_LINE = /^(?:subject|betreff|objet|oggetto|asunto|onderwerp|assunto|ämne|emne|temat)\s*:/i
-
 /**
- * The senders of messages forwarded inside this one: [{ name, address, attached }]. Found in the text as a From line
- * with a Subject line a few lines below ("Von: …", "Betreff: …", possibly quoted with ">"), and in the From header of
- * attached message/rfc822 parts.
+ * The senders of messages forwarded inside this one: [{ name, address, attached }]. Found in the text by the header a
+ * forward writes above them (possibly quoted with ">"), forwards within forwards too, and in the From header of attached
+ * message/rfc822 parts.
  */
 function forwardedSenders(parsed: ParsedMail) {
   const found: { name: string; address: string; attached: boolean }[] = []
-  const add = (value: string, attached: boolean) => {
-    const person = addressparser(value.replace(/\[mailto:([^\]\s]+)\]/i, '<$1>'), { flatten: true })[0]
-    const address = person?.address?.toLowerCase()
-    if (address?.includes('@') && !found.some((f) => f.address === address)) found.push({ name: person.name ?? '', address, attached })
+  const add = ({ name, address }: Person, attached: boolean) => {
+    address = address?.toLowerCase()
+    if (address?.includes('@') && !found.some((f) => f.address === address)) found.push({ name: name ?? '', address, attached })
   }
-  const text = parsed.text ?? ''
-  if (FORWARDED.test(parsed.subject ?? '') || FORWARD_LINE.test(text)) {
-    const lines = text.split(/\r?\n/).map((l) => l.replace(/^[>\s]+/, '').trim())
-    lines.forEach((line, i) => {
-      const from = line.match(FROM_LINE)
-      if (!from || !lines.slice(i + 1, i + 8).some((l) => SUBJECT_LINE.test(l))) return
-      // A long address may continue on the following lines, up to the next field.
-      let value = from[1]
-      for (let j = i + 1; j < lines.length && lines[j] && !/^[\p{L} -]{2,20}:/u.test(lines[j]); j++) value += lines[j]
-      add(value, false)
-    })
+  let text = (parsed.text ?? '').replace(/^[> \t]+/gm, '')
+  let subject = parsed.subject ?? ''
+  for (let depth = 0, forward; depth < 8 && (forward = forwardInText(text, subject)); depth++) {
+    add(forward.header.from, false)
+    text = forward.text
+    subject = forward.header.subject
   }
   for (const a of parsed.attachments ?? []) {
     if (a.contentType !== 'message/rfc822' || !a.content) continue
     const from = headerIn(headOf(a.content.toString('utf8')), 'from')
-    if (from !== undefined) add(libmime.decodeWords(from), true)
+    if (from !== undefined) add(personIn(libmime.decodeWords(from)), true)
   }
   return found
 }
@@ -334,7 +323,7 @@ export function validatedMark(parsed: ParsedMail, account?: Receiver) {
   // Header position on an unknown provider is good enough for a warning but not for positive evidence.
   const known = (account?.kind && PROVIDERS[account.kind]) || Object.keys(CHECKERS).some((d) => home(account?.imap?.host) === d)
   if (!known) return null
-  const domain = domainToASCII(domainOf(parsed.from?.value?.[0]?.address ?? ''))
+  const domain = domainToASCII(domainOf(peopleIn(parsed.from)[0]?.address ?? ''))
   if (!domain) return null
   const results = trustedResults(parsed.headerLines ?? [], account) ?? []
   const dmarc = results.find((r) => r.method === 'dmarc')

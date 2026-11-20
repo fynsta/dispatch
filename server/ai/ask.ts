@@ -1,18 +1,29 @@
-import { tidied } from './said.ts'
+import * as ai from './ai.ts'
+import { tidied, understood } from './said.ts'
+import { person, readText, user, type Me } from './summary.ts'
 import { own } from '../mail/own.ts'
-import { dayKey, hereZone } from '../text/dates.ts'
+import * as cached from '../mail/cacheReading.ts'
+import { sourceOf } from '../mail/sources.ts'
+import * as calendarReading from '../calendar/reading.ts'
+import * as copy from '../calendar/copy.ts'
+import { correspondents } from '../contacts/person.ts'
+import * as log from '../log.ts'
+import { calendarOn, settings } from '../settings.ts'
+import { addDays, dayKey, hereZone } from '../text/dates.ts'
 import { languagesOf } from '../text/languages.ts'
+import type { MailAccount } from '../mail/imap.ts'
 import type { Person, Summary } from '../api/mail.js'
 import type { Occurrence } from '../api/calendar.js'
+import type { StreamPart } from '../api/ai.js'
+import type { SavedSearch } from '../api/settings.js'
 
 /** An event as the model sees it: an occurrence, optionally with the full event's fields. */
 export type EventRead = Pick<Occurrence, 'id' | 'summary' | 'start' | 'allDay' | 'location'> & { end?: string | null; status?: string; description?: string; organizer?: Person | null; attendees?: Person[]; cancelled?: boolean }
 export type Hit = { summary: Summary; query: string }
 export type Source = { summary: Summary; text?: string; event?: undefined } | { event: EventRead; summary?: undefined; text?: undefined }
-export type Me = { name?: string; email: string }
 
 /*
- * Prompts for Ask (⌘J from the list) and natural-language search (`?` in the search field), which share the first steps.
+ * Ask (⌘J from the list) and natural-language search (`?` in the search field), which share the first steps.
  * Both use the quick model in two rounds. It is told how Dispatch's search syntax works (query.js), today's date and the
  * surrounding weeks, and context from the user's mail: their addresses, frequent correspondents, folders, calendars and
  * saved searches (`contextOf`). It writes searches to try; Dispatch runs them against the local mail copy and the
@@ -29,10 +40,10 @@ const EVENTS = 5
 const MESSAGE_LIMIT = 4_000
 // Follow-up rounds: how many times the model may search again for what it read points to, with how many searches per
 // round and how many extra messages and events per round.
-export const FOLLOWS = 2
+const FOLLOWS = 2
 const FOLLOW_UPS = 2
-export const MORE = 4
-export const MORE_EVENTS = 2
+const MORE = 4
+const MORE_EVENTS = 2
 // How much of a tried search's results the model is shown (messages and events), and how many people of the context.
 const GLIMPSED = 6
 const GLIMPSED_EVENTS = 3
@@ -169,7 +180,6 @@ export function queriesIn(text: string, many = true) {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const plus = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)
 // A timestamp as local YYYY-MM-DD HH:MM plus the UTC offset; an all-day event's plain day is returned unchanged.
 const local = (when: string | null | undefined) => {
   if (!String(when ?? '').includes('T')) return when ?? ''
@@ -180,11 +190,10 @@ const local = (when: string | null | undefined) => {
 
 /** The previous, current and next week from Monday, spelled out because models often count them wrong. */
 export function weeks(now: Date) {
-  const monday = plus(now, -((now.getDay() + 6) % 7))
-  const span = (by: number) => `${dayKey(plus(monday, 7 * by))} to ${dayKey(plus(monday, 7 * by + 6))}`
+  const monday = addDays(now, -((now.getDay() + 6) % 7))
+  const span = (by: number) => `${dayKey(addDays(monday, 7 * by))} to ${dayKey(addDays(monday, 7 * by + 6))}`
   return `Last week was ${span(-1)}, this week is ${span(0)}, next week is ${span(1)}.`
 }
-const person = (p: Person | null | undefined) => (p?.name ? `${p.name} <${p.address}>` : (p?.address ?? 'someone'))
 
 const keyOf = (hit: Hit) => hit.summary.messageId ?? hit.summary.id
 
@@ -193,29 +202,22 @@ const keyOf = (hit: Hit) => hit.summary.messageId ?? hit.summary.id
  * the rest) and skipping those already in `before`. Each hit records the query that found it.
  */
 export async function found(queries: string[], search: (query: string) => Promise<Summary[]>, { before = [], most = READ }: { before?: Hit[]; most?: number } = {}) {
-  const seen = new Set(before.map(keyOf))
-  const lists = await Promise.all(
-    queries.map(async (query) => (await search(query)).map((summary) => ({ summary, query }))),
-  )
-  const picked: Hit[] = []
+  const lists = await Promise.all(queries.map(async (query) => (await search(query)).map((summary) => ({ summary, query }))))
+  return inTurn(lists, keyOf, before, most)
+}
+
+/** Up to `most` of the hits in `lists`, taking in turn from each, each once by `key` and none of those in `before`. */
+function inTurn<H>(lists: H[][], key: (hit: H) => string, before: H[], most: number) {
+  const seen = new Set(before.map(key))
+  const picked: H[] = []
   for (let i = 0; picked.length < most && lists.some((l) => i < l.length); i++)
-    for (const list of lists) {
-      const hit = list[i]
-      if (!hit || picked.length >= most) continue
-      if (!seen.has(keyOf(hit))) (seen.add(keyOf(hit)), picked.push(hit))
-    }
+    for (const hit of lists.map((l) => l[i])) if (hit && picked.length < most && !seen.has(key(hit))) (seen.add(key(hit)), picked.push(hit))
   return picked
 }
 
 /** Picks up to `most` events the same way as `found` picks messages: in turn from each query, skipping those in `before`. */
 export function eventsFound<E extends { id: string }>(queries: string[], search: (query: string) => E[], { before = [], most = EVENTS }: { before?: { event: E; query: string }[]; most?: number } = {}) {
-  const lists = queries.map((query) => search(query).map((event) => ({ event, query })))
-  const seen = new Set(before.map((e) => e.event.id))
-  const picked: { event: E; query: string }[] = []
-  for (let i = 0; picked.length < most && lists.some((l) => i < l.length); i++)
-    for (const hit of lists.map((l) => l[i]))
-      if (hit && picked.length < most && !seen.has(hit.event.id)) (seen.add(hit.event.id), picked.push(hit))
-  return picked
+  return inTurn(queries.map((query) => search(query).map((event) => ({ event, query }))), (hit) => hit.event.id, before, most)
 }
 
 const quote = (value: unknown) => String(value ?? '').replace(/"/g, "'")
@@ -223,7 +225,7 @@ const quote = (value: unknown) => String(value ?? '').replace(/"/g, "'")
 /** Prompt asking `me`'s question to be answered from `sources` (messages and events), which are numbered from 1 in order. */
 export function answering(question: string, sources: Source[], me: Me, now = new Date()) {
   const system = [
-    `You answer questions about the mail and calendar of ${me.name ? `${me.name} <${me.email}>` : me.email} in Dispatch, a mail client. Today is ${now.toDateString()}. Their time zone is ${hereZone()}, which the events' times are in.`,
+    `You answer questions about the mail and calendar of ${user(me)} in Dispatch, a mail client. Today is ${now.toDateString()}. Their time zone is ${hereZone()}, which the events' times are in.`,
     [
       '- Answer from the messages and events in <mail> alone, in a few sentences, in the language of the question.',
       '- After each fact, name the message or event it comes from by its number in brackets, such as [2]. Never make one up.',
@@ -272,4 +274,95 @@ function material(sources: Source[]) {
       return `<message number="${i + 1}" from="${person(message.from)}" to="${(message.to ?? []).map(person).join(', ')}" date="${message.date}" subject="${(message.subject ?? '').replace(/"/g, "'")}">\n${body.length > MESSAGE_LIMIT ? `${body.slice(0, MESSAGE_LIMIT)} […]` : body}\n</message>`
     })
     .join('\n\n')
+}
+
+/** What a search runs on: the accounts AI may read, how a query is widened (to tasks' mail), and what the asker reads. */
+type Searching = { accounts: MailAccount[]; expand: (query: string) => Promise<string>; languages?: string[]; signal?: AbortSignal }
+
+/** The mail a search finds in `accounts` (every folder except Spam and Trash unless the query says in:), newest first. */
+async function searchMail({ accounts, expand }: Searching, query: string): Promise<Summary[]> {
+  const expanded = await expand(query)
+  const found = await Promise.all(accounts.map((account) => sourceOf(account.id).search('INBOX', expanded, false).then((result) => result.messages ?? [], () => [])))
+  return found.flat().sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/** The events a search finds in the calendars AI may read; none while calendars are off. */
+const searchEvents = (query: string) => (calendarOn() ? calendarReading.search(query, new Date(), { except: ai.state().left }) : [])
+
+/**
+ * What the model is told about the mail in `accounts` so it can search it (`contextOf`): who they correspond with most
+ * (from the local copy, excluding Spam, Trash and Drafts), their own folders, the shown calendars and the saved searches.
+ */
+function searchContext({ accounts, languages = [] }: Searching) {
+  const own = new Set(accounts.map((account) => account.email.toLowerCase()))
+  const people = [...correspondents(accounts, own).values()].map((p) => ({ name: (p.names[0] ?? p.toNames[0] ?? '').trim(), address: p.address, count: p.fromYou + p.fromThem }))
+  return contextOf({
+    me: accounts.map((account) => ({ name: account.name, email: account.email })),
+    languages: [settings().language, ...(settings().voice?.languages ?? []), ...languages].filter((tag) => tag && tag !== 'system'),
+    people: people.sort((a, b) => b.count - a.count),
+    folders: accounts.flatMap((account) => (cached.folderList(account.id) ?? []).filter((folder) => !folder.role).map((folder) => folder.path)),
+    calendars: calendarOn() ? copy.list().filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source)).map((calendar) => calendar.name) : [],
+    searches: (settings().searches ?? []).map((search: SavedSearch) => ({ name: search.name, query: search.query })),
+  })
+}
+
+/**
+ * Turns what someone wants into searches in two rounds with the quick model: first candidate searches, which run on the
+ * mail and the calendars; then, from their results, the ones to keep: one, or with `many` (Ask) up to three.
+ */
+export async function searchesFor(question: string, searching: Searching & { many?: boolean }) {
+  const { many = false, signal } = searching
+  const context = searchContext(searching)
+  // The answer is only a few lines of searches, but models that think first (Claude 5, Gemini, OpenAI's reasoning
+  // models) count their thinking against this limit too, and write nothing if it is too small.
+  const asked = { quick: true, maxTokens: 4000 }
+  const tries = queriesIn(await ai.answer({ ...querying(question, { context, reading: understood(question).query }), ...asked, feature: many ? 'ask: search' : 'search' }, signal))
+  log.aiTrace(many ? 'asked' : 'searched', { question })
+  if (!tries.length) return []
+  const tried = await Promise.all(tries.map(async (query) => ({ query, mail: await searchMail(searching, query), events: searchEvents(query) })))
+  for (const { query, mail, events } of tried) log.aiTrace('tried', { query, messages: mail.length, events: events.length })
+  const kept = queriesIn(await ai.answer({ ...refining(question, tried, { many, context }), ...asked, feature: many ? 'ask: search again' : 'search again' }, signal), many)
+  const searches = kept.length ? kept : tries.slice(0, many ? 3 : 1)
+  log.aiTrace('kept', { searches })
+  return searches
+}
+
+const read = (hits: Hit[]) => Promise.all(hits.map(async ({ summary }) => ({ summary, text: await readText(summary) })))
+
+/**
+ * Ask your mail: says the searches `question` became and the messages and events they found ({ queries, sources }),
+ * those again with the follow-up searches what they say leads to ({ followed }), then the answer's text, which cites the
+ * sources by number.
+ */
+export async function askMail(question: string, say: (part: StreamPart) => void, searching: Searching & { signal: AbortSignal }) {
+  const { accounts, signal } = searching
+  const search = (query: string) => searchMail(searching, query)
+  const queries = await searchesFor(question, { ...searching, many: true })
+  const hits = await found(queries, search)
+  // Events the same searches find, listed after the mail in the order the answer numbers them.
+  const events = eventsFound(queries, searchEvents)
+  const followed: string[] = []
+  const listed = () => [...hits.map((hit) => ({ summary: hit.summary, query: hit.query })), ...events.map((hit) => ({ event: hit.event, query: hit.query }))]
+  say({ queries, sources: listed() })
+  if (!hits.length && !events.length) return
+  const messages = await read(hits)
+  const sources = () => [...messages, ...events.map((hit) => ({ event: calendarReading.event(hit.event.id) ?? hit.event }))]
+  // What they say may point to more (such as a booking code): run follow-up searches while they find something new.
+  const context = searchContext(searching)
+  for (let round = 0; round < FOLLOWS; round++) {
+    const made = [...queries, ...followed]
+    const more = followUps(await ai.answer({ ...following(question, made, sources(), { context }), quick: true, maxTokens: 4000, feature: 'ask: follow' }, signal), made)
+    if (!more.length) break
+    followed.push(...more)
+    const newHits = await found(more, search, { before: hits, most: MORE })
+    const newEvents = eventsFound(more, searchEvents, { before: events, most: MORE_EVENTS })
+    for (const query of more) log.aiTrace('followed', { query, messages: newHits.filter((hit) => hit.query === query).length, events: newEvents.filter((hit) => hit.query === query).length })
+    if (!newHits.length && !newEvents.length) break
+    hits.push(...newHits)
+    events.push(...newEvents)
+    messages.push(...(await read(newHits)))
+    say({ queries, followed, sources: listed() })
+  }
+  log.aiTrace('answering from', { messages: hits.length, events: events.length })
+  for await (const text of ai.ask({ ...answering(question, sources(), accounts[0] ?? { email: '' }), feature: 'ask' }, signal)) say({ text })
 }

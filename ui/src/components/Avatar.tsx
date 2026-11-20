@@ -1,6 +1,7 @@
 import { useReducer, type CSSProperties } from 'react'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
-import { displayName, pictureUrl } from '../api'
+import { pictureUrl } from '../api'
+import { displayName } from '../../../server/text/addresses.ts'
 import { FeedIcon } from './FeedIcon'
 import type { Person } from '../../../server/api/mail.js'
 
