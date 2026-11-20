@@ -8,6 +8,7 @@ import Booked from './de/Booked'
 import Bookings from './de/Bookings'
 import Bounce from './de/Bounce'
 import Code from './de/Code'
+import clipboard from './de/clipboard'
 import DatePicker from './de/DatePicker'
 import Flights from './de/Flights'
 import Hotels from './de/Hotels'
@@ -102,6 +103,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Bookings: Bookings,
   Bounce: Bounce,
   Code: Code,
+  clipboard: clipboard,
   DatePicker: DatePicker,
   Flights: Flights,
   Hotels: Hotels,

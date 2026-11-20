@@ -6,6 +6,7 @@ import { setWeekStart } from '../calendar/calendar'
 import { Composer } from './Composer'
 import { focusBack } from '../focusBack'
 import { Tooltip } from '../components/Tooltip'
+import { ToastLine, ToastProvider } from '../app/toast'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Draft, TemplateInfo } from '../../../server/api/compose.js'
 import type { Settings } from '../../../server/api/settings.js'
@@ -63,7 +64,7 @@ export function ComposeWindow({ id }: { id: string }) {
       </div>
     )
   return (
-    <>
+    <ToastProvider>
       <Composer
         windowed
         closeRequest={closeRequest}
@@ -88,6 +89,7 @@ export function ComposeWindow({ id }: { id: string }) {
         onClose={(stored) => (stored ? stored.then(() => done({})) : done({}))}
       />
       <Tooltip />
-    </>
+      <ToastLine />
+    </ToastProvider>
   )
 }

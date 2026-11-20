@@ -23,6 +23,11 @@ export type Toasting = {
 const ShownContext = createContext<Shown>(null)
 const ToastingContext = createContext<Toasting | null>(null)
 
+let notifying: Toasting['notify'] | undefined
+
+/** Shows `text` in the window's toast, for code outside a component, such as copying. */
+export const notifyWindow = (text: string) => notifying?.(text)
+
 export function useToasting(): Toasting {
   const toasting = useContext(ToastingContext)
   if (!toasting) throw new Error('useToasting is used outside ToastProvider')
@@ -58,7 +63,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       clearToast: () => (clearTimeout(timer.current), gone()),
     }
   }, [])
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    notifying = toasting.notify
+    return () => {
+      clearTimeout(timer.current)
+      notifying = undefined
+    }
+  }, [toasting])
   return (
     <ToastingContext.Provider value={toasting}>
       <ShownContext.Provider value={shown}>{children}</ShownContext.Provider>
@@ -67,7 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 /** The toast, with Undo running `undo` when it offers it; `undoKey` shows Undo's key. */
-export function ToastLine({ undo, undoKey }: { undo: () => void; undoKey: ReactNode }) {
+export function ToastLine({ undo, undoKey }: { undo?: () => void; undoKey?: ReactNode }) {
   const shown = useContext(ShownContext)
   const { clearToast } = useToasting()
   if (!shown) return null
@@ -75,7 +86,7 @@ export function ToastLine({ undo, undoKey }: { undo: () => void; undoKey: ReactN
     <div className={shown.leaving ? 'toast leaving' : 'toast'} role="status">
       {shown.sent && <Send className="toast-plane" size={15} aria-hidden />}
       {shown.text}
-      {shown.undo && (
+      {shown.undo && undo && (
         <button onClick={() => (clearToast(), undo())}>
           {t('Undo')} {undoKey}
         </button>
