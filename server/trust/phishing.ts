@@ -102,21 +102,33 @@ const TRACKERS = new Set(
   'list-manage.com mailchimp.com mcusercontent.com sendgrid.net mandrillapp.com mailgun.org mailgun.net sparkpostmail.com hubspotlinks.com hs-analytics.net exacttarget.com mailjet.com mjt.lu sendibt2.com sendibt3.com brevo.com klclick.com klclick1.com klclick2.com klclick3.com rs6.net awstrack.me campaign-archive.com cmail19.com cmail20.com createsend.com convertkit-mail.com ck.page inflection.io substack.com beehiiv.com mailerlite.com mlsend.com urldefense.com mimecast.com mimecastprotect.com'.split(' '),
 )
 
-/** Whether a link goes through a known click tracker, which counts the visit. */
-export const throughTracker = (href: string) => TRACKERS.has(home(new URL(destinationOf(href)).hostname))
+const isTracker = (href: string) => URL.canParse(href) && TRACKERS.has(home(new URL(href).hostname))
 
-/** Unwraps provider link wrappers (Microsoft Safe Links, Google's /url redirect) to the real destination. */
-export function destinationOf(href: string) {
-  let current = href
-  for (let depth = 0; depth < 8 && URL.canParse(current); depth++) {
-    const url = new URL(current), host = url.hostname, site = siteOf(host)
-    const microsoft = host === 'safelinks.protection.outlook.com' || host.endsWith('.safelinks.protection.outlook.com')
-    const google = labelOf(host) === 'google' && (host === site || host === `www.${site}`) && represents(GOOGLE, host)
-    const inner = microsoft ? url.searchParams.get('url') : google && url.pathname === '/url' ? url.searchParams.get('q') ?? url.searchParams.get('url') : null
+/** Whether a link goes through a known click tracker, which counts the visit. */
+export const throughTracker = (href: string) => hopsOf(href).some(isTracker)
+
+/** Where a link ends up once provider wrappers and click trackers that show their destination are unwrapped. */
+export const destinationOf = (href: string) => hopsOf(href).at(-1)!
+
+/** The addresses a link passes through: itself, then each address a wrapper or tracker carries in its query. */
+function hopsOf(href: string) {
+  const hops = [href]
+  while (hops.length <= 8 && URL.canParse(hops.at(-1)!)) {
+    const inner = innerOf(new URL(hops.at(-1)!))
     if (!inner || !/^https?:\/\//i.test(inner) || !URL.canParse(inner)) break
-    current = inner
+    hops.push(inner)
   }
-  return current
+  return hops
+}
+
+/** The address a Microsoft Safe Link, Google's /url redirect or a click tracker carries in its query. */
+function innerOf(url: URL) {
+  const host = url.hostname, site = siteOf(host)
+  if (host === 'safelinks.protection.outlook.com' || host.endsWith('.safelinks.protection.outlook.com')) return url.searchParams.get('url')
+  if (labelOf(host) === 'google' && (host === site || host === `www.${site}`) && represents(GOOGLE, host))
+    return url.pathname === '/url' ? url.searchParams.get('q') ?? url.searchParams.get('url') : null
+  if (TRACKERS.has(home(host))) return [...url.searchParams.values()].find((value) => /^https?:\/\//i.test(value)) ?? null
+  return null
 }
 
 const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em|rem|%)?|opacity\s*:\s*0|max-height\s*:\s*0|width\s*:\s*0)\s*(?:!important\s*)?(?:;|$)/i
@@ -140,7 +152,7 @@ const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
 /**
  * Links in the message HTML whose text is an address on a different site than the link goes to ("www.paypal.com"
  * linking to paypal-verify.ru): [{ href, says, goes }] with both as registrable sites. Links through a click tracker
- * (`TRACKERS`) and links whose text is the sender's own site are ignored, as is mail `fromUser`.
+ * (`TRACKERS`) that hides where it goes and links whose text is the sender's own site are ignored, as is mail `fromUser`.
  */
 export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
   if (!parsed.html || fromUser(parsed, own, account)) return []
@@ -158,8 +170,8 @@ export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?
     // Text like README.md or report.zip that matches the link's file name is a file, not a site.
     if (namesFile(text, href, parts.publicSuffix)) continue
     const says = home(domainToASCII(textHost) || textHost)
-    const goes = home(new URL(destinationOf(href)).hostname)
-    if (says === goes || says === sender || throughTracker(href)) continue
+    const destination = destinationOf(href), goes = home(new URL(destination).hostname)
+    if (says === goes || says === sender || isTracker(destination)) continue
     if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
   }
   return found

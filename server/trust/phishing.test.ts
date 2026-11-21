@@ -32,6 +32,10 @@ describe('provider URL wrappers', () => {
     for (let depth = 0; depth < 20; depth++) nested = `https://nam01.safelinks.protection.outlook.com/?url=${encodeURIComponent(nested)}`
     expect(destinationOf(nested)).toContain('safelinks.protection.outlook.com')
   })
+  it('unwraps a click tracker that carries the address in plain sight', () => {
+    expect(destinationOf('https://tracking.inflection.io/38af/redirect?redirect=https://nginx.org/en/download.html?utm_source=inflection&utm_medium=email')).toBe('https://nginx.org/en/download.html?utm_source=inflection')
+    expect(destinationOf('https://evil.example.net/redirect?redirect=https://nginx.org/')).toBe('https://evil.example.net/redirect?redirect=https://nginx.org/')
+  })
 })
 
 describe('authentication', () => {
@@ -531,6 +535,11 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(await mail(`<a href="${wrapped}">www.sparkasse.de</a>`))).toEqual([])
     const elsewhere = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://evil.example.net/')}&data=x`
     expect(deceptiveLinks(await mail(`<a href="${elsewhere}">www.sparkasse.de</a>`))).toEqual([{ href: new URL(elsewhere).href, says: 'sparkasse.de', goes: 'example.net' }])
+  })
+
+  it('looks through a click tracker that shows where it goes', async () => {
+    const tracked = 'https://tracking.inflection.io/38af/redirect?redirect=https://paypal-verify.ru/login'
+    expect(deceptiveLinks(await mail(`<a href="${tracked}">www.paypal.com</a>`))).toEqual([{ href: tracked, says: 'paypal.com', goes: 'paypal-verify.ru' }])
   })
 
   it.each([

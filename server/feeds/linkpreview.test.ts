@@ -20,6 +20,7 @@ describe('a link that may be loaded for its preview', () => {
   it('isn’t one through a click tracker', () => {
     expect(mayLoad('https://u1234.ct.sendgrid.net/ls/click?upn=abc')).toBe(false)
     expect(mayLoad('https://northwind.us9.list-manage.com/track/click?u=1')).toBe(false)
+    expect(mayLoad('https://tracking.inflection.io/38af/redirect?redirect=https://nginx.org/')).toBe(false)
   })
 })
 
