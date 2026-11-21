@@ -9,7 +9,7 @@ import type { Message } from '../api/mail.js'
 import { settings } from '../settings.ts'
 import { dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
-import { destinationOf } from './phishing.ts'
+import { hopsOf } from './phishing.ts'
 
 const HOUR = 3600_000, LIMIT = 100_000_000
 const TRANSFER_LIMIT = 10_000_000, unzip = promisify(gunzip)
@@ -160,8 +160,8 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
     if (!enabled || !usable()) return []
     const found: NonNullable<Message['unsafeLinks']> = []
     for (const href of hrefs) {
-      const url = urlKey(destinationOf(href))
-      if (url && listed.has(url)) found.push({ href, url, source: 'PhishTank', checked: snapshot!.updated, expires: snapshot!.expires })
+      const url = hopsOf(href).map(urlKey).find((key) => key && listed.has(key))
+      if (url) found.push({ href, url, source: 'PhishTank', checked: snapshot!.updated, expires: snapshot!.expires })
     }
     return found
   }

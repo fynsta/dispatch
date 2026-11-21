@@ -68,6 +68,14 @@ describe('local URL reputation', () => {
     expect(store.match({ html: '<a href="https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fe.com%2Fbad">Click</a>' })).toHaveLength(1)
     expect(fetcher).toHaveBeenCalledOnce()
   })
+  it('finds a listed address anywhere along the redirects', async () => {
+    const tracked = 'https://tracking.inflection.io/x/redirect?redirect=https://nginx.org/'
+    const store = create({ fetcher: vi.fn(() => Promise.resolve(response([row('https://e.com/bad'), row(tracked)]))) })
+    store.start(true); await store.refresh()
+    const wrapped = `https://nam01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://e.com/bad')}`
+    expect(store.match({ html: `<a href="https://www.google.com/url?q=${encodeURIComponent(wrapped)}">Click</a>` })).toHaveLength(1)
+    expect(store.match({ html: `<a href="${tracked}">Click</a>` })).toHaveLength(1)
+  })
   it('follows only the provider CDN redirect', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://cdn.phishtank.com/datadumps/verified_online.json?signature=example' } })).mockResolvedValueOnce(response([row('https://e.com/bad')]))
     const store = create({ fetcher })

@@ -36,6 +36,10 @@ describe('provider URL wrappers', () => {
     expect(destinationOf('https://tracking.inflection.io/38af/redirect?redirect=https://nginx.org/en/download.html?utm_source=inflection&utm_medium=email')).toBe('https://nginx.org/en/download.html?utm_source=inflection')
     expect(destinationOf('https://evil.example.net/redirect?redirect=https://nginx.org/')).toBe('https://evil.example.net/redirect?redirect=https://nginx.org/')
   })
+  it('reads only the parameter the tracker follows', () => {
+    expect(destinationOf('https://tracking.inflection.io/38af/redirect?a=https://nginx.org/&redirect=https://evil.example.net/')).toBe('https://evil.example.net/')
+    expect(destinationOf('https://tracking.inflection.io/38af/page?redirect=https://nginx.org/')).toBe('https://tracking.inflection.io/38af/page?redirect=https://nginx.org/')
+  })
 })
 
 describe('authentication', () => {
@@ -542,10 +546,19 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(await mail(`<a href="${tracked}">www.paypal.com</a>`))).toEqual([{ href: tracked, says: 'paypal.com', goes: 'paypal-verify.ru' }])
   })
 
+  it.each(['https://evil.substack.com/p/login?r=https://paypal.com', 'https://evil.ck.page/login', 'https://us1.campaign-archive.com/?u=1', 'https://mcusercontent.com/1/files/login.html'])(
+    'warns of a page anyone can publish on a newsletter platform: %s',
+    async (href) => {
+      expect(deceptiveLinks(await mail(`<a href="${href}">www.paypal.com</a>`))).toHaveLength(1)
+    },
+  )
+
   it.each([
     ['text that is no address', '<a href="https://www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php">Zum ELSTER-Zahlungsportal</a>'],
     ['the same site', '<a href="https://mail.example.org/x">www.example.org</a>'],
     ['a newsletter’s click counter', '<a href="https://example.us1.list-manage.com/track/click?u=1">www.partner.com</a>'],
+    ['Substack’s click counter', '<a href="https://email.mg2.substack.com/c/eJw">www.partner.com</a>'],
+    ['Substack’s redirect', '<a href="https://substack.com/redirect/2/eyJl">www.partner.com</a>'],
     ['DigitalOcean’s click counter', '<a href="https://tracking.inflection.io/38af/redirect?redirect=https://nginx.org/en/download.html">nginx.org/en/download.html</a>'],
     ['a file name', '<a href="https://files.example.net/1">invoice.pdf</a>'],
     // .md, .zip and .py are top-level domains too; the link's own address ends with the file.
