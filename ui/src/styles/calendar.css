@@ -41,7 +41,7 @@
   font-weight: 600;
 }
 
-.top[data-crowded='3'] .calendar-mode-menu {
+.top:is([data-crowded='3'], [data-crowded='4']) .calendar-mode-menu {
   display: block;
 }
 

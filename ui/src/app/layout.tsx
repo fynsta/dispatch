@@ -291,7 +291,7 @@ function headerTools(scope: AppLayoutScope) {
           <HeadMore />
           <button className="compose" title={titled(fresh.label, k(fresh.key))} aria-label={fresh.label} onClick={fresh.run}>
             {fresh.icon}
-            <span className="dispensable">{fresh.label}</span>
+            <span className="main-label">{fresh.label}</span>
           </button>
     </>
   )

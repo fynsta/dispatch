@@ -23,9 +23,10 @@ export function PickAll({ picked, total, onPick, onClear }: { picked: number; to
 }
 
 // Button groups the toolbar drops, in order, as room runs short: the reply buttons (which also appear below the
-// conversation); then buttons available elsewhere (position, person panel, Commands, Compose's label); then
-// occasional ones. Shortcuts, ⌘K and the ⋯ menu still reach all of them.
-const LEAVING = ['optional', 'dispensable', 'occasional']
+// conversation); then buttons available elsewhere (position, person panel, Commands); then occasional ones; last the
+// label of the section's main button, which keeps its shape across sections while there is room. Shortcuts, ⌘K and
+// the ⋯ menu still reach all of them.
+const LEAVING = ['optional', 'dispensable', 'occasional', 'main-label']
 // Minimum width in px kept for the search field before buttons are dropped.
 const SEARCH_ROOM = 240
 

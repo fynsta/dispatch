@@ -468,7 +468,8 @@ kbd {
 /* A toolbar short of room leaves out what has a key, in turns, as useFitting in Toolbar.tsx measures. */
 .top[data-crowded='1'] .optional,
 .top[data-crowded='2'] :is(.optional, .dispensable),
-.top[data-crowded='3'] :is(.optional, .dispensable, .occasional) {
+.top[data-crowded='3'] :is(.optional, .dispensable, .occasional),
+.top[data-crowded='4'] :is(.optional, .dispensable, .occasional, .main-label) {
   display: none;
 }
 
@@ -476,7 +477,7 @@ kbd {
   display: none;
 }
 
-.top:is([data-crowded='2'], [data-crowded='3']) .compose {
+.top[data-crowded='4'] .compose {
   padding: var(--s2) 10px;
 }
 

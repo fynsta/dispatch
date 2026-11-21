@@ -84,7 +84,7 @@ describe('fitting the toolbar', () => {
     expect(document.querySelector('.top')).toHaveAttribute('data-crowded', '1')
     width = 400
     act(resized)
-    expect(document.querySelector('.top')).toHaveAttribute('data-crowded', '3')
+    expect(document.querySelector('.top')).toHaveAttribute('data-crowded', '4')
     width = 1000
     act(resized)
     expect(document.querySelector('.top')).toHaveAttribute('data-crowded', '0')
