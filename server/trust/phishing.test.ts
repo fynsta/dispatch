@@ -404,7 +404,11 @@ describe('lookalike domains', () => {
     ])
   })
 
-  it.each(['paypal.de', 'paypal-communication.com', 'pineapple-store.com', 'zoominfo.com', 'google-analytics.com', 'live-music.com', 'office.company.com', 'macrumors.com'])(
+  it('takes a digit for the letter it looks like', async () => {
+    expect(await hints([], { from: 'Service <service@amaz0n.com>' })).toEqual(["This was sent from amaz0n.com, which looks like amazon.com but isn't."])
+  })
+
+  it.each(['epost.ch', 'paypal.de', 'paypal-communication.com', 'pineapple-store.com', 'zoominfo.com', 'google-analytics.com', 'live-music.com', 'office.company.com', 'macrumors.com'])(
     'says nothing about %s',
     async (domain) => {
       expect(await hints([], { from: `Service <service@${domain}>` })).toEqual([])

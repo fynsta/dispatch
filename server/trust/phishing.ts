@@ -533,7 +533,7 @@ export function looksLike(a: string, b: string, looks: (text: string) => string 
 }
 
 /** UTS #39 skeleton of a domain name, in Unicode. */
-const skeleton = (name: string) => unicodeSkeleton(domainToUnicode(name).toLowerCase())
+const skeleton = (name: string) => unicodeSkeleton(domainToUnicode(name).toLowerCase()).toLowerCase()
 
 /** Name key for look-alike matching: no invisible characters or accents, lowercase, confusables folded. */
 const look = nameKey
@@ -583,5 +583,12 @@ function popularLike(at: string, label: string) {
   return null
 }
 
-// One substituted letter is a useful signal for high-ranked targets but too broad for arbitrary correspondents' domains.
-const substituted = (a: string, b: string) => a.length >= 5 && a.length === b.length && [...a].filter((c, i) => c !== b[i]).length === 1
+/** Whether `a` is `b` with one letter swapped for one that looks like it ("spotlfy" for "spotify", "amaz0n" for "amazon"). */
+function substituted(a: string, b: string) {
+  if (a.length !== b.length) return false
+  const differ = [...a].flatMap((c, i) => (c === b[i] ? [] : [i]))
+  return differ.length === 1 && lettersAlike(a[differ[0]], b[differ[0]])
+}
+
+// The skeleton leaves i and l apart, but in many fonts they differ by a dot alone.
+const lettersAlike = (a: string, b: string) => skeleton(a) === skeleton(b) || (a + b).replace(/[il]/g, '') === ''
