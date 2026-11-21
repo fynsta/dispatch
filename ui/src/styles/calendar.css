@@ -898,13 +898,13 @@
   padding: var(--s3);
 }
 
-/* In a narrow window, an event's details show over the right edge, as the person panel does. */
-@container (max-width: 927px) {
+/* Until the days keep about 120 px each beside it, an event's details show over the right edge, as the person panel does. */
+@container (max-width: 1259px) {
   .calendar-body > .sash {
     display: none;
   }
 
-  .event-detail {
+  .calendar-body > .event-detail {
     position: absolute;
     top: 0;
     right: 0;
