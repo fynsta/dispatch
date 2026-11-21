@@ -7,7 +7,7 @@ import { languagesOf, wordsFor } from '../text/languages.ts'
  * A code is a run of digits (or capitals mixed with digits) near words that name it as a code, before it ("Your
  * verification code is 482913", "Bestätigungscode: 4829") or right after ("482913 is your Instagram code"). Numbers that
  * merely look like codes (years, prices, phone and order numbers, numbers in links) and other kinds of codes (postal,
- * company, discount, meeting passcodes) are ignored. If the HTML sets one element apart the way senders style codes
+ * company, discount, meeting passcodes, booking PINs) are ignored. If the HTML sets one element apart the way senders style codes
  * (large, letter-spaced, monospaced, or named for it), that element wins. Real mail it is tested against is in
  * test/codes/ (codes.mails.test.ts).
  */
@@ -145,7 +145,7 @@ function aloneOnLine(all: string, start: number, end: number) {
 
 /** Whether the number at `at` is preceded by something marking it as a price, order or phone number rather than a code. */
 function priceOrNumber(all: string, at: number, languages: string[]) {
-  const before = all.slice(Math.max(0, at - 24), at)
+  const before = all.slice(Math.max(0, at - 32), at)
   return (
     /(?:[€$£¥]|\b(?:eur|usd|chf|gbp)|#)\s*:?\s*$/iu.test(before) ||
     wordsFor('notCode', languages).test(before) ||

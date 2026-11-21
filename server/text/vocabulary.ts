@@ -402,8 +402,9 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
 export const SHARED: Record<string, RegExp> = {
   onBehalf: /(?<!\p{L})via(?!\p{L})/iu,
   code: /\b(?:otp|totp|pin|tan|mtan)\b|\bcode\s*[:：]/iu,
-  // A code listed after a number belongs to that number, e.g. a meeting's passcode after its ID ("Meeting ID: 665 6355 2181 Passcode: 102488").
-  notCode: /\b(?:no\.?|nr\.?|tel\.?|fax|ticket)\s*:?\s*$|\d[\s)–-]+(?:pass-?code|code)\s*:?\s*$/iu,
+  // A code listed after a number belongs to that number, e.g. a meeting's passcode after its ID ("Meeting ID: 665 6355 2181
+  // Passcode: 102488") or a booking's PIN after its confirmation number.
+  notCode: /\b(?:no\.?|nr\.?|tel\.?|fax|ticket)\s*:?\s*$|\d[\s)–-]+(?:pass-?code|code|pin(?:[ -]?code)?)\s*:?\s*$/iu,
   // A meeting passcode, as Zoom and Webex invitations list it below the meeting link and ID.
   otherCode: /(?<=\b(?:meeting|zoom|webex)\b[^]{0,400})\b(?:pass-?code|kenncode)\b/iu,
   checkIn: VOCABULARY.en.checkIn,
