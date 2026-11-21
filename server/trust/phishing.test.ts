@@ -533,6 +533,7 @@ describe('links that say one address and go to another', () => {
     ['text that is no address', '<a href="https://www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php">Zum ELSTER-Zahlungsportal</a>'],
     ['the same site', '<a href="https://mail.example.org/x">www.example.org</a>'],
     ['a newsletter’s click counter', '<a href="https://example.us1.list-manage.com/track/click?u=1">www.partner.com</a>'],
+    ['DigitalOcean’s click counter', '<a href="https://tracking.inflection.io/38af/redirect?redirect=https://nginx.org/en/download.html">nginx.org/en/download.html</a>'],
     ['a file name', '<a href="https://files.example.net/1">invoice.pdf</a>'],
     // .md, .zip and .py are top-level domains too; the link's own address ends with the file.
     ['a file name that is a top-level domain', '<a href="https://github.com/x/y/blob/main/README.md">README.md</a>'],
