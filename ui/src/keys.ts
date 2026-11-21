@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import { keymap, type Keymap } from '../../server/keys.ts'
+import { hasWords } from '../../server/text/fold.ts'
 import { t } from './i18n'
 import { mac, system } from './platform'
 
@@ -118,6 +119,12 @@ export function shown(text: string, on = system): string {
 export const spokenKey = (key: string) => {
   const [first, second] = shown(key).split(' ')
   return second ? t('{first} then {second}', { first, second }) : first
+}
+
+/** Whether `query` finds a shortcut: every word of it in `text`, what the shortcut does as shown, or one of its `keys` typed as written or as said. */
+export function findsShortcut(query: string, text: string, keys: string[]) {
+  const typed = query.trim().toLowerCase()
+  return hasWords(text, typed) || keys.some((key) => key.toLowerCase() === typed || spokenKey(key).toLowerCase() === typed)
 }
 
 const ARIA: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', Esc: 'Escape', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' }

@@ -67,6 +67,7 @@ import Rail from './de/Rail'
 import Sash from './de/Sash'
 import Settings from './de/Settings'
 import Shortcuts from './de/Shortcuts'
+import SheetSearch from './de/SheetSearch'
 import Sidebar from './de/Sidebar'
 import Source from './de/Source'
 import FileViewer from './de/FileViewer'
@@ -165,6 +166,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Sash: Sash,
   Settings: Settings,
   Shortcuts: Shortcuts,
+  SheetSearch: SheetSearch,
   Sidebar: Sidebar,
   Source: Source,
   FileViewer: FileViewer,

@@ -32,7 +32,6 @@ export default {
   'What is of these accounts was left out, as they aren’t here. Add them, then import the file again:': 'Was zu diesen Konten gehört, wurde ausgelassen, da sie hier fehlen. Füge sie hinzu und importiere die Datei dann erneut:',
   Settings: 'Einstellungen',
   'Search settings': 'Einstellungen suchen',
-  'Clear search': 'Suche leeren',
   'No setting found.': 'Keine Einstellung gefunden.',
   Close: 'Schließen',
   Language: 'Sprache',

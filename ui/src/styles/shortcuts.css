@@ -4,6 +4,9 @@
  */
 .shortcuts {
   width: min(1080px, 94vw);
+  /* As tall when the filter narrows what it lists, so the sheet stays put. A `height` would have the columns fill
+     down and run off to the side. */
+  min-height: 86vh;
   max-height: 86vh;
   padding: 0;
   display: flex;
@@ -22,6 +25,11 @@
 
 .shortcuts-head h2 {
   margin: 0;
+}
+
+.shortcuts-head .sheet-search {
+  flex: 0 1 320px;
+  margin-left: auto;
 }
 
 .shortcuts-columns {
@@ -62,8 +70,20 @@
   background: var(--hover);
 }
 
-.shortcuts-line > span:first-child {
+.shortcuts-what {
   color: var(--fg);
+}
+
+.shortcuts-where {
+  margin-left: var(--s2);
+  font-size: var(--text-xs);
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.shortcuts-none {
+  padding: var(--s6) var(--s2);
+  color: var(--muted);
 }
 
 .shortcuts-caps {

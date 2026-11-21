@@ -1,7 +1,7 @@
 // Settings has a search field: typing lists the settings that match, and ↵ or a click opens the one's section and flashes it.
 async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   const seen = []
-  const search = () => $('.settings-search input')
+  const search = () => $('.settings-nav .sheet-search input')
   const results = () => [...document.querySelectorAll('.settings-results button')].map((b) => b.textContent.trim())
   const current = () => $('.settings-body h2')?.textContent ?? 'none'
   const clear = async () => {

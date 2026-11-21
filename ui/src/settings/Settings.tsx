@@ -1,8 +1,7 @@
-import { Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CloseButton, Dialog } from '../components/Dialog'
+import { SheetSearch } from '../components/SheetSearch'
 import { t } from '../i18n'
-import { composingKey, titled } from '../keys'
 import { stepOf, stepped } from '../listKeys'
 import { rank } from '../meaning'
 import { SubpageSlot } from './SetAside'
@@ -98,33 +97,18 @@ export function SettingsWindow({
     <Dialog className="sheet settings" label={t('Settings')} onClose={onClose}>
       <div className="settings-nav" ref={tabs} onKeyDown={onKeyDown}>
         <div className="settings-title">{t('Settings')}</div>
-        <div className="settings-search">
-          <Search size={15} />
-          <input
-            type="text"
-            role="searchbox"
-            value={query}
-            placeholder={t('Search settings')}
-            aria-label={t('Search settings')}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (composingKey(e)) return
-              if (e.key === 'Escape' && query) {
-                e.nativeEvent.stopPropagation()
-                setQuery('')
-              } else if (e.key === 'Enter' && found[0]) open(found[0])
-              else if (e.key === 'ArrowDown') {
-                e.preventDefault()
-                tabs.current?.querySelector<HTMLElement>('.settings-results button')?.focus()
-              }
-            }}
-          />
-          {query && (
-            <button className="icon" title={t('Clear search')} aria-label={t('Clear search')} onClick={() => setQuery('')}>
-              <X size={13} />
-            </button>
-          )}
-        </div>
+        <SheetSearch
+          query={query}
+          onQuery={setQuery}
+          label={t('Search settings')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && found[0]) open(found[0])
+            else if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              tabs.current?.querySelector<HTMLElement>('.settings-results button')?.focus()
+            }
+          }}
+        />
         {/* Only the sections are tabs, not the search field above them or the results that replace them. */}
         <div className="settings-sections" {...(query.trim() ? { role: 'presentation' } : { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('Settings') })}>
           {query.trim() ? (

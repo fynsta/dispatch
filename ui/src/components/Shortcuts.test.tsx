@@ -4,38 +4,79 @@ import { SHORTCUTS } from '../../../server/keys.ts'
 import { Keys, keymapOf } from '../keys'
 import { GROUPS, Shortcuts } from './Shortcuts'
 
+/** The keys shown on the first line that does `label`. */
+const keys = (label: string) => screen.getAllByText(label)[0].closest('.shortcuts-line')!.querySelector('.shortcuts-caps, code')
+
 describe('Shortcuts', () => {
   it('lists the keys by what they are for', () => {
     render(<Shortcuts onClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'Calendar', 'Tasks', 'People', 'Go to', 'Search for'])
-    // The keys a line shows, each a key cap of its own.
-    const keys = (label: string) => screen.getAllByText(label)[0].nextElementSibling
     const caps = (label: string) => [...keys(label)!.querySelectorAll('kbd')].map((k) => k.textContent)
-    expect(keys('Next / previous')?.textContent).toBe('J / K')
-    expect(caps('Next / previous')).toEqual(['J', 'K'])
+    expect(keys('Next / previous inbox')?.textContent).toBe('Tab / ⇧Tab')
+    expect(caps('Select all')).toEqual(['⌘A'])
     expect(keys('Delete')?.textContent).toBe('# or ⌘⌫')
     expect(keys('Unsubscribe')?.textContent).toBe('⌘U')
     expect(keys('Send later')?.textContent).toBe('⇧⌘↵')
     expect(keys('Trash')?.textContent).toBe('G then #')
     expect(caps('Trash')).toEqual(['G', '#'])
-    expect(keys('Next / previous inbox')?.textContent).toBe('Tab / ⇧Tab')
     expect(keys('Mute / unmute')?.textContent).toBe('⇧M')
     expect(keys('Quote')?.textContent).toBe('⇧⌘9')
-    expect(keys('Link, in a message')?.textContent).toBe('⌘K')
     // What search takes is written as it is typed, not as keys.
     expect(keys('With files')).toEqual(screen.getByText('has:attachment', { selector: 'code' }))
   })
 
   it('lists the composer’s keys as the reference does', () => {
     render(<Shortcuts onClose={() => {}} />)
-    const keys = (label: string) => screen.getAllByText(label)[0].nextElementSibling?.textContent
-    expect(keys('Send, and mark the conversation Done')).toBe('⌥⌘↵')
-    expect(keys('Strikethrough / code')).toBe('⇧⌘X / ⌘E')
-    expect(keys('Write with AI, once on; just after dictating, tidy up')).toBe('⌘J')
-    expect(keys('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⇧⌘D')
-    expect(keys('In To, Cc or Bcc with nothing typed, select the last recipient')).toBe('← / ⌫')
-    expect(keys('On a recipient: move it to the field above / below')).toBe('⌥↑ / ⌥↓')
+    const text = (label: string) => keys(label)?.textContent
+    expect(text('Send, and mark the conversation Done')).toBe('⌥⌘↵')
+    expect(text('Strikethrough / code')).toBe('⇧⌘X / ⌘E')
+    expect(text('Write with AI, once on; just after dictating, tidy up')).toBe('⌘J')
+    expect(text('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⇧⌘D')
+    expect(text('In To, Cc or Bcc with nothing typed, select the last recipient')).toBe('← / ⌫')
+    expect(text('On a recipient: move it to the field above / below')).toBe('⌥↑ / ⌥↓')
+  })
+
+  it('shows the other keys that do the same as key caps', () => {
+    render(<Shortcuts onClose={() => {}} />)
+    expect(keys('Next / previous')?.textContent).toBe('J / K or ↓ / ↑')
+    expect(keys('Open')?.textContent).toBe('O or ↵')
+    expect(keys('Back to the list')?.textContent).toBe('U or Esc')
+    expect(screen.queryByText(/also (↵|Esc|↓)/)).toBeNull()
+  })
+
+  it('shows where a shortcut works apart from what it does', () => {
+    render(<Shortcuts onClose={() => {}} />)
+    const line = screen.getByText('Page down / up').closest('.shortcuts-line')!
+    expect(line.querySelector('.shortcuts-where')?.textContent).toBe('reading')
+    expect(keys('Link')?.textContent).toBe('⌘K')
+    expect(screen.getByText('Link').closest('.shortcuts-line')!.querySelector('.shortcuts-where')?.textContent).toBe('in a message')
+    expect(screen.queryByText(/, reading$/)).toBeNull()
+  })
+
+  it('narrows to the lines whose words match what is typed, and clears on Esc', () => {
+    const onClose = vi.fn()
+    render(<Shortcuts onClose={onClose} />)
+    const find = screen.getByRole('searchbox', { name: 'Find a shortcut' })
+    expect(find).toHaveFocus()
+    fireEvent.change(find, { target: { value: 'attach' } })
+    expect(screen.getByText('Save all attachments')).toBeInTheDocument()
+    expect(screen.queryByText('Delete')).toBeNull()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Search for'])
+    fireEvent.change(find, { target: { value: 'calendar today' } })
+    expect(screen.getByText('Today')).toBeInTheDocument()
+    fireEvent.change(find, { target: { value: '' } })
+    // Typed a letter at a time, as the lines with the same label come and go.
+    for (let i = 1; i <= 'calendar new'.length; i++) fireEvent.change(find, { target: { value: 'calendar new'.slice(0, i) } })
+    expect(screen.getAllByText('New event')).toHaveLength(2)
+    fireEvent.change(find, { target: { value: '⇧M' } })
+    expect(screen.getByText('Mute / unmute')).toBeInTheDocument()
+    expect(screen.queryByText('Delete')).toBeNull()
+    fireEvent.change(find, { target: { value: 'xylophone' } })
+    expect(screen.getByText('No shortcut matches.')).toBeInTheDocument()
+    fireEvent.keyDown(find, { key: 'Escape' })
+    expect(find).toHaveValue('')
+    expect(screen.getByText('Delete')).toBeInTheDocument()
   })
 
   it('lists every shortcut', () => {
@@ -51,8 +92,8 @@ describe('Shortcuts', () => {
         <Shortcuts onClose={() => {}} />
       </Keys.Provider>,
     )
-    expect(screen.getByText('Filters').nextElementSibling?.textContent).toBe('G then Z')
-    expect(screen.getByText('What to do with the person shown, reading').nextElementSibling?.textContent).toBe('⇧Y then .')
+    expect(keys('Filters')?.textContent).toBe('G then Z')
+    expect(keys('What to do with the person shown')?.textContent).toBe('⇧Y then .')
   })
 
   it('leaves out the sections turned off', () => {
@@ -69,7 +110,7 @@ describe('Shortcuts', () => {
         <Shortcuts onClose={() => {}} />
       </Keys.Provider>,
     )
-    expect(screen.getByText('Done (archive)').nextElementSibling?.textContent).toBe('Y')
+    expect(keys('Done (archive)')?.textContent).toBe('Y')
     expect(screen.queryByText('Star')).toBeNull()
   })
 

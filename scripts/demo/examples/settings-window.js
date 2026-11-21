@@ -37,9 +37,9 @@ async ({ sleep, $, say, press, keydown, click, typeIn, act }) => {
   await sleep(800)
 
   await say('Search finds a setting in its section')
-  await typeIn($('.settings-search input'), 'undo')
+  await typeIn($('.settings-nav .sheet-search input'), 'undo')
   await sleep(600)
-  await press('↵', () => keydown($('.settings-search input'), 'Enter'))
+  await press('↵', () => keydown($('.settings-nav .sheet-search input'), 'Enter'))
   await sleep(1500)
   seen.push(`search “undo”: ${picked()}`)
 

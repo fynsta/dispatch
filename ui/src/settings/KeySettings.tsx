@@ -1,9 +1,8 @@
 import { ChevronRight, Keyboard, Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { has } from '../../../server/text/fold.ts'
 import { t, tx } from '../i18n'
 import { changesOf, clash, clashes, commanded, sameKeys, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
-import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
+import { DEFAULT_KEYMAP, findsShortcut, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
 import { Hint } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -134,8 +133,7 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     setNotice([taken.length ? t('{name} has its own keys again, no longer {others}’s', { name: label(id), others: either([...new Set(taken)]) }) : '', gotBack(back)].filter(Boolean).join(' '))
   }
 
-  const words = filter.trim().toLowerCase()
-  const shown = (id: string) => !words || has(label(id), words) || keysOf(id).some((k) => spokenKey(k).toLowerCase() === words || k.toLowerCase() === words)
+  const shown = (id: string) => findsShortcut(filter, label(id), keysOf(id))
   const changed = Object.keys(changesOf(keymap, DEFAULT_KEYMAP)).length > 0
 
   return (
@@ -160,7 +158,7 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
         {groups.map((group) => {
           const rows = all.filter((s) => s.group === group && shown(s.id))
           if (!rows.length) return null
-          const expanded = Boolean(words) || open.includes(group)
+          const expanded = Boolean(filter.trim()) || open.includes(group)
           return (
             <section key={group}>
               <h3>
