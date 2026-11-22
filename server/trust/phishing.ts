@@ -10,6 +10,8 @@ import { domainOf, peopleIn } from '../text/addresses.ts'
 import { linksIn } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
 import { headerIn, headOf } from '../text/mime.ts'
+import { phrase } from '../text/i18n.ts'
+import { language, t } from '../text/words.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
 import { labelOf, related, siteOf } from './domains.ts'
@@ -73,36 +75,43 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
   const hints: string[] = []
   // Failed authentication is reported for any sender; the other checks skip addresses the user has written to.
   const failed = unauthenticated(parsed, account, domain)
-  if (failed) hints.push(`Your mail provider could not confirm that this came from ${shown(failed)}.`)
+  if (failed) hints.push(t('Your mail provider could not confirm that this came from {domain}.', { domain: shown(failed) }))
   if (!known.has(address)) {
     const claimed = claimedSender(from.name ?? '', domain)
-    if (claimed) hints.push(`This says it's from ${claimed}, but it was sent from ${shown(siteOf(domain))}.`)
+    if (claimed) hints.push(saysItsFrom(MESSAGE.self, claimed, domain))
     // When the display name already names the imitated party, a lookalike domain adds nothing.
     const like = !claimed && lookalike(domain, [...known, ...own].map(domainOf))
     if (like) hints.push(like)
     const locked = !fromUser(parsed, own, account) && lockedFiles(parsed)
     if (locked) hints.push(locked)
-    if (!claimed && !own.some((o) => o.toLowerCase() === address) && namedAsUser(from.name ?? '', own)) hints.push("This uses your address as its name, but wasn't sent by you.")
+    if (!claimed && !own.some((o) => o.toLowerCase() === address) && namedAsUser(from.name ?? '', own)) hints.push(t('This uses your address as its name, but wasn’t sent by you.'))
     const storage = openStorageIn(parsed)
-    if (storage) hints.push(`Its links open a page anyone can put up on ${storage}.`)
+    if (storage) hints.push(t('Its links open a page anyone can put up on {host}.', { host: storage }))
   }
   // A different Reply-To is common (mailing lists, help desks), so mention it only alongside another hint.
   if (hints.length) {
     const elsewhere = [parsed.replyTo?.value ?? []].flat().find((p) => p.address && home(domainOf(p.address)) !== home(domain))
-    if (elsewhere) hints.push(`Replies would go to ${elsewhere.address!.toLowerCase()}, not to ${shown(home(domain))}.`)
+    if (elsewhere) hints.push(t('Replies would go to {address}, not to {domain}.', { address: elsewhere.address!.toLowerCase(), domain: shown(home(domain)) }))
   }
   // A trusted contact may forward a fake to ask if it is real, so the forwarded sender is checked regardless of who forwarded it.
   for (const inner of forwardedSenders(parsed)) {
     if (known.has(inner.address) || own.some((o) => o.toLowerCase() === inner.address)) continue
     const at = domainToASCII(domainOf(inner.address)) || domainOf(inner.address)
-    const what = inner.attached ? 'The message attached here' : 'The message forwarded here'
+    const what = inner.attached ? MESSAGE.attached : MESSAGE.forwarded
     const claimed = claimedSender(inner.name, at)
-    if (claimed) hints.push(`${what} says it's from ${claimed}, but it was sent from ${shown(siteOf(at))}.`)
+    if (claimed) hints.push(saysItsFrom(what, claimed, at))
     const like = !claimed && lookalike(at, [...known, ...own].map(domainOf), what)
     if (like) hints.push(like)
   }
   return [...new Set(hints)]
 }
+
+// What a sentence about a sender is about: the message itself, or one forwarded or attached inside it.
+const MESSAGE = { self: phrase('This'), forwarded: phrase('The message forwarded here'), attached: phrase('The message attached here') }
+type Subject = (typeof MESSAGE)[keyof typeof MESSAGE]
+
+const saysItsFrom = (what: Subject, claimed: string, domain: string) =>
+  t('{what} says it’s from {claimed}, but it was sent from {site}.', { what: t(what), claimed, site: shown(siteOf(domain)) })
 
 /**
  * Sentences saying why mail in Spam may not be from whom it claims, besides `hintsOf`'s: reasons too much real mail has
@@ -115,8 +124,8 @@ export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: 
   const domain = domainToASCII(domainOf(address)) || domainOf(address)
   const hints: string[] = []
   const elsewhere = addressesNamed(from.name ?? '', names)
-  if (elsewhere.length) hints.push(`You write to ${from.name} at ${elsewhere.join(' and ')}, not at ${address}.`)
-  if (!unauthenticated(parsed, account, domain) && unconfirmed(parsed, account, domain)) hints.push(`Nothing confirms that this came from ${shown(home(domain))}.`)
+  if (elsewhere.length) hints.push(t('You write to {name} at {addresses}, not at {address}.', { name: from.name, addresses: new Intl.ListFormat(language()).format(elsewhere), address }))
+  if (!unauthenticated(parsed, account, domain) && unconfirmed(parsed, account, domain)) hints.push(t('Nothing confirms that this came from {domain}.', { domain: shown(home(domain)) }))
   return hints
 }
 
@@ -262,9 +271,13 @@ function forwardedSenders(parsed: ParsedMail) {
 function lockedFiles(parsed: ParsedMail) {
   const locked = (parsed.attachments ?? []).filter((a) => !a.related && isLocked(a.content, a.filename ?? ''))
   if (!locked.length) return null
-  const what = locked.length > 1 ? 'Its attachments are' : `“${locked[0].filename ?? 'Its attachment'}” is`
-  const passwordNote = givesPassword(parsed.text) ? `, and the password is in the message` : ''
-  return `${what} password-protected, so your mail provider couldn't check ${locked.length > 1 ? 'them' : 'it'} for viruses${passwordNote}.`
+  const file = locked.length === 1 && locked[0].filename
+  const what = file
+    ? t('“{file}” is password-protected, so your mail provider couldn’t check it for viruses.', { file })
+    : locked.length > 1
+      ? t('Its attachments are password-protected, so your mail provider couldn’t check them for viruses.')
+      : t('Its attachment is password-protected, so your mail provider couldn’t check it for viruses.')
+  return givesPassword(parsed.text) ? `${what} ${t('The password is in the message.')}` : what
 }
 
 /** Whether a sender's name is one of the user's `own` addresses or what comes before its @, behind any "3 x Re:". */
@@ -459,7 +472,7 @@ export function claimedSender(fullName: string, domain: string) {
   }
   const longest = claims.toSorted((a, b) => b.length - a.length)[0]
   if (!longest) return null
-  if (!bare(longest.written).includes(bare(longest.said))) return `“${longest.written}” (made to look like ${longest.said})`
+  if (!bare(longest.written).includes(bare(longest.said))) return t('“{written}” (made to look like {said})', { written: longest.written, said: longest.said })
   return displayed(name, longest.said) ?? longest.said
 }
 
@@ -545,9 +558,10 @@ const displayed = (name: string, said: string) =>
 
 /**
  * A sentence when `domain` only looks like one of `others` or like one of the most imitated domains; else null.
- * `what` is the subject of the sentence: "This" or "The message forwarded here".
+ * `subject` is what the sentence is about.
  */
-function lookalike(domain: string, others: string[], what = 'This') {
+function lookalike(domain: string, others: string[], subject: Subject = MESSAGE.self) {
+  const what = t(subject)
   domain = domainToASCII(domain.toLowerCase().replace(/\.$/, '')) || domain
   const at = siteOf(domain)
   const label = labelOf(at)
@@ -559,19 +573,19 @@ function lookalike(domain: string, others: string[], what = 'This') {
   const hyphenated = new Set(parts.filter((p) => p.includes('-')).map(skeleton))
   const posed = (parts.length >= 2 || hyphenated.size) && (candidates.find((f) =>
     (before.includes(`.${f}.`) || hyphenated.has(TARGET_POSED.get(f) ?? skeleton(f.replaceAll('.', '-')))) && !related(at, f)) || posedPopular(before, at))
-  if (posed) return `${what} was sent from ${shown(domain)}, which belongs to ${shown(at)}, not to ${posed}.`
+  if (posed) return t('{what} was sent from {domain}, which belongs to {site}, not to {posed}.', { what, domain: shown(domain), site: shown(at), posed })
   if (candidates.includes(at) || POPULAR.has(at)) return null
   for (const other of candidates) {
     // The same name under another TLD (company.de vs company.com) is usually the same company.
     const otherLabel = TARGET_LABELS.get(other) ?? labelOf(other)
     if (otherLabel && (otherLabel !== label || at !== home(at)) && looksLike(label, otherLabel) && !related(at, other)) {
-      return `${what} was sent from ${shown(at)}, which looks like ${other} but isn't.`
+      return t('{what} was sent from {site}, which looks like {other} but isn’t.', { what, site: shown(at), other })
     }
   }
   const popular = popularLike(at, label)
-  if (popular) return `${what} was sent from ${shown(at)}, which looks like ${popular} but isn't.`
+  if (popular) return t('{what} was sent from {site}, which looks like {other} but isn’t.', { what, site: shown(at), other: popular })
   const brand = brandOf(label, domain)
-  if (brand) return `${what} was sent from ${shown(at)}, which uses ${brand}'s name.`
+  if (brand) return t('{what} was sent from {site}, which uses {brand}’s name.', { what, site: shown(at), brand })
   return null
 }
 

@@ -1,5 +1,6 @@
 import { simpleParser } from 'mailparser'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLanguage } from '../text/words.ts'
 import { claimedSender, deceptiveLinks, destinationOf, hintsOf, looksLike, readResults, spamHintsOf, validatedMark } from './phishing.ts'
 
 const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
@@ -183,26 +184,26 @@ describe('mail that is fine', () => {
 
 describe('the sender’s name', () => {
   it('requires an exact known domain', async () => {
-    expect(await hints([], { from: 'Microsoft <help@office.co.uk>' })).toEqual(["This says it's from Microsoft, but it was sent from office.co.uk."])
-    expect(await hints([], { from: 'PayPal <help@paypal.test>' })).toEqual(["This says it's from PayPal, but it was sent from paypal.test."])
-    expect(await hints([], { from: 'Deutsche Bahn <help@db.com>' })).toEqual(["This says it's from Deutsche Bahn, but it was sent from db.com."])
-    expect(await hints([], { from: 'Sparkasse <help@sparkasse-banana.de>' })).toEqual(["This says it's from Sparkasse, but it was sent from sparkasse-banana.de."])
+    expect(await hints([], { from: 'Microsoft <help@office.co.uk>' })).toEqual(["This says it’s from Microsoft, but it was sent from office.co.uk."])
+    expect(await hints([], { from: 'PayPal <help@paypal.test>' })).toEqual(["This says it’s from PayPal, but it was sent from paypal.test."])
+    expect(await hints([], { from: 'Deutsche Bahn <help@db.com>' })).toEqual(["This says it’s from Deutsche Bahn, but it was sent from db.com."])
+    expect(await hints([], { from: 'Sparkasse <help@sparkasse-banana.de>' })).toEqual(["This says it’s from Sparkasse, but it was sent from sparkasse-banana.de."])
   })
   it('says once that a sender poses as a brand', async () => {
-    expect(await hints([], { from: 'Sparkasse <info@sparkasse-mail.example>' })).toEqual(["This says it's from Sparkasse, but it was sent from sparkasse-mail.example."])
-    expect(await hints([], { from: 'PayPal <service@paypa1.com>' })).toEqual(["This says it's from PayPal, but it was sent from paypa1.com."])
+    expect(await hints([], { from: 'Sparkasse <info@sparkasse-mail.example>' })).toEqual(["This says it’s from Sparkasse, but it was sent from sparkasse-mail.example."])
+    expect(await hints([], { from: 'PayPal <service@paypa1.com>' })).toEqual(["This says it’s from PayPal, but it was sent from paypa1.com."])
   })
 
   it('says so when a brand’s name comes from somewhere else', async () => {
-    expect(await hints([], { from: '"PayPal Support" <x@random.ru>' })).toEqual(["This says it's from PayPal, but it was sent from random.ru."])
+    expect(await hints([], { from: '"PayPal Support" <x@random.ru>' })).toEqual(["This says it’s from PayPal, but it was sent from random.ru."])
     expect(await hints([], { from: 'Apple ID Security Team <alert@mail.secure-login.example>' })).toEqual([
-      "This says it's from Apple ID, but it was sent from secure-login.example.",
+      "This says it’s from Apple ID, but it was sent from secure-login.example.",
     ])
   })
 
   it('says so when an address or domain in it is not the sender’s', async () => {
-    expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' })).toEqual(["This says it's from ceo@company.com, but it was sent from gmail.com."])
-    expect(await hints([], { from: '"Amazon.de Kundenservice" <x@random.ru>' })).toEqual(["This says it's from amazon.de, but it was sent from random.ru."])
+    expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' })).toEqual(["This says it’s from ceo@company.com, but it was sent from gmail.com."])
+    expect(await hints([], { from: '"Amazon.de Kundenservice" <x@random.ru>' })).toEqual(["This says it’s from amazon.de, but it was sent from random.ru."])
   })
 
   it.each([
@@ -225,7 +226,7 @@ describe('the sender’s name', () => {
   })
 
   it('sees a brand written in lookalike letters', async () => {
-    expect(await hints([], { from: '"PayPaI" <service@random.ru>' })).toEqual(["This says it's from “PayPaI” (made to look like PayPal), but it was sent from random.ru."])
+    expect(await hints([], { from: '"PayPaI" <service@random.ru>' })).toEqual(["This says it’s from “PayPaI” (made to look like PayPal), but it was sent from random.ru."])
     expect(claimedSender('Р\u0430yPal Security Team', 'random.ru')).toBe('“Р\u0430yPal Security Team” (made to look like PayPal)')
     expect(claimedSender('Amaz0n Kundenservice', 'random.ru')).toBe('“Amaz0n Kundenservice” (made to look like Amazon)')
     expect(claimedSender('rnicrosoft 365', 'random.ru')).toBe('“rnicrosoft 365” (made to look like Microsoft 365)')
@@ -257,7 +258,7 @@ describe('the sender’s name', () => {
 
   // A tax refund in ELSTER's name from a university's account in Guatemala, as it reached someone's grandmother in October 2026.
   it('knows the tax offices, banks and posts of several countries', async () => {
-    expect(await hints([], { from: '"Elster®" <3701580670101@ingenieria.usac.edu.gt>' })).toEqual(["This says it's from Elster, but it was sent from usac.edu.gt."])
+    expect(await hints([], { from: '"Elster®" <3701580670101@ingenieria.usac.edu.gt>' })).toEqual(["This says it’s from Elster, but it was sent from usac.edu.gt."])
     expect.soft(claimedSender('Mein ELSTER', 'random.ru')).toBe('Mein ELSTER')
     expect.soft(claimedSender('Finanzamt', 'random.ru')).toBe('Finanzamt')
     expect.soft(claimedSender('Sparkasse', 'random.ru')).toBe('Sparkasse')
@@ -317,10 +318,10 @@ describe('lookalike domains', () => {
   const written = new Set(['anna@company.com', 'ben@hu-berlin.de'])
 
   it('checks popular sites beyond the handwritten brands', async () => {
-    expect(await hints([], { from: 'Updates <mail@glthub.com>' })).toEqual(["This was sent from glthub.com, which looks like github.com but isn't."])
-    expect(await hints([], { from: 'Updates <mail@wikipedla.org>' })).toEqual(["This was sent from wikipedla.org, which looks like wikipedia.org but isn't."])
-    expect(await hints([], { from: 'Updates <mail@githbu.com>' })).toEqual(["This was sent from githbu.com, which looks like github.com but isn't."])
-    expect(await hints([], { from: 'Updates <mail@e1ster.de>' })).toEqual(["This was sent from e1ster.de, which looks like elster.de but isn't."])
+    expect(await hints([], { from: 'Updates <mail@glthub.com>' })).toEqual(["This was sent from glthub.com, which looks like github.com but isn’t."])
+    expect(await hints([], { from: 'Updates <mail@wikipedla.org>' })).toEqual(["This was sent from wikipedla.org, which looks like wikipedia.org but isn’t."])
+    expect(await hints([], { from: 'Updates <mail@githbu.com>' })).toEqual(["This was sent from githbu.com, which looks like github.com but isn’t."])
+    expect(await hints([], { from: 'Updates <mail@e1ster.de>' })).toEqual(["This was sent from e1ster.de, which looks like elster.de but isn’t."])
   })
 
   it('checks popular domains embedded in subdomains', async () => {
@@ -335,13 +336,13 @@ describe('lookalike domains', () => {
   it('does not take a shared host’s tenant for the brand it names', async () => {
     expect(await hints([], { from: '"bob.blogspot.com" <mail@bob.blogspot.com>' })).toEqual([])
     expect(await hints([], { from: 'PayPal <mail@paypal.blogspot.com>' })).toEqual([
-      "This says it's from PayPal, but it was sent from paypal.blogspot.com.",
+      "This says it’s from PayPal, but it was sent from paypal.blogspot.com.",
     ])
     expect(await hints([], { from: 'Updates <mail@github.blogspot.com>' })).toEqual([
-      "This was sent from github.blogspot.com, which looks like github.com but isn't.",
+      "This was sent from github.blogspot.com, which looks like github.com but isn’t.",
     ])
     expect(await hints([], { from: '"anna@alice.blogspot.com" <anna@bob.blogspot.com>' })).toEqual([
-      "This says it's from anna@alice.blogspot.com, but it was sent from bob.blogspot.com.",
+      "This says it’s from anna@alice.blogspot.com, but it was sent from bob.blogspot.com.",
     ])
   })
 
@@ -352,12 +353,12 @@ describe('lookalike domains', () => {
   )
 
   it('does not treat an archived RWS declaration as an exemption', async () => {
-    expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual(["This says it's from mercadolibre.com, but it was sent from mercadopago.com."])
+    expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual(["This says it’s from mercadolibre.com, but it was sent from mercadopago.com."])
     expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com.attacker.net>' })).toEqual([
-      "This says it's from mercadolibre.com, but it was sent from attacker.net.",
+      "This says it’s from mercadolibre.com, but it was sent from attacker.net.",
     ])
     expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.example>' })).toEqual([
-      "This says it's from mercadolibre.com, but it was sent from mercadopago.example.",
+      "This says it’s from mercadolibre.com, but it was sent from mercadopago.example.",
     ])
   })
 
@@ -368,39 +369,39 @@ describe('lookalike domains', () => {
   })
 
   it('does not extend website evidence to an archived CDN', async () => {
-    expect(await hints([], { from: 'Stripe <mail@stripecdn.com>' })).toEqual(["This says it's from Stripe, but it was sent from stripecdn.com."])
+    expect(await hints([], { from: 'Stripe <mail@stripecdn.com>' })).toEqual(["This says it’s from Stripe, but it was sent from stripecdn.com."])
     expect(await hints([], { from: 'Stripe <mail@stripecdn.com.attacker.net>' })).toEqual([
-      "This says it's from Stripe, but it was sent from attacker.net.",
+      "This says it’s from Stripe, but it was sent from attacker.net.",
     ])
   })
 
   it('checks a popular lookalike in a forwarded message', async () => {
     const parsed = await simpleParser('From: Friend <friend@example.org>\r\nSubject: Fwd: Account\r\n\r\nFrom: Updates <mail@glthub.com>\r\nSent: Monday, 2 November 2026 10:00\r\nSubject: Account\r\n')
     expect(hintsOf(parsed, { known: new Set(['friend@example.org']) })).toEqual([
-      "The message forwarded here was sent from glthub.com, which looks like github.com but isn't.",
+      "The message forwarded here was sent from glthub.com, which looks like github.com but isn’t.",
     ])
   })
 
   it('says so when the domain looks like one the user writes to', async () => {
-    expect(await hints([], { from: 'Anna <anna@cornpany.com>' }, { known: written })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn't."])
+    expect(await hints([], { from: 'Anna <anna@cornpany.com>' }, { known: written })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn’t."])
     expect(await hints([], { from: 'Anna <anna@company-com.de>' }, { known: written })).toEqual([])
-    expect(await hints([], { from: 'Anna <anna@compnay.com>' }, { known: written })).toEqual(["This was sent from compnay.com, which looks like company.com but isn't."])
+    expect(await hints([], { from: 'Anna <anna@compnay.com>' }, { known: written })).toEqual(["This was sent from compnay.com, which looks like company.com but isn’t."])
   })
 
   it('says so for the domains phishing imitates most', async () => {
-    expect(await hints([], { from: 'Service <service@paypa1.com>' })).toEqual(["This was sent from paypa1.com, which looks like paypal.com but isn't."])
-    expect(await hints([], { from: 'Service <service@xn--pypal-4ve.com>' })).toEqual(["This was sent from pаypal.com (xn--pypal-4ve.com), which looks like paypal.com but isn't."])
+    expect(await hints([], { from: 'Service <service@paypa1.com>' })).toEqual(["This was sent from paypa1.com, which looks like paypal.com but isn’t."])
+    expect(await hints([], { from: 'Service <service@xn--pypal-4ve.com>' })).toEqual(["This was sent from pаypal.com (xn--pypal-4ve.com), which looks like paypal.com but isn’t."])
   })
 
   it('looks like the user’s own domain too', async () => {
-    expect(await hints([], { from: 'CEO <ceo@cornpany.com>' }, { own: ['me@company.com'] })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn't."])
+    expect(await hints([], { from: 'CEO <ceo@cornpany.com>' }, { own: ['me@company.com'] })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn’t."])
   })
 
   it('says so when a domain dresses up in a brand’s name', async () => {
-    expect(await hints([], { from: 'Service <service@paypal-secure-login.com>' })).toEqual(["This was sent from paypal-secure-login.com, which uses PayPal's name."])
-    expect(await hints([], { from: 'Service <service@appleid-verify.net>' })).toEqual(["This was sent from appleid-verify.net, which uses Apple's name."])
-    expect(await hints([], { from: 'Service <service@ups-tracking.info>' })).toEqual(["This was sent from ups-tracking.info, which uses UPS's name."])
-    expect(await hints([], { from: 'Service <service@spotlfy.com>' })).toEqual(["This was sent from spotlfy.com, which looks like spotify.com but isn't."])
+    expect(await hints([], { from: 'Service <service@paypal-secure-login.com>' })).toEqual(['This was sent from paypal-secure-login.com, which uses PayPal’s name.'])
+    expect(await hints([], { from: 'Service <service@appleid-verify.net>' })).toEqual(['This was sent from appleid-verify.net, which uses Apple’s name.'])
+    expect(await hints([], { from: 'Service <service@ups-tracking.info>' })).toEqual(['This was sent from ups-tracking.info, which uses UPS’s name.'])
+    expect(await hints([], { from: 'Service <service@spotlfy.com>' })).toEqual(["This was sent from spotlfy.com, which looks like spotify.com but isn’t."])
   })
 
   it('says so when a famous domain stands in front of another', async () => {
@@ -413,7 +414,7 @@ describe('lookalike domains', () => {
   })
 
   it('takes a digit for the letter it looks like', async () => {
-    expect(await hints([], { from: 'Service <service@amaz0n.com>' })).toEqual(["This was sent from amaz0n.com, which looks like amazon.com but isn't."])
+    expect(await hints([], { from: 'Service <service@amaz0n.com>' })).toEqual(["This was sent from amaz0n.com, which looks like amazon.com but isn’t."])
   })
 
   it.each(['epost.ch', 'paypal.de', 'paypal-communication.com', 'pineapple-store.com', 'zoominfo.com', 'google-analytics.com', 'live-music.com', 'office.company.com', 'macrumors.com'])(
@@ -447,7 +448,7 @@ describe('Reply-To', () => {
   it('says where replies would go only beside another reason', async () => {
     expect(await hints([], { extra: ['Reply-To: anna.schmidt@random.ru'] })).toEqual([])
     expect(await hints([], { from: '"PayPal" <x@random.ru>', extra: ['Reply-To: support@paypal-help.example'] })).toEqual([
-      "This says it's from PayPal, but it was sent from random.ru.",
+      "This says it’s from PayPal, but it was sent from random.ru.",
       'Replies would go to support@paypal-help.example, not to random.ru.',
     ])
   })
@@ -481,9 +482,9 @@ describe('password-protected attachments', () => {
   }
 
   it('says a stranger’s protected file went unchecked', async () => {
-    expect(hintsOf(await withFile({ locked: true }), { account: gmail })).toEqual(['“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses.'])
+    expect(hintsOf(await withFile({ locked: true }), { account: gmail })).toEqual(['“invoice.zip” is password-protected, so your mail provider couldn’t check it for viruses.'])
     expect(hintsOf(await withFile({ locked: true, body: 'Open it, the password is 1234.' }), { account: gmail })).toEqual([
-      '“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses, and the password is in the message.',
+      '“invoice.zip” is password-protected, so your mail provider couldn’t check it for viruses. The password is in the message.',
     ])
   })
 
@@ -495,7 +496,7 @@ describe('password-protected attachments', () => {
 
   it('warns of a protected file in mail forged as yours', async () => {
     const forged = await withFile({ locked: true, from: 'Me <me@gmail.com>', results: ['dmarc=fail header.from=gmail.com'] })
-    expect(hintsOf(forged, { account: gmail, own: ['me@gmail.com'] })).toContain('“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses.')
+    expect(hintsOf(forged, { account: gmail, own: ['me@gmail.com'] })).toContain('“invoice.zip” is password-protected, so your mail provider couldn’t check it for viruses.')
   })
 })
 
@@ -627,16 +628,16 @@ describe('forwarded messages', () => {
       ],
       { html: true },
     )
-    expect(hintsOf(parsed, family)).toEqual(["The message forwarded here says it's from Elster, but it was sent from usac.edu.gt."])
+    expect(hintsOf(parsed, family)).toEqual(["The message forwarded here says it’s from Elster, but it was sent from usac.edu.gt."])
   })
 
   it('reads the header blocks other mail apps write', async () => {
     const gmailStyle = await forward(['FYI', '', '---------- Forwarded message ---------', 'From: PayPal Service <service@paypa1.com>', 'Date: Fri, 23 Oct 2026', 'Subject: Your account', 'To: <marlene@web.de>'], {
       subject: 'Seltsame Mail',
     })
-    expect(hintsOf(gmailStyle, family)).toEqual(["The message forwarded here says it's from PayPal, but it was sent from paypa1.com."])
+    expect(hintsOf(gmailStyle, family)).toEqual(["The message forwarded here says it’s from PayPal, but it was sent from paypa1.com."])
     const outlook = await forward(['> Von: Sparkasse [mailto:info@spk-sicherheit.example]', '> Gesendet: Freitag, 23. Oktober 2026', '> An: Marlene', '> Betreff: pushTAN'], { subject: 'WG: pushTAN' })
-    expect(hintsOf(outlook, family)).toEqual(["The message forwarded here says it's from Sparkasse, but it was sent from spk-sicherheit.example."])
+    expect(hintsOf(outlook, family)).toEqual(["The message forwarded here says it’s from Sparkasse, but it was sent from spk-sicherheit.example."])
   })
 
   it('reads the sender of a message attached whole', async () => {
@@ -662,7 +663,7 @@ describe('forwarded messages', () => {
         '--b--',
       ].join('\r\n'),
     )
-    expect(hintsOf(parsed, family)).toEqual(["The message attached here says it's from Elster, but it was sent from usac.edu.gt."])
+    expect(hintsOf(parsed, family)).toEqual(["The message attached here says it’s from Elster, but it was sent from usac.edu.gt."])
   })
 
   it('says nothing of forwarded mail from its own brand', async () => {
@@ -675,13 +676,29 @@ describe('forwarded messages', () => {
   })
 })
 
+describe('in German', () => {
+  afterEach(() => void setLanguage('en'))
+
+  it('says why in German', async () => {
+    setLanguage('de')
+    expect(await hints([], { from: '"PayPal" <x@random.ru>', extra: ['Reply-To: support@paypal-help.example'] })).toEqual([
+      'Diese E-Mail gibt sich als PayPal aus, wurde aber von random.ru gesendet.',
+      'Antworten gingen an support@paypal-help.example, nicht an random.ru.',
+    ])
+    const names = new Map([['anna@example.org', 'Anna Schmidt'], ['anna@example.net', 'Anna Schmidt']])
+    expect(spamHintsOf(await message([], { from: 'Anna Schmidt <office7@gmail.com>' }), { account: gmail, names })).toEqual([
+      'Du schreibst Anna Schmidt an anna@example.org und anna@example.net, nicht an office7@gmail.com.',
+    ])
+  })
+})
+
 describe('the user’s own address as the sender’s name', () => {
   const own = { own: ['mila.test42@gmail.com'] }
-  const said = "This uses your address as its name, but wasn't sent by you."
+  const said = 'This uses your address as its name, but wasn’t sent by you.'
 
   it('says so', async () => {
     expect(await hints([], { from: 'mila.test42 <qx@random.ru>' }, own)).toEqual([said])
-    expect(await hints([], { from: '"mila.test42@example.com" <qx@random.ru>' }, own)).toEqual(["This says it's from mila.test42@example.com, but it was sent from random.ru."])
+    expect(await hints([], { from: '"mila.test42@gmail.com" <qx@random.ru>' }, own)).toEqual(["This says it’s from mila.test42@gmail.com, but it was sent from random.ru."])
     expect(await hints([], { from: '"3 x 𝗥𝗲: mila.test42" <qx@random.ru>' }, own)).toEqual([said])
   })
 

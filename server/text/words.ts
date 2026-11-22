@@ -801,6 +801,25 @@ export const GERMAN = {
   'Spam folder': 'Spam',
   'Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.': 'Dispatch darf die Kalender geteilter Postfächer noch nicht lesen. Melde dich dafür erneut bei dem Konto an, über das es geöffnet wird.',
   'A shared mailbox has no tasks of its own in Dispatch.': 'Ein geteiltes Postfach hat in Dispatch keine eigenen Aufgaben.',
+  // trust/phishing.ts: why a message may not be from whom it claims.
+  This: 'Diese E-Mail',
+  'The message forwarded here': 'Die hier weitergeleitete E-Mail',
+  'The message attached here': 'Die hier angehängte E-Mail',
+  'Your mail provider could not confirm that this came from {domain}.': 'Dein E-Mail-Anbieter konnte nicht bestätigen, dass sie von {domain} kommt.',
+  '{what} says it’s from {claimed}, but it was sent from {site}.': '{what} gibt sich als {claimed} aus, wurde aber von {site} gesendet.',
+  '“{written}” (made to look like {said})': '„{written}“ (soll wie {said} aussehen)',
+  '{what} was sent from {domain}, which belongs to {site}, not to {posed}.': '{what} wurde von {domain} gesendet, das zu {site} gehört, nicht zu {posed}.',
+  '{what} was sent from {site}, which looks like {other} but isn’t.': '{what} wurde von {site} gesendet, das wie {other} aussieht, es aber nicht ist.',
+  '{what} was sent from {site}, which uses {brand}’s name.': '{what} wurde von {site} gesendet, das den Namen von {brand} verwendet.',
+  'This uses your address as its name, but wasn’t sent by you.': 'Sie trägt deine Adresse als Namen, kommt aber nicht von dir.',
+  'Its links open a page anyone can put up on {host}.': 'Ihre Links öffnen eine Seite auf {host}, wo jeder Seiten ablegen kann.',
+  'Replies would go to {address}, not to {domain}.': 'Antworten gingen an {address}, nicht an {domain}.',
+  '“{file}” is password-protected, so your mail provider couldn’t check it for viruses.': '„{file}“ ist mit einem Passwort geschützt, darum konnte dein E-Mail-Anbieter die Datei nicht auf Viren prüfen.',
+  'Its attachments are password-protected, so your mail provider couldn’t check them for viruses.': 'Ihre Anhänge sind mit einem Passwort geschützt, darum konnte dein E-Mail-Anbieter sie nicht auf Viren prüfen.',
+  'Its attachment is password-protected, so your mail provider couldn’t check it for viruses.': 'Ihr Anhang ist mit einem Passwort geschützt, darum konnte dein E-Mail-Anbieter ihn nicht auf Viren prüfen.',
+  'The password is in the message.': 'Das Passwort steht in der E-Mail.',
+  'You write to {name} at {addresses}, not at {address}.': 'Du schreibst {name} an {addresses}, nicht an {address}.',
+  'Nothing confirms that this came from {domain}.': 'Nichts bestätigt, dass sie von {domain} kommt.',
 }
 
 const TABLES: Record<Language, Table> = { en: {}, de: GERMAN }

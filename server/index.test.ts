@@ -892,7 +892,7 @@ describe('a message', () => {
     const phish = ['From: "PayPal Support" <x@random.ru>', 'To: me@example.com', 'Reply-To: help@paypal-help.example', 'Subject: Your account', '', 'Log in.'].join('\r\n')
     mail.message.mockResolvedValue(await simpleParser(phish))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=8`)
-    expect(body.hints).toEqual(["This says it's from PayPal, but it was sent from random.ru.", 'Replies would go to help@paypal-help.example, not to random.ru.'])
+    expect(body.hints).toEqual(['This says it’s from PayPal, but it was sent from random.ru.', 'Replies would go to help@paypal-help.example, not to random.ru.'])
   })
 
   it('leaves out the images HTML shows inline', async () => {

@@ -38,7 +38,7 @@ describe('phishing hints, read from Dovecot', () => {
     }).replace(/^/, 'Authentication-Results: localhost; spf=fail smtp.mailfrom=paypa1.com; dkim=none; dmarc=fail header.from=paypa1.com\r\n')
     expect(await delivered(message)).toEqual([
       'Your mail provider could not confirm that this came from paypa1.com.',
-      "This says it's from PayPal, but it was sent from paypa1.com.",
+      'This says it’s from PayPal, but it was sent from paypa1.com.',
       'Replies would go to help@random.ru, not to paypa1.com.',
     ])
   })
@@ -50,12 +50,12 @@ describe('phishing hints, read from Dovecot', () => {
 
   it('finds a popular-site lookalike in mail read from the server', async () => {
     expect(await delivered(raw({ from: 'Updates <mail@glthub.com>', to: account.email, subject: 'Account alert' }))).toEqual([
-      "This was sent from glthub.com, which looks like github.com but isn't.",
+      'This was sent from glthub.com, which looks like github.com but isn’t.',
     ])
   })
 
   it('accepts the sourced official site, without granting a CDN mail authority from an archived RWS declaration', async () => {
     expect(await delivered(raw({ from: 'Stripe <receipts@stripe.com>', to: account.email, subject: 'Receipt' }))).toEqual([])
-    expect(await delivered(raw({ from: 'Stripe <receipts@stripecdn.com>', to: account.email, subject: 'Receipt' }))).toEqual(["This says it's from Stripe, but it was sent from stripecdn.com."])
+    expect(await delivered(raw({ from: 'Stripe <receipts@stripecdn.com>', to: account.email, subject: 'Receipt' }))).toEqual(['This says it’s from Stripe, but it was sent from stripecdn.com.'])
   })
 })
