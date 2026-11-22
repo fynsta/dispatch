@@ -4,7 +4,7 @@ import { badgeOf, previewOf, snoozeUntil, toNotify } from './notifications.ts'
 const account = { id: 'a1' }
 const anna = { from: { address: 'Anna@example.com' } }
 const shop = { from: { address: 'news@shop.example' } }
-const writtenTo = () => new Set(['anna@example.com'])
+const writtenTo = () => new Map([['anna@example.com', 'Anna']])
 
 describe('toNotify', () => {
   it('notifies of everything with a sound unless set otherwise', () => {

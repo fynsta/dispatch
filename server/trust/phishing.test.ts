@@ -1,6 +1,6 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
-import { claimedSender, deceptiveLinks, destinationOf, hintsOf, looksLike, readResults, validatedMark } from './phishing.ts'
+import { claimedSender, deceptiveLinks, destinationOf, hintsOf, looksLike, readResults, spamHintsOf, validatedMark } from './phishing.ts'
 
 const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
 const microsoft = { kind: 'microsoft', email: 'me@company.com', imap: { host: 'outlook.office365.com' } }
@@ -672,5 +672,61 @@ describe('forwarded messages', () => {
     expect(hintsOf(friend, { ...family, known: new Set([...family.known, 'boss.private@gmail.com']) })).toEqual([])
     const told = await forward(['Von: PayPal <service@random.ru>', 'Betreff: so sieht es aus'], { subject: 'Wie man Phishing erkennt' })
     expect(hintsOf(told, family)).toEqual([])
+  })
+})
+
+describe('the user’s own address as the sender’s name', () => {
+  const own = { own: ['mila.test42@gmail.com'] }
+  const said = "This uses your address as its name, but wasn't sent by you."
+
+  it('says so', async () => {
+    expect(await hints([], { from: 'mila.test42 <qx@random.ru>' }, own)).toEqual([said])
+    expect(await hints([], { from: '"mila.test42@example.com" <qx@random.ru>' }, own)).toEqual(["This says it's from mila.test42@example.com, but it was sent from random.ru."])
+    expect(await hints([], { from: '"3 x 𝗥𝗲: mila.test42" <qx@random.ru>' }, own)).toEqual([said])
+  })
+
+  it('says nothing of other names', async () => {
+    expect(await hints([], { from: 'mila.test42 via Dropbox <no-reply@dropbox.com>' }, own)).toEqual([])
+    expect(await hints([], { from: 'Fynn <qx@random.ru>' }, own)).toEqual([])
+  })
+})
+
+describe('links to file storage anyone can use', () => {
+  const mail = (html, from = 'Shop <qx@random.ru>') =>
+    simpleParser([`From: ${from}`, 'To: me@gmail.com', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', html].join('\r\n'))
+  const said = (host) => `Its links open a page anyone can put up on ${host}.`
+
+  it('says so', async () => {
+    expect(hintsOf(await mail('<a href="https://storage.googleapis.com/bucket/renew.html#x">Renew</a>'), { account: gmail })).toEqual([said('storage.googleapis.com')])
+    expect(hintsOf(await mail('<a href="https://pub-1a2b.r2.dev/x.html">Renew</a>'), { account: gmail })).toEqual([said('r2.dev')])
+    const wrapped = `https://nam01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://x.blob.core.windows.net/a/b.html')}`
+    expect(hintsOf(await mail(`<a href="${wrapped}">Renew</a>`), { account: gmail })).toEqual([said('blob.core.windows.net')])
+  })
+
+  it('says nothing of other links or of someone the user writes to', async () => {
+    expect(hintsOf(await mail('<a href="https://docs.google.com/document/d/1">Notes</a>'), { account: gmail })).toEqual([])
+    expect(hintsOf(await mail('<a href="https://storage.googleapis.com/b/x.pdf">Slides</a>'), { account: gmail, known: new Set(['qx@random.ru']) })).toEqual([])
+  })
+})
+
+describe('mail in Spam', () => {
+  const names = new Map([['anna@example.org', 'Anna Schmidt'], ['ben@example.org', 'Ben']])
+  const spam = async (headers, options = {}) => spamHintsOf(await message(headers, options), { account: gmail, names })
+
+  it('names the address the user writes to someone with the same name at', async () => {
+    expect(await spam([], { from: 'Anna Schmidt <office7@gmail.com>' })).toEqual(['You write to Anna Schmidt at anna@example.org, not at office7@gmail.com.'])
+  })
+
+  it('says nothing of a one-word name, a name sent through a service or the address the user writes to', async () => {
+    expect(await spam([], { from: 'Ben <office7@gmail.com>' })).toEqual([])
+    expect(await spam([], { from: 'Anna Schmidt via Docs <comments@docs.example>' })).toEqual([])
+    expect(await spam([], { from: 'Anna Schmidt <anna@example.org>' })).toEqual([])
+  })
+
+  it('says when nothing confirms the sender', async () => {
+    const unsigned = google(['dkim=permerror header.i=@random.ru', 'spf=pass (google.com: domain of b@other.com) smtp.mailfrom=b@other.com'])
+    expect(await spam(unsigned, { from: 'Shop <x@random.ru>' })).toEqual(['Nothing confirms that this came from random.ru.'])
+    expect(await spam(google(['dkim=pass header.i=@mail.random.ru']), { from: 'Shop <x@random.ru>' })).toEqual([])
+    expect(await spam(google(['dmarc=fail header.from=random.ru']), { from: 'Shop <x@random.ru>' })).toEqual([])
   })
 })

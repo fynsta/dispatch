@@ -127,14 +127,14 @@ export function uidWith(accountId: string, path: string, messageId: string | nul
   return (db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND message_id = ?').get(accountId, path, messageId) as { uid: number } | undefined)?.uid ?? null
 }
 
-/** Lower-cased To and Cc addresses of the messages in `places`; for Sent, the people the user has written to. */
+/** The To and Cc recipients of the messages in `places`, their names by lower-cased address ('' for none); for Sent, the people the user has written to. */
 export function recipients(places: { account: string; path: string }[]) {
-  const found: Set<string> = new Set()
+  const found = new Map<string, string>()
   const db = database()
   if (!db) return found
   const rows = db.prepare('SELECT to_text, cc_text FROM messages WHERE account = ? AND folder = ?')
   for (const { account, path } of places) {
-    for (const row of rows.all(account, path)) for (const [, address] of `${row.to_text} ${row.cc_text}`.matchAll(/<([^<>\s]+@[^<>\s]+)>/g)) found.add(address.toLowerCase())
+    for (const row of rows.all(account, path)) for (const { name, address } of recipientsOf(`${row.to_text}, ${row.cc_text}`)) if (!found.get(address)) found.set(address, name)
   }
   return found
 }

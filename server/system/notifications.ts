@@ -22,7 +22,7 @@ export function toNotify<M extends Matched>(
   settings: Settings,
   account: { id: string },
   messages: M[],
-  writtenTo: () => Set<string>,
+  writtenTo: () => ReadonlyMap<string, string>,
   own: string[] = [],
 ): { messages: (M & { split?: string })[]; sound: boolean; tone?: string } {
   const { notifications = {}, searches } = settings

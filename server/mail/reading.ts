@@ -18,7 +18,7 @@ import { listOf } from './lists.ts'
 import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
 import { fileName } from '../text/filenames.ts'
-import { deceptiveLinks, hintsOf, validatedMark } from '../trust/phishing.ts'
+import { deceptiveLinks, hintsOf, spamHintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
 import { standingWarnings } from '../trust/warnings.ts'
 import { isLocked } from '../trust/protect.ts'
@@ -69,17 +69,19 @@ export type Found = Awaited<ReturnType<typeof enrich>>
 /**
  * What the reader shows of a parsed message besides what it says: its invitation, bounce or receipt, reasons it may not
  * be from whom it claims and links that deceive, and, where nothing says to distrust it, what it books, the code it
- * carries and the page it points to. `known` are the people the user has written to, which helps judge mail that may
- * not be from whom it claims. `holds` is what it books, not what it cancels, by kind.
+ * carries and the page it points to. `written` are the people the user has written to, which helps judge mail that may
+ * not be from whom it claims; `inSpam` adds the reasons real mail too often has to give elsewhere. `holds` is what it
+ * books, not what it cancels, by kind.
  */
-export async function enrich(parsed: Parsed, account: MailAccount, known: Set<string>) {
+export async function enrich(parsed: Parsed, account: MailAccount, written: ReadonlyMap<string, string>, inSpam: boolean) {
+  const known = new Set(written.keys())
   const invitation = inviteOf(account, parsed)
   const meeting = meetingAsk(parsed, invitation)
   const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
   const own = listAccounts().map((a: MailAccount) => a.email)
   const hintsKnowing = (people: Set<string>) => checked('who sent it', () => hintsOf(parsed, { account, known: people, own }), [])
   const sender = people(parsed.from)[0]?.address?.toLowerCase()
-  const hints = hintsKnowing(known)
+  const hints = [...hintsKnowing(known), ...(inSpam ? checked('why it is spam', () => spamHintsOf(parsed, { account, names: written }), []) : [])]
   // What still holds when the user trusts the sender (someone they write to): that the provider couldn't confirm the
   // sender, and what a message the user forwarded claims.
   const whenTrusted = hints.length && sender ? hintsKnowing(new Set([...known, sender])) : []

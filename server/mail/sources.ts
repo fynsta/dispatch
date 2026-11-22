@@ -26,7 +26,7 @@ import * as mailMessages from './messages.ts'
 type ConversationOf = { threadId?: string | null; ids?: string[] }
 type Paged = { messages: Summary[]; next: string | number | null; left?: number }
 
-export type MessageOptions = { whole?: boolean; writtenTo?: () => Set<string> }
+export type MessageOptions = { whole?: boolean; writtenTo?: () => ReadonlyMap<string, string> }
 
 /**
  * Where messages come from: each mail account (via the IMAP modules and the copy in cache.ts) and the sources other
@@ -131,14 +131,15 @@ function mailSource(account: MailAccount): Source {
       return finding.page(account, path, at, oldest, size)
     },
     search: (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => find(account, path, q, deep, at, most),
-    async message(path: string, uid: number | string, { writtenTo = () => new Set<string>() }: MessageOptions = {}): Promise<Message> {
+    async message(path: string, uid: number | string, { writtenTo = () => new Map() }: MessageOptions = {}): Promise<Message> {
       let parsed: Parsed
       try {
         parsed = await readMessage(account, path, uid)
       } catch (error) {
         parsed = await fromCopy(account, path, uid, error)
       }
-      const found = await enrich(parsed, account, writtenTo())
+      const inSpam = (await mailFolders.roleOf(account, path).catch(() => null)) === 'spam'
+      const found = await enrich(parsed, account, writtenTo(), inSpam)
       learnOrganizer(account, parsed)
       for (const [kind, bookings] of Object.entries(found.holds))
         checked('its links to its events', () => keepLinks(account.id, parsed.messageId, kind, bookings), null)

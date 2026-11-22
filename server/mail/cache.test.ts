@@ -313,7 +313,9 @@ describe('the copy of mail', () => {
     cache.put('a', 'Sent', [record({ to: [{ name: 'Ben', address: 'Ben@Example.org' }], cc: [{ address: 'carla@example.net' }] })])
     cache.put('a', 'INBOX', [record({ to: [{ address: 'dora@example.com' }] })])
     cache.put('b', 'Sent', [record({ to: [{ address: 'emil@example.com' }] })])
-    expect([...cached.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort()).toEqual(['ben@example.org', 'carla@example.net', 'emil@example.com'])
+    expect(new Map([...cached.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort())).toEqual(
+      new Map([['ben@example.org', 'Ben'], ['carla@example.net', ''], ['emil@example.com', '']]),
+    )
   })
 
   it('starts again when the copy was made by another version', () => {

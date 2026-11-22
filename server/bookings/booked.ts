@@ -69,7 +69,7 @@ function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] }
  * where the mail has it; for a flight, the mail is the one that booked it first, with the last that changed it
  * (`changed`). Null if no mail has it. `writtenTo` is passed on to sources' `message`.
  */
-export async function bookingOf(id: string, writtenTo: (() => Set<string>) | undefined): Promise<Booking | null> {
+export async function bookingOf(id: string, writtenTo: (() => ReadonlyMap<string, string>) | undefined): Promise<Booking | null> {
   const event = reading.event(id)
   if (!event) return null
   // The booking in the message that matches this event.

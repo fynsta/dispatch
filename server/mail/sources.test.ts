@@ -46,6 +46,16 @@ const kept = (uid, fields) => {
   cache.putHeaders(account.id, 'INBOX', new Map([[uid, 'From: anna@example.com\r\nSubject: Hello']]))
 }
 
+describe('mail in Spam', () => {
+  it('says why it may be spam only there', async () => {
+    const unsigned = { from: 'Shop <x@random.example>', headers: ['Authentication-Results: imap.example.com; spf=pass smtp.mailfrom=b@other.example'] }
+    host.add('INBOX', unsigned)
+    host.add('Junk', unsigned)
+    expect((await sourceOf(account.id).message('INBOX', 1)).hints ?? []).toEqual([])
+    expect((await sourceOf(account.id).message('Junk', 1)).hints).toEqual(['Nothing confirms that this came from random.example.'])
+  })
+})
+
 describe('a message sent on behalf of another address', () => {
   it('says who sent it, from its Sender', async () => {
     host.add('INBOX', { from: 'Support <support@acme.de>', headers: ['Sender: Lena Vogel <lena@acme.de>'] })

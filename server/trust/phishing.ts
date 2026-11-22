@@ -5,6 +5,7 @@ import { getDomain, parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Person } from '../api/mail.js'
 import { forwardInText, personIn } from '../mail/forwarded.ts'
+import { bareSubject } from '../mail/quoting.ts'
 import { domainOf, peopleIn } from '../text/addresses.ts'
 import { linksIn } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
@@ -29,7 +30,10 @@ type AuthResult = { method: string; result: string; props: Record<string, string
  * - the sender's display name claims a different person or brand than the address;
  * - the sender's domain only looks like one the user writes to or a popular one;
  * - a stranger sent password-protected files that virus checks can't inspect;
+ * - a stranger's name is the user's own address;
+ * - a stranger's links go to storage where anyone can put up a page;
  * - the same name and lookalike checks for the sender of a message forwarded inside this one.
+ * Mail in Spam also gets `spamHintsOf`: a name the user writes to at another address, and no result confirming the sender.
  * Separately, `deceptiveLinks` finds links whose text is an address on a different site than the link goes to.
  */
 
@@ -78,6 +82,9 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
     if (like) hints.push(like)
     const locked = !fromUser(parsed, own, account) && lockedFiles(parsed)
     if (locked) hints.push(locked)
+    if (!claimed && !own.some((o) => o.toLowerCase() === address) && namedAsUser(from.name ?? '', own)) hints.push("This uses your address as its name, but wasn't sent by you.")
+    const storage = openStorageIn(parsed)
+    if (storage) hints.push(`Its links open a page anyone can put up on ${storage}.`)
   }
   // A different Reply-To is common (mailing lists, help desks), so mention it only alongside another hint.
   if (hints.length) {
@@ -96,6 +103,32 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
   }
   return [...new Set(hints)]
 }
+
+/**
+ * Sentences saying why mail in Spam may not be from whom it claims, besides `hintsOf`'s: reasons too much real mail has
+ * to give elsewhere. `names` are the people the user writes to, by address.
+ */
+export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: Receiver; names: ReadonlyMap<string, string> }) {
+  const from = [parsed.from?.value ?? []].flat()[0]
+  const address = from?.address?.toLowerCase()
+  if (!address?.includes('@') || names.has(address)) return []
+  const domain = domainToASCII(domainOf(address)) || domainOf(address)
+  const hints: string[] = []
+  const elsewhere = addressesNamed(from.name ?? '', names)
+  if (elsewhere.length) hints.push(`You write to ${from.name} at ${elsewhere.join(' and ')}, not at ${address}.`)
+  if (!unauthenticated(parsed, account, domain) && unconfirmed(parsed, account, domain)) hints.push(`Nothing confirms that this came from ${shown(home(domain))}.`)
+  return hints
+}
+
+/** The addresses (two at most) at which the user writes to someone named `name`, a name of two words or more not sent through a service. */
+function addressesNamed(name: string, names: ReadonlyMap<string, string>) {
+  const key = personKey(name)
+  if (key.split(' ').length < 2 || patternsFor('onBehalf').some((p) => p.test(name))) return []
+  return [...names].filter(([, named]) => personKey(named) === key).map(([address]) => address).slice(0, 2)
+}
+
+/** A person's name compared by look, without what follows a "|" ("Anna Schmidt | Example Inc"). */
+const personKey = (name: string) => nameKey(name.split('|')[0]).replace(/\s+/g, ' ').trim()
 
 // Click-tracking domains used by newsletters; a link through one doesn't reveal its final destination.
 const TRACKERS = new Set(
@@ -234,6 +267,25 @@ function lockedFiles(parsed: ParsedMail) {
   return `${what} password-protected, so your mail provider couldn't check ${locked.length > 1 ? 'them' : 'it'} for viruses${passwordNote}.`
 }
 
+/** Whether a sender's name is one of the user's `own` addresses or what comes before its @, behind any "3 x Re:". */
+function namedAsUser(name: string, own: string[]) {
+  const bare = bareSubject(name.normalize('NFKC').replace(/^\d+\s*x\s*/i, '')).toLowerCase()
+  return Boolean(bare) && own.some((o) => bare === o.toLowerCase() || bare === o.toLowerCase().split('@')[0])
+}
+
+// Hosts where anyone can put up a page, so a link there says nothing about who made it.
+const OPEN_STORAGE = /(?:^|\.)(storage\.googleapis\.com|firebasestorage\.googleapis\.com|blob\.core\.windows\.net|r2\.dev|s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com|digitaloceanspaces\.com|backblazeb2\.com|ipfs\.io|dweb\.link)$/
+
+/** The first `OPEN_STORAGE` host the message's links go to, once unwrapped. */
+function openStorageIn(parsed: ParsedMail) {
+  if (!parsed.html) return null
+  for (const { href } of linksIn(parsed.html)) {
+    const storage = URL.canParse(href) && new URL(destinationOf(href)).hostname.toLowerCase().match(OPEN_STORAGE)?.[1]
+    if (storage) return storage
+  }
+  return null
+}
+
 /**
  * Whether the message is from one of the user's `own` addresses and provably theirs: `account`'s provider confirmed the
  * sender, or it was never delivered (a copy in Sent or Drafts). Google and Microsoft write their results on all mail
@@ -257,7 +309,7 @@ function unauthenticated(parsed: ParsedMail, account: Receiver | undefined, doma
   const results = trustedResults(parsed.headerLines ?? [], account)
   if (!results) return null
   const of = (method: string) => results.filter((r) => r.method === method)
-  const aligned = (d?: string) => Boolean(d) && home(d) === home(domain)
+  const aligned = alignedWith(domain)
   // Microsoft's composite authentication result; unlike DMARC it accounts for forwarding (via ARC).
   if (of('compauth').some((r) => r.result === 'pass')) return null
   const dmarc = of('dmarc')
@@ -273,6 +325,21 @@ function unauthenticated(parsed: ParsedMail, account: Receiver | undefined, doma
   if (spfFailed && !dkimPassed.some((r) => aligned(signer(r)))) return home(domain)
   return null
 }
+
+/**
+ * Whether no result of the account's provider ties the message to `domain`: no DMARC or composite pass, and no passing
+ * DKIM signature or SPF check of that domain.
+ */
+function unconfirmed(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
+  const results = trustedResults(parsed.headerLines ?? [], account)
+  if (!results) return false
+  const aligned = alignedWith(domain)
+  const ties = (r: AuthResult) =>
+    r.method === 'dmarc' || r.method === 'compauth' || (r.method === 'dkim' && aligned(signer(r))) || (r.method === 'spf' && aligned(domainOf(r.props['smtp.mailfrom'])))
+  return !results.some((r) => r.result === 'pass' && ties(r))
+}
+
+const alignedWith = (domain: string) => (d?: string) => Boolean(d) && home(d) === home(domain)
 
 const signer = (r: AuthResult) => r.props['header.d'] ?? domainOf(r.props['header.i'])
 
