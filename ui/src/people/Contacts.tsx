@@ -307,7 +307,7 @@ function birthdayOf(birthday: string, now: Date) {
 function lastOf(c: ContactRow) {
   if (!c.last) return <span className="date">{c.directory && !c.saved ? t('Directory') : t('Saved')}</span>
   const counts = t('{fromYou} from you, {fromThem} from them', { fromYou: c.fromYou, fromThem: c.fromThem })
-  const lastWriter = c.unanswered ? t('Their last message waits for your answer') : c.lastFrom === 'you' ? t('You wrote last') : t('They wrote last')
+  const lastWriter = c.unanswered ? t('Waiting for your answer') : c.lastFrom === 'you' ? t('You wrote last') : t('They wrote last')
   return (
     <span className={c.unanswered ? 'date contact-waits' : 'date'} title={`${lastWriter} · ${counts}`}>
       {c.lastFrom === 'you' && <ArrowUpRight size={12} aria-label={t('You wrote last')} />}

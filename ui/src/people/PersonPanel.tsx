@@ -251,7 +251,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 <MessagesSquare size={15} />
               </dt>
               <dd>
-                <div className="numbers">{counted(info.count, since(info.since!), info.syncing)}</div>
+                <div className="numbers">{counted(info.count, info.since!, info.syncing)}</div>
                 {!info.bulk && (
                   <div className="muted small">
                     {[
@@ -265,7 +265,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 {info.unanswered && (
                   <div className="person-waits">
                     <button className="person-waits-open" onClick={() => onOpen({ kind: 'conversation', summary: info.unanswered! })}>
-                      {t('Their last message waits for your answer')}
+                      {t('Waiting for your answer')}
                     </button>
                     {onDone && (
                       <button className="person-done" title={t('It needs no answer: mark it done')} onClick={() => onDone(info.unanswered!)}>
@@ -397,9 +397,15 @@ function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
 }
 
 
-/** Message count with someone and since when; says "so far" while syncing. */
+/** Message count with someone and since when, or "this month" for mail that began this month; says "so far" while syncing. */
 function counted(count: number, from: string, syncing: boolean) {
-  const parts = { n: <strong key="n">{count}</strong>, since: from }
+  const start = new Date(from)
+  const now = new Date()
+  const parts = { n: <strong key="n">{count}</strong>, since: since(start) }
+  if (start.getFullYear() === now.getFullYear() && start.getMonth() === now.getMonth()) {
+    if (syncing) return count === 1 ? tx('{n} message this month so far', parts) : tx('{n} messages this month so far', parts)
+    return count === 1 ? tx('{n} message this month', parts) : tx('{n} messages this month', parts)
+  }
   if (syncing) return count === 1 ? tx('{n} message since {since} so far', parts) : tx('{n} messages since {since} so far', parts)
   return count === 1 ? tx('{n} message since {since}', parts) : tx('{n} messages since {since}', parts)
 }
@@ -408,7 +414,6 @@ function counted(count: number, from: string, syncing: boolean) {
 const together = (date: string) => date.replace(/ /g, '\u00a0')
 
 /** Month (and year if not this year) when mail with someone started. */
-function since(iso: string) {
-  const date = new Date(iso)
+function since(date: Date) {
   return date.toLocaleDateString(locale(), date.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
 }

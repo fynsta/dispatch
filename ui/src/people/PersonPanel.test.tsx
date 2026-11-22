@@ -320,10 +320,18 @@ describe('the person panel', () => {
     server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, unanswered: lunch } : nobody(params.get('address')!)))
     await readPlan()
     press('[')
-    await waitFor(() => expect(panel()!.querySelector('.person-waits-open')?.textContent).toBe('Their last message waits for your answer'))
+    await waitFor(() => expect(panel()!.querySelector('.person-waits-open')?.textContent).toBe('Waiting for your answer'))
     fireEvent.click(panel()!.querySelector('.person-waits-open')!)
     await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Lunch?'))
     expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
+  })
+
+  it('counts mail that began this month as this month’s', async () => {
+    const server = await start()
+    server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, count: 3, since: new Date().toISOString() } : nobody(params.get('address')!)))
+    await readPlan()
+    press('[')
+    await waitFor(() => expect(panel()!.querySelector('.numbers')?.textContent).toBe('3 messages this month'))
   })
 
   it('marks their waiting message as needing no answer', async () => {

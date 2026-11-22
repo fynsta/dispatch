@@ -44,7 +44,7 @@ export default {
   'Take {name} out of {group}': '{name} aus {group} nehmen',
   'You wrote last': 'Du hast zuletzt geschrieben',
   'They wrote last': 'Sie haben zuletzt geschrieben',
-  'Their last message waits for your answer': 'Ihre letzte Nachricht wartet auf deine Antwort',
+  'Waiting for your answer': 'Wartet auf deine Antwort',
   'Add people to {group}…': 'Personen zu {group} hinzufügen …',
   'Add {name}': '{name} hinzufügen',
   'New name for {group}…': 'Neuer Name für {group} …',
