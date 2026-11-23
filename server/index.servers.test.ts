@@ -327,7 +327,8 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect((await api('scheduled')).sends).toEqual([expect.objectContaining({ id, subject, to: 'carla@example.com' })])
     // The schedule looks for what is due every 20 seconds.
     await eventually(() => delivered(`subject:"${subject}"`).then((list) => list.length), 30_000)
-    expect((await api('scheduled')).sends).toEqual([])
+    // It leaves the schedule once sending has returned, a moment after Mailpit has it.
+    await eventually(() => api('scheduled').then(({ sends }) => sends.length === 0))
     // The notice follows once the copy is filed in Sent, a moment after Mailpit has the message.
     await eventually(() => events.some((e) => e.type === 'notice' && e.text === `Sent “${subject}”`))
   })

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ImapFlow } from 'imapflow'
 import { raw, seeder, serversReady, testAccount, eventually } from '../../test/mail-servers.ts'
+import * as changes from './changes.ts'
 import * as connections from './connections.ts'
 import * as finding from './finding.ts'
 import * as imap from './imap.ts'

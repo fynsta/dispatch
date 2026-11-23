@@ -60,7 +60,9 @@ afterEach(() => db.close())
 describe('an account’s task lists on its CalDAV server', () => {
   it('finds the lists that hold tasks', async () => {
     await put(path, 'plants', todo('plants', 'Water the plants', ['DUE;VALUE=DATE:20261023', 'PRIORITY:1']))
-    await put(path, 'old', todo('old', 'Back up the laptop', ['STATUS:COMPLETED', 'COMPLETED:20261021T100000Z']))
+    // Done tasks are listed for 30 days, so it is done yesterday whenever the test runs.
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().replace(/[-:]|\.\d+/g, '')
+    await put(path, 'old', todo('old', 'Back up the laptop', ['STATUS:COMPLETED', `COMPLETED:${yesterday}`]))
     expect(await syncing.refreshNow(account.id)).toBe(true)
     expect(reading.lists().filter(mine).map((l) => [l.name, l.source])).toEqual([
       ['Reminders', account.id],
