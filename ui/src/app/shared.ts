@@ -5,10 +5,11 @@ import { computer } from '../platform'
 import type { Section } from '../settings/sections'
 import type { Thread } from '../mail/threads'
 import type { Trash } from '../mail/FolderDialogs'
+import type { Shown } from '../mail/FileViewer'
 import type { Choice } from '../times'
 import { t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, FolderSize, Message, Summary } from '../../../server/api/mail.js'
+import type { Folder, FolderSize, Summary } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
@@ -28,7 +29,7 @@ export type Overlay =
   | { name: 'new-filter'; accountIds: string[]; query?: string }
   | { name: 'split'; query: string }
   | { name: 'source'; summary: Summary }
-  | { name: 'file'; summary: Summary; files: Message['attachments']; at: number }
+  | { name: 'file'; files: Shown[]; at: number }
   | { name: 'subscribe' }
   /** `fromSettings` when Settings → Calendars asked, which closing goes back to. */
   | { name: 'subscribe-calendar'; fromSettings?: boolean }

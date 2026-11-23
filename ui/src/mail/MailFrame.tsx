@@ -47,6 +47,7 @@ export const frameStyle = (dark: boolean, size: number) => {
   pre { white-space: pre-wrap; }
   /* An image left off keeps its place as a box, shown on a click. */
   img[data-blocked-src] { display: inline-block; min-width: 24px; min-height: 24px; border-radius: 4px; background: color-mix(in srgb, ${ink} 7%, transparent) url("data:image/svg+xml,${IMAGE_OFF(muted)}") center / 16px no-repeat; vertical-align: middle; cursor: pointer; }
+  .dispatch-pictures img:not(a img, [data-blocked-src]) { cursor: zoom-in; }
   a { color: ${link}; }
   /* Form controls a feed sends without its site's stylesheet, as Substack's subscribe box. :where keeps them below any
      mail's own rules. */
@@ -138,6 +139,7 @@ export function MailFrame({
   onSelection,
   onImage,
   onShowImage,
+  onPicture,
   onOpen,
   onHover,
   onPerson,
@@ -157,6 +159,8 @@ export function MailFrame({
   onSelection?: (text: string, x: number, y: number) => void
   onImage?: (src: string, x: number, y: number, link?: string) => void
   onShowImage?: (src: string) => void
+  /** A picture that isn't a link was clicked, to show it larger. */
+  onPicture?: (src: string, name: string) => void
   /** A link was clicked, before it opens; returning true prevents opening because the reader asks first. */
   onOpen?: (url: string) => boolean
   /** The link under the pointer and the pointer's window position; null when the pointer leaves it. */
@@ -178,7 +182,10 @@ export function MailFrame({
 
   const pieces = useRef<Piece[]>([])
   const [laidOut, setLaidOut] = useState(0)
+  // How far the mail is pinched larger than it fits.
+  const scale = useRef(1)
   useLayoutEffect(() => {
+    scale.current = 1
     const doc = frame.current!.contentDocument!
     doc.open()
     doc.write(source)
@@ -194,7 +201,7 @@ export function MailFrame({
   function measure() {
     const doc = frame.current?.contentDocument
     if (!doc) return
-    fitWidth(doc)
+    fitWidth(doc, scale.current)
     const own = Math.ceil(doc.documentElement.getBoundingClientRect().height)
     setHeight(own < frame.current!.clientHeight ? own : Math.max(own, doc.documentElement.scrollHeight))
   }
@@ -243,9 +250,20 @@ export function MailFrame({
       const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
       if (link?.matches('.dispatch-forwarded-from') && onPerson) return void (e.preventDefault(), onPerson(personOf(link)))
       if (link && onOpen?.(link.href)) return void e.preventDefault()
+      if (link) return
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
-      if (image && onShowImage && !link) (e.preventDefault(), onShowImage(image))
+      if (image && onShowImage) return void (e.preventDefault(), onShowImage(image))
+      const picture = target?.closest?.('img') as HTMLImageElement | null
+      if (picture && onPicture) (e.preventDefault(), onPicture(picture.currentSrc || picture.src, picture.alt.trim() || t('Image')))
     }
+    // Pinching, which reaches the page as a wheel with Ctrl held, zooms the mail.
+    const pinch = (e: WheelEvent) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      scale.current = Math.min(Math.max(scale.current * Math.exp(-e.deltaY / 100), 1), MOST)
+      measure()
+    }
+    doc.addEventListener('wheel', pinch, { passive: false })
     // A middle click opens a link in a new window without a click event, so the reader's confirmation is applied here too.
     doc.onauxclick = (e) => {
       const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
@@ -266,8 +284,9 @@ export function MailFrame({
       else onHover?.(href.startsWith('#') ? null : link?.href ?? null, at.left + e.clientX, at.top + e.clientY)
     }
     doc.documentElement.onmouseleave = () => onHover?.(null)
+    if (onPicture) doc.documentElement.classList.add('dispatch-pictures')
     onReady?.()
-    return () => sizes?.disconnect()
+    return () => (sizes?.disconnect(), doc.removeEventListener('wheel', pinch))
   }
 
   // Chromium answers the mail's prefers-color-scheme from the frame's own color-scheme, not its document's; left to
@@ -332,14 +351,18 @@ function backArrows(doc: Document) {
 
 // Minimum zoom: mail wider than this shrinks no further and scrolls sideways, since smaller text would be unreadable.
 const SMALLEST = 0.5
+// How far pinching zooms mail in, as a multiple of its fitted size.
+const MOST = 4
 
 /** Shrinks mail laid out wider than its frame (newsletters' fixed-width tables) to fit, like Gmail's apps, instead of
- * scrolling sideways. Measured at natural size each time, adding the right padding that overflow leaves out. */
-function fitWidth(doc: Document) {
+ * scrolling sideways, then zooms it by the `scale` pinched. Measured at natural size each time, adding the right padding
+ * that overflow leaves out. */
+function fitWidth(doc: Document, scale: number) {
   const root = doc.documentElement
   doc.body.style.zoom = ''
   const wide = root.scrollWidth + (parseFloat(doc.defaultView?.getComputedStyle(doc.body).paddingRight ?? '') || 0)
-  if (root.scrollWidth > root.clientWidth + 1) doc.body.style.zoom = String(Math.max(root.clientWidth / wide, SMALLEST))
+  const fit = root.scrollWidth > root.clientWidth + 1 ? Math.max(root.clientWidth / wide, SMALLEST) : 1
+  if (fit * scale !== 1) doc.body.style.zoom = String(fit * scale)
 }
 
 const PIXELS = /^\s*\d+(?:\.\d+)?(?:px)?\s*$/

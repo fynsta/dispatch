@@ -1,27 +1,40 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FileViewer } from './FileViewer'
+import { FileViewer, shownFiles } from './FileViewer'
 import type { Summary } from '../../../server/api/mail.js'
 
 const summary = { accountId: 'a1', folder: 'INBOX', uid: 7 } as Summary
-const files = [
+const files = shownFiles(summary, [
   { index: 0, filename: 'report.pdf', contentType: 'application/pdf', size: 2048 },
+  { index: 1, filename: 'Budget.xlsx', contentType: 'application/vnd.ms-excel', size: 512 },
   { index: 2, filename: 'prices.csv', contentType: 'text/csv', size: 10 },
   { index: 3, filename: 'beach.jpg', contentType: 'image/jpeg', size: 4096 },
-]
+])
+
+/** A picture 2000 by 1000 pixels in a box 800 by 600, laid out as Chromium would: fitted, it is 800 wide. */
+function laidOut(img: HTMLElement) {
+  const box = img.parentElement!
+  Object.defineProperties(img, { naturalWidth: { value: 2000 }, naturalHeight: { value: 1000 } })
+  Object.defineProperties(box, { clientWidth: { value: 800 }, clientHeight: { value: 600 } })
+  img.getBoundingClientRect = () => {
+    const width = parseFloat(img.style.width) || 800
+    return { left: 0, top: 0, width, height: width / 2 } as DOMRect
+  }
+  return box
+}
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('a file shown in the window', () => {
   it('shows a PDF in a frame rather than saving it', () => {
-    render(<FileViewer summary={summary} files={files} at={0} onClose={() => {}} />)
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
     expect(screen.getByTitle('report.pdf')).toHaveAttribute('src', '/api/attachment?account=a1&folder=INBOX&uid=7&index=0&view=1')
     expect(screen.getByText('1 of 3')).toBeInTheDocument()
   })
 
   it('goes to the other files with ← and →, round', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('a,b\n1,2')))
-    render(<FileViewer summary={summary} files={files} at={0} onClose={() => {}} />)
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
     const dialog = screen.getByRole('dialog')
     fireEvent.keyDown(dialog, { key: 'ArrowRight' })
     expect(await screen.findByText(/a,b/)).toBeInTheDocument()
@@ -33,10 +46,38 @@ describe('a file shown in the window', () => {
 
   it('closes with Space and saves with its button', () => {
     const onClose = vi.fn()
-    render(<FileViewer summary={summary} files={files.slice(2)} at={0} onClose={onClose} />)
+    render(<FileViewer files={files.slice(2)} at={0} onClose={onClose} />)
     expect(screen.queryByText(/of/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Save…' })).toHaveAttribute('download', 'beach.jpg')
     fireEvent.keyDown(screen.getByRole('dialog'), { key: ' ' })
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('zooms a picture to its own size on a click, and back', () => {
+    render(<FileViewer files={files.slice(2)} at={0} onClose={() => {}} />)
+    const img = screen.getByRole('img', { name: 'beach.jpg' })
+    const box = laidOut(img)
+    fireEvent.click(img, { clientX: 400, clientY: 200 })
+    expect(img).toHaveStyle({ width: '2000px' })
+    expect(box).toHaveClass('zoomed')
+    expect(box.scrollLeft).toBe(600)
+    fireEvent.click(img)
+    expect(box).not.toHaveClass('zoomed')
+  })
+
+  it('zooms a picture by pinching, no smaller than it fits', () => {
+    render(<FileViewer files={files.slice(2)} at={0} onClose={() => {}} />)
+    const img = screen.getByRole('img', { name: 'beach.jpg' })
+    const box = laidOut(img)
+    fireEvent.wheel(img, { ctrlKey: true, deltaY: -50 })
+    expect(parseFloat(img.style.width)).toBeCloseTo(800 * Math.exp(0.5))
+    fireEvent.wheel(img, { ctrlKey: true, deltaY: 500 })
+    expect(box).not.toHaveClass('zoomed')
+  })
+
+  it('doesn’t offer to save a picture from a message’s text', () => {
+    render(<FileViewer files={[{ filename: 'Chart', url: 'https://example.com/chart.png', look: 'picture', saves: false }]} at={0} onClose={() => {}} />)
+    expect(screen.getByRole('img', { name: 'Chart' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Save…' })).toBeNull()
   })
 })

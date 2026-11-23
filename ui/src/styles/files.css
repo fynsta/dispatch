@@ -311,6 +311,26 @@
   object-fit: contain;
 }
 
+/* safe: a zoomed picture's overflow goes right and down, where scrolling reaches it, rather than half off each side. */
+.file-viewer-picture {
+  display: grid;
+  align-self: stretch;
+  justify-self: stretch;
+  grid-template: 100% / 100%;
+  place-items: safe center;
+  overflow: auto;
+}
+
+.file-viewer-picture img {
+  cursor: zoom-in;
+}
+
+.file-viewer-picture.zoomed img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+
 .file-viewer-body iframe {
   width: 100%;
   height: 100%;

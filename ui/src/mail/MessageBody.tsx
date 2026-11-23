@@ -355,7 +355,7 @@ export function MessageBody({
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
       {html ? (
         <div className="mail-frame">
-          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
+          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
           <Trackers trackers={trackers} />
           {coloured && (
             <button className="colours" title={asSent ? t('Dark colors') : t('Original colors')} aria-label={asSent ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!asSent)}>

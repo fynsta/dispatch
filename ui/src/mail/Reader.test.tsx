@@ -1115,6 +1115,19 @@ describe('HTML mail', () => {
     expect(framed(frame())).toContain('<img data-blocked-src="https://images.example.com/a.png">')
   })
 
+  it('shows a picture larger when clicked, unless it is a link', async () => {
+    const picture = vi.fn()
+    const dot = 'data:image/png;base64,iVBORw0KGgo='
+    const { message, bodies } = html(`<img src="${dot}" alt="Chart"><a href="https://shop.example/"><img src="${dot}" alt="Shop"></a>`)
+    open([message], { quickLook: { shows: () => true, open: vi.fn(), picture } }, bodies)
+    await waitFor(() => expect(frame().contentDocument!.images).toHaveLength(2))
+    const [chart, shop] = frame().contentDocument!.images
+    fireEvent.click(shop)
+    expect(picture).not.toHaveBeenCalled()
+    fireEvent.click(chart)
+    expect(picture).toHaveBeenCalledWith(dot, 'Chart')
+  })
+
   it('trusts the sender for good when asked', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)

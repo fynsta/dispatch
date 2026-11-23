@@ -5,7 +5,7 @@ import { folderAt, folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { printDocument } from '../mail/print'
 import { fileName } from '../../../server/text/filenames.ts'
-import type { QuickLook } from '../mail/FileViewer'
+import { shownFiles, type QuickLook } from '../mail/FileViewer'
 import { lookOf } from '../../../server/mail/filekinds.ts'
 import { useScreen } from './screen'
 import type { ReaderControl } from '../mail/Reader'
@@ -32,15 +32,19 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   async function quickLook(summary: Summary, index: number) {
     try {
       const { attachments } = await bodies.get(summary)
-      const files = attachments.filter(lookOf)
-      const at = files.findIndex((f) => f.index === index)
-      if (at >= 0) return setOverlay({ name: 'file', summary, files, at })
+      const shown = attachments.filter(lookOf)
+      const at = shown.findIndex((f) => f.index === index)
+      if (at >= 0) return setOverlay({ name: 'file', files: shownFiles(summary, shown), at })
       await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })
     } catch (e) {
       notify((e as Error).message)
     }
   }
-  const look: QuickLook = { shows: (file) => Boolean(lookOf(file)) || desktop.quickLook, open: quickLook }
+  const look: QuickLook = {
+    shows: (file) => Boolean(lookOf(file)) || desktop.quickLook,
+    open: quickLook,
+    picture: (url, filename) => setOverlay({ name: 'file', files: [{ filename, url, look: 'picture', saves: false }], at: 0 }),
+  }
 
   /**
    * The open conversation as one document to print, with every message (folded or not), or with `one` only the
