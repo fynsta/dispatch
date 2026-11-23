@@ -75,7 +75,27 @@ export function missed(accountId: string, error: unknown, from: number) {
   if (unreachable(error) && !sleptSince(from)) wentDown(accountId)
 }
 
+// When a server last answered, even with a refusal: the network worked then.
+let answered = 0
+const QUIET = 5 * 60_000
+
+export const heard = () => {
+  answered = Date.now()
+}
+
+/**
+ * Whether an attempt begun at `from` failed through no fault of its server's: the Mac slept through it, or no server
+ * has answered for a while, as just after waking. A refusal is an answer.
+ */
+export function nobodysFault(error: unknown, from: number) {
+  if (sleptSince(from)) return true
+  if (unreachable(error)) return Date.now() - answered > QUIET
+  heard()
+  return false
+}
+
 export function cameBack(accountId: string) {
+  heard()
   if (!down.delete(accountId)) return
   listeners.forEach((listener) => listener(accountId, true))
 }

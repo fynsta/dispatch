@@ -7,7 +7,7 @@ import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
 import { during } from './stalls.ts'
 import { mayRead, whenShownAgain } from './onScreen.ts'
-import { sleptSince, unreachable } from './net/reach.ts'
+import { heard, nobodysFault, unreachable } from './net/reach.ts'
 
 /**
  * What is fetched: the `area`, which the log and the rounds say, the `table` of its rows, and what `one` of them and `many`
@@ -87,9 +87,7 @@ export function fetched(db: DatabaseSync, kind: Kind, id: string, { set = {}, or
 const failuresOf = (db: DatabaseSync, kind: Kind, id: string) =>
   (db.prepare(`SELECT failures FROM ${kind.table} WHERE id = ?`).get(id) as { failures: number } | undefined)?.failures ?? 0
 
-/**
- * Marks a row failed now, saying `message` (null says nothing yet), one more time, with `set` on it, and logs `error` once.
- */
+/** Marks a row failed one more time, saying `message`, with `set` on it, and logs `error` once. */
 export function failed(db: DatabaseSync, kind: Kind, id: string, { message, error, set = {} }: { message: string | null; error: unknown; set?: Record<string, SQLInputValue> }) {
   db.prepare(`UPDATE ${kind.table} SET checked = ?, failures = failures + 1, error = ?${assignments(set, {})} WHERE id = ?`)
     .run(new Date().toISOString(), message, ...Object.values(set), id)
@@ -105,37 +103,26 @@ const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${i
  */
 export type LeaveAlone = { gone: string; longest: number }
 
-// When a source last answered, even with a refusal: the network worked then.
-let answered = 0
-// A Mac just woken often has no network yet, and then reaches no source at all.
-const QUIET = 5 * 60_000
-
-const offline = (error: unknown) => unreachable(error) && Date.now() - answered > QUIET
-
 /**
- * Fetches what changed in a row and takes it in: `changes()` asks its source, and `apply(changes)` takes them into the copy,
- * returning whether anything changed, unless `held()` says what waits for the server has the copy meanwhile. A row its
- * source no longer has (404, 410) asks `gone()` whether it went from the copy, as listing them again finds; any other
- * failure is marked on the row, and with `leaveAlone`, how long its site asks to be left alone, unless the Mac slept
- * through it or nothing has answered for a while. A source not reached says so only when it was missed the time before
- * too: a Mac just woken misses every source at once. Resolves to whether anything changed.
+ * Fetches a row's `changes()` from its source and `apply`s them, unless `held()`; resolves to whether anything changed.
+ * A row its source no longer has asks `gone()` whether it went.
  */
 export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held = () => false, apply, gone, leaveAlone }: { changes: () => Promise<C>; held?: () => boolean; apply: (changes: C) => boolean; gone?: () => Promise<boolean>; leaveAlone?: LeaveAlone }) {
   const from = Date.now()
   try {
     const found = await changes()
-    answered = Date.now()
+    heard()
     if (held()) return false
     const changed = apply(found)
     workingAgain(kind, id)
     return changed
   } catch (caught) {
     const error = caught as Error & { status?: number; wait?: number }
-    if (sleptSince(from) || offline(error)) return false
-    if (!unreachable(error)) answered = Date.now()
+    if (nobodysFault(error, from)) return false
     if ((error.status === 404 || error.status === 410) && gone && (await gone())) return true
     const left = leaveAlone && error.status === 410
     const due = error.wait && leaveAlone ? new Date(Date.now() + Math.min(error.wait, leaveAlone.longest)).toISOString() : null
+    // A Mac just woken misses every source at once, so a first miss says nothing.
     const message = left ? leaveAlone.gone : unreachable(error) && !failuresOf(db(), kind, id) ? null : error.message
     failed(db(), kind, id, { message, error, set: leaveAlone ? { gone: left ? 1 : 0, due } : {} })
     return false

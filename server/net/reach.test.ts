@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isDown, missed, reset } from './reach.ts'
+import { cameBack, isDown, missed, nobodysFault, reset } from './reach.ts'
 
 const unreached = Object.assign(new Error('Failed to establish connection in required time'), { code: 'CONNECT_TIMEOUT' })
 
@@ -25,5 +25,13 @@ describe('missed', () => {
     vi.setSystemTime(from + 15 * 60_000)
     missed('acc', unreached, from)
     expect(isDown('acc')).toBe(false)
+  })
+})
+
+describe('nobodysFault', () => {
+  it('blames no server while none answers, until a mail server comes back', () => {
+    expect(nobodysFault(unreached, Date.now())).toBe(true)
+    cameBack('acc')
+    expect(nobodysFault(unreached, Date.now())).toBe(false)
   })
 })
