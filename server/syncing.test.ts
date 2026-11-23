@@ -94,7 +94,9 @@ describe('fetchInto', () => {
     expect(row('x')).toMatchObject({ failures: 0, error: null, checked: null })
     await fetchInto(() => db, KIND, 'x', { changes: async () => 'got', apply: () => true })
     await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })
-    expect(row('x')).toMatchObject({ failures: 1, error: 'Couldn’t reach example.com.' })
+    expect(row('x')).toMatchObject({ failures: 1, error: null })
+    await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })
+    expect(row('x')).toMatchObject({ failures: 2, error: 'Couldn’t reach example.com.' })
   })
 })
 

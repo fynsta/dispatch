@@ -84,10 +84,13 @@ export function fetched(db: DatabaseSync, kind: Kind, id: string, { set = {}, or
     .run(new Date().toISOString(), ...Object.values(set), ...Object.values(orKept), id)
 }
 
+const failuresOf = (db: DatabaseSync, kind: Kind, id: string) =>
+  (db.prepare(`SELECT failures FROM ${kind.table} WHERE id = ?`).get(id) as { failures: number } | undefined)?.failures ?? 0
+
 /**
- * Marks a row failed now, saying `message`, one more time, with `set` on it, and logs `error` once.
+ * Marks a row failed now, saying `message` (null says nothing yet), one more time, with `set` on it, and logs `error` once.
  */
-export function failed(db: DatabaseSync, kind: Kind, id: string, { message, error, set = {} }: { message: string; error: unknown; set?: Record<string, SQLInputValue> }) {
+export function failed(db: DatabaseSync, kind: Kind, id: string, { message, error, set = {} }: { message: string | null; error: unknown; set?: Record<string, SQLInputValue> }) {
   db.prepare(`UPDATE ${kind.table} SET checked = ?, failures = failures + 1, error = ?${assignments(set, {})} WHERE id = ?`)
     .run(new Date().toISOString(), message, ...Object.values(set), id)
   log.failing(`${kind.area} ${id}`, `${kind.area}: could not fetch`, { [kind.one]: id, error })
@@ -114,7 +117,8 @@ const offline = (error: unknown) => unreachable(error) && Date.now() - answered 
  * returning whether anything changed, unless `held()` says what waits for the server has the copy meanwhile. A row its
  * source no longer has (404, 410) asks `gone()` whether it went from the copy, as listing them again finds; any other
  * failure is marked on the row, and with `leaveAlone`, how long its site asks to be left alone, unless the Mac slept
- * through it or nothing has answered for a while. Resolves to whether anything changed.
+ * through it or nothing has answered for a while. A source not reached says so only when it was missed the time before
+ * too: a Mac just woken misses every source at once. Resolves to whether anything changed.
  */
 export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held = () => false, apply, gone, leaveAlone }: { changes: () => Promise<C>; held?: () => boolean; apply: (changes: C) => boolean; gone?: () => Promise<boolean>; leaveAlone?: LeaveAlone }) {
   const from = Date.now()
@@ -132,7 +136,8 @@ export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: strin
     if ((error.status === 404 || error.status === 410) && gone && (await gone())) return true
     const left = leaveAlone && error.status === 410
     const due = error.wait && leaveAlone ? new Date(Date.now() + Math.min(error.wait, leaveAlone.longest)).toISOString() : null
-    failed(db(), kind, id, { message: left ? leaveAlone.gone : error.message, error, set: leaveAlone ? { gone: left ? 1 : 0, due } : {} })
+    const message = left ? leaveAlone.gone : unreachable(error) && !failuresOf(db(), kind, id) ? null : error.message
+    failed(db(), kind, id, { message, error, set: leaveAlone ? { gone: left ? 1 : 0, due } : {} })
     return false
   }
 }
