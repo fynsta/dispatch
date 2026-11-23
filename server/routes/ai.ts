@@ -4,6 +4,7 @@ import { askMail, searchesFor } from '../ai/ask.ts'
 import { understood } from '../ai/said.ts'
 import * as cache from '../mail/cache.ts'
 import * as cached from '../mail/cacheReading.ts'
+import { ID as FEEDS_ID } from '../feeds/store.ts'
 import * as log from '../log.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { keyOf, readText, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summary.ts'
@@ -81,7 +82,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   app.post('/api/translate', async (req, res) => {
     const { accountId, texts, language = 'en', from } = req.body ?? {}
     if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) return res.status(400).json({ error: t('There is no text to translate.') })
-    if (!findAccount(accountId)) return res.status(400).json({ error: t('That account no longer exists.') })
+    if (accountId !== FEEDS_ID && !findAccount(accountId)) return res.status(400).json({ error: t('That account no longer exists.') })
     const apple = await byApple()
     if (!apple) ai.allow(String(accountId))
     await streamed(res, 'ai: could not translate', (say, signal) => translate({ accountId: String(accountId), texts, language, from, apple }, say, signal))

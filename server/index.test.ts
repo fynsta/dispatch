@@ -3157,6 +3157,8 @@ describe('AI', () => {
     // An account Dispatch doesn't have can't stand in for one left out of AI.
     expect(await streamOf('translate', { accountId: 'nobody', texts: ['Hallo'], language: 'en' })).toMatchObject({ status: 400 })
     expect(await streamOf('translate', { texts: ['Hallo'], language: 'en' })).toMatchObject({ status: 400 })
+    stub.reply = tagged('Hello')
+    expect(await streamOf('translate', { accountId: store.ID, texts: ['Привет'], language: 'en' })).toEqual([{ index: 0, text: 'Hello' }])
   })
 
   it('translates with Apple’s translation unless Settings → General picks AI', async () => {
