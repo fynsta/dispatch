@@ -13,8 +13,10 @@
   -webkit-app-region: drag;
 }
 
+/* The window's buttons sit in a band of their own across the top, as high as the sidebar's top strip. */
 .electron > .section-rail {
-  padding-top: 48px;
+  padding-top: 56px;
+  border-image: linear-gradient(transparent 56px, var(--line) 56px) 1;
 }
 
 .section-rail-item {
