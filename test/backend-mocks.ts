@@ -9,6 +9,7 @@ import * as gcal from '../server/calendar/gcal.ts'
 import * as mscal from '../server/calendar/mscal.ts'
 import * as addressbooks from '../server/contacts/addressbooks.ts'
 import * as pictures from '../server/contacts/pictures.ts'
+import * as saved from '../server/contacts/saved.ts'
 import { onForget, onSignedInAgain } from '../server/forget.ts'
 import * as changes from '../server/mail/changes.ts'
 import * as connections from '../server/mail/connections.ts'
@@ -97,7 +98,6 @@ export const mocks = (() => {
       snooze: fn(async () => []),
       // Nothing is snoozed for the user alone unless a test says so.
       snoozedHere: fn(() => () => false),
-      unsnoozeHere: fn(),
       sendLater: fn(() => 'job-1'),
       unschedule: fn(() => null),
       resume: fn(),
@@ -115,7 +115,8 @@ export const mocks = (() => {
       startSignIn: fn(() => ({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })),
     },
     discover: { discover: fn(async () => ({ kind: 'password' })) },
-    pictures: { pictureOf: fn(async () => undefined), forget: fn(), savedContacts: fn(async () => new Map()), googleGroups: fn(async () => []), readContactsAgain: fn(async () => ({})), keepContactsCurrent: fn() },
+    pictures: { pictureOf: fn(async () => undefined), keepContactsCurrent: fn() },
+    saved: { forget: fn(), savedContacts: fn(async () => new Map()), googleGroups: fn(async () => []), readContactsAgain: fn(async () => ({})) },
     identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn(), addressesOf: fn((account) => [account.email]) },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onRead: fn(), onAlert: fn() },
@@ -126,7 +127,7 @@ export const mocks = (() => {
 
 // The modules mocked here register what they do for an account removed or signed in again (forget.ts): their
 // stand-ins are registered as they would be.
-for (const forget of [mocks.mail.forget, mocks.pictures.forget]) (onForget((id) => forget(id)), onSignedInAgain((id) => forget(id)))
+for (const forget of [mocks.mail.forget, mocks.saved.forget]) (onForget((id) => forget(id)), onSignedInAgain((id) => forget(id)))
 onSignedInAgain((id) => mocks.identities.forget(id))
 
 vi.mock('../server/mail/imap.ts', { spy: true })
@@ -143,6 +144,7 @@ vi.mock('../server/mail/schedule.ts', { spy: true })
 vi.mock('../server/accounts/oauth.ts', { spy: true })
 vi.mock('../server/accounts/discover.ts', { spy: true })
 vi.mock('../server/contacts/pictures.ts', { spy: true })
+vi.mock('../server/contacts/saved.ts', { spy: true })
 vi.mock('../server/mail/identities.ts', { spy: true })
 vi.mock('../server/mail/unsubscribe.ts', { spy: true })
 vi.mock('../server/calendar/caldav.ts', { spy: true })
@@ -183,6 +185,7 @@ export function standInMocks() {
   standIn(oauth, mocks.oauth)
   standIn(discover, mocks.discover)
   standIn(pictures, mocks.pictures)
+  standIn(saved, mocks.saved)
   standIn(identities, mocks.identities)
   standIn(unsubscribe, mocks.unsubscribe)
   standIn(caldav, { find: mocks.calendarAccess.find })

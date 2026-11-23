@@ -1,23 +1,25 @@
 import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, SquarePen, UserPen, Users, X } from 'lucide-react'
 import { FileKind, FileName } from '../components/FileCard'
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { withAll } from './Contacts'
+import { withAll } from './contactList'
 import { ContactFacts } from './ContactFacts'
 import { AllowAccess } from '../settings/Access'
-import { displayName } from '../../../server/text/addresses.ts'
+import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
 import { placeName, theirTime } from '../dates'
 import { placed, useZones, whyThere } from '../calendar/zones'
 import { ZonePicker } from '../calendar/ZonePicker'
 import { groupKind } from './groups'
-import { shortDate } from '../times'
+import { monthText, shortDate } from '../times'
 import { Avatar } from '../components/Avatar'
 import { hueFor } from '../../../server/colors.ts'
 import { labelled } from '../../../server/contacts/address-labels.ts'
 import { AccountBadge } from '../components/AccountBadge'
-import { locale, t, tn, tx } from '../i18n'
+import { t, tn, tx } from '../i18n'
+import { subjectOf } from '../mail/threads'
 import { titled, useKey } from '../keys'
 import { size } from '../sizes'
 import { Action } from '../components/Action'
+import { menuPlace } from '../components/ContextMenu'
 import { HeadActions } from '../components/SectionHead'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
@@ -88,7 +90,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
-  const firstName = name.split(/\s+/)[0]
+  const firstName = firstNameOf({ name, address })
   const heading = labelled(name, info?.labels[address])
   const group = info?.group ?? null
   const work = [info?.title, info?.organization ?? info?.department].filter(Boolean).join(' · ')
@@ -105,8 +107,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const menu = (e: MouseEvent<HTMLElement>) => {
     if (!onMenu) return
     e.preventDefault()
-    const box = e.currentTarget.getBoundingClientRect()
-    onMenu(e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : { x: box.left, y: box.bottom + 4 })
+    onMenu(menuPlace(e))
   }
 
   if (editor)
@@ -137,15 +138,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           </div>
         )}
         {onMenu && !always && (
-          <button className="icon" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
-            <Ellipsis size={16} />
-          </button>
+          <Action icon={<Ellipsis size={16} />} label={t('More for {name}', { name: firstName })} tip={t('More')} keys={key('person-menu')} aria-haspopup="menu" onClick={menu} />
         )}
-        {onClose && !always && (
-          <button className="icon" title={titled(t('Hide person'), key('person-panel'))} aria-label={t('Hide person')} onClick={onClose}>
-            <X size={16} />
-          </button>
-        )}
+        {onClose && !always && <Action icon={<X size={16} />} label={t('Hide person panel')} keys={key('person-panel')} onClick={onClose} />}
       </div>
       {/* In People, the selected person's actions go in the window head. */}
       {always && (
@@ -178,11 +173,11 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       {!always && (
         <div className="person-actions">
           {!info?.bulk && (
-            <button className="write" title={t('Write to {name}  C', { name: firstName })} onClick={onWrite}>
+            <button className="write" title={titled(t('Write to {name}', { name: firstName }), key('compose'))} onClick={onWrite}>
               <SquarePen size={15} /> {t('Write')}
             </button>
           )}
-          <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(allMail)}>
+          <button title={titled(t('All mail with {name}', { name: firstName }), key('search'))} onClick={() => onSearch(allMail)}>
             <Mails size={15} /> {t('All mail')}
           </button>
         </div>
@@ -238,7 +233,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                       {u.address}
                       {info.labels[u.address] && <span className="person-line-label"> · {info.labels[u.address]}</span>}
                     </span>
-                    {u.last && <span className="muted small">{t('used {when}', { when: together(shortDate(u.last)) })}</span>}
+                    {u.last && <span className="muted small">{t('used {when}', { when: together(shortDate(u.last, { inSentence: true })) })}</span>}
                   </button>
                 ))}
               </dd>
@@ -255,8 +250,8 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 {!info.bulk && (
                   <div className="muted small">
                     {[
-                      info.fromThem.last && t('Last from them {when}', { when: together(shortDate(info.fromThem.last)) }),
-                      info.fromYou.last ? t('from you {when}', { when: together(shortDate(info.fromYou.last)) }) : t('You haven’t written to them'),
+                      info.fromThem.last && t('Last from them {when}', { when: together(shortDate(info.fromThem.last, { inSentence: true })) }),
+                      info.fromYou.last ? t('from you {when}', { when: together(shortDate(info.fromYou.last, { inSentence: true })) }) : t('You haven’t written to them'),
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -286,7 +281,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         <section>
           <h3>{t('In it')}</h3>
           {group.members.map((m) => (
-            <button key={m.address} className="entry member" title={t('All mail with {name}  /', { name: m.name || m.address })} onClick={() => onSearch(`with:${m.address}`)}>
+            <button key={m.address} className="entry member" title={t('All mail with {name}', { name: m.name || m.address })} onClick={() => onSearch(`with:${m.address}`)}>
               <Avatar person={m} small />
               <span className="title">
                 <span>{m.name || m.address}</span>
@@ -314,7 +309,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 <span className="title">
                   {!m.seen && <span className="dot" />}
                   {account && <AccountBadge account={account} />}
-                  <span>{m.subject || t('(no subject)')}</span>
+                  <span>{subjectOf(m.subject)}</span>
                 </span>
                 <span className="when">{shortDate(m.date)}</span>
                 <span className="gist">
@@ -344,14 +339,14 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                   <FileName filename={file.name} className="person-file-name" />
                 </span>
                 {quickLook?.shows(file) && (
-                  <button
-                    className="icon small"
-                    title={t('Quick Look  Space')}
-                    aria-label={t('Quick Look {name}', { name: file.name })}
+                  <Action
+                    className="small"
+                    icon={<Eye size={13} />}
+                    label={t('Quick Look {name}', { name: file.name })}
+                    tip={t('Quick Look')}
+                    keys="Space"
                     onClick={(e) => (e.stopPropagation(), quickLook.open(file))}
-                  >
-                    <Eye size={13} />
-                  </button>
+                  />
                 )}
                 <span className="gist">{[size(file.size), file.fromYou && t('from you'), shortDate(file.date)].filter(Boolean).join(' · ')}</span>
               </div>
@@ -401,7 +396,7 @@ function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
 function counted(count: number, from: string, syncing: boolean) {
   const start = new Date(from)
   const now = new Date()
-  const parts = { n: <strong key="n">{count}</strong>, since: since(start) }
+  const parts = { n: <strong key="n">{count}</strong>, since: monthText(start, now) }
   if (start.getFullYear() === now.getFullYear() && start.getMonth() === now.getMonth()) {
     if (syncing) return count === 1 ? tx('{n} message this month so far', parts) : tx('{n} messages this month so far', parts)
     return count === 1 ? tx('{n} message this month', parts) : tx('{n} messages this month', parts)
@@ -412,8 +407,3 @@ function counted(count: number, from: string, syncing: boolean) {
 
 /** Joins a date with non-breaking spaces so "Oct 19" doesn't wrap. */
 const together = (date: string) => date.replace(/ /g, '\u00a0')
-
-/** Month (and year if not this year) when mail with someone started. */
-function since(date: Date) {
-  return date.toLocaleDateString(locale(), date.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
-}

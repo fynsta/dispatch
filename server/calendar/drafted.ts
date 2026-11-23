@@ -3,6 +3,9 @@ import type { Booking, CalendarEvent, EventDraft } from '../api/calendar.js'
 /** Whether the user may move the event to another calendar: their own, and not one Gmail made, which Google lets no other app move. */
 export const movable = (event: Pick<CalendarEvent, 'mine' | 'fromGmail'>) => event.mine && !event.fromGmail
 
+/** Whether the user can answer the event: an invitation to them, not called off, in any calendar of theirs, whether or not Dispatch can change its events. */
+export const answerable = (event: Pick<CalendarEvent, 'mine' | 'answer' | 'cancelled'>) => !event.mine && Boolean(event.answer) && !event.cancelled
+
 /**
  * Whether the user may change `field` of the event: anything of their own, but of one Gmail made only its reminders, which
  * is all Google lets other apps change. On an invitation, a guest's reminders are their own; the rest but its guests is

@@ -11,6 +11,7 @@ import * as sources from './sources.ts'
 import * as copy from './copy.ts'
 import * as writing from './writing.ts'
 import * as reading from './reading.ts'
+import { mayChange } from './drafted.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const ics = (...events) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR'])
@@ -128,6 +129,25 @@ describe('a change to an event', () => {
     expect(summaries()).toEqual(['Brunch'])
     expect(told.at(-1)).toEqual({ type: 'calendar' })
     expect(notices).toEqual([])
+  })
+
+  it('says of each occurrence whether its time can change, as a change to it would be let through', async () => {
+    const at = (uid, hours, ...more) => [`UID:${uid}`, `DTSTART:${stamp(soon + hours * HOUR)}`, `DTEND:${stamp(soon + (hours + 1) * HOUR)}`, `SUMMARY:${uid}`, ...more]
+    const invited = ['ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com']
+    stored['/cal/home/flight.ics'] = ics(at('flight', 2, 'X-DISPATCH-FROM-GMAIL:TRUE'))
+    stored['/cal/home/open.ics'] = ics(at('open', 4, ...invited, 'X-DISPATCH-GUESTS-MODIFY:TRUE'))
+    stored['/cal/home/closed.ics'] = ics(at('closed', 6, ...invited))
+    await calendars.refreshNow()
+    const shown = calendars.between(soon - HOUR, soon + 24 * HOUR)
+    for (const o of shown) expect(o.reschedulable).toBe(mayChange(reading.event(o.id), 'start'))
+    expect(Object.fromEntries(shown.map((o) => [o.summary, o.reschedulable]))).toEqual({ Lunch: true, flight: false, open: true, closed: false })
+  })
+
+  it('repeats every month from the 31st on the last day of shorter months', async () => {
+    const [home] = writing.writable()
+    await writing.create(home.id, { summary: 'Rent', allDay: true, start: '2027-01-31', end: '2027-02-01', repeat: 'FREQ=MONTHLY' })
+    const days = calendars.between(Date.UTC(2027, 0, 1), Date.UTC(2027, 4, 1)).filter((o) => o.summary === 'Rent').map((o) => o.start)
+    expect(days).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'])
   })
 
   it('shows a new event at once by a stand-in', async () => {
@@ -313,8 +333,8 @@ describe('moving an event to another calendar', () => {
   it('refuses one with guests where its server moves none', async () => {
     const workId = await into()
     const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    expect(writing.moveRefusal(lunch.id, workId)).toMatch(/^An event with guests or repeats moves only between calendars of one Google account\./)
-    await expect(writing.move(lunch.id, workId)).rejects.toThrow('An event with guests or repeats moves only between calendars of one Google account.')
+    expect(() => writing.mayMove(lunch.id, workId)).toThrow(expect.objectContaining({ status: 409, message: expect.stringMatching(/^An event with guests or repeats moves only between calendars of one Google account\./) }))
+    await expect(writing.move(lunch.id, workId)).rejects.toMatchObject({ status: 409 })
     expect(asked).toEqual([])
     expect(shownIn()).toEqual([['Lunch', expect.not.stringMatching(workId)]])
   })

@@ -1,7 +1,7 @@
 import { A_REFERENCE, bookingsIn, completedBy, linked, sameName, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
 import { clean, connected, matchesJourney, reservation, type Found } from './journeys.ts'
 import { nextDay } from '../text/dates.ts'
-import { datesIn, timesOn } from '../text/maildates.ts'
+import { CLOCK, datesIn, timesOn, type Day } from '../text/maildates.ts'
 import { wall } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Journey } from '../api/mail.js'
@@ -21,8 +21,6 @@ import type { Journey } from '../api/mail.js'
 // A train name as an operator writes it on a ticket: its kind and number, not inside a longer word or number.
 const TRAIN =
   /(?<![\p{L}\p{N}])(ICE|ICN|IC|ECE|EC|EN|NJ|RJX|RJ|IRE|IR|RE|RB|TGV|FR|FA|FB|ES|EST|WB|FLX|Frecciarossa|Frecciargento|Frecciabianca|Italo|Intercity|InterCity|EuroCity|Railjet|Nightjet|Eurostar|Thalys) ?(\d{1,5})(?![\p{L}\p{N}])/u
-// A time after a stop's marker word, "ab 10:13"; requires a colon, since "ab 13.11.2026" is a date.
-const TIME = '(?:[01]?\\d|2[0-3]):[0-5]\\d(?![\\d.:])(?:\\s?[ap]\\.?m\\.?)?'
 // A platform in a table cell of its own after the time: "7", "18a".
 const BARE_PLATFORM = /^\d{1,2}[a-z]?$/i
 // How many lines above a stop its station and date may sit, since a table gives each its own cell.
@@ -31,8 +29,6 @@ const TRAIN_TRIP = { number: 'trainNumber', name: 'trainName', company: 'trainCo
 
 /** A journey as read from text. */
 export type Leg = { line: string | null; from: { name: string; platform?: string }; to: { name: string; platform?: string }; departs: string; arrives?: string; coach?: string; seat?: string; reference: string }
-/** A date found in a line: where it starts in the line and how long its text is. */
-export type DayOn = { iso: string; index: number; length: number }
 
 /** The journeys the mail books (`booked`) and cancels (`cancelled`), from its html, text and subject (see bookingsIn). */
 const journeysIn = (mail: Mail) =>
@@ -111,17 +107,18 @@ function fromText(lines: readonly string[], sent: Date, languages: string[]): Le
  */
 function stopOn(lines: readonly string[], i: number, marker: RegExp, sent: Date, languages: string[]) {
   const line = lines[i]
-  const timed = line.match(new RegExp(`(?:${marker.source})\\s*:?\\s*(?:um |ore |at )?(${TIME})`, 'iu'))
+  // A colon is required, since "ab 13.11.2026" is a date.
+  const timed = line.match(new RegExp(`(?:${marker.source})\\s*:?\\s*(?:um |ore |at )?(${CLOCK})`, 'iu'))
   const label = timed ? null : line.match(new RegExp(`^(?:${marker.source})\\s*:\\s*`, 'iu'))
   if (!timed && !(label && timesOn(line).length)) return null
   const time = timesOn(timed ? timed[1] : line)[0]
   const platformOf = (text: string) => text.match(wordsFor('platform', languages))?.[1]
-  const day = dayOn(line, sent, languages)
+  const day = datesIn(line, sent, languages)[0]
   let station = rest(line, [timed?.[0], label?.[0], line.match(wordsFor('platform', languages))?.[0]], day)
-  let dayAbove: DayOn | null = null
+  let dayAbove: Day | null = null
   if (!station) {
     for (let k = i - 1; k >= Math.max(0, i - ABOVE) && !station; k--) {
-      const found = dayOn(lines[k], sent, languages)
+      const found = datesIn(lines[k], sent, languages)[0]
       if (found) dayAbove ??= found
       if (timesOn(lines[k]).length || TRAIN.test(lines[k])) break
       // A date cell such as "Fri, 20.11.26" is not a station even though it contains a word.
@@ -135,12 +132,12 @@ function stopOn(lines: readonly string[], i: number, marker: RegExp, sent: Date,
 }
 
 /** What remains of a line once times, labels and the date are removed: a station name, or '' when too little is left. */
-function rest(line: string, taken: (string | undefined)[], day?: DayOn | null) {
+function rest(line: string, taken: (string | undefined)[], day?: Day | null) {
   let text = line
   if (day) text = text.slice(0, day.index) + text.slice(day.index + day.length)
   for (const part of taken) if (part) text = text.replace(part, ' ')
   text = text
-    .replace(new RegExp(TIME, 'gi'), ' ')
+    .replace(new RegExp(CLOCK, 'gi'), ' ')
     .replace(/(?<!\p{L})(?:um|ore|at|uhr)(?!\p{L})/giu, ' ')
     .replace(/^[\s:,;|·–-]+|[\s:,;|·–-]+$/g, '')
     .trim()
@@ -152,7 +149,7 @@ function rest(line: string, taken: (string | undefined)[], day?: DayOn | null) {
  * next, a departure and an arrival with the train labelled between them ("Train number: G907").
  */
 function unmarkedStops(lines: readonly string[], languages: string[]) {
-  const alone = new RegExp(`^${TIME}$`, 'iu')
+  const alone = new RegExp(`^${CLOCK}$`, 'iu')
   const stops = lines.flatMap((line, i) => {
     const station = alone.test(line.trim()) && rest(lines[i + 1] ?? '', [])
     return station ? [{ i, station, time: timesOn(line)[0], day: undefined, platform: undefined }] : []
@@ -178,32 +175,14 @@ function labelledTrainIn(lines: readonly string[], languages: string[]) {
   return lines.flatMap((line) => labels.map((label) => line.match(label)?.[1])).find(Boolean) ?? null
 }
 
-// Day-first dates: "13.11.26" (Deutsche Bahn's tables) and slashed "13/11/2026" (European style).
-const SHORT_DAY = /(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{2})(?![\d.])/
-const SLASHED = /(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/
-// The text of a date as datesIn finds it, from where it starts: "13.11.2026", "13 Nov 2026", "Nov 13, 2026".
-const WRITTEN_DAY = /^(?:\d{1,4}(?:[./-]\d{1,2}[./-]\d{2,4}|(?:\.|st|nd|rd|th)?\s?\p{L}{3,20}\.?,?(?:\s\d{4})?)|\p{L}{3,20}\.?\s\d{1,2}(?:st|nd|rd|th)?(?:,?\s\d{4})?)/u
-
-/** The date a line names, with its index and length in the line; null when it has none. */
-function dayOn(line: string, sent: Date, languages: string[]): DayOn | null {
-  const found = datesIn(line, sent, languages)[0]
-  if (found) return { iso: found.iso, index: found.index, length: (line.slice(found.index).match(WRITTEN_DAY)?.[0] ?? '').length }
-  const numeric = line.match(SHORT_DAY) ?? line.match(SLASHED)
-  if (!numeric) return null
-  const year = numeric[3].length === 2 ? 2000 + +numeric[3] : +numeric[3]
-  const date = new Date(Date.UTC(year, +numeric[2] - 1, +numeric[1]))
-  if (date.getUTCDate() !== +numeric[1] || date.getUTCMonth() !== +numeric[2] - 1) return null
-  return { iso: date.toISOString().slice(0, 10), index: (numeric.index as number), length: numeric[0].length }
-}
-
 /** The date for a stop that names none: the nearest one above it (as "Hinfahrt am 13.11.2026" heads a journey), else below. */
 function dayAround(lines: readonly string[], i: number, sent: Date, languages: string[]) {
   for (let k = i; k >= Math.max(0, i - 16); k--) {
-    const day = !wordsFor('issued', languages).test(lines[k]) && dayOn(lines[k], sent, languages)
+    const day = !wordsFor('issued', languages).test(lines[k]) && datesIn(lines[k], sent, languages)[0]
     if (day) return day.iso
   }
   for (let k = i + 1; k < Math.min(lines.length, i + 6); k++) {
-    const day = dayOn(lines[k], sent, languages)
+    const day = datesIn(lines[k], sent, languages)[0]
     if (day) return day.iso
   }
   return null

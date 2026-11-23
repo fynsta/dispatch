@@ -12,6 +12,7 @@ const tasksSources = await import('./sources.ts')
 const db = await import('./db.ts')
 const syncing = await import('./syncing.ts')
 const reminders = await import('./reminders.ts')
+const { messageOfLink } = await import('../text/addresses.ts')
 
 // Reminders as test/fake-reminders.ts answers in the helper's place, from a file each test writes.
 let file
@@ -58,7 +59,7 @@ afterEach(async () => {
 })
 
 describe('Apple’s Reminders', () => {
-  it('shows Reminders’ lists after the accounts’, and before the one on this Mac, keeping no steps', async () => {
+  it('shows Reminders’ lists after the accounts’ and the one on this Mac, keeping no steps', async () => {
     const account = saveAccount({ kind: 'google', name: 'Me', email: `g-${Math.random()}@gmail.com`, tasks: true, imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } })
     expect(own()).toEqual([])
     await syncing.showReminders(true)
@@ -67,8 +68,8 @@ describe('Apple’s Reminders', () => {
       expect.objectContaining({ name: 'Work', color: '#007aff' }),
     ])
     const sources = reading.lists().map((l) => l.source)
-    expect(sources.indexOf('reminders')).toBeGreaterThan(sources.lastIndexOf(account.id))
-    expect(sources.at(-1)).toBe('local')
+    expect(sources.indexOf('local')).toBeGreaterThan(sources.lastIndexOf(account.id))
+    expect(sources.at(-1)).toBe('reminders')
   })
 
   it('reads a reminder’s day or time, reminder, repeat, importance and the mail it links to', async () => {
@@ -76,8 +77,8 @@ describe('Apple’s Reminders', () => {
     expect(named('Water the plants')).toMatchObject({ notes: 'The big one too', due: '2026-10-23', important: true, remind: '2026-10-23T07:00:00.000Z', repeat: 'FREQ=WEEKLY', mail: null })
     expect(named('Call the dentist')).toMatchObject({ due: '2026-10-24T13:30:00.000Z', remind: null })
     // Apple's Mail links as message:, CalDAV's tasks as mid:; both open the conversation here.
-    expect(named('Answer Anna').mail).toMatchObject({ messageId: 'q4@acme.de' })
-    expect(named('Send the invoice')).toMatchObject({ done: YESTERDAY, mail: { messageId: 'inv@acme.de' } })
+    expect(named('Answer Anna').mail).toMatchObject({ messageId: '<q4@acme.de>' })
+    expect(named('Send the invoice')).toMatchObject({ done: YESTERDAY, mail: { messageId: '<inv@acme.de>' } })
   })
 
   it('makes, changes and deletes reminders, linking mail as Apple’s Mail does', async () => {
@@ -173,10 +174,10 @@ describe('Apple’s Reminders', () => {
 describe('Mail’s links', () => {
   it('writes a Message-ID as Mail’s message: link, and reads that and mid:', () => {
     expect(reminders.urlOf('<a.b@c.de>')).toBe('message://%3Ca.b%40c.de%3E')
-    expect(reminders.messageIdOf(reminders.urlOf('<a.b@c.de>'))).toBe('a.b@c.de')
-    expect(reminders.messageIdOf('message:%3Cx@y%3E')).toBe('x@y')
-    expect(reminders.messageIdOf('mid:x%40y')).toBe('x@y')
-    expect(reminders.messageIdOf('https://example.com')).toBeNull()
-    expect(reminders.messageIdOf(null)).toBeNull()
+    expect(messageOfLink(reminders.urlOf('<a.b@c.de>'))).toBe('<a.b@c.de>')
+    expect(messageOfLink('message:%3Cx@y%3E')).toBe('<x@y>')
+    expect(messageOfLink('mid:x%40y')).toBe('<x@y>')
+    expect(messageOfLink('https://example.com')).toBeNull()
+    expect(messageOfLink(null)).toBeNull()
   })
 })

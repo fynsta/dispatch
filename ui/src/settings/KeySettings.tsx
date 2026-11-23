@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { t, tx } from '../i18n'
 import { changesOf, clash, clashes, commanded, sameKeys, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
 import { DEFAULT_KEYMAP, findsShortcut, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
+import { Action } from '../components/Action'
 import { Hint } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -181,21 +182,20 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
                           <button className="key" aria-label={t('Change {key} for {name}', { key: spokenKey(key), name })} onClick={() => setRecording({ id, replacing: key })} {...waiting(key)}>
                             <kbd>{here?.replacing === key ? (here.first ? `${asShown(here.first)} …` : t('Press keys')) : asShown(key)}</kbd>
                           </button>
-                          <button className="icon small" aria-label={t('Remove {key} from {name}', { key: spokenKey(key), name })} onClick={() => remove(id, key)}>
-                            <X size={12} />
-                          </button>
+                          <Action className="small" icon={<X size={12} />} label={t('Remove {key} from {name}', { key: spokenKey(key), name })} onClick={() => remove(id, key)} />
                         </span>
                       ))}
                       <button className={here && !here.replacing ? 'key adding' : 'icon small'} aria-label={t('Add a key to {name}', { name })} onClick={() => setRecording({ id })} {...waiting(undefined)}>
                         {here && !here.replacing ? <kbd>{here.first ? `${asShown(here.first)} …` : t('Press keys')}</kbd> : <Plus size={13} />}
                       </button>
                       {!sameKeys(keysOf(id), defaultsOf(id)) && (
-                        <button
-                          className="icon small"
-                          aria-label={t('Reset {name}', { name })}
-                          title={defaultsOf(id).length ? t('Back to {keys}', { keys: defaultsOf(id).map((k) => asShown(k)).join(', ') }) : t('Back to no key')} onClick={() => reset(id)}>
-                          <RotateCcw size={12} />
-                        </button>
+                        <Action
+                          className="small"
+                          icon={<RotateCcw size={12} />}
+                          label={t('Reset {name}', { name })}
+                          tip={defaultsOf(id).length ? t('Back to {keys}', { keys: defaultsOf(id).map((k) => asShown(k)).join(', ') }) : t('Back to no key')}
+                          onClick={() => reset(id)}
+                        />
                       )}
                     </div>
                   </div>

@@ -20,6 +20,7 @@ import * as mailFolders from './folders.ts'
 import * as imap from './imap.ts'
 import * as mailMessages from './messages.ts'
 import { mayRead, whenShownAgain } from '../onScreen.ts'
+import { DAY_MS } from '../text/dates.ts'
 
 /*
  * Keeps the local mail cache (cache.ts) in sync with the servers, one folder at a time per account, over a dedicated
@@ -44,7 +45,7 @@ const SOURCES = 200 // messages per folder sync stored as raw source, like HTML
 const SOURCES_TOTAL = 5 * 1024 * 1024 * 1024 // maximum total gzipped size of stored sources; past it no more are fetched
 const ORIGINALS_DAYS = 90 // how far back raw sources are kept unless Settings → Advanced says otherwise
 const FLAGS = 2000 // newest messages whose flags are checked on hosts without CONDSTORE
-const ALL_FLAGS_EVERY = 24 * 3600_000 // how often the flags of all messages are checked
+const ALL_FLAGS_EVERY = DAY_MS // how often the flags of all messages are checked
 const EVERY = 5 * 60_000
 // Without CONDSTORE, STATUS can't report changed flags, so those folders sync at least this often regardless.
 const FLAGS_EVERY = 60 * 60_000
@@ -200,7 +201,7 @@ export function keptSince(now = Date.now()) {
   const kept = Number(settings().keepMail ?? KEPT_DAYS)
   const days = Number.isFinite(kept) && kept >= 0 ? kept : KEPT_DAYS
   // A day count reaching back before any possible date keeps everything.
-  const since = new Date(days > 0 ? now - days * 24 * 3600_000 : 0)
+  const since = new Date(days > 0 ? now - days * DAY_MS : 0)
   return (Number.isNaN(since.getTime()) ? new Date(0) : since).toISOString()
 }
 
@@ -215,7 +216,7 @@ export const trimMail = () => cache.dropOld(keptSince())
 function originalsSince(now = Date.now()) {
   const days = Number(settings().keepOriginals ?? ORIGINALS_DAYS)
   if (days === 0) return null
-  const since = new Date(now - (Number.isFinite(days) && days > 0 ? days : ORIGINALS_DAYS) * 24 * 3600_000).toISOString()
+  const since = new Date(now - (Number.isFinite(days) && days > 0 ? days : ORIGINALS_DAYS) * DAY_MS).toISOString()
   const kept = keptSince(now)
   return since > kept ? since : kept
 }

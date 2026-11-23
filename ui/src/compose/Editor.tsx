@@ -14,10 +14,11 @@ import { EditorState, Plugin, PluginKey, TextSelection, type Command, type Selec
 import { liftTarget } from 'prosemirror-transform'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { BARE_ADDRESS } from '../../../server/mail/markdown.ts'
+import { BARE_ADDRESS, linkTarget } from '../../../server/mail/markdown.ts'
 import { t } from '../i18n'
 import { keyOf } from '../keys'
 import { EDITING } from '../../../server/keys.ts'
+import { clamp } from '../../../server/numbers.ts'
 import { Action, type ActionProps } from '../components/Action'
 import { BARE, looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition, type Edit, type Written } from './rich'
 
@@ -83,8 +84,7 @@ function written(doc: Node) {
 /** A text selection from `from` to `to`, clamped to the document. */
 const between = (doc: Node, from: number, to: number) => {
   const size = doc.content.size
-  const clamp = (n: number) => Math.max(0, Math.min(size, n))
-  return TextSelection.between(doc.resolve(clamp(from)), doc.resolve(clamp(to)))
+  return TextSelection.between(doc.resolve(clamp(from, 0, size)), doc.resolve(clamp(to, 0, size)))
 }
 
 /** Whether the mark is on the selection, or will apply to the next typed text when the selection is empty. */
@@ -196,13 +196,6 @@ const finding = new Plugin<DecorationSet>({
   state: { init: () => DecorationSet.empty, apply: (tr, set) => tr.getMeta(findKey) ?? set.map(tr.mapping, tr.doc) },
   props: { decorations: (state) => findKey.getState(state) },
 })
-
-/** Normalizes the link field's input: keeps an explicit scheme, makes a bare email address mailto:, else assumes https://. */
-export function hrefOf(typed: string) {
-  const href = typed.trim()
-  if (!href || /^[a-z][\w+.-]*:/i.test(href)) return href
-  return href.includes('@') && !href.includes('/') ? `mailto:${href}` : `https://${href}`
-}
 
 const ADDRESS = /^(?:https?:\/\/|mailto:|www\.)\S+$/i
 
@@ -500,7 +493,8 @@ export function Editor(props: Props) {
     const { from, to, empty, $from } = state.selection
     const existing = link.isInSet($from.marks()) ?? link.isInSet($from.nodeAfter?.marks ?? [])
     const selected = state.doc.textBetween(from, to, ' ').trim()
-    if (!empty && !existing && ADDRESS.test(selected)) return view.dispatch(state.tr.addMark(from, to, link.create({ href: hrefOf(selected) })))
+    const target = ADDRESS.test(selected) && linkTarget(selected)
+    if (!empty && !existing && target) return view.dispatch(state.tr.addMark(from, to, link.create({ href: target })))
     let range = { from, to }
     if (existing && empty) {
       // Extend the range to the whole link around the caret.
@@ -534,7 +528,7 @@ export function Editor(props: Props) {
     const view = viewRef.current
     if (!view || !linking) return
     const { from, to } = linking
-    const address = hrefOf(href)
+    const address = linkTarget(href)
     let tr = view.state.tr
     if (!address) tr = tr.removeMark(from, to, link)
     else if (from === to) tr = tr.insertText(address, from).addMark(from, from + address.length, link.create({ href: address }))

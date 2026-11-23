@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
+import { dayText } from '../times'
 import type { Account } from '../../../server/api/accounts.js'
 
 const work: Account = { id: 'a2', kind: 'microsoft', name: 'Me Myself', email: 'me@work.org' }
@@ -161,7 +162,7 @@ describe('AccountSettings', () => {
       await user.upload(screen.getByLabelText('Certificate file'), new File(['p12'], 'me.p12', { type: 'application/x-pkcs12' }))
       await user.type(screen.getByLabelText('Password for me.p12'), 'secret')
       await user.click(screen.getByRole('button', { name: 'Add certificate' }))
-      expect(await screen.findByText(/Me Myself · me@work.org/)).toHaveTextContent('from Work Authority, until 21 October 2027')
+      expect(await screen.findByText(/Me Myself · me@work.org/)).toHaveTextContent(`from Work Authority, until ${dayText(new Date('2027-10-21T00:00:00.000Z'), new Date(), { inSentence: true })}`)
       expect(sent.find((s) => s.key === 'POST accounts/a2/smime')?.body).toEqual({ file: btoa('p12'), password: 'secret' })
       expect(screen.getByLabelText('Sign new mail with it')).toBeChecked()
     })
@@ -209,7 +210,7 @@ describe('AccountSettings', () => {
       setupKeys(onCertificate)
       await user.click(await screen.findByRole('button', { name: 'Make a key' }))
       expect(await screen.findByText('0123 4567 89AB CDEF 0123 4567 89AB CDEF 0123 4567')).toBeInTheDocument()
-      expect(screen.getByText(/Me Myself · me@work.org/)).toHaveTextContent('made 22 October 2026')
+      expect(screen.getByText(/Me Myself · me@work.org/)).toHaveTextContent(`made ${dayText(new Date(key.created), new Date(), { inSentence: true })}`)
       expect(sent.find((s) => s.key === 'POST accounts/a2/pgp')?.body).toEqual({ generate: true })
       expect(onCertificate).toHaveBeenCalled()
     })

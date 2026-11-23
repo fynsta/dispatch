@@ -1,11 +1,13 @@
-import { asMailbox, askGraph, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
+import { asMailbox, askGraph, graphPages, graphToken, ifMatch, needsAccess } from '../accounts/apis.ts'
+import { staleEvent } from '../net/dav.ts'
 import type { Call } from '../accounts/apis.ts'
 import { hexColor } from '../colors.ts'
 import { betaOf, CALENDAR_SCOPE, fromGraph, GRAPH, oneDriveAt, SHARED_CALENDAR_SCOPE, toGraph } from '../accounts/graph.ts'
 import { movedSeries, NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
-import { DAY_MS, hereZone } from '../text/dates.ts'
+import { hereZone, previousDay } from '../text/dates.ts'
+import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { notesMarkdown } from '../text/html.ts'
 import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
@@ -19,7 +21,7 @@ import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from '.
 import type { Resource } from './copy.ts'
 import type { Answering, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Calendar, Draft, Written } from './sources.ts'
-import { joinedNotes, splitNotes } from './notes.ts'
+import { joinedNotes, splitNotes, TEAMS_RULE } from './notes.ts'
 import { phrase } from '../text/i18n.ts'
 
 /*
@@ -29,13 +31,10 @@ import { phrase } from '../text/i18n.ts'
  *
  * Graph expands a calendar's repeating events into occurrences over a time span, and its delta link reports changes in
  * that span. calendars.ts stores iCalendar, so each occurrence is its own resource, named by its Graph ID, with the time
- * its series would start it as RECURRENCE-ID. The span runs from six months back to eighteen months ahead and moves
- * forward (with a full re-fetch) once a month has passed.
+ * its series would start it as RECURRENCE-ID. The span is the copy's (span.ts) and moves forward (with a full re-fetch)
+ * once a month has passed.
  */
 
-const BEHIND = 183 * DAY_MS
-const AHEAD = 548 * DAY_MS
-const AGAIN = 30 * DAY_MS
 // Properties in an occurrence's iCalendar naming its series, and the series' RRULE.
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
@@ -49,7 +48,7 @@ type Json = any
 type LinkedFile = EventFile & { id: string }
 
 // The access error to raise: for a shared mailbox, the account it is opened through must grant the shared-calendar permission.
-const refused = (account: CalendarAccount) => (account.via ? needsAccess('microsoft', NO_SHARED, 'shared-calendars') : needsAccess('microsoft', NO_ACCESS, 'calendars'))
+const refused = (account: CalendarAccount) => (account.via ? needsAccess('microsoft', NO_SHARED, 'shared-calendars', account.via) : needsAccess('microsoft', NO_ACCESS, 'calendars'))
 
 /** Outlook keeps one reminder before an event starts. */
 export const REMINDERS = 1
@@ -75,8 +74,8 @@ const graph = (account: CalendarAccount, url: string, call: Call = {}): Promise<
     ...call,
     scope: scopeOf(account),
     refused: () => refused(account),
-    headers: { prefer: 'outlook.timezone="UTC", outlook.body-content-type="html", odata.maxpagesize=200' },
-  })
+    headers: { prefer: 'outlook.timezone="UTC", outlook.body-content-type="html", odata.maxpagesize=200', ...call.headers },
+  }).catch((error) => Promise.reject(staleEvent(error)))
 
 const fetchAll = (account: CalendarAccount, url: string) => graphPages((next) => graph(account, next), url)
 
@@ -124,7 +123,7 @@ export async function busy(account: CalendarAccount, addresses: string[], from: 
  */
 export async function changes(account: CalendarAccount, calendar: Synced): Promise<Changes> {
   const cursor = parse(calendar.cursor)
-  if (cursor && Date.now() - cursor.from < BEHIND + AGAIN) {
+  if (cursor && Date.now() - cursor.from < BEHIND + MONTH) {
     try {
       return await sync(account, cursor.deltaLink, cursor.from, false)
     } catch (error) {
@@ -224,27 +223,14 @@ async function linkFiles(account: CalendarAccount, id: string, files: EventFile[
 
 const PARTSTAT: Record<string, string> = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
 
-/** A Graph UTC time as an iCalendar value: a UTC instant, or a date for all-day events. */
-function valueOf(time: Json, allDay: boolean) {
-  if (!time?.dateTime) return null
-  const at = fromGraph(time)
-  if (allDay) return { params: ';VALUE=DATE', value: at.slice(0, 10).replace(/-/g, '') }
-  return { params: '', value: stamp(new Date(at)) }
-}
-
-
 /** A Graph occurrence as a VCALENDAR with one VEVENT; an occurrence of a series gets a RECURRENCE-ID with the time its series would start it. */
 function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
-  const start = valueOf(event.start, event.isAllDay)
-  const end = valueOf(event.end, event.isAllDay)
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${event.iCalUId ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
-  const zoned = (name: string, time: Json, zone: string) => zonedLine(name, fromGraph(time), { zone: ianaZone(zone) })
-  if (start) lines.push(event.isAllDay ? `DTSTART${start.params}:${start.value}` : zoned('DTSTART', event.start, event.originalStartTimeZone))
-  if (end) lines.push(event.isAllDay ? `DTEND${end.params}:${end.value}` : zoned('DTEND', event.end, event.originalEndTimeZone))
-  if (event.type === 'occurrence' || event.type === 'exception') {
-    const original = event.originalStart ? { params: event.isAllDay ? ';VALUE=DATE' : '', value: event.isAllDay ? event.originalStart.slice(0, 10).replace(/-/g, '') : stamp(new Date(event.originalStart)) } : start
-    if (original) lines.push(`RECURRENCE-ID${original.params}:${original.value}`)
-  }
+  const allDay = Boolean(event.isAllDay)
+  if (event.start?.dateTime) lines.push(zonedLine('DTSTART', fromGraph(event.start), { allDay, zone: ianaZone(event.originalStartTimeZone) }))
+  if (event.end?.dateTime) lines.push(zonedLine('DTEND', fromGraph(event.end), { allDay, zone: ianaZone(event.originalEndTimeZone) }))
+  const original = event.originalStart ?? (event.start?.dateTime && fromGraph(event.start))
+  if ((event.type === 'occurrence' || event.type === 'exception') && original) lines.push(zonedLine('RECURRENCE-ID', original, { allDay }))
   if (event.subject) lines.push(`SUMMARY:${escapeText(event.subject)}`)
   const where = event.location?.displayName || (event.locations ?? []).map((l: Json) => l.displayName).filter(Boolean).join('; ')
   if (where) lines.push(`LOCATION:${escapeText(where)}`)
@@ -291,10 +277,8 @@ function notesOf(event: Json): string {
 
 // --- Repeating
 
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
-
 /** A series' recurrence ended on the day before `day` (YYYY-MM-DD). */
-const endedBefore = (recurrence: Json, day: string) => ({ ...recurrence, range: { ...recurrence.range, type: 'endDate', endDate: dayBefore(day) } })
+const endedBefore = (recurrence: Json, day: string) => ({ ...recurrence, range: { ...recurrence.range, type: 'endDate', endDate: previousDay(day) } })
 
 /** The YYYY-MM-DD day of an instant, such as an occurrence's key (see recur.ts), in `zone` or else here; a date as it is. */
 const dayOfKey = (at: string, zone: string | null | undefined) => (at.length === 10 ? at : dayIn(at, knownZone(zone) ? (zone as string) : hereZone()))
@@ -302,7 +286,7 @@ const dayOfKey = (at: string, zone: string | null | undefined) => (at.length ===
 /** How many occurrences a series has before occurrence `key`, counted as a numbered range counts them. */
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
   const before = key.length === 10 ? `${key}T00:00:00Z` : key
-  const span = new URLSearchParams({ startDateTime: `${dayBefore(startDate)}T00:00:00Z`, endDateTime: before, $select: 'id,originalStart' })
+  const span = new URLSearchParams({ startDateTime: `${previousDay(startDate)}T00:00:00Z`, endDateTime: before, $select: 'id,originalStart' })
   const { items } = await fetchAll(account, `${eventOf(series)}/instances?${span}`)
   return items.filter((o: Json) => !o.originalStart || Date.parse(o.originalStart) < Date.parse(before)).length
 }
@@ -384,7 +368,6 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
   return { href: made.id, resource }
 }
 
-const SEPARATOR = /_{10,}/
 
 /**
  * The HTML block Teams adds to an online meeting's notes for joining it, as written: Outlook must get it back unchanged
@@ -394,11 +377,11 @@ const SEPARATOR = /_{10,}/
 function meetingBlock(html: string) {
   const document = parseDocument(html, { withStartIndices: true, withEndIndices: true })
   const body = DomUtils.findOne((e) => e.name === 'body', document.children) ?? document
-  const [mark] = DomUtils.find((node) => (DomUtils.isText(node) && SEPARATOR.test(node.data)) || (DomUtils.isTag(node) && /meetup-join/i.test(node.attribs.href ?? '')), body.children, true, 1)
+  const [mark] = DomUtils.find((node) => (DomUtils.isText(node) && TEAMS_RULE.test(node.data)) || (DomUtils.isTag(node) && /meetup-join/i.test(node.attribs.href ?? '')), body.children, true, 1)
   if (!mark) return null
   let start = mark
   for (let up = start.parent; up && up !== body && !DomUtils.textContent(up.children.slice(0, up.children.indexOf(start))).trim(); up = up.parent) start = up as typeof start
-  const from = start.startIndex! + (DomUtils.isText(start) ? start.data.search(SEPARATOR) : 0)
+  const from = start.startIndex! + (DomUtils.isText(start) ? start.data.search(TEAMS_RULE) : 0)
   return html.slice(from, body.children.at(-1)!.endIndex! + 1)
 }
 
@@ -418,7 +401,7 @@ async function meetingNotes(account: CalendarAccount, id: string, notes: string)
  * Changes an occurrence (its own resource here). With `which` 'all', changes its series and moves it by the same shift
  * as this occurrence from `was` ({ start, end }); with 'following', this and later occurrences (see `following`).
  */
-export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: Which } = {}): Promise<{ made: { href: string } } | undefined> {
+export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: Which } = {}): Promise<Written | undefined> {
   const { href, was, repeats } = resource
   if (repeats && which === 'following') {
     const made = await following(account, calendar, resource, draft)
@@ -435,7 +418,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   if (repeats && which === 'one') delete body.recurrence
   if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayOfKey(was.start, draft.timeZone), draft.timeZone ?? hereZone())
   if (Array.isArray(draft.files)) await linkFiles(account, target, draft.files)
-  if (!repeats || which === 'one') return void (await graph(account, eventOf(href), { method: 'PATCH', body }))
+  if (!repeats || which === 'one') return { etag: (await graph(account, eventOf(href), ifMatch(resource.etag, { method: 'PATCH', body })))['@odata.etag'] ?? null }
   const series = seriesOf(resource)
   const master = (draft.start && was) || 'repeat' in draft ? await graph(account, eventOf(series)) : null
   const range = master?.recurrence?.range
@@ -499,8 +482,8 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
     const from = recurrence?.range && dayOfKey(resource.key, recurrence.range.recurrenceTimeZone)
     if (from && from > recurrence.range.startDate) return void (await graph(account, eventOf(series), { method: 'PATCH', body: { recurrence: endedBefore(recurrence, from) } }))
   }
-  const id = resource.repeats && which !== 'one' ? seriesOf(resource) : resource.href
-  await graph(account, eventOf(id), { method: 'DELETE' })
+  if (resource.repeats && which !== 'one') return void (await graph(account, eventOf(seriesOf(resource)), { method: 'DELETE' }))
+  await graph(account, eventOf(resource.href), ifMatch(resource.etag, { method: 'DELETE' }))
 }
 
 /**

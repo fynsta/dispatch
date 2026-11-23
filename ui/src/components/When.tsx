@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react'
 import { t } from '../i18n'
-import { describe, parse, read, type Choice } from '../times'
+import { describe, type Choice } from '../times'
+import { parse, read } from '../typedTimes'
 import { Choose } from './Choose'
 
 /** Picks a time: one of the usual choices, or a typed time, shown as it was read before it is taken. */

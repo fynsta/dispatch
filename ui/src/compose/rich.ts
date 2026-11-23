@@ -7,14 +7,17 @@
  * structure and a stored draft reads back unchanged.
  */
 import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model'
-import { BARE_ADDRESS, HEADING, inline as inlineHtml, LIST_ITEM, QUOTED } from '../../../server/mail/markdown.ts'
+import { BARE_ADDRESS, HEADING, inline as inlineHtml, isBold, isItalic, LIST_ITEM, QUOTED } from '../../../server/mail/markdown.ts'
 
 /** A Markdown change: `from`–`to` is replaced by `insert`, then `select` (offsets in the resulting Markdown) is selected. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] }
 
 // Matches formatting that pasted pages express by inline style instead of tags (Google Docs does this).
 const styled = (property: string, test: (value: string) => boolean) => ({ style: property, getAttrs: (value: string) => (test(value) ? null : false) })
-const bold = (value: string) => /^(bold|bolder|[6-9]00)$/.test(value)
+const tagged = (tags: string, test: (tag: string, value: string) => boolean, property: 'fontWeight' | 'fontStyle') => ({
+  tag: tags,
+  getAttrs: (dom: HTMLElement | string) => (test((dom as HTMLElement).tagName, (dom as HTMLElement).style[property]) ? null : false),
+})
 
 export const schema = new Schema({
   nodes: {
@@ -75,15 +78,10 @@ export const schema = new Schema({
       toDOM: (mark) => ['a', { href: mark.attrs.href, title: mark.attrs.href }, 0],
     },
     strong: {
-      parseDOM: [
-        { tag: 'strong' },
-        // Google Docs wraps everything it copies in a non-bold <b>.
-        { tag: 'b', getAttrs: (dom) => ((dom as HTMLElement).style.fontWeight === 'normal' ? false : null) },
-        styled('font-weight', bold),
-      ],
+      parseDOM: [tagged('b, strong', isBold, 'fontWeight'), styled('font-weight', (v) => isBold('', v))],
       toDOM: () => ['strong', 0],
     },
-    em: { parseDOM: [{ tag: 'em' }, { tag: 'i' }, styled('font-style', (v) => v === 'italic')], toDOM: () => ['em', 0] },
+    em: { parseDOM: [tagged('i, em', isItalic, 'fontStyle'), styled('font-style', (v) => isItalic('', v))], toDOM: () => ['em', 0] },
     strike: { parseDOM: [{ tag: 's' }, { tag: 'del' }, { tag: 'strike' }, styled('text-decoration', (v) => v.includes('line-through'))], toDOM: () => ['s', 0] },
     code: { parseDOM: [{ tag: 'code' }, { tag: 'tt' }], toDOM: () => ['code', 0] },
   },

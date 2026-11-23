@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { TONES } from '../server/system/tones.ts'
+import { wav } from '../server/voice/phrases.ts'
 
 const RATE = 44_100
 
@@ -51,25 +52,6 @@ const SOUNDS = {
   rise: { seconds: 1.1, notes: [[0, note(1046.5, marimba)], [0.11, note(1318.5, marimba)], [0.22, note(1568, marimba)]] },
 }
 
-function wav(samples) {
-  const data = Buffer.alloc(samples.length * 2)
-  samples.forEach((s, i) => data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, s)) * 32767), i * 2))
-  const head = Buffer.alloc(44)
-  head.write('RIFF', 0)
-  head.writeUInt32LE(36 + data.length, 4)
-  head.write('WAVEfmt ', 8)
-  head.writeUInt32LE(16, 16)
-  head.writeUInt16LE(1, 20)
-  head.writeUInt16LE(1, 22)
-  head.writeUInt32LE(RATE, 24)
-  head.writeUInt32LE(RATE * 2, 28)
-  head.writeUInt16LE(2, 32)
-  head.writeUInt16LE(16, 34)
-  head.write('data', 36)
-  head.writeUInt32LE(data.length, 40)
-  return Buffer.concat([head, data])
-}
-
 const folder = join(import.meta.dirname, '../ui/public/sounds')
 mkdirSync(folder, { recursive: true })
 for (const { id, file } of TONES) {
@@ -79,5 +61,6 @@ for (const { id, file } of TONES) {
   // At -3 dB, and fading out over its last 50 ms so it ends without a click.
   const peak = Math.max(...samples.map(Math.abs))
   const fade = 0.05 * RATE
-  writeFileSync(join(folder, file), wav(samples.map((s, i) => (s / peak) * 0.7 * Math.min(1, (length - i) / fade))))
+  const shaped = samples.map((s, i) => Math.max(-1, Math.min(1, (s / peak) * 0.7 * Math.min(1, (length - i) / fade))))
+  writeFileSync(join(folder, file), wav(Int16Array.from(shaped, (s) => Math.round(s * 32767)), RATE))
 }

@@ -5,7 +5,7 @@
 // The keys in key-files.seed.json are test ones.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, fileOf }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, fileOf, compose, sent }) => {
   const seen = []
   const note = () => [...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()).join(' / ') || 'nothing'
   // The composer's buttons are icons, named by their labels.
@@ -62,8 +62,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   await say('A message to Ben, Max and Carla')
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(500)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(600)
+  await compose()
   await typeIn(field('To'), 'ben@test.local, max@test.local, carla@test.local')
   await typeIn(field('Subject'), 'The house')
   await typeIn(top(), 'Hi all, I will bring the key for the house. Please write back encrypted.', 36)
@@ -80,7 +79,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   seen.push(`attached: ${files().join(', ')}`)
   await say('So their apps can encrypt their answers, too', 2400)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  await sleep(6500)
+  await sent()
 
   await say('In Sent, it is encrypted, with the key attached')
   await press('G T', async () => (keydown(document.body, 'g'), await sleep(80), keydown(document.body, 't')))

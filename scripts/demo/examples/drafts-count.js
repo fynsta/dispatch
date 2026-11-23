@@ -1,5 +1,5 @@
 // Drafts counts a message being written as soon as it is saved, and still after Esc closes the composer.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, field, top, compose }) => {
   const seen = []
   const drafts = () => [...document.querySelectorAll('.sidebar button')].find((b) => b.querySelector('.name')?.textContent === 'Drafts')
   const count = () => Number(drafts()?.querySelector('.count')?.textContent ?? 0)
@@ -13,8 +13,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, field, top }) =>
   const before = count()
   seen.push(`Drafts at first: ${before}`)
   await say('Drafts counts what you write as soon as it is saved', 2000)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@test.local')
   await typeIn(field('Subject'), 'Offsite agenda')
   await typeIn(top(), 'Hi Anna,\n\nhere is a first go at the agenda.', 32)

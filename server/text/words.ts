@@ -4,14 +4,14 @@
  * the rules the window's text follows too (i18n.ts). words.test.ts checks that every text marked in main.ts and the
  * server has an entry and that every notice goes through `t`.
  */
-import { say, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
+import { isLanguage, pickedLocale, say, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
 
 /** German translations, keyed by the English text, or `context|text` where a context sets one apart. */
 export const GERMAN = {
   // main.ts: notifications, alerts and windows.
   'New message': 'Neue E-Mail',
   '{n} new messages': '{n} neue E-Mails',
-  '(no subject)': '(Kein Betreff)',
+  '(no subject)': '(kein Betreff)',
   Done: 'Erledigt',
   Reply: 'Antworten',
   Snooze: 'Zurückstellen',
@@ -23,6 +23,10 @@ export const GERMAN = {
   'Learn Spelling': 'Schreibweise lernen',
   // main.ts: reminders of events.
   Today: 'Heute',
+  Yesterday: 'Gestern',
+  today: 'heute',
+  tomorrow: 'morgen',
+  yesterday: 'gestern',
   'Now, {time}': 'Jetzt, {time}',
   'In 1 minute, {time}': 'In 1 Minute, {time}',
   'In {n} minutes, {time}': 'In {n} Minuten, {time}',
@@ -66,7 +70,8 @@ export const GERMAN = {
   'Appearance…': 'Erscheinungsbild…',
   'Signatures, Snippets and Templates…': 'Signaturen, Textbausteine und Vorlagen…',
   'Send-as Addresses…': 'Absenderadressen…',
-  File: 'Ablage',
+  'menu|File': 'Ablage',
+  File: 'Datei',
   Compose: 'Neue E-Mail',
   Search: 'Suchen',
   'Save Search…': 'Suche speichern…',
@@ -83,9 +88,9 @@ export const GERMAN = {
   'Show or Hide Sidebar': 'Seitenleiste ein-/ausblenden',
   'Show or Hide Person Panel': 'Personenbereich ein-/ausblenden',
   Refresh: 'Aktualisieren',
-  Message: 'E-Mail',
+  Message: 'Nachricht',
   'Move to Folder…': 'In Ordner bewegen…',
-  'Snooze…': 'Zurückstellen…',
+  'Snooze…': 'Zurückstellen …',
   'Mute or Unmute': 'Stummschalten ein/aus',
   Unsubscribe: 'Abbestellen',
   'Mark as Spam': 'Als Spam markieren',
@@ -186,7 +191,7 @@ export const GERMAN = {
   'the server did not make the folder “{name}”': 'der Server hat den Ordner „{name}“ nicht angelegt',
   '“{subject}”': '„{subject}“',
   'a message': 'eine E-Mail',
-  '{n} messages': '{n} E-Mails',
+  '{n} messages': '{n} Nachrichten',
   'a conversation': 'eine Konversation',
   '{n} conversations': '{n} Konversationen',
   'Mark {which} read': '{which} als gelesen markieren',
@@ -289,7 +294,6 @@ export const GERMAN = {
   '{host} answered {status}.': '{host} hat mit {status} geantwortet.',
   '{name} answered {status}.': '{name} hat mit {status} geantwortet.',
   '{name} answered {status}: {said}': '{name} hat mit {status} geantwortet: {said}',
-  '{name} refused the message ({status}).': '{name} hat die E-Mail abgelehnt ({status}).',
   '{name} cannot be changed from Dispatch.': '{name} kann in Dispatch nicht geändert werden.',
   'That is not a web address.': 'Das ist keine Webadresse.',
   'That is no address.': 'Das ist keine Adresse.',
@@ -365,11 +369,6 @@ export const GERMAN = {
   '{name} didn’t accept the key.': '{name} hat den Schlüssel nicht angenommen.',
   '{name} says to slow down, or the key has no credit left.': '{name} bittet um weniger Anfragen, oder der Schlüssel hat kein Guthaben mehr.',
   '{name} doesn’t know that model.': '{name} kennt dieses Modell nicht.',
-  'Anthropic didn’t accept the key.': 'Anthropic hat den Schlüssel nicht angenommen.',
-  'Anthropic didn’t allow this key: {error}': 'Anthropic hat diesen Schlüssel nicht zugelassen: {error}',
-  'Anthropic doesn’t know that model.': 'Anthropic kennt dieses Modell nicht.',
-  'Anthropic says to slow down. Try again in a moment.': 'Anthropic bittet um weniger Anfragen. Versuch es gleich noch einmal.',
-  'Anthropic: {error}': 'Anthropic: {error}',
   'Pick a speech provider in Settings → Writing.': 'Wähl unter Einstellungen → Schreiben einen Sprachanbieter.',
   'Settings → Writing needs the address of the speech server.': 'Einstellungen → Schreiben braucht die Adresse des Sprachservers.',
   'Settings → Writing needs your {name} key.': 'Einstellungen → Schreiben braucht deinen Schlüssel für {name}.',
@@ -404,7 +403,6 @@ export const GERMAN = {
   'There is no calendar at {host}.':'Unter {host} gibt es keinen Kalender.',
   '{host} no longer sends a calendar.': '{host} sendet keinen Kalender mehr.',
   '{host} says the calendar is gone. Fetch it by hand to try again.': '{host} sagt, dass es den Kalender nicht mehr gibt. Lade ihn von Hand, um es erneut zu versuchen.',
-  'Calendars come from https, http and webcal addresses only.': 'Kalender kommen nur von https-, http- und webcal-Adressen.',
   'Only its organizer can move this event.': 'Nur sein Organisator kann dieses Ereignis verschieben.',
   'An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.':
     'Ein Ereignis mit Gästen oder Wiederholungen lässt sich nur zwischen Kalendern eines Google-Kontos verschieben. Verschiebe es in seiner eigenen Kalender-App.',
@@ -418,7 +416,6 @@ export const GERMAN = {
   'That event can no longer be read.': 'Dieses Ereignis kann nicht mehr gelesen werden.',
   'That is not a time an event can have.': 'Diese Zeit kann ein Ereignis nicht haben.',
   'An event cannot end before it starts.': 'Ein Ereignis kann nicht enden, bevor es beginnt.',
-  'That is not a way an event can repeat.': 'So kann sich ein Ereignis nicht wiederholen.',
   'There is no invitation to answer.': 'Es gibt keine Einladung zu beantworten.',
   'There is no event to invite to.': 'Es gibt kein Ereignis, zu dem eingeladen werden kann.',
   // feeds.ts and rss.js
@@ -428,7 +425,6 @@ export const GERMAN = {
   'A feed needs a name.': 'Ein Feed braucht einen Namen.',
   'There is already a folder named {name}.': 'Es gibt schon einen Ordner namens {name}.',
   'There is no folder named {name}.': 'Es gibt keinen Ordner namens {name}.',
-  'Feeds come from http and https addresses only.': 'Feeds kommen nur von http- und https-Adressen.',
   'There is no feed at {host}.': 'Unter {host} gibt es keinen Feed.',
   'What {host} sends is too large.': 'Was {host} sendet, ist zu groß.',
   '{host} no longer sends a feed.': '{host} sendet keinen Feed mehr.',
@@ -446,7 +442,6 @@ export const GERMAN = {
   'The Keychain took too long to answer.': 'Der Schlüsselbund hat zu lange nicht geantwortet.',
   'The Keychain gave no answer.': 'Der Schlüsselbund hat keine Antwort gegeben.',
   'The Keychain refused.': 'Der Schlüsselbund hat abgelehnt.',
-  '{list} and {last}': '{list} und {last}',
   'There is no certificate or PGP key to encrypt with.': 'Es gibt kein Zertifikat und keinen PGP-Schlüssel zum Verschlüsseln.',
   'Dispatch has no certificate or PGP key for {people}: it keeps the ones their mail comes with, and can look for theirs.':
     'Dispatch hat kein Zertifikat und keinen PGP-Schlüssel für {people}: Es behält die, mit denen ihre E-Mails kommen, und kann nach ihren suchen.',
@@ -508,7 +503,7 @@ export const GERMAN = {
     'Der PGP-Schlüssel ist für {addresses}, darum kann er keine E-Mails von {address} signieren. Sende sie unsigniert.',
   'The certificate is for {addresses}, so it can’t sign mail from {address}. Send it unsigned.':
     'Das Zertifikat ist für {addresses}, darum kann es keine E-Mails von {address} signieren. Sende sie unsigniert.',
-  'Add at least one recipient.': 'Füg mindestens einen Empfänger hinzu.',
+  'Add at least one recipient.': 'Füge mindestens einen Empfänger hinzu.',
   // protect.js: the line that goes in the clear with a password-protected message.
   'The message is in the attached Message.pdf, and the files with it.': 'Die Nachricht steht in der angehängten Message.pdf, die Dateien dazu im Anhang.',
   'The message is in the attached Message.pdf.': 'Die Nachricht steht in der angehängten Message.pdf.',
@@ -645,6 +640,19 @@ export const GERMAN = {
   'Gmail has no label “{label}”.': 'Gmail hat kein Label „{label}“.',
   'Outlook has no folder “{folder}”.': 'Outlook hat keinen Ordner „{folder}“.',
   'Outlook has no Archive folder.': 'Outlook hat keinen Ordner „Archiv“.',
+  'from {who}': 'von {who}',
+  'from {who} only': 'nur von {who}',
+  'to {who}': 'an {who}',
+  'subject “{words}”': 'Betreff „{words}“',
+  'with “{words}”': 'mit „{words}“',
+  'with attachments': 'mit Anhängen',
+  'move to {folder}': 'nach {folder} bewegen',
+  archive: 'archivieren',
+  delete: 'löschen',
+  'mark as spam': 'als Spam markieren',
+  'mark read': 'als gelesen markieren',
+  star: 'markieren',
+  'Mail {which} → {does}': 'E-Mails {which} → {does}',
   'There is no Trash folder to move mail to.': 'Es gibt keinen Papierkorb, in den E-Mails bewegt werden können.',
   'There is no Archive folder to move mail to.': 'Es gibt kein Archiv, in das E-Mails bewegt werden können.',
   'The mail server’s Sieve lacks {extensions}.': 'Dem Sieve des Mailservers fehlt {extensions}.',
@@ -673,6 +681,8 @@ export const GERMAN = {
   'Google hasn’t given Dispatch access to your mail, which it needs. Sign in again and allow Dispatch to read, compose and send your email.':
     'Google hat Dispatch keinen Zugriff auf deine E-Mails gegeben, den es braucht. Melde dich noch einmal an und erlaube Dispatch, deine E-Mails zu lesen, zu verfassen und zu senden.',
   'The sign-in was refused.': 'Die Anmeldung wurde abgelehnt.',
+  'Called off': 'Abgebrochen',
+  '{provider} has signed Dispatch out of this account. Sign in again.': '{provider} hat Dispatch von diesem Konto abgemeldet. Melde dich noch einmal an.',
   // reminders.ts and spotlight.js: the helpers that ask macOS.
   'Couldn’t ask Reminders: {error}': 'Erinnerungen konnten nicht gefragt werden: {error}',
   'Reminders took too long to answer.': 'Erinnerungen haben zu lange nicht geantwortet.',
@@ -691,7 +701,6 @@ export const GERMAN = {
   'This file is from a newer Dispatch. Update Dispatch to import it.': 'Diese Datei stammt von einem neueren Dispatch. Aktualisiere Dispatch, um sie zu importieren.',
   // tasks.js and todos.js
   'That list no longer exists.': 'Diese Liste gibt es nicht mehr.',
-  '{list} is named where it is kept.': '{list} wird dort benannt, wo sie geführt wird.',
   '{list} is deleted where it is kept.': '{list} wird dort gelöscht, wo sie geführt wird.',
   'Give the list a name.': 'Gib der Liste einen Namen.',
   'There is already a list named {name}.': 'Es gibt schon eine Liste namens {name}.',
@@ -706,7 +715,7 @@ export const GERMAN = {
   'A task can only be a step of a task in its own list.': 'Eine Aufgabe kann nur Schritt einer Aufgabe in ihrer eigenen Liste sein.',
   'A task with steps can’t be a step itself.': 'Eine Aufgabe mit Schritten kann nicht selbst ein Schritt sein.',
   'A step can’t have files.': 'Ein Schritt kann keine Dateien haben.',
-  '{list} keeps no files.': '{list} führt keine Dateien.',
+  '{list} keeps no files.': '{list} speichert keine Dateien.',
   'That file could not be read.': 'Diese Datei konnte nicht gelesen werden.',
   '{file} is too large for {list}, which takes files up to {size}.': '{file} ist zu groß für {list}, die Dateien bis {size} nimmt.',
   'A step moves with its task.': 'Ein Schritt zieht mit seiner Aufgabe um.',
@@ -717,7 +726,10 @@ export const GERMAN = {
   'A task assigned to you in Docs or Chat stays in its list.': 'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, bleibt in ihrer Liste.',
   'A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.':
     'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, wird dort gelöscht, wo sie zugewiesen wurde. Hak sie stattdessen ab.',
-  '{list} keeps no files, and this task has some.': '{list} führt keine Dateien, und diese Aufgabe hat welche.',
+  '{list} keeps no files, and this task has some.': '{list} speichert keine Dateien, und diese Aufgabe hat welche.',
+  '{list} keeps no stars, and this task has one.': '{list} kennt keine Sterne, und diese Aufgabe hat einen.',
+  '{list} keeps no reminders, and this task has one.': '{list} kennt keine Erinnerungen, und diese Aufgabe hat eine.',
+  '{list} keeps no repeats, and this task has one.': '{list} kennt keine Wiederholungen, und diese Aufgabe wiederholt sich.',
   'its list is gone': 'ihre Liste ist weg',
   '{name} cannot be changed from Dispatch': '{name} kann in Dispatch nicht geändert werden',
   'the task it is a step of is not there': 'die Aufgabe, deren Schritt sie ist, ist nicht da',
@@ -796,6 +808,9 @@ export const GERMAN = {
   'Only Google accounts and CardDAV address books keep groups Dispatch can change.': 'Nur Google-Konten und CardDAV-Adressbücher haben Gruppen, die Dispatch ändern kann.',
   '{owner} doesn’t share their {folder} with you, so this mail stays where it is.': '{owner} teilt den Ordner {folder} nicht mit dir, darum bleibt diese E-Mail, wo sie ist.',
   'Its owner': 'Der Besitzer',
+  'You may read mail in {folder}, but not move or delete it.': 'Mail in {folder} darfst du lesen, aber nicht verschieben oder löschen.',
+  'Mail can’t be moved into {folder}.': 'In {folder} lassen sich keine E-Mails verschieben.',
+  'Mail in Trash or Spam would be deleted for good. Delete it in Dispatch.': 'E-Mails im Papierkorb oder in Spam würden endgültig gelöscht. Lösche sie in Dispatch.',
   'inbox': 'Posteingang',
   'Done folder': 'Erledigt',
   'Spam folder': 'Spam',
@@ -824,17 +839,18 @@ export const GERMAN = {
 
 const TABLES: Record<Language, Table> = { en: {}, de: GERMAN }
 let current: Language = 'en'
+let picked: string | undefined
 
 /** Sets the language: 'en' or 'de', else the system's chosen from `preferred` (for 'system' or undefined). Returns it. */
 export function setLanguage(language: string | undefined, preferred: string[] = []) {
-  current = language === 'en' || language === 'de' ? language : systemLanguage(preferred)
+  picked = language
+  current = isLanguage(language) ? language : systemLanguage(preferred)
   return current
 }
 
 export const language = () => current
 
-/** The locale the desktop app writes dates in: German's in German, else the system's. */
-export const locale = () => (current === 'de' ? 'de' : undefined)
+export const locale = () => pickedLocale(picked)
 
 /** Translates `text` into the current language and fills `{name}` placeholders from `vars`; a `context` picks its translation there. */
 export const t = (text: string, vars?: Vars, context?: string) => say(TABLES[current], text, vars, context)

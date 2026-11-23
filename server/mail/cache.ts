@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { actionOf } from './actions.ts'
 import { named } from '../text/addresses.ts'
+import { decodedUri } from '../net/hosts.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { dataDir } from '../platform.ts'
 import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
@@ -492,16 +493,9 @@ const imagesOf: (rowid: number) => Map<string, Image> = (rowid): Map<string, Ima
 function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data'>>) {
   if (!images.size) return html
   return html.replace(/cid:([^"'\s)>]+)/gi, (all, cid) => {
-    const image = images.get(safely(cid).toLowerCase())
+    const image = images.get(decodedUri(cid).toLowerCase())
     return image ? `data:${image.type};base64,${Buffer.from(image.data).toString('base64')}` : all
   })
-}
-const safely = (text: string) => {
-  try {
-    return decodeURIComponent(text)
-  } catch {
-    return text
-  }
 }
 
 /** Reads the stored `action` column, which holds the action link derived from a message's HTML and its sender. */

@@ -287,10 +287,16 @@ window.demo = (() => {
   function scoped(doc) {
     const view = doc.defaultView
     const $ = (selector) => doc.querySelector(selector)
-    /** The first button whose text matches. */
-    const button = (re) => [...doc.querySelectorAll('button')].find((b) => re.test(b.textContent))
+    /** The first button whose text, or label for an icon's, matches. */
+    const button = (re) => [...doc.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
     /** The conversation row whose text matches. */
     const row = (re) => [...doc.querySelectorAll('.list-row')].find((r) => re.test(r.textContent))
+    /** What the menu open (a right-click's) offers, as its buttons say it. */
+    const menu = () => [...doc.querySelectorAll('.context-menu button')].map((b) => b.textContent.trim())
+    /** The open menu's item that says `label` first, or whose text matches it as a regular expression. */
+    const menuItem = (label) => [...doc.querySelectorAll('.context-menu button')].find((b) => (label instanceof RegExp ? label.test(b.textContent) : b.textContent.startsWith(label)))
+    /** What ⌘K offers now, each item's text. */
+    const paletteItems = () => [...doc.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
     /** A composer field by its label: To, Cc, Bcc, Subject. */
     const field = (label) => [...doc.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === label)?.querySelector('input')
     /** The recipients in To, Cc or Bcc as a line: each chip's name and address, then what is typed after them. */
@@ -327,9 +333,18 @@ window.demo = (() => {
         input.dispatchEvent(new view.Event('change', { bubbles: true }))
       }
     }
-    return { $, button, row, field, recipients, body, top, keyHere, pickFiles }
+    return { $, button, row, menu, menuItem, paletteItems, field, recipients, body, top, keyHere, pickFiles }
   }
-  const { button, row, field, recipients, body, top, keyHere, pickFiles } = scoped(document)
+  const { button, row, menu, menuItem, paletteItems, field, recipients, body, top, keyHere, pickFiles } = scoped(document)
+
+  /** Starts a new message with C, and gives its text once the composer shows. */
+  async function compose() {
+    await press('C', () => keydown(document.body, 'c'))
+    return until('the composer', body, 5000)
+  }
+
+  /** Waits out Undo send's five seconds after sending, and a moment for the message to go. */
+  const sent = () => sleep(6500)
 
   // Drafts' windows of their own, and more main windows, as the backend opens and closes them in a demo
   // (DISPATCH_WINDOWS=page): each shows over the app as the Mac would show it, with its title bar, and the page in it is the window's.
@@ -545,7 +560,7 @@ window.demo = (() => {
   const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
 
   return {
-    ...{ sleep, until, $, shot, savedContacts, contactChanged, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
+    ...{ sleep, until, $, shot, savedContacts, contactChanged, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent },
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak, compose }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

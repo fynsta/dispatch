@@ -1,14 +1,13 @@
 // Templates, whole messages with their files, saved from the composer and used with ; or ⌘K; and drafts in windows of
 // their own, side by side, each sending through the main window with its Undo.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, body, pickFiles, nextWindow, showWindow, showing, inWindow }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, body, pickFiles, nextWindow, showWindow, showing, inWindow, compose, sent, paletteItems }) => {
   const seen = []
   const files = (doc = document) => [...doc.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
   const toast = () => $('.toast')?.textContent ?? ''
 
   // Saving a template.
   await say('Templates: a whole message to start from, files and all', 2200)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('Subject'), 'Partner packages for the Spring Cohort')
   await typeIn(top(), "Hi {first_name},\n\nthanks for your interest! Our partner packages are attached. Happy to talk them through.", 26)
   pickFiles('Partner packages 2027.pdf')
@@ -27,8 +26,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
 
   // Using it with ;.
   await say('Type ; and its name in any message')
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'lena@test.local')
   await press('↵', () => keydown(field('To'), 'Enter'))
   await typeIn(top(), ';pack', 90)
@@ -43,7 +41,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await until('the composer closed', () => !$('.composer'))
   seen.push(`after ⌘↵: ${toast()}`)
   await say('')
-  await sleep(6500)
+  await sent()
   seen.push(`after sending: ${toast()}`)
 
   // Windows of their own.
@@ -51,7 +49,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
   await typeIn($('.palette input'), 'packages', 60)
   await sleep(600)
-  seen.push(`palette: ${[...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim()).join(' | ')}`)
+  seen.push(`palette: ${paletteItems().join(' | ')}`)
   await press('↵', () => keyHere('Enter'))
   await sleep(700)
   await typeIn(field('To'), 'jonas@test.local')

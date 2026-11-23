@@ -11,7 +11,7 @@
  */
 
 import { fold as folded, has as hasText, variants } from './text/fold.ts'
-import { bracketed, idQuery } from './text/addresses.ts'
+import { bracketed, idQuery, ownBy } from './text/addresses.ts'
 import { DAY_MS, dayOf, msOf } from './text/dates.ts'
 import type { Person } from './api/mail.js'
 
@@ -52,6 +52,13 @@ export function tokens(text: string) {
   }
   return found
 }
+
+/** A search's plain words, without operators like from: or is:, which only apply to mail. */
+export const plainWords = (text: string) =>
+  tokens(text)
+    .filter((token) => !token.key)
+    .map((token) => token.raw)
+    .join(' ')
 
 /**
  * The query's terms except `in:`, as groups that must all match; a group is one term or terms joined by OR (any one
@@ -185,8 +192,34 @@ function onSide({ key, value }: Token, at: Date, now: Date) {
   return key === 'before' || key === 'older_than' ? at < date : at >= date
 }
 
+/**
+ * Whether `text` has a typed word or "phrase", like the cache: a phrase as whole words together and in order, each other
+ * word as the start of one of its words, as typed or with ae/oe/ue for ä/ö/ü.
+ */
+function wordsIn(text: string) {
+  const shown = ` ${(folded(text).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
+  return (raw: string) => {
+    const phrase = raw.replace(/^-/, '')
+    return variants(phrase).some((variant) => {
+      const list = variant.match(/[\p{L}\p{N}]+/gu) ?? []
+      if (!list.length) return false
+      return phrase.startsWith('"') ? shown.includes(` ${list.join(' ')} `) : list.every((w) => shown.includes(` ${w}`))
+    })
+  }
+}
+
 /** Whether every group of the query has a term `one` holds for, a negated term holding where `one` doesn't. */
 const holds = (text: string, one: (token: Token) => boolean) => clauses(text).every((group) => group.some((token) => one(token) !== token.negated))
+
+/** Whether `text` has the search's plain words and "phrases" as mail is searched for them (`-`, OR); its other terms are left out. */
+export function matchesWords(text: string, query: string) {
+  const words = wordsIn(text)
+  return holds(plainWords(query), (token) => words(token.raw))
+}
+
+/** Whether a message sent `at` is on the side of the query's date terms, its other terms taken to hold: for what IMAP, which reads only whole days, found. */
+export const withinDates = (text: string, at: Date, now: Date = new Date()) =>
+  holds(text, (token) => (token.key && DATED.has(token.key) ? (onSide(token, at, now) ?? !token.negated) : !token.negated))
 
 /**
  * Whether a list summary ({ from, to, cc, bcc, subject, snippet, date, seen, starred, bulk, attachment, labels, files })
@@ -198,21 +231,9 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
   const lists: Record<'from' | 'to' | 'cc' | 'bcc' | 'with', (Person | Person[] | null | undefined)[]> = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
   const people = { from: named(message.from), to: named((lists.to.flat().filter(Boolean) as Person[])), cc: named(message.cc), bcc: named(message.bcc) }
   // `me` (to:me) matches any of the account's own addresses, as a whole address.
-  const mine = new Set(own.map((a) => a.toLowerCase()))
-  const isMine = (key: keyof typeof lists) => lists[key].flat().some((p) => p?.address && mine.has(p.address.toLowerCase()))
-  const shows = `${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`
-  // A "phrase" matches its words together and in order, like the cache; separate words may appear anywhere.
-  const shown = ` ${(folded(shows).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
-  const words = (raw: string) => {
-    const phrase = raw.replace(/^-/, '')
-    // Like the cache: as typed, and with ae/oe/ue for ä/ö/ü.
-    return variants(phrase).some((variant) => {
-      const list = variant.match(/[\p{L}\p{N}]+/gu) ?? []
-      if (!list.length) return false
-      // A bare word matches as the start of a longer word, not inside one, like the cache.
-      return phrase.startsWith('"') ? shown.includes(` ${list.join(' ')} `) : list.every((w: string) => shown.includes(` ${w}`))
-    })
-  }
+  const isOwn = ownBy(own)
+  const isMine = (key: keyof typeof lists) => lists[key].flat().some((p) => p && isOwn(p))
+  const words = wordsIn(`${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`)
   const one = (token: Token) => {
     const { key, value, raw } = token
     if (!value) return words(raw)
@@ -224,9 +245,9 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
       case 'to':
       case 'cc':
       case 'bcc':
-        return isMe(value) && mine.size ? isMine(key) : has(people[key], value)
+        return isMe(value) && own.length ? isMine(key) : has(people[key], value)
       case 'with':
-        return isMe(value) && mine.size ? isMine(key) : has(`${people.from} ${people.to}`, value)
+        return isMe(value) && own.length ? isMine(key) : has(`${people.from} ${people.to}`, value)
       case 'subject':
         return has(message.subject, value)
       case 'has':
@@ -249,8 +270,8 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
   return holds(text, one)
 }
 
-// Terms that only apply to mail: an event never matches them, and always matches their negation.
-const MAIL_ONLY = new Set(['cc', 'bcc', 'has', 'is', 'rfc822msgid'])
+// Terms that only apply to mail: an event or a feed's item never matches them, and always matches their negation.
+export const MAIL_ONLY = new Set(['cc', 'bcc', 'has', 'is', 'rfc822msgid', 'label', 'filename', ...SERVERS])
 
 /**
  * Whether an event ({ summary, location, description, organizer, attendees, start, allDay }, people as { name, address })
@@ -264,16 +285,7 @@ export function matchesEvent(text: string, event: MatchedEvent, now: Date = new 
   if (places && !places.every((p) => p === 'anywhere')) return false
   const organizer = named(event.organizer ? [event.organizer] : [])
   const attendees = named(event.attendees ?? [])
-  const all = folded([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
-  const known = [...new Set(all.match(/[\p{L}\p{N}]+/gu) ?? [])]
-  const words = (raw: string) => {
-    const phrase = raw.replace(/^-/, '')
-    return variants(phrase).some((variant) => {
-      const list = variant.match(/[\p{L}\p{N}]+/gu) ?? []
-      if (phrase.startsWith('"')) return (all.match(/[\p{L}\p{N}]+/gu) ?? []).join(' ').includes(list.join(' '))
-      return list.every((w: string) => known.some((k) => k.startsWith(w)))
-    })
-  }
+  const words = wordsIn([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
   const start = event.allDay ? dayOf(event.start.slice(0, 10)) : new Date(msOf(event.start))
   const one = (token: Token) => {
     const { key, value, raw } = token

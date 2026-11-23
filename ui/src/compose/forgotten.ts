@@ -1,5 +1,6 @@
 import { languagesOf, wordsFor } from '../../../server/text/languages.ts'
 import { forwardedStart } from '../../../server/mail/quoting.ts'
+import { PICTURES } from '../../../server/mail/markdown.ts'
 
 /**
  * The text the user wrote: everything above the signature (`-- `) and a forwarded message, minus `>` quotes, the line
@@ -18,7 +19,7 @@ export function ownText(text: string) {
         !quoted(line) && !(line.trim().endsWith(':') && quoted(above.slice(i + 1).find((next) => next.trim()))),
     )
     .join('\n')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(PICTURES, '')
 }
 
 /** Whether the user's own text says something is attached. */

@@ -1,11 +1,10 @@
 // Offline, more of it: formatted mail reads from the copy as it shows online, the unread count comes from the copy, and
 // snoozing, muting and making and renaming a folder wait with the rest, and are done once the servers are back.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, network }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, network, paletteItems, menuItem }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
   const toast = () => $('[role=status]')?.textContent?.trim() || $('.toast')?.textContent?.trim() || 'no toast'
-  const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
   const item = (re) => [...document.querySelectorAll('.palette-item')].find((i) => re.test(i.textContent))
   const input = () => $('.palette-input input')
   const enter = () => press('↵', () => keyHere('Enter'))
@@ -18,7 +17,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     const r = el.getBoundingClientRect()
     el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }))
     await sleep(900)
-    await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === choice))
+    await click(menuItem(choice))
   }
 
   await say('Dispatch, online', 1800)
@@ -49,7 +48,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await sleep(900)
   await press('H', () => keydown(document.body, 'h'))
   await sleep(900)
-  seen.push(`snooze offers: ${items().slice(0, 4).join(' | ')}`)
+  seen.push(`snooze offers: ${paletteItems().slice(0, 4).join(' | ')}`)
   await click(item(/^Tomorrow/))
   await sleep(1400)
   const heading = () => $('.reader h1')?.textContent ?? 'the list'
@@ -88,7 +87,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await say('The cloud lists what waits, in the order you did it')
   await click(sign())
   await sleep(1800)
-  seen.push(`waiting: ${items().join(' | ')}`)
+  seen.push(`waiting: ${paletteItems().join(' | ')}`)
   await press('Esc', () => keyHere('Escape'))
 
   await say('The connection is back')

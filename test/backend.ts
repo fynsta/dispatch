@@ -15,6 +15,7 @@ import * as reach from '../server/net/reach.ts'
 import * as copy from '../server/calendar/copy.ts'
 import * as store from '../server/feeds/store.ts'
 import * as db from '../server/tasks/db.ts'
+import { listedId } from '../server/mail/listed.ts'
 
 const { schedule, caller, calendarAccess } = mocks
 export const token = 'secret-token'
@@ -127,4 +128,4 @@ export async function events() {
 export const account = (email, fields = {}) =>
   saveAccount({ kind: 'password', name: '', email, username: email, imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 }, ...fields })
 
-export const summary = (accountId, uid, date, woke = null) => ({ id: `${accountId}:INBOX:${uid}`, accountId, folder: 'INBOX', uid, date, woke })
+export const summary = (accountId, uid, date, woke = null) => ({ id: listedId({ accountId, folder: 'INBOX', uid }), accountId, folder: 'INBOX', uid, date, woke })

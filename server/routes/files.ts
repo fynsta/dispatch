@@ -2,15 +2,16 @@ import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
-import * as scheduler from '../scheduler.ts'
 import { backup } from '../mail/backup.ts'
 import { lookOf } from '../mail/filekinds.ts'
-import { emlName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
+import { emlName, hand, mboxEntry, messagesIn, taken } from '../mail/mailfiles.ts'
 import { fileName } from '../text/filenames.ts'
 import { accountName } from '../accounts/names.ts'
 import { saveFiles } from '../mail/save-files.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
 import { language, t } from '../text/words.ts'
+import { dayKey } from '../text/dates.ts'
+import { refusal } from '../refusal.ts'
 import { attachmentAt, inert, misfit, needsApp, streamed, type Context } from './shared.ts'
 import type { App, MessageAt } from '../api/files.js'
 import * as mailMessages from '../mail/messages.ts'
@@ -19,15 +20,6 @@ import * as mailFolders from '../mail/folders.ts'
 
 /** The page to print or save as PDF, as the window's print.ts made it, with the addresses it may load from the web. */
 const page = (body: { html?: unknown; allowed?: unknown }): [html: string, allowed: string[]] => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
-
-const handed = new Map<string, { accountId: string; folder: string; uid: number }[]>()
-
-/**
- * Whether messages wait under `id` to be fetched as a file. Mail dragged out of the window to the Finder is fetched by
- * the browser without a token, so what the window handed over (POST /api/mbox) is served by its random ID alone, once,
- * because macOS records where a download came from.
- */
-export const isHanded = (id: string) => handed.has(id)
 
 /** Routes for mail as files: a message's source, .eml, mbox, importing, attachments, printing and PDFs. */
 export function filesRoutes(app: App, { broadcast, desktop }: Context) {
@@ -46,35 +38,25 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
 
   // A message as an .eml file named after its subject, to keep or open in another app.
   app.get('/api/eml', async (req, res) => {
-    const chosen = req.query.selection && taken(req.query.selection)?.[0]
-    if (req.query.selection && !chosen) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
+    const chosen = req.query.selection && taken(req.query.selection)[0]
     const { account, folder, uid } = chosen ? { account: chosen.accountId, folder: chosen.folder, uid: chosen.uid } : (req.query as MessageAt)
     const source = await mailMessages.original(getAccount(account), folder, Number(uid))
-    if (!source) return res.status(404).json({ error: t('This message is gone; it may have been moved.') })
+    if (!source) throw refusal(404, t('This message is gone; it may have been moved.'))
     inert(res).attachment(await emlName(source)).type('message/rfc822').send(source)
   })
 
-  // Registers messages chosen to save as a file ([{ accountId, folder, uid }]) under an ID from the window, since there may
-  // be more than a URL can carry. Kept for an hour so the download, or the Finder, can fetch them once by `selection`.
+  // Messages chosen to save as a file, under an ID from the window, since there may be more than a URL can carry.
   app.post('/api/mbox', (req, res) => {
-    const id = String(req.body.selection)
-    handed.set(id, req.body.items)
-    scheduler.after(60 * 60_000, () => handed.delete(id))
+    hand(String(req.body.selection), req.body.items)
     res.json({})
   })
-  const taken = (id: string) => {
-    const items = handed.get(id)
-    handed.delete(id)
-    return items
-  }
 
   // Mail as an mbox file for other mail apps to import: a whole folder, or the messages of a `selection`, named `name`.
   // It is streamed as it is read, so a large folder is never held in memory at once.
   app.get('/api/mbox', async (req, res) => {
-    const items: { accountId?: string; folder?: string; uid?: number }[] | undefined = req.query.selection ? taken(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
-    if (!items) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
+    const items: { accountId?: string; folder?: string; uid?: number }[] = req.query.selection ? taken(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
     const groups = Map.groupBy(items, (item) => JSON.stringify([item.accountId, item.folder]))
-    inert(res).attachment(fileName(req.query.name, 'mbox')).type('application/mbox')
+    inert(res).attachment(fileName(req.query.name, 'mbox', t('Message'))).type('application/mbox')
     try {
       for (const [key, group] of groups) {
         const [accountId, folder] = JSON.parse(key)
@@ -105,11 +87,6 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
         onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: t('Importing… {n} messages so far', { n: imported.toLocaleString(language()) }) }),
       })
       res.json(counts)
-    } catch (error) {
-      // A file that isn't mail is a user error, not a failure.
-      const refused = (error as Error & { status?: number })
-      if (refused.status !== 400) throw error
-      res.status(400).json({ error: refused.message })
     } finally {
       broadcast({ type: 'mail', accountId })
     }
@@ -130,7 +107,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
       if (!into) return say({ declined: true })
       const done = await backup({
         into,
-        day: new Date().toISOString().slice(0, 10),
+        day: dayKey(new Date()),
         accounts,
         format,
         include,
@@ -158,7 +135,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
     const { account, folder, uid } = req.body
     // The files the reader lists, not inline HTML images or an invitation's or report's own parts.
     const attachments = await listedFiles(getAccount(account), await readMessage(getAccount(account), folder, uid))
-    if (!attachments.length) return res.status(404).json({ error: t('This message has no attachments.') })
+    if (!attachments.length) throw refusal(404, t('This message has no attachments.'))
     const into = await desk.chooseFolder(t('Save All Attachments'))
     if (!into) return res.json({ files: [] })
     res.json({ folder: basename(into), files: await saveFiles(into, attachments) })

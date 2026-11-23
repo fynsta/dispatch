@@ -35,6 +35,8 @@ export default {
   'Moved the end of {event} to {when}': 'Ende von {event} auf {when} verschoben',
   'Moved {event} to {calendar}': '{event} nach {calendar} verschoben',
   'Move to calendar…': 'In Kalender verschieben …',
+  'Google lets no other app move {event}, which Gmail made.': 'Google lässt keine andere App {event} verschieben, das Gmail angelegt hat.',
+  'Only {organizer} can move {event}.': 'Nur {organizer} kann {event} verschieben.',
   'The event was not moved': 'Das Ereignis wurde nicht verschoben',
   'Saved {event}': '{event} gespeichert',
   'The event was not saved': 'Das Ereignis wurde nicht gespeichert',

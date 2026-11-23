@@ -1,18 +1,20 @@
-import { CONTACTS, FEEDS } from './api'
+import { CONTACTS } from './api'
+import { FEEDS } from '../../server/mail/listed.ts'
 import type { Mode } from './calendar/calendar'
-import { roleName } from './mail/folders'
+import { roleName, TOGETHER } from './mail/folders'
 import { bareId, bracketed } from '../../server/text/addresses.ts'
 import { t } from './i18n'
-import { parseMailto, type MailLink } from './compose/mailto'
-import { TOGETHER } from './mail/Sidebar'
+import { parseMailto, type MailLink } from '../../server/mail/mailto.ts'
+import { decodedUri } from '../../server/net/hosts.ts'
 import type { View } from './app/view'
 import { TASK_MODES, type TaskMode } from './tasks/tasks'
 import type { Account, Identity } from '../../server/api/accounts.js'
 import type { EventDraft } from '../../server/api/calendar.js'
 import type { Folder } from '../../server/api/mail.js'
-import { dayOf, nextDay, startOfDay } from '../../server/text/dates.ts'
+import { dayOf, isDay, nextDay, startOfDay } from '../../server/text/dates.ts'
 import { ROLE_NAMES } from '../../server/mail/foldernames.ts'
-import { accountNamed } from '../../server/system/dispatchLinks.ts'
+import { accountNamed, senderNamed } from '../../server/system/dispatchLinks.ts'
+import { accountName } from '../../server/accounts/names.ts'
 
 /**
  * The dispatch: links Dispatch handles (used by Shortcuts, Raycast and scripts):
@@ -54,13 +56,7 @@ type LinkTarget =
   | { calendar: Extract<AppLink, { action: 'calendar' | 'event' }> }
   | { tasks: Extract<AppLink, { action: 'tasks' | 'task' }> }
 
-const decode = (text: string) => {
-  try {
-    return decodeURIComponent(text.replace(/\+/g, ' '))
-  } catch {
-    return text
-  }
-}
+const decode = (text: string) => decodedUri(text.replace(/\+/g, ' '))
 
 /** Parses a dispatch: link; returns null if it isn't one or asks for something unsupported. */
 export function parseLink(url: string): AppLink | null {
@@ -71,11 +67,7 @@ export function parseLink(url: string): AppLink | null {
   if (action.toLowerCase() === 'compose') {
     const params = search.split('&').filter((p) => !/^from=/i.test(p))
     const from = search.split('&').find((p) => /^from=/i.test(p))
-    let address = from ? from.slice(5) : ''
-    try {
-      address = decodeURIComponent(address)
-    } catch {}
-    return { action: 'compose', mail: parseMailto(`mailto:?${params.join('&')}`), from: address.trim() }
+    return { action: 'compose', mail: parseMailto(`mailto:?${params.join('&')}`), from: decodedUri(from?.slice(5) ?? '').trim() }
   }
   const params = new Map<string, string>()
   for (const pair of search.split('&')) {
@@ -102,16 +94,21 @@ export function parseLink(url: string): AppLink | null {
   }
   if (action.toLowerCase() === 'task') {
     const due = params.get('due') ?? ''
-    const dueValue = /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : due && !Number.isNaN(Date.parse(due)) ? new Date(due).toISOString() : null
-    return { action: 'task', title: params.get('title') ?? '', due: dueValue, notes: params.get('notes') ?? '', list: params.get('list') ?? '' }
+    return { action: 'task', title: params.get('title') ?? '', due: isDay(due) ? due : (instantIn(due)?.toISOString() ?? null), notes: params.get('notes') ?? '', list: params.get('list') ?? '' }
   }
   return null
 }
 
+/** The instant a link's field names, written from a day the calendar has (2026-11-03T10:00…); null for anything else. */
+function instantIn(text: string) {
+  const at = new Date(text)
+  return isDay(text.slice(0, 10)) && !Number.isNaN(at.getTime()) ? at : null
+}
+
 /** Parses a link's day (YYYY-MM-DD or an instant) to the start of that day; null if empty or invalid. */
 function linkDay(text: string) {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(text) ? dayOf(text) : text ? new Date(text) : null
-  return date && !Number.isNaN(date.getTime()) ? startOfDay(date) : null
+  const date = isDay(text) ? dayOf(text) : instantIn(text)
+  return date && startOfDay(date)
 }
 
 /**
@@ -121,14 +118,14 @@ function linkDay(text: string) {
 function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   const draft: Partial<EventDraft> = { summary: params.get('title') ?? params.get('summary') ?? '', location: params.get('location') ?? '', description: params.get('notes') ?? params.get('description') ?? '' }
   const [start, end] = [params.get('start') ?? '', params.get('end') ?? '']
-  if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
-    const last = /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= start ? end : start
+  if (isDay(start)) {
+    const last = isDay(end) && end >= start ? end : start
     return { ...draft, allDay: true, start, end: nextDay(last) }
   }
-  const from = start ? new Date(start) : null
-  if (!from || Number.isNaN(from.getTime())) return draft
-  const to = end ? new Date(end) : null
-  const until = to && !Number.isNaN(to.getTime()) && to > from ? to : new Date(from.getTime() + 3600_000)
+  const from = instantIn(start)
+  if (!from) return draft
+  const to = instantIn(end)
+  const until = to && to > from ? to : new Date(from.getTime() + 3600_000)
   return { ...draft, allDay: false, start: from.toISOString(), end: until.toISOString() }
 }
 
@@ -160,10 +157,8 @@ export function resolveLink(
       const accountId = current ?? accounts[0]?.id
       return accountId ? { compose: { accountId, mail: link.mail } } : { error: t('Add an account to write from.') }
     }
-    const account = accountNamed(accounts, link.from)
-    if (account) return { compose: { accountId: account.id, mail: link.mail } }
-    const owner = accounts.find((a) => identities[a.id]?.some((i) => sameText(i.email, link.from)))
-    if (owner) return { compose: { accountId: owner.id, from: link.from.toLowerCase(), mail: link.mail } }
+    const sender = senderNamed(accounts, identities, link.from)
+    if (sender) return { compose: { accountId: sender.account.id, ...(sender.from && { from: sender.from }), mail: link.mail } }
     return { error: t('There is no account or address {name} to write from.', { name: link.from }) }
   }
   if (link.action === 'people') return { view: { account: CONTACTS } }
@@ -181,7 +176,7 @@ export function resolveLink(
   const found = (account ? [account] : accounts).flatMap((a) => foldersNamed(folders[a.id] ?? [], link.folder).map((f) => ({ account: a.id, folder: f })))
   if (!found.length) return {
       error: account
-        ? t('There is no folder {folder} in {account}.', { folder: link.folder, account: account.email })
+        ? t('There is no folder {folder} in {account}.', { folder: link.folder, account: accountName(account) })
         : t('There is no folder {folder}.', { folder: link.folder }),
     }
   if (found.length > 1) return { pick: found[0].folder.role ? roleName(found[0].folder.role) : link.folder }

@@ -1,10 +1,9 @@
 // Finding a site's feeds: its address pasted into Subscribe follows its only feed at once, or lists every feed it
 // offers, those followed already marked, for ↵ to follow the one picked. The seed's feeds are served on this Mac by
 // feeds.mjs; the first's site names all three, the second's only its own.
-async ({ sleep, until, $, say, press, keyHere, servers }) => {
+async ({ sleep, until, $, say, press, keyHere, servers, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
-  const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
   const feedNames = () => [...document.querySelectorAll('nav[aria-label=Feeds] .sidebar-list .item .name')].map((n) => n.textContent)
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
 
@@ -27,7 +26,7 @@ async ({ sleep, until, $, say, press, keyHere, servers }) => {
   await say('One with several lists them')
   await press('⌘V', () => (input().focus(), document.execCommand('insertText', false, `${servers.feeds}/0/`)))
   await until('the suggestions', () => $('.palette-item[role=option]'), 10000).catch(() => null)
-  seen.push(`offered: ${items().join(' | ')}`)
+  seen.push(`offered: ${paletteItems().join(' | ')}`)
   await say('Every feed it offers shows, to pick from', 2000)
 
   await press('↓', () => keyHere('ArrowDown'))

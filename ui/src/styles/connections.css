@@ -77,12 +77,8 @@
   flex: 1;
 }
 
-/* What isn't there yet, and the button that asks for it. */
-.connection-offer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
+.connections .offer-text {
+  font-size: var(--text-sm);
 }
 
 .connections .settings-card > .allow-access {

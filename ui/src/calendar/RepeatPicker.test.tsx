@@ -29,6 +29,13 @@ describe('RepeatPicker', () => {
     expect(options()).toEqual(expect.arrayContaining(['Every weekday', 'Every month on the third Thursday']))
   })
 
+  it('takes a month-end repeat as kept for the end of short months as every month', () => {
+    render(<RepeatPicker title="Rent" start={new Date(2027, 0, 31)} rule="FREQ=MONTHLY;BYMONTHDAY=-1" onPick={() => {}} onClose={() => {}} />)
+    expect(options()[0]).toBe('Every month on the 31st')
+    expect(options().filter((o) => o === 'Every month on the 31st')).toHaveLength(1)
+    expect(options()).not.toContain('Every month on the last day')
+  })
+
   it('reads a typed rule', () => {
     const onPick = vi.fn()
     render(<RepeatPicker title="Standup" start={thursday} rule={null} onPick={onPick} onClose={() => {}} />)

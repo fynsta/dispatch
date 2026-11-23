@@ -1,6 +1,7 @@
 // When tasks are due: reminder times, tasks due today and this morning, and the next occurrence of a repeating task.
-import { day } from '../calendar/ical.ts'
+import { dateValue } from '../calendar/ical.ts'
 import { parseRule, walls } from '../calendar/recur.ts'
+import { clamped } from '../calendar/rrule.ts'
 import { DAY_MS, dayKey, dayOf } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { data, type TypedRow } from './db.ts'
@@ -65,22 +66,6 @@ export function fromWall(wall: number, timed: boolean) {
 export const typedOf = (wall: number) => (wallOf(fromWall(wall, true)) === wall ? undefined : new Date(wall).toISOString().slice(0, 19))
 
 /**
- * Anchors a rule that repeats on the day of the month it starts on, so short months clamp instead of skipping: from the
- * 31st, the last day of each month; from the 29th or 30th, the last of the days up to it; from February 29th, the last
- * day of February. Other rules are returned unchanged. The next occurrence returns to the original day after February.
- */
-export function anchored(rule: string, wall: number) {
-  const parsed = parseRule(rule)
-  const date = new Date(wall)
-  const [dayOfMonth, month] = [date.getUTCDate(), date.getUTCMonth()]
-  if (parsed.byDay.length || parsed.byMonthDay.length || parsed.bySetPos.length || dayOfMonth < 29) return rule
-  const days = dayOfMonth === 31 ? 'BYMONTHDAY=-1' : `BYMONTHDAY=${Array.from({ length: dayOfMonth - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1`
-  if (parsed.freq === 'MONTHLY' && !parsed.byMonth.length) return `${rule};${days}`
-  if (parsed.freq === 'YEARLY' && month === 1 && dayOfMonth === 29) return `${rule}${parsed.byMonth.length ? '' : ';BYMONTH=2'};${days}`
-  return rule
-}
-
-/**
  * The next occurrence of a repeating task due `due`: { due, repeat }. It advances by the rule until the day is today or
  * later, so a task completed late doesn't come back overdue. With a COUNT, `repeat` has the count reduced by the
  * occurrences skipped. Returns null when the rule has run out. Without a due day it starts from today. A time that
@@ -90,7 +75,7 @@ export function nextRepeat(due: string | null, rule: string, now = new Date(), t
   const today = dayKey(now)
   const atTime = timed({ due })
   const start = wallOf(due ?? today, typed)
-  const kept = anchored(rule, start)
+  const kept = clamped(rule, new Date(start).toISOString().slice(0, 10))
   const parsed = parseRule(kept)
   // For a timed task, an UNTIL with a time ends the rule at that time (an instant when it ends in Z, else a wall time).
   // A date-only UNTIL, or any UNTIL on a day-only task, ends the rule after that day.
@@ -99,7 +84,7 @@ export function nextRepeat(due: string | null, rule: string, now = new Date(), t
   const limit = at && Date.UTC(+at[1], +at[2] - 1, +at[3], +at[4], +at[5], +at[6])
   const ends = (wall: number) => {
     if (!until) return false
-    if (!at) return day(wall).replace(/-/g, '') > until
+    if (!at) return dateValue(wall) > until
     return (at[7] ? Date.parse(fromWall(wall, true)) : wall) > (limit as number)
   }
   let seen = 0

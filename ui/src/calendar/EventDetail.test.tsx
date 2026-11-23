@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
 import { EventDetail } from './EventDetail'
+import type { EventActions } from './Events'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -22,7 +23,7 @@ it('shows what the calendar shows of the event while the rest of it loads', () =
   server.on('GET event', () => new Promise(() => {}))
   const occurrence = {
     id: 'standup', calendar: 'work', uid: 'standup', start: '2026-09-12T09:00:00Z', end: '2026-09-12T09:15:00Z', allDay: false,
-    summary: 'Standup', location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: true,
+    summary: 'Standup', location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: true, reschedulable: true,
   }
   render(<EventDetail id="standup" occurrence={occurrence} color="#123456" onClose={() => {}} />)
   expect(screen.getByRole('heading', { name: 'Standup' })).toBeInTheDocument()
@@ -84,4 +85,16 @@ it('shows a meeting’s notes formatted, with how to dial in apart', async () =>
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('+12245550137,,123456789#'))
   fireEvent.click(screen.getByRole('button', { name: /PIN/ }))
   await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('123456789#'))
+})
+
+it('answers an invitation in a calendar Dispatch can’t change, as its mail does', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  server.on('GET event', () => ({
+    id: 'offsite', summary: 'Offsite', location: '', start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], files: [], calendarName: 'Team',
+    mine: false, answer: 'needs-action', writable: false, cancelled: false,
+  }))
+  const answer = vi.fn()
+  render(<EventDetail id="offsite" color="#123456" actions={{ answer } as unknown as EventActions} onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes' }))
+  expect(answer).toHaveBeenCalledWith(expect.objectContaining({ id: 'offsite' }), 'accepted', true)
 })

@@ -1,6 +1,6 @@
 // Parses, checks and writes RRULE values. Shared by the server (events, tasks) and the window's calendar, so it imports
 // only modules the window reads too.
-import { knownZone, localTimeIn, wallMs } from '../text/zones.ts'
+import { dayOfWall, knownZone, localTimeIn, wallMs } from '../text/zones.ts'
 import { hereZone } from '../text/dates.ts'
 
 /**
@@ -63,6 +63,21 @@ export function repeatOf(rule: string | null | undefined) {
   return inOrder(INTERVAL && INTERVAL !== '1' ? { ...valid, INTERVAL } : valid)
 }
 
+/**
+ * A rule repeating every month (or every year from 29 February) on the day it starts, `day` (YYYY-MM-DD), with what
+ * keeps it on the last day of months too short for that day, where RFC 5545 would skip them: from the 31st, the last
+ * day of each month; from the 29th or 30th, the last of the days from the 28th up to it. Other rules as they are.
+ */
+export function clamped(rule: string, day: string) {
+  const parts = ruleParts(rule)
+  const [month, date] = [Number(day.slice(5, 7)), Number(day.slice(8, 10))]
+  if (parts.BYDAY || parts.BYMONTHDAY || parts.BYSETPOS || date < 29) return rule
+  const days = date === 31 ? 'BYMONTHDAY=-1' : `BYMONTHDAY=${Array.from({ length: date - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1`
+  if (parts.FREQ === 'MONTHLY' && !parts.BYMONTH) return `${rule};${days}`
+  if (parts.FREQ === 'YEARLY' && month === 2) return `${rule}${parts.BYMONTH ? '' : ';BYMONTH=2'};${days}`
+  return rule
+}
+
 /** A BYDAY value's days as { nth, weekday }: `nth` 0 for every such day, `weekday` 0 for Sunday. Days it can't read are left out. */
 export const byDayOf = (value: string | null | undefined) =>
   String(value ?? '')
@@ -82,7 +97,7 @@ export function endOf(rule: string, zone?: string | null): RuleEnd {
   if (COUNT) return { count: Number(COUNT) }
   if (!UNTIL) return null
   if (UNTIL.endsWith('Z')) return { until: localTimeIn(wallMs(UNTIL), knownZone(zone) ? (zone as string) : hereZone()).slice(0, 10) }
-  return { until: `${UNTIL.slice(0, 4)}-${UNTIL.slice(4, 6)}-${UNTIL.slice(6, 8)}` }
+  return { until: dayOfWall(UNTIL) }
 }
 
 /** A rule without an end, made to end as `end` says. */

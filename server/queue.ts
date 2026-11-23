@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import * as log from './log.ts'
-import { passing, unreachable } from './net/reach.ts'
+import { isDown as accountDown, passing, sleptSince, unreachable } from './net/reach.ts'
 import * as scheduler from './scheduler.ts'
 import { t } from './text/words.ts'
 import { phrase } from './text/i18n.ts'
@@ -19,6 +19,31 @@ import { phrase } from './text/i18n.ts'
 export const TRIES = 10
 /** Milliseconds a stopped line waits before it is retried. */
 const RETRY = 30_000
+
+/** What waits in an area's queue, as the outbox lists it: `id` names the area and the entry. */
+export type Listed = { id: string; line: string; accountId?: string; place: string; what: string }
+
+const every: Set<{ resume(): void; listed(): Listed[]; callOff(id: string): Promise<boolean> }> = new Set()
+
+/** Starts what waits in every area's queue at once, as when an account comes back or the user asks to try again. */
+export const resumeEvery = () => every.forEach((made) => made.resume())
+
+/** What waits in every area whose changes may be called off, oldest first in each. */
+export const waitingEverywhere = () => [...every].flatMap((made) => made.listed())
+
+const listeners: Set<() => void> = new Set()
+/** Calls `listener` whenever what `waitingEverywhere` lists may have changed. */
+export const onWaiting = (listener: () => void) => void listeners.add(listener)
+const waitingChanged = () => listeners.forEach((listener) => listener())
+
+/** Calls off what `waitingEverywhere` listed as `id`; false when it is no longer waiting. */
+export async function callOffAnywhere(id: string) {
+  for (const made of every) if (await made.callOff(id)) return true
+  return false
+}
+
+/** How long a server that couldn't do it just now asked to be left alone; undefined when it didn't say. */
+const askedWait = (error: unknown) => (error as { wait?: number }).wait || undefined
 
 /** Why a run stopped early: the server was unreachable, or couldn't do the action just now. */
 export type Stop = { why: 'down' | 'passing'; error: Error }
@@ -42,6 +67,9 @@ export type Area<E extends Entry, R> = {
   begin?(line: string): R | Promise<R>
   end?(line: string, ended: Ran<E> & { wasDown: boolean; run: R | undefined }): unknown
   owner?(line: string, entry?: E | null, error?: unknown): string | null | undefined
+  accountOf?(line: string, entry?: E | null, error?: unknown): string | null | undefined
+  listed?(): { line: string; entry: E }[]
+  callOff?(entry: E): unknown
   describe?(action: E['action']): string
   notice?(text: string, alert?: boolean): void
   words?: { down?: string; back?: string; refused?: string; backRefused?: string }
@@ -61,7 +89,10 @@ export type Area<E extends Entry, R> = {
  *   dropped after it);
  * - `begin(line)`: before a run's first entry, resolves to state shared by the run (`run`); `end(line, { done, refused,
  *   stopped, wasDown, run })`: after its last; `begin` may throw like `apply`;
- * - `owner(line, entry, error)`: who a notice names, or null for no notice; `describe(action)`: how a notice describes
+ * - `owner(line, entry, error)`: who a notice names, or null for no notice; `accountOf(line, entry, error)`: the account
+ *   whose server a line waits for, of which nothing is said while mail already says it can't be reached;
+ *   `listed()`: everything waiting, each with its line, and `callOff(entry)`: drops it and puts its copy back without a
+ *   notice, for the user to call off what waits; `describe(action)`: how a notice describes
  *   the action; `notice(text, alert)`: shows it; `words`, { down, back, refused, backRefused }: phrases that may use
  *   {owner}, {account}, {place} and {refused}; `backRefused` replaces `refused` for refusals after a line comes back;
  * - `reach`, { isDown, wentDown, cameBack }: for an area that tracks its own down lines.
@@ -106,7 +137,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
   }
 
   /** Starts `line` in the background, or leaves it for the next retry when its server is unreachable. */
-  const soon = (line: string) => void (reach.isDown(line) ? later(line) : start(line))
+  const soon = (line: string) => void (waitingChanged(), reach.isDown(line) ? later(line) : start(line))
 
   async function work(line: string): Promise<Ran<E>> {
     stopped.delete(line)
@@ -115,21 +146,23 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     const refused: Ran<E>['refused'] = []
     let stop: Stop | null = null
     let run: R | undefined
+    let from = Date.now()
     try {
       // Awaits only a promise, so a synchronous `begin` doesn't delay the first entry.
       run = begin?.(line) as R | undefined
       if (run instanceof Promise) run = await run
     } catch (error) {
-      if (unreachable(error)) stop = unreached(line, null, error)
+      if (unreachable(error)) stop = unreached(line, null, error, from)
       else if (passing(error)) {
         log.warn(`${name}: the server could not begin just now`, { line, error })
         stop = { why: 'passing', error: (error as Error) }
-        later(line)
+        later(line, askedWait(error))
       } else throw (stopped.add(line), error)
     }
     try {
       for (let entry; !stop && (entry = ready(line)); ) {
         doing.set(line, entry.id)
+        from = Date.now()
         try {
           const result = await apply(entry, run)
           tried.delete(entry.id)
@@ -138,7 +171,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
           did(entry, result)
         } catch (error) {
           if (unreachable(error)) {
-            stop = unreached(line, entry, error)
+            stop = unreached(line, entry, error, from)
             break
           }
           const times = (tried.get(entry.id) ?? 0) + 1
@@ -146,7 +179,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
             log.warn(`${name}: the server could not do it just now`, { line, kind: entry.action.kind, tried: times, error })
             tried.set(entry.id, times)
             stop = { why: 'passing', error: (error as Error) }
-            later(line)
+            later(line, askedWait(error))
             break
           }
           tried.delete(entry.id)
@@ -175,13 +208,20 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
       named.delete(line)
     }
     log.info(`${name}: done what waited`, { line, done: done.length, refused: refused.length, stopped: stop?.why ?? null })
+    waitingChanged()
     return { done, refused, stopped: stop }
   }
 
   /** Handles a line whose server is unreachable: announces it once, schedules a retry, and returns the Stop for its run. */
-  function unreached(line: string, entry: E | null, error: unknown): Stop {
+  function unreached(line: string, entry: E | null, error: unknown, from = Date.now()): Stop {
+    // A Mac that slept through the attempt missed nothing of the server's; the line just goes again.
+    if (sleptSince(from)) {
+      later(line)
+      return { why: 'passing', error: (error as Error) }
+    }
     if (!reach.isDown(line)) {
-      const who = owner(line, entry, error)
+      const told = accountDown(area.accountOf?.(line, entry, error) ?? '')
+      const who = told ? null : owner(line, entry, error)
       say(words.down, who)
       named.set(line, who)
     }
@@ -203,6 +243,27 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     retries.set(line, { retry, at })
   }
 
+  const resume = () => {
+    for (const line of new Set(lines())) start(line)
+  }
+  const listed = () => (area.callOff ? (area.listed?.() ?? []) : [])
+  every.add({
+    resume,
+    listed: () =>
+      listed().map(({ line, entry }) => {
+        const accountId = area.accountOf?.(line, entry)
+        return { id: `${name}:${entry.id}`, line, ...(accountId && { accountId }), place: owner(line, entry) ?? '', what: describe(entry.action) }
+      }),
+    async callOff(id) {
+      const found = listed().find(({ line, entry }) => `${name}:${entry.id}` === id && doing.get(line) !== entry.id)
+      if (!found) return false
+      await area.callOff?.(found.entry)
+      if (listed().some(({ entry }) => entry.id === found.entry.id)) drop(found.entry.id)
+      waitingChanged()
+      return true
+    },
+  })
+
   return {
     start,
     soon,
@@ -219,9 +280,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
       while (running.size) await Promise.all([...running.values()].map((run) => run.catch(() => {})))
     },
     /** Starts every line with pending entries (as at startup), skipping lines already running. */
-    resume: () => {
-      for (const line of new Set(lines())) start(line)
-    },
+    resume,
     /** For tests: clears down lines, retry counts and retries. */
     reset() {
       for (const { retry } of retries.values()) retry.stop()
@@ -238,15 +297,8 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
 export const SAID = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”') }
 /** What a notice says of what a server refused. */
 export const REFUSED = phrase('{account} would not do this: {refused}.')
-
-/**
- * What an area says to the rest of Dispatch as its queue goes, `defaults` until index.js gives them: `hooks`, changed in
- * place, and `onWrite(given)`, which sets those given.
- */
-export function hookable<H extends object>(defaults: H) {
-  const said = { ...defaults }
-  return { hooks: said, onWrite: (given: Partial<H>) => void Object.assign(said, given) }
-}
+/** Why what waited didn't happen once the user called it off, for whoever awaited it. */
+export const CALLED_OFF = phrase('Called off')
 
 /**
  * The table of what waits in an area's store, `waiting`, by `seq`, the column of the `line` it waits on, and its `action`

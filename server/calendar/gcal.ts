@@ -1,14 +1,13 @@
-import { askGoogle, googlePages, needsAccess } from '../accounts/apis.ts'
-import type { Call, Refusal } from '../accounts/apis.ts'
-import { EVENT_CHANGED } from '../net/dav.ts'
-import { refusal } from '../refusal.ts'
+import { askGoogle, googlePages, ifMatch, needsAccess } from '../accounts/apis.ts'
+import type { Call } from '../accounts/apis.ts'
+import { staleEvent } from '../net/dav.ts'
 import { hexColor } from '../colors.ts'
-import { alarmLines, attachLine, block, calendarOf, cn, first, midOf, stamp } from './ical.ts'
+import { alarmLines, attachLine, block, calendarOf, cn, dateValue, first, stamp, wallValue } from './ical.ts'
 import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { components, contentText, escapeText } from '../text/contentlines.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, movedSeries, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
-import { bareId } from '../text/addresses.ts'
+import { bareId, midOf } from '../text/addresses.ts'
 import { hasScope } from '../accounts/oauth.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE } from '../accounts/google.ts'
 import { movedRule } from './recur.ts'
@@ -53,27 +52,8 @@ export async function checkAccess(account: CalendarAccount) {
   return API
 }
 
-// A burst of writes, such as changing a series from one occurrence on, soon hits Google's limit per user.
-const RATE_LIMITED = ['rateLimitExceeded', 'userRateLimitExceeded']
-const TRIES = 4
-
-const rateLimited = ({ status, reasons = [] }: Partial<Refusal>) => status === 429 || (status === 403 && reasons.some((r) => RATE_LIMITED.includes(r)))
-
-/** Asks Google Calendar; a request refused for asking too much at once is tried again, a second, two and four later. */
-async function google(account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}, tried = 1): Promise<Json> {
-  try {
-    return await askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Calendar', refused: () => needsAccess('google', NO_ACCESS, 'calendars') })
-  } catch (error) {
-    if (tried < TRIES && rateLimited(error as Refusal)) {
-      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** tried))
-      return google(account, path, params, call, tried + 1)
-    }
-    throw (error as Refusal).status === 412 ? refusal(412, t(EVENT_CHANGED)) : error
-  }
-}
-
-/** The call that changes an event only if its ETag is still `etag`; any call when there is none. */
-const ifMatch = (etag: string | null | undefined, call: Call = {}): Call => (etag ? { ...call, headers: { 'if-match': etag } } : call)
+const google = (account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<Json> =>
+  askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Calendar', refused: () => needsAccess('google', NO_ACCESS, 'calendars') }).catch((error) => Promise.reject(staleEvent(error)))
 
 /** The original start that ends an occurrence's ID, after its event's ID, as its RECURRENCE-ID gives it: `_20261117T080000Z`, `_20261123`. */
 const INSTANCE = /_(\d{8}(?:T\d{6}Z)?)$/
@@ -168,7 +148,7 @@ const PARTSTAT: Record<string, string> = { needsAction: 'NEEDS-ACTION', accepted
 
 /** A start or end as an iCalendar line: a date, or a wall time in Google's zone so the editor shows that zone. */
 function timeLine(field: string, time: Json, repeats: boolean) {
-  if (time.date) return `${field};VALUE=DATE:${time.date.replace(/-/g, '')}`
+  if (time.date) return zonedLine(field, time.date, { allDay: true })
   if (!repeats) return zonedLine(field, time.dateTime, { zone: time.timeZone })
   const wall = time.timeZone && wallIn(time.dateTime, time.timeZone)
   return wall ? `${field};TZID=${time.timeZone}:${wall}` : `${field}:${stamp(new Date(time.dateTime))}`
@@ -176,7 +156,7 @@ function timeLine(field: string, time: Json, repeats: boolean) {
 
 /** The RECURRENCE-ID of a separately listed occurrence: its original start, in UTC or as a date. */
 function recurrenceOf({ originalStartTime: time }: Json): string {
-  return time.date ? `RECURRENCE-ID;VALUE=DATE:${time.date.replace(/-/g, '')}` : `RECURRENCE-ID:${stamp(new Date(time.dateTime))}`
+  return time.date ? `RECURRENCE-ID;VALUE=DATE:${dateValue(time.date)}` : `RECURRENCE-ID:${stamp(new Date(time.dateTime))}`
 }
 
 /** A Google event as the lines of a VEVENT. */
@@ -254,7 +234,7 @@ const eventOf = (calendar: Calendar, id: string) => `${eventsOf(calendar)}/${enc
 const TELL = { sendUpdates: 'all', conferenceDataVersion: 1, supportsAttachments: true }
 
 /** Google's ID for an occurrence of a repeating event: the event's ID plus the occurrence's original start. */
-const instanceId = (href: string, key: string) => `${href}_${key.length === 10 ? key.replace(/-/g, '') : stamp(new Date(key))}`
+const instanceId = (href: string, key: string) => `${href}_${key.length === 10 ? dateValue(key) : stamp(new Date(key))}`
 
 const isRule = (line: string) => /^RRULE:/i.test(line)
 /** The lines of a `recurrence` besides its rule: its EXDATEs and RDATEs. */
@@ -283,8 +263,6 @@ export async function move(account: CalendarAccount, calendar: Calendar, { href 
   await google(account, `${eventOf(calendar, href)}/move`,{ destination: to.remote, sendUpdates: 'none' }, { method: 'POST' })
 }
 
-const wallText = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)
-
 /** An EXDATE value as ms with its digits read as UTC, saying whether it has a time and whether that is in UTC; null for anything else. */
 function exdateOf(value: string) {
   const m = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
@@ -304,17 +282,17 @@ function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, 
   if (allDay !== wasAllDay) {
     // Each skipped day moves `days` later, at the series' new time of day.
     const shifted = values.map(exdateOf).filter((read) => read != null).map(({ at, utc }) => Math.floor((utc && zone ? clockMs(at, zone) : at) / DAY_MS) * DAY_MS + days * DAY_MS)
-    if (allDay) return `EXDATE;VALUE=DATE:${shifted.map((d) => wallText(d).slice(0, 8)).join(',')}`
+    if (allDay) return `EXDATE;VALUE=DATE:${shifted.map(dateValue).join(',')}`
     const clock = (zone ? clockMs(begins, zone) : begins) % DAY_MS
-    return zone ? `EXDATE;TZID=${zone}:${shifted.map((d) => wallText(d + clock)).join(',')}` : `EXDATE:${shifted.map((d) => `${wallText(d + clock)}Z`).join(',')}`
+    return zone ? `EXDATE;TZID=${zone}:${shifted.map((d) => wallValue(d + clock)).join(',')}` : `EXDATE:${shifted.map((d) => `${wallValue(d + clock)}Z`).join(',')}`
   }
   const moved = values.map((v) => {
     const read = exdateOf(v)
     if (!read) return v
-    if (!read.timed) return wallText(read.at + days * DAY_MS).slice(0, 8)
-    if (!read.utc) return wallText(read.at + wallShift)
+    if (!read.timed) return dateValue(read.at + days * DAY_MS)
+    if (!read.utc) return wallValue(read.at + wallShift)
     // A UTC time moves by the same amount on the series' clock, which may cross a daylight saving change.
-    return `${wallText(zone ? instantOf(clockMs(read.at, zone) + wallShift, zone) : read.at + by)}Z`
+    return `${wallValue(zone ? instantOf(clockMs(read.at, zone) + wallShift, zone) : read.at + by)}Z`
   })
   return `EXDATE${params}:${moved.join(',')}`
 }

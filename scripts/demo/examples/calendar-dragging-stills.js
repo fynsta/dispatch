@@ -1,7 +1,7 @@
 // Stills of the calendar mid-drag: empty time being made an event, an event copied with ⌥, and the menu a right-click opens.
 //
 //   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/calendar-dragging-stills.js
-async ({ sleep, until, $, keydown, shot }) => {
+async ({ sleep, until, $, keydown, shot, menu }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const eventNamed = (re) => [...document.querySelectorAll('.week .event:not(.ghost)')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
@@ -47,7 +47,7 @@ async ({ sleep, until, $, keydown, shot }) => {
   planning.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: p.left + 30, clientY: p.top + 20 }))
   await until('the menu', () => $('.context-menu'), 10000).catch(() => null)
   await sleep(300)
-  seen.push(`menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(', ')}`)
+  seen.push(`menu: ${menu().join(', ')}`)
   await shot('event-menu')
   return seen
 }

@@ -81,7 +81,7 @@ describe('a shared mailbox', () => {
   it('asks Graph for its own folders with a token for shared mail', async () => {
     const parent = microsoft()
     const shared = await addShared(parent.id, 'info@company.com')
-    const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ id: 'inbox-id' }) }))
+    const fetch = vi.fn(async () => Response.json({ id: 'inbox-id' }))
     vi.stubGlobal('fetch', fetch)
     await graph(shared, 'me/mailFolders/inbox?$select=id')
     expect(fetch.mock.calls[0][0]).toBe('https://graph.microsoft.com/v1.0/users/info@company.com/mailFolders/inbox?$select=id')
@@ -90,7 +90,7 @@ describe('a shared mailbox', () => {
 
   it('says in words when Exchange refuses it to Graph', async () => {
     const shared = await addShared(microsoft().id, 'info@company.com')
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403, json: async () => ({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }) })))
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, { status: 403 })))
     await expect(graph(shared, 'me/mailFolders')).rejects.toThrow('Your organisation hasn’t given you access to info@company.com.')
   })
 

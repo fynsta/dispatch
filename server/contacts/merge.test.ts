@@ -6,13 +6,13 @@ import * as oauth from '../accounts/oauth.ts'
 import * as books from './addressbooks.ts'
 import { noDetails } from './details.ts'
 import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from './merge.ts'
-import * as pictures from './pictures.ts'
+import * as saved from './saved.ts'
 import { onWrite, reset, settled, waitingOf } from './writing.ts'
 import { contactLinks } from './links.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
 // A contact read again before a change is made to it is as `recordAt` says: as the records have it, unless a test changes it.
-vi.mock('./pictures.ts', { spy: true })
+vi.mock('./saved.ts', { spy: true })
 // An iCloud address book, whose cards are changed through addressbooks.ts.
 vi.mock('./addressbooks.ts', { spy: true })
 
@@ -43,7 +43,7 @@ beforeEach(() => {
   google = add('google', 'me@gmail.com')
   outlook = add('microsoft', 'me@northwind.test')
   standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
-  standIn(pictures, { savedContacts: async () => new Map(), forget: () => {}, labelDeleted: () => {} })
+  standIn(saved, { savedContacts: async () => new Map(), forget: () => {}, labelDeleted: () => {} })
   standIn(books, {
     list: () => [{ id: 'icloud', name: 'iCloud' }],
     editContact: async () => {},
@@ -51,14 +51,14 @@ beforeEach(() => {
     cardPicture: async () => ({ type: 'image/jpeg', data: 'AAEC' }),
     setCardPicture: async () => {},
   })
-  vi.mocked(pictures.savedRecords).mockResolvedValue([
+  vi.mocked(saved.savedRecords).mockResolvedValue([
     record({ account: google.id, contact: 'people/c1' }, { ...anna, details: { ...noDetails(), phones: [{ kind: 'mobile', value: '+49 170 2345678' }] } }),
     record({ account: google.id, contact: 'people/c2' }, { name: 'Anna', addresses: ['anna@acme.example', 'anna@home.example'], details: { ...noDetails(), notes: 'Tea' } }),
     record({ account: outlook.id, contact: 'AAMk1' }, anna),
     record({ book: 'icloud', contact: 'https://dav.example/anna.vcf' }, { ...anna, photo: true }),
     record({ account: google.id, contact: 'people/c3' }, { name: 'Ben Fischer', addresses: ['ben@acme.example'] }),
   ])
-  vi.mocked(pictures.recordAt).mockImplementation(async (place: { account?: string; book?: string; contact: string }) => (await pictures.savedRecords()).find((r: { id: string }) => r.id === `${place.account ?? place.book} ${place.contact}`))
+  vi.mocked(saved.recordAt).mockImplementation(async (place: { account?: string; book?: string; contact: string }) => (await saved.savedRecords()).find((r: { id: string }) => r.id === `${place.account ?? place.book} ${place.contact}`))
   vi.stubGlobal('fetch', fetch)
   told = 0
   notices = []
@@ -110,8 +110,8 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(notices).toEqual([])
     // The three left are linked, to be kept in sync, and no longer listed as duplicates.
     expect(contactLinks().map((l) => l.members.map((m) => m.id).sort())).toEqual([[ids.c1(), ids.outlook(), ids.card()].sort()])
-    const records = await pictures.savedRecords()
-    vi.mocked(pictures.savedRecords).mockResolvedValue(records.filter((r: { id: string }) => r.id !== ids.c2()))
+    const records = await saved.savedRecords()
+    vi.mocked(saved.savedRecords).mockResolvedValue(records.filter((r: { id: string }) => r.id !== ids.c2()))
     expect(await duplicates()).toEqual([])
     // Unlinked from the person panel, each stays as it is, and they aren't offered again.
     await stopSyncing('Anna@acme.example')
@@ -139,7 +139,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     // Outlook's Anna gets a work number and a title on the phone, after Merge was pressed.
     const later = new Date(Date.now() + 1000).toISOString()
     const changed = record({ account: outlook.id, contact: 'AAMk1' }, { ...anna, title: 'Art Director', details: { ...noDetails(), phones: [{ kind: 'work', value: '+49 151 9998887' }] }, updated: later })
-    vi.mocked(pictures.recordAt).mockImplementation(async (place: { account?: string; contact: string }) => (place.contact === 'AAMk1' ? changed : (await pictures.savedRecords()).find((r: { id: string }) => r.id.endsWith(` ${place.contact}`))))
+    vi.mocked(saved.recordAt).mockImplementation(async (place: { account?: string; contact: string }) => (place.contact === 'AAMk1' ? changed : (await saved.savedRecords()).find((r: { id: string }) => r.id.endsWith(` ${place.contact}`))))
     await done()
     const outlookPatch = requests.find((r) => r.method === 'PATCH' && r.host === 'graph.microsoft.com')?.body
     // The merge's addresses and number, and the phone's: the merge's number with Google's, the phone's beside them.
@@ -165,7 +165,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
 
   it('doesn’t list copies in different accounts that hold the same, nor people said to be different', async () => {
     const same = record({ account: outlook.id, contact: 'AAMk2' }, { name: 'Ben Fischer', addresses: ['ben@acme.example'] })
-    vi.mocked(pictures.savedRecords).mockResolvedValue([...(await pictures.savedRecords()), same])
+    vi.mocked(saved.savedRecords).mockResolvedValue([...(await saved.savedRecords()), same])
     expect((await duplicates()).map((g) => g.records.length)).toEqual([4])
     differentPeople((await duplicates())[0].id)
     expect(await duplicates()).toEqual([])

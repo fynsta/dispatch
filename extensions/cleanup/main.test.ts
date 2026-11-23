@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { picksIn, picksOf, promptOf } from './main.js'
+import { dayOf, picksIn, picksOf, promptOf } from './main.js'
 import type { Summary } from '../../server/api/mail.js'
 
 const message = (n: number, more: Partial<Summary> = {}) =>
@@ -44,6 +44,10 @@ describe('clean up mail', () => {
     const stepsWhenFailed = steps.length
     await new Promise((r) => setTimeout(r, 20))
     expect(steps.length).toBe(stepsWhenFailed)
+  })
+
+  it('counts days as they are here', () => {
+    expect(dayOf(new Date(2026, 10, 21, 0, 30))).toBe('2026-11-21')
   })
 
   it('asks again for a batch that failed', async () => {

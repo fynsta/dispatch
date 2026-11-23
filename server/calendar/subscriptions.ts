@@ -35,20 +35,6 @@ export function fromFile(fetched: Pick<Fetched, 'body' | 'etag'>,{ calendar }: {
   return { name: text(calendar, 'X-WR-CALNAME') || null, color: hexColor(text(calendar, 'X-APPLE-CALENDAR-COLOR')), all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
 }
 
-/** Normalizes a typed address: webcal:// and a missing scheme both become https://. */
-export function addressOf(address: unknown) {
-  const typed = String(address ?? '').trim().replace(/^webcals?:\/\//i, 'https://')
-  let url
-  try {
-    url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`)
-  } catch {
-    throw new Error(t('That is not a web address.'))
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error(t('Calendars come from https, http and webcal addresses only.'))
-  if (!url.hostname.includes('.') && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') throw new Error(t('That is not a web address.'))
-  return url.href
-}
-
 /** Fetches a calendar the user subscribed to as text. With the previous `etag`, returns `unchanged` on a 304. */
 export function get(url: string, { etag }: { etag?: string | null } = {}) {
   return getPage(url, { etag, accept: 'text/calendar, */*;q=0.1', agent: AGENT, largest: LARGEST, own: url })

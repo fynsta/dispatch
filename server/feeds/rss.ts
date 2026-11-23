@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
 import { XMLParser } from 'fast-xml-parser'
-import { decodeEntities, documentOf, textFromHtml } from '../text/html.ts'
-import { shownHost, webUrl } from '../net/hosts.ts'
+import { decodeEntities, textFromHtml } from '../text/html.ts'
+import { shownHost } from '../net/hosts.ts'
+import { absolute, srcset } from './pages.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
-import { namesIn } from '../text/dates.ts'
+import { BARE_ADDRESS } from '../mail/markdown.ts'
+import { DAY_MS, namesIn } from '../text/dates.ts'
 import { fold } from '../text/fold.ts'
+import { anyOf } from '../text/patterns.ts'
 
 // Parses RSS 2.0, RSS 1.0, Atom and JSON Feed into one shape:
 // { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, items in the feed's order.
@@ -74,7 +77,7 @@ const FEED_NAMESPACES = [
 function unprefixed(text: string) {
   const prefixes = [...text.slice(0, 4096).matchAll(/\sxmlns:([\w.-]+)\s*=\s*["']([^"']+)["']/g)].filter(([, , ns]) => FEED_NAMESPACES.includes(ns.trim())).map(([, prefix]) => prefix)
   if (!prefixes.length) return text
-  return text.replace(new RegExp(`<(/?)(?:${prefixes.map((p) => p.replace(/\./g, '\\.')).join('|')}):`, 'g'), '<$1')
+  return text.replace(new RegExp(`<(/?)(?:${anyOf(prefixes)}):`, 'g'), '<$1')
 }
 
 /**
@@ -257,46 +260,6 @@ function headline(html: string, title: string, link: string | null) {
   return null
 }
 
-/**
- * The feeds a page advertises in its head as <link rel="alternate" type="application/rss+xml" href="…">, with titles.
- * `subscribe` separately tries common paths for pages that advertise none.
- */
-export function feedLinks(html: string, url: string) {
-  const found: { url: string; title: string }[] = []
-  for (const attribute of linkTags(html)) {
-    if (!/\balternate\b/i.test(attribute('rel') ?? '')) continue
-    if (!/^application\/(?:rss\+xml|atom\+xml|feed\+json|json)$/i.test(attribute('type')?.trim() ?? '')) continue
-    const href = absolute(decodeEntities(attribute('href') ?? ''), url)
-    if (href && !found.some((f) => f.url === href)) found.push({ url: href, title: decodeEntities(attribute('title') ?? '') })
-  }
-  return found
-}
-
-/**
- * The icons a page names in its head, best candidates first: apple-touch-icon, then other icons by size descending, then
- * /favicon.ico, where browsers look when a page names none.
- */
-export function iconLinks(html: string, url: string) {
-  const found = []
-  for (const attribute of linkTags(html)) {
-    const rel = (attribute('rel') ?? '').toLowerCase().split(/\s+/)
-    if (!rel.includes('icon') && !rel.includes('apple-touch-icon')) continue
-    const href = absolute(decodeEntities(attribute('href') ?? ''), url)
-    const size = Math.max(0, ...(attribute('sizes') ?? '').split(/\s+/).map((s) => parseInt(s) || 0))
-    if (href) found.push({ href, rank: rel.includes('apple-touch-icon') ? 10_000 : size })
-  }
-  const listed = found.sort((a, b) => b.rank - a.rank).map((f) => f.href)
-  const fallback = absolute('/favicon.ico', url)
-  return [...new Set([...listed, ...(fallback ? [fallback] : [])])]
-}
-
-/** Yields each <link> tag of a page as a function that reads an attribute by name. */
-function* linkTags(html: string): Generator<(name: string) => string | undefined> {
-  for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
-    yield (name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined)
-  }
-}
-
 /** A title (some feeds give HTML) as one line of plain text. */
 const clean = (text: unknown) => (text ? textFromHtml(String(text).replace(NOT_A_TAG, '&lt;')).replace(/\s+/g, ' ').trim() : '')
 // A < that starts no HTML tag, comment or closing tag is a literal character of the title, as in Vec<T> or 5 < 6.
@@ -358,36 +321,6 @@ function media(item: Parsed, link: string | null) {
   return (image && `<p>${link ? `<a href="${escape(link)}">${image}</a>` : image}</p>`) + description
 }
 
-/**
- * The HTML with each embed as a link, as the reader loads no embeds: a YouTube video as its thumbnail (the frame's
- * `dispatch-video` puts a play button on it), anything else as a card named by its title or host (`dispatch-embed`).
- */
-export function withEmbedsLinked(html: string) {
-  if (!/<iframe\b/i.test(html)) return html
-  const document = documentOf(html)
-  for (const frame of document.querySelectorAll('iframe')) {
-    const src = webAddress(frame.getAttribute('src') ?? '')
-    if (src) frame.outerHTML = `<p>${embedLink(src, frame.getAttribute('title')?.trim())}</p>`
-  }
-  return document.body.innerHTML
-}
-
-function embedLink(src: URL, title?: string) {
-  const video = /^(?:www\.)?youtube(?:-nocookie)?\.com$/.test(src.hostname) && /^\/embed\/([\w-]{11})$/.exec(src.pathname)?.[1]
-  if (video) return `<a class="dispatch-video" href="https://www.youtube.com/watch?v=${video}"><img src="https://i.ytimg.com/vi/${video}/hqdefault.jpg" alt="${escape(title ?? '')}"></a>`
-  return `<a class="dispatch-embed" href="${escape(src.href)}">${escape(title || shownHost(src))}</a>`
-}
-
-/** `src` as an http(s) URL, a protocol-relative one taken as https; null for anything else. */
-function webAddress(src: string) {
-  try {
-    const url = new URL(src.startsWith('//') ? `https:${src}` : src)
-    return /^https?:$/.test(url.protocol) ? url : null
-  } catch {
-    return null
-  }
-}
-
 /** An audio, video or image tag for an enclosure, or '' when the item's HTML already contains its URL. */
 function player({ url, type = '' }: { url: string | null; type?: string }, html: string) {
   if (!url || html.includes(url)) return ''
@@ -411,9 +344,14 @@ function linked(html: string) {
       return part
     }
     if (within || part.startsWith('<')) return part
-    return part.replace(/https?:\/\/(?:&(?!(?:lt|gt|quot);)|[^\s<>"“”&])*[^\s<>"“”&.,;:!?)\]'’]/g,(address) => `<a href="${address}">${address}</a>`)
+    return part
+      .split(/(&(?:lt|gt|quot);)/)
+      .map((text) => text.replace(ADDRESSES, (address) => `<a href="${address}">${address}</a>`))
+      .join('')
   })
 }
+
+const ADDRESSES = new RegExp(BARE_ADDRESS, 'g')
 
 /** Plain text as HTML: blank-line-separated paragraphs, with <br> for line breaks inside them. */
 const plainHtml = (text: string) =>
@@ -457,28 +395,6 @@ function absoluteIn(html: string, base?: string) {
   )
 }
 
-/**
- * Parses a srcset into [URL passed through `resolve`, descriptor (" 2x"), leading whitespace] entries. Like browsers, a
- * URL runs to the next whitespace, commas included (Substack's do), and only a comma after the URL or after its
- * descriptor starts the next entry.
- */
-export function srcset(value: string, resolve: (address: string) => string) {
-  const pictures: [ string, string, string ][] = []
-  let rest = value
-  while (rest) {
-    // The pattern matches any string, including the empty one.
-    const [, before, word] = (rest.match(/^,*(\s*),*(\S*)/) as RegExpMatchArray)
-    if (!word) break
-    // A URL ending in commas has no descriptor; otherwise the descriptor runs to the next comma.
-    const address = word.replace(/,+$/, '')
-    rest = rest.slice(rest.indexOf(word) + word.length)
-    const size = address === word ? (rest.match(/^[^,]*/) as RegExpMatchArray)[0] : ''
-    rest = rest.slice(size.length)
-    pictures.push([resolve(address), size.replace(/\s+$/, ''), before])
-  }
-  return pictures
-}
-
 /** Removes tracking parameters (utm_*, fbclid, gclid and the like) from a URL; the rest is left exactly as it was. */
 function untracked<T extends string | null | undefined>(url: T): T | string {
   const [, before, query, hash = ''] = url?.match(/^([^?#]*)\?([^#]*)(#.*)?$/) ?? []
@@ -503,11 +419,6 @@ function linkOf(links: Parsed[] = []): string | null {
   return link?.['@href'] ?? null
 }
 
-/** A `feed:` address as the web address it stands for (`feed:https://…`, `feed://…`); any other as it is. */
-export const unfeed = (address: string) => address.replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')
-
-/** `href` made absolute against `base`, when it is a web address. */
-export const absolute = (href: unknown, base?: string) => (href ? (webUrl(href, base)?.href ?? null) : null)
 
 /** Whether `href` is on the site at `site` or on a subdomain of it (or the reverse), ignoring www. */
 function onSite(href: string | null, site: string) {
@@ -530,7 +441,7 @@ function when(text: string | undefined) {
   if (!value) return null
   const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})([.,]\d+)?)?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i)
   const time = iso ? isoTime(iso) : Date.parse(rfc822(value))
-  if (Number.isNaN(time) || new Date(time).getUTCFullYear() < 1990 || time > Date.now() + 366 * 24 * 3600_000) return null
+  if (Number.isNaN(time) || new Date(time).getUTCFullYear() < 1990 || time > Date.now() + 366 * DAY_MS) return null
   return new Date(time).toISOString()
 }
 

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { commanded, lookup, type Place } from '../../../server/keys.ts'
 import { asCommand, composingKey, inField, keyOf } from '../keys'
+import { runsOnce } from './actions'
 import { useData } from './data'
 import { keyPlace } from './sections'
 import { useList } from './listing'
@@ -11,9 +12,7 @@ import { useCompose } from './useCompose'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 
-/** Shortcuts that act on conversations and must not auto-repeat while a key is held. */
-const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe', 'star', 'read', 'undo'])
-// After the selection moves on its own (the selected conversation left the list), ONCE keys are ignored for this long.
+// After the selection moves on its own (the selected conversation left the list), keys that run once are ignored for this long.
 const SETTLING = 600
 const CONTROLS = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"]'
 
@@ -83,6 +82,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         if (found) runShortcut(found)
         return
       }
+      if (found && runsOnce(found) && (e.repeat || Date.now() - movedUnder.current < SETTLING)) return e.preventDefault()
       if (calendarOpen) {
         if (key === 'Esc' ? calendarView.current?.act('calendar-close') || runShortcut('close-search') : found && runShortcut(found)) e.preventDefault()
         return
@@ -111,7 +111,6 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         e.preventDefault()
         return
       }
-      if (found && ONCE.has(found) && (e.repeat || Date.now() - movedUnder.current < SETTLING)) return e.preventDefault()
       if (found && runShortcut(found)) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)

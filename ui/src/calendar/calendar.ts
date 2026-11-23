@@ -1,14 +1,14 @@
-import { useSyncExternalStore, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { Account } from '../../../server/api/accounts.js'
 import { accountName } from '../../../server/accounts/names.ts'
-import { calendarColor } from '../../../server/colors.ts'
-import { addDays, addMonths, daysBetween, msOf, sameDay, startOfDay } from '../../../server/text/dates.ts'
+import { ownedColor } from '../../../server/colors.ts'
+import { addDays, addMonths, daysBetween, msOf, onDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
 import { meetingService } from '../../../server/calendar/meetings.ts'
-import { webUrl } from '../../../server/net/hosts.ts'
+import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { locale, t } from '../i18n'
-import { clock, stamp } from '../times'
 import { hourIn } from '../dates'
+import { stepped } from '../listKeys'
 
 // Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
 // (YYYY-MM-DD) and its end is the day after its last (iCalendar semantics).
@@ -16,8 +16,18 @@ import { hourIn } from '../dates'
 // Height of one hour in the grid, in pixels.
 export const HOUR = 64
 
-/** A calendar's color: its own, else its account's, else the accent. */
-export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] | null) => calendarColor(calendar, accounts) ?? 'var(--accent)'
+/**
+ * Where something new goes among the calendars or task lists that can take it: the `preferred` one, else the one used
+ * `last`, else the first; among the shown ones while there are any.
+ */
+export function placeFor<P extends { id: string; hidden?: boolean }>(places: P[], preferred: (place: P) => boolean, last: string | null | undefined) {
+  const shown = places.filter((p) => !p.hidden)
+  const among = shown.length ? shown : places
+  return among.find(preferred) ?? among.find((p) => p.id === last) ?? among[0] ?? null
+}
+
+/** A calendar's or task list's color: its own, else its account's, else the accent. */
+export const colorOf = (owned: Parameters<typeof ownedColor>[0], accounts: Account[] | null) => ownedColor(owned, accounts) ?? 'var(--accent)'
 
 /** A calendar's name beside other accounts' calendars: the account's name alone for its default calendar, else "account · calendar". */
 export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main'>, accounts: Account[]) {
@@ -63,8 +73,8 @@ export function withStayTimes(list: Occurrence[]): Occurrence[] {
   })
 }
 
-/** Whether an occurrence can be moved: in a writable calendar, the user's own, not cancelled, not a stay part. */
-export const movableIn = (writable: Set<string>) => (o: Occurrence) => !o.part && writable.has(o.calendar) && o.mine && o.status !== 'cancelled'
+/** Whether an occurrence can be dragged to another time: in a writable calendar, its time the user's to change, not a stay part. */
+export const movableIn = (writable: Set<string>) => (o: Occurrence) => !o.part && writable.has(o.calendar) && o.reschedulable
 
 /** React key of an occurrence: its ID plus the stay part, if any. */
 export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
@@ -76,28 +86,10 @@ export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
 export function eventAfter(list: Occurrence[], selected: string | null, by: number, now = Date.now()) {
   const ids = [...new Set(list.map((o) => o.id))]
   const at = selected ? ids.indexOf(selected) : -1
-  if (at >= 0) return ids[Math.min(ids.length - 1, Math.max(0, at + by))]
+  if (at >= 0) return ids[stepped(at, by, ids.length)]
   return list.find((o) => msOf(o.end) > now)?.id ?? ids[0] ?? null
 }
 
-let weekStart = 1
-const weekStartListeners = new Set<() => void>()
-
-/** Sets the day weeks start on (0 for Sunday, 1 for Monday, …) from Settings → Calendars; Monday unless set. */
-export function setWeekStart(day = 1) {
-  if (day === weekStart) return
-  weekStart = day
-  for (const listener of weekStartListeners) listener()
-}
-
-/** The day weeks start on; re-renders the component when it changes. */
-export const useWeekStart = () =>
-  useSyncExternalStore(
-    (listener) => (weekStartListeners.add(listener), () => weekStartListeners.delete(listener)),
-    () => weekStart,
-  )
-
-const startOfWeek = (date: Date, first: number) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
 
 /** The days a view shows for `anchor`: the day, its week, the whole weeks of its month, or the agenda's days from it. */
 export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
@@ -119,14 +111,6 @@ export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
 export function step(mode: Mode, anchor: Date, by: number, day = anchor.getDate()) {
   if (mode === 'month') return startOfDay(addMonths(anchor, by, day))
   return addDays(anchor, by * (mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS))
-}
-
-/** Whether an occurrence overlaps a day; a zero-length one counts when it starts in the day. */
-export function onDay(o: Occurrence, day: Date) {
-  const from = startOfDay(day).getTime()
-  const to = addDays(day, 1).getTime()
-  const [start, end] = [msOf(o.start), msOf(o.end)]
-  return start < to && Math.max(end, start + 1) > from
 }
 
 /** Whether an occurrence goes in a day's all-day row: all-day, or timed but covering the whole day. */
@@ -172,24 +156,6 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORT
   }
   if (group.length) close()
   return placed
-}
-
-/** Label of an occurrence's time: "10:00 – 11:00", "All day", or with the dates it spans. */
-export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Date) {
-  const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
-  if (o.allDay) {
-    const last = addDays(end, -1)
-    return sameDay(start, last) || last < start ? t('All day') : t('All day, until {date}', { date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }).format(last) })
-  }
-  if (day && !sameDay(start, end) && !(end.getTime() === addDays(start, 1).getTime() && end.getHours() === 0)) return `${stamp(start)} – ${stamp(end)}`
-  return end.getTime() > start.getTime() ? `${clock(start)} – ${clock(end)}` : clock(start)
-}
-
-/** An occurrence's day and time in a list of events from any day: "Tue, 3 Nov · 10:00 – 11:00", with the year if not this one. */
-export function dayAndTime(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, now = new Date()) {
-  const start = new Date(msOf(o.start))
-  const day = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', ...(start.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }).format(start)
-  return `${day} · ${whenOf(o)}`
 }
 
 /** Heading of a view: the date, a date range, or the month. */
@@ -241,11 +207,8 @@ export const meetingName = (url: string) => meetingService(url) ?? t('the meetin
 
 /** Normalises typed text to a web URL, adding https:// when no scheme is given; null when it isn't one. */
 export function linkOf(typed: string) {
-  const text = typed.trim()
+  const text = typedUrl(typed)
   if (!text) return null
-  const url = webUrl(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`)
+  const url = webUrl(text)
   return url?.hostname.includes('.') ? url.href : null
 }
-
-/** The name of weekday `day`, 0 for Sunday. */
-export const dayName = (day: number) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + day))

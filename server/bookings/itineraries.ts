@@ -1,10 +1,11 @@
-import { airlines, airports, GENERIC } from './airports.ts'
+import { AIRLINE, airlines, airports, flightNumber, GENERIC } from './airports.ts'
 import { sentOf, type Mail } from './bookings.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import { nextDay } from '../text/dates.ts'
-import { datesIn, timesOn, type Day } from '../text/maildates.ts'
+import { CLOCK, datesIn, timesOn, type Day } from '../text/maildates.ts'
 import { laidOutLines, linesIn, linesOf } from './text.ts'
 import { foldedWords } from '../text/fold.ts'
+import { anyOf } from '../text/patterns.ts'
 
 export type Token = { i: number; key: string; airline: string; number: string }
 export type Near = { i: number; line: string }
@@ -20,8 +21,7 @@ export type TextFlight = { airline: string; number: string; name: string; from: 
 // Lines either side of a flight number that its details may be on.
 const NEAR = 14
 // "LX 1902", "UA415". Not inside a longer word or before a unit; one digit is mostly something else ("CO2").
-const FLIGHT =
-  /(?<![\p{L}\p{N}])([A-Z]{2}|[A-Z]\d|\d[A-Z]) ?(\d{2,4})(?![\p{L}\p{N}]|[.,:/]\d| ?(?:kg|cm|mm|km|min|%))/gu
+const FLIGHT = new RegExp(`(?<![\\p{L}\\p{N}])(${AIRLINE}) ?(\\d{2,4})(?![\\p{L}\\p{N}]|[.,:/]\\d| ?(?:kg|cm|mm|km|min|%))`, 'gu')
 // "A380" and "B787" look like Aegean or Uni Air flight numbers.
 const AIRCRAFT =
   /^(?:A3(?:18|19|20|21|30|32|33|38|39|40|43|45|46|50|51|59|80|88)|B7(?:07|17|27|37|38|39|47|48|57|67|77|78|79|87|89))$/
@@ -49,7 +49,7 @@ const ALONE = /^([A-Z]{3})$/
 const BRACKETED = /\(([A-Z]{3})(?=\s*[)\-–—·,])/g
 const LEADING = /^([A-Z]{3}) ?[·•|]/
 // Cathay: "HKG 13:45". Delta: "DTW 8:30 AM DL650".
-const TIMED = /^([A-Z]{3}) (?:[01]?\d|2[0-3]):[0-5]\d(?: ?[AaPp]\.? ?[Mm]\.?)?(?:$| )/
+const TIMED = new RegExp(`^([A-Z]{3}) ${CLOCK}(?:$| )`)
 // ITA: "Zurich ZRH".
 const AFTER_CITY = /^\p{Lu}[\p{L} .'’/-]{1,30} ([A-Z]{3})$/u
 const PAIR = /(?<![\p{L}\p{N}])([A-Z]{3}) ?(?:-|–|—|→|>|to|nach|naar|vers|a) ?([A-Z]{3})(?![\p{L}\p{N}])/gu
@@ -119,9 +119,6 @@ export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text
   const routes = read.map((f) => `${f.from.code || f.from.name} ${f.to.code || f.to.name} ${f.departs.slice(0, 10)}`)
   return new Set(routes).size === routes.length ? read : []
 }
-
-/** A flight's number as one word ("QR124"), by which mail about it is matched. */
-export const flightNumber = (flight: { airline: string; number: string }) => `${flight.airline}${flight.number}`
 
 /** How mail may write a flight's number: "QR124" or "QR 124". */
 export const writtenNumbers = (flight: { airline: string; number: string }) => [flightNumber(flight), `${flight.airline} ${flight.number}`]
@@ -194,8 +191,7 @@ function byAirlineName(): RegExp {
   const codes = new Map<string, string | null>()
   for (const [code, name] of Object.entries(airlines)) if (name.length >= 5) codes.set(name, codes.has(name) ? null : code)
   byName = new Map([...codes].filter((entry): entry is [string, string] => entry[1] !== null))
-  const names = [...byName.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  byNameFound = new RegExp(`(?<![\\p{L}\\p{N}])(${names.join('|')}) (\\d{1,4})(?![\\p{L}\\p{N}]|[.,:/]\\d)`, 'gu')
+  byNameFound = new RegExp(`(?<![\\p{L}\\p{N}])(${anyOf(byName.keys())}) (\\d{1,4})(?![\\p{L}\\p{N}]|[.,:/]\\d)`, 'gu')
   return byNameFound
 }
 

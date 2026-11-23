@@ -5,13 +5,12 @@ import { dayOf } from '../../../server/text/dates.ts'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
-import { locale, t, tn } from '../i18n'
+import { locale, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
-import { clock, describe } from '../times'
+import { clock, dayText, dayWithin, describe, spanText } from '../times'
 import { NewTime } from './NewTime'
-import { ANSWERS } from './answers'
-import { dayAndHours, when } from './meetingTimes'
+import { ANSWERS, GUEST_ANSWERS } from './answers'
 import { Changed, ChangedMail } from '../mail/Booked'
 import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
@@ -26,14 +25,7 @@ const SAID: Record<string, string> = {
   delegated: phrase('{name} passed it on'),
 }
 const YOU_SAID: Record<string, string> = { accepted: phrase('You said yes'), tentative: phrase('You said maybe'), declined: phrase('You said no') }
-// Card label and tone per guest answer.
-const ANSWERED: Record<string, [string, Tone]> = {
-  accepted: [phrase('Accepted'), 'accent'],
-  tentative: [phrase('Maybe'), 'muted'],
-  declined: [phrase('Declined'), 'danger'],
-  'needs-action': [phrase('Not answered'), 'muted'],
-  delegated: [phrase('Passed on'), 'muted'],
-}
+const TONES: Record<string, Tone> = { accepted: 'accent', declined: 'danger' }
 
 /** Other calendar occurrences at an invitation's time, excluding the invited event itself once it is in the calendar. */
 function useClashes(invite: Invite) {
@@ -185,14 +177,15 @@ export function InviteCard({
   if (invite.method === 'DECLINECOUNTER')
     return (
       <Note className="invite" tone="muted" icon={<CalendarDays size={18} />} label={t('Time kept')} title={<Title invite={invite} onShow={onShow} />}>
-        <span className="note-line">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
+        <span className="note-line">{[spanText(invite), invite.location].filter(Boolean).join(' · ')}</span>
       </Note>
     )
   const reply = invite.method === 'REPLY'
   const newTime = askable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />
   const before = invite.was?.mail
   const otherMail = onOpenMail && (before || invite.change) && <ChangedMail before={before && [before]} since={invite.change && [invite.change]} onOpen={onOpenMail} />
-  const [label, tone] = reply ? (ANSWERED[invite.attendees[0]?.status] ?? [phrase('Answer'), 'muted']) : [phrase('Invitation'), 'accent' as Tone]
+  const status = invite.attendees[0]?.status
+  const [label, tone]: [string, Tone] = reply ? [GUEST_ANSWERS[status] ?? phrase('Answer'), TONES[status] ?? 'muted'] : [phrase('Invitation'), 'accent']
   return (
     <Note
       className="invite"
@@ -248,7 +241,7 @@ export function InviteCard({
           {[
             invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
             guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
-            proposed ? t('You proposed {time}', { time: when(proposed) }) : answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
+            proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -266,17 +259,16 @@ export function InviteCard({
 function TimeAndPlace({ invite }: { invite: Invite }) {
   const later = invite.change && !invite.change.cancelled ? invite.change : null
   const [before, after] = later ? [invite, later] : invite.was?.mail ? [invite.was, invite] : [null, invite]
-  const time = (span: Pick<Invite, 'start' | 'end'>) => when({ ...span, allDay: invite.allDay })
+  const [was, now] = [before && { ...before, allDay: invite.allDay }, { ...after, allDay: invite.allDay }]
   // Moved within its day, the day is said once.
-  const [wasOn, nowOn] = [before && dayAndHours({ ...before, allDay: invite.allDay }), dayAndHours({ ...after, allDay: invite.allDay })]
+  const day = dayWithin(now)
+  const sameDayMove = was && day && dayWithin(was)?.getTime() === day.getTime()
   return (
     <span className="note-line">
-      {wasOn && nowOn && wasOn.day === nowOn.day ? (
-        <>
-          {nowOn.day} · <Changed was={wasOn.hours} now={nowOn.hours} />
-        </>
+      {sameDayMove ? (
+        tx('{day}, {time}', { day: dayText(day), time: <Changed key="time" was={spanText(was, { within: true })} now={spanText(now, { within: true })} /> })
       ) : (
-        <Changed was={before ? time(before) : undefined} now={time(after)} />
+        <Changed was={was ? spanText(was) : undefined} now={spanText(now)} />
       )}
       {after.location && (
         <>
@@ -323,7 +315,7 @@ function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; a
           <span
             key={g.address}
             className={`invite-face${g.address?.toLowerCase() === answered?.toLowerCase() ? ' answered' : ''}`}
-            title={`${displayName(g)}: ${t(ANSWERED[g.status]?.[0] ?? g.status)}`}
+            title={`${displayName(g)}: ${t(GUEST_ANSWERS[g.status] ?? g.status)}`}
           >
             <Avatar small person={{ name: g.name || undefined, address: g.address || undefined }} />
             <Mark status={g.status} />
@@ -396,7 +388,7 @@ function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; su
           <>
             {invite.event && (
               <button className="primary" onClick={() => answer(true)}>
-                {t('Move to {time}', { time: describe(new Date(invite.start)) })}
+                {t('Move to {time}', { time: describe(new Date(invite.start), new Date(), { inSentence: true }) })}
               </button>
             )}
             <button className="ghost" onClick={() => answer(false)}>
@@ -406,7 +398,7 @@ function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; su
         )
       }
     >
-      {outcome === 'kept' ? invite.was && <span className="note-line">{when(invite.was)}</span> : <Moved from={invite.was} to={invite} />}
+      {outcome === 'kept' ? invite.was && <span className="note-line">{spanText(invite.was)}</span> : <Moved from={invite.was} to={invite} />}
       {!outcome && <Clashes clashes={clashes} />}
       {who && <span className="note-line muted">{invite.comment ? t('{name}: “{comment}”', { name: who, comment: invite.comment }) : t('From {name}', { name: who })}</span>}
       {error && <span className="note-line error">{error}</span>}
@@ -418,10 +410,10 @@ function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; su
 function Moved({ from, to }: { from?: Pick<Invite, 'start' | 'end'>; to: Invite }) {
   return (
     <span className="note-line invite-times">
-      {from && <s>{when({ ...from, allDay: to.allDay })}</s>}{' '}
+      {from && <s>{spanText({ ...from, allDay: to.allDay })}</s>}{' '}
       <span className="invite-to">
         {from && <span aria-label={t('to')}>→ </span>}
-        <strong>{when(to)}</strong>
+        <strong>{spanText(to)}</strong>
       </span>
     </span>
   )
@@ -449,7 +441,7 @@ function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onS
         )
       }
     >
-      <span className="note-line muted">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
+      <span className="note-line muted">{[spanText(invite), invite.location].filter(Boolean).join(' · ')}</span>
     </Note>
   )
 }

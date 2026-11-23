@@ -1,5 +1,5 @@
 // Find and replace in the composer: ⌘F marks every match and goes through them, ⌘⌥F replaces one or all, ⌘Z takes it back.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top, compose }) => {
   const seen = []
   const count = () => $('.find-bar [aria-live]')?.textContent || 'nothing'
   const marked = () => [...document.querySelectorAll('.find-marks mark')].map((m) => (m.hasAttribute('data-current') ? `[${m.textContent}]` : m.textContent)).join(' ')
@@ -8,8 +8,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top }) => {
   const replacer = () => $('.find-bar input[aria-label="Replace with"]')
 
   await say('Find and replace in the composer', 1800)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@test.local')
   await typeIn(field('Subject'), 'Offsite plan')
   await typeIn(

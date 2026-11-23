@@ -1,6 +1,6 @@
 // The rail's sections are dragged into another order, which ⌘1 and on follow; a right-click hides one, as Settings →
 // Sections does. Each section comes back where it was left: G M returns to the folder Mail showed.
-async ({ sleep, $, say, press, keydown, click, rightClick, pointAt }) => {
+async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, menu, menuItem }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)
   const go = (k) => press(`G ${k.toUpperCase()}`, () => (key('g'), key(k)))
@@ -36,8 +36,8 @@ async ({ sleep, $, say, press, keydown, click, rightClick, pointAt }) => {
   await say('A right-click hides a section, as Settings does')
   await rightClick(rail('People'))
   await sleep(800)
-  const hide = [...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === 'Hide')
-  seen.push(`People's menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(', ')}`)
+  const hide = menuItem('Hide')
+  seen.push(`People's menu: ${menu().join(', ')}`)
   await click(hide)
   await sleep(1200)
   seen.push(`after hiding: ${order()}`)

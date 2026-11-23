@@ -10,6 +10,11 @@ const SERVICES: [RegExp, string][] = [
   [/(^|\.)facetime\.apple\.com$/, 'FaceTime'],
 ]
 
+const LINK = /https:\/\/[^\s<>"')\]]+/g
+
+/** The links in `text` to a meeting on a service known here, in order. */
+export const meetingLinksIn = (text: string) => (text.match(LINK) ?? []).filter((link) => meetingService(link))
+
 /** The service a meeting link opens ("Google Meet", "Zoom"); null for a link to anything else. */
 export function meetingService(url: string) {
   let host = ''

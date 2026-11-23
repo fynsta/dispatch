@@ -69,6 +69,13 @@ describe('dispatch: links', () => {
     expect(parseLink('dispatch://task?title=Call&due=soon')).toMatchObject({ due: null })
   })
 
+  it('takes no day the month does not have', () => {
+    expect(parseLink('dispatch://task?title=Call&due=2026-02-30')).toMatchObject({ due: null })
+    expect(parseLink('dispatch://event?title=Trip&start=2026-02-30')).toEqual({ action: 'event', draft: { summary: 'Trip', location: '', description: '' } })
+    expect(parseLink('dispatch://event?title=Trip&start=2026-02-27&end=2026-02-30')).toMatchObject({ draft: { start: '2026-02-27', end: '2026-02-28' } })
+    expect(parseLink('dispatch://calendar?date=2026-02-30')).toMatchObject({ date: null })
+  })
+
   it('knows no other action, and no other kind of link', () => {
     for (const url of ['dispatch://send?to=a@b.c', 'dispatch://delete', 'dispatch://', 'dispatch://open/inbox/more', 'mailto:a@b.c', 'https://example.com/']) {
       expect(parseLink(url)).toBeNull()

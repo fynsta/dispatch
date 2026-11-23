@@ -15,5 +15,4 @@ describe('when an event reminder says it is', () => {
   it('counts minutes for the next hour', () => {
     expect(reminderWhen({ start: new Date(2026, 10, 16, 21, 10).toISOString(), allDay: false }, now)).toMatch(/^In 10 minutes, /)
     expect(reminderWhen({ start: new Date(2026, 10, 17, 15, 0).toISOString(), allDay: false }, now)).toMatch(/^Tomorrow, /)
-  })
-})
+  })})

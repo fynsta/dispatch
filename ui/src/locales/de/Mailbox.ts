@@ -33,6 +33,7 @@ export default {
   'move to {folder}': 'nach {folder} bewegen',
   archive: 'archivieren',
   delete: 'löschen',
+  'mark as spam': 'als Spam markieren',
   'mark read': 'als gelesen markieren',
   star: 'markieren',
   'Mail {which} → {does}': 'E-Mails {which} → {does}',

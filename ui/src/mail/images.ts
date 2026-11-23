@@ -5,6 +5,7 @@
  */
 
 import { useMemo, useState } from 'react'
+import { siteOf } from '../../../server/net/hosts.ts'
 
 /** A tracking image: its URL and who counts the opens (the company, or the site when unknown). */
 export type Tracker = { url: string; by: string }
@@ -169,13 +170,10 @@ const TOKEN = /[A-Za-z0-9_-]{16,}/
 /** Whether an address can differ per reader: it has a query, or a path segment like a token with digits in it. */
 const identifies = (url: URL) => url.search.length > 1 || url.pathname.split('/').some((segment) => TOKEN.test(segment) && /\d/.test(segment))
 
-/** A host's site, its last two labels: email.shop.example → shop.example; an IP address is kept as is. */
-const siteOf = (host: string) => (/^[\d.]+$|:/.test(host) ? host : host.split('.').slice(-2).join('.'))
-
 /** The site of a page's URL, such as a feed item's link; undefined without one. */
 export function siteOfPage(link?: string | null) {
   try {
-    return link ? siteOf(new URL(link).hostname.toLowerCase()) : undefined
+    return link ? siteOf(new URL(link).hostname) : undefined
   } catch {
     return undefined
   }

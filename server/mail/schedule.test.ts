@@ -12,6 +12,7 @@ import * as folders from './folders.ts'
 import * as smtp from './send.ts'
 import { jobs, saveJobs } from './schedule.ts'
 import { saveAccount } from '../accounts/accounts.ts'
+import { updateSettings } from '../settings.ts'
 
 vi.mock('./folders.ts', { spy: true })
 vi.mock('./changes.ts', { spy: true })
@@ -76,7 +77,11 @@ beforeEach(() => {
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-schedule-')))
   events = []
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
-  standIn(folders, { folderFor: async (a, role) => (role === 'snoozed' ? 'Snoozed' : null), isShared: async () => false })
+  standIn(folders, {
+    folderFor: async (a, role) => (role === 'snoozed' ? 'Snoozed' : null),
+    isShared: async () => false,
+    shownFolders: async () => ['INBOX', 'Archive', 'Snoozed'].map((path) => ({ path, name: path, role: null })),
+  })
   standIn(connections, { reconnect: async () => {} })
   standIn(changes, { move: async () => undefined, setFlag: async () => {}, restore: async () => [] })
   standIn(drafts, { saveDraft: async () => ({ folder: 'Drafts', uid: 1 }) })
@@ -236,7 +241,8 @@ describe('snoozing for the user alone, where others read the mail too', () => {
     const [undo] = await schedule.snooze([{ items: [item({ accountId: account.id, folder: 'Shared/team@x/Support' })] }], iso(60 * MINUTE))
     expect(changes.move).not.toHaveBeenCalled()
     expect(folders.isShared).toHaveBeenCalledWith(account, 'Shared/team@x/Support')
-    schedule.unsnoozeHere(undo.here)
+    expect(await schedule.undoMoves([undo])).toEqual([{ accountId: account.id, folder: 'Shared/team@x/Support', was: 1, uid: 1 }])
+    expect(changes.restore).not.toHaveBeenCalled()
     expect(jobs()).toEqual([])
     expect(schedule.snoozedHere()({ accountId: account.id, folder: 'Shared/team@x/Support', uid: 1 })).toBe(false)
   })
@@ -346,6 +352,16 @@ describe('answered', () => {
     await settle()
     expect(changes.restore).not.toHaveBeenCalled()
     expect(jobs()).toEqual([snoozeJob()])
+  })
+
+  it('keeps a reminder when the reply is the user’s own, from any of their addresses', async () => {
+    const remind = { id: 'r', kind: 'remind', at: iso(60 * MINUTE), accountId: account.id, messageId: '<m@x>', subject: 'Hi', to: 'anna@example.com' }
+    updateSettings({ identities: { [account.id]: [{ name: 'Me', email: 'Me@Alias.de' }] } })
+    await begin([remind])
+    schedule.answered(account, [reply({ parents: ['<m@x>'], from: { address: 'me@alias.de' } })])
+    expect(jobs()).toEqual([remind])
+    schedule.answered(account, [reply({ parents: ['<m@x>'], from: { address: 'anna@example.com' } })])
+    expect(jobs()).toEqual([])
   })
 
   it('clears a pending retry so the conversation wakes now', async () => {

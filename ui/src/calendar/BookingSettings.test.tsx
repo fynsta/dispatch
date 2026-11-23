@@ -66,7 +66,7 @@ describe('When', () => {
     fireEvent.keyDown(from, { key: 'Enter' })
     await settle()
     expect(saved.at(-1)).toEqual({ hours: { ...HOURS, 1: [['10:00', '17:00']] } })
-    expect(screen.getByRole('button', { name: 'First day off' })).toHaveTextContent('Fri, Nov 20, 2026')
+    expect(screen.getByRole('button', { name: 'First day off' })).toHaveTextContent('Today')
     fireEvent.click(screen.getByRole('button', { name: /Add days off/ }))
     await settle()
     expect(saved.at(-1)).toEqual({ daysOff: [{ from: '2026-11-20', to: '2026-11-20' }] })

@@ -9,6 +9,7 @@ import * as speech from './speech.ts'
 import * as whisper from './whisper.ts'
 import { thisMonth } from '../text/dates.ts'
 import { t } from '../text/words.ts'
+import { byLine } from '../text/lines.ts'
 import type { Heard, ListenRequest, ModelStatus, VoiceChanges, VoiceEngine, VoiceLanguage, VoiceState } from '../api/voice.js'
 import type { Readable, Writable } from 'node:stream'
 
@@ -55,14 +56,12 @@ const hasHelper = recognizer.available
 function run(args: string[], onLine: (line: HelperLine) => void = () => {}, { input, signal }: { input?: boolean; signal?: AbortSignal } = {}) {
   const child = recognizer.launch(args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] })
   signal?.addEventListener('abort', () => child.kill())
-  let buffer = ''
   let last: HelperLine | null = null
   const { stdout, stderr } = (child as { stdout: Readable, stderr: Readable })
-  stdout.on('data', (chunk) => {
-    buffer += chunk
-    const lines = buffer.split('\n')
-    buffer = lines.pop() ?? ''
-    for (const line of lines.filter((text) => text.trim())) {
+  stdout.on(
+    'data',
+    byLine((line) => {
+      if (!line.trim()) return
       try {
         const parsed = (JSON.parse(line) as HelperLine)
         last = parsed
@@ -70,8 +69,8 @@ function run(args: string[], onLine: (line: HelperLine) => void = () => {}, { in
       } catch {
         // Not one of the helper's JSON lines.
       }
-    }
-  })
+    }),
+  )
   let stderrTail = ''
   stderr.on('data', (chunk) => (stderrTail = (stderrTail + chunk).slice(-2000)))
   const done: Promise<HelperLine | null> = new Promise((resolve, reject) => {
@@ -129,7 +128,7 @@ export function state(): VoiceState {
       apple: hasHelper(),
       whisper: Boolean(whisper.program()),
     },
-    apple: apple && { authorized: apple.authorized, locales: apple.locales ?? {}, recognizer: apple.engine },
+    apple: apple && { authorized: apple.authorized, locales: Object.fromEntries(Object.entries(LOCALES).map(([language, locale]) => [language, apple?.locales?.[locale]])), recognizer: apple.engine },
     model: whisperModelOf(c),
     models: whisper.models(),
     provider: c.provider ?? null,

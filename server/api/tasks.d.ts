@@ -54,7 +54,8 @@ export type Routes = {
   'DELETE /api/tasks/reminders': { answer: { lists: TaskList[] } }
   'POST /api/tasks/reminders/privacy': { answer: {} }
   'POST /api/tasks': { body: TaskFields & { mail?: TaskMail }; answer: Task }
-  'PATCH /api/tasks/:id': { body: TaskFields; answer: Task }
+  // `next`: the task made in its place when a repeating one is done.
+  'PATCH /api/tasks/:id': { body: TaskFields; answer: Task & { next?: string } }
   'POST /api/tasks/:id/files': { body: TaskUpload; answer: Task }
   'DELETE /api/tasks/:id/files/:file': { answer: Task }
   'GET /api/tasks/files/:file': { answer: Elsewhere }

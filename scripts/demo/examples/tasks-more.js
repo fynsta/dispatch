@@ -1,12 +1,11 @@
 // Tasks, phase 4: ⌘J suggests the tasks a conversation asks of you, ↵ making each, linked to it; and a task that
 // repeats, read from the line ("every week"), whose next one is made as it is ticked off. The seed turns on AI, with a
 // stand-in that answers as the seed says.
-async ({ sleep, until, $, say, press, keydown, typeIn, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, row, button }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
   const groups = () => [...document.querySelectorAll('.task-group')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())
-  const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent))
   const panel = () => $('.ai-tasks')
   const line = () => $('.quick-task input')
 

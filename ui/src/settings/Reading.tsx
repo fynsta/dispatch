@@ -4,6 +4,7 @@ import { call } from '../api'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { languageName, t } from '../i18n'
 import { shown, useKey } from '../keys'
+import { describe } from '../times'
 import { SetAside } from './SetAside'
 import type { SectionEntry } from './sections'
 import type { LinkSafety } from '../../../server/api/trust.js'
@@ -142,7 +143,7 @@ function LinkSafetySetting({ enabled, onSave }: { enabled: boolean; onSave: (cha
   return <>
     <Switch label={t('Check links against PhishTank')} checked={enabled} onChange={(linkSafety) => onSave({ linkSafety })} />
     <Hint>
-      {enabled && <span role="status">{!status ? t('Checking phishing list…') : status.current ? t('Phishing list updated {date}.', { date: new Date(status.checked!).toLocaleString() }) : status.error ? t('No current phishing list is available. Link reputation checks are unavailable.') : t('Downloading phishing list…')}
+      {enabled && <span role="status">{!status ? t('Checking phishing list…') : status.current ? t('Phishing list updated {date}.', { date: describe(new Date(status.checked!), new Date(), { inSentence: true }) }) : status.error ? t('No current phishing list is available. Link reputation checks are unavailable.') : t('Downloading phishing list…')}
         {status?.current && status.error && ` ${t('The last update failed; the previous list is still current.')}`}{' '}
       </span>}
       <a href="https://phishtank.org/terms.php" target="_blank" rel="noreferrer">{t('PhishTank terms')}</a>

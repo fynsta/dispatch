@@ -8,7 +8,7 @@ export const GMAIL_SCOPE = 'https://mail.google.com/'
 // Changing Gmail's settings (auto-reply, filters, signatures) needs its own scope; reading them needs only the mail scope.
 // Signing in requests it together with mail so a new account can change them at once.
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
-// Reading contacts, for pictures and identifying people (pictures.ts).
+// Reading contacts, for pictures and identifying people (saved.ts).
 export const GOOGLE_CONTACTS_READ_SCOPE = 'https://www.googleapis.com/auth/contacts.readonly'
 // Adding someone to contacts, on user request (save-contact.ts). It also reads contacts, so an account that has it
 // doesn't need GOOGLE_CONTACTS_READ_SCOPE.

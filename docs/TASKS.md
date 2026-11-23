@@ -196,7 +196,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
    it first so ↵ keeps it (demo driver `repeat-text.js`). Ticked off, the next one is
    made, due on the next day the rule gives (`walls` in `recur.ts`) but not before today, a COUNT as many fewer, and none
    once the rule has run out; a monthly one from the 29th to the 31st keeps to its day after a shorter month
-   (`anchored`, as BYMONTHDAY=-1 or BYSETPOS=-1), its reminder moved as far and its steps
+   (`clamped` in `calendar/rrule.ts`, as events and birthdays do, as BYMONTHDAY=-1 or BYSETPOS=-1), its reminder moved as far and its steps
    undone, and the one done repeats no more; Z takes both back. CalDAV keeps it as an RRULE with a DTSTART of the day it
    is due; To Do as its recurrence pattern, its weekdays, first to fourth or last weekday, month, day and end read and
    written as the same rule (`ruleOf`, `recurrenceOf` in `mstodo.ts`), and makes the next one itself; Google keeps none. And ⌘J → *Suggest tasks*:

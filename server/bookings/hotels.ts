@@ -1,7 +1,7 @@
 import { A_PHONE, A_REFERENCE, bookingsIn, linked, plain, short, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
 import { DAY_MS, nextDay } from '../text/dates.ts'
-import { datesIn, timesOn } from '../text/maildates.ts'
-import { addressOf, first, itemsOf, nameOf, referenceOf, wall, type Item } from '../text/markup.ts'
+import { CLOCK, datesIn, timesOn } from '../text/maildates.ts'
+import { addressOf, first, itemsOf, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Hotel } from '../api/mail.js'
 
@@ -116,7 +116,7 @@ function clean(stay: Found): Hotel | null {
 function reservation(item: Item): Found {
   const hotel = first(item.reservationFor) ?? {}
   return {
-    name: nameOf(hotel),
+    name: itemName(hotel),
     address: typeof hotel === 'object' ? addressOf(first(hotel.address)) : null,
     phone: typeof hotel === 'object' ? first(hotel.telephone) : null,
     checkIn: dayOrTime(first(item.checkinTime) ?? first(item.checkinDate)),
@@ -212,7 +212,7 @@ function timeSpan(line: string, languages: string[]) {
   const times = timesOn(line)
   if (!times.length || times.length > 2 || line.length > 80) return false
   const rest = line
-    .replace(/\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?/gi, '')
+    .replace(new RegExp(CLOCK, 'g'), '')
     .replace(new RegExp(wordsFor('timeSpan', languages).source, 'giu'), '')
   return /^[\s()\-–—]*$/.test(rest)
 }

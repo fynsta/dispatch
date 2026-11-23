@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import { getAccount } from '../accounts/accounts.ts'
+import { findAccount, getAccount, saveAccount } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import { removeSecret, setSecret } from '../secrets.ts'
 import * as carddav from './carddav.ts'
-import { hostOf } from '../net/hosts.ts'
+import { hostOf, typedUrl } from '../net/hosts.ts'
 import * as ldap from './ldap.ts'
-import { pictureFrom, withContact, withName, withPhoto } from './vcard.ts'
-import type { Picture } from './vcard.ts'
+import { withContact, withName, withPhoto } from './vcard.ts'
+import { asPicture, photoAt, type Picture } from './photos.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import * as log from '../log.ts'
 import { pool } from '../scheduler.ts'
 import { keeper } from './kept.ts'
 import { t } from '../text/words.ts'
+import { addressKey } from '../text/addresses.ts'
 import type { AddressBook } from '../api/people.js'
 import type { Profile, Unaddressed } from './sources.ts'
 
@@ -62,11 +63,11 @@ export async function add({ kind, url = '', username = '', password = '', base =
   if (kind !== 'carddav' && kind !== 'ldap') throw new Error(t('An address book is CardDAV or LDAP.'))
   if (kind === 'ldap' && !url) throw new Error(t('Give the directory’s server, such as ldaps://ldap.example.com.'))
   if (kind === 'carddav' && !account && !(username && password)) throw new Error(t('Give the username and password the contacts server signs in with.'))
-  if (kind === 'ldap' && !/^ldaps?:\/\//i.test(url)) url = `ldaps://${url}`
+  if (kind === 'ldap') url = ldap.directoryUrl(url)
   const owner = account ? getAccount(account) : null
   // The same sign-in at one CardDAV host, or the same directory (and base, if given), is the same book. One username may
   // sign in at several hosts, so a named server counts as another book than one discovered elsewhere.
-  const host = kind === 'carddav' && url ? hostOf(/^[a-z]+:\/\//i.test(url) ? url : `https://${url}`) : null
+  const host = kind === 'carddav' && url ? hostOf(typedUrl(url)) : null
   const sameServer = (b: Book) => (kind === 'carddav' ? !host || b.site === host || hostOf(b.url) === host : b.url === url && (!base || b.base === base))
   const existing = addressBooks().find((b) => b.kind === kind && (owner ? b.account === owner.id : !b.account && b.username === (username || null) && sameServer(b)))
   const book: Book = { id: existing?.id ?? `book-${randomUUID()}`, kind, name: '', url: '', username: owner ? null : username || null, account: owner?.id ?? null, base: base || null, added: existing?.added ?? new Date().toISOString(), ...(kind === 'carddav' && { site: host ?? existing?.site ?? null }) }
@@ -80,7 +81,7 @@ export async function add({ kind, url = '', username = '', password = '', base =
     } else {
       book.url = url
       book.base = (await ldap.check({ ...trial, url: book.url })).base
-      book.name = hostOf(book.url.replace(/^ldaps?/i, 'http'))
+      book.name = ldap.directoryHost(book.url)
     }
   } finally {
     removeSecret(trial.id)
@@ -101,6 +102,13 @@ export function remove(id: string) {
   removeSecret(id)
   cached.drop(ofBook(id))
   status.delete(id)
+}
+
+/** Removes an address book the user took out; an IMAP account's own isn't read automatically again. */
+export function takeOut(id: string) {
+  const owner = findAccount(addressBooks().find((book) => book.id === id)?.account)
+  remove(id)
+  if (owner) saveAccount({ ...owner, contacts: null })
 }
 
 /** Removes the address books that sign in as account `accountId`. */
@@ -154,7 +162,7 @@ export async function cardsOf() {
   return Promise.all(cardBooks().map(async (book) => ({ name: book.name, cards: [...new Map((await contactsOf(book)).contacts.map((c) => [c.href, c.card])).values()] })))
 }
 
-/** The people in CardDAV books by address, as saved-contact profiles (see pictures.ts). */
+/** The people in CardDAV books by address, as saved-contact profiles (see saved.ts). */
 export async function saved() {
   const people = new Map<string, Profile>()
   const books = cardBooks()
@@ -312,12 +320,12 @@ export const changeGroup = (id: string, group: string, { add, remove }: { add?: 
     if (!target) throw new Error(t('That group is no longer there.'))
     const cards = (address: string) => contacts.filter((c) => c.book === target.book && c.uid && c.addresses.includes(address))
     if (add) {
-      const address = String(add.address).trim().toLowerCase()
+      const address = addressKey(add.address)
       const uid = cards(address)[0]?.uid ?? (await carddav.add(book, target.book, { address, name: add.name ?? '' }))
       await carddav.changeGroup(book, target, { add: `urn:uuid:${uid}` })
     }
     if (remove) {
-      const address = String(remove).trim().toLowerCase()
+      const address = addressKey(remove)
       await carddav.changeGroup(book, target, { remove: [`mailto:${address}`, ...cards(address).map((c) => `urn:uuid:${c.uid}`)] })
     }
   })
@@ -362,7 +370,8 @@ export async function cardPicture(id: string, href: string): Promise<Picture | n
   const book = cardBooks().find((b) => b.id === id)
   const photo = book && (await contactsOf(book)).contacts.find((c) => c.href === href)?.photo
   if (!photo) return null
-  return 'url' in photo ? pictureFrom(await fetch(photo.url)) : { type: photo.type, data: photo.data.toString('base64') }
+  const data = 'url' in photo ? await photoAt(photo.url) : photo
+  return data && asPicture(data)
 }
 
 export const setCardPicture = (id: string, href: string, picture: Picture) =>

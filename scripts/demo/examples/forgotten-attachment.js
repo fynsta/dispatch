@@ -1,15 +1,14 @@
 // The composer asks before sending a message that mentions an attachment but has none, or has no subject.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, pickFiles }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, pickFiles, compose, sent }) => {
   const seen = []
   const asked = () => $('.ask')?.getAttribute('aria-label') ?? 'nothing'
   const open = () => ($('.composer') ? 'composer open' : 'composer closed')
   const send = () => keyHere('Enter', { metaKey: true })
 
   await say('Forgotten-attachment check', 1800)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@test.local')
   await typeIn(field('Subject'), 'Slides for Thursday')
   await typeIn(top(), "Hi Anna,\n\nI've attached the slides for Thursday. Let me know what you think!", 32)
@@ -47,8 +46,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await sleep(600)
 
   await say('German works too, and a missing subject is asked about')
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'lena')
   await sleep(500)
   await press('↵', () => keydown(field('To'), 'Enter'))
@@ -64,8 +62,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await say('Each question is asked only once')
   await press('⌘↵', send)
   seen.push(`after ⌘↵: asked about ${asked()}, ${open()}`)
-  // Sending waits five seconds, in which Z takes it back.
-  await sleep(6500)
+  await sent()
   await say('')
   return seen
 }

@@ -1,6 +1,7 @@
 import { safeStorage, utilityProcess } from 'electron'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { writeWhole } from '../server/wholeFile.ts'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { described, line, rebuilt } from '../server/remote.ts'
@@ -27,8 +28,7 @@ function keyIn(dataDir: string) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
   const key = randomBytes(32).toString('base64')
-  mkdirSync(dataDir, { recursive: true, mode: 0o700 })
-  writeFileSync(file, safeStorage.encryptString(key), { mode: 0o600 })
+  writeWhole(file, safeStorage.encryptString(key))
   return key
 }
 

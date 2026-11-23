@@ -2,7 +2,8 @@ import { BookmarkPlus, Clock, Columns2, CornerDownRight, Search, X } from 'lucid
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
-import { composingKey, titled } from '../keys'
+import { composingKey } from '../keys'
+import { Action } from '../components/Action'
 import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 import type { Contact } from '../../../server/api/people.js'
@@ -115,19 +116,9 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         }}
         placeholder={placeholder}
       />
-      {savable && (
-        <button type="button" className="icon small" onClick={onSave} title={titled(t('Save this search'), saveKey)} aria-label={t('Save this search')}>
-          <BookmarkPlus size={14} />
-        </button>
-      )}
-      {onSplit && (
-        <button type="button" className="icon small" onClick={onSplit} title={t('Split the inbox by this search')} aria-label={t('Split the inbox by this search')}>
-          <Columns2 size={14} />
-        </button>
-      )}
-      <button type="button" className="icon small" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-        <X size={14} />
-      </button>
+      {savable && <Action className="small" icon={<BookmarkPlus size={14} />} label={t('Save this search')} keys={saveKey} onClick={onSave} />}
+      {onSplit && <Action className="small" icon={<Columns2 size={14} />} label={t('Split the inbox by this search')} onClick={onSplit} />}
+      <Action className="small" icon={<X size={14} />} label={t('Close')} keys="Esc" onClick={onClose} />
       {items.length > 0 && (
         <div className="search-saved" role="listbox" id={`${id}-list`} aria-label={t('Suggestions')}>
           {items.map((item, i) => {

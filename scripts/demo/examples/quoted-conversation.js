@@ -1,6 +1,6 @@
 // A reply that brings the user into a conversation they weren't in shows the mails it quotes as messages of their own,
 // and one of them is answered directly.
-async ({ sleep, until, $, say, press, keyHere, click, top, typeIn }) => {
+async ({ sleep, until, $, say, press, keyHere, click, top, typeIn, sent }) => {
   const seen = []
   const messages = () => [...document.querySelectorAll('.conversation .reader-message')]
   const line = (el) => el.innerText.replace(/\s+/g, ' ').trim()
@@ -24,7 +24,7 @@ async ({ sleep, until, $, say, press, keyHere, click, top, typeIn }) => {
   seen.push(`reply: ${line($('.composer')).slice(0, 120)}`)
   await typeIn(top(), 'Ich bringe die Unterlagen am Donnerstag mit.', 45)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  await sleep(6500)
+  await sent()
   await say('')
   return seen
 }

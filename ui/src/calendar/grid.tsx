@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
-import { calendarName, colorOf, eventStyle, HOUR, HOUR_LINES, isAllDay, onDay, stateOf, whenOf, withStayTimes, type ZoneHours } from './calendar'
+import { calendarName, colorOf, eventStyle, HOUR, HOUR_LINES, isAllDay, stateOf, withStayTimes, type ZoneHours } from './calendar'
+import { spanText } from '../times'
 import { zoneName } from '../dates'
-import { msOf } from '../../../server/text/dates.ts'
+import { msOf, onDay } from '../../../server/text/dates.ts'
 import { EventName } from './EventName'
 import type { Pending } from './eventDrafts'
 import type { EmptyMenu } from './EventDetail'
@@ -86,8 +87,8 @@ export function Hours({ second }: { second: ZoneHours | null }) {
   )
 }
 
-/** An event's tooltip: its title, its time (as shown on `day`) and its place. */
-export const eventTip = (o: Occurrence, day?: Date) => [o.summary || t('Untitled event'), whenOf(o, day), o.location].filter(Boolean).join('\n')
+/** An event's tooltip: its title, its time on the day it shows under, and its place. */
+export const eventTip = (o: Occurrence) => [o.summary || t('Untitled event'), spanText(o, { within: true }), o.location].filter(Boolean).join('\n')
 
 /** A right-click on a day's own space, not on what it holds, opens `onEmptyMenu` for the day. */
 export const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {

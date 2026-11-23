@@ -1,6 +1,6 @@
 import { CircleAlert, CircleDot, Folder as FolderIcon, FolderOpen, Plus, Rss, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
 import { useState, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { FEEDS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { NavFolder, NavItem, SideNav } from '../components/SideNav'
@@ -9,7 +9,7 @@ import { useKey } from '../keys'
 import { FeedIcon } from '../components/FeedIcon'
 import type { View } from '../app/view'
 import type { Folder } from '../../../server/api/mail.js'
-import { phrase } from '../../../server/text/i18n.ts'
+import { spansAll } from '../../../server/feeds/spanning.ts'
 import { foldKey } from '../../../server/mail/foldernames.ts'
 import { inOrder, moved, useReorder, type Spot } from '../order'
 
@@ -17,9 +17,8 @@ import { inOrder, moved, useReorder, type Spot } from '../order'
 type FeedSpot = Spot & { feed?: Folder }
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
-/** English names of the feeds' own folders by role, as the server has them; translated with `t` for display. */
-const FEED_NAMES: Record<string, string> = { inbox: phrase('All feeds'), today: phrase('Today'), unread: phrase('Unread'), starred: phrase('Starred') }
-export const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.role]) : f.name)
+/** A feeds folder's name as shown: one that spans every feed in the language shown, the user's own as they named it. */
+export const feedName = (f: Folder) => (spansAll(f.path) ? t(f.name) : f.name)
 
 /**
  * The feeds' sidebar: All feeds, Today, Unread and Starred, a divider, then folders of feeds (collapsible) and feeds

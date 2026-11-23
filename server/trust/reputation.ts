@@ -1,15 +1,18 @@
-import { readFileSync, statSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { writeWhole } from '../wholeFile.ts'
 import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import type { ParsedMail } from 'mailparser'
-import { linksIn } from '../text/html.ts'
+import { documentOf, linksIn } from '../text/html.ts'
+import { addressesIn, linkableTexts } from '../mail/markdown.ts'
 import type { LinkSafety } from '../api/trust.js'
 import type { Message } from '../api/mail.js'
 import { settings } from '../settings.ts'
 import { dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
-import { hopsOf } from './phishing.ts'
+import { hopsOf } from './links.ts'
+import { followed } from '../net/http.ts'
 
 const HOUR = 3600_000, LIMIT = 100_000_000
 const TRANSFER_LIMIT = 10_000_000, unzip = promisify(gunzip)
@@ -36,6 +39,8 @@ export function parseFeed(text: string) {
   }
   return [...urls]
 }
+
+const onCdn = (url: URL) => url.protocol === 'https:' && url.hostname === 'cdn.phishtank.com' && !url.port && !url.username && !url.password && url.pathname.startsWith('/datadumps/')
 
 export function createReputation({ file, fetcher = globalThis.fetch, now = Date.now, key = '' }: { file?: string; fetcher?: typeof fetch; now?: () => number; key?: string } = {}) {
   let enabled = false, timer: scheduler.Loop | null = null, pending: Promise<LinkSafety> | null = null, controller: AbortController | undefined
@@ -67,21 +72,16 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
     const timeout = setTimeout(() => controller?.abort(), 60_000)
     pending = (async () => {
       try {
-        let url = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json.gz`
-        let response!: Response
+        const first = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json.gz`
         // PhishTank redirects downloads to its signed CDN. Follow redirects only to that CDN, never to arbitrary hosts.
-        for (let hops = 0; hops < 3; hops++) {
-          const headers: Record<string, string> = { 'User-Agent': 'phishtank/dispatch-mail', 'Cache-Control': 'no-cache' }
-          if (snapshot?.etag && new URL(url).hostname === 'cdn.phishtank.com') headers['If-None-Match'] = snapshot.etag
-          response = await fetcher(url, { signal: controller!.signal, redirect: 'manual', headers })
-          if (![301, 302, 303, 307, 308].includes(response.status)) break
-          const next = new URL(response.headers.get('location') ?? '', url)
-          await response.body?.cancel()
-          if (next.protocol !== 'https:' || next.hostname !== 'cdn.phishtank.com' || next.port || next.username || next.password || !next.pathname.startsWith('/datadumps/')) throw new Error('feed-redirect')
-          url = next.href
-        }
-        if (response.status === 304 && snapshot) { error = !usable(); return state() }
-        if (!response.ok || !response.body) throw new Error('feed-response')
+        const response = (await followed(first, 2, (url) => {
+          const cdn = onCdn(new URL(url))
+          if (url !== first && !cdn) throw new Error('feed-redirect')
+          const headers: Record<string, string> = { 'User-Agent': 'phishtank/dispatch-mail', 'Cache-Control': 'no-cache', ...(snapshot?.etag && cdn && { 'If-None-Match': snapshot.etag }) }
+          return fetcher(url, { signal: controller!.signal, redirect: 'manual', headers })
+        }))?.res
+        if (response?.status === 304 && snapshot) { error = !usable(); return state() }
+        if (!response?.ok || !response.body) throw new Error('feed-response')
         const chunks: Buffer[] = [], reader = response.body.getReader()
         const httpDecoded = response.headers.get('content-encoding') === 'gzip'
         let length = 0
@@ -108,11 +108,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
         const next: Snapshot = { version: 1, updated, expires: updated + ttl, urls,
           ...(etag && /^[\x21-\x7e]{1,256}$/.test(etag) && { etag }) }
         if (!enabled || generation !== epoch) return state()
-        if (file) {
-          mkdirSync(dirname(file), { recursive: true })
-          writeFileSync(`${file}.new`, JSON.stringify(next), { mode: 0o600 })
-          renameSync(`${file}.new`, file)
-        }
+        if (file) writeWhole(file, JSON.stringify(next))
         snapshot = next
         listed = new Set(urls)
         error = false
@@ -150,11 +146,9 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
   }
   function match(parsed: ParsedMail) {
     if (!enabled || !usable()) return []
-    const hrefs = new Set<string>()
-    if (parsed.html) {
-      for (const { href } of linksIn(parsed.html)) hrefs.add(href)
-    } else for (const [href] of (parsed.text ?? '').matchAll(/https?:\/\/[^\s<>"']+/gi)) hrefs.add(href)
-    return matchUrls(hrefs)
+    const { html, text } = parsed
+    const written = html ? linkableTexts(documentOf(html)).flatMap((node) => addressesIn(node.nodeValue!)) : addressesIn(text ?? '')
+    return matchUrls(new Set([...(html ? linksIn(html).map((link) => link.href) : []), ...written]))
   }
   function matchUrls(hrefs: Iterable<string>) {
     if (!enabled || !usable()) return []
@@ -170,4 +164,6 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
 
 let current: ReturnType<typeof createReputation> | undefined
 export const reputation = () => current ??= createReputation({ file: join(dataDir(), 'phishtank.json'), key: process.env.DISPATCH_PHISHTANK_KEY ?? '' })
-export const listedLinks = (parsed: ParsedMail) => settings().linkSafety === true ? reputation().match(parsed) : []
+const checking = () => settings().linkSafety === true
+export const listedLinks = (parsed: ParsedMail) => (checking() ? reputation().match(parsed) : [])
+export const listedUrls = (urls: string[]) => (checking() ? reputation().matchUrls(urls) : [])

@@ -1,7 +1,7 @@
 // A feed with 68 unread posts, more than the list's first page of 50: reading them counts all 68 at the top, and J goes
 // on past the fiftieth as the rest loads. Then ⌘K turns the feed round, oldest first; Settings → Feeds is a section of
 // its own, and a right-click on a feed manages it.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, menu, paletteItems }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const position = () => $('.position')?.textContent ?? 'none'
@@ -51,7 +51,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }
   await sleep(400)
   await typeIn($('.palette-input input'), 'oldest first', 60)
   await sleep(600)
-  seen.push(`palette: ${[...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim()).join(', ')}`)
+  seen.push(`palette: ${paletteItems().join(', ')}`)
   await press('↵', () => keyHere('Enter'))
   await until('the first item', () => subjects()[0]?.startsWith('#1:'), 10000).catch(() => null)
   seen.push(`oldest first: ${subjects().slice(0, 3).join(' | ')}`)
@@ -72,7 +72,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }
   const r = feed.getBoundingClientRect()
   feed.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }))
   await sleep(1800)
-  seen.push(`menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(', ')}`)
+  seen.push(`menu: ${menu().join(', ')}`)
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(800)
   return seen

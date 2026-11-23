@@ -1,14 +1,16 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { isAllDay, movableIn, onDay } from './calendar'
-import { addDays, sameDay, startOfDay } from '../../../server/text/dates.ts'
+import { isAllDay, movableIn } from './calendar'
+import { addDays, onDay, sameDay, startOfDay } from '../../../server/text/dates.ts'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { AllDay, Hours, useCalendarLooks, useFollow, useOccurrences, useScrolledTo, useSettled } from './grid'
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
+import { dayText } from '../times'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks, type CalendarTasks } from '../tasks/DayTasks'
-import { shown, titled, useKey } from '../keys'
+import { shown, useKey } from '../keys'
+import { Action } from '../components/Action'
 import { DayColumn } from './DayColumn'
 import { EventDetail, useEventMenus } from './EventDetail'
 import { useZoneHours } from './zones'
@@ -77,17 +79,11 @@ export function DayPanel({
   return (
     <aside className="day-panel" aria-label={t('Day')}>
       <div className="day-panel-head">
-        <h2 className="day-panel-title">{sameDay(day, new Date()) ? t('Today') : new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(day)}</h2>
+        <h2 className="day-panel-title">{dayText(day)}</h2>
         <span className="spacer" />
-        <button className="icon" aria-label={t('Day before')} title={t('Day before')} onClick={() => setDay(addDays(day, -1))}>
-          <ChevronLeft size={16} />
-        </button>
-        <button className="icon" aria-label={t('Day after')} title={t('Day after')} onClick={() => setDay(addDays(day, 1))}>
-          <ChevronRight size={16} />
-        </button>
-        <button className="icon" aria-label={t('Hide the day')} title={titled(t('Hide the day'), key('day-panel'))} onClick={onClose}>
-          <X size={16} />
-        </button>
+        <Action icon={<ChevronLeft size={16} />} label={t('Day before')} onClick={() => setDay(addDays(day, -1))} />
+        <Action icon={<ChevronRight size={16} />} label={t('Day after')} onClick={() => setDay(addDays(day, 1))} />
+        <Action icon={<X size={16} />} label={t('Hide the day')} keys={key('day-panel')} onClick={onClose} />
       </div>
       {open ? (
         <EventDetail id={open.id} occurrence={open} renamed={renamed} color={colors(open)} calendar={named(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
@@ -113,7 +109,7 @@ export function DayPanel({
               day={day}
               occurrences={list}
               colors={colors}
-              proposed={proposed && onDay({ ...proposed, allDay: false } as Occurrence, day) ? proposed : null}
+              proposed={proposed && onDay(proposed, day) ? proposed : null}
               onOpen={setOpen}
               actions={actions}
               movable={movableIn(writable)}

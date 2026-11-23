@@ -1,5 +1,5 @@
 import { A_PHONE, A_REFERENCE, bookingsIn, linked, sameName, short, startsAt, valueAfter, whenIn, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
-import { addressOf, first, nameOf, referenceOf, wall, type Item } from '../text/markup.ts'
+import { addressOf, first, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import { bareSubject } from '../mail/quoting.ts'
 import type { Appointment, Restaurant, Ticket } from '../api/mail.js'
@@ -113,7 +113,7 @@ function clean(found: Found): Booking | null {
 function table(item: Item) {
   const place = first(item.reservationFor) ?? {}
   return {
-    name: nameOf(place),
+    name: itemName(place),
     start: first(item.startTime) ?? first(item.startDate),
     end: first(item.endTime),
     party: Number(first(item.partySize)) || undefined,
@@ -127,16 +127,16 @@ function table(item: Item) {
 function ticket(item: Item) {
   const event = first(item.reservationFor) ?? {}
   const venue = first(event.location) ?? {}
-  const teams = [nameOf(first(event.homeTeam)), nameOf(first(event.awayTeam))]
+  const teams = [itemName(first(event.homeTeam)), itemName(first(event.awayTeam))]
   const seats = [item.reservedTicket]
     .flat()
     .map((t) => first(t?.ticketedSeat))
     .filter((s) => s && typeof s === 'object')
   return {
-    name: nameOf(event) || (teams.every(Boolean) ? `${teams[0]} vs. ${teams[1]}` : ''),
+    name: itemName(event) || (teams.every(Boolean) ? `${teams[0]} vs. ${teams[1]}` : ''),
     start: first(event.startDate),
     end: first(event.endDate),
-    venue: nameOf(venue),
+    venue: itemName(venue),
     address: addressOf(typeof venue === 'object' ? first(venue.address) : null),
     section: first(seats[0]?.seatSection),
     row: first(seats[0]?.seatRow),
@@ -150,7 +150,7 @@ function appointment(item: Item) {
   const what = first(item.reservationFor) ?? {}
   const provider = first(item.provider) ?? first(what.provider)
   return {
-    name: nameOf(provider) || nameOf(what),
+    name: itemName(provider) || itemName(what),
     start: first(item.startTime) ?? first(what.startDate) ?? first(what.startTime),
     end: first(item.endTime) ?? first(what.endDate),
     address: addressOf(first(what.address) ?? first(what.location?.address)),

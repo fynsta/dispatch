@@ -3,7 +3,7 @@
  * matching rules of find.ts, and highlights them with the CSS Custom Highlight API (which doesn't modify the DOM).
  * A match must lie within a single text node, so a word split by formatting (half in bold) isn't found.
  */
-import { matchesIn } from '../compose/find'
+import { matchesIn } from '../find'
 
 export type PageMatch = { range: Range; frame: HTMLIFrameElement | null }
 

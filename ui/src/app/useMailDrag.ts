@@ -1,11 +1,12 @@
 import { useRef, type DragEvent } from 'react'
 import { handOver } from '../api'
-import { tn, t } from '../i18n'
-import { folderAt, folderName, takesMail } from '../mail/folders'
+import { t, tn } from '../i18n'
+import { folderAt, folderName } from '../mail/folders'
+import { takesMail } from '../../../server/mail/foldernames.ts'
 import { fileName } from '../../../server/text/filenames.ts'
 import type { View } from './view'
 import { isFeed } from '../mail/threadFacts'
-import type { Thread } from '../mail/threads'
+import { conversationsName, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
 import type { Destination } from './useTriage'
@@ -66,11 +67,11 @@ export function useMailDrag({ mayMove, move }: { mayMove: (list: Thread[]) => bo
 
 /** What the Finder saves of conversations dropped there, as the browser takes it: "type:name:address". */
 function downloadOf(list: Thread[]) {
-  const messages = list.flatMap((t) => t.messages)
+  const messages = list.flatMap((thread) => thread.messages)
   const eml = messages.length === 1
-  const name = list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length })
+  const name = conversationsName(list)
   // Registered with the server when the drag starts, well before the Finder requests the file on drop.
   const { url, ready } = handOver(messages, name, { eml })
   ready.catch(() => {})
-  return eml ? `message/rfc822:${fileName(messages[0].subject, 'eml')}:${url}` : `application/mbox:${fileName(name, 'mbox')}:${url}`
+  return eml ? `message/rfc822:${fileName(messages[0].subject, 'eml', t('Message'))}:${url}` : `application/mbox:${fileName(name, 'mbox', t('Message'))}:${url}`
 }

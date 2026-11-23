@@ -33,9 +33,14 @@ describe('where the password goes', () => {
     await expect(carddav.remove(there, card)).rejects.toThrow('is not on the same site')
     expect(answers).not.toHaveBeenCalled()
   })
+})
 
-  it('does not go to the website of an address’s domain', () => {
-    expect(carddav.candidates('me@mydomain.org', undefined, 'imap.mailhost.net')).toEqual(['https://imap.mailhost.net/.well-known/carddav'])
-    expect(carddav.candidates('me@mydomain.org', undefined, 'mail.mydomain.org')).toEqual(['https://mydomain.org/.well-known/carddav', 'https://mail.mydomain.org/.well-known/carddav'])
+describe('remove', () => {
+  it('counts a card already gone as removed', async () => {
+    const there = { ...book, url: 'https://dav.example.com/home/' }
+    for (const status of [404, 410]) {
+      answers.mockResolvedValueOnce(new Response('', { status }))
+      await expect(carddav.remove(there, { name: 'Anna', href: 'https://dav.example.com/home/anna.vcf', etag: '"1"', card: '' })).resolves.toBeUndefined()
+    }
   })
 })

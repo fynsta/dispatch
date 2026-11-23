@@ -11,14 +11,14 @@ import * as calendar from '../calendar/reading.ts'
 import * as cache from '../mail/cache.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { mark } from './no-answer.ts'
-import * as groups from './groups.ts'
-import { contactsOf, personOf, suggestionsOf } from './person.ts'
-import * as pictures from './pictures.ts'
+import * as groups from './groupAddresses.ts'
+import { contactsOf, mostMailedWith, personOf, suggestionsOf } from './person.ts'
+import * as saved from './saved.ts'
 
-// Who people are comes from pictures.js, and what the user sends from from identities.js; both ask Google and Microsoft.
-vi.mock('./pictures.ts', { spy: true })
-// The group addresses known, and who is in each where a directory says (see groups.js).
-vi.mock('./groups.ts', { spy: true })
+// Who people are comes from saved.js, and what the user sends from from identities.js; both ask Google and Microsoft.
+vi.mock('./saved.ts', { spy: true })
+// The group addresses known, and who is in each where a directory says (see groupAddresses.ts).
+vi.mock('./groupAddresses.ts', { spy: true })
 // The events a search of the calendars finds (see calendar/reading.js).
 vi.mock('../calendar/reading.ts', { spy: true })
 vi.mock('../mail/identities.ts', { spy: true })
@@ -41,7 +41,7 @@ beforeEach(() => {
     cache.saveFolderList(a.id, [{ path: 'INBOX', role: 'inbox' }, { path: 'Sent', role: 'sent' }, { path: 'Drafts', role: 'drafts' }, { path: 'Trash', role: 'trash' }])
     cache.saveFolder(a.id, 'INBOX', { complete: true })
   }
-  standIn(pictures, { profileOf: async () => undefined, savedContacts: async () => new Map() })
+  standIn(saved, { profileOf: async () => undefined, savedContacts: async () => new Map() })
   standIn(groups, { groupAddresses: async () => [], groupMembers: async () => null, membersAllowed: async () => null })
   standIn(calendar, { search: () => [] })
   standIn(identities, { everyOwnAddress: async () => new Set(['me@work.example', 'alias@work.example', 'me@home.example', 'alias@home.example']) })
@@ -82,11 +82,13 @@ describe('a person, as the panel shows them', () => {
       record({ uid: 1, messageId: '<a@x>', subject: 'Plans', date: '2026-10-01T10:00:00.000Z' }),
       record({ uid: 2, messageId: '<c@x>', parents: ['<a@x>', '<b@x>'], subject: 'Re: Plans', date: '2026-10-03T10:00:00.000Z' }),
       record({ uid: 3, messageId: '<d@x>', subject: 'Lunch', date: '2026-10-02T10:00:00.000Z' }),
+      // A reply that names only the message it answers.
+      record({ uid: 5, messageId: '<e@x>', parents: ['<b@x>'], subject: 'Re: Plans', date: '2026-10-02T14:00:00.000Z' }),
     ])
     cache.put(work.id, 'Sent', [record({ uid: 4, messageId: '<b@x>', parents: ['<a@x>'], subject: 'Re: Plans', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }], date: '2026-10-02T12:00:00.000Z' })])
     const { conversations } = await personOf('anna@acme.de')
     expect(conversations.map((c) => [c.latest.uid, c.count, c.ids.sort()])).toEqual([
-      [2, 3, ['<a@x>', '<b@x>', '<c@x>']],
+      [2, 4, ['<a@x>', '<b@x>', '<c@x>', '<e@x>']],
       [3, 1, ['<d@x>']],
     ])
     expect(conversations[0].latest).not.toHaveProperty('files')
@@ -106,35 +108,35 @@ describe('a person, as the panel shows them', () => {
   })
 
   it('says who they are as their contact does, with no domain for free mail', async () => {
-    vi.mocked(pictures.profileOf).mockResolvedValue({ name: 'Anna W.', addresses: ['anna@weber.de'], organization: 'Acme GmbH', title: 'Product Lead' })
+    vi.mocked(saved.profileOf).mockResolvedValue({ name: 'Anna W.', addresses: ['anna@weber.de'], organization: 'Acme GmbH', title: 'Product Lead' })
     expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna W.', addresses: ['anna@weber.de'], organization: 'Acme GmbH', title: 'Product Lead', department: null, count: 0 })
     expect((await personOf('anna@gmail.com')).domain).toBeNull()
   })
 
   it('says whether an account has them among its saved contacts', async () => {
-    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.de', { name: 'Anna Weber', saved: true }]]))
+    vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['anna@acme.de', { name: 'Anna Weber', saved: true }]]))
     expect((await personOf('Anna@Acme.de')).saved).toBe(true)
     expect((await personOf('ben@acme.de')).saved).toBe(false)
-    vi.mocked(pictures.savedContacts).mockRejectedValue(new Error('offline'))
+    vi.mocked(saved.savedContacts).mockRejectedValue(new Error('offline'))
     expect((await personOf('anna@acme.de')).saved).toBe(false)
   })
 
   it('names them as their mail does before their contact', async () => {
-    vi.mocked(pictures.profileOf).mockResolvedValue({ name: 'Contact name' })
+    vi.mocked(saved.profileOf).mockResolvedValue({ name: 'Contact name' })
     cache.put(work.id, 'Sent', [record({ from: { address: 'me@work.example' }, to: [{ name: 'Lea B.', address: 'lea@example.org' }] })])
     expect((await personOf('lea@example.org')).name).toBe('Lea B.')
     expect((await personOf('nobody@example.org')).name).toBe('Contact name')
   })
 
   it('names a saved contact as it is saved', async () => {
-    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['lea@example.org', { name: 'Lea Brandt', saved: true }]]))
-    vi.mocked(pictures.profileOf).mockResolvedValue({ name: 'Lea Brandt' })
+    vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['lea@example.org', { name: 'Lea Brandt', saved: true }]]))
+    vi.mocked(saved.profileOf).mockResolvedValue({ name: 'Lea Brandt' })
     cache.put(work.id, 'INBOX', [record({ from: { name: 'L.B.', address: 'lea@example.org' } })])
     expect((await personOf('lea@example.org')).name).toBe('Lea Brandt')
   })
 
   it('counts the mail with their other addresses as theirs', async () => {
-    vi.mocked(pictures.profileOf).mockResolvedValue({ name: 'Anna Weber', addresses: ['anna@weber.de'] })
+    vi.mocked(saved.profileOf).mockResolvedValue({ name: 'Anna Weber', addresses: ['anna@weber.de'] })
     cache.put(work.id, 'INBOX', [record({ date: '2026-10-20T10:00:00.000Z' }), record({ date: '2026-10-22T10:00:00.000Z', from: { name: 'Anna', address: 'anna@weber.de' } })])
     cache.put(work.id, 'Sent', [record({ date: '2026-10-01T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@weber.de' }, { address: 'anna@acme.de' }] })])
     expect(await personOf('anna@acme.de')).toMatchObject({
@@ -194,7 +196,7 @@ describe('a person, as the panel shows them', () => {
   })
 
   it('gives the next few meetings with them and the last few, without those called off', async () => {
-    vi.mocked(pictures.profileOf).mockResolvedValue({ addresses: ['anna@weber.de'] })
+    vi.mocked(saved.profileOf).mockResolvedValue({ addresses: ['anna@weber.de'] })
     const event = (id, start, rest = {}) => ({ id, start, end: start, status: 'confirmed', summary: id, ...rest })
     const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString()
     vi.mocked(calendar.search).mockImplementation((query) =>
@@ -205,6 +207,15 @@ describe('a person, as the panel shows them', () => {
     const { meetings } = await personOf('anna@acme.de')
     expect(meetings.coming.map((e) => e.id)).toEqual(['lunch', 'dinner', 'offsite'])
     expect(meetings.past.map((e) => e.id)).toEqual(['standup', 'review', 'retro'])
+  })
+
+  it('counts an all-day meeting as past once its last day is over here', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 23, 0, 30), toFake: ['Date'] })
+    vi.mocked(saved.profileOf).mockResolvedValue({ addresses: [] })
+    vi.mocked(calendar.search).mockReturnValue([{ id: 'offsite', start: '2026-10-22', end: '2026-10-23', allDay: true, status: 'confirmed', summary: 'Offsite' }])
+    const { meetings } = await personOf('anna@acme.de')
+    vi.useRealTimers()
+    expect(meetings.past.map((e) => e.id)).toEqual(['offsite'])
   })
 
   it('leaves mail about a meeting out of the conversations', async () => {
@@ -219,14 +230,14 @@ describe('a person, as the panel shows them', () => {
   })
 
   it('gives an address many people send through no name', async () => {
-    vi.mocked(pictures.profileOf).mockResolvedValue({ name: 'Some One', addresses: ['rubocop@noreply.github.com', 'subscribed@noreply.github.com'] })
+    vi.mocked(saved.profileOf).mockResolvedValue({ name: 'Some One', addresses: ['rubocop@noreply.github.com', 'subscribed@noreply.github.com'] })
     const from = (name) => ({ name, address: 'noreply@github.com' })
     cache.put(work.id, 'INBOX', [record({ from: from('Anna Weber') }), record({ from: from('Anna Weber') }), record({ from: from('Ben Ott') }), record({ from: from('Cleo Park') }), record({ from: from('Dan Ruiz') })])
     expect(await personOf('noreply@github.com')).toMatchObject({ name: '', addresses: [] })
   })
 
   it('names someone whose mail goes by a few names as most of it does, without no-reply addresses', async () => {
-    vi.mocked(pictures.profileOf).mockResolvedValue({ addresses: ['anna@weber.de', 'anna@noreply.example', 'no-reply@acme.de'] })
+    vi.mocked(saved.profileOf).mockResolvedValue({ addresses: ['anna@weber.de', 'anna@noreply.example', 'no-reply@acme.de'] })
     cache.put(work.id, 'INBOX', [record(), record(), record({ from: { name: 'A. Weber', address: 'anna@acme.de' } }), record({ from: { name: 'Weber, Anna', address: 'anna@acme.de' } })])
     expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna Weber', addresses: ['anna@weber.de'] })
   })
@@ -250,7 +261,7 @@ describe('a person, as the panel shows them', () => {
   })
 
   it('does without who they are when contacts can’t be asked', async () => {
-    vi.mocked(pictures.profileOf).mockRejectedValue(new Error('offline'))
+    vi.mocked(saved.profileOf).mockRejectedValue(new Error('offline'))
     cache.put(work.id, 'INBOX', [record()])
     expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna Weber', organization: null, count: 1 })
   })
@@ -313,7 +324,7 @@ describe('contacts', () => {
 
   it('adds the contacts saved in Google after those you have mail with', async () => {
     cache.put(work.id, 'Sent', [record({ from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }] })])
-    vi.mocked(pictures.savedContacts).mockResolvedValue(
+    vi.mocked(saved.savedContacts).mockResolvedValue(
       new Map([
         ['anna@acme.de', { name: 'Anna Weber', organization: 'Acme GmbH', title: 'Product Lead', saved: true }],
         ['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }],
@@ -345,7 +356,7 @@ describe('contacts', () => {
   it('lists a saved contact’s addresses as one person', async () => {
     cache.put(work.id, 'Sent', [record({ date: '2026-10-01T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }] })])
     cache.put(work.id, 'INBOX', [record({ date: '2026-10-22T10:00:00.000Z', from: { name: 'Anna', address: 'anna@weber.de' } })])
-    vi.mocked(pictures.savedContacts).mockResolvedValue(
+    vi.mocked(saved.savedContacts).mockResolvedValue(
       new Map([
         ['anna@acme.de', { name: 'Anna Weber', addresses: ['anna@weber.de'], saved: true }],
         ['anna@weber.de', { name: 'Anna Weber', addresses: ['anna@acme.de'], saved: true }],
@@ -361,7 +372,7 @@ describe('suggestions', () => {
   it('names a saved contact as saved', async () => {
     cache.put(work.id, 'INBOX', [record({ from: { name: 'Prestige GmbH', address: 'buchhaltung@prestige.de' } }), record({ from: { name: 'Prestige GmbH', address: 'info@prestige.de' } })])
     const prestige = { name: 'Prestige', saved: true, labels: { 'buchhaltung@prestige.de': 'Buchhaltung' } }
-    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['buchhaltung@prestige.de', prestige], ['info@prestige.de', prestige]]))
+    vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['buchhaltung@prestige.de', prestige], ['info@prestige.de', prestige]]))
     expect((await suggestionsOf([work])).map((p) => p.name)).toEqual(['Prestige - Buchhaltung', 'Prestige'])
   })
 
@@ -375,7 +386,7 @@ describe('suggestions', () => {
     cache.put(work.id, 'Sent', [record({ from: { address: 'me@work.example' }, to: [{ name: 'Anna', address: 'anna@acme.de' }, { address: 'me@home.example' }] })])
     cache.put(home.id, 'Sent', [record({ from: { address: 'alias@home.example' }, to: [{ name: 'Carla', address: 'carla@example.com' }] })])
     cache.put(work.id, 'Trash', [record({ from: { address: 'me@work.example' }, to: [{ address: 'gone@acme.de' }] })])
-    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }]]))
+    vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }]]))
     expect(await suggestionsOf([work, home])).toEqual([
       { name: 'Anna Weber', address: 'anna@acme.de', weight: 4 },
       { name: 'Carla', address: 'carla@example.com', weight: 3 },
@@ -384,5 +395,31 @@ describe('suggestions', () => {
       { name: 'Zoë Quiet', address: 'zoe@quiet.example', weight: 0 },
     ])
     expect((await suggestionsOf([home])).map((p) => p.address)).toEqual(['carla@example.com', 'zoe@quiet.example'])
+  })
+
+  it('names people fetched from a server as those from the copy', async () => {
+    vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['carla@example.com', { name: 'Carla Rossi', saved: true }], ['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }]]))
+    const fetched = [
+      { name: 'carla', address: 'carla@example.com', weight: 3 },
+      { name: 'Weber, Jonas', address: 'jonas.weber@acme.de', weight: 1 },
+      { name: 'Me', address: 'alias@home.example', weight: 3 },
+      { name: 'Shop', address: 'billing-noreply@shop.example', weight: 1 },
+    ]
+    expect(await suggestionsOf([], fetched)).toEqual([
+      { name: 'Carla Rossi', address: 'carla@example.com', weight: 3 },
+      { name: 'Jonas Weber', address: 'jonas.weber@acme.de', weight: 1 },
+      { name: 'Zoë Quiet', address: 'zoe@quiet.example', weight: 0 },
+    ])
+  })
+})
+
+describe('whom the user has the most mail with', () => {
+  it('leaves out the addresses the user sends from', async () => {
+    cache.put(work.id, 'INBOX', [record(), record(), record({ from: { name: 'Me again', address: 'alias@work.example' } })])
+    cache.put(work.id, 'Sent', [record({ from: { address: 'alias@work.example' }, to: [{ name: 'Ben', address: 'ben@acme.de' }] })])
+    expect(await mostMailedWith([work])).toEqual([
+      { name: 'Anna Weber', address: 'anna@acme.de', count: 2 },
+      { name: 'Ben', address: 'ben@acme.de', count: 1 },
+    ])
   })
 })

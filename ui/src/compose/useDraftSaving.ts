@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
-import { signatureFor } from './drafts'
+import { signatureFor } from './signatures'
 import { ownText } from './forgotten'
 import type { Draft, Saved } from '../../../server/api/compose.js'
 

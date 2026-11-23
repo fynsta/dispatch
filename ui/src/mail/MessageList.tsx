@@ -1,17 +1,16 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
-import { FEEDS } from '../api'
-import { displayName } from '../../../server/text/addresses.ts'
+import { FEEDS } from '../../../server/mail/listed.ts'
+import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
 import { t } from '../i18n'
 import { shortDate } from '../times'
-import { filesOf, type Thread } from './threads'
+import { filesOf, newestWith, subjectOf, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
-import { titled, useKey } from '../keys'
+import { commandHeld, titled, useKey } from '../keys'
 import { useSelectedInView } from '../listKeys'
-import { mac } from '../platform'
 import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
@@ -78,19 +77,15 @@ type Props = {
   onDrag?: (index: number, event: DragEvent<HTMLElement>) => void
   onDragEnd?: () => void
   onMore: () => void
-  onDone: (thread: Thread) => void
-  /** Whether a conversation can never be marked done (a draft, or in Sent, Done, Spam or Trash); its row then has no Done button. */
-  doneless?: (thread: Thread) => boolean
+  /** The row's buttons: Done (Mark read for a feed item), Delete and Star, as the actions on conversations say them. */
+  quick: (thread: Thread) => Record<'done' | 'read' | 'delete' | 'star', Quick>
   /** Whether this is Sent, where a row names whom the user's mail went to rather than who wrote it. */
   sent?: boolean
-  onStar: (thread: Thread) => void
-  onDelete: (thread: Thread) => void
 }
 
-/** The action (page link) named by the newest message that has one; shown beside the row like Gmail's. */
-export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
+type Quick = { label: string; available: boolean; run: () => void }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, sent, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const key = useKey()
   const groups = useGroupAddresses()
   // Comfortable rows show the sender's picture, with the subject and snippet of the newest message.
@@ -149,9 +144,9 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           const wakes = wake?.(thread)
           const tag = accountTag?.(thread.accountId)
           const labelled = labels?.(thread) ?? []
-          const action = actionOf(thread)
+          const action = newestWith(thread, (m) => m.action)
           const tasked = task?.(thread)
-          const count = Math.max(size?.(thread) ?? 0, thread.messages.length)
+          const count = messageCount(thread, size?.(thread))
           // In the messages listing, a conversation of several messages can open out; in the row listing, one with
           // unread mail on more than one branch shows each branch's newest message, which the snippet alone would hide.
           const opens = listing === 'messages' && !!openedOut && count > 1
@@ -170,7 +165,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               data-selected={i === index || undefined}
               data-checked={checked(thread) || undefined}
               // ⌘-click (Ctrl-click off the Mac) picks a conversation; ⇧-click picks every one since the last picked.
-              onClick={(e) => ((mac ? e.metaKey : e.ctrlKey) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
+              onClick={(e) => (commandHeld(e) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
               onMouseEnter={() => onHover?.(thread)}
               onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(i, e.clientX, e.clientY)))}
               draggable={!!onDrag}
@@ -208,7 +203,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
               </span>
               <span className="line">
-                <span className="subject">{thread.subject || t('(no subject)')}</span>
+                <span className="subject">{subjectOf(thread.subject)}</span>
                 {thread.latest.origin && (
                   <span className="list-origin" title={t('Forwarded from {name}', { name: senderName(thread.latest.origin, isOwn) })}>
                     <Forward size={11} aria-hidden />
@@ -278,29 +273,10 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 )}
                 <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
               </span>
-              <span className="quick" onClick={(e) => e.stopPropagation()}>
-                {/* Feed items are only marked read, never done. Drafts are sent or deleted, and nothing in Sent, All mail, Done, Spam or Trash is done, so Done is disabled there. */}
-                {thread.accountId !== FEEDS ? (
-                  <button title={titled(t('Done'), key('done'))} aria-label={t('Done')} disabled={thread.messages.every((m) => m.draft) || doneless?.(thread)} onClick={() => onDone(thread)}>
-                    <Check size={15} />
-                  </button>
-                ) : (
-                  !thread.seen && (
-                    <button title={titled(t('Mark read'), key('done'))} onClick={() => onDone(thread)}>
-                      <MailOpen size={15} />
-                    </button>
-                  )
-                )}
-                <button title={titled(t('Delete'), key('delete'))} aria-label={t('Delete')} onClick={() => onDelete(thread)}>
-                  <Trash2 size={15} />
-                </button>
-                <button title={titled(t('Star'), key('star'))} aria-label={t('Star')} aria-pressed={thread.starred} onClick={() => onStar(thread)}>
-                  <Star size={14} className={thread.starred ? 'star' : undefined} />
-                </button>
-              </span>
+              <QuickButtons thread={thread} actions={quick(thread)} />
             </div>
             {open && (
-              <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: thread.subject || t('(no subject)') })}>
+              <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: subjectOf(thread.subject) })}>
                 {/* Newest first, like Outlook; clicking opens the conversation at that message. */}
                 {openedOut.messagesOf(thread).toReversed().map((m) => (
                   <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
@@ -322,13 +298,28 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   )
 }
 
+/** The buttons a row shows on hover. A feed item is only marked read, never done. */
+function QuickButtons({ thread, actions }: { thread: Thread; actions: Record<'done' | 'read' | 'delete' | 'star', Quick> }) {
+  const key = useKey()
+  const button = (id: keyof typeof actions, icon: ReactNode) => (
+    <button title={titled(actions[id].label, key(id))} aria-label={actions[id].label} disabled={!actions[id].available} onClick={actions[id].run}>
+      {icon}
+    </button>
+  )
+  return (
+    <span className="quick" onClick={(e) => e.stopPropagation()}>
+      {thread.accountId !== FEEDS ? button('done', <Check size={15} />) : !thread.seen && button('read', <MailOpen size={15} />)}
+      {button('delete', <Trash2 size={15} />)}
+      {button('star', <Star size={14} className={thread.starred ? 'star' : undefined} />)}
+    </span>
+  )
+}
+
 /** The nearest scrolling ancestor of `element`; null means the window. */
 function scrollerOf(element: Element): Element | null {
   for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
   return null
 }
-
-const firstNameOf = (person: Person) => displayName(person).split(/[\s@]/)[0]
 
 /** The distinct senders in a conversation, by first name when there are several messages, the user as "me". */
 function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
@@ -353,18 +344,21 @@ function whoOf(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolea
   return to.length ? { to: true, names: to } : { to: false, names: namesOf(thread, isOwn) }
 }
 
+/** How many messages a conversation has: `size` where it is known to hold more than the list shows. */
+const messageCount = (thread: Thread, size?: number) => Math.max(size ?? 0, thread.messages.length)
+
 type Marks = { isOwn: (person: Person) => boolean; sent?: boolean; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; wakes?: string; task?: string }
 
 /** A row's screen-reader text: unread, all the senders (an ellipsis isn't read aloud), message count, subject, marks, and date. */
 export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, forwarded, wakes, task }: Marks) {
-  const count = Math.max(size ?? 0, thread.messages.length)
+  const count = messageCount(thread, size)
   const who = whoOf(thread, isOwn, sent)
   return [
     !thread.seen && t('Unread'),
     thread.latest.draft ? `${t('Draft')} ${thread.latest.to.map(displayName).join(', ')}` : who.to ? t('To {names}', { names: who.names.join(', ') }) : who.names.join(', '),
     !thread.latest.draft && count > 1 && t('{n} messages', { n: count }),
     drafted && t('Draft'),
-    thread.subject || t('(no subject)'),
+    subjectOf(thread.subject),
     thread.latest.origin && t('Forwarded from {name}', { name: senderName(thread.latest.origin, isOwn) }),
     answered && t('Answered'),
     forwarded && t('Forwarded'),
@@ -400,7 +394,7 @@ function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: 
       </>
     )
   }
-  const count = Math.max(size ?? 0, thread.messages.length)
+  const count = messageCount(thread, size)
   const { to, names } = whoOf(thread, isOwn, sent)
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
   // Mail received through a group says which group.

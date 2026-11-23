@@ -55,6 +55,13 @@ describe('local URL reputation', () => {
     store.stop()
     expect(store.state().enabled).toBe(false)
   })
+  it('checks every address the reader makes a link', async () => {
+    const store = create({ fetcher: () => Promise.resolve(response([row('https://e.com/bad')])) })
+    store.start(true); await store.refresh()
+    expect(store.match({ text: 'See https://e.com/bad.' })).toHaveLength(1)
+    expect(store.match({ html: '<p>See https://e.com/bad.</p>' })).toHaveLength(1)
+    expect(store.match({ html: '<a href="https://e.com/good">https://e.com/bad</a>' })).toHaveLength(0)
+  })
   it('rejects an already stale response', async () => {
     const store = create({ fetcher: () => Promise.resolve(response([row('https://e.com/bad')], now - 2 * 86400_000)) })
     store.start(true); await store.refresh()

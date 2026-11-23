@@ -14,7 +14,7 @@ import * as folders from './folders.ts'
  * what the notice of a sent one says, and what follows once it went.
  */
 
-export type Failure = { message?: string; errors?: Failure[]; code?: string; cause?: Failure; responseCode?: number; originalCode?: string; timeoutType?: string }
+export type Failure = { message?: string; name?: string; errors?: Failure[]; code?: string; cause?: Failure; responseCode?: number; originalCode?: string; timeoutType?: string }
 
 /** Why something failed, in a few words; a connection refused on every address of a host is an AggregateError without a message. */
 export const reason = (e: unknown) => {
@@ -33,6 +33,8 @@ export function mayHaveGone(error: Failure | null | undefined): boolean {
   if (!error || error.responseCode) return false
   if (error.errors?.length) return error.errors.some(mayHaveGone)
   if (error.cause && error.cause !== error) return mayHaveGone(error.cause)
+  // fetchFrom gave up waiting; long after it connected, so the message was on its way.
+  if (error.name === 'TimeoutError') return true
   const code = error.originalCode ?? error.code
   if (code && ['ECONNRESET', 'EPIPE', 'ECONNABORTED', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code)) return true
   if (code === 'ETIMEDOUT' || error.code === 'ETIMEDOUT') return error.timeoutType === 'SOCKET_TIMEOUT'
@@ -40,17 +42,17 @@ export function mayHaveGone(error: Failure | null | undefined): boolean {
 }
 
 /**
- * What a failed send means: it `mayHaveGone` (the connection broke while it went, so it must not go again), its server
- * was `unreachable` (it can wait for it), or the server `refused` it.
+ * What a failed send means: it `mayHaveGone` (the connection broke while it went, so it must not go again), it goes
+ * `later` (its server couldn't be reached, or couldn't take it just now), or the server `refused` it.
  */
-export const failureOf = (error: unknown) => (mayHaveGone(error as Failure) ? 'mayHaveGone' : reach.unreachable(error) ? 'unreachable' : 'refused')
+export const failureOf = (error: unknown) => (mayHaveGone(error as Failure) ? 'mayHaveGone' : reach.unreachable(error) || reach.passing(error) ? 'later' : 'refused')
 
 /** How a notice names a message: its subject in quotes, or generic wording when it has none. */
-export const nameOf = (draft: Pick<Draft, 'subject'>) => (draft.subject ? t('“{subject}”', { subject: draft.subject }) : t('A message without a subject'))
+export const draftName = (draft: Pick<Draft, 'subject'>) => (draft.subject ? t('“{subject}”', { subject: draft.subject }) : t('A message without a subject'))
 
 /** What to say of a message that went: that it did, or to whom it didn't, or that its copy is missing from Sent. */
 export function sentNotice(draft: Pick<Draft, 'subject'>, unsaved: Refused | void) {
-  const name = nameOf(draft)
+  const name = draftName(draft)
   if (unsaved?.refused) return t('Sent {name}, but not to {addresses}: the server refused them ({error}).', { name, addresses: unsaved.refused.join(', '), error: reason(unsaved) })
   if (unsaved) return t('Sent {name}, but its copy could not be saved to Sent ({error}).', { name, error: reason(unsaved) })
   return t('Sent {name}', { name })

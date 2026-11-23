@@ -2,16 +2,10 @@
 import { isProbablyReaderable, Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import { documentOf, textFromHtml } from '../text/html.ts'
-import { srcset } from './rss.ts'
+import { absolute, srcset } from './pages.ts'
 
-/** `address` made absolute against `base`, or as it is when it can't be. */
-function resolved(address: string, base: string | null) {
-  try {
-    return new URL(address, base ?? undefined).href
-  } catch {
-    return address
-  }
-}
+/** `address` made absolute against `base` where it is a web address, else as it is. */
+const resolved = (address: string, base: string | null) => absolute(address, base ?? undefined) ?? address
 
 /**
  * Extracts the article from the page at `url` without menus, sidebars and footer, as { html, text, title }; null when

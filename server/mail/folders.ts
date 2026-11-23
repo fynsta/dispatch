@@ -3,18 +3,18 @@ import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from './graphmail.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
-import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, holdsFolders, OUTLOOK_ROLES, refusal, ROLE_NAMES } from './foldernames.ts'
+import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, holdsFolders, OUTLOOK_ROLES, refusal, roleByName, ROLE_NAMES } from './foldernames.ts'
 import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
 import { t } from '../text/words.ts'
 import { about, clients, imap, inMailbox, type MailAccount } from './imap.ts'
+import { providerOf } from './providers.ts'
 import type { ImapFlow, ListResponse, NamespaceObject, StatusObject } from 'imapflow'
 import type { Folder, FolderSize } from '../api/mail.js'
 import { phrase } from '../text/i18n.ts'
+import { accountName } from '../accounts/names.ts'
 
-export type AccountFolder = Folder & { shared?: { role?: string | null } }
-
-export type Tree = { list: AccountFolder[]; delimiter: string }
+export type Tree = { list: Folder[]; delimiter: string }
 
 export const ROLES: Record<string, string> = {
   '\\Inbox': 'inbox',
@@ -27,28 +27,16 @@ export const ROLES: Record<string, string> = {
   '\\Trash': 'trash',
 }
 
-// Role of another user's folder by its name (case-insensitive last path part), for servers that mark special use only
-// for the owner (Dovecot gives a shared folder's special use to no one).
-const NAMED_ROLES: Record<string, string[]> = {
-  sent: ['sent', 'sent items', 'sent messages', 'gesendet', 'gesendete elemente', 'gesendete objekte'],
-  drafts: ['drafts', 'entwürfe'],
-  archive: ['archive', 'archives', 'archiv'],
-  spam: ['junk', 'spam', 'junk e-mail', 'junk email', 'junk-e-mail'],
-  trash: ['trash', 'deleted items', 'deleted messages', 'papierkorb', 'gelöschte elemente', 'gelöschte objekte'],
-}
-
-const roleByName = (name: string) => Object.keys(NAMED_ROLES).find((role) => NAMED_ROLES[role].includes(name.toLowerCase())) ?? null
-
 // The folder snoozed conversations wait in, created by Dispatch; the second name is for hosts that reserve the first.
 export const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 
 /** The error for an account that has no folder with this `role`. */
-export const noFolder = (account: MailAccount, role: string) => new Error(t('{account} has no {folder} folder.', { account: account.email, folder: ROLE_NAMES[role] ? t(ROLE_NAMES[role]) : role }))
+export const noFolder = (account: MailAccount, role: string) => new Error(t('{account} has no {folder} folder.', { account: accountName(account), folder: ROLE_NAMES[role] ? t(ROLE_NAMES[role]) : role }))
 
-export const folderCache: Map<string, AccountFolder[]> = new Map() // account id → folders
+export const folderCache: Map<string, Folder[]> = new Map() // account id → folders
 
 // The account's folders as last listed, in this run or the one before, with the changes waiting in the outbox.
-const lastListed = (account: MailAccount): AccountFolder[] | null => folderCache.get(account.id) ?? cached.folderList(account.id)
+const lastListed = (account: MailAccount): Folder[] | null => folderCache.get(account.id) ?? cached.folderList(account.id)
 
 /**
  * Who owns a folder shared by someone else: in the server's namespace of other users' folders (RFC 2342, used by
@@ -97,7 +85,7 @@ export function statusesListedSince(accountId: string, since: number) {
   return listed && listed.at >= since ? listed.byPath : new Map<string, StatusObject>()
 }
 
-export async function folders(account: MailAccount): Promise<AccountFolder[]> {
+export async function folders(account: MailAccount): Promise<Folder[]> {
   // Folder changes waiting in the outbox are shown applied until the server has them.
   if (foldersWait(account.id) && lastListed(account)) return keptFolders(account)
   let list: ListResponse[]
@@ -110,15 +98,15 @@ export async function folders(account: MailAccount): Promise<AccountFolder[]> {
     listedStatus.set(account.id, { at: Date.now(), byPath: new Map(list.flatMap((f) => (f.status && f.path !== open ? [[f.path, f.status]] : []))) })
   } catch (error) {
     // Without the server: the cached folder list as last fetched.
-    const kept: AccountFolder[] | null = cached.folderList(account.id)
+    const kept: Folder[] | null = cached.folderList(account.id)
     if (!kept) throw error
     folderCache.set(account.id, kept)
     return kept
   }
-  const result: AccountFolder[] = list
+  const result: Folder[] = list
     .filter((f) => !f.flags.has('\\Noselect') && !f.flags.has('\\NonExistent'))
     // Gmail's [Gmail] holds its system folders, though some accounts list it as a selectable folder.
-    .filter((f) => !(account.kind === 'google' && !f.path.includes(f.delimiter) && GMAIL_OWN.test(f.path)))
+    .filter((f) => !(providerOf(account).labels && !f.path.includes(f.delimiter) && GMAIL_OWN.test(f.path)))
     .map((f) => {
       const shared = sharedOf(client, f.path)
       // ImapFlow gives Gmail's Important folder (marked \Important, RFC 8457) no special use; Gmail doesn't allow changing it.
@@ -150,7 +138,7 @@ export const onFoldersChanged = (changed: (accountId: string) => void) => (liste
 const relisting: Set<string> = new Set()
 
 /** The folders as last listed, at once, while the server lists them again behind (see onFoldersChanged); the server's list where none is kept yet. */
-export async function shownFolders(account: MailAccount): Promise<AccountFolder[]> {
+export async function shownFolders(account: MailAccount): Promise<Folder[]> {
   const kept = lastListed(account)
   if (!kept) return folders(account)
   if (!relisting.has(account.id)) {
@@ -167,11 +155,11 @@ export const notMail: Map<string, Set<string>> = new Map() // account id → pat
 const IN_SYNC_ISSUES = ['conflicts', 'localfailures', 'serverfailures']
 
 /** Whether the mailbox is on Exchange: a Microsoft account, or a server whose greeting identifies Exchange (on-premises). */
-export const isExchange = (account: MailAccount, client: ImapFlow | undefined) => account.kind === 'microsoft' || /\bMicrosoft Exchange\b/i.test(client?.greeting ?? '')
+export const isExchange = (account: MailAccount, client: ImapFlow | undefined) => providerOf(account).exchange ||/\bMicrosoft Exchange\b/i.test(client?.greeting ?? '')
 
 /** In an Exchange mailbox, marks Exchange's built-in folders with Graph's name (`builtIn`) and gives each the role Outlook uses where IMAP gives none. */
-export function exchangeOwn(folders: AccountFolder[]) {
-  const named = (f: AccountFolder) => Object.keys(EXCHANGE_NAMES).find((key) => EXCHANGE_NAMES[key].includes(f.name))
+export function exchangeOwn(folders: Folder[]) {
+  const named = (f: Folder) => Object.keys(EXCHANGE_NAMES).find((key) => EXCHANGE_NAMES[key].includes(f.name))
   const syncIssues = folders.find((f) => !f.parent && named(f) === 'syncissues')?.path
   return folders.map((f) => {
     const builtIn = named(f)
@@ -185,7 +173,7 @@ export function exchangeOwn(folders: AccountFolder[]) {
  * Snoozing in Outlook moves mail into its Scheduled folder; snoozing in Dispatch does the same, so Outlook lists it as
  * snoozed too, and a Snoozed folder Dispatch made before is then a plain folder.
  */
-function outlookSnoozes(folders: AccountFolder[]) {
+function outlookSnoozes(folders: Folder[]) {
   if (!folders.some((f) => f.builtIn === 'scheduled')) return folders
   return folders.map((f) => (f.role === 'snoozed' && f.builtIn !== 'scheduled' ? { ...f, role: null } : f))
 }
@@ -196,8 +184,8 @@ function outlookSnoozes(folders: AccountFolder[]) {
  * built-in ones. Folders with a role stay regardless of Graph. A folder Graph doesn't know yet (e.g. just created)
  * triggers another Graph request. Until Graph answers (the account's admin may not have allowed it), all folders show.
  */
-async function mailFoldersOnly(account: MailAccount, folders: AccountFolder[]): Promise<AccountFolder[]> {
-  if (account.kind !== 'microsoft' || (graphMissing.get(account.id) as number) > Date.now() - 10 * 60_000) return folders
+async function mailFoldersOnly(account: MailAccount, folders: Folder[]): Promise<Folder[]> {
+  if (!providerOf(account).exchange || (graphMissing.get(account.id) as number) > Date.now() - 10 * 60_000) return folders
   try {
     const known = notMail.get(account.id)
     let graphed = await graphFolders(account, { fresh: !known })
@@ -245,7 +233,7 @@ export async function destinationFor(account: MailAccount, path: string, role: s
   const list = await knownFolders(account)
   const from = list.find((f) => f.path === path)
   // Mail deleted from Trash or Spam is removed permanently: its Trash destination is the folder it is already in, which mail.move and the outbox treat as delete.
-  if (role === 'trash' && deletesForGood(from?.role ?? from?.shared?.role)) return path
+  if (role === 'trash' && deletesForGood(from)) return path
   if (!from?.shared) return (await folderFor(account, role)) ?? (role === 'archive' ? await folderFor(account, 'all') : undefined)
   const shared = from.shared
   const theirs = list.find((f) => f.shared && f.shared.owner === shared.owner && f.shared.role === role)?.path
@@ -270,7 +258,7 @@ export async function snoozeFolder(account: MailAccount) {
       return made.path
     }
   }
-  throw new Error(t('{account} would not let Dispatch make a Snoozed folder.', { account: account.email }))
+  throw new Error(t('{account} would not let Dispatch make a Snoozed folder.', { account: accountName(account) }))
 }
 
 /** Whether `path` is `folder` itself or inside it, with levels separated by `delimiter`. */
@@ -302,17 +290,17 @@ export async function folderTree(account: MailAccount): Promise<Tree> {
 }
 
 /** The account's folders as last listed, with any changes made since while the server was unreachable. */
-export const keptFolders = (account: MailAccount): AccountFolder[] => lastListed(account) ?? []
+export const keptFolders = (account: MailAccount): Folder[] => lastListed(account) ?? []
 
 /** Stores a folder list modified by outbox.ts while the server is unreachable, until the next real listing replaces it. */
-export function keepFolders(account: MailAccount, list: AccountFolder[]) {
+export function keepFolders(account: MailAccount, list: Folder[]) {
   folderCache.set(account.id, list)
   cache.saveFolderList(account.id, list)
 }
 
 /** A typed folder name, cleaned, for a folder in `parent`; throws the reason if the server would refuse it (see foldernames.ts). */
 function nameOf(account: MailAccount, { list, delimiter }: Tree, name: string, parent: string | null, itself: string | null = null) {
-  const refused = refusal({ kind: account.kind, list, delimiter, name, parent, itself })
+  const refused = refusal({ account, list, delimiter, name, parent, itself })
   if (refused) throw new Error(t(refused.text, refused.values))
   return cleaned(name)
 }
@@ -320,7 +308,7 @@ function nameOf(account: MailAccount, { list, delimiter }: Tree, name: string, p
 /** Whether the folder is the user's own (may be renamed, moved and deleted): not Inbox, Sent, Drafts, Trash, Spam, Archive, All Mail or Snoozed, nor a folder containing one of them. */
 function ownFolder(account: MailAccount, { list, delimiter }: Tree, path: string) {
   const folder = list.find((f) => f.path === path)
-  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: path }))
+  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: path }))
   if (list.some((f) => f.role && within(f.path, path, delimiter))) throw new Error(t('{folder} is one of the folders mail goes to by itself, so it stays as it is.', { folder: folder.name }))
   return folder
 }
@@ -329,7 +317,7 @@ function ownFolder(account: MailAccount, { list, delimiter }: Tree, path: string
 export function parentOf(account: MailAccount, { list }: Pick<Tree, 'list'>, parent: string | null | undefined) {
   if (parent == null || parent === '') return null
   const folder = list.find((f) => f.path === parent)
-  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: parent }))
+  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: parent }))
   if (!holdsFolders(account, folder))
     throw new Error(folder.role === 'inbox' ? t('Folders can’t go in the inbox here.') : t('Folders can’t go in {folder}.', { folder: folder.name }))
   return folder.path
@@ -446,7 +434,7 @@ export async function deleteFoldersOnServer(account: MailAccount, paths: string[
     for (const p of paths) {
       await client.mailboxDelete(p).catch((error: { responseText?: string }) => {
         // Exchange returns this for a folder that has subfolders it doesn't list (e.g. Teams' own folders).
-        if (/inferiors/i.test(error.responseText ?? '')) throw new Error(t('{account}’s server won’t delete {folder}: it holds folders the server doesn’t show.', { account: account.email, folder: p }))
+        if (/inferiors/i.test(error.responseText ?? '')) throw new Error(t('{account}’s server won’t delete {folder}: it holds folders the server doesn’t show.', { account: accountName(account), folder: p }))
         throw error
       })
       gone(p)

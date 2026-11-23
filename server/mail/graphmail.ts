@@ -1,9 +1,10 @@
 import type { Account } from '../accounts/accounts.ts'
-import { graph, graphPages } from '../accounts/apis.ts'
+import { graph, graphPages, graphRefusal } from '../accounts/apis.ts'
+import { fetchFrom, retryAfter, UPLOADING } from '../net/reach.ts'
 import { GRAPH, graphUser, odataText } from '../accounts/graph.ts'
 import { OUTLOOK_ROLES } from './foldernames.ts'
 import { bracketed } from '../text/addresses.ts'
-import { expiring } from '../scheduler.ts'
+import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
 
 /**
@@ -14,13 +15,14 @@ import { t } from '../text/words.ts'
  */
 export async function sendMime(token: string, raw: Buffer, shared?: string) {
   const from = shared ? graphUser(shared) : 'me'
-  const response = await fetch(`${GRAPH}${from}/sendMail`, {
+  const response = await fetchFrom('Microsoft', `${GRAPH}${from}/sendMail`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
     body: raw.toString('base64'),
-  })
+  }, UPLOADING)
   if (response.ok) return
-  const { error } = await response.json().catch(() => ({}))
+  const answer = await response.json().catch(() => ({}))
+  const { error } = answer
   if (error?.code === 'ErrorSendAsDenied')
     throw Object.assign(
       new Error(
@@ -30,7 +32,7 @@ export async function sendMime(token: string, raw: Buffer, shared?: string) {
       ),
       { code: 'ErrorSendAsDenied' },
     )
-  throw new Error(error?.message ?? t('{name} refused the message ({status}).', { name: 'Microsoft', status: response.status }))
+  throw graphRefusal(response.status, answer, undefined, retryAfter(response.headers))
 }
 
 /** The account's messages with Message-ID `messageId`, in `folder` (a Graph ID or well-known name such as `junkemail`) or anywhere, with the fields in `select`; other `options` go to graph(). */

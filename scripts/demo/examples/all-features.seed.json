@@ -482,16 +482,12 @@
    "text": "Sam Okafor invited you to Product review.\n\nWhen: Thursday 14:00-15:00\nWhere: Room 4.12",
    "minutesAgo": 300,
    "thread": "2010",
-   "ics": {
+   "invite": {
     "summary": "Product review",
     "day": 3,
     "at": "14:00",
     "minutes": 60,
-    "location": "Room 4.12",
-    "organizer": {
-     "name": "Sam Okafor",
-     "email": "sam@northwind.test"
-    }
+    "location": "Room 4.12"
    },
    "from": "Sam Okafor <sam@northwind.test>"
   },

@@ -1,5 +1,6 @@
-import { addressIn, domainOf, organisationOf } from '../../../server/text/addresses.ts'
-import { recipients } from './drafts'
+import { addressesIn, addressIn, domainOf, entriesIn, lineWithout, localOf } from '../../../server/text/addresses.ts'
+import { organisationOf } from '../../../server/net/hosts.ts'
+import { oneEditApart } from '../../../server/text/typos.ts'
 import type { Contact } from '../../../server/api/people.js'
 import type { Draft } from '../../../server/api/compose.js'
 
@@ -43,18 +44,6 @@ const DOMAIN_TYPOS: Record<string, string> = {
   'web.ed': 'web.de',
 }
 
-const localOf = (address: string) => address.slice(0, address.lastIndexOf('@'))
-
-/** Whether `a` and `b` differ by one insertion, deletion, substitution or adjacent swap. */
-export function oneEditApart(a: string, b: string) {
-  if (a === b || Math.abs(a.length - b.length) > 1) return false
-  let i = 0
-  while (i < a.length && i < b.length && a[i] === b[i]) i++
-  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
-  const [long, short] = a.length > b.length ? [a, b] : [b, a]
-  return long.slice(i + 1) === short.slice(i)
-}
-
 /** The address probably meant if `address` looks mistyped: a misspelled known domain, or one letter off a frequent contact. */
 export function typoOf(address: string, contacts: Contact[]): string | undefined {
   if (contacts.some((c) => c.address.toLowerCase() === address)) return undefined
@@ -75,9 +64,9 @@ export function nudgeFor(
   draft: Pick<Draft, 'to' | 'cc' | 'bcc' | 'inReplyTo' | 'answering'>,
   { own, contacts, waived }: { own: string[]; contacts: Contact[]; waived: ReadonlySet<string> },
 ): Nudge | undefined {
-  const to = recipients(draft.to).map(addressIn)
-  const cc = recipients(draft.cc ?? '').map(addressIn)
-  const all = [...new Set([...to, ...cc, ...recipients(draft.bcc ?? '').map(addressIn)])].filter((a) => a.includes('@') && !own.includes(a))
+  const to = addressesIn(draft.to)
+  const cc = addressesIn(draft.cc)
+  const all = [...new Set([...to, ...cc, ...addressesIn(draft.bcc)])].filter((a) => a.includes('@') && !own.includes(a))
   const { answering } = draft
   const known = new Set(answering?.people)
 
@@ -102,12 +91,9 @@ export function nudgeFor(
   }
 }
 
-/** The recipients of `line` without the addresses in `leave`. */
-export const without = (line = '', leave: string[]) => recipients(line).filter((r) => !leave.includes(addressIn(r))).join(', ')
-
 /** `line` with the address `typed` replaced by `suggestion`, keeping any display name. */
 export const corrected = (line = '', typed: string, suggestion: string) =>
-  recipients(line).map((r) => (addressIn(r) !== typed ? r : /<[^>]*>\s*$/.test(r) ? r.replace(/<[^>]*>\s*$/, `<${suggestion}>`) : suggestion)).join(', ')
+  entriesIn(line).map((r) => (addressIn(r) !== typed ? r : /<[^>]*>\s*$/.test(r) ? r.replace(/<[^>]*>\s*$/, `<${suggestion}>`) : suggestion)).join(', ')
 
 type Lines = Pick<Draft, 'to' | 'cc' | 'bcc'>
 
@@ -120,7 +106,7 @@ export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Nudge): Li
   if (nudge.about === 'many') return sender ? { to: sender, cc: '', bcc: draft.bcc } : undefined
   if (nudge.about === 'list') {
     const list = draft.answering?.list?.addresses ?? []
-    const [to, cc] = [without(draft.to, list), without(draft.cc, list)]
+    const [to, cc] = [lineWithout(draft.to, list), lineWithout(draft.cc, list)]
     if (to || cc) return { to, cc, bcc: draft.bcc }
     return sender ? { to: sender, cc, bcc: draft.bcc } : undefined
   }
@@ -128,6 +114,6 @@ export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Nudge): Li
     const fix = (line: string) => corrected(line, nudge.typed, nudge.suggestion)
     return { to: fix(draft.to), cc: fix(draft.cc), bcc: fix(draft.bcc) }
   }
-  const out = (line: string) => without(line, nudge.addresses)
+  const out = (line: string) => lineWithout(line, nudge.addresses)
   return { to: out(draft.to), cc: out(draft.cc), bcc: out(draft.bcc) }
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { AddressBookSettings } from './AddressBooks'
@@ -65,7 +65,7 @@ describe('address books', () => {
     await waitFor(() => expect(server.requests('POST address-books/b1/refresh')).toHaveLength(1))
     server.on('DELETE address-books/b3', () => ({}))
     fireEvent.click(screen.getByRole('button', { name: 'Remove old@example.com' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Remove old@example.com?' })).getByRole('button', { name: /^Remove/ }))
     await waitFor(() => expect(server.requests('DELETE address-books/b3')).toHaveLength(1))
     expect(onChanged).toHaveBeenCalledTimes(2)
   })

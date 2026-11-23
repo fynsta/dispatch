@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
-import { folderName, mayIn, takesMail } from '../mail/folders'
+import { sameName } from '../../../server/text/fold.ts'
+import { folderName } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { isFeed, threadFacts } from '../mail/threadFacts'
-import { conversationOf, many, newestFirst, newestWith, type Thread } from '../mail/threads'
+import { conversationOf, many, newestWith, type Thread } from '../mail/threads'
+import { listedId, newestFirst } from '../../../server/mail/listed.ts'
 import { browse } from '../browser'
 import { useContextMenu } from '../components/ContextMenu'
-import { describe, snoozeChoices, timeInSentence } from '../times'
+import { describe, snoozeChoices } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -19,9 +21,9 @@ import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
 import type { Answer } from '../../../server/api/routes.js'
 import type { DraftReply, MailingList, Summary } from '../../../server/api/mail.js'
-import { deletesForGood } from '../../../server/mail/foldernames.ts'
+import { deletesForGood, mayIn, takesMail } from '../../../server/mail/foldernames.ts'
 import { folderRefuses } from './folders'
-import { onConversations, type Acting, type ConversationActionId } from './actions'
+import { onConversations, type ConversationActionId } from './actions'
 
 /** Where `move` sends conversations: a folder by role or path, Snoozed until a time, or Done and muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
@@ -61,14 +63,14 @@ export function useTriage({
       asked.current = null
       return false
     }
-    setOverlay({ name: 'confirm-bulk', title, confirm, run: () => ((asked.current = list), run()) })
+    setOverlay({ name: 'confirm', title, confirm, run: () => ((asked.current = list), run()) })
     return true
   }
   /** Confirmation title and button label for moving everything ⌘A selected to `to`. */
   function moveQuestion(list: Thread[], to: Destination): [string, string] {
     const n = many(list)
     const count = list.length
-    if (typeof to === 'object' && 'until' in to) return [tn(count, 'Snooze {n} conversation until {time}?', 'Snooze {n} conversations until {time}?', { n, time: timeInSentence(to.until) }), t('Snooze')]
+    if (typeof to === 'object' && 'until' in to) return [tn(count, 'Snooze {n} conversation until {time}?', 'Snooze {n} conversations until {time}?', { n, time: describe(to.until, new Date(), { inSentence: true }) }), t('Snooze')]
     if (typeof to === 'object' && 'mute' in to) return [tn(count, 'Mute {n} conversation?', 'Mute {n} conversations?', { n }), t('Mute')]
     if (typeof to === 'object') {
       const folder = folderOf({ accountId: list[0].accountId, folder: to.path })
@@ -97,12 +99,12 @@ export function useTriage({
     if (list.every(isDrafts)) return asksFirst(list, ...moveQuestion(list, 'trash'), () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
     const doomed = list.filter(goesForGood)
     if (!doomed.length) return move(list, 'trash', done)
-    const from = doomed.every((t) => roleOf(t.accountId, t.folder) === 'spam') ? 'spam' : 'trash'
+    const from = doomed.every((t) => facts.roleOf(t) === 'spam') ? 'spam' : 'trash'
     setOverlay({ name: 'delete-for-good', threads: list, messages: doomed.reduce((n, t) => n + t.messages.length, 0), from })
   }
 
   /** Whether Delete removes the conversation permanently because it is in Trash or Spam. */
-  const goesForGood = (thread: Thread) => deletesForGood(roleOf(thread.accountId, thread.folder))
+  const goesForGood = (thread: Thread) => deletesForGood(folderOf(thread))
 
   /** Deletes drafts permanently (like Gmail's discard) rather than to Trash. Undo saves them to Drafts again. */
   async function discardDrafts(gone: Summary[]) {
@@ -183,7 +185,7 @@ export function useTriage({
         ? call('POST /api/mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
             .then((r) => (mailingList && latestLoad.current('merge'), r))
             .finally(refreshMuted)
-        : call('POST /api/move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to })
+        : call('POST /api/move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
     // Hold the moved messages out of the list: a mail announcement meanwhile would reload it from a server that hasn't moved them yet.
     hold(ids, null, request)
     // Deleting from Trash or Spam is permanent: nothing to undo.
@@ -196,7 +198,7 @@ export function useTriage({
         const { restored } = await call('POST /api/restore', { moves: undo })
         const back = restored.flatMap((r) => {
           const m = gone.find((g) => g.accountId === r.accountId && g.folder === r.folder && g.uid === r.was)
-          return m && r.uid ? [{ ...m, uid: r.uid, id: `${m.accountId}:${m.folder}:${r.uid}` }] : []
+          return m && r.uid ? [{ ...m, uid: r.uid, id: listedId({ ...m, uid: r.uid }) }] : []
         })
         // Put them back into the list they came from, selected, if it is still shown.
         if (latestView.current === movedFrom) {
@@ -403,8 +405,8 @@ export function useTriage({
     const pick = (at: Date) => {
       // If others read it too, it stays put for them and only leaves this user's list until then.
       const done = snoozesHere(list)
-        ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: timeInSentence(at) })
-        : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeInSentence(at) })
+        ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: describe(at, new Date(), { inSentence: true }) })
+        : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: describe(at, new Date(), { inSentence: true }) })
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
       if (asksFirst(list, ...moveQuestion(list, { until: at }), () => pick(at))) return
       setChecked(new Set())
@@ -488,7 +490,7 @@ export function useTriage({
     const account = accounts!.find((a) => a.id === accountId)!
     // An unused name creates that folder among the account's own and moves the conversations there.
     function typed(name: string) {
-      if (own.some((f) => [f.name, f.path, folderName(f)].some((n) => n.toLowerCase() === name.toLowerCase()))) return null
+      if (own.some((f) => [f.name, f.path, folderName(f)].some((n) => sameName(n, name)))) return null
       return (
         folderRefuses(account, own, name, null) ?? {
           id: 'new-folder',
@@ -528,12 +530,14 @@ export function useTriage({
     openAt(x, y, rowCommands(i, list))
   }
 
+  /** What the actions on conversations in actions.ts read: these, the view's role, and making a task where Tasks are on. */
+  const acting = {
+    triage: { isDoneless, markDone, star, toggleRead, remove, move, chooseFolder, chooseLabels, snooze, unsubscribe, isMuted, toggleMute, spam, openInBrowser, opensPage, mailingListOf, toggleMuteList, muteListLabel, mayMove, mayMark, isShared, snoozesHere, isGmail, goesForGood },
+    viewRole,
+    taskFrom,
+  }
+
   function rowCommands(i: number, list: Thread[]): Command[] {
-    const acting: Acting = {
-      triage: { isDoneless, markDone, star, toggleRead, remove, chooseFolder, chooseLabels, snooze, unsubscribe, isMuted, toggleMute, spam, openInBrowser, opensPage, mailingListOf, toggleMuteList, muteListLabel, mayMove, mayMark, isShared, snoozesHere, isGmail, goesForGood },
-      viewRole,
-      taskFrom,
-    }
     const item = (id: ConversationActionId, group: string, more?: Partial<Command>): Command[] => {
       const { available, ...action } = onConversations(id, list, acting)
       return available ? [{ id: `row-${id}`, ...action, group, keys: k(id), ...more }] : []
@@ -546,13 +550,14 @@ export function useTriage({
       ...item('move', 'file'),
       ...item('label', 'file'),
       ...item('snooze', 'file'),
+      ...item('unsnooze', 'file'),
       ...item('mute', 'file'),
       ...item('mute-list', 'file'),
       ...item('task', 'file'),
       ...item('browser', 'other'),
       ...item('unsubscribe', 'other'),
       ...item('spam', 'bad', { danger: true }),
-      ...item('delete', 'bad'),
+      ...item('delete', 'bad', { danger: true }),
     ]
   }
 
@@ -587,5 +592,10 @@ export function useTriage({
     rowMenu,
     openRowMenu,
     feedsCannot,
+    acting,
+    /** Whether the conversation can be marked done, as Done in the header says. */
+    doable: (thread: Thread) => onConversations('done', [thread], acting).available,
   }
 }
+
+export type Acting = ReturnType<typeof useTriage>['acting']

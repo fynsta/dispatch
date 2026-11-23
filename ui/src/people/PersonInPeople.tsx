@@ -1,9 +1,11 @@
 import { Bookmark, Copy, Hash, Plus, RefreshCw, UserPlus } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { dayAndTime, eventStyle } from '../calendar/calendar'
+import { Offer } from '../components/Offer'
+import { eventStyle } from '../calendar/calendar'
+import { spanText } from '../times'
 import { EventName } from '../calendar/EventName'
 import { useCalendarLooks } from '../calendar/grid'
 import { accountName } from '../../../server/accounts/names.ts'
+import { firstNameOf } from '../../../server/text/addresses.ts'
 import { listed, t } from '../i18n'
 import type { Occurrence, CalendarInfo } from '../../../server/api/calendar.js'
 import type { Account } from '../../../server/api/accounts.js'
@@ -29,7 +31,7 @@ export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onA
   /** Turns down the copies offered, for good. */
   onKeepApart: () => void
 }) {
-  const first = info.name.split(/\s+/)[0] || info.address
+  const first = firstNameOf(info)
   const { colors } = useCalendarLooks(calendars, accounts)
   const meeting = (o: Occurrence, past = false) => (
     <button key={o.id} className={past ? 'entry person-event person-event-past' : 'entry person-event'} style={eventStyle(colors(o))} onClick={() => onEvent(o)}>
@@ -38,7 +40,7 @@ export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onA
           <EventName o={o} />
         </span>
       </span>
-      <span className="gist">{dayAndTime(o)}</span>
+      <span className="gist">{spanText(o)}</span>
     </button>
   )
   const { coming, past } = info.meetings
@@ -83,16 +85,6 @@ export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onA
         </Offer>
       )}
     </>
-  )
-}
-
-/** A card offering something to do with the person: a sentence, and buttons below it when the panel is narrow. */
-function Offer({ text, children }: { text: string; children: ReactNode }) {
-  return (
-    <div className="person-offer">
-      <span>{text}</span>
-      <div className="person-offer-actions">{children}</div>
-    </div>
   )
 }
 

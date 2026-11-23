@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import { latestUnread } from '../mail/menubar.ts'
-import { quietAccounts } from '../unread.ts'
+import { loudIn } from '../unread.ts'
+import { settings } from '../settings.ts'
 import { accountsOf as shortcutsAccountsOf, found as shortcutsFound } from '../system/shortcuts.ts'
 import { accountNamed } from '../system/dispatchLinks.ts'
 import { sourceOf } from '../mail/sources.ts'
@@ -10,12 +11,13 @@ import { activityOf, webpageOf } from '../system/handoff.ts'
 import { t } from '../text/words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { bugReport } from '../system/report.ts'
+import { clamp } from '../numbers.ts'
 import { refusal } from '../refusal.ts'
 import { attachmentAt, needsApp, type Context } from './shared.ts'
 import type { App } from '../api/desktop.js'
 
 /** Routes for the desktop app around the server: windows, system integration (Handoff, Spotlight, login item) and the Shortcuts actions. */
-export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, unreadCounts, withTaskMail }: Context) {
+export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, unreadCounts, withSplitMail, withTaskMail }: Context) {
   // Draft windows by ID while open: the window reads its draft here and hands what it sends to the main window, which
   // sends it through its own composer, including the undo delay.
   const windows = new Map()
@@ -56,14 +58,16 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
 
-  // The menu bar popover: the last Dock count and the newest unread conversations in the inboxes it counts.
+  // The menu bar popover: the last Dock count and the newest unread conversations it counts.
   app.get('/api/menubar', async (req, res) => {
-    const limit = Math.min(Math.max(Number(req.query.limit) || 5, 1), 20)
-    const quiet = new Set(quietAccounts().map((account) => account.id))
-    const accounts = listAccounts().filter((account) => !quiet.has(account.id))
+    const limit = limitOf(req.query.limit, 5, 20)
+    const searches = await withSplitMail(settings().searches)
     const [counts, results] = await Promise.all([
       lastUnread(),
-      perAccount('search', accounts, async (account) => ({ account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread in:inbox', false)).messages })),
+      perAccount('search', listAccounts(), async (account) => {
+        const loud = await loudIn(account, searches)
+        return { account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread in:inbox', false)).messages.filter(loud) }
+      }),
     ])
     res.json({ unread: counts.total, mail: latestUnread(results.filter((result) => result.messages), limit, listAccounts().length > 1) })
   })
@@ -98,13 +102,13 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   app.get('/api/shortcuts/unread', async (req, res) => {
     const account = shortcutsAccount(req.query.account)
     const counts = await unreadCounts()
-    res.json({ unread: account ? (counts.accounts[account.id] ?? 0) : counts.total })
+    res.json({ unread: account ? (counts.loud[account.id] ?? 0) : counts.total })
   })
   app.get('/api/shortcuts/find', async (req, res) => {
     const account = shortcutsAccount(req.query.account)
     const q = String(req.query.q ?? '').trim()
-    if (!q) return res.status(400).json({ error: t('Say what to search for.') })
-    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100)
+    if (!q) throw refusal(400, t('Say what to search for.'))
+    const limit = limitOf(req.query.limit, 10, 100)
     const searched = account ? [account] : listAccounts()
     const at = req.query.at ? String(req.query.at) : null
     const results = await perAccount('search', searched, async (candidate) => ({ account: candidate, ...(await sourceOf(candidate.id).search('INBOX', await withTaskMail(q), false, at, limit)) }))
@@ -197,3 +201,6 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     res.type('png').set('cache-control', 'private, max-age=86400').send(png)
   })
 }
+
+/** How many a request asks for, from 1 to `most`; `fallback` where it asks for none. */
+const limitOf = (asked: unknown, fallback: number, most: number) => clamp(Number(asked) || fallback, 1, most)

@@ -1,5 +1,5 @@
 // Report a bug, from ⌘K or Help: a message to Dispatch's maker with the build and system below the text and the log attached.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, top, sent }) => {
   const seen = []
   const item = (text) => [...document.querySelectorAll('.palette-item')].find((i) => i.innerText.includes(text))
 
@@ -20,6 +20,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, top }) =>
   await say('Write what happened, and send', 1800)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
   seen.push(`after ⌘↵: ${$('.composer') ? 'composer open' : 'composer closed'}`)
-  await sleep(6500)
+  await sent()
   return seen
 }

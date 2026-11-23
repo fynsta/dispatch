@@ -1,3 +1,6 @@
+import { MAIL_COLOURS } from './mailColours'
+import { clamp } from '../../../server/numbers.ts'
+
 /**
  * Converts HTML mail to the dark scheme, like Apple Mail and Outlook: light backgrounds turn dark and dark text and
  * lines turn light, keeping their hue; white becomes the reader's background and black its text color. Colors that
@@ -58,9 +61,9 @@ function turn(value: string, role: Role) {
   })
 }
 
-// The reader's dark page and text colors (from styles.css), which white and black map to.
-const PAGE = oklab(hex('12171b')!)
-const INK = oklab(hex('e6ebee')!)
+// The reader's dark page and text colors, which white and black map to.
+const PAGE = oklab(parse(MAIL_COLOURS.dark.page)!)
+const INK = oklab(parse(MAIL_COLOURS.dark.ink)!)
 // Minimum lightness for text: as light as the scheme's faintest text.
 const LEAST_TEXT = 0.62
 
@@ -129,7 +132,7 @@ function format(lab: Lab, alpha: number) {
     }
     rgb = linear([lab[0], lab[1] * low, lab[2] * low])
   }
-  const [r, g, b] = rgb.map((c) => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))))
+  const [r, g, b] = rgb.map((c) => Math.round(255 * clamp(c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055, 0, 1)))
   if (alpha < 1) return `rgba(${r}, ${g}, ${b}, ${+alpha.toFixed(3)})`
   return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`
 }

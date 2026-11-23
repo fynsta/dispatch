@@ -1,15 +1,16 @@
 import { CalendarPlus, Clock, MapPin, Repeat } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
-import { locale, t, tx } from '../i18n'
+import { t, tx } from '../i18n'
+import { spanText } from '../times'
 import { shown } from '../keys'
-import { parseEvent, type EventLine } from '../times'
-import { calendarName, colorOf, whenOf } from './calendar'
+import { parseEvent, type EventLine } from '../typedTimes'
+import { calendarName, colorOf } from './calendar'
 import { repeatText } from './repeat'
 import { defaultCalendar } from './eventDrafts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
-import { dayKey, msOf } from '../../../server/text/dates.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 
 /** Converts a parsed line to a draft: one hour (or all day) from its start, plus its repeat rule. */
 function draftOf(line: EventLine): Partial<EventDraft> {
@@ -22,13 +23,6 @@ function draftOf(line: EventLine): Partial<EventDraft> {
     end: line.allDay ? dayKey(line.end) : line.end.toISOString(),
     ...(line.repeat && { repeat: line.repeat }),
   }
-}
-
-/** When the event is, its day first, unless the times already name their days as an event past midnight's do. */
-function whenText(draft: Pick<EventDraft, 'start' | 'end' | 'allDay'>) {
-  const start = new Date(msOf(draft.start))
-  const when = whenOf(draft, start)
-  return when === whenOf(draft) ? `${new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(start)}, ${when}` : when
 }
 
 /** Quick entry of a new event as one line, parsed while typing; ↵ creates it, Tab opens the editor with it. */
@@ -76,7 +70,7 @@ export function QuickEvent({
       ) : (
         <QuickRead color={colorOf(calendar, accounts)} what={line.summary || <span className="muted">{t('Untitled event')}</span>}>
           <span className="muted">
-            <Clock size={12} /> {draft.start ? whenText(draft as EventDraft) : t('No time yet')}
+            <Clock size={12} /> {draft.start ? spanText({ ...draft, start: draft.start }) : t('No time yet')}
           </span>
           {line.location && (
             <span className="muted">

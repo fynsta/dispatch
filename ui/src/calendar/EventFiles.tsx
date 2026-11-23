@@ -4,21 +4,21 @@ import { call } from '../api'
 import { AddedFileCard } from '../components/FileCard'
 import { t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
+import type { ServerError } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 import type { EventFile } from '../../../server/api/calendar.js'
 import { carriesFiles, readFile } from '../files'
 import { providerOf } from '../../../server/mail/providers.ts'
+import { shownHost } from '../../../server/net/hosts.ts'
 
 const cardOf = (name: string, type?: string | null) => ({ filename: name, contentType: type ?? '', size: 0 })
-
-const siteOf = (url: string) => URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
 
 /** An event's files as cards, each opening where it is kept; in the editor (`onRemove`) each has a × to remove it. */
 export function EventFileCards({ files, onRemove, uploading = [], cloud }: { files: EventFile[]; onRemove?: (file: EventFile) => void; uploading?: string[]; cloud?: string | null }) {
   return (
     <div className="files event-files">
       {files.map((f) => (
-        <AddedFileCard key={f.url} file={cardOf(f.name, f.type)} href={f.url} meta={siteOf(f.url)} onRemove={onRemove && (() => onRemove(f))} />
+        <AddedFileCard key={f.url} file={cardOf(f.name, f.type)} href={f.url} meta={shownHost(f.url)} onRemove={onRemove && (() => onRemove(f))} />
       ))}
       {uploading.map((name, i) => (
         <AddedFileCard key={`uploading ${i}`} file={cardOf(name)} busy={t('Putting it in your {cloud}…', { cloud })} />
@@ -30,7 +30,7 @@ export function EventFileCards({ files, onRemove, uploading = [], cloud }: { fil
 /** The editor's file state: linked files plus local files added or dropped, uploaded to the account's Drive or OneDrive and linked. `uploading` is true meanwhile. */
 export function useEventFiles(account: Account | undefined, files: EventFile[], onChange: (files: EventFile[]) => void) {
   const [uploading, setUploading] = useState<string[]>([])
-  const [failed, setFailed] = useState<{ error: string; access: boolean; files: File[] } | null>(null)
+  const [failed, setFailed] = useState<{ error: ServerError; files: File[] } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const cloud = account ? providerOf(account).cloud : null
   const can = Boolean(cloud)
@@ -49,8 +49,7 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
         latest.current = [...latest.current, { name: filename, url: link, type: contentType }]
         onChange(latest.current)
       } catch (e) {
-        const error = e as Error & { access?: string }
-        setFailed({ error: error.message, access: Boolean(error.access), files: picked.slice(i) })
+        setFailed({ error: e as ServerError, files: picked.slice(i) })
         break
       } finally {
         setUploading((u) => u.filter((name) => name !== file.name))
@@ -74,9 +73,9 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
       {files.length + uploading.length > 0 && <EventFileCards files={files} uploading={uploading} cloud={cloud} onRemove={(gone) => onChange(files.filter((f) => f !== gone))} />}
       {failed && (
         <div className="note">
-          {t('Couldn’t put it in your {cloud}: {error}', { cloud, error: failed.error })}{' '}
-          {failed.access && account ? (
-            <AllowAccess account={account} permission="uploads" onAllowed={() => add(failed.files)} />
+          {t('Couldn’t put it in your {cloud}: {error}', { cloud, error: failed.error.message })}{' '}
+          {failed.error.access && account ? (
+            <AllowAccess account={account} permission={failed.error.permission} onAllowed={() => add(failed.files)} />
           ) : (
             <button type="button" className="link" onClick={() => add(failed.files)}>
               {t('Try again')}

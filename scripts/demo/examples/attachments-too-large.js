@@ -1,6 +1,6 @@
 // The composer shows what the attached files come to, says so once that is more than the account can send, and asks
 // before sending them. What it returns is printed, to check the video showed what it says.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, compose, sent }) => {
   const seen = []
   const asked = () => $('.ask')?.getAttribute('aria-label') ?? 'nothing'
   const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim()).join(', ')
@@ -16,8 +16,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   }
 
   await say('Attachments too large', 1800)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@test.local')
   await typeIn(field('Subject'), 'Workshop recording')
   await typeIn(top(), 'Hi Anna,\n\nhere are the agenda and the recording of Thursday’s workshop.', 32)
@@ -48,8 +47,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await say('The rest fits, so it sends straight away', 2000)
   await press('⌘↵', send)
   seen.push(`after ⌘↵: asked about ${asked()}, composer ${$('.composer') ? 'open' : 'closed'}`)
-  // Sending waits five seconds, in which Z takes it back.
-  await sleep(6500)
+  await sent()
   await say('')
   return seen
 }

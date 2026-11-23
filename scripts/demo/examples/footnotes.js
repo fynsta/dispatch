@@ -1,6 +1,6 @@
 // Footnotes in a feed's item, as Substack's feeds carry them: small raised numbers in the text, the notes at the end each
 // beside its number and ending in ↩; a click on a number goes to its note, and ↩ back. Then the menu of the item's title, a link to its page.
-async ({ sleep, until, $, say, click, pointAt }) => {
+async ({ sleep, until, $, say, click, pointAt, menu }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const doc = () => $('iframe.mail')?.contentDocument
@@ -43,7 +43,7 @@ async ({ sleep, until, $, say, click, pointAt }) => {
   const r = title.getBoundingClientRect()
   title.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 60, clientY: r.top + r.height / 2 }))
   await sleep(2400)
-  seen.push(`title menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(' | ')}`)
+  seen.push(`title menu: ${menu().join(' | ')}`)
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   await pointAt(null)
   await say('', 600)

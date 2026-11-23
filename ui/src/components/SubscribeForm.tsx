@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
+import { Dialog } from './Dialog'
+import { shownAddress } from '../../../server/net/hosts.ts'
 
 /** Something `find` offers to subscribe to: its address, its title and, muted beside it, `note`. */
 export type Choice = { url: string; title: string; note?: string }
@@ -104,7 +106,7 @@ export function SubscribeForm({
   }
 
   return (
-    <form className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown} onSubmit={submit}>
+    <Dialog as="form" high className="palette" label={label} onClose={onClose} onKeyDown={onKeyDown} onSubmit={submit}>
       <label className="palette-input">
         {icon}
         <input autoFocus aria-label={label} value={url} onChange={(e) => (setUrl(e.target.value), setError(null))} placeholder={placeholder} />
@@ -130,16 +132,13 @@ export function SubscribeForm({
               onClick={() => busy || attempt(() => subscribe(choice.url))}
             >
               <span>{choice.title}</span>
-              <span className="muted small">{[choice.note, shortAddress(choice.url)].filter(Boolean).join(' · ')}</span>
+              <span className="muted small">{[choice.note, shownAddress(choice.url)].filter(Boolean).join(' · ')}</span>
             </div>
           ))
         ) : (
           <div className="palette-item muted">{hint}</div>
         )}
       </div>
-    </form>
+    </Dialog>
   )
 }
-
-/** An address without its scheme or `www.`, as the list shows it. */
-const shortAddress = (url: string) => url.replace(/^[a-z]+:\/\/(www\.)?/i, '')

@@ -4,12 +4,12 @@
  */
 
 import { createHash } from 'node:crypto'
-import { bareId } from '../text/addresses.ts'
 import { windowsZones } from './data/windows-zones.js'
 import { byDayOf, ruleParts, WEEKDAYS } from './rrule.ts'
 import { components, unescape, type Component, type Line } from '../text/contentlines.ts'
 import { clockMs, instantOf, knownZone } from '../text/zones.ts'
 import { DAY_MS } from '../text/dates.ts'
+import { mailtoAddress } from '../mail/mailto.ts'
 import type { EventFile } from '../api/calendar.js'
 
 /** A wall time (its digits read as UTC, in ms); `instant` converts a wall time to the real instant in this time's zone (see wallTime). */
@@ -19,7 +19,7 @@ export const first = (component: Component, name: string) => component.lines.fin
 export const text = (component: Component, name: string) => unescape(first(component, name)?.value).trim()
 
 /** The address an ORGANIZER or ATTENDEE line names, in lowercase. */
-export const addressOf = (line: Pick<Line, 'value'>) => line.value.replace(/^mailto:/i, '').toLowerCase()
+export const addressOf = (line: Pick<Line, 'value'>) => mailtoAddress(line.value)
 
 /** The person an ORGANIZER or ATTENDEE line names; a name that is only an address counts as none. */
 export const personOf = (line: Line) => ({ name: line.params.CN && !line.params.CN.includes('@') ? line.params.CN : '', address: addressOf(line) })
@@ -36,20 +36,6 @@ export function calendarOf(ics: string) {
     events: calendar.children.filter((c) => c.name === 'VEVENT'),
     todos: calendar.children.filter((c) => c.name === 'VTODO'),
     zones: calendar.children.filter((c) => c.name === 'VTIMEZONE'),
-  }
-}
-
-
-/** A Message-ID as an RFC 2392 `mid:` URL (ID without angle brackets, URL-encoded), which tasks and events keep as a link to their mail. */
-export const midOf = (messageId: string) => `mid:${encodeURIComponent(bareId(messageId))}`
-
-/** The Message-ID, in angle brackets, that a `mid:` URL names; null for any other URL. */
-export function messageOfMid(url: string | null | undefined) {
-  const mid = String(url ?? '').match(/^mid:([^/]+)/i)
-  try {
-    return mid ? `<${decodeURIComponent(mid[1])}>` : null
-  } catch {
-    return null
   }
 }
 
@@ -121,6 +107,12 @@ export function duration(value: string | null | undefined) {
 /** The YYYY-MM-DD of a wall time read as UTC. */
 export const day = (wall: number | string | Date) => new Date(wall).toISOString().slice(0, 10)
 
+/** A DATE value: the day of a YYYY-MM-DD (or an ISO time's), or of a wall time read as UTC, as '20260403'. */
+export const dateValue = (at: string | number) => (typeof at === 'number' ? day(at) : at.slice(0, 10)).replace(/-/g, '')
+
+/** A wall time read as UTC as a DATE-TIME value without a zone: '20260403T104000'. */
+export const wallValue = (wall: number) => stamp(new Date(wall)).slice(0, 15)
+
 /**
  * Reads a DTSTART, DTEND or similar line as { wall, allDay, instant }: `wall` is the digits as a wall time read as UTC
  * (ms), `allDay` whether it is a date only, and `instant(wall)` converts a wall time in the line's zone to a real
@@ -155,6 +147,25 @@ export function time(line: Omit<Line, 'raw'> | null | undefined, zones: Componen
   const read = wallTime(line, zones)
   if (!read) return null
   return read.allDay ? { at: day(read.wall), allDay: true } : { at: new Date(read.instant(read.wall)).toISOString(), allDay: false }
+}
+
+/**
+ * When an event's or a task's display and audio alarms come, in order: `at`, an instant, for one that names its time;
+ * else `offset`, ms from the start of an event or the due time of a task (negative for before), and whether it counts
+ * `fromEnd`, the end of an event.
+ */
+export function alarmsIn(component: Component, zones: Component[] = []) {
+  return component.children
+    .filter((c) => c.name === 'VALARM' && ['DISPLAY', 'AUDIO'].includes(text(c, 'ACTION').toUpperCase()))
+    .flatMap((alarm): ({ at: string } | { offset: number; fromEnd: boolean })[] => {
+      const trigger = first(alarm, 'TRIGGER')
+      if (trigger?.params.VALUE === 'DATE-TIME') {
+        const at = time(trigger, zones)?.at
+        return at ? [{ at }] : []
+      }
+      const offset = duration(trigger?.value)
+      return offset == null ? [] : [{ offset, fromEnd: trigger?.params.RELATED === 'END' }]
+    })
 }
 
 /** The offset a VTIMEZONE gives a wall time: that of the STANDARD or DAYLIGHT part that began most recently before it. */
@@ -259,7 +270,7 @@ export function zoneBlock(zone: string, around: number | string | Date) {
     const kind = part.to > part.from ? 'DAYLIGHT' : 'STANDARD'
     // A part begins at the wall time it changes from. A yearly rule starts in 1970, as time zones usually do, so it
     // also holds in earlier years.
-    const begins = stamp(new Date(part.at + part.from)).replace('Z', '')
+    const begins = wallValue(part.at + part.from)
     lines.push(`BEGIN:${kind}`, `DTSTART:${yearly ? `1970${begins.slice(4)}` : begins}`, ...(yearly ? [`RRULE:${rules[i]}`] : []), `TZOFFSETFROM:${offsetText(part.from)}`, `TZOFFSETTO:${offsetText(part.to)}`, `END:${kind}`)
   }
   lines.push('END:VTIMEZONE')

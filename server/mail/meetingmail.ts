@@ -2,6 +2,7 @@ import { graph } from '../accounts/apis.ts'
 import { fromGraph } from '../accounts/graph.ts'
 import { graphMessages } from './graphmail.ts'
 import * as log from '../log.ts'
+import { expiring } from '../expiring.ts'
 import type { MailAccount } from './imap.ts'
 
 /*
@@ -13,10 +14,9 @@ import type { MailAccount } from './imap.ts'
 
 export type Meeting = { type: string; subject?: string; start?: string | null; end?: string | null; allDay?: boolean; location?: string; eventId?: string | null; alone?: boolean };
 
-const kept: Map<string, { meeting: Meeting | null; until: number }> = new Map() // `${account id} ${Message-ID}` → { meeting, until }
-// A successful answer stays valid; a failure is retried after this long.
+// A successful answer stays valid; a failure, or a request whose event may still come or go, is asked again after this long.
 const FAILED_FOR = 10 * 60_000
-const LARGEST = 500
+const kept = expiring<string, { meeting: Meeting | null; lasting: boolean }>(({ lasting }) => (lasting ? Infinity : FAILED_FOR), { most: 500 }) // `${account id} ${Message-ID}` → its meeting
 
 /** A Graph UTC time as an ISO instant, or as a day for an all-day meeting. */
 const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => (allDay ? (time?.dateTime?.slice(0, 10) ?? null) : fromGraph(time))
@@ -29,9 +29,9 @@ const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => (al
 export async function meetingOf(account: MailAccount, messageId: string): Promise<Meeting | null> {
   const key = `${account.id} ${messageId}`
   const known = kept.get(key)
-  if (known && known.until > Date.now()) return known.meeting
+  if (known) return known.meeting
   let meeting: Meeting | null = null
-  let until = Infinity
+  let lasting = true
   try {
     const id = (await graphMessages(account, messageId))[0]?.id
     const message = id && (await graph(account, `me/messages/${encodeURIComponent(id)}`, { headers: { prefer: 'outlook.timezone="UTC"' } }))
@@ -50,17 +50,15 @@ export async function meetingOf(account: MailAccount, messageId: string): Promis
         const expanded = await graph(account, `me/messages/${encodeURIComponent(id)}?$expand=microsoft.graph.eventMessage/event`, { headers: { prefer: 'outlook.timezone="UTC"' } })
         meeting.eventId = expanded?.event?.id ?? null
         meeting.alone = ['occurrence', 'exception'].includes(expanded?.event?.type)
-        // A calendar event may be added or removed after the message arrived.
-        until = Date.now() + FAILED_FOR
+        lasting = false
       }
     }
   } catch (error) {
     log.info('meetingmail: Exchange could not say', { account: account.id, error: (error as Error).message })
     meeting = null
-    until = Date.now() + FAILED_FOR
+    lasting = false
   }
-  if (kept.size >= LARGEST) kept.delete((kept.keys().next().value as string))
-  kept.set(key, { meeting, until })
+  kept.set(key, { meeting, lasting })
   return meeting
 }
 

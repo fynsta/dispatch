@@ -6,10 +6,10 @@ import * as cached from '../mail/cacheReading.ts'
 import { sourceOf } from '../mail/sources.ts'
 import * as calendarReading from '../calendar/reading.ts'
 import * as copy from '../calendar/copy.ts'
-import { correspondents } from '../contacts/person.ts'
+import { mostMailedWith } from '../contacts/person.ts'
 import * as log from '../log.ts'
 import { calendarOn, settings } from '../settings.ts'
-import { addDays, dayKey, hereZone } from '../text/dates.ts'
+import { addDays, dayKey, hereZone, startOfWeek } from '../text/dates.ts'
 import { languagesOf } from '../text/languages.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Person, Summary } from '../api/mail.js'
@@ -87,7 +87,7 @@ export function contextOf({ me = [], people = [], folders = [], calendars = [], 
     ),
   ]
   const lines = [
-    me.length && `The user: ${me.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', ')}`,
+    me.length && `The user: ${me.map(user).join(', ')}`,
     preferred.length && `Their languages: ${preferred.join(', ')}`,
     people.length &&
       `People and senders in their mail, most mail first: ${people
@@ -188,10 +188,10 @@ const local = (when: string | null | undefined) => {
   return `${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())} ${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
 }
 
-/** The previous, current and next week from Monday, spelled out because models often count them wrong. */
+/** The previous, current and next week, spelled out because models often count them wrong. */
 export function weeks(now: Date) {
-  const monday = addDays(now, -((now.getDay() + 6) % 7))
-  const span = (by: number) => `${dayKey(addDays(monday, 7 * by))} to ${dayKey(addDays(monday, 7 * by + 6))}`
+  const start = startOfWeek(now, settings().weekStart)
+  const span = (by: number) => `${dayKey(addDays(start, 7 * by))} to ${dayKey(addDays(start, 7 * by + 6))}`
   return `Last week was ${span(-1)}, this week is ${span(0)}, next week is ${span(1)}.`
 }
 
@@ -293,13 +293,11 @@ const searchEvents = (query: string) => (calendarOn() ? calendarReading.search(q
  * What the model is told about the mail in `accounts` so it can search it (`contextOf`): who they correspond with most
  * (from the local copy, excluding Spam, Trash and Drafts), their own folders, the shown calendars and the saved searches.
  */
-function searchContext({ accounts, languages = [] }: Searching) {
-  const own = new Set(accounts.map((account) => account.email.toLowerCase()))
-  const people = [...correspondents(accounts, own).values()].map((p) => ({ name: (p.names[0] ?? p.toNames[0] ?? '').trim(), address: p.address, count: p.fromYou + p.fromThem }))
+async function searchContext({ accounts, languages = [] }: Searching) {
   return contextOf({
     me: accounts.map((account) => ({ name: account.name, email: account.email })),
     languages: [settings().language, ...(settings().voice?.languages ?? []), ...languages].filter((tag) => tag && tag !== 'system'),
-    people: people.sort((a, b) => b.count - a.count),
+    people: await mostMailedWith(accounts),
     folders: accounts.flatMap((account) => (cached.folderList(account.id) ?? []).filter((folder) => !folder.role).map((folder) => folder.path)),
     calendars: calendarOn() ? copy.list().filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source)).map((calendar) => calendar.name) : [],
     searches: (settings().searches ?? []).map((search: SavedSearch) => ({ name: search.name, query: search.query })),
@@ -312,7 +310,7 @@ function searchContext({ accounts, languages = [] }: Searching) {
  */
 export async function searchesFor(question: string, searching: Searching & { many?: boolean }) {
   const { many = false, signal } = searching
-  const context = searchContext(searching)
+  const context = await searchContext(searching)
   // The answer is only a few lines of searches, but models that think first (Claude 5, Gemini, OpenAI's reasoning
   // models) count their thinking against this limit too, and write nothing if it is too small.
   const asked = { quick: true, maxTokens: 4000 }
@@ -325,6 +323,19 @@ export async function searchesFor(question: string, searching: Searching & { man
   const searches = kept.length ? kept : tries.slice(0, many ? 3 : 1)
   log.aiTrace('kept', { searches })
   return searches
+}
+
+/** Words turned into one search: by the model, or by said.ts where AI is off or its provider can't be reached. */
+export async function searchOf(text: string, searching: Searching): Promise<{ query: string; by: 'ai' | 'words' }> {
+  const read = () => ({ query: understood(text).query, by: 'words' as const })
+  if (!ai.state().ready) return read()
+  try {
+    const [query] = await searchesFor(text, searching)
+    return query ? { query, by: 'ai' } : { ...read(), by: 'ai' }
+  } catch (error) {
+    log.warn('ai: could not turn words into a search', { error })
+    return read()
+  }
 }
 
 const read = (hits: Hit[]) => Promise.all(hits.map(async ({ summary }) => ({ summary, text: await readText(summary) })))
@@ -348,7 +359,7 @@ export async function askMail(question: string, say: (part: StreamPart) => void,
   const messages = await read(hits)
   const sources = () => [...messages, ...events.map((hit) => ({ event: calendarReading.event(hit.event.id) ?? hit.event }))]
   // What they say may point to more (such as a booking code): run follow-up searches while they find something new.
-  const context = searchContext(searching)
+  const context = await searchContext(searching)
   for (let round = 0; round < FOLLOWS; round++) {
     const made = [...queries, ...followed]
     const more = followUps(await ai.answer({ ...following(question, made, sources(), { context }), quick: true, maxTokens: 4000, feature: 'ask: follow' }, signal), made)

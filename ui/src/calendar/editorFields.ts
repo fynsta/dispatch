@@ -1,5 +1,4 @@
-import { formatPerson } from '../../../server/text/addresses.ts'
-import { peopleIn } from '../compose/drafts'
+import { formatPerson, peopleOnLine } from '../../../server/text/addresses.ts'
 import { linkOf } from './calendar'
 import { instantIn, wallOf } from '../dates'
 import { endOf, withEnd, withoutEnd } from '../../../server/calendar/rrule.ts'
@@ -108,7 +107,7 @@ export function draftFrom(fields: Fields): EventDraft {
     end,
     ...(!fields.allDay && { timeZone: fields.zone }),
     ...(!fields.allDay && fields.endZone !== fields.zone && { endTimeZone: fields.endZone }),
-    guests: peopleIn(fields.guests),
+    guests: peopleOnLine(fields.guests),
     reminders: fields.reminders,
     ...(fields.meeting && { meeting: true }),
     ...(ruleFrom(fields) !== undefined && { repeat: ruleFrom(fields) }),

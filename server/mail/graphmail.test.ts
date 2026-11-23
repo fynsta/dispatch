@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sendMime } from './graphmail.ts'
 
-const respond = (status, body) => vi.fn(async () => ({ ok: status < 400, status, json: async () => (body === undefined ? Promise.reject(new SyntaxError('no JSON')) : body) }))
+const respond = (status, body) => vi.fn(async () => ({ ok: status < 400, status, headers: new Headers(), json: async () => (body === undefined ? Promise.reject(new SyntaxError('no JSON')) : body) }))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -14,6 +14,7 @@ describe('sendMime', () => {
       method: 'POST',
       headers: { authorization: 'Bearer tok', 'content-type': 'text/plain' },
       body: Buffer.from('Subject: Hi\r\n\r\nHello').toString('base64'),
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -24,9 +25,9 @@ describe('sendMime', () => {
 
   it('gives the status when the refusal has no message', async () => {
     vi.stubGlobal('fetch', respond(500, undefined))
-    await expect(sendMime('tok', Buffer.from('x'))).rejects.toThrow('Microsoft refused the message (500).')
+    await expect(sendMime('tok', Buffer.from('x'))).rejects.toThrow('Microsoft answered 500.')
     vi.stubGlobal('fetch', respond(413, {}))
-    await expect(sendMime('tok', Buffer.from('x'))).rejects.toThrow('Microsoft refused the message (413).')
+    await expect(sendMime('tok', Buffer.from('x'))).rejects.toMatchObject({ message: 'Microsoft answered 413.', status: 413 })
   })
 
   it('sends from a shared mailbox as that mailbox', async () => {

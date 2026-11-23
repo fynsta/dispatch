@@ -5,6 +5,7 @@ import { english, t, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
 import { useListKeys } from '../listKeys'
 import { rank } from '../meaning'
+import { clamp } from '../../../server/numbers.ts'
 import { fold } from '../../../server/text/fold.ts'
 import { Dialog } from './Dialog'
 import { store, stored } from '../stored'
@@ -82,7 +83,7 @@ export function Palette({
   )
   const matches = [...found.map((f) => f.item), ...(own ? [own] : [])]
   // Clamped so the selection stays in range as the list shrinks.
-  const index = Math.min(chosen, Math.max(0, matches.length - 1))
+  const index = clamp(chosen, 0, Math.max(0, matches.length - 1))
   const via = new Map(found.map((f) => [f.item.id, f.via]))
 
   useEffect(() => {

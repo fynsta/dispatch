@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { calendarOf, midOf } from '../calendar/ical.ts'
+import { calendarOf } from '../calendar/ical.ts'
+import { midOf } from '../text/addresses.ts'
 import * as tasks from './tasks.ts'
 import { changeTodo, newTodo, readTodo } from './todos.ts'
 import { here } from '../text/system.ts'
@@ -41,7 +42,7 @@ describe('the list on this Mac', () => {
     db.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
     old.exec(`DROP TRIGGER files_gone; DROP TABLE files; DROP TABLE positions; DROP TABLE typed; ALTER TABLE tasks DROP COLUMN assigned;
-      ALTER TABLE links DROP COLUMN address; ALTER TABLE lists DROP COLUMN stamp; INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
+      ALTER TABLE links DROP COLUMN address; ALTER TABLE lists DROP COLUMN stamp; ALTER TABLE lists DROP COLUMN own_name; ALTER TABLE lists DROP COLUMN own_color; INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
     old.close()
     db.open(dir)
     expect(reading.all()).toEqual([made])
@@ -55,7 +56,7 @@ describe('the list on this Mac', () => {
     expect(reading.all().find((t) => t.id === made.id).mail).toEqual(mail)
     db.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
-    old.exec('ALTER TABLE links DROP COLUMN address; ALTER TABLE lists DROP COLUMN stamp; PRAGMA user_version = 2')
+    old.exec('ALTER TABLE links DROP COLUMN address; ALTER TABLE lists DROP COLUMN stamp; ALTER TABLE lists DROP COLUMN own_name; ALTER TABLE lists DROP COLUMN own_color; PRAGMA user_version = 2')
     old.close()
     db.open(dir)
     expect(reading.all().find((t) => t.id === made.id).mail).toEqual({ ...mail, address: null })
@@ -449,6 +450,12 @@ describe('repeating tasks', () => {
     await expect(tasks.create('local', { title: 'Odd', repeat: 'FREQ=SECONDLY' })).rejects.toThrow('That is not a way to repeat.')
   })
 
+  it('refuses a repeat an event would refuse', async () => {
+    for (const repeat of ['FREQ=DAILY;COUNT=3;UNTIL=20271231', 'FREQ=WEEKLY;BYDAY=XX', 'FREQ=DAILY;X-NAME=1']) {
+      await expect(tasks.create('local', { title: 'Odd', repeat })).rejects.toThrow('That is not a way to repeat.')
+    }
+  })
+
   it('keeps the 31st the last of the month after a shorter month', async () => {
     // Ticked off on the 31st of January, then on the 28th of February: the next is due on the 31st of March.
     const rent = await tasks.create('local', { title: 'Pay the rent', due: '2027-01-31', repeat: 'FREQ=MONTHLY' })
@@ -571,14 +578,20 @@ describe('files', () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
     const step = await tasks.create('local', { title: 'Sign', parent: made.id })
     await expect(tasksFiles.attach(made.id, { ...pdf, content: '***' })).rejects.toThrow('That file could not be read.')
-    await expect(tasksFiles.attach(made.id, { ...pdf, content: '' })).rejects.toThrow('That file could not be read.')
+    await expect(tasksFiles.attach(made.id, { ...pdf, content: undefined })).rejects.toThrow('That file could not be read.')
     await expect(tasksFiles.attach(step.id, pdf)).rejects.toThrow('A step can’t have files.')
     await expect(tasksFiles.attach(made.id, { ...pdf, content: Buffer.alloc(tasksFiles.LARGEST + 1).toString('base64') })).rejects.toThrow('too large')
   })
 
   it('names a file safely, whatever the name it came with', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
-    expect((await tasksFiles.attach(made.id, { ...pdf, filename: '../a"b\n.pdf' })).attachments[0].name).toBe('.._a_b_.pdf')
+    expect((await tasksFiles.attach(made.id, { ...pdf, filename: '../a"b\n.pdf' })).attachments[0].name).toBe('a b.pdf')
+    expect((await tasksFiles.attach(made.id, { ...pdf, filename: 'Q3: plan?.pdf' })).attachments[1].name).toBe('Q3 plan .pdf')
+  })
+
+  it('keeps an empty file', async () => {
+    const made = await tasks.create('local', { title: 'Fill in the form' })
+    expect((await tasksFiles.attach(made.id, { ...pdf, filename: 'blank.txt', content: '' })).attachments).toMatchObject([{ name: 'blank.txt', size: 0 }])
   })
 
   it('writes a file into a task as an inline ATTACH', () => {

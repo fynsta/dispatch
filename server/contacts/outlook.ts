@@ -13,8 +13,9 @@ import type { ContactDetails } from './details.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import type { ContactSource, Fields, People, Profile, Unaddressed } from './sources.ts'
-import { nameParts } from './vcard.ts'
-import type { Photo, Picture } from './vcard.ts'
+import { givenAndFamily } from './vcard.ts'
+import { mailProxies } from './ldap.ts'
+import { asPicture, type Photo, type Picture } from './photos.ts'
 import { phrase } from '../text/i18n.ts'
 
 // A Microsoft work account's people, from Graph: its Outlook contacts, read once the account grants Contacts.Read (which
@@ -110,7 +111,7 @@ async function profile(account: Account, address: string): Promise<Profile | und
   // As for pictures, look up by sign-in name, else by mail address, which may differ.
   const user = (await get(`${graphUser(address)}?${select}`)) ?? (await get(`users?$filter=${encodeURIComponent(`mail eq ${odataText(address)}`)}&${select}`))?.value?.[0]
   if (!user) return
-  const addresses: string[] = [user.mail, ...(user.proxyAddresses ?? []).filter((p: string) => /^smtp:/i.test(p)).map((p: string) => p.slice(5))].filter(Boolean)
+  const addresses: string[] = [user.mail, ...mailProxies(user.proxyAddresses ?? [])].filter(Boolean)
   return {
     name: user.displayName,
     addresses: [...new Set(addresses.map((a) => a.toLowerCase()))].filter((a) => a !== address),
@@ -148,7 +149,7 @@ const contactsApi = (account: Account, path: string, call: Call = {}) =>
 
 /** Graph `POST /me/contacts`. Outlook displays given name and surname, so the name is split too. */
 async function save(account: Account, { address, name, organization }: { address: string; name: string; organization: string }): Promise<string> {
-  const { given, family } = nameParts(name)
+  const { given, family } = givenAndFamily(name)
   const made = await contactsApi(account, '', {
     method: 'POST',
     body: {
@@ -184,7 +185,7 @@ function labelsOf(contact: { displayName?: string; emailAddresses?: { name?: str
 async function edit(account: Account, contact: string, { name, organization, title, addresses, labels, details }: Fields) {
   const path = `/${encodeURIComponent(contact)}`
   const current = await contactsApi(account, `${path}?$select=displayName`)
-  const { given, family } = nameParts(name)
+  const { given, family } = givenAndFamily(name)
   const names = current.displayName === name ? {} : { displayName: name, givenName: given, surname: family }
   await contactsApi(account, path, {
     method: 'PATCH',
@@ -197,7 +198,7 @@ const photoPath = (contact: string) => `me/contacts/${encodeURIComponent(contact
 /** A contact's picture; Graph answers 404 for one without. */
 async function photo(account: Account, contact: string): Promise<Picture | null> {
   const found = await graphBytes(account, photoPath(contact), { scope: CONTACTS_WRITE_SCOPE, refused, absent: [404] })
-  return found ? { type: found.type, data: found.data.toString('base64') } : null
+  return found ? asPicture(found) : null
 }
 
 async function setPhoto(account: Account, contact: string, picture: Picture) {

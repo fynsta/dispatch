@@ -19,7 +19,7 @@ const now = new Date('2026-11-01T12:00:00').getTime()
 
 describe('timesFor', () => {
   beforeEach(() => {
-    standIn(calendars, { between: () => busy })
+    standIn(calendars, { busyBetween: (from, to, { uid }) => busy.filter((o) => o.busy && o.uid !== uid) })
     standIn(settings, { settings: () => ({ booking }) })
     standIn(answers, { answers: () => ({}) })
     busy = []
@@ -30,7 +30,7 @@ describe('timesFor', () => {
     busy = [
       taken('2026-11-02T09:00:00', '2026-11-02T10:30:00'),
       // Declined, or the meeting itself, takes no time.
-      taken('2026-11-03T09:00:00', '2026-11-03T10:00:00', { answer: 'declined' }),
+      taken('2026-11-03T09:00:00', '2026-11-03T10:00:00', { answer: 'declined', busy: false }),
       taken('2026-11-05T09:00:00', '2026-11-05T10:00:00', { uid: 'review' }),
     ]
     expect(timesFor(meeting, now).map((t) => t.start)).toEqual([iso('2026-11-02T10:30:00'), iso('2026-11-03T09:00:00'), iso('2026-11-04T09:00:00')])

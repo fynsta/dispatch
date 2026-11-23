@@ -7,15 +7,12 @@
  * DISPATCH_SPOTLIGHT_HELPER=test/fake-spotlight.ts runs it in place of the helper.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { answer as said, refuse, request } from './helper-stand-in.ts'
 
 const file = process.env.DISPATCH_FAKE_SPOTLIGHT
 const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { items: {} }
-const answer = (value) => (writeFileSync(file, JSON.stringify(state, null, 2)), process.stdout.write(JSON.stringify(value)), process.exit(0))
-let input = {}
-try {
-  const text = readFileSync(0, 'utf8')
-  input = text ? JSON.parse(text) : {}
-} catch {}
+const answer = (value) => (writeFileSync(file, JSON.stringify(state, null, 2)), said(value))
+const input = request()
 
 switch (process.argv[2]) {
   case 'index':
@@ -40,6 +37,5 @@ switch (process.argv[2]) {
     break
   }
   default:
-    process.stdout.write(JSON.stringify({ error: `No such command: ${process.argv[2]}` }))
-    process.exit(1)
+    refuse(`No such command: ${process.argv[2]}`)
 }

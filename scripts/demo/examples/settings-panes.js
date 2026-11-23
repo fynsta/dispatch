@@ -10,7 +10,7 @@ async ({ sleep, until, $, keydown, click, typeIn, button, servers, shot }) => {
   for (const [id, rows] of [
     ['calendars', '.calendars .source-row'],
     ['tasks', '.task-lists .source-row'],
-    ['address-books', '.address-books .source-row, .address-books .connection-offer'],
+    ['address-books', '.address-books .source-row, .address-books .offer'],
   ]) {
     await click($(`#settings-${id}`))
     await until(id, () => $(rows))

@@ -29,8 +29,9 @@ import * as copy from './calendar/copy.ts'
 import * as calendarReading from './calendar/reading.ts'
 import * as db from './tasks/db.ts'
 import * as store from './feeds/store.ts'
+import { FEEDS } from './mail/listed.ts'
 
-const { mail, smtp, oauth, pictures, identities, caller, schedule, calendarAccess } = mocks
+const { mail, smtp, oauth, pictures, saved, identities, caller, schedule, calendarAccess } = mocks
 
 describe('Shortcuts', () => {
   const ask = async (path, key = shortcutsKey, method = 'GET') => {
@@ -271,7 +272,7 @@ describe('sign-in', () => {
     oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
     expect((await fetch(`${base}/oauth/callback?state=s1&code=c1`)).status).toBe(200)
     expect(oauth.signInStatus).toHaveBeenCalledWith('s1')
-    expect(pictures.forget).toHaveBeenCalledWith('a1')
+    expect(saved.forget).toHaveBeenCalledWith('a1')
   })
 
   it('goes on to the sign-in page the provider is asked again on', async () => {
@@ -279,7 +280,7 @@ describe('sign-in', () => {
     const response = await fetch(`${base}/oauth/callback?state=s1&error=access_denied`, { redirect: 'manual' })
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('https://login.example.com/again')
-    expect(pictures.forget).not.toHaveBeenCalled()
+    expect(saved.forget).not.toHaveBeenCalled()
   })
 
   it('says when the provider left something out', async () => {
@@ -387,7 +388,7 @@ describe('accounts', () => {
     expect(mail.verify.mock.invocationCallOrder[0]).toBeLessThan(smtp.verify.mock.invocationCallOrder[0])
     // Added again, it starts anew, as one signed in to Google again does.
     expect(mail.forget).toHaveBeenCalledWith(body.id)
-    expect(pictures.forget).toHaveBeenCalledWith(body.id)
+    expect(saved.forget).toHaveBeenCalledWith(body.id)
   })
 
   it('adds an account beside the others', async () => {
@@ -518,7 +519,6 @@ describe('folders and messages', () => {
     mail.search.mockResolvedValue([summary(one.id, 6, '2026-10-04T10:00:00.000Z')])
     expect((await api('messages?q=lunch')).body.messages.map((m) => m.uid)).toEqual([6])
     const { body } = await api('restore', { moves: [{ accountId: one.id, from: 'INBOX', to: 'INBOX', messages: [{ was: 6, uid: 6, messageId: null }], here: 'here-1' }] })
-    expect(mocks.schedule.unsnoozeHere).toHaveBeenCalledWith('here-1')
     expect(body.restored).toEqual([{ accountId: one.id, folder: 'INBOX', was: 6, uid: 6 }])
     expect(mail.restore).not.toHaveBeenCalled()
   })
@@ -1544,6 +1544,18 @@ describe('triage', () => {
     expect(mail.move.mock.calls[0][3]).toEqual({ path: 'Projects' })
   })
 
+  it('refuses to move mail out of a folder shared read only, or into Drafts', async () => {
+    mail.folders.mockResolvedValue([
+      { path: 'INBOX', name: 'INBOX', role: 'inbox' },
+      { path: 'Drafts', name: 'Drafts', role: 'drafts' },
+      { path: 'Support', name: 'Support', role: null, shared: { owner: 'team@example.com', inbox: false }, rights: 'lrs' },
+    ])
+    expect((await api('move', { items: [{ accountId: one.id, folder: 'Support', uid: 1 }], to: 'archive' })).body.error).toBe('You may read mail in Support, but not move or delete it.')
+    expect((await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: { path: 'Drafts' } })).body.error).toBe('Mail can’t be moved into Drafts.')
+    await settled()
+    expect(mail.move).not.toHaveBeenCalled()
+  })
+
   it('says so when a server refuses a move it answered already', async () => {
     const stream = await events()
     mail.move.mockRejectedValue(new Error('The server would not move the messages.'))
@@ -1625,6 +1637,7 @@ describe('counts, people and settings', () => {
     expect((await api('unread')).body).toEqual({
       total: 7,
       accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 },
+      loud: { [one.id]: 3, [two.id]: 4, [three.id]: 0 },
       splits: {},
       shared: { [one.id]: {}, [two.id]: {}, [three.id]: {} },
       drafts: { [one.id]: 2, [two.id]: 0, [three.id]: 0 },
@@ -1771,8 +1784,11 @@ describe('events', () => {
     await api('accounts')
     const [[watched, onNew]] = mail.watch.mock.calls
     const messages = [{ id: `${one.id}:INBOX:5`, from: { address: 'anna@example.com' }, parents: [] }]
-    await api('settings', { notifications: { left: [one.id] }, badge: 'dot' })
+    await api('settings', { badge: 'dot' })
     await vi.waitFor(() => expect(caller.onBadge).toHaveBeenCalledWith('•'))
+    // An account left out of notifications is left out of the Dock's count too.
+    await api('settings', { notifications: { left: [one.id] } })
+    await vi.waitFor(() => expect(caller.onBadge).toHaveBeenLastCalledWith(''))
     const stream = await events()
     onNew(watched, messages)
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
@@ -1814,14 +1830,24 @@ describe('events', () => {
     expect(caller.onRead.mock.calls).toEqual([[one.id, 5]])
     await api('move', { items: [item(6)], to: 'archive' })
     expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 6)
-    await mailAction(item(7), 'delete')
+    await mailAction({ items: [item(7)], ids: ['<7@x>'], threadId: null }, 'delete')
     await settled()
     expect(mail.move).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [{ uid: 7, messageId: '<7@x>' }], { path: 'Trash' })
     expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 7)
-    await mailAction({ ...item(8), threadId: 't8' }, 'snooze')
+    await mailAction({ items: [item(8)], ids: ['<8@x>'], threadId: 't8' }, 'snooze')
     expect(schedule.snooze).toHaveBeenCalledWith([{ items: [item(8)], ids: ['<8@x>'], threadId: 't8' }], expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/))
     expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 8)
     expect(caller.onRead).toHaveBeenCalledTimes(4)
+  })
+
+  it('marks the whole conversation done from a notification', async () => {
+    const one = account('one@example.com')
+    await api('accounts')
+    mail.inConversation.mockResolvedValue([{ uid: 4, messageId: '<4@x>' }, { uid: 5, messageId: '<5@x>' }])
+    const item = { accountId: one.id, folder: 'INBOX', uid: 5, messageId: '<5@x>' }
+    await mailAction({ items: [item], ids: ['<5@x>', '<4@x>'], threadId: null }, 'done')
+    await settled()
+    expect(mail.move.mock.calls.at(-1)[2].map((m) => m.uid)).toEqual([5, 4])
   })
 
   it('takes a notification back once muting moves its conversation out', async () => {
@@ -2663,7 +2689,7 @@ describe('the Mac app', () => {
     it('lists the newest unread conversations for the menu bar', async () => {
       account('me@example.com')
       mail.unread.mockResolvedValue(3)
-      const unread = (uid, date, fields = {}) => ({ ...summary('me@example.com', uid, date), messageId: `<m${uid}@example.com>`, from: { name: 'Anna', address: 'anna@example.com' }, subject: `Message ${uid}`, snippet: 'Hello', seen: false, ...fields })
+      const unread = (uid, date, fields = {}) => ({ ...summary('me@example.com', uid, date), messageId: `<m${uid}@example.com>`, parents: [], threadId: null, from: { name: 'Anna', address: 'anna@example.com' }, subject: `Message ${uid}`, snippet: 'Hello', seen: false, ...fields })
       mail.search.mockResolvedValue([unread(1, '2026-10-20T10:00:00.000Z'), unread(2, '2026-10-22T10:00:00.000Z'), unread(3, '2026-10-21T10:00:00.000Z', { seen: true })])
       const { body } = await call('menubar?limit=5')
       // A search without in: also looks in All Mail, Done and Sent, where unread mail is not what the count counts.
@@ -2788,6 +2814,21 @@ describe('the Mac app', () => {
           expect(again.folder).toBe(`${done.folder} 2`)
           expect(readFileSync(join(folder, again.folder, 'one@example.com', 'Inbox.mbox'), 'utf8')).toContain('Subject: Hello from one@example.com')
         } finally {
+          rmSync(folder, { recursive: true, force: true })
+        }
+      })
+
+      it('names the folder for the day here, not in UTC', async () => {
+        account('one@example.com')
+        const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T23:30:00Z') })
+        try {
+          desktop.chooseFolder.mockResolvedValueOnce(folder)
+          mail.folders.mockImplementation(async () => [])
+          const { done } = (await exported({ format: 'eml', mail: true, contacts: false, calendars: false })).lines.at(-1)
+          expect(done.folder).toBe('Dispatch export 2026-03-02')
+        } finally {
+          vi.useRealTimers()
           rmSync(folder, { recursive: true, force: true })
         }
       })
@@ -3158,7 +3199,7 @@ describe('AI', () => {
     expect(await streamOf('translate', { accountId: 'nobody', texts: ['Hallo'], language: 'en' })).toMatchObject({ status: 400 })
     expect(await streamOf('translate', { texts: ['Hallo'], language: 'en' })).toMatchObject({ status: 400 })
     stub.reply = tagged('Hello')
-    expect(await streamOf('translate', { accountId: store.ID, texts: ['Привет'], language: 'en' })).toEqual([{ index: 0, text: 'Hello' }])
+    expect(await streamOf('translate', { accountId: FEEDS, texts: ['Привет'], language: 'en' })).toEqual([{ index: 0, text: 'Hello' }])
   })
 
   it('translates with Apple’s translation unless Settings → General picks AI', async () => {

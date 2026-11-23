@@ -1,6 +1,6 @@
 import { CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { FEEDS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useAsked } from '../useCalled'
 import type { QuickLook } from './FileViewer'
@@ -19,17 +19,17 @@ import { FileCount } from '../components/FileCard'
 import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
 import { Label } from './MessageList'
-import type { Thread } from './threads'
+import { subjectOf, type Thread } from './threads'
 import { t, tn, tx } from '../i18n'
-import { shortDate, stamp } from '../times'
+import { describe, shortDate } from '../times'
 import { FindBar } from '../components/FindBar'
 import { useConversationFind } from './useConversationFind'
 import { titled, useKey } from '../keys'
+import { stepped } from '../listKeys'
 import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, recipientName, senderName, type Field } from './Recipients'
 import { linkCommands, pageLink, type Images } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
-import type { Account } from '../../../server/api/accounts.js'
 import type { EventDraft, Invite } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import type { TaskSuggestion } from '../../../server/api/ai.js'
@@ -58,9 +58,8 @@ export type Props = {
   thread: Thread
   /** The whole conversation, oldest first; where it can't be looked up, the thread's own messages. */
   conversation: Summary[]
-  account?: Account
-  /** The account's other addresses that are also the user's (Send as, Gmail's send-as). */
-  aliases?: string[]
+  /** Whether a person is the user, shown as "Me" and not taken as an invitation's guest. */
+  isOwn: (p: Person) => boolean
   /** Source of message bodies; those fetched ahead are available immediately. */
   bodies: Bodies
   images: Images
@@ -149,7 +148,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, isOwn: own, bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of a feed item's title link.
   const { open: openMenu, menu } = useContextMenu({ withKeys: true })
   const key = useKey()
@@ -236,7 +235,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   }
 
   function go(delta: number) {
-    show(list[Math.max(0, Math.min(list.length - 1, focused + delta))])
+    show(list[stepped(focused, delta, list.length)])
     setPicked(true)
   }
 
@@ -345,11 +344,6 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [focusId, toggled])
 
-  // Whether a person is the user: the account's address or one it sends as. Shown as "Me" and not treated as an invitation guest.
-  const own = (p: Person) => {
-    const address = p.address?.toLowerCase()
-    return Boolean(address) && (address === account?.email.toLowerCase() || aliases.some((a) => a.toLowerCase() === address))
-  }
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || conversation.findLast((m) => !m.draft && !own(m.from)) || newest
   // AI reads the messages from the server, which holds no quoted ones; their replies' quotes carry them.
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
@@ -362,7 +356,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !own(m.from) ? () => onPerson(m.from) : undefined)
   const feedTitle = (m: Summary) => t('Show {feed}', { feed: displayName(m.from) })
   // Screen-reader label for a message: sender and date.
-  const heard = (m: Summary) => t('From {name}, {date}', { name: senderName(m.from, own), date: stamp(new Date(m.date)) })
+  const heard = (m: Summary) => t('From {name}, {date}', { name: senderName(m.from, own), date: describe(new Date(m.date), new Date(), { inSentence: true }) })
 
   return (
     <div className="reader" ref={root}>
@@ -379,10 +373,10 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
           {/* A feed item's title links to its page. */}
           {thread.latest.link ? (
             <a className="title-link" {...pageLink(thread.latest.link, key('browser'), onOpenLink, (e) => openMenu(e, linkCommands(thread.latest.link!, onOpenLink, onOpenAs, opensBehind)))}>
-              {subject || t('(no subject)')}
+              {subjectOf(subject)}
             </a>
           ) : (
-            heading.translations?.[0] ? <span title={thread.subject}>{subject}</span> : subject || t('(no subject)')
+            heading.translations?.[0] ? <span title={thread.subject}>{subject}</span> : subjectOf(subject)
           )}
           {muted && <span className="tag">{t('Muted')}</span>}
           {labels.map((l) => (
@@ -522,7 +516,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                           />
                         )}
                       </div>
-                      <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : stamp(new Date(m.date))}</time>
+                      <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : describe(new Date(m.date))}</time>
                       {/* The buttons preserve the text selection, which the reply quotes. */}
                       {!m.draft && thread.accountId !== FEEDS && (
                         <span className="message-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>

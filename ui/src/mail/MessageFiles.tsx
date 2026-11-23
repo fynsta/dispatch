@@ -2,9 +2,10 @@ import { Download } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { attachmentUrl, thumbnailUrl } from '../api'
 import { dragOut, FileCard, looking } from '../components/FileCard'
-import { hasPages, isPicture } from '../../../server/mail/filekinds.ts'
+import { hasPages, isCalendarFile, isPass, isPicture } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
-import { titled, useKey } from '../keys'
+import { useKey } from '../keys'
+import { Action } from '../components/Action'
 import { size } from '../sizes'
 import type { QuickLook } from './FileViewer'
 import type { Message, Summary } from '../../../server/api/mail.js'
@@ -13,9 +14,7 @@ type File = Message['attachments'][number]
 
 /** Whether a card above `message` already shows `file`: its invitation, or its boarding pass. */
 export function shownAbove(file: File, message: Message) {
-  const invitation = /^(text\/calendar|application\/ics)$/i.test(file.contentType) || /\.ics$/i.test(file.filename)
-  const pass = /^application\/vnd\.apple\.pkpass$/i.test(file.contentType) || /\.pkpass$/i.test(file.filename)
-  return Boolean((message.invite && invitation) || (message.flights?.length && pass))
+  return Boolean((message.invite && isCalendarFile(file)) || (message.flights?.length && isPass(file)))
 }
 
 /** Arrows move between a message's files, Esc leaves them for the message. */
@@ -85,9 +84,14 @@ export function MessageFiles({ summary, message, thumbnails, quickLook, onSaveAl
         )}
       </div>
       {onSaveAll && files.length > 1 && (
-        <button className="icon message-files-save" aria-label={t('Save all')} title={titled(t('Save all {n} attachments in one folder ({size})', { n: files.length, size: total }), key('save-attachments'))} onClick={() => onSaveAll(summary)}>
-          <Download size={15} />
-        </button>
+        <Action
+          className="message-files-save"
+          icon={<Download size={15} />}
+          label={t('Save all')}
+          tip={t('Save all {n} attachments in one folder ({size})', { n: files.length, size: total })}
+          keys={key('save-attachments')}
+          onClick={() => onSaveAll(summary)}
+        />
       )}
     </div>
   )

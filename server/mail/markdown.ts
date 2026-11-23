@@ -15,21 +15,51 @@ export const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
 // Headings only slightly larger than body text, unlike the browser defaults.
 const HEADING_STYLE: Record<number, string> = { 1: 'font-size:1.4em', 2: 'font-size:1.2em', 3: 'font-size:1.05em' }
 
-/** A link target: http(s), mailto and cid pass; no scheme means web (or mailto for a bare address); other schemes return null. */
-function address(url: string): string | null {
+/** Whether HTML's element makes its text bold, by its tag and its font-weight; Google Docs wraps what it copies in a <b> it sets normal. */
+export const isBold = (tag: string, weight = '') =>
+  /^(bold|bolder|[6-9]00)$/i.test(weight.trim()) || (/^(b|strong)$/i.test(tag) && !/^(normal|lighter|[1-5]00)$/i.test(weight.trim()))
+
+/** Whether HTML's element makes its text italic, by its tag and its font-style. */
+export const isItalic = (tag: string, style = '') => /^(italic|oblique)$/i.test(style.trim()) || (/^(i|em)$/i.test(tag) && !/^normal$/i.test(style.trim()))
+
+/**
+ * A link's target as written or typed: http(s), mailto and cid pass; no scheme means web (or mailto for a bare address),
+ * and a host's port ("example.com:8080") is no scheme; other schemes, and nothing, give null.
+ */
+export function linkTarget(typed: string): string | null {
+  const url = typed.trim()
   if (/^(?:https?|mailto|cid):/i.test(url)) return url
-  if (/^[a-z][\w+.-]*:/i.test(url)) return null
+  if (!url || /^[a-z][\w+.-]*:(?!\d)/i.test(url)) return null
   return url.includes('@') && !url.includes('/') ? `mailto:${url}` : `https://${url}`
 }
 
 /**
- * RegExp source for a bare URL. It stops before trailing punctuation and before a closing parenthesis that has no opener
- * inside the URL, as in "(see https://example.com)", but keeps balanced parentheses (Wikipedia URLs).
+ * RegExp source for a bare URL. It stops before trailing punctuation, curly quotes and a closing parenthesis that has
+ * no opener inside the URL, as in "(see https://example.com)", but keeps balanced parentheses (Wikipedia URLs).
  */
-export const BARE_ADDRESS = String.raw`https?:\/\/(?:\([^\s<>"()]*\)|[^\s<>"()])*(?:\([^\s<>"()]*\)|[^\s<>".,;:!?()\]'])`
+export const BARE_ADDRESS = String.raw`https?:\/\/(?:\([^\s<>"“”()]*\)|[^\s<>"“”()])*(?:\([^\s<>"“”()]*\)|[^\s<>"“”.,;:!?()\]'’])`
+
+export const addressesIn = (text: string) => [...text.matchAll(new RegExp(BARE_ADDRESS, 'g'))].map((match) => match[0])
+
+/** The text nodes of an HTML mail whose URLs the reader turns into links: none inside a link, a field, a script or a style. */
+export function linkableTexts(doc: Document) {
+  const walker = doc.createTreeWalker(doc.body, 4 /* NodeFilter.SHOW_TEXT */)
+  const texts: Text[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode())
+    if (/https?:\/\//.test(node.nodeValue!) && !node.parentElement?.closest('a, button, textarea, select, script, style, title, [contenteditable]')) texts.push(node as Text)
+  return texts
+}
+
+const PICTURE = String.raw`!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)`
+
+/** Every picture in Markdown, `![name](src)`: its name in group 1, its src in group 2. */
+export const PICTURES = new RegExp(PICTURE, 'g')
+
+/** A picture as Markdown writes it. */
+export const pictureMarkdown = (name: string, src: string) => `![${name.replace(/[[\]]/g, '')}](${src})`
 
 // Code spans, escapes, images, links and bare URLs: emphasis markers are never parsed inside these.
-const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\([\\\x60*_[\]()#+\-.!>~])|!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${BARE_ADDRESS})`, 'g')
+const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\([\\\x60*_[\]()#+\-.!>~])|${PICTURE}|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${BARE_ADDRESS})`, 'g')
 
 /** Inline Markdown (one line or paragraph) to HTML. */
 export function inline(text: string, inLink = false): string {
@@ -39,13 +69,13 @@ export function inline(text: string, inLink = false): string {
     if (code !== undefined) return keep(`<code>${escapeHtml(code.trim() || code)}</code>`)
     if (escaped) return keep(escapeHtml(escaped))
     if (src !== undefined) {
-      const url = address(src)
+      const url = linkTarget(src)
       return url ? keep(`<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="max-width:100%">`) : keep(escapeHtml(whole))
     }
     // No links inside link text: that would nest <a> elements.
     if (inLink && (label !== undefined || bare)) return keep(escapeHtml(whole))
     if (label !== undefined) {
-      const url = address(href)
+      const url = linkTarget(href)
       return url ? keep(`<a href="${escapeHtml(url)}">${inline(label, true)}</a>`) : keep(escapeHtml(whole))
     }
     return keep(`<a href="${escapeHtml(bare)}">${escapeHtml(bare)}</a>`)
@@ -58,6 +88,20 @@ export function inline(text: string, inLink = false): string {
     .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<s>$1</s>')
     .replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)])
 }
+
+/** Inline Markdown as the text it shows: code, escapes and links as their text, pictures as their name, without emphasis marks. */
+function inlineText(text: string): string {
+  return text
+    .replace(TOKENS, (whole, ticks, code, escaped, alt, src, label, href, bare) => code ?? escaped ?? alt ?? (label !== undefined ? inlineText(label) : bare))
+    .replace(/(\*\*\*|\*\*|__|\*|~~)(?=\S)(.*?\S)\1/g, '$2')
+}
+
+/** The first line Markdown shows, as plain text, without the quote, heading or list mark it starts with. */
+export const firstLineOf = (markdown: string) =>
+  markdown
+    .split('\n')
+    .map((line) => inlineText(line.replace(/^ {0,3}> ?/, '').replace(HEADING, '$2').replace(LIST_ITEM, '')).trim())
+    .find(Boolean) ?? ''
 
 /** Block-level Markdown lines to HTML. A single line break stays a line break. */
 function blocks(lines: string[]): string {
@@ -129,6 +173,9 @@ export const plainOf = (markdown: string | null | undefined) =>
 export const QUOTE_START = '<div data-dispatch-quote>'
 // Classic Outlook shows mail without a font in Times. 'DM Sans Variable' is only in Dispatch's own reader.
 export const WRITTEN_START = `<div dir="auto" style="font-family:'DM Sans Variable',-apple-system,'Helvetica Neue',Arial,sans-serif">`
+
+/** The files a message sends: its attachments, and the pictures that `written` (its text or HTML) still shows. */
+export const sentFiles = <A extends { cid?: string }>(attachments: A[], written: string): A[] => attachments.filter((a) => !a.cid || written.includes(`cid:${a.cid}`))
 
 /** The message HTML: the written text followed by the quoted original, if any. */
 export const messageHtml = (markdown: string | null | undefined, quote?: string | null) =>

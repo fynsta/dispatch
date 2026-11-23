@@ -17,7 +17,7 @@ import * as keychain from './keychain.ts'
 import { contentOf, decoded, entity, signedParts, valueOf, withContent } from '../text/mime.ts'
 import { computer } from '../text/system.ts'
 import { refusal } from '../refusal.ts'
-import { language, t } from '../text/words.ts'
+import { locale, t } from '../text/words.ts'
 
 /**
  * S/MIME: verifies signed mail, decrypts mail encrypted to a certificate the user imported, signs outgoing mail with it
@@ -137,14 +137,20 @@ function rootsHere() {
 const EMAIL_PROTECTION = '1.3.6.1.5.5.7.3.4'
 const ANY_USE = '2.5.29.37.0'
 
+/** Whether the certificate may protect mail: it has no extended key usage, or one that allows email. */
+const forMail = (cert: X509Certificate) => !cert.keyUsage || cert.keyUsage.includes(EMAIL_PROTECTION) || cert.keyUsage.includes(ANY_USE)
+
+/** Why the certificate isn't valid at `at`, phrased to follow "The certificate"; null when it is. */
+const outOfDate = (cert: X509Certificate, at: Date) =>
+  at > new Date(cert.validTo) ? t('expired on {day}', { day: day(new Date(cert.validTo)) }) : at < new Date(cert.validFrom) ? t('isn’t valid yet') : null
+
 /**
  * Whether `chain` (DER, leaf first) validates, with all signatures and dates good at time `at`, up to one of `trusted`
  * (DER; defaults to the system's authorities) or the user's own `anchors`, and the leaf allows email protection when
  * it has an extended key usage.
  */
 export async function trustedByRoots(chain: Buffer[], at: Date, anchors: Buffer[] = [], trusted?: Buffer[]) {
-  const uses = new X509Certificate(chain[0]).keyUsage
-  if (uses && !uses.includes(EMAIL_PROTECTION) && !uses.includes(ANY_USE)) return false
+  if (!forMail(new X509Certificate(chain[0]))) return false
   try {
     const engine = new pkijs.CertificateChainValidationEngine({
       trustedCerts: [...(trusted?.map(certificate) ?? rootsHere()), ...anchors.map(certificate)],
@@ -158,7 +164,7 @@ export async function trustedByRoots(chain: Buffer[], at: Date, anchors: Buffer[
   }
 }
 
-const day = (date: Date) => date.toLocaleDateString(language() === 'de' ? 'de' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+const day = (date: Date) => date.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 
 type Checked = { result: NonNullable<Security['signed']>; content?: Buffer; leaf?: Buffer }
 
@@ -392,11 +398,10 @@ export function unusable(der: Buffer, at = new Date()) {
   } catch {
     return t('can’t be read')
   }
-  if (at > new Date(cert.validTo)) return t('expired on {day}', { day: day(new Date(cert.validTo)) })
-  if (at < new Date(cert.validFrom)) return t('isn’t valid yet')
+  const dated = outOfDate(cert, at)
+  if (dated) return dated
   if (cert.publicKey.asymmetricKeyType !== 'rsa') return t('has a kind of key Dispatch can’t encrypt to yet')
-  if (cert.keyUsage && !cert.keyUsage.includes('1.3.6.1.5.5.7.3.4') && !cert.keyUsage.includes('2.5.29.37.0')) return t('isn’t for mail')
-  return null
+  return forMail(cert) ? null : t('isn’t for mail')
 }
 
 /**
@@ -482,10 +487,7 @@ export function keychainProblem(der: Buffer, at = new Date()) {
     return t('can’t be read')
   }
   if (!addressesOf(der).length) return t('isn’t for an email address')
-  if (at > new Date(cert.validTo)) return t('expired on {day}', { day: day(new Date(cert.validTo)) })
-  if (at < new Date(cert.validFrom)) return t('isn’t valid yet')
-  if (cert.keyUsage && !cert.keyUsage.includes(EMAIL_PROTECTION) && !cert.keyUsage.includes(ANY_USE)) return t('isn’t for mail')
-  return null
+  return outOfDate(cert, at) ?? (forMail(cert) ? null : t('isn’t for mail'))
 }
 
 const keychainId = (der: Buffer) => createHash('sha256').update(der).digest('hex')

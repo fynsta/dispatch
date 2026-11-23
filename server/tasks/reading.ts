@@ -14,15 +14,14 @@ const ALL = { time: true, important: true, steps: true, reminder: true, repeat: 
 export type TaskRead = TaskRow & { message_id: string | null; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null; position: number | null }
 
 /**
- * All task lists, ordered by account, then Reminders, then local lists (the first local list first); by name within
- * each. `source` is 'local' or the account ID; `keeps` the features the list supports beyond title, notes and done;
+ * All task lists, ordered by account, then local lists (the first local list first), then Reminders; by name within
+ * each, a name given in Dispatch over its source's. `source` is 'local' or the account ID; `keeps` the features the list supports beyond title, notes and done;
  * `waiting` whether changes are queued for its server.
  */
 export function lists(): TaskList[] {
   const accounts = listAccounts()
-  // Accounts first, then Reminders, then local.
-  const order = (source: string) => (source === LOCAL ? accounts.length + 1 : source === REMINDERS ? accounts.length : accounts.findIndex((a: { id: string }) => a.id === source))
-  return (data().prepare('SELECT id, source, name, color, writable, hidden, error FROM lists').all() as Pick<ListRow, 'id' | 'source' | 'name' | 'color' | 'writable' | 'hidden' | 'error'>[])
+  const order = (source: string) => (source === REMINDERS ? accounts.length + 1 : source === LOCAL ? accounts.length : accounts.findIndex((a: { id: string }) => a.id === source))
+  return (data().prepare('SELECT id, source, coalesce(own_name, name) AS name, coalesce(own_color, color) AS color, writable, hidden, error FROM lists').all() as Pick<ListRow, 'id' | 'source' | 'name' | 'color' | 'writable' | 'hidden' | 'error'>[])
     .flatMap((l) => {
       const kind = kindOf(l)
       if (!kind) return []

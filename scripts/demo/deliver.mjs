@@ -2,10 +2,11 @@
 // as another mail server would deliver it, so that the connection idling in the inbox hears of it.
 //   node scripts/demo/deliver.mjs '{ "to": "mila@test.local", "from": "Lena <lena@test.local>", "subject": "Hi", "html": "<p>Hi</p>" }'
 import { rawMessage } from '../../test/fake-imap.ts'
-import { imapAs } from './seeding.mjs'
+import { imapAs } from '../../test/mail-servers.ts'
+import { contentOf, DOVECOT } from './seeding.mjs'
 
 const m = JSON.parse(process.argv[2])
-const client = await imapAs(m.to)
+const client = await imapAs(m.to, DOVECOT)
 await client.append(
   'INBOX',
   rawMessage({
@@ -16,8 +17,7 @@ await client.append(
     messageId: `<${Date.now()}.${Math.random().toString(36).slice(2)}@demo.local>`,
     // More `headers`, such as a list's List-Id.
     headers: m.headers ?? [],
-    contentType: `${m.html ? 'text/html' : 'text/plain'}; charset=utf-8`,
-    body: m.html ?? m.text ?? '',
+    ...contentOf(m),
   }),
 )
 await client.logout()

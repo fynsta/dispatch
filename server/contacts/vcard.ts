@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { components, contentText, escapeText, quotedPrintable, unescape, type Component, type Line } from '../text/contentlines.ts'
 import { isAddress } from '../text/addresses.ts'
+import { mailtoAddress } from '../mail/mailto.ts'
 import type { AddressLabels } from './address-labels.ts'
-import { birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details.ts'
+import { birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, Phone, Place } from './details.ts'
+import type { Photo, Picture } from './photos.ts'
 
 /*
  * vCard (RFC 2426 and 6350) as CardDAV address books store contacts: read to identify people, written for Save to
@@ -23,35 +25,6 @@ export function readCards(text: string) {
     .filter((card) => card.addresses.length || (card.name && card.details.birthday))
 }
 
-export type Photo = PhotoData | { url: string }
-/** A picture's bytes. */
-export type PhotoData = { type: string; data: Buffer }
-/** A contact's picture as queued writes store it: bytes in base64. */
-export type Picture = { type: string; data: string }
-
-// What a picture may be: never SVG or HTML, which could run in the window.
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-const LARGEST = 5_000_000
-
-/** The picture in an HTTP response, or null for a failed response, one that is no picture or one too large for one. */
-export async function photoFrom(response: Response): Promise<PhotoData | null> {
-  const type = (response.headers.get('content-type') ?? 'image/jpeg').split(';')[0].trim().toLowerCase()
-  if (!response.ok || !IMAGE_TYPES.includes(type) || Number(response.headers.get('content-length')) > LARGEST) return null
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for await (const chunk of response.body ?? []) {
-    size += chunk.length
-    if (size > LARGEST) return null
-    chunks.push(chunk)
-  }
-  return { type, data: Buffer.concat(chunks) }
-}
-
-/** The picture in an HTTP response in base64, or null for a failed response. */
-export async function pictureFrom(response: Response): Promise<Picture | null> {
-  const photo = await photoFrom(response)
-  return photo && { type: photo.type, data: photo.data.toString('base64') }
-}
 /** `updated` is the card's REV as an ISO time. */
 export type Card = { uid: string | null; name: string; addresses: string[]; labels: AddressLabels; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails; updated: string | null }
 
@@ -64,7 +37,7 @@ const linesOf = (card: Component): Line[] =>
     return { ...l, name: l.name.slice(l.name.lastIndexOf('.') + 1), ...(encoded && { value: quotedPrintable(l.value, l.params.CHARSET) }) }
   })
 
-const emailOf = (line: Line) => line.value.replace(/^mailto:/i, '').trim().toLowerCase()
+const emailOf = (line: Line) => mailtoAddress(line.value)
 /** A property's group (`item1` of `item1.EMAIL`, named or written out as a line), or null. */
 const lineGroup = (line: string) => /^([^.:;]+)\./.exec(line)?.[1]?.toLowerCase() ?? null
 // Apple's own labels, such as `_$!<Work>!$_`, are kinds rather than labels the user typed.
@@ -151,7 +124,7 @@ export function readGroups(text: string) {
       const members = lines
         .filter((l) => l.name === 'MEMBER' || l.name === 'X-ADDRESSBOOKSERVER-MEMBER')
         .map((l) => l.value.trim())
-        .map((v) => (/^mailto:/i.test(v) ? { address: v.slice(7).toLowerCase() } : { uid: v.replace(/^urn:uuid:/i, '') }))
+        .map((v) => (/^mailto:/i.test(v) ? { address: mailtoAddress(v) } : { uid: v.replace(/^urn:uuid:/i, '') }))
       return { uid: value('UID') || null, name: value('FN') || value('N').replace(/;+$/, ''), members }
     })
     .filter((g) => g.name)
@@ -213,14 +186,14 @@ function rewritten(lines: string[], dropped: (line: string) => boolean, add: str
 const withLines = (text: string, drop: string[], add: string[]) => rewritten(unfolded(text), (l) => drop.includes(local(l)), add)
 
 /** Splits a full name as Outlook and Apple show it: first word given name, the rest family name. A Western-name guess, so an unchanged name keeps its existing parts. */
-export const nameParts = (name: string) => {
+export const givenAndFamily = (name: string) => {
   const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
   return { given, family: rest.join(' ') }
 }
 
 /** The FN and N lines for a name. */
 const nameLines = (name: string) => {
-  const { given, family } = nameParts(name)
+  const { given, family } = givenAndFamily(name)
   return [`FN:${escapeText(name)}`, `N:${escapeText(family)};${escapeText(given)};;;`]
 }
 
@@ -233,7 +206,7 @@ const nameLines = (name: string) => {
 export function withContact(text: string, { name, organization = '', title = '', addresses, labels = {}, details }: { name: string; organization?: string; title?: string; addresses: string[]; labels?: AddressLabels; details?: ContactDetails }) {
   const lines = unfolded(text)
   const emails = lines.filter((l) => local(l) === 'EMAIL')
-  const valueOf = (line: string) => line.slice(line.indexOf(':') + 1).replace(/^mailto:/i, '').trim().toLowerCase()
+  const valueOf = (line: string) => mailtoAddress(line.slice(line.indexOf(':') + 1))
   const department = parts(lines.find((l) => local(l) === 'ORG')?.split(/:(.*)/s)[1] ?? '')[1] ?? ''
   const card = components(text).find((c) => c.name === 'VCARD')
   const renamed = !card || readCard(card).name !== name
@@ -279,11 +252,8 @@ function detailLines(lines: string[], { phones, places, birthday, websites, note
   const had = lines.filter((l) => DETAIL_LINES.includes(local(l)))
   const same = (name: string, wanted: unknown, parse: (line: Line) => unknown) => had.find((l) => local(l) === name && JSON.stringify(parse(read(l))) === JSON.stringify(wanted))
   const adr = (p: Place) => `;${[p.street.split('\n')[1] ?? '', p.street.split('\n')[0], p.city, p.region, p.postalCode, p.country].map(escapeText).join(';')}`
-  const { year, month, day } = birthday ? birthdayParts(birthday) : { year: null, month: 0, day: 0 }
-  const mm = String(month).padStart(2, '0')
-  const dd = String(day).padStart(2, '0')
   // vCard 3 can't express a birthday without a year; Apple writes 1604 with X-APPLE-OMIT-YEAR.
-  const bday = !birthday ? null : year ? `BDAY:${birthday}` : four ? `BDAY:--${mm}${dd}` : `BDAY;X-APPLE-OMIT-YEAR=1604:1604-${mm}-${dd}`
+  const bday = !birthday ? null : birthdayParts(birthday).year ? `BDAY:${birthday}` : four ? `BDAY:${birthday.replace(/-(\d\d)$/, '$1')}` : `BDAY;X-APPLE-OMIT-YEAR=1604:${in1604(birthday)}`
   return [
     ...phones.map((p) => same('TEL', p, phoneOf) ?? `TEL;TYPE=${TEL_TYPES[p.kind]}:${p.value}`),
     ...places.map((p) => same('ADR', p, placeOf) ?? `ADR;TYPE=${p.kind.toUpperCase()}:${adr(p)}`),

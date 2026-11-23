@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
-import { dayMonth } from '../times'
+import { dayText } from '../times'
 import { named, type Command } from '../components/Palette'
 import { useData } from './data'
 import { useScreen } from './screen'
@@ -40,7 +40,7 @@ export function useBooking() {
       return notify((e as Error).message)
     }
     if (!links.length) return notify(t('No booking links made from messages are open.'))
-    const until = (iso: string) => dayMonth(new Date(iso))
+    const until = (iso: string) => dayText(new Date(iso), new Date(), { inSentence: true })
     setOverlay({
       name: 'palette',
       placeholder: t('Close a booking link…'),

@@ -8,6 +8,7 @@ import { minuteOn } from './calendar'
 import type { Account } from '../../../server/api/accounts.js'
 import type { FreeBusy, Span } from '../../../server/api/calendar.js'
 import type { Person } from '../../../server/api/mail.js'
+import { clamp } from '../../../server/numbers.ts'
 import { addDays, dayKey, msOf, startOfDay } from '../../../server/text/dates.ts'
 
 const HOUR = 3_600_000
@@ -81,7 +82,7 @@ export function GuestTimes({
   const spansDays = end.getTime() > addDays(day, 1).getTime()
   const first = Math.min(FIRST, start.getHours())
   const last = spansDays ? 24 : Math.max(LAST, Math.ceil(minuteOn(day, end.getTime()) / 60))
-  const at = (ms: number) => `${((Math.min(Math.max(minuteOn(day, ms) / 60, first), last) - first) / (last - first)) * 100}%`
+  const at = (ms: number) => `${((clamp(minuteOn(day, ms) / 60, first, last) - first) / (last - first)) * 100}%`
   const width = (from: number, to: number) => `calc(${at(to)} - ${at(from)})`
   const [from, to] = [start.getTime(), end.getTime()]
 

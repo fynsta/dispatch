@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { dateHeader, FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.ts'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providers } from './apis.mjs'
-import { contentOf, dayZero, seedSettings, vevent } from '../seeding.mjs'
+import { calendarOf, contentOf, dayZero, flagsOf, seedSettings } from '../seeding.mjs'
 
 const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS } = process.env
 const seed = JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
@@ -71,8 +71,7 @@ if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 // Each account's mail, on a host of its kind in memory: a message goes to the first account unless it names another by
 // `account` (its address). Gmail's is in All Mail, and in the inbox and the folder of each label it has, as Gmail shows
 // it, and in Starred when starred. A message has `from`, `subject`, `text` (and `html`), `minutesAgo`, `seen`, `starred`, `thread`, `messageId`,
-// `inReplyTo`, `labels`, `headers`, `attachments` ({ filename, type, text }), `ics` (an invitation: { summary, start,
-// minutes, location, organizer }), `meeting` (what Exchange says of it, with its `messageId`: see `meetings` in apis.mjs),
+// `inReplyTo`, `labels`, `headers`, `attachments` ({ filename, type, text }), `invite` (an invitation, as seed.mjs takes it), `meeting` (what Exchange says of it, with its `messageId`: see `meetings` in apis.mjs),
 // `draft` and `sent` (the account's own, in Drafts or Sent), `important` (in Gmail's Important).
 const hostsOf = {
   // Gmail marks Important \Important, which ImapFlow gives no special use.
@@ -90,14 +89,11 @@ const sharedHosts = Object.fromEntries(
     return [m.email, host]
   }),
 )
-/** An `ics` invitation to `account`, a day ahead at 10:00 unless it says. */
-const invitation = (ics, account) =>
-  vevent({ day: 1, at: '10:00', ...ics, uid: `${ics.uid ?? 'demo-invite'}@demo.test`, organizer: ics.organizer.email, organizerName: ics.organizer.name, attendees: [{ address: account.email, name: account.name, rsvp: true }] }, dayZero(seed), 'REQUEST')
 function sourceOf(m, account, date) {
   const own = `${account.name} <${account.email}>`
   const fields = { from: m.from ?? own, to: m.to ?? own, cc: m.cc, subject: m.subject, date: dateHeader(date, m.zone), ...(m.messageId && { messageId: m.messageId }), inReplyTo: m.inReplyTo, references: m.references, headers: m.headers }
   const attachments = (m.attachments ?? []).map((a) => ({ type: 'application/pdf', text: a.filename, ...a }))
-  return rawMessage({ ...fields, ...contentOf({ text: m.text, html: m.html, attachments, calendar: m.ics && { method: 'REQUEST', text: invitation(m.ics, account) } }) })
+  return rawMessage({ ...fields, ...contentOf({ text: m.text, html: m.html, attachments, calendar: calendarOf(m, account, dayZero(seed)) }) })
 }
 for (const m of seed.messages ?? []) {
   const mailbox = sharedMailboxes.find((s) => s.email === m.account)
@@ -105,7 +101,7 @@ for (const m of seed.messages ?? []) {
   const host = mailbox ? sharedHosts[mailbox.email] : hostsOf[account.kind]
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
   const source = sourceOf(m, account, date)
-  const flags = [...(m.seen || m.draft || m.sent ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : []), ...(m.draft ? ['\\Draft'] : [])]
+  const flags = flagsOf(m)
   if (account.kind === 'microsoft') {
     host.add(m.draft ? 'Drafts' : m.sent ? 'Sent' : 'INBOX', { source, flags, internalDate: date })
     continue

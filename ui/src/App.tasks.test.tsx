@@ -219,6 +219,36 @@ describe('the Tasks view', () => {
     expect(document.querySelector('.section-head-heading')).toHaveTextContent('Tasks 1 found')
   })
 
+  it('moves through the tasks from the search field with ↑ and ↓, as People does, and ↵ opens the one picked', async () => {
+    await openTasks()
+    press('/')
+    const field = await screen.findByRole('textbox', { name: 'Search tasks' })
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    expect(picked()).toBe('Make the passport appointment')
+    expect(document.activeElement).toBe(field)
+    fireEvent.keyDown(field, { key: 'ArrowUp' })
+    expect(picked()).toBe('Check the cost estimate')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Title' })))
+  })
+
+  it('deletes one task for # held down', async () => {
+    const server = await openTasks()
+    press('#')
+    press('#', { repeat: true })
+    press('#', { repeat: true })
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
+    expect(server.calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)
+  })
+
+  it('says why a key can’t run on the task picked', async () => {
+    const server = withTasks()
+    server.taskLists[0] = { ...server.taskLists[0], keeps: { ...server.taskLists[0].keeps, reminder: false } }
+    await openTasks(server)
+    press('H', { shiftKey: true })
+    await waitFor(() => expect(toast()).toHaveTextContent('Its list keeps no reminders.'))
+  })
+
   it('shows whom a task’s mail is from in People, as an event’s guests', async () => {
     const server = withTasks()
     server.tasks[0] = { ...server.tasks[0], mail: { ...server.tasks[0].mail!, address: 'anna@acme.de' } }
@@ -460,6 +490,15 @@ describe('a task’s menu', () => {
     await waitFor(() => expect(document.querySelector('.context-menu')).toBeNull())
   })
 
+  it('acts on every task picked when opened on one of them', async () => {
+    const server = await openTasks()
+    press('J', { shiftKey: true })
+    const row = [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('passport'))!
+    fireEvent.contextMenu(row, { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: /Delete/ }))
+    await waitFor(() => expect(server.calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual(['tasks/t1', 'tasks/t22']))
+  })
+
   it('has Delete on the task’s page too', async () => {
     const server = await openTasks()
     fireEvent.click(screen.getByRole('button', { name: /^Delete/ }))
@@ -474,6 +513,8 @@ describe('a task’s menu', () => {
     await waitFor(() => expect(document.querySelector('.week-day.today .day-task')).toBeTruthy())
     fireEvent.contextMenu(document.querySelector('.week-day.today .day-task')!, { clientX: 300, clientY: 120 })
     expect(items()[0]).toBe('Open in Tasks')
+    // Tasks' keys do something else in the calendar.
+    expect(items()).toContain('Done')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Tasks' }))
     await waitFor(() => expect(picked()).toBe('Check the cost estimate'))
   })
@@ -936,6 +977,14 @@ describe('repeating tasks', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(screen.queryByRole('textbox', { name: 'How it repeats' })).toBeNull()
     expect(patches('t1')).toHaveLength(0)
+  })
+
+  it('names the day a weekly one falls on, as its picker does', async () => {
+    const server = withTasks()
+    server.tasks[0].repeat = 'FREQ=WEEKLY'
+    await openTasks(server)
+    const weekday = new Date(`${dayOf(-2)}T00:00`).toLocaleDateString('en', { weekday: 'long' })
+    await waitFor(() => expect(document.querySelector('.task-page')?.textContent).toContain(`Every week on ${weekday}`))
   })
 
   it('says the next one is made when one is done, and Z takes both back', async () => {

@@ -1,13 +1,13 @@
-import { Download, Upload, Wrench } from 'lucide-react'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { Download, Wrench } from 'lucide-react'
+import { useState } from 'react'
 import { call, settingsFileUrl } from '../api'
 import { Choice, Group } from '../components/Controls'
 import { t, tn } from '../i18n'
 import { ExportMail } from './ExportMail'
-import { useWork } from '../useWork'
+import { useImport } from './useImport'
 import type { SectionEntry } from './sections'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Settings, SettingsImported } from '../../../server/api/settings.js'
+import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const advancedSection: SectionEntry = {
@@ -91,35 +91,22 @@ export function AdvancedSettings({
  * accounts it names that aren't here; their part is skipped until they are added and the file is imported again.
  */
 function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
-  const { busy, error, run } = useWork()
-  const [imported, setImported] = useState<SettingsImported | null>(null)
-  const file = useRef<HTMLInputElement>(null)
-
-  function importFile(e: ChangeEvent<HTMLInputElement>) {
-    const chosen = e.target.files?.[0]
-    e.target.value = ''
-    if (!chosen) return
-    setImported(null)
-    run(async () => {
-      const result = await call('POST /api/settings/file', { text: await chosen.text() })
-      setImported(result)
-      onImported?.(result.shown)
-    })
-  }
+  const { busy, error, imported, button } = useImport(async (text) => {
+    const result = await call('POST /api/settings/file', { text })
+    onImported?.(result.shown)
+    return result
+  })
 
   return (
     <>
       <div className="stacked inline">
         <span>{t('Settings file')}</span>
         <span className="settings-file-actions">
-          <button className="ghost" disabled={busy} onClick={() => file.current?.click()}>
-            <Upload size={15} /> {t('Import')}
-          </button>
+          {button(t('Import'), t('Settings file'), '.json,application/json')}
           <a className="ghost" href={settingsFileUrl()} download={t('Dispatch settings.json')}>
             <Download size={15} /> {t('Export')}
           </a>
         </span>
-        <input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Settings file')} onChange={importFile} />
       </div>
       {busy && (
         <p className="muted small">

@@ -90,6 +90,11 @@ describe('blocking someone', () => {
     expect(notices).toEqual([])
   })
 
+  it('takes no half address', () => {
+    for (const half of ['x@', '@', '@pushy.example']) expect(() => block(half)).toThrow('That is no address.')
+    expect(settings().blocked ?? {}).toEqual({})
+  })
+
   it('blocks at once and tells every window', async () => {
     let letGo
     hosts.held = new Promise((resolve) => (letGo = resolve))

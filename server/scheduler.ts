@@ -59,6 +59,9 @@ export function retrying(fn: (again: (ms: number) => void, signal: AbortSignal) 
   return loop
 }
 
+/** The wait in ms after `failures` failures in a row: `first`, twice as long after each, but never longer than `longest`. */
+export const backoff = (first: number, failures: number, longest: number) => Math.min(first * 2 ** failures, longest)
+
 /** Resolves after `ms`, or as soon as it is stopped, so work waiting in it goes on to find itself stopped. */
 export const pause = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -66,6 +69,10 @@ export const pause = (ms: number) =>
     const stop = loop.stop
     loop.stop = () => (stop(), resolve())
   })
+
+/** What `promise` resolves to, or undefined once `ms` pass first. The wait keeps the process alive, as when quitting. */
+export const within = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> =>
+  Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(resolve, ms, undefined))])
 
 /**
  * `fn`, run one at a time: called while it runs, it runs once more when it ends, and the caller gets the run that ends
@@ -101,21 +108,6 @@ export function pool(atOnce: number) {
       busy--
       waiting.shift()?.()
     }
-  }
-}
-
-/** A Map whose entries hold for `ms` after they are set, or as long as `ms(value)` says, as a failure for less. */
-export function expiring<K, V>(ms: number | ((value: V) => number)) {
-  const kept: Map<K, { value: V; at: number }> = new Map()
-  const holds = ({ value, at }: { value: V; at: number }) => Date.now() - at < (typeof ms === 'number' ? ms : ms(value))
-  return {
-    get(key: K) {
-      const entry = kept.get(key)
-      return entry && holds(entry) ? entry.value : undefined
-    },
-    set: (key: K, value: V) => void kept.set(key, { value, at: Date.now() }),
-    delete: (key: K) => kept.delete(key),
-    clear: () => kept.clear(),
   }
 }
 

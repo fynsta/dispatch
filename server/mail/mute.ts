@@ -9,7 +9,6 @@ import * as outbox from './outbox.ts'
 import type { Conversation, Item } from '../api/mail.js'
 import type { Moved } from './outboxActions.ts'
 import * as finding from './finding.ts'
-import * as changes from './changes.ts'
 
 const DONE = { role: 'archive' }
 
@@ -41,7 +40,7 @@ const matches = (entry: Entry, { threadId, ids = [], list }: { threadId?: string
 const entryFor = (list: Entry[], accountId: string, m: Arrived) =>
   list.find((e) => e.accountId === accountId && matches(e, { threadId: m.threadId, ids: ([m.messageId, ...(m.parents ?? [])].filter(Boolean) as string[]), list: m.list }))
 
-/** Whether a message belongs to a muted conversation (muffle would move it out of the inbox). */
+/** Whether a message belongs to a muted conversation (`filings` would move it out of the inbox). */
 export const isMuted = (account: Account, m: Arrived) => Boolean(entryFor(muted(), account.id, m))
 
 /** For the UI: muted conversations (thread IDs and Message-IDs) and muted lists (List-Id and name). */
@@ -121,31 +120,18 @@ onMoved(({ items, to }) => {
 })
 
 /**
- * Moves the new inbox `messages` that belong to muted conversations to Done, marked read, and returns the rest. Their
- * Message-IDs are added to the conversation so replies to them are recognized too.
+ * What becomes of the new inbox `messages` that belong to muted conversations: read, in Done. Their Message-IDs are
+ * added to the conversation so replies to them are recognized too.
  */
-export async function muffle<M extends Arrived>(account: Account, messages: M[]) {
+export function filings<M extends Arrived>(account: Account, messages: M[]) {
   const all = muted()
   const hits = messages.filter((m) => entryFor(all, account.id, m))
-  if (!hits.length) return messages
+  if (!hits.length) return []
   saveMuted(
     all.map((e) => {
       const more = e.list ? [] : hits.filter((m) => entryFor([e], account.id, m)).map((m) => m.messageId)
       return more.length ? { ...e, ids: [...new Set([...e.ids, ...(more.filter(Boolean) as string[])])] } : e
     }),
   )
-  await changes.refresh(account, 'INBOX')
-  await changes.setFlag(account, 'INBOX', hits.map((m) => m.uid), '\\Seen', true)
-  await changes.move(account, 'INBOX', hits.map((m) => ({ uid: m.uid, messageId: m.messageId })), { role: 'archive' })
-  return messages.filter((m) => !hits.includes(m))
-}
-
-/** Mutes mail that arrived while Dispatch wasn't running; returns how many messages left the inbox. */
-export async function sweep(account: Account) {
-  let count = 0
-  for (const entry of muted().filter((e) => e.accountId === account.id)) {
-    const found: Arrived[] = await (entry.list ? finding.inList(account, 'INBOX', entry.list) : finding.inConversation(account, 'INBOX', entry))
-    count += found.length - (await muffle(account, found)).length
-  }
-  return count
+  return hits.map((message) => ({ message, flags: ['\\Seen'], to: DONE }))
 }

@@ -2,6 +2,7 @@
 // notification icons (desktop/notify.ts). Color names are English, marked with `phrase`.
 
 import { phrase } from './text/i18n.ts'
+import { localOf } from './text/addresses.ts'
 
 type Colored = { id: string; color?: number | null }
 type Owned = { color?: string | null; source?: string } | undefined
@@ -24,18 +25,22 @@ export const hueOf = (account: Colored): number => account.color ?? COLORS[[...a
 /** The #rrggbb a color given as text starts with, in lowercase (CalDAV and Apple add an alpha: #rrggbbaa); null for anything else. */
 export const hexColor = (color: unknown): string | null => (typeof color === 'string' ? (color.match(/^#[0-9a-f]{6}/i)?.[0].toLowerCase() ?? null) : null)
 
-/** A calendar's own color, else its account's; null for neither (the UI falls back to blue). */
-export function calendarColor(calendar: Owned, accounts: Colored[] | null | undefined): string | null {
-  if (calendar?.color) return calendar.color
-  const account = accounts?.find((a) => a.id === calendar?.source)
-  return account?.color != null ? `hsl(${account.color} 65% 50%)` : null
+/** A hue at 60% saturation and 52% lightness as #rrggbb, which a color field can show. */
+function hexOfHue(hue: number) {
+  const [saturation, lightness] = [0.6, 0.52]
+  const reach = saturation * Math.min(lightness, 1 - lightness)
+  const channel = (n: number) => {
+    const k = (n + hue / 30) % 12
+    return Math.round(255 * (lightness - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0')
+  }
+  return `#${channel(0)}${channel(8)}${channel(4)}`
 }
 
-/** A task list's own color, else its account's; null for neither (the UI falls back to the accent). */
-export function listColor(list: Owned, accounts: Colored[] | null | undefined): string | null {
-  if (list?.color) return list.color
-  const account = accounts?.find((a) => a.id === list?.source)
-  return account ? `hsl(${hueOf(account)} 55% 55%)` : null
+/** A calendar's or task list's own color, else its account's, as #rrggbb; null for neither (the UI falls back to the accent). */
+export function ownedColor(owned: Owned, accounts: Colored[] | null | undefined): string | null {
+  if (owned?.color) return owned.color
+  const account = accounts?.find((a) => a.id === owned?.source)
+  return account ? hexOfHue(hueOf(account)) : null
 }
 
 /** A hue for a person or domain from its address or name; the hash is mixed so addresses with the same ending (`@test.local`) still differ. */
@@ -53,7 +58,7 @@ const withoutAside = (name: string): string => name.replace(/\s*[([{].*?[)\]}]/g
  * brackets, as in "Wildfire (Google Docs)", and marks around a word count for none.
  */
 export const initialsOf = (name: string): string =>
-  (name.includes('@') ? name.split('@')[0].split(/[._-]+/) : withoutAside(name).split(/\s+/))
+  (name.includes('@') ? localOf(name).split(/[._-]+/) : withoutAside(name).split(/\s+/))
     .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0])
     .filter(Boolean)
     .slice(0, 2)

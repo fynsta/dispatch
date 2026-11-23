@@ -1,5 +1,6 @@
-import { getAccount, saveAccount } from '../accounts/accounts.ts'
-import { showTasks } from '../allowed.ts'
+import { getAccount } from '../accounts/accounts.ts'
+import { hideTasks, showTasks } from '../allowed.ts'
+import { refusal } from '../refusal.ts'
 import { tasksOn, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import * as tasks from '../tasks/tasks.ts'
@@ -10,7 +11,6 @@ import type { App, Task } from '../api/tasks.js'
 import * as reading from '../tasks/reading.ts'
 import * as syncing from '../tasks/syncing.ts'
 import * as files from '../tasks/files.ts'
-import * as db from '../tasks/db.ts'
 
 /** Routes for tasks: lists, tasks, their files and reminders. */
 export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
@@ -23,10 +23,8 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
   // Shows Apple's Reminders once the user allows access when macOS asks. If refused, `privacy` is set: macOS asks only
   // once, after which only System Settings can allow it, which /api/tasks/reminders/privacy opens.
   app.post('/api/tasks/reminders', async (req, res) => {
-    if (!appleReminders.available()) return res.status(400).json({ error: t('Apple’s Reminders show only on a Mac.') })
-    if ((await appleReminders.ask()) !== 'full') {
-      return res.status(403).json({ error: t('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.'), privacy: true })
-    }
+    if (!appleReminders.available()) throw refusal(400, t('Apple’s Reminders show only on a Mac.'))
+    if ((await appleReminders.ask()) !== 'full') throw refusal(403, t('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.'), { privacy: true })
     updateSettings({ reminders: true })
     log.info('tasks: Reminders shown')
     await syncing.showReminders(tasksOn())
@@ -73,7 +71,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.get('/api/tasks/files/:file', async (req, res) => {
     const file = await files.file(req.params.file)
-    if (!file) return res.status(404).json({ error: t('That file is no longer there.') })
+    if (!file) throw refusal(404, t('That file is no longer there.'))
     inert(res).attachment(file.name).type(file.type).send(file.content)
   })
 
@@ -85,7 +83,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
 
   // Undoes a delete, given what DELETE returned.
   app.post('/api/tasks/restore', async (req, res) => {
-    if (!Array.isArray(req.body.gone) || !req.body.gone.length) return res.status(400).json({ error: t('There is nothing to make again.') })
+    if (!Array.isArray(req.body.gone) || !req.body.gone.length) throw refusal(400, t('There is nothing to make again.'))
     const task = await tasks.restore(req.body.gone)
     broadcast({ type: 'tasks' })
     res.json(task as Task)
@@ -94,13 +92,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
   // Shows a Google or Microsoft account's tasks once it allows them; an IMAP account's come with its calendars.
   app.post('/api/accounts/:id/tasks', async (req, res) => res.json(shown(await showTasks(getAccount(req.params.id)))))
 
-  app.delete('/api/accounts/:id/tasks', (req, res) => {
-    const { tasks: _, ...account } = getAccount(req.params.id)
-    db.forget(account.id)
-    const saved = saveAccount({ ...account, tasks: false })
-    broadcast({ type: 'tasks' })
-    res.json(shown(saved))
-  })
+  app.delete('/api/accounts/:id/tasks', (req, res) => res.json(shown(hideTasks(req.params.id))))
 
   // Shows or hides a list in the views (Dispatch only). Lists local to this Mac can also be renamed, recolored, created
   // and deleted.

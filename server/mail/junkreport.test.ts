@@ -26,9 +26,9 @@ function graphHas(messages) {
       if (filter) {
         const folder = u.match(/mailFolders\/([^/]+)\/messages/)?.[1]
         const value = messages.filter((m) => m.messageId === filter && (!folder || m.folder === folder)).map((m) => ({ id: m.id }))
-        return { ok: true, status: 200, json: async () => ({ value }) }
+        return Response.json({ value })
       }
-      return { ok: true, status: 200, json: async () => ({}) }
+      return Response.json({})
     }),
   )
 }
@@ -81,7 +81,7 @@ describe('a move into Junk or out of it, reported to Microsoft', () => {
   it('goes on past a message Graph can’t find or report', async () => {
     graphHas([{ id: 'junk/2', messageId: '<c@x>', folder: 'junkemail' }])
     const answer = fetch.getMockImplementation()
-    fetch.mockImplementationOnce(async () => ({ ok: false, status: 500, json: async () => ({ error: { message: 'Boom' } }) })).mockImplementation(answer)
+    fetch.mockImplementationOnce(async () => Response.json({ error: { message: 'Boom' } }, { status: 500 })).mockImplementation(answer)
     await expect(reportMoved(account, 'INBOX', 'Junk', ['<a@x>', '<gone@x>', '<c@x>'])).resolves.toBeUndefined()
     expect(asked.filter((a) => a.method === 'POST').map((a) => a.url)).toEqual(['https://graph.microsoft.com/beta/me/messages/junk/2/reportMessage'])
     folderFor.mockRejectedValue(new Error('offline'))

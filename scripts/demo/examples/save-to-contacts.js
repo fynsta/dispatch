@@ -1,10 +1,9 @@
 // Save to contacts: someone you have mail with but never saved goes into a Google account's contacts or Outlook. With a
 // Google and a Microsoft account it asks which; Google hasn't allowed it yet, so it asks for the permission, and the
 // consent screen allows it. Outlook allowed it before, so it saves at once. Run with PROVIDERS=1.
-async ({ sleep, until, $, say, press, keydown, keyHere, click, consent, savedContacts }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, click, consent, savedContacts, menu, menuItem }) => {
   const seen = []
-  const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
-  const choose = (label) => click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith(label)))
+  const choose = (label) => click(menuItem(label))
   const choices = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))

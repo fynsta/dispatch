@@ -1,13 +1,13 @@
-import { Check, Inbox, Pencil, Plus, Search, X } from 'lucide-react'
+import { Check, Inbox, Pencil, Plus, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useCalled } from '../useCalled'
-import { Dialog } from '../components/Dialog'
+import { CloseButton, Dialog } from '../components/Dialog'
 import { t, tn } from '../i18n'
 import { shown, titled } from '../keys'
 import { system } from '../platform'
 import { Hint, Switch } from '../components/Controls'
 import type { View } from '../app/view'
-import { threadsOf, type Thread } from './threads'
+import { subjectOf, threadsOf, type Thread } from './threads'
 import { useReorder } from '../order'
 import type { SavedSearch } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -50,9 +50,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
   const unread = found?.filter((thread) => thread.messages.some((m) => !m.seen)).length ?? 0
   return (
     <Dialog as="form" className="sheet split-sheet" label={t('Split off a search')} onClose={onClose} onSubmit={(e) => (e.preventDefault(), typed && onSplit({ name: name.trim(), query: typed, notify: loud }))}>
-      <button type="button" className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-        <X size={16} />
-      </button>
+      <CloseButton onClick={onClose} />
       <h2>{t('Split off a search')}</h2>
       <p className="muted">{t('Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.', { palette: shown('⌘K') })}</p>
       <label className="stacked">
@@ -78,7 +76,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
           {found?.slice(0, 3).map((thread) => (
             <div key={thread.id} className="finds-row">
               <span className="finds-who">{thread.latest.from.name || thread.latest.from.address}</span>
-              <span>{thread.subject || t('(no subject)')}</span>
+              <span>{subjectOf(thread.subject)}</span>
             </div>
           ))}
         </div>

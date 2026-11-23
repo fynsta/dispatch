@@ -7,6 +7,7 @@ import { App } from '../App'
 import { PersonPanel } from './PersonPanel'
 import { theirTime } from '../dates'
 import { clock } from '../times'
+import { DEFAULT_KEYMAP, Keys, keymapOf } from '../keys'
 import type { PersonInfo } from '../../../server/api/people.js'
 import type { Summary } from '../../../server/api/mail.js'
 
@@ -129,9 +130,44 @@ describe('a group address in the panel', () => {
   })
 })
 
-async function start({ room = true, settings = {} } = {}) {
+describe('the panel’s buttons', () => {
+  const doctor = { name: 'Dr. Anna Müller', address: 'anna@mueller.example' }
+  const show = (keys = DEFAULT_KEYMAP) =>
+    render(
+      <Keys.Provider value={keys}>
+        <PersonPanel
+          person={doctor}
+          people={[doctor]}
+          info={{ ...nobody(doctor.address), name: doctor.name }}
+          rows={[]}
+          accounts={[me]}
+          isOwn={() => false}
+          selected={null}
+          over={false}
+          onPerson={vi.fn()}
+          onWrite={vi.fn()}
+          onSearch={vi.fn()}
+          onOpen={vi.fn()}
+          onCopy={vi.fn()}
+        />
+      </Keys.Provider>,
+    )
+
+  it('call them by their first name, not their title', () => {
+    show()
+    expect(screen.getByRole('button', { name: /Write/ })).toHaveAttribute('title', expect.stringMatching(/^Write to Anna/))
+  })
+
+  it('show the keys as the keymap has them', () => {
+    show(keymapOf({ compose: ['W'], search: ['F'] }))
+    expect(screen.getByRole('button', { name: /Write/ }).getAttribute('title')).toMatch(/\sW$/)
+    expect(screen.getByRole('button', { name: /All mail/ }).getAttribute('title')).toMatch(/\sF$/)
+  })
+})
+
+async function start({ room = true, settings = {}, more = [] as Summary[] } = {}) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(room ? 1200 : 700)
-  const server = new FakeServer({ accounts: [me], mail: [...plan, older, sent] })
+  const server = new FakeServer({ accounts: [me], mail: [...plan, older, sent, ...more] })
   server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? annaInfo : nobody(params.get('address')!)))
   server.on('GET settings', () => settings)
   // Only the message itself says whom it was copied to.
@@ -260,7 +296,7 @@ describe('the person panel', () => {
     await start({ settings: { person: { hidden: true } } })
     await readPlan()
     expect(panel()).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Show person' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Show person panel' })).toBeTruthy()
   })
 
   it('shows over the conversation in a narrow window without being remembered', async () => {
@@ -268,10 +304,10 @@ describe('the person panel', () => {
     await readPlan()
     // Not shown beside it, so the head offers to show it, not to hide it.
     expect(panel()).toBeNull()
-    expect(screen.getByRole('button', { name: 'Show person' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show person panel' })).toBeTruthy()
     press('i')
     expect(panel()).toHaveClass('over')
-    expect(screen.getAllByRole('button', { name: 'Hide person' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Hide person panel' })).toBeTruthy()
     press('Escape')
     expect(panel()).toBeNull()
     // Esc took the panel away, not the conversation.
@@ -359,6 +395,20 @@ describe('the person panel', () => {
     await waitFor(() => expect(archived.requests('POST move')[0]?.body).toMatchObject({ to: 'archive' }))
     expect(archived.requests('POST no-answer')).toHaveLength(0)
   }, 15000)
+
+  it('takes their waiting message out of the list when done means Done', async () => {
+    const lunch = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: day(1) })
+    const server = await start({ settings: { answerDone: 'archive' }, more: [lunch] })
+    server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, unanswered: lunch } : nobody(params.get('address')!)))
+    await readPlan()
+    press('[')
+    await waitFor(() => expect(panel()!.querySelector('.person-done')).toBeTruthy())
+    fireEvent.click(panel()!.querySelector('.person-done')!)
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    press('u')
+    await new Promise((r) => setTimeout(r, 100))
+    expect([...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)).toEqual(['The plan'])
+  })
 
   it('writes to them with C in the panel, and from the palette', async () => {
     await start()

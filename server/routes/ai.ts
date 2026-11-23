@@ -1,19 +1,16 @@
-import { findAccount, getAccount } from '../accounts/accounts.ts'
+import { findAccount } from '../accounts/accounts.ts'
 import * as ai from '../ai/ai.ts'
-import { askMail, searchesFor } from '../ai/ask.ts'
-import { understood } from '../ai/said.ts'
+import { askMail, searchOf } from '../ai/ask.ts'
 import * as cache from '../mail/cache.ts'
-import * as cached from '../mail/cacheReading.ts'
-import { ID as FEEDS_ID } from '../feeds/store.ts'
-import * as log from '../log.ts'
-import { sourceOf } from '../mail/sources.ts'
-import { keyOf, readText, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summary.ts'
+import { FEEDS } from '../mail/listed.ts'
+import { keyOf, suggestingTasks, summarizing, tasksIn, withTexts } from '../ai/summary.ts'
 import { byApple, translate } from '../ai/translate.ts'
 import * as appleTranslation from '../translation/apple.ts'
-import { writing } from '../ai/write.ts'
+import { writingFor } from '../ai/write.ts'
+import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { failsWith, streamed, type Context } from './shared.ts'
-import type { App, WriteRequest } from '../api/ai.js'
+import type { App } from '../api/ai.js'
 
 /** Routes for AI: settings, writing, summaries, translating, task suggestions, and asking the mail. */
 export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
@@ -25,28 +22,9 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
 
   // Write with AI (⌘J in the composer): the model rewrites the draft or the selected part of it (write.ts).
   app.post('/api/ai/write', async (req, res) => {
-    const draft: Partial<WriteRequest> = req.body ?? {}
-    const account = getAccount(String(draft.accountId))
-    ai.allow(account.id)
-    // A reply or forward quotes the mail it answers; if that mail is only in accounts excluded from AI, don't send it
-    // via another account (`ai.allow` throws).
-    const left = new Set(ai.state().left)
-    for (const id of [draft.inReplyTo, draft.forwarding]) {
-      const holders = id ? cached.accountsWith(String(id)) : []
-      if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
-    }
-    // With no quote in the draft (plain-text mail with no signature to detect it by), the model gets the mail being
-    // answered (or forwarded) from the local copy, using an account AI may read.
-    const id = draft.inReplyTo || draft.forwarding
-    if (id && !draft.quote && !draft.original) {
-      const holder = cached.accountsWith(String(id)).find((candidate) => !left.has(candidate))
-      const found = holder && cached.withMessageId(holder, String(id))
-      if (found) draft.original = await textOf(sourceOf(holder), { accountId: holder, folder: found.folder, uid: found.uid }, 20_000).catch(() => '')
-    }
-    const me = { name: account.name, email: draft.from || account.email }
+    const prompt = await writingFor(req.body ?? {})
     await streamed(res, 'ai: could not write', async (say, signal) => {
-      for await (const text of ai.ask({ ...writing(draft, me, ai.state().style), feature: 'write' }, signal))
-        say({ text })
+      for await (const text of ai.ask({ ...prompt, feature: 'write' }, signal)) say({ text })
     })
   })
 
@@ -54,13 +32,13 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   // cached and returned again with `kept` until the conversation gets another message.
   app.post('/api/ai/summary', async (req, res) => {
     const { items = [], subject = '', question = '', before = [] } = req.body ?? {}
-    if (!items.length) return res.status(400).json({ error: t('There is no conversation to summarize.') })
+    if (!items.length) throw refusal(400, t('There is no conversation to summarize.'))
     const owner = ai.ownerOf(items)
     const key = keyOf(items)
     await streamed(res, 'ai: could not summarize', async (say, signal) => {
       const kept = !question.trim() && cache.summaryOf(owner.id, key)
       if (kept) return say({ text: kept, kept: true })
-      const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await readText(m) })))
+      const messages = await withTexts(items)
       let text = ''
       for await (const part of ai.ask(
         {
@@ -81,8 +59,8 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   // its index: with Apple's translation (translation/apple.ts) or AI (translate.ts), as Settings → General picks.
   app.post('/api/translate', async (req, res) => {
     const { accountId, texts, language = 'en', from } = req.body ?? {}
-    if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) return res.status(400).json({ error: t('There is no text to translate.') })
-    if (accountId !== FEEDS_ID && !findAccount(accountId)) return res.status(400).json({ error: t('That account no longer exists.') })
+    if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) throw refusal(400, t('There is no text to translate.'))
+    if (accountId !== FEEDS && !findAccount(accountId)) throw refusal(400, t('That account no longer exists.'))
     const apple = await byApple()
     if (!apple) ai.allow(String(accountId))
     await streamed(res, 'ai: could not translate', (say, signal) => translate({ accountId: String(accountId), texts, language, from, apple }, say, signal))
@@ -90,7 +68,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
 
   app.post('/api/translate/download', async (req, res) => {
     const { from, to } = req.body ?? {}
-    if (!from || !to) return res.status(400).json({ error: t('Say which languages to download.') })
+    if (!from || !to) throw refusal(400, t('Say which languages to download.'))
     res.json({ installed: await appleTranslation.download(from, to, (await desktop?.frontWindow?.()) ?? null) })
   })
 
@@ -107,9 +85,9 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   // Suggests tasks from a conversation (⌘J → Suggest tasks) as [{ title, due }], for the user to accept or not (summary.ts).
   app.post('/api/ai/tasks', async (req, res) => {
     const { items = [], subject = '' } = req.body ?? {}
-    if (!items.length) return res.status(400).json({ error: t('There is no conversation to find tasks in.') })
+    if (!items.length) throw refusal(400, t('There is no conversation to find tasks in.'))
     const owner = ai.ownerOf(items)
-    const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await readText(m) })))
+    const messages = await withTexts(items)
     const text = await ai.answer({
       ...suggestingTasks({ subject, messages }, owner),
       feature: 'suggest tasks',
@@ -124,7 +102,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   // (ask.ts). Accounts excluded from AI aren't searched.
   app.post('/api/ai/ask', async (req, res) => {
     const question = String(req.body?.question ?? '')
-    if (!question.trim()) return res.status(400).json({ error: t('Ask something.') })
+    if (!question.trim()) throw refusal(400, t('Ask something.'))
     ai.allow()
     const searching = { accounts: ai.readable(), expand: withTaskMail, languages: req.acceptsLanguages() }
     await streamed(res, 'ai: could not ask', (say, signal) => askMail(question, say, { ...searching, signal }))
@@ -134,14 +112,6 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   // the model writes from the results of the searches it tries (searchesFor). With AI off, or its provider unreachable,
   // said.ts interprets the words locally instead.
   app.post('/api/ai/query', async (req, res) => {
-    const text = String(req.body?.text ?? '')
-    if (!ai.state().ready) return res.json({ query: understood(text).query, by: 'words' })
-    try {
-      const [query] = await searchesFor(text, { accounts: ai.readable(), expand: withTaskMail, languages: req.acceptsLanguages() })
-      res.json({ query: query ?? understood(text).query, by: 'ai' })
-    } catch (error) {
-      log.warn('ai: could not turn words into a search', { error })
-      res.json({ query: understood(text).query, by: 'words' })
-    }
+    res.json(await searchOf(String(req.body?.text ?? ''), { accounts: ai.readable(), expand: withTaskMail, languages: req.acceptsLanguages() }))
   })
 }

@@ -1,16 +1,28 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
-import { markForwards } from '../mail/forwards'
 import { namesIn, namesInQuote, textOfHtml } from '../voice/spoken'
-import { useDarkScheme } from '../appearance'
-import { ownEnd, signatureFor, withFirstName } from './drafts'
+import { Availability } from '../calendar/Availability'
+import { Confirm } from '../components/Confirm'
+import { When } from '../components/When'
+import { WriteBar } from '../ai/WriteBar'
+import { Dictated, DictationStrip } from '../voice/Dictation'
+import { remindChoices, sendChoices } from '../times'
+import { withFirstName } from './drafts'
+import { ComposerFields, ComposerHead } from './ComposerFields'
+import { ComposerFind } from './ComposerFind'
+import { ComposerText } from './ComposerText'
+import { SnippetChoices, TemplateNaming } from './SnippetChoices'
+import { ComposerFiles } from './ComposerFiles'
+import { ComposerNotes } from './ComposerNotes'
+import { ComposerAsk } from './ComposerAsk'
+import { ComposerFoot } from './ComposerFoot'
+import { ownEnd, signatureFor } from './signatures'
 import { type RichText } from './Editor'
 import type { Edit } from './rich'
 import { nudgeKey } from './NudgeAsk'
 import { t } from '../i18n'
 import { composerKey, composingKey } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
-import { composerLayout } from './composerLayout'
 import { useFind } from './useFind'
 import { useWriteWithAi } from './useWriteWithAi'
 import { useSnippets } from './snippets'
@@ -24,7 +36,7 @@ import { useClosedLinks } from './useClosedLinks'
 import { usePreSendQuestions, type Asking } from './usePreSendQuestions'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
-import type { Person } from '../../../server/api/mail.js'
+import { addressedTo, ownBy } from '../../../server/text/addresses.ts'
 import type { Snippet } from '../../../server/api/settings.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 
@@ -110,8 +122,6 @@ export function Composer(props: Props) {
   const subject = useRef<HTMLInputElement>(null)
   const body = useRef<RichText | null>(null)
   const caret = useRef<[number, number] | null>(null)
-  const [showQuote, setShowQuote] = useState(false)
-  const dark = useDarkScheme()
   // Whether the caret was placed yet; a new message's body starts above the signature wherever focus comes from.
   const placed = useRef(Boolean(initial.saved))
 
@@ -131,7 +141,8 @@ export function Composer(props: Props) {
     area.apply(edit)
   }
 
-  const { senders, senderKey, setSender } = senderChoices({ accounts, identities, signatures, setDraft })
+  const choices = senderChoices({ accounts, identities, signatures, setDraft })
+  const { senders } = choices
   const saving = useDraftSaving({ initial, draft, latest, forwarding: Boolean(attaching), signatures, certified: (d) => certified(accounts, d), windowed, onClose })
   const { status, setStatus } = saving
   const security = useMessageSecurity({ accounts, draft, setDraft, setStatus })
@@ -199,14 +210,7 @@ export function Composer(props: Props) {
     caret.current = null
   }, [draft.text])
 
-  const set = (field: keyof Draft) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setDraft((d) => ({ ...d, [field]: e.target.value }))
   const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => (setDraft((d) => ({ ...d, [field]: value })), questions.setAddressError(''))
-  // The forwarded mail rendered as a card (see forwards.tsx); the user's own addresses show as "Me".
-  const forwarded = useMemo(() => {
-    const mine = (p: Person) => senders.some((s) => s.email.toLowerCase() === p.address?.toLowerCase())
-    return draft.forward && draft.quote ? (markForwards(draft.quote, draft.subject, mine) ?? draft.quote) : null
-  }, [draft.forward, draft.quote])
 
   // Requests a read receipt to the from address; the recipient's mail app may or may not send it.
   const toggleReceipt = () => setDraft(({ receipt, ...d }) => (receipt ? d : { ...d, receipt: true }))
@@ -319,14 +323,93 @@ export function Composer(props: Props) {
     e.stopPropagation()
   }
 
-  return composerLayout({
-    ...files, ...security, ...writer, find: finder, ...offers, ...exposure, ...links, ...questions,
-    windowed, onKeyDown, draft, onPopOut, popOut, close, senders, senderKey, setSender, setAddress, initial, copies, setCopies,
-    subject, set, spellcheck, voice, body, setDraft, d, onBodyKey, placed, snippets, templates, ai, setShowQuote, showQuote,
-    forwarded, dark, error, asking, setAsking, anyway, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
-    setPicking, toggleReceipt, bookingLink, setSharing, onSaveTemplate, queued, status, discard, picking, sendLater, sharing,
-    shareIn, discarding, discarded, setDiscarding,
-  })
+  const waitingFor = queued && (files.uploading.length ? t('Waiting for your {cloud}…', { cloud: files.cloud }) : t('Waiting for the attachments…'))
+  const backToText = () => body.current?.focus()
+  return (
+    <div className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
+      <div className={['composer', windowed && 'windowed', files.filesOver && 'taking-files'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
+        {!windowed && <ComposerHead subject={draft.subject} onPopOut={onPopOut && popOut} onClose={close} />}
+        <ComposerFields
+          draft={draft}
+          initial={initial}
+          senders={choices}
+          setAddress={setAddress}
+          copies={copies}
+          setCopies={setCopies}
+          subject={subject}
+          onSubject={(text) => setDraft((d) => ({ ...d, subject: text }))}
+          spellcheck={spellcheck}
+        />
+        {writing && <WriteBar mode={writing.mode} running={writer.running} error={writer.writeError} onAsk={(instruction) => writer.write(instruction)} onClose={writer.closeWriting} voice={voice} tidying={writing.tidy} />}
+        <ComposerFind find={finder} spellcheck={spellcheck} running={writer.running} />
+        <ComposerText
+          draft={draft}
+          setDraft={setDraft}
+          body={body}
+          placed={placed}
+          files={files}
+          links={links}
+          offers={offers}
+          found={finder.found}
+          onKeyDown={onBodyKey}
+          isOwn={ownBy(senders.map((s) => s.email))}
+          spellcheck={spellcheck}
+          running={writer.running}
+          hints={{ snippets: snippets.length > 0, templates: templates.length > 0, ai, dictation: d.usable }}
+        />
+        <SnippetChoices offers={offers} />
+        <ComposerFiles draft={draft} files={files} account={security.own} fromAddress={security.fromAddress} />
+        <ComposerNotes draft={draft} links={links} exposure={exposure} security={security} inside={files.inside} error={questions.addressError || error} />
+        <TemplateNaming offers={offers} />
+        <ComposerAsk asking={asking} questions={questions} files={files} links={links} onAnyway={anyway} />
+        <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
+        <ComposerFoot
+          draft={draft}
+          setDraft={setDraft}
+          files={files}
+          security={security}
+          d={d}
+          onSend={send}
+          sendsAndDone={Boolean(onSendAndDone)}
+          onLater={later}
+          onPick={setPicking}
+          onReceipt={toggleReceipt}
+          onShare={bookingLink ? () => setSharing(true) : undefined}
+          onTemplate={onSaveTemplate && (() => (setAsking(null), offers.setNaming('')))}
+          onWrite={ai ? openWriting : undefined}
+          status={waitingFor || status}
+          onDiscard={discard}
+        />
+      </div>
+      {picking && (
+        <When
+          title={picking === 'later' ? t('Send later') : t('Remind me if nobody answers by')}
+          choices={picking === 'later' ? sendChoices() : remindChoices()}
+          onPick={picking === 'later' ? sendLater : (at) => setDraft((d) => ({ ...d, remind: at.toISOString() }))}
+          onClose={() => (setPicking(null), backToText())}
+        />
+      )}
+      {sharing && (
+        <Availability
+          to={addressedTo({ to: draft.to, cc: draft.cc })}
+          accountId={draft.accountId}
+          onInsert={(text, link) => shareIn(text, link.id)}
+          onClose={() => (setSharing(false), backToText())}
+        />
+      )}
+      {discarding && (
+        <Confirm
+          title={t('Discard this draft?')}
+          detail={t('It is removed from Drafts too. This can’t be undone.')}
+          confirm={t('Discard')}
+          cancel={t('Keep')}
+          danger
+          onConfirm={discarded}
+          onClose={() => (setDiscarding(false), backToText())}
+        />
+      )}
+    </div>
+  )
 }
 
 /** The draft with any pending {first_name} (as a template leaves it) filled in from the first recipient. */

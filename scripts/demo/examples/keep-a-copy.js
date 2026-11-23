@@ -5,7 +5,7 @@ async ({ sleep, until, $, say, press, keydown, click }) => {
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const row = (name) => [...document.querySelectorAll('.list-row.contact')].find((r) => r.querySelector('strong')?.textContent === name)
   const panel = () => $('aside.person')
-  const offer = () => panel()?.querySelector('.person-offer')
+  const offer = () => panel()?.querySelector('.offer')
   const toast = () => $('.toast')?.textContent
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
 

@@ -10,13 +10,15 @@ import * as mute from './mail/mute.ts'
 import { isVip, previewOf, snoozeUntil, toNotify } from './system/notifications.ts'
 import * as notifiedMail from './system/notified.ts'
 import * as rules from './mail/rules.ts'
+import * as filing from './mail/filing.ts'
 import * as schedule from './mail/schedule.ts'
 import { writtenTo } from './mail/written.ts'
 import * as sync from './mail/sync.ts'
 import * as unread from './unread.ts'
 import type { SavedSearch } from './api/settings.js'
 import type { Broadcast } from './events.d.ts'
-import type { Item } from './api/mail.js'
+import type { Conversation } from './api/mail.js'
+import { answerableSplits, restOf } from './mail/sources.ts'
 import type { Named } from './system/notified.ts'
 import type { Listed } from './mail/finding.ts'
 import * as mailWatch from './mail/watch.ts'
@@ -39,7 +41,7 @@ onForget((accountId) => (synced.delete(accountId), swept.delete(accountId)))
 
 /**
  * Watches every account's inbox for new mail and announces it to the window (`broadcast`) and to `onNewMail`, `onRead`
- * and `onBadge`. `withSplitMail` expands saved searches for the unread counts, `calendarNews(accountId)` fetches the
+ * and `onBadge`. `withSplitMail` expands saved searches for the unread counts and notifications, `calendarNews(accountId)` fetches the
  * account's calendar (new mail may be an invitation), and `showWhatIsAllowed(account)` shows what else the account allows.
  */
 export function startArrivals({
@@ -79,13 +81,14 @@ export function startArrivals({
 
   // Announces new inbox mail (after muted and filtered mail has left it) to the window and as notifications.
   // `late` mail arrived while the connection was down and is announced only if recent.
-  function announce(account: Account, messages: Listed[], { late = false }: { late?: boolean } = {}) {
+  async function announce(account: Account, messages: Listed[], { late = false }: { late?: boolean } = {}) {
     if (!messages.length) return recount()
     mailChanged(account.id)
     calendarNews(account.id)
     // Mail already read (on another device) is not news.
     const news = messages.filter((m) => !m.seen && (!late || Date.now() - Date.parse(m.date) < LATE_NEWS))
-    const notified = toNotify(settings(), account, news, writtenTo, identities.addressesOf(account))
+    const searches = news.length ? await answerableSplits(account, await withSplitMail(settings().searches)) : []
+    const notified = toNotify({ ...settings(), searches }, account, news, writtenTo, identities.addressesOf(account))
     if (notified.messages.length && onNewMail) {
       onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound, tone: notified.tone, accounts: listAccounts().length })
       notifiedMail.add(account.id, notified.messages)
@@ -94,7 +97,8 @@ export function startArrivals({
   }
 
   // Each account idles a connection in its inbox, which reports arriving mail and changes to the copy.
-  // Muted conversations go straight to Done, on arrival and, once per account, for mail that came while Dispatch was not running.
+  // Muted and filtered mail is filed before anything announces it, on arrival and, once per account, for mail that came
+  // while Dispatch was not running.
   const watchAll = () =>
     listAccounts().forEach((account: Account) => {
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
@@ -106,14 +110,12 @@ export function startArrivals({
         if (linked()) {
           if (uidvalidity) rules.ran(account, uidvalidity, arrived)
           const staying = arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m))
-          announce(account, staying, { late })
+          await announce(account, staying, { late })
           return staying
         }
-        const unmuted = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
-        // Filters run here, for hosts without their own, before anything notifies.
-        const messages = await rules.apply(account, unmuted).catch((error) => (log.warn('rules: could not run filters on new mail', { account: account.id, error }), unmuted))
+        const messages = await filing.file(account, arrived).catch((error) => (log.warn('filing: could not file new mail', { account: account.id, error }), arrived))
         if (uidvalidity) rules.ran(account, uidvalidity, arrived)
-        announce(account, messages, { late })
+        await announce(account, messages, { late })
         // All of it moved out: no news, but a list loaded while it was still in the inbox needs refreshing.
         if (!messages.length && arrived.length) broadcast({ type: 'mail', accountId: account.id })
         // The watcher keeps what stays in the inbox in the copy.
@@ -121,24 +123,23 @@ export function startArrivals({
       }, changed)
       if (swept.has(account.id) || linked()) return
       swept.add(account.id)
-      mute
+      filing
         .sweep(account)
-        .then((count) => count && (log.info('mute: moved muted mail to Done', { account: account.id, count }), mailChanged(account.id)))
-        .catch((error) => (log.warn('mute: could not look for muted mail', { account: account.id, error }), swept.delete(account.id)))
-      rules
-        .sweep(account)
-        .then((count) => count && mailChanged(account.id))
-        .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
+        .then((count) => count && (log.info('filing: filed mail that came while Dispatch was closed', { account: account.id, count }), mailChanged(account.id)))
+        .catch((error) => (log.warn('filing: could not file mail that came while Dispatch was closed', { account: account.id, error }), swept.delete(account.id)))
     })
 
-  /** A mail notification's button on its message: 'done' archives, 'delete' trashes, 'snooze' snoozes until later today or tomorrow morning (`snoozeUntil`). */
-  async function mailAction(item: Item & { threadId?: string | null }, action: string) {
+  /**
+   * A mail notification's button on its message's conversation, as the window acts on it: 'done' archives, 'delete'
+   * trashes, 'snooze' snoozes until later today or tomorrow morning (`snoozeUntil`).
+   */
+  async function mailAction(conversation: Conversation, action: string) {
+    const items = [...conversation.items, ...(await restOf([conversation]))]
     if (action === 'snooze') {
-      const { threadId = null, ...message } = item
-      await schedule.snooze([{ items: [message], ids: message.messageId ? [message.messageId] : [], threadId }], snoozeUntil().toISOString())
-      withdrawRead([message])
-    } else await moveMail([item], action === 'delete' ? 'trash' : 'archive')
-    mailChanged(item.accountId)
+      await schedule.snooze([{ ...conversation, items }], snoozeUntil().toISOString())
+      withdrawRead(items)
+    } else await moveMail(items, action === 'delete' ? 'trash' : 'archive')
+    mailChanged(conversation.items[0].accountId)
   }
 
   return { unreadCounts, lastUnread, recount, mailChanged, mailAction, withdrawRead, watchAll }

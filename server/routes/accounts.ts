@@ -1,5 +1,6 @@
-import { getAccount, listAccounts, saveAccountWithSecret, updateAccount } from '../accounts/accounts.ts'
-import { discover, loginError } from '../accounts/discover.ts'
+import { getAccount, listAccounts, updateAccount } from '../accounts/accounts.ts'
+import { addPasswordAccount, leftOut } from '../accounts/adding.ts'
+import { discover } from '../accounts/discover.ts'
 import * as identities from '../mail/identities.ts'
 import { notice } from '../accounts/notice.ts'
 import { forgetAccount } from '../removing.ts'
@@ -9,10 +10,8 @@ import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn, type
 import { addShared, onAccountsChanged } from '../mail/sharedMailboxes.ts'
 import * as smtp from '../mail/send.ts'
 import { t } from '../text/words.ts'
-import { misfit, servers, shown, type Context } from './shared.ts'
-import type { MailAccount } from '../mail/imap.ts'
-import type { App, NewAccount } from '../api/accounts.js'
-import * as imap from '../mail/imap.ts'
+import { misfit, shown, type Context } from './shared.ts'
+import type { App } from '../api/accounts.js'
 
 /** Routes for accounts: adding, changing and removing them, server discovery, and signing in to Google and Microsoft. */
 export function accountsRoutes(app: App, { broadcast, listening, openExternal, watchAll }: Context) {
@@ -37,24 +36,9 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
 
   app.post('/api/accounts', async (req, res) => {
     if (typeof req.body.email !== 'string') throw misfit()
-    // Adding an address again updates the same account; an ID from the request would create a different one.
-    const { password, id: _, ...fields } = req.body
-    const account = { ...fields, kind: 'password' as const, email: fields.email.trim().toLowerCase() } as MailAccount & NewAccount
-    // Turns a sign-in refusal into a readable error, flagging whether the server settings should be checked.
-    const check = (which: 'imap' | 'smtp', verify: (account: MailAccount, password: string) => Promise<unknown>) => verify(account, password).catch((error) => {
-      log.warn('accounts: could not sign in', { ...servers(account), which, error })
-      throw loginError(error, account, which)
-    })
-    try {
-      await check('imap', imap.verify)
-      await check('smtp', smtp.verify)
-    } catch (error) {
-      const refused = (error as Error & { servers?: boolean })
-      return res.status(400).json({ error: refused.message, servers: refused.servers })
-    }
-    const saved = saveAccountWithSecret(account, password)
-    await signedInAgain(saved.id)
-    log.info('accounts: added', servers(saved))
+    // An ID from the request would make a different account of an address added again.
+    const { id: _, ...fields } = req.body
+    const saved = await addPasswordAccount(fields)
     accountsChanged()
     res.json(shown(saved))
   })
@@ -109,7 +93,7 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
       // `finishSignIn` rejects unknown states, so the sign-in exists and has its account here.
       const signIn = signInStatus(String(req.query.state)) as SignIn & { accountId: string }
       signedInAgain(signIn.accountId).then(watchAll, (error) => log.warn('accounts: could not start anew after signing in', { account: signIn.accountId, error }))
-      const missing = await leftOut(signIn)
+      const missing = await leftOut(signIn).catch(() => [])
       res.send(
         notice({
           title: t('You are signed in'),
@@ -122,19 +106,4 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
       res.status(400).send(notice({ title: t('Not signed in'), text: (error as Error).message, failed: true }))
     }
   })
-}
-
-/**
- * The permissions this sign-in asked for that the provider did not grant, named as in the account's settings. Those only
- * an admin can grant are left out. Signing in again asks for `asked`; a new account asks for the permissions marked
- * `atSignIn`, which omit some (e.g. Microsoft's calendars).
- */
-async function leftOut({ accountId, again, asked }: { accountId: string; again: boolean; asked: string[] }) {
-  try {
-    const account = getAccount(accountId)
-    const wanted = new Set(again ? asked : PERMISSIONS[account.kind as keyof typeof PERMISSIONS].filter((permission) => permission.atSignIn).map((permission) => permission.id))
-    return (await permissions(account)).filter((permission) => !permission.granted && !permission.admin && wanted.has(permission.id)).map((permission) => permission.what)
-  } catch {
-    return []
-  }
 }

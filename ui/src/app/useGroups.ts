@@ -3,7 +3,7 @@ import { displayName, isAddress } from '../../../server/text/addresses.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import { call } from '../api'
 import { forgetGroups, loadGroups } from '../people/suggestions'
-import type { ContactPlace } from '../people/NewContact'
+import { writableBooks, type ContactPlace } from '../people/NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { askName, type Overlay } from './shared'
@@ -42,7 +42,7 @@ export function useGroups({
   }, [])
 
   /** Places a group can live: Google accounts (as labels) and writable CardDAV books. */
-  const groupPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => providerOf(a).groups),...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
+  const groupPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => providerOf(a).groups), ...writableBooks(addressBooks)]
   const placeOf = (place: ContactPlace) => ('email' in place ? { account: place.id } : { book: place.id })
   const placeName = (place: ContactPlace) => ('email' in place ? place.email : place.name)
   const who = (people: Person[]) => (people.length === 1 ? displayName(people[0]) : tn(people.length, '{n} person', '{n} people'))
@@ -143,7 +143,7 @@ export function useGroups({
   /** Delete group, after confirming; its members stay contacts. */
   function deleteGroup(group: ContactGroup) {
     setOverlay({
-      name: 'confirm-bulk',
+      name: 'confirm',
       title: t('Delete the group {group}? Its people stay among your contacts.', { group: group.name }),
       confirm: t('Delete group'),
       run: () =>

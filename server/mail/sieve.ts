@@ -3,8 +3,9 @@ import { connect as tls } from 'node:tls'
 import { getSecret } from '../secrets.ts'
 import * as log from '../log.ts'
 import { isDown, unreachable } from '../net/reach.ts'
-import { expiring } from '../scheduler.ts'
+import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
+import { loginOf } from '../accounts/names.ts'
 import type { MailAccount } from './imap.ts'
 import type { Server } from '../api/accounts.js'
 import { isLoopback } from '../net/public-only.ts'
@@ -97,7 +98,7 @@ class Session {
       capabilities = await s.response()
     }
     s.extensions = (capabilities.lines.find(([name]) => name.toUpperCase() === 'SIEVE')?.[1] ?? '').split(/\s+/).filter(Boolean)
-    const user = account.username || account.email
+    const user = loginOf(account)
     const plain = Buffer.from(`\0${user}\0${getSecret(account.id)}`).toString('base64')
     await s.command(`AUTHENTICATE "PLAIN" ${quote(plain)}`)
     return s
@@ -172,8 +173,8 @@ function connected<S extends Socket>(socket: S, event = 'connect'): Promise<S> {
   })
 }
 
-/** Quotes a string for ManageSieve. */
-const quote = (text: string) => `"${text.replace(/[\\"]/g, '\\$&')}"`
+/** Quotes a string for ManageSieve and for a Sieve script. */
+export const quote = (text: unknown) => `"${String(text).replace(/[\\"]/g, '\\$&')}"`
 
 /**
  * Parses a response from the start of `buffer` once it is complete: lines of strings and atoms ending in OK, NO or BYE,

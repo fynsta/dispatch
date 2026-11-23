@@ -1,6 +1,6 @@
 // Mail that isn't lost by accident: a draft written offline is kept on this Mac and goes to Drafts once the server is
 // back, and # in Trash asks before it deletes for good.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, network }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, network, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const toast = () => $('.toast')?.textContent ?? 'no toast'
@@ -8,8 +8,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await say('Writing while the connection is gone', 1800)
   await network(false)
   await sleep(600)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'lena@test.local')
   await typeIn(field('Subject'), 'Offsite: second week works')
   await typeIn(top(), 'Hi Lena,\n\nthe second week works for me. Shall I book the train?', 30)

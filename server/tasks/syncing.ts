@@ -8,10 +8,11 @@ import * as reminders from './reminders.ts'
 import { REMINDERS, remindersAccount, setRemindersShown } from './sources.ts'
 import { flush, onWrite, told } from './waiting.ts'
 import type { Loop } from '../scheduler.ts'
+import { DAY_MS } from '../text/dates.ts'
 
 // Lists are fetched every five minutes; the interval doubles after each failure, up to a day.
 const EVERY = 5 * 60_000
-const LONGEST = 24 * 3600_000
+const LONGEST = DAY_MS
 
 /** Sends the changes queued for one account (`source`) or all; returns whether any were sent. */
 async function flushAll(source?: string) {

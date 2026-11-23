@@ -9,10 +9,12 @@ import type { Folder } from '../../../server/api/mail.js'
 export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // Sidebar order of the role folders.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
+/** The roles All accounts shows together, in order, for roles any account has a folder for; the inbox is always shown. */
+export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
 
 /** Whether the account has `role`: a folder with that role, or a search standing in for it (Gmail's Done). */
 export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) =>
-  roleSearch(account?.kind, role) !== null || Boolean(list?.some((f) => f.role === role))
+  roleSearch(account, role) !== null || Boolean(list?.some((f) => f.role === role))
 
 /** A folder's display name: its role's name, Exchange's built-in folder name (translated), the owner for another user's shared inbox, else its own name. */
 export const folderName = (f: Folder) =>
@@ -24,40 +26,9 @@ export const folderName = (f: Folder) =>
         ? f.shared.owner
         : f.name
 
-/**
- * Whether the user may do `what` in a folder shared by another user, per its IMAP rights (RFC 4314): `seen` keep read
- * state, `flag` star, `move` take mail out (Done, Move, Delete, Snooze, Spam), `insert` put mail in, `create` make
- * subfolders, `change` rename, move or delete the folder. Always true for the user's own folders and when the server
- * reports no rights.
- */
-export function mayIn(f: Folder | undefined, what: 'seen' | 'flag' | 'move' | 'insert' | 'create' | 'change') {
-  const rights = f?.shared ? f.rights : null
-  if (rights == null) return true
-  const has = (letter: string) => rights.includes(letter)
-  switch (what) {
-    case 'seen':
-      return has('s')
-    case 'flag':
-      return has('w')
-    case 'insert':
-      return has('i')
-    case 'create':
-      return has('k') || has('c')
-    case 'change':
-      return has('x') || has('c')
-    // In RFC 2086, `d` covered both `t` and `e`.
-    case 'move':
-      return (has('t') || has('d')) && (has('e') || has('d'))
-  }
-}
-
 /** The folder a view of an account shows: its `folder`, else the account's inbox. */
 export const folderAt = (folders: Record<string, Folder[]>, { account, folder }: { account?: string; folder?: string }) =>
   (folders[account ?? ''] ?? []).find((f) => (folder ? f.path === folder : f.role === 'inbox'))
-
-/** Whether conversations can be moved into the folder: not Drafts, Starred or Snoozed (which only H fills), and allowed to take mail. */
-export const takesMail = (f: Folder) => !['drafts', 'starred', 'snoozed'].includes(f.role ?? '') && mayIn(f, 'insert')
-
 
 /**
  * An account's folders in sidebar order, each with its depth and parent: role folders first, then the user's own by

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
-import { parse } from './times'
+import { parse } from './typedTimes'
 import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems, searchField, railItem } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 import { framed } from '../../test/frames.ts'
@@ -1009,7 +1009,7 @@ describe('offline', () => {
   /** The inbox, its account offline with a message archived while it was. */
   function offline() {
     const server = inbox()
-    server.outbox = { offline: ['a1'], waiting: [{ id: 'w1', accountId: 'a1', at: day(20), what: 'Archive “Autumn sale”' }] }
+    server.outbox = { offline: ['a1'], waiting: [{ id: 'w1', accountId: 'a1', place: 'me@example.com', what: 'Archive “Autumn sale”' }] }
     return server
   }
   const sign = () => within(sidebar()!).getByRole('button', { name: /^Offline/ })
@@ -1038,7 +1038,7 @@ describe('offline', () => {
 
   it('offers no calling off a snoozed conversation waking', async () => {
     const server = offline()
-    server.outbox.waiting.push({ id: 'w2', accountId: 'a1', at: day(20), what: 'Move “Later” back', wakes: true })
+    server.outbox.waiting.push({ id: 'w2', accountId: 'a1', place: 'me@example.com', what: 'Move “Later” back', wakes: true })
     await start(server)
     fireEvent.click(await waitFor(sign))
     expect(paletteItems()).toEqual(['Call off: Archive “Autumn sale”', 'Try again now'])

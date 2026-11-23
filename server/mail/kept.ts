@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { writeWhole } from '../files.ts'
+import { writeWhole } from '../wholeFile.ts'
 import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
 import * as reach from '../net/reach.ts'
 import * as scheduler from '../scheduler.ts'
 import { t } from '../text/words.ts'
-import type { Draft, Saved } from '../api/compose.js'
+import type { Draft, KeptDraft, Saved } from '../api/compose.js'
 
 /*
  * Local draft store: each draft is written shortly after every change to `kept/<id>.json` as
@@ -50,6 +50,12 @@ export function list(): Kept[] {
     .filter((k): k is Kept => Boolean(k?.draft))
     .sort((a, b) => b.at.localeCompare(a.at))
 }
+
+/** The kept drafts no composer has open, as the window lists them. */
+export const closed = (): KeptDraft[] =>
+  list()
+    .filter((entry) => !entry.open)
+    .map(({ id, draft, at, error }) => ({ id, accountId: draft.accountId, to: draft.to ?? '', subject: draft.subject ?? '', at, error: error ?? null }))
 
 /** Stores `draft` while its composer is open or, with `open` false, until Drafts takes it. */
 export function keep(id: string, draft: Draft, { open = true } = {}) {

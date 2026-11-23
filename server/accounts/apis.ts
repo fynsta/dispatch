@@ -2,19 +2,20 @@ import type { Account } from './accounts.ts'
 import { betaOf, GRAPH, graphUser, MAILBOX_SCOPES, notConsented, SHARED_READ_SCOPE } from './graph.ts'
 import { accessToken, hasScope } from './oauth.ts'
 import { GMAIL_SETTINGS_SCOPE } from './google.ts'
-import { notReached } from '../net/reach.ts'
+import { fetchFrom, retryAfter } from '../net/reach.ts'
 import { t } from '../text/words.ts'
+import { refusal } from '../refusal.ts'
 import { phrase } from '../text/i18n.ts'
 
 // Every request to Google's and Microsoft's own APIs.
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
-const TIMEOUT = 30_000
 
 /**
  * An error for something the provider hasn't allowed the account; the UI offers to sign in again for `permission`
  * (oauth.ts). Happens for an account added before Dispatch asked for it, or one whose owner or admin left it out.
  */
-export const needsAccess =(provider: 'google' | 'microsoft', message: string, permission = 'settings') => Object.assign(new Error(t(message)), { access: provider, permission })
+export const needsAccess = (provider: 'google' | 'microsoft', message: string, permission = 'settings', accountId?: string) =>
+  Object.assign(new Error(t(message)), { access: provider, permission, ...(accountId && { accountId }) })
 
 type Asker = Pick<Account, 'id' | 'kind' | 'via'>
 
@@ -24,22 +25,19 @@ type Asker = Pick<Account, 'id' | 'kind' | 'via'>
  */
 export type Call = { method?: string; params?: Record<string, unknown>; body?: any; headers?: Record<string, string>; absent?: number[] }
 
+/** The call that changes something only if its ETag is still `etag`; any call when there is none. */
+export const ifMatch = (etag: string | null | undefined, call: Call = {}): Call => (etag ? { ...call, headers: { ...call.headers, 'if-match': etag } } : call)
+
 /** A refusal from Google or Graph: its `status`, Graph's error `code`, and Google's `reasons`. */
 export type Refusal = Error & { status: number; code?: string; reasons?: string[] }
 
 /** Bytes sent or answered, such as a picture. */
 export type Bytes = { type: string; data: Buffer }
 
-/** Requests `url` with `token`, giving up after 30 seconds, sending `sent` as the body. */
 function request(name: string, url: string, token: string, { method = 'GET', params, headers }: Call, sent?: { type: string; data: string | Buffer }) {
   const target = new URL(url)
   for (const [key, value] of Object.entries(params ?? {})) if (value != null) target.searchParams.set(key, String(value))
-  return fetch(target.href, {
-    method,
-    headers: { authorization: `Bearer ${token}`, ...(sent && { 'content-type': sent.type }), ...headers },
-    body: sent?.data as BodyInit | undefined,
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch(notReached(name))
+  return fetchFrom(name, target.href, { method, headers: { authorization: `Bearer ${token}`, ...(sent && { 'content-type': sent.type }), ...headers }, body: sent?.data as BodyInit | undefined })
 }
 
 /** Requests `url` with `token` and reads the JSON answer. A DELETE of something already gone (404, 410) counts as done. */
@@ -47,14 +45,15 @@ async function answerOf(name: string, url: string, token: string, call: Call) {
   const { method = 'GET', body, absent = [] } = call
   const response = await request(name, url, token, call, body && { type: 'application/json', data: JSON.stringify(body) })
   const { status } = response
-  if (absent.includes(status)) return { ok: true, status, answer: undefined }
+  const wait = retryAfter(response.headers)
+  if (absent.includes(status)) return { ok: true, status, answer: undefined, wait }
   const answer = status === 202 || status === 204 ? {} : await response.json().catch(() => ({}))
-  if (method === 'DELETE' && (status === 404 || status === 410)) return { ok: true, status, answer: {} }
-  return { ok: response.ok, status, answer }
+  if (method === 'DELETE' && (status === 404 || status === 410)) return { ok: true, status, answer: {}, wait }
+  return { ok: response.ok, status, answer, wait }
 }
 
-const refusal = (name: string, status: number, answer: any, more: { code?: string; reasons?: string[] }): Refusal =>
-  Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name, status })), { status, ...more })
+const providerRefusal = (name: string, status: number, answer: any, more: { code?: string; reasons?: string[]; wait: number }): Refusal =>
+  refusal(status, answer.error?.message ?? t('{name} answered {status}.', { name, status }), more)
 
 // Google's reasons for a token that lacks the scope a request needs.
 const SCOPE_MISSING = ['ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions']
@@ -69,15 +68,15 @@ export const lacksScope = (error: unknown) => Boolean((error as Partial<Refusal>
  */
 export async function askGoogle(account: Asker, url: string, { name, scope, refused, ...call }: Call & { name: string } & ({ scope: string; refused: () => Error } | { scope?: undefined; refused?: () => Error })): Promise<any> {
   if (scope && !(await hasScope(account, scope))) throw refused()
-  const { ok, status, answer } = await answerOf(name, url, await accessToken(account), call)
+  const { ok, status, answer, wait } = await answerOf(name, url, await accessToken(account), call)
   if (ok) return answer
-  const failed = googleRefusal(name, status, answer)
+  const failed = googleRefusal(name, status, answer, wait)
   throw refused && lacksScope(failed) ? refused() : failed
 }
 
-/** The error for Google's refusal `answer`, with its `reasons`; for a request askGoogle can't make, such as an upload. */
-export const googleRefusal = (name: string, status: number, answer: any) =>
-  refusal(name, status, answer, { reasons: [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((detail: { reason?: string }) => detail.reason ?? '') })
+/** The error for Google's refusal `answer`, with its `reasons` and the `wait` it asked for; for a request askGoogle can't make, such as an upload. */
+export const googleRefusal = (name: string, status: number, answer: any, wait = 0) =>
+  providerRefusal(name, status, answer, { wait, reasons: [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((detail: { reason?: string }) => detail.reason ?? '') })
 
 /** All pages of a Google listing, each fetched with `page(pageToken)`: their `field` items, and the sync token the last page returns. */
 export async function googlePages(page: (pageToken: string | undefined) => Promise<any>, field = 'items') {
@@ -105,9 +104,9 @@ export const graphToken = (account: Asker, scope?: string, refused?: () => Error
  * unless given).
  */
 export async function askGraph(account: Asker, url: string, { scope, refused, forbidden = refused, ...call }: Call & GraphAccess = {}): Promise<any> {
-  const { ok, status, answer } = await answerOf('Microsoft', graphUrl(url), await graphToken(account, scope, refused), call)
+  const { ok, status, answer, wait } = await answerOf('Microsoft', graphUrl(url), await graphToken(account, scope, refused), call)
   if (ok) return answer
-  throw graphRefusal(status, answer, forbidden)
+  throw graphRefusal(status, answer, forbidden, wait)
 }
 
 /**
@@ -117,7 +116,7 @@ export async function askGraph(account: Asker, url: string, { scope, refused, fo
 export async function graphBytes(account: Asker, url: string, { scope, refused, forbidden = refused, bytes, absent = [], ...call }: Omit<Call, 'body'> & GraphAccess & { bytes?: Bytes } = {}): Promise<Bytes | undefined> {
   const response = await request('Microsoft', graphUrl(url), await graphToken(account, scope, refused), call, bytes)
   if (absent.includes(response.status)) return
-  if (!response.ok) throw graphRefusal(response.status, await response.json().catch(() => ({})), forbidden)
+  if (!response.ok) throw graphRefusal(response.status, await response.json().catch(() => ({})), forbidden, retryAfter(response.headers))
   return { type: response.headers.get('content-type') ?? 'application/octet-stream', data: Buffer.from(await response.arrayBuffer()) }
 }
 
@@ -126,9 +125,9 @@ type GraphAccess = { scope?: string; refused?: () => Error; forbidden?: (said?: 
 
 const graphUrl = (url: string) => (url.startsWith('http') ? url : `${GRAPH}${url}`)
 
-/** The error for Graph's refusal `answer`: `forbidden` with Graph's message for a 401 or 403 when given. */
-export const graphRefusal = (status: number, answer: any, forbidden?: (said?: string) => Error) =>
-  (status === 401 || status === 403) && forbidden ? forbidden(answer.error?.message) : refusal('Microsoft', status, answer, { code: answer.error?.code })
+/** The error for Graph's refusal `answer`, with the `wait` it asked for: `forbidden` with Graph's message for a 401 or 403 when given. */
+export const graphRefusal = (status: number, answer: any, forbidden?: (said?: string) => Error, wait = 0) =>
+  (status === 401 || status === 403) && forbidden ? forbidden(answer.error?.message) : providerRefusal('Microsoft', status, answer, { code: answer.error?.code, wait })
 
 /** All pages of a Graph listing from `first`, each fetched with `page(url)`, up to `most` pages: their items, and the delta link the last page returns. */
 export async function graphPages(page: (url: string) => Promise<any>, first: string, most = Infinity) {
@@ -172,7 +171,7 @@ export async function graph(account: Account, path: string, { scope = MAILBOX_SC
   return askGraph(account, beta ? betaOf(path) : path, {
     ...call,
     scope: shared ? SHARED_READ_SCOPE : scope,
-    refused: () => (shared ? needsAccess('microsoft', NO_SHARED, 'shared') : needsAccess('microsoft', NO_MAILBOX_SETTINGS)),
+    refused: () => (shared ? needsAccess('microsoft', NO_SHARED, 'shared', account.via) : needsAccess('microsoft', NO_MAILBOX_SETTINGS)),
     // For a shared mailbox, an Exchange refusal comes from the organisation; signing in again can't change it.
     forbidden: (said) => (shared ? new Error(t('Your organisation hasn’t given you access to {address}.', { address: account.email })) : needsAccess('microsoft', said ?? NO_MAILBOX_SETTINGS)),
   })

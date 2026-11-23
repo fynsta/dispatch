@@ -1,45 +1,29 @@
-import { findAccount, getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
-import * as cached from '../mail/cacheReading.ts'
+import { getAccount } from '../accounts/accounts.ts'
 import * as addressBooks from '../contacts/addressbooks.ts'
 import { block, unblock } from '../mail/block.ts'
-import { contactsOf, personOf, suggestionsOf } from '../contacts/person.ts'
+import { contactsOf, personOf, suggestions } from '../contacts/person.ts'
 import { whereabouts } from '../contacts/zones.ts'
 import { mark } from '../contacts/no-answer.ts'
-import { changeGroup, changeLabel, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.ts'
-import * as pictures from '../contacts/pictures.ts'
+import { changeGroup, changeLabel, contactGroups, newGroup } from '../contacts/groups.ts'
+import { groupAddresses, groupMembers } from '../contacts/groupAddresses.ts'
+import { pictureOf } from '../contacts/pictures.ts'
+import { accountContacts, readContactsAgain } from '../contacts/saved.ts'
 import { editContact, saveContact } from '../contacts/save-contact.ts'
 import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from '../contacts/merge.ts'
 import { syncLinks } from '../contacts/links.ts'
 import { keepApart, keepCopy } from '../contacts/copies.ts'
 import { t } from '../text/words.ts'
-import { perAccount } from '../accounts/peraccount.ts'
+import { refusal } from '../refusal.ts'
 import type { App } from '../api/people.js'
 import { inert, type Context } from './shared.ts'
-import * as correspondents from '../mail/correspondents.ts'
 
 /** Routes for people: contacts, pictures, the person panel, groups, blocking, address books and directories. */
 export function peopleRoutes(app: App, { broadcast }: Context) {
-  // Recipient suggestions, most-written-to first. Accounts whose inbox is fully in the copy suggest from all their mail
-  // there; the others from their newest 500 messages, fetched over IMAP.
-  app.get('/api/contacts', async (req, res) => {
-    const accounts = listAccounts()
-    const own = new Set(accounts.map((account) => account.email))
-    const copied = accounts.filter((account) => cached.folder(account.id, 'INBOX')?.complete)
-    const people = new Map()
-    const fetched = await perAccount('contacts', accounts.filter((account) => !copied.includes(account)), async (account) => ({ people: await correspondents.contacts(account) }))
-    for (const result of [...(copied.length ? [{ people: await suggestionsOf(copied) }] : []), ...fetched]) {
-      for (const person of result.people ?? []) {
-        if (own.has(person.address)) continue
-        const known = people.get(person.address)
-        people.set(person.address, known ? { ...known, name: known.name || person.name, weight: known.weight + person.weight } : person)
-      }
-    }
-    res.json([...people.values()].sort((a, b) => b.weight - a.weight))
-  })
+  app.get('/api/contacts', async (req, res) => res.json(await suggestions()))
 
   // The picture for `address`; without one the UI shows initials.
   app.get('/api/picture', async (req, res) => {
-    const picture = await pictures.pictureOf(String(req.query.address ?? ''))
+    const picture = await pictureOf(String(req.query.address ?? ''))
     // A miss is cached too, so a list of people with no pictures doesn't ask again for each.
     if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
     inert(res).set('cache-control', 'private, max-age=3600').type(picture.type).send(picture.data)
@@ -50,7 +34,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
 
   app.get('/api/person', async (req, res) => {
     const address = String(req.query.address ?? '')
-    if (!address.includes('@')) return res.status(400).json({ error: t('That is no address.') })
+    if (!address.includes('@')) throw refusal(400, t('That is no address.'))
     res.json(await personOf(address))
   })
 
@@ -68,7 +52,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   app.post('/api/no-answer', (req, res) => {
     const { accountId, messageId, value } = req.body
     getAccount(accountId)
-    if (typeof messageId !== 'string' || !messageId) return res.status(400).json({ error: t('This message is gone; it may have been moved.') })
+    if (typeof messageId !== 'string' || !messageId) throw refusal(400, t('This message is gone; it may have been moved.'))
     mark(accountId, messageId, value !== false)
     res.json({})
   })
@@ -77,7 +61,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   app.get('/api/groups', async (req, res) => res.json(await contactGroups()))
 
   // Addresses the mail server expands to many (Microsoft groups, distribution lists, directory groups) and their members
-  // where a directory lists them (groups.ts).
+  // where a directory lists them (groupAddresses.ts).
   app.get('/api/group-addresses', async (req, res) => res.json(await groupAddresses()))
   // Creating a contact group and changing its members (groups.ts).
   app.post('/api/groups', (req, res) => res.json({ id: newGroup(req.body.place, req.body.name) }))
@@ -116,13 +100,13 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
 
   // The contacts that come with Google and Microsoft accounts, as listed in the same settings sheet: counts, errors, or
   // that the account hasn't allowed them; plus re-reading an account's.
-  app.get('/api/account-contacts', async (req, res) => res.json(await pictures.accountContacts()))
+  app.get('/api/account-contacts', async (req, res) => res.json(await accountContacts()))
 
   // Each of these notifies every window to reload address books, People and the person panel; a re-read may have changed
   // a linked contact copy, which is synced to the others now (links.ts).
   const changed = () => (broadcast({ type: 'address-books' }), void syncLinks().catch(() => {}))
 
-  app.post('/api/account-contacts/:id/refresh', async (req, res) => (res.json(await pictures.readContactsAgain(getAccount(req.params.id))), changed()))
+  app.post('/api/account-contacts/:id/refresh', async (req, res) => (res.json(await readContactsAgain(getAccount(req.params.id))), changed()))
 
   app.post('/api/address-books', async (req, res) => {
     const { kind, url, username, password, base, account } = req.body
@@ -132,11 +116,8 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
 
   app.post('/api/address-books/:id/refresh', async (req, res) => (res.json(await addressBooks.refresh(req.params.id)), changed()))
 
-  // An IMAP account's own address book isn't read automatically again once removed.
   app.delete('/api/address-books/:id', (req, res) => {
-    const owner = addressBooks.list().find((book) => book.id === req.params.id)?.account
-    addressBooks.remove(req.params.id)
-    if (owner && findAccount(owner)) saveAccount({ ...getAccount(owner), contacts: null })
+    addressBooks.takeOut(req.params.id)
     res.json({})
     changed()
   })

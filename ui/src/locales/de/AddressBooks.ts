@@ -23,6 +23,7 @@ export default {
   'Read {name} again': '{name} erneut lesen',
   Remove: 'Entfernen',
   'Remove {name}': '{name} entfernen',
+  'Remove {name}?': '{name} entfernen?',
   'Google contacts': 'Google-Kontakte',
   'Outlook contacts': 'Outlook-Kontakte',
   'The account hasn’t allowed Dispatch its contacts': 'Das Konto hat Dispatch seine Kontakte noch nicht erlaubt',

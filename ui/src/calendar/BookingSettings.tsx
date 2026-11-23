@@ -1,16 +1,18 @@
 import { CalendarClock, Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { locale, t, tn } from '../i18n'
-import { lengthText } from '../times'
+import { t, tn } from '../i18n'
+import { dayText, lengthText, weekdayName } from '../times'
 import { useCalled } from '../useCalled'
+import { Action } from '../components/Action'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
-import { calendarName, dayName, useWeekStart } from './calendar'
+import { calendarName } from './calendar'
+import { useWeekStart } from '../weekStart'
 import type { SectionEntry } from '../settings/sections'
 import { phrase } from '../../../server/text/i18n.ts'
-import { dayKey } from '../../../server/text/dates.ts'
+import { dayKey, dayOf } from '../../../server/text/dates.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { BookingChanges, BookingState } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
@@ -94,17 +96,13 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       <Group title={t('Your booking link')} hint={t('{booking_link} in a signature, snippet or template puts it in.')}>
         <div className="booking-link">
           <code className={state.personal.open ? '' : 'closed'}>{state.url}</code>
-          <button className="icon" title={t('Copy')} aria-label={t('Copy booking link')} disabled={!state.personal.open} onClick={() => onCopy(state.url)}>
-            <Copy size={15} />
-          </button>
+          <Action icon={<Copy size={15} />} label={t('Copy booking link')} tip={t('Copy')} disabled={!state.personal.open} onClick={() => onCopy(state.url)} />
           {renewing ? (
             <button className="ghost danger" onClick={renew}>
               {t('Make a new one')}
             </button>
           ) : (
-            <button className="icon" title={t('Make a new one; the old one stops working')} aria-label={t('Make a new one')} onClick={() => setRenewing(true)}>
-              <RotateCw size={15} />
-            </button>
+            <Action icon={<RotateCw size={15} />} label={t('Make a new one')} tip={t('Make a new one; the old one stops working')} onClick={() => setRenewing(true)} />
           )}
         </div>
         <Switch label={t('Open for booking')} checked={state.personal.open} onChange={(open) => save({ personal: { open } })} />
@@ -117,7 +115,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             <div key={day} className="booking-day">
               <label className="check">
                 <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setHours(day, e.target.checked ? [['09:00', '17:00']] : [])} />
-                {dayName(day)}
+                {weekdayName(day)}
               </label>
               <div className="booking-ranges">
                 {!ranges.length && <span className="muted small">{t('Not offered')}</span>}
@@ -127,16 +125,12 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
                     –
                     <TimePicker label={t('Until')} value={to} onChange={(time) => setHours(day, ranges.map((r, j) => (j === i ? [r[0], time] : r)))} />
                     {ranges.length > 1 && (
-                      <button className="icon small" aria-label={t('Remove')} onClick={() => setHours(day, ranges.filter((_, j) => j !== i))}>
-                        <Trash2 size={13} />
-                      </button>
+                      <Action className="small" icon={<Trash2 size={13} />} label={t('Remove')} onClick={() => setHours(day, ranges.filter((_, j) => j !== i))} />
                     )}
                   </span>
                 ))}
                 {ranges.length > 0 && (
-                  <button className="icon small" title={t('Add hours')} aria-label={t('Add hours on {day}', { day: dayName(day) })} onClick={() => setHours(day, [...ranges, ['13:00', '17:00']])}>
-                    <Plus size={13} />
-                  </button>
+                  <Action className="small" icon={<Plus size={13} />} label={t('Add hours on {day}', { day: weekdayName(day) })} tip={t('Add hours')} onClick={() => setHours(day, [...ranges, ['13:00', '17:00']])} />
                 )}
               </div>
             </div>
@@ -166,9 +160,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
         {s.daysOff.map((d, i) => (
           <div key={`${d.from}${d.to}`} className="booking-day-off">
             <span>{d.from === d.to ? offDay(d.from) : `${offDay(d.from)} – ${offDay(d.to)}`}</span>
-            <button className="icon small" aria-label={t('Remove')} onClick={() => save({ daysOff: s.daysOff.filter((_, j) => j !== i) })}>
-              <Trash2 size={13} />
-            </button>
+            <Action className="small" icon={<Trash2 size={13} />} label={t('Remove')} onClick={() => save({ daysOff: s.daysOff.filter((_, j) => j !== i) })} />
           </div>
         ))}
         {!s.daysOff.length && <p className="settings-card-empty">{t('No days off yet.')}</p>}
@@ -274,4 +266,4 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
   )
 }
 
-const offDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const offDay = (day: string) => dayText(dayOf(day))

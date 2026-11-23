@@ -2,7 +2,8 @@ import { Download, FileIcon, FileLock, Paperclip, X } from 'lucide-react'
 import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { t, tn } from '../i18n'
 import { size } from '../sizes'
-import { isPicture, kindOf } from '../../../server/mail/filekinds.ts'
+import { Action } from './Action'
+import { fileType, isPicture, kindOf } from '../../../server/mail/filekinds.ts'
 import { nameParts, safeName } from '../../../server/text/filenames.ts'
 
 type CardFile = { filename: string; contentType: string; size: number; locked?: boolean; pages?: number }
@@ -15,8 +16,7 @@ export const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} pag
  * DownloadURL as type:name:address, so a colon in the sender's name or type would let them choose the address.
  */
 export function dragOut(file: CardFile, href: string) {
-  const type = /^[\w.+-]+\/[\w.+-]+$/.test(file.contentType) ? file.contentType : 'application/octet-stream'
-  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${type}:${safeName(file.filename)}:${new URL(href, location.href)}`)
+  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${fileType(file.contentType)}:${safeName(file.filename)}:${new URL(href, location.href)}`)
 }
 
 /** How many files something holds, in words. */
@@ -128,9 +128,7 @@ export function AddedFileCard({ file, href, picture, meta, busy, onRemove, onCon
         </span>
       )}
       {onRemove && (
-        <button type="button" className="icon file-card-tool" aria-label={t('Remove {file}', { file: file.filename })} title={t('Remove')} onClick={onRemove}>
-          <X size={14} />
-        </button>
+        <Action className="file-card-tool" icon={<X size={14} />} label={t('Remove {file}', { file: file.filename })} tip={t('Remove')} onClick={onRemove} />
       )}
     </span>
   )

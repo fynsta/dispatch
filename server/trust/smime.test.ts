@@ -1,9 +1,12 @@
 import { simpleParser } from 'mailparser'
 import { X509Certificate } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { anchor, authority, der, encrypted, signed } from '../../test/smime.ts'
 import { encrypt, open, readIdentity, sign, trustedByRoots, unusable } from './smime.ts'
 import { here } from '../text/system.ts'
+import { setLanguage } from '../text/words.ts'
+
+beforeEach(() => setLanguage('en'))
 
 const ca = authority()
 const alice = ca.person('Alice Example', 'alice@example.test')
@@ -65,7 +68,7 @@ describe('open', () => {
 
   it('says when the certificate had expired', async () => {
     const old = ca.person('Alice Example', 'alice@example.test', { from: new Date('2020-01-01'), to: new Date('2021-01-01') })
-    expect((await open(signed(headers, content, old, ca), { anchors })).security.signed.problem).toBe('Its certificate had expired, on 1 January 2021.')
+    expect((await open(signed(headers, content, old, ca), { anchors })).security.signed.problem).toBe('Its certificate had expired, on January 1, 2021.')
   })
 
   it('asks the system whether it trusts the certificate', async () => {
@@ -139,7 +142,7 @@ describe('unusable', () => {
   it('says why mail can’t be encrypted to a certificate', () => {
     expect(unusable(identity.certificates[0])).toBeNull()
     const old = readIdentity(ca.person('Old', 'old@example.test', { from: new Date('2020-01-01'), to: new Date('2021-01-01') }).p12(''), '')
-    expect(unusable(old.certificates[0])).toBe('expired on 1 January 2021')
+    expect(unusable(old.certificates[0])).toBe('expired on January 1, 2021')
     expect(unusable(Buffer.from('nonsense'))).toBe('can’t be read')
   })
 })

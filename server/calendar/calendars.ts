@@ -1,20 +1,21 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { calendarChoices, saveCalendarChoices, type CalendarChoices, type Subscription } from './choices.ts'
 import { listAccounts } from '../accounts/accounts.ts'
-import { hexColor } from '../colors.ts'
+import { colorOf } from './requested.ts'
 import * as mscal from './mscal.ts'
 import { FROM_GMAIL } from './events.ts'
 import { calendarOf, first, readEvent, text } from './ical.ts'
 import { onForget } from '../forget.ts'
+import { settings } from '../settings.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
 import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach } from '../syncing.ts'
 import { t } from '../text/words.ts'
-import type { Fetched } from '../net/http.ts'
+import { atTyped, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
-import { addressOf, fromFile, get, subscriptionCalendars } from './subscriptions.ts'
-import { msOf } from '../text/dates.ts'
-import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, occurrencesOfResource, ownReminders, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { fromFile, get, subscriptionCalendars } from './subscriptions.ts'
+import { DAY_MS, msOf } from '../text/dates.ts'
+import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, occurrencesOfResource, remindersOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf, type RemoteCalendar } from './sources.ts'
 import type { CalendarAccount as Account } from './caldav.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
@@ -32,7 +33,7 @@ import type { CalendarInfo, Occurrence, Routes } from '../api/calendar.js'
 
 // Fetch intervals: subscriptions hourly, account calendars every five minutes. After failures the interval doubles each time, up to a day.
 const EVERY = { subscription: 3600_000, account: 5 * 60_000 }
-const LONGEST = 24 * 3600_000
+const LONGEST = DAY_MS
 
 // --- The calendars
 
@@ -46,8 +47,8 @@ export function update(id: string, { name, color, hidden }: Routes['PATCH /api/c
     const { [id]: _, ...names } = choices.names
     changes.names = name.trim() ? { ...names, [id]: name.trim() } : names
   }
-  const hex = hexColor(color)
-  if (color === null || hex) {
+  if (color !== undefined) {
+    const hex = colorOf(color)
     const { [id]: _, ...colors } = choices.colors
     changes.colors = hex ? { ...colors, [id]: hex } : colors
   }
@@ -61,19 +62,20 @@ const shownCalendar = (id: string) => list().find((c) => c.id === id) as Calenda
 
 /** Subscribes to the calendar at `address` (https, http or webcal), fetching it immediately to check that it is a calendar. */
 export async function subscribe(address: string, { name } = ({} as { name?: string })) {
-  const typed = addressOf(address)
   const { subscriptions } = calendarChoices()
   const refuseKnown = (url: string) => {
     const known = subscriptions.find((s) => s.url === url)
     const followed = list().find((c) => c.id === known?.id)?.name
     if (known) throw new Error(followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'))
   }
-  refuseKnown(typed)
-  // Without an ETag the server returns the whole calendar.
-  const fetched = (await get(typed) as Fetched)
-  const read = calendarOf(fetched.body)
-  if (!read) throw new Error(t('There is no calendar at {host}.', { host: shownHost(typed) }))
-  const url = fetched.moved ?? typed
+  const { url, fetched, read } = await atTyped(String(address ?? ''), async (typed) => {
+    refuseKnown(typed)
+    // Without an ETag the server returns the whole calendar.
+    const fetched = (await get(typed) as Fetched)
+    const read = calendarOf(fetched.body)
+    if (!read) throw new Error(t('There is no calendar at {host}.', { host: shownHost(typed) }))
+    return { url: fetched.moved ?? typed, fetched, read }
+  })
   refuseKnown(url)
   const subscription = { id: randomUUID(), url, added: new Date().toISOString() }
   saveCalendarChoices({ subscriptions: [...subscriptions, subscription] })
@@ -120,9 +122,7 @@ function ensureRows<C extends RemoteCalendar>(source: string, found: C[], { id =
     const { gone, came } = keepRows(db, CALENDARS, source, found, id)
     for (const calendar of found) db.prepare('UPDATE calendars SET main = ? WHERE id = ?').run(calendar.main ? 1 : 0, id(calendar))
     const pruned = prune ? gone : []
-    for (const old of pruned)
-      for (const table of ['occurrences', 'resources', 'calendars'])
-        db.prepare(`DELETE FROM ${table} WHERE ${table === 'calendars' ? 'id' : 'calendar'} = ?`).run(old)
+    for (const old of pruned) drop(old)
     return pruned.length > 0 || came
   })
 }
@@ -159,13 +159,25 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
   return found.filter((o) => !hiddenIds.has(o.calendar)).map(shape)
 }
 
-/** Timed, busy occurrences overlapping `start` to `end` (ISO instants), excluding the event `uid`. */
+/** The busy times from `from` to `to` (ms) of the occurrences `counts` keeps, as `between` finds them; declined ones aren't busy. */
+/** The calendars the user's busy time comes from: those Settings → Booking's "Busy in" ticks (`chosen`, by calendar ID), else the shown ones. */
+export const counted = (chosen: Record<string, boolean> = settings().booking?.settings?.busy ?? {}) => new Set(list().filter((c) => chosen[c.id] ?? !c.hidden).map((c) => c.id))
+
+/**
+ * The occurrences that take up the user's time from `from` to `to` (ms): busy ones, all-day ones too, in the `calendars`
+ * that count, but for the meeting `uid` itself.
+ */
+export const busyIn = (from: number, to: number, { uid, calendars = counted() }: { uid?: string; calendars?: Set<string> } = {}) =>
+  between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && o.uid !== uid)
+
+/** The user's busy times from `from` to `to` (ms), as `busyIn` finds them. */
+export const busyBetween = (from: number, to: number, given: Parameters<typeof busyIn>[2] = {}) => busyIn(from, to, given).map(({ start, end, allDay }) => ({ start, end, allDay }))
+
+/** What takes up the user's time between `start` and `end` (ISO instants) but the event `uid`, as `busyIn` finds it. */
 export function clashes(start: string, end: string, { uid } = ({} as { uid?: string })) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
-  return between(from, to).filter(
-    (o) => !o.allDay && o.busy && o.uid !== uid && msOf(o.start) < to && msOf(o.end) > from,
-  )
+  return busyIn(from, to, { uid }).filter((o) => msOf(o.start) < to && msOf(o.end) > from)
 }
 
 // --- Syncing
@@ -401,13 +413,6 @@ export function inCalendar(accountId: string, uid: string, { own = false, at = n
 // Default reminder for a timed event with none of its own: ten minutes before. All-day events get none.
 const REMINDER = 10 * 60_000
 
-/** An occurrence's reminders in ms before the start: its own plus those Dispatch keeps; null when it has neither. */
-function alarmsFor(o: OccurrenceRow): number[] | null {
-  const fromEvent = o.alarms ? JSON.parse(o.alarms) : null
-  const fromDispatch = ownReminders(o.calendar, o.uid).map((m) => m * 60_000)
-  return fromDispatch.length ? [...(fromEvent ?? []), ...fromDispatch] : fromEvent
-}
-
 /**
  * The time a reminder `ms` before an occurrence fires. For an all-day occurrence it is measured on the wall clock from
  * the day's midnight, so "9:00 the day before" stays 9:00 across a daylight saving change; the SQL query in `due` allows
@@ -446,7 +451,7 @@ export function due(since: number, until: number) {
     .filter((o) => !seen.has(idOf(o)) && seen.add(idOf(o)))
     .sort((a, b) => a.start_ms - b.start_ms)
     .flatMap((o) => {
-      const alarms = alarmsFor(o) ?? (o.all_day ? [] : [REMINDER])
+      const alarms = remindersOf(o.calendar, o.uid, o.alarms ? JSON.parse(o.alarms) : null) ?? (o.all_day ? [] : [REMINDER])
       // Several reminders falling due at once produce one notification.
       if (!alarms.some((ms) => alarmAt(o, ms) > since && alarmAt(o, ms) <= until)) return []
       return [{ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }]

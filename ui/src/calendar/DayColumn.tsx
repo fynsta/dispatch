@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, stateOf, whenOf } from './calendar'
+import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, stateOf } from './calendar'
+import { clamp } from '../../../server/numbers.ts'
 import { daysBetween, msOf, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
@@ -7,7 +8,7 @@ import type { EmptyMenu } from './EventDetail'
 import { EventName } from './EventName'
 import { eventTip } from './grid'
 import { t } from '../i18n'
-import { clock } from '../times'
+import { clock, spanText } from '../times'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
 // Dragging snaps to this many minutes.
@@ -34,7 +35,13 @@ export type Drag = {
 /** A drag over empty time to create an event: minutes of the day where it began and where the pointer is. */
 export type Making = { from: number; to: number; moved: boolean }
 
-const snapped = (minutes: number) => Math.max(0, Math.min(24 * 60, Math.round(minutes / SNAP) * SNAP))
+const snapped = (minutes: number) => clamp(Math.round(minutes / SNAP) * SNAP, 0, 24 * 60)
+
+/** The minutes of `day` a time span covers, from and to; null when it falls on another day. */
+function minutesOn(day: Date, { start, end }: { start: string; end: string }) {
+  const [from, to] = [minuteOn(day, msOf(start)), minuteOn(day, msOf(end))]
+  return to > 0 && from < 24 * 60 ? [from, to] : null
+}
 
 /** The start and end an event would have after `drag`. */
 function dragged(o: Occurrence, drag: Drag): [Date, Date] {
@@ -84,28 +91,7 @@ export function DayColumn({
 }) {
   const now = new Date()
   const placed = layoutDay(occurrences, day)
-  const proposedAt =
-    proposed &&
-    layoutDay(
-      [
-        {
-          id: 'proposed',
-          calendar: '',
-          uid: '',
-          start: proposed.start,
-          end: proposed.end,
-          allDay: false,
-          summary: proposed.summary,
-          location: '',
-          status: '',
-          busy: true,
-          answer: null,
-          repeats: false,
-          mine: true,
-        },
-      ],
-      day,
-    )[0]
+  const proposedAt = proposed && minutesOn(day, proposed)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [making, setMaking] = useState<Making | null>(null)
   // Previous occurrences, to detect when they reload after a move.
@@ -228,12 +214,7 @@ export function DayColumn({
     onRange!(at(from), at(Math.max(to, from + SNAP)))
   }
   // Time range to highlight: the drag-over range, else the time of a new event being edited or just created, until it loads.
-  const pendingSpan = (() => {
-    if (!pending) return null
-    const [from, to] = [minuteOn(day, msOf(pending.start)), minuteOn(day, msOf(pending.end))]
-    return to > 0 && from < 24 * 60 ? [from, to] : null
-  })()
-  const makingSpan = making?.moved ? [Math.min(making.from, making.to), Math.max(making.from, making.to)] : pendingSpan
+  const makingSpan = making?.moved ? [Math.min(making.from, making.to), Math.max(making.from, making.to)] : pending && minutesOn(day, pending)
 
   /** The half hour clicked in empty time; null on an event. */
   const slotOf = (e: React.MouseEvent<HTMLDivElement>) => (e.target === e.currentTarget ? at(Math.floor(((e.nativeEvent.offsetY / HOUR) * 60) / 30) * 30) : null)
@@ -307,7 +288,7 @@ export function DayColumn({
                 <EventName o={o} />
               </span>
               {short && !moving && <span className="event-when">{clock(new Date(msOf(o.start)))}</span>}
-              {!short && <span className="event-when">{when && moving?.resize ? `${clock(when[0])} – ${clock(when[1])}` : whenOf(o, day)}</span>}
+              {!short && <span className="event-when">{when && moving?.resize ? `${clock(when[0])} – ${clock(when[1])}` : spanText(o, { within: true })}</span>}
               {draggable && <span className="event-resize" aria-hidden />}
             </button>
             {moving && !moving.resize && when && (
@@ -345,7 +326,7 @@ export function DayColumn({
         </div>
       )}
       {proposedAt && (
-        <div className="event proposed" style={{ top: (proposedAt.top / 60) * HOUR, height: (proposedAt.height / 60) * HOUR - 2 }} aria-label={t('Invitation: {summary}', { summary: proposed!.summary })}>
+        <div className="event proposed" style={{ top: (proposedAt[0] / 60) * HOUR, height: ((Math.max(proposedAt[1], proposedAt[0] + SNAP) - proposedAt[0]) / 60) * HOUR - 2 }} aria-label={t('Invitation: {summary}', { summary: proposed!.summary })}>
           <span className="event-title">{proposed!.summary || t('Invitation')}</span>
         </div>
       )}

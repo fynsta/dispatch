@@ -12,6 +12,7 @@ export default {
   Address: 'Adresse',
   Remove: 'Entfernen',
   'Remove {address}': '{address} entfernen',
+  'Remove {address}?': '{address} entfernen?',
   'Remove address': 'Adresse entfernen',
   'Not an address yet, such as name@example.com, so it isn’t kept.': 'Noch keine Adresse wie name@example.com, daher wird sie nicht behalten.',
   'Add address': 'Adresse hinzufügen',

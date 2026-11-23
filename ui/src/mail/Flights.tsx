@@ -1,5 +1,5 @@
-import { locale, t, tx } from '../i18n'
-import { at, BookedFoot, Changed, ChangedMail, dayIn, dayOf, useBooked, type BookedCardProps } from './Booked'
+import { locale, t } from '../i18n'
+import { at, BookedFoot, bookingCode, Changed, ChangedMail, dayIn, dayOf, useBooked, type BookedCardProps } from './Booked'
 import { city, flightText } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
 import type { Flight } from '../../../server/api/mail.js'
@@ -135,7 +135,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
       })}
       {onOpenMail && <ChangedMail before={mails('was')} since={mails('change').map((mail) => ({ mail, cancelled: cancelledBy(mail.messageId) }))} onOpen={onOpenMail} />}
       <BookedFoot
-        details={references.length > 0 && tx('Booking {codes}', { codes: <b key="codes">{references.join(', ')}</b> })}
+        details={bookingCode(references.join(', '))}
         event={flights.find((f) => f.event)?.event}
         gmailAdds={message.gmailAdds}
         onShowEvent={onShowEvent}

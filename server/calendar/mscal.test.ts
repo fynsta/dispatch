@@ -45,7 +45,8 @@ const server = createServer(async (req, res) => {
   if (req.method !== 'GET') {
     let text = ''
     for await (const chunk of req) text += chunk
-    written.push({ method: req.method, path: decodeURIComponent(url.pathname), body: text ? JSON.parse(text) : null })
+    written.push({ method: req.method, path: decodeURIComponent(url.pathname), body: text ? JSON.parse(text) : null, ifMatch: req.headers['if-match'] })
+    if (req.headers['if-match'] === 'W/"stale"') return send(412, { error: { code: 'ErrorIrresolvableConflict', message: 'The change key passed in the request does not match the current change key for the item.' } })
     if (req.method === failing) return send(500, { error: { code: 'ErrorInternalServerError', message: 'Something went wrong.' } })
     if (url.pathname.endsWith('/calendar/getSchedule')) return send(200, { value: JSON.parse(text).schedules.map((s) => schedules[s] ?? { scheduleId: s, error: { message: 'The user is not in this organisation.', responseCode: 'UnknownUser' } }) })
     if (url.pathname.match(/\/(accept|decline|tentativelyAccept)$/) && stored['standup-series']?.responseRequested === false && JSON.parse(text).sendResponse)
@@ -414,6 +415,13 @@ describe('writing to Microsoft calendars', () => {
     stored.lunch.body.content = `<html><body><div>Bring the plans.</div>${wrapped}</body></html>`
     await mscal.update(account, calendar, resource, { description: 'Bring the plans.' })
     expect(written[2].body.body.content).toBe(`<html><body><p>Bring the plans.</p>${wrapped}</body></html>`)
+  })
+
+  it('does not overwrite an event changed elsewhere meanwhile', async () => {
+    await mscal.update(account, calendar, { href: 'lunch', repeats: false, etag: 'W/"1"' }, { summary: 'Lunch' })
+    await mscal.remove(account, calendar, { href: 'lunch', repeats: false, etag: 'W/"1"' })
+    expect(written.map((w) => w.ifMatch)).toEqual(['W/"1"', 'W/"1"'])
+    await expect(mscal.update(account, calendar, { href: 'lunch', repeats: false, etag: 'W/"stale"' }, { summary: 'Lunch' })).rejects.toThrow('changed elsewhere meanwhile')
   })
 
   it('changes an occurrence or its series', async () => {

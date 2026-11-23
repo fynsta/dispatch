@@ -1,11 +1,12 @@
 import { CalendarDays, CircleCheck, Users, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { displayName } from '../../../server/text/addresses.ts'
-import { dayAndTime } from '../calendar/calendar'
+import { spanText } from '../times'
 import { msOf } from '../../../server/text/dates.ts'
 import { useCalendarLooks } from '../calendar/grid'
 import { t, tn } from '../i18n'
-import { dueText, late, listColor, listName } from '../tasks/tasks'
+import { dueText, late, listName } from '../tasks/tasks'
+import { colorOf } from '../calendar/calendar'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { Correspondent } from '../../../server/api/people.js'
@@ -50,7 +51,7 @@ export function Found({
             className={[msOf(o.end) <= now.getTime() && 'past', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')}
             color={colors(o)}
             what={o.summary || t('Untitled event')}
-            when={[dayAndTime(o, now), o.location].filter(Boolean).join(' · ')}
+            when={[spanText(o), o.location].filter(Boolean).join(' · ')}
             onClick={() => onEvent(o)}
           />
         )}
@@ -66,9 +67,9 @@ export function Found({
             <Row
               key={task.id}
               className={[task.done && 'past', late(task, now) && 'late'].filter(Boolean).join(' ')}
-              color={listColor(list, accounts)}
+              color={colorOf(list, accounts)}
               what={task.title}
-              when={[task.done ? t('Done') : task.due && dueText(task.due, now, { full: true }), listName(list, accounts)].filter(Boolean).join(' · ')}
+              when={[task.done ? t('Done') : task.due && dueText(task.due, now), listName(list, accounts)].filter(Boolean).join(' · ')}
               onClick={() => onTask(task)}
             />
           )

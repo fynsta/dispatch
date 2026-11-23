@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { composingKey } from '../keys'
 import type { RichText } from './Editor'
-import { matchesIn, nearest, replaceOne } from './find'
+import { matchesIn, nearest, replaceOne } from '../find'
 import { textOf } from './rich'
 import type { Draft } from '../../../server/api/compose.js'
 

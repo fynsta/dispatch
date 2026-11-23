@@ -1,14 +1,13 @@
 // A word typed into To without an address stays a chip of its own, marked, when a named address follows it, and sending
 // says it isn't an address; "Weber, Jonas <…>" pasted from Outlook is still one person.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, recipients, paste }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, recipients, paste, compose }) => {
   const seen = []
   const chips = () => [...document.querySelectorAll('.composer .recipient')].map((c) => `${c.querySelector('.recipient-name').textContent}${c.classList.contains('invalid') || c.getAttribute('aria-invalid') === 'true' ? ' (marked)' : ''}`).join(' | ')
   const toast = () => $('.toast')?.textContent?.trim() ?? 'no toast'
   const said = () => [...document.querySelectorAll('.composer .error, .composer [role=alert]')].map((e) => e.textContent.trim()).join(' / ') || 'nothing'
 
   await say('A name typed without its address…', 1600)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'zorro,')
   await say('…then someone with theirs')
   await typeIn(field('To'), 'Anna Becker <anna@test.local>,', 30)

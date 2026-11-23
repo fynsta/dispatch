@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mail } from '../../../test/fake-backend'
-import { FEEDS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { printDocument, type Printed } from './print'
+import { keptTime } from '../times'
 import type { Message, Summary } from '../../../server/api/mail.js'
 
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -29,7 +30,7 @@ describe('the page to print', () => {
     expect(doc.title).toBe('Lunch?')
     const [first, second] = doc.querySelectorAll('.message')
     const lines = (m: Element) => [...m.querySelectorAll('header .line')].map((l) => l.textContent!.replace(/\s+/g, ' ').trim())
-    const date = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    const date = (iso: string) => keptTime(new Date(iso))
     expect(lines(first)).toEqual([
       `From Anna Schmidt <anna@example.com>${date('2026-10-01T09:00:00Z')}`,
       'To Me <me@example.com>, Ben Okafor <ben@example.com>',

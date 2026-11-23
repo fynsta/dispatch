@@ -1,34 +1,21 @@
 import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
 import { Fragment, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import { hasWords } from '../../../server/text/fold.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { daysBetween } from '../../../server/text/dates.ts'
 import { locale, t, tn } from '../i18n'
-import { shown as keyShown, titled, useKey } from '../keys'
+import { commandHeld, shown as keyShown, titled, useKey } from '../keys'
 import { useListKeys } from '../listKeys'
-import { dayMonth, shortDate } from '../times'
+import { dayText, monthText, shortDate } from '../times'
 import { Action } from '../components/Action'
+import { below, menuPlace } from '../components/ContextMenu'
 import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
 import { FindButton, FindField } from '../components/FindField'
 import { SectionHead } from '../components/SectionHead'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
 import { PEOPLE_LISTS } from './PeopleSidebar'
-
-/** Contacts whose name, addresses or organisation contain every word of `filter`, in their original order. */
-export function filterContacts(contacts: Correspondent[], filter: string) {
-  return contacts.filter((c) => hasWords([c.name, c.address, ...(c.addresses ?? []), c.organization, c.domain].filter(Boolean).join(' '), filter))
-}
-
-/** Search query for all mail with someone, across any of their addresses. */
-export const withAll = ({ address, addresses = [] }: { address: string; addresses?: string[] }) => [address, ...addresses].map((a) => `with:${a}`).join(' OR ')
-
-/** Sorts A to Z by name, falling back to the address. */
-export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.toSorted((a, b) => (a.name || a.address).localeCompare(b.name || b.address, locale(), { sensitivity: 'base' }))
-
-/** Which list People shows: everyone, those awaiting your answer, saved contacts, those with a birthday, or one group's members. */
-export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'birthdays' | 'groups'
+import type { ContactRow, ContactsShown } from './contactList'
 
 /** The heading of a list of People: the section's name over everyone, else the list's as the sidebar has it. */
 function headingOf(shown: ContactsShown) {
@@ -47,21 +34,6 @@ function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
   return days <= 0 ? t('Today') : days < 7 ? t('This week') : days < 31 ? t('This month') : t('Earlier')
 }
 
-/** A row in People: a person, or a member of the group shown (`inGroup` is its ID). */
-export type ContactRow = Correspondent & { inGroup?: string }
-
-const nobody = { organization: null, title: null, domain: null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }
-
-/** A group's members sorted A to Z, enriched with the matching person from `contacts` where there is one. */
-export function memberRows(group: ContactGroup, contacts: Correspondent[], filter: string): ContactRow[] {
-  const known = new Map(contacts.flatMap((c) => [c.address, ...(c.addresses ?? [])].map((a) => [a, c])))
-  // A member is listed under the address the group holds, even if the person has other addresses.
-  const members = group.members.map((m): ContactRow => {
-    const c = known.get(m.address)
-    return c ? { ...c, address: m.address, addresses: [c.address, ...(c.addresses ?? [])].filter((a) => a !== m.address), inGroup: group.id } : { ...nobody, address: m.address, name: m.name, inGroup: group.id }
-  })
-  return sortByName(filterContacts(members, filter))
-}
 
 type Props = {
   /** null until /api/people (and, for a group, /api/groups) has answered. */
@@ -125,7 +97,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
     e.preventDefault()
     e.stopPropagation()
     onSelect(i)
-    onMenu(contact, e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : below(e.currentTarget))
+    onMenu(contact, menuPlace(e))
   }
 
   return (
@@ -239,7 +211,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
         aria-checked={picking ? checked : undefined}
         data-selected={i === index || undefined}
         data-checked={checked || undefined}
-        onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? onMark(c.address) : onSelect(i))}
+        onClick={(e) => (commandHeld(e) || e.shiftKey ? onMark(c.address) : onSelect(i))}
         onDoubleClick={() => onOpen(c)}
         onContextMenu={menu(c, i)}
       >
@@ -261,44 +233,36 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
         <span className="place muted">{place}</span>
         {shown === 'birthdays' && c.birthday ? birthdayOf(c.birthday, now) : lastOf(c)}
         {group ? (
-          <button className="icon small more" title={titled(t('Take out of {group}', { group: group.name }), key('people-remove'))} aria-label={t('Take {name} out of {group}', { name, group: group.name })} onClick={(e) => (e.stopPropagation(), onTakeOut(group, c))}>
-            <X size={15} />
-          </button>
+          <Action
+            className="small more"
+            icon={<X size={15} />}
+            label={t('Take {name} out of {group}', { name, group: group.name })}
+            tip={t('Take out of {group}', { group: group.name })}
+            keys={key('people-remove')}
+            onClick={(e) => (e.stopPropagation(), onTakeOut(group, c))}
+          />
         ) : (
-          <button className="icon small more" title={titled(t('Actions'), key('people-menu'))} aria-label={t('Actions for {name}', { name })} onClick={menu(c, i)}>
-            <Ellipsis size={15} />
-          </button>
+          <Action className="small more" icon={<Ellipsis size={15} />} label={t('Actions for {name}', { name })} tip={t('Actions')} keys={key('people-menu')} onClick={menu(c, i)} />
         )}
       </div>
     )
   }
 }
 
-/** Menu position for a menu opened from a button: just below it. */
-function below(button: Element) {
-  const box = button.getBoundingClientRect()
-  return { x: box.left, y: box.bottom + 4 }
-}
-
-/** Contacts with a birthday, soonest first (today's first). */
-export const byNextBirthday = <T extends Correspondent>(contacts: T[], now = new Date()) =>
-  contacts.filter((c) => c.birthday).toSorted((a, b) => nextBirthday(a.birthday!, now).days - nextBirthday(b.birthday!, now).days)
-
 /** Birthday-order heading: "Today", else the month of the next birthday, with the year if it isn't this year. */
 function birthdayBand(c: Correspondent, now: Date) {
   if (!c.birthday) return ''
   const { date, days } = nextBirthday(c.birthday, now)
   if (days === 0) return t('Today')
-  return date.toLocaleDateString(locale(), date.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
+  return monthText(date, now)
 }
 
-/** The next birthday as "Today", "Tomorrow" or a date; the first two are accented. */
+/** The next birthday's day, accented today and tomorrow. */
 function birthdayOf(birthday: string, now: Date) {
   const { date, days, turns } = nextBirthday(birthday, now)
-  const when = days === 0 ? t('Today') : days === 1 ? t('Tomorrow') : dayMonth(date)
   return (
     <span className={days <= 1 ? 'date contact-waits' : 'date'} title={turns ? t('Turns {n}', { n: turns }) : undefined}>
-      {when}
+      {dayText(date, now)}
     </span>
   )
 }

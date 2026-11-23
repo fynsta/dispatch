@@ -1,14 +1,12 @@
-import { Download, Plus, Rss, Upload } from 'lucide-react'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { Download, Plus, Rss } from 'lucide-react'
 import { call, opmlUrl } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
-import { useWork } from '../useWork'
+import { useImport } from './useImport'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { sectionOn } from '../../../server/sections.ts'
 import type { FeedClick, Settings } from '../../../server/api/settings.js'
-import type { Imported } from '../../../server/api/feeds.js'
 import type { ListOrder } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -94,17 +92,7 @@ export function FeedSettings({
 
 /** Subscribing to a feed or importing an OPML file, and exporting the subscriptions. `onChanged` runs after an import. */
 function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
-  const { busy, error, run } = useWork(onChanged)
-  const [imported, setImported] = useState<Imported | null>(null)
-  const file = useRef<HTMLInputElement>(null)
-
-  function importFile(e: ChangeEvent<HTMLInputElement>) {
-    const chosen = e.target.files?.[0]
-    e.target.value = ''
-    if (!chosen) return
-    setImported(null)
-    run(async () => setImported(await call('POST /api/feeds/opml', { text: await chosen.text() })))
-  }
+  const { busy, error, imported, button } = useImport((text) => call('POST /api/feeds/opml', { text }), onChanged)
 
   return (
     <>
@@ -137,10 +125,7 @@ function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChan
         <button className="ghost" onClick={onSubscribe}>
           <Plus size={15} /> {t('Subscribe')}
         </button>
-        <button className="ghost" disabled={busy} onClick={() => file.current?.click()}>
-          <Upload size={15} /> {t('Import OPML')}
-        </button>
-        <input ref={file} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" hidden aria-label={t('OPML file')} onChange={importFile} />
+        {button(t('Import OPML'), t('OPML file'), '.opml,.xml,text/x-opml,text/xml,application/xml')}
         <a className="ghost" href={opmlUrl()} download={t('Dispatch feeds.opml')}>
           <Download size={15} /> {t('Export OPML')}
         </a>

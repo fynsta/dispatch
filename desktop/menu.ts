@@ -1,5 +1,5 @@
 import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
-import { commanded, keymap } from '../server/keys.ts'
+import { commanded, keymap, partsOf } from '../server/keys.ts'
 import { language, t } from '../server/text/words.ts'
 import type { ServerEvent } from '../server/events.js'
 import type { Abilities } from '../server/api/desktop.js'
@@ -14,11 +14,9 @@ export type Item = MenuItemConstructorOptions
  */
 function accelerator(key: string | undefined) {
   if (!key || key.includes(' ')) return undefined
-  const words: Record<string, string> = { '⌃': mac ? 'Ctrl' : 'Super', '⌥': 'Alt', '⇧': 'Shift', '⌘': mac ? 'Cmd' : 'Ctrl' }
   const named: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' }
-  const mods = (/^[⌃⌥⇧⌘]*/.exec(key) as RegExpExecArray)[0]
-  const rest = key.slice(mods.length)
-  return [...[...mods].map((m) => words[m]), named[rest] ?? rest].join('+')
+  const { control, alt, shift, command, key: rest } = partsOf(key)
+  return [control && (mac ? 'Ctrl' : 'Super'), alt && 'Alt', shift && 'Shift', command && (mac ? 'Cmd' : 'Ctrl'), named[rest] ?? rest].filter(Boolean).join('+')
 }
 
 /**
@@ -110,7 +108,7 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
                   standard('quit', 'Quit {name}'),
                 ],
               },
-              { label: t('File'), submenu: [...file, standard('close', 'Close Window')] },
+              { label: t('File', undefined, 'menu'), submenu: [...file, standard('close', 'Close Window')] },
             ]
           : [{ label: t('File'), submenu: [...file, ...settings, separator, standard('close', 'Close Window'), standard('quit', 'Quit {name}')] }]),
         standard('editMenu', 'Edit', [

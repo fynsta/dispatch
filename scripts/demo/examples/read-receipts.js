@@ -1,6 +1,6 @@
 // Read receipts: mail that asks for one says who asks, and sends it at a click; one that comes back says who opened which
 // message, and Find message opens it; ⌘⇧R in the composer asks for one; Settings → General says what to do when asked.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, top, compose, sent }) => {
   const seen = []
   const ask = () => $('.receipt-ask')?.textContent.trim() ?? 'none'
   const card = () => $('.note.receipt')
@@ -32,8 +32,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await sleep(600)
 
   await say('Asking for one')
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'jonas@test.local')
   await typeIn(field('Subject'), 'Budget for Q4')
   await typeIn(top(), 'Hi Jonas,\n\nthe budget for Q4 is in the shared folder now. Please have a look before Monday.', 34)
@@ -44,8 +43,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   seen.push(`composer Receipt pressed: ${receipt?.getAttribute('aria-pressed')}`)
   await say('⌘⇧R asks for a read receipt', 2200)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  // Sending waits five seconds, in which Z takes it back.
-  await sleep(6500)
+  await sent()
 
   await say('Settings → General: ask each time, always send, or never', 1200)
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))

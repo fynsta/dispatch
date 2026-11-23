@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { originalAt, piecesIn, showTranslations, type Piece } from '../ai/inPlace'
-import { useAppearance } from '../appearance'
+import { motionAllowed, useAppearance } from '../appearance'
 import { darken } from './dark'
+import { MAIL_COLOURS, quoteStyle } from './mailColours'
 import { t } from '../i18n'
 import { inField } from '../keys'
-import { decoded } from '../compose/mailto'
-import { personOf } from './forwards'
+import { decodedUri } from '../../../server/net/hosts.ts'
+import { forwardSenderOf } from './forwards'
 import { linkText } from './links'
 import { imagesOff } from './images'
 import type { Props } from './Reader'
@@ -14,14 +15,6 @@ import videoPlayerStyle from '../styles/video-player.css?raw'
 import appFont from '@fontsource-variable/dm-sans/opsz.css?inline'
 
 // Mail is shown with its own styles in a script-free frame; links open in a new window, which the app hands to the browser.
-// The frame and printing can't read the app's CSS tokens, so these repeat those of styles.css, light and dark.
-export const MAIL_COLOURS = {
-  light: { ink: '#192127', page: '#fff', link: '#245acb', line: '#e2e7eb', muted: '#525e66' },
-  dark: { ink: '#e6ebee', page: '#12171b', link: '#8cadf8', line: '#283038', muted: '#a3aeb5' },
-}
-
-/** How mail shows a quote, in the frame and printed. */
-export const quoteStyle = ({ line, muted }: (typeof MAIL_COLOURS)['light']) => `blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }`
 
 export const frameStyle = (dark: boolean, size: number) => {
   const scheme = dark ? 'dark' : 'light'
@@ -235,7 +228,7 @@ export function MailFrame({
       const link = target?.closest?.('a[href]:not([href^="#"])') as HTMLAnchorElement | null
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       const at = frame.current!.getBoundingClientRect()
-      if (link?.matches('.dispatch-forwarded-from') && onPersonMenu) (e.preventDefault(), onPersonMenu(personOf(link), { x: at.left + e.clientX, y: at.top + e.clientY }))
+      if (link?.matches('.dispatch-forwarded-from') && onPersonMenu) (e.preventDefault(), onPersonMenu(forwardSenderOf(link), { x: at.left + e.clientX, y: at.top + e.clientY }))
       else if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
       else if (link && onLink) (e.preventDefault(), onLink(link.href, at.left + e.clientX, at.top + e.clientY))
       else if (onSelection && doc.getSelection()?.toString().trim()) (e.preventDefault(), onSelection(doc.getSelection()!.toString().trim(), at.left + e.clientX, at.top + e.clientY))
@@ -248,7 +241,7 @@ export function MailFrame({
       const place = target?.closest?.('a[href^="#"]')
       if (place) return void (e.preventDefault(), goTo(doc, place.getAttribute('href')!.slice(1)))
       const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
-      if (link?.matches('.dispatch-forwarded-from') && onPerson) return void (e.preventDefault(), onPerson(personOf(link)))
+      if (link?.matches('.dispatch-forwarded-from') && onPerson) return void (e.preventDefault(), onPerson(forwardSenderOf(link)))
       if (link && onOpen?.(link.href)) return void e.preventDefault()
       if (link) return
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
@@ -308,7 +301,7 @@ export function MailFrame({
 
 /** The element a `#id` link names, by its id or else its name. */
 function placeIn(doc: Document, id: string): Element | null {
-  const name = decoded(id)
+  const name = decodedUri(id)
   return name ? (doc.getElementById(name) ?? doc.getElementsByName(name)[0] ?? null) : null
 }
 
@@ -316,8 +309,7 @@ function placeIn(doc: Document, id: string): Element | null {
 function goTo(doc: Document, id: string) {
   const place = placeIn(doc, id)
   if (!place) return
-  const reducedMotion = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  place.scrollIntoView?.({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
+  place.scrollIntoView?.({ block: 'center', behavior: motionAllowed(doc.defaultView) ? 'smooth' : 'auto' })
   const highlighted = place.closest('.footnote') ?? place
   highlighted.classList.remove('dispatch-arrived')
   void (highlighted as HTMLElement).offsetWidth

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, itemOf } from '../api'
-import { idsOf } from '../mail/threads'
+import { idsOf, subjectOf } from '../mail/threads'
 import { Avatar } from '../components/Avatar'
-import { setLanguage, t, tn, useLanguage } from '../i18n'
+import { t, tn } from '../i18n'
 import { keymapOf, keyOf, shown } from '../keys'
-import { applyAppearance } from '../appearance'
+import { stepped } from '../listKeys'
+import { useWindowLooks } from '../appearance'
+import { clamp } from '../../../server/numbers.ts'
 import type { MenuBarMail as Mail } from '../../../server/api/desktop.js'
 import type { Settings } from '../../../server/api/settings.js'
 
@@ -30,11 +32,10 @@ export function MenuBar() {
 
   const load = useCallback(() => {
     call('GET /api/menubar', {})
-      .then((answer) => (setData(answer), setSelected((i) => Math.min(i, Math.max(answer.mail.length - 1, 0))), setFailed('')))
+      .then((answer) => (setData(answer), setSelected((i) => clamp(i, 0, Math.max(answer.mail.length - 1, 0))), setFailed('')))
       .catch((e) => setFailed((e as Error).message))
   }, [])
 
-  useLanguage()
   useEffect(() => {
     call('GET /api/settings').then(setSettings, () => {})
     load()
@@ -43,8 +44,7 @@ export function MenuBar() {
     const timer = setInterval(() => document.hasFocus() && load(), AGAIN)
     return () => (window.removeEventListener('focus', load), clearInterval(timer))
   }, [load])
-  useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
-  useEffect(() => setLanguage(settings.language), [settings.language])
+  useWindowLooks(settings)
   useEffect(() => {
     if (replying) reply.current?.focus()
   }, [replying])
@@ -66,7 +66,7 @@ export function MenuBar() {
       await call('POST /api/move', { items: [item], conversations: [{ items: [item], ids: idsOf([m]), threadId: m.threadId }], to: 'archive' })
       // Remove it from the list immediately; the reload after CAUGHT_UP brings in the next newest and the true count.
       setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
-      setSelected((i) => Math.min(i, Math.max(mail.length - 2, 0)))
+      setSelected((i) => clamp(i, 0, Math.max(mail.length - 2, 0)))
       setTimeout(load, CAUGHT_UP)
     } catch (e) {
       setFailed((e as Error).message)
@@ -96,8 +96,8 @@ export function MenuBar() {
         return
       }
       if (key === 'Esc') return window.close()
-      if (key === '↓' || on('next', key)) setSelected((i) => Math.min(i + 1, mail.length - 1))
-      else if (key === '↑' || on('previous', key)) setSelected((i) => Math.max(i - 1, 0))
+      if (key === '↓' || on('next', key)) setSelected((i) => stepped(i, 1, mail.length))
+      else if (key === '↑' || on('previous', key)) setSelected((i) => stepped(i, -1, mail.length))
       else if (!current) return
       else if (on('done', key)) done(current)
       else if (key === '↵' || on('open', key)) act('open', current)
@@ -125,7 +125,7 @@ export function MenuBar() {
                   <b>{m.from}</b>
                   {m.account && <span className="menubar-account">{m.account}</span>}
                 </span>
-                <span className="menubar-subject">{m.subject || t('(no subject)')}</span>
+                <span className="menubar-subject">{subjectOf(m.subject)}</span>
                 {m.preview && <span className="menubar-preview">{m.preview}</span>}
               </span>
             </button>

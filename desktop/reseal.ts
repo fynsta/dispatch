@@ -1,5 +1,6 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeWhole } from '../server/wholeFile.ts'
 
 // TODO(fynn): remove this file and its call in desktop/server.ts once the three people using Dispatch have started a
 // version that has it (from 2026-11-02); by then nothing sealed the old way is left.
@@ -50,9 +51,7 @@ export function resealOld(dataDir: string, { open, seal }: { open: (sealed: Buff
       }
     }
     if (!changed) continue
-    const temporary = `${path}.${process.pid}.resealing`
-    writeFileSync(temporary, JSON.stringify(data, null, 2), { mode: 0o600 })
-    renameSync(temporary, path)
+    writeWhole(path, JSON.stringify(data, null, 2))
   }
   return result
 }

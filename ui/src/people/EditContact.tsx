@@ -5,6 +5,7 @@ import { cleanLabels } from '../../../server/contacts/address-labels.ts'
 import type { AddressLabels } from '../../../server/contacts/address-labels.ts'
 import type { ContactDetails } from '../../../server/contacts/details.ts'
 import { detailsOf, draftOf, EditDetails } from './EditDetails'
+import { Action } from '../components/Action'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { useWork } from '../useWork'
@@ -86,14 +87,16 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
               {i === 0 ? (
                 <span className="muted small">{t('Main')}</span>
               ) : (
-                <button type="button" className="icon small" title={t('Make it the main address')} aria-label={t('Make {address} the main address', { address: a })} onClick={() => set({ addresses: [a, ...fields.addresses.filter((o) => o !== a)] })}>
-                  <ArrowUp size={13} />
-                </button>
+                <Action
+                  className="small"
+                  icon={<ArrowUp size={13} />}
+                  label={t('Make {address} the main address', { address: a })}
+                  tip={t('Make it the main address')}
+                  onClick={() => set({ addresses: [a, ...fields.addresses.filter((o) => o !== a)] })}
+                />
               )}
               {fields.addresses.length > 1 && (
-                <button type="button" className="icon small" title={t('Remove')} aria-label={t('Remove {address}', { address: a })} onClick={() => set({ addresses: fields.addresses.filter((o) => o !== a) })}>
-                  <X size={13} />
-                </button>
+                <Action className="small" icon={<X size={13} />} label={t('Remove {address}', { address: a })} tip={t('Remove')} onClick={() => set({ addresses: fields.addresses.filter((o) => o !== a) })} />
               )}
             </li>
           ))}
@@ -108,9 +111,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
             onChange={(e) => (setAdding(e.target.value), setError(null))}
             onKeyDown={(e) => e.key === 'Enter' && !e.metaKey && !e.ctrlKey && (e.preventDefault(), add())}
           />
-          <button type="button" className="icon small" title={t('Add')} aria-label={t('Add')} disabled={!typed} onClick={add}>
-            <Plus size={14} />
-          </button>
+          <Action className="small" icon={<Plus size={14} />} label={t('Add')} disabled={!typed} onClick={add} />
         </div>
       </div>
       <EditDetails draft={draft} onChange={(d) => (setDraft(d), setError(null))} />

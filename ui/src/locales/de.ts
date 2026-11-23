@@ -42,7 +42,6 @@ import Found from './de/Found'
 import Identities from './de/Identities'
 import Invite from './de/Invite'
 import NewTime from './de/NewTime'
-import meetingTimes from './de/meetingTimes'
 import KeySettings from './de/KeySettings'
 import Reading from './de/Reading'
 import ExportMail from './de/ExportMail'
@@ -142,7 +141,6 @@ export const TABLES: Record<string, Record<string, string>> = {
   Identities: Identities,
   Invite: Invite,
   NewTime: NewTime,
-  meetingTimes: meetingTimes,
   KeySettings: KeySettings,
   Reading: Reading,
   ExportMail: ExportMail,

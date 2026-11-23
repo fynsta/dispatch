@@ -5,23 +5,25 @@
  * an address's blocks, or an account's or address book's contacts. Each kind's work is registered by its own module
  * with `doer`: block.ts, save-contact.ts, groups.ts.
  */
-import { isDown } from '../net/reach.ts'
-import { queue, standIns } from '../queue.ts'
+import { CALLED_OFF, queue, standIns } from '../queue.ts'
+import { t } from '../text/words.ts'
+import { hookable } from '../hookable.ts'
 import * as db from './db.ts'
 import type { Broadcast } from '../events.js'
 import { phrase } from '../text/i18n.ts'
 
-// Window notifications and notices, supplied by the server's index (see onWrite).
-let hooks: { changed: Broadcast; notice: Function } = { changed: () => {}, notice: () => {} }
-
-/** Sets how windows are told of changes (`changed`, a { type: 'people' } event) and shown notices (`notice(text, alert)`). */
-export const onWrite = (given: Partial<typeof hooks>) => (hooks = { ...hooks, ...given })
+const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void }>({ changed: () => {}, notice: () => {} })
+const { hooks } = written
+export const onWrite = written.onWrite
 
 /** Tells every window that people data changed. */
 export const told = () => hooks.changed({ type: 'people' })
 
+// While the user calls something off, what its doer says of the refusal stays unsaid.
+let quiet = false
+
 /** Shows `text` in every window; `alert` when the failure loses something. */
-export const say = (text: string, alert = false) => hooks.notice(text, alert)
+export const say = (text: string, alert = false) => void (quiet || hooks.notice(text, alert))
 
 /** A write waiting for the provider; its `kind`'s doer reads the other fields, which `wait` stored. */
 export type NewAction = { kind: string; line: string; made?: string | null; [field: string]: any }
@@ -68,11 +70,20 @@ export function rewrite(change: (action: Action) => Action) {
 
 export type Entry = { id: number; action: Action }
 
+const entryOf = (row: { seq: number; action: NewAction }): Entry => ({ id: row.seq, action: withId(row) })
+
+/** Drops what waits and has its doer put the copy back. */
+async function unqueue({ id, action }: Entry, error: Error) {
+  db.waiting.drop(id)
+  await doers[action.kind].refused(action, error)
+  told()
+}
+
 const lines = queue({
   name: 'people',
   next: (line: string) => {
     const first = db.waiting.first(line)
-    return first ? { id: first.seq, action: withId(first) } : null
+    return first ? entryOf(first) : null
   },
   heldUntil: ({ action }: Entry) => action.after,
   lines: db.waiting.lines,
@@ -82,14 +93,19 @@ const lines = queue({
     if (action.made && made) ids.renamed(action.made, made)
     told()
   },
-  async refuse({ id, action }: Entry, error: Error) {
-    db.waiting.drop(id)
-    await doers[action.kind].refused(action, error)
-    told()
+  refuse: unqueue,
+  listed: () => db.waiting.all().map((row) => ({ line: row.line, entry: entryOf(row) })),
+  async callOff(entry: Entry) {
+    quiet = true
+    try {
+      await unqueue(entry, new Error(t(CALLED_OFF)))
+    } finally {
+      quiet = false
+    }
   },
-  // Names the place that couldn't be reached on lines spanning many places, such as a block in every account. A mail
-  // account known to be offline already announces that, and when it is back, like the outbox does, so this stays silent.
-  owner: (line: string, entry: Entry | undefined, error: (Error & { account?: string; place?: string }) | undefined) => (error?.account && isDown(error.account) ? null : (error?.place ?? (entry && doers[entry.action.kind].where(entry.action)))),
+  // Names the place that couldn't be reached on lines spanning many places, such as a block in every account.
+  owner: (line: string, entry: Entry | undefined, error: (Error & { place?: string }) | undefined) => error?.place ?? (entry && doers[entry.action.kind].where(entry.action)),
+  accountOf: (line: string, entry: Entry | undefined, error: (Error & { account?: string }) | undefined) => error?.account,
   notice: say,
   words: { down: phrase('{place} can’t be reached. Dispatch makes your change once it can.'), back: phrase('{place} is back. What you changed meanwhile is done.') },
 })

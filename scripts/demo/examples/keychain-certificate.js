@@ -5,7 +5,7 @@
 // `keychain` is smime.js's, a test one made by an authority of its own, valid until 2036.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, top, sent }) => {
   const seen = []
   const note = () => [...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()).join(' / ') || 'nothing'
   // The reader shows in place of the list; Esc goes back to it.
@@ -73,8 +73,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   await press('⌘⇧S', () => keyHere('S', { metaKey: true, shiftKey: true }))
   seen.push(`after ⌘⇧S again: ${signButton()}`)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  // Sending waits five seconds, in which Z takes it back.
-  await sleep(6500)
+  await sent()
 
   await say('In Sent, it shows as signed by Mila')
   await press('G T', async () => (keydown(document.body, 'g'), await sleep(80), keydown(document.body, 't')))

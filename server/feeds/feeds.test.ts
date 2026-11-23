@@ -126,7 +126,7 @@ describe('following feeds', () => {
     pages['/feed.xml'] = { body: rss(1) }
     await feedsFollowing.subscribe(`${base}/feed.xml`)
     await expect(feedsFollowing.subscribe(`${base}/feed.xml`)).rejects.toThrow('You already follow Example.')
-    await expect(feedsFollowing.subscribe('ftp://example.com/feed')).rejects.toThrow('Feeds come from http and https addresses only.')
+    await expect(feedsFollowing.subscribe('ftp://example.com/feed')).rejects.toThrow('That is not a web address.')
     await expect(feedsFollowing.subscribe('hello')).rejects.toThrow('That is not a web address.')
     await expect(feedsFollowing.subscribe('http://127.0.0.1:1/feed')).rejects.toThrow('Couldn’t reach 127.0.0.1.')
   })
@@ -770,7 +770,13 @@ describe('feed items as messages', () => {
     expect(subjects(reading.search('INBOX', 'newer_than:2d', now))).toEqual(['Post 3', 'Post 2'])
     expect(subjects(reading.search('INBOX', 'from:nobody', now))).toEqual([])
     expect(subjects(reading.search('INBOX', '"words of post 2" OR -is:unread', now))).toEqual(['Post 3', 'Post 2'])
-    expect(subjects(reading.search('INBOX', 'from:nobody OR label:x', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
+  })
+
+  it('finds nothing for a term only mail has, and everything without it', () => {
+    const now = new Date('2026-10-04T00:00:00Z')
+    expect(subjects(reading.search('INBOX', 'from:nobody OR label:x', now))).toEqual([])
+    expect(subjects(reading.search('INBOX', 'post has:attachment', now))).toEqual([])
+    expect(subjects(reading.search('INBOX', 'post -has:attachment', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
   })
 
   it('finds German words typed with or without umlauts', async () => {
@@ -940,7 +946,7 @@ describe('OPML', () => {
     const opml = `<opml version="2.0"><body>
       <outline type="rss" text="A" xmlUrl="feed:${base}/a.xml"/>
       <outline type="rss" text="Odd" xmlUrl="ftp://odd.example/rss"/></body></opml>`
-    expect(await feedsFollowing.importOpml(opml)).toEqual({ added: 1, known: 0, failed: [{ url: 'ftp://odd.example/rss', title: 'Odd', error: 'Feeds come from http and https addresses only.' }] })
+    expect(await feedsFollowing.importOpml(opml)).toEqual({ added: 1, known: 0, failed: [{ url: 'ftp://odd.example/rss', title: 'Odd', error: 'That is not a web address.' }] })
     expect(reading.folders().filter((f) => f.role === 'folder')).toEqual([])
   })
 

@@ -2,11 +2,12 @@ import { CalendarDays, Check, Layers, ListTodo, Plus, Settings2, Star, Sun, type
 import { useState, type MouseEvent } from 'react'
 import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
-import { ColorDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { ColorDot, NavGroup, NavItem, NavRows, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 import { AccountBadge } from '../components/AccountBadge'
-import { dueCount, groupsOf, listColor, listGroups, listName, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
+import { colorOf } from '../calendar/calendar'
+import { dueCount, groupsOf, listGroups, listName, movableTo, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './taskActions'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
@@ -74,7 +75,7 @@ export function TasksSidebar({
   const now = new Date()
   const counts: Partial<Record<TaskMode, number>> = { today: dueCount(all, now), starred: groupsOf('starred', all, lists, now)[0].tasks.length }
   const open = topLevel(all).filter((task) => !task.done)
-  const takes = (list: TaskList) => Boolean(dragged?.length && list.writable && dragged.some((task) => task.list !== list.id && !task.parent))
+  const takes = (list: TaskList) => Boolean(dragged && movableTo(dragged, list))
   const groups = inOrder(listGroups(lists, accounts), (g) => g.id, groupOrder)
   const reorder = useOrders<'taskGroups' | 'taskLists'>(
     (name) => (name === 'taskGroups' ? groups.map((g) => g.id) : groups.flatMap((g) => g.lists.map((l) => l.id))),
@@ -113,22 +114,14 @@ export function TasksSidebar({
         />
       ))}
       <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} onContextMenu={inWindow('lists')} />
-      {groups.map((g) => (
-        <NavGroup
-          key={g.id}
-          {...reorder.headed(spotIn('taskGroups', '', g.id))}
-          name={g.name}
-          badge={g.account && <AccountBadge account={g.account} />}
-          open={!collapsed.includes(g.id)}
-          flat={soleList(g)}
-          onToggle={() => onCollapse(g.id)}
-        >
-          {g.lists.map((list) => {
+      {groups.map((g) => {
+        const { head, ...headed } = reorder.headed(spotIn('taskGroups', '', g.id))
+        const rows = g.lists.map((list) => {
             const moving = reorder.row(spotIn('taskLists', g.id, list.id), [over === list.id && takes(list) && 'drop-into', list.hidden && 'sidebar-left-out'].filter(Boolean).join(' '))
             return (
               <NavItem
                 key={list.id}
-                icon={<ColorDot color={listColor(list, accounts)} />}
+                icon={<ColorDot color={colorOf(list, accounts)} />}
                 label={ownName(list)}
                 count={open.filter((task) => task.list === list.id).length}
                 current={mode === 'lists' && focus === list.id}
@@ -141,9 +134,17 @@ export function TasksSidebar({
                 onDrop={(e) => (reorder.dragging.current ? moving.onDrop(e) : (e.preventDefault(), setOver(null), takes(list) && dragged && onMoveTo(dragged, list)))}
               />
             )
-          })}
-        </NavGroup>
-      ))}
+          })
+        return soleList(g) ? (
+          <NavRows key={g.id} {...headed}>
+            {rows}
+          </NavRows>
+        ) : (
+          <NavGroup key={g.id} {...headed} head={head} name={g.name} badge={g.account && <AccountBadge account={g.account} />} open={!collapsed.includes(g.id)} onToggle={() => onCollapse(g.id)}>
+            {rows}
+          </NavGroup>
+        )
+      })}
       {menu}
     </SideNav>
   )

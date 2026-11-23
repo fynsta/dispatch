@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { noDetails } from '../contacts/details.ts'
-import * as contacts from '../contacts/pictures.ts'
+import * as contacts from '../contacts/saved.ts'
 import { birthdays, calendars, changes } from './birthdays.ts'
 import { BIRTHDAY_OF } from './events.ts'
 import { calendarOf, text } from './ical.ts'
 import { occurrencesIn, shape } from './copy.ts'
 
-vi.mock('../contacts/pictures.ts', { spy: true })
+vi.mock('../contacts/saved.ts', { spy: true })
 
 const born = (birthday: string) => ({ ...noDetails(), birthday })
 

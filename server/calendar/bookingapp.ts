@@ -6,24 +6,15 @@ import * as booking from './booking.ts'
 import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf, linkPage, words, ZONE_SCRIPT, type Form } from './bookpage.ts'
 import { zoneOr } from '../text/zones.ts'
 import * as calendars from './calendars.ts'
-import { draftOf } from './events.ts'
+import { draftOf } from './requested.ts'
 import type { Broadcast } from '../events.js'
-import * as copy from './copy.ts'
 import * as writing from './writing.ts'
 
 /** Connects the booking server (booking.ts) to the calendars: busy times, event creation and removal, notices, owner mail. */
 export function startBooking({ broadcast }: { broadcast: Broadcast }) {
   booking.start({
-    // Default for Settings → Booking's "Busy in": visible calendars count, hidden ones don't. Settings stores only overrides.
-    counting: (busy) =>
-      copy.list()
-        .filter((c) => busy[c.id] ?? !c.hidden)
-        .map((c) => c.id),
-    busy: (from, to, ids) =>
-      calendars
-        .between(from, to, { hidden: true })
-        .filter((o) => o.busy && ids.includes(o.calendar))
-        .map((o) => ({ start: o.start, end: o.end, allDay: o.allDay })),
+    counting: (busy) => [...calendars.counted(busy)],
+    busy: (from, to, ids) => calendars.busyBetween(from, to, { calendars: new Set(ids) }),
     refresh: async (ids) => {
       for (const id of ids) await calendars.fetchNow(id)
       return ids.every(calendars.fetched)
@@ -52,6 +43,9 @@ export function startBooking({ broadcast }: { broadcast: Broadcast }) {
     },
   })
 }
+
+/** The meeting length a visitor asked for, where the link offers it; else the link's first. */
+const lengthAsked = (about: { lengths: number[] }, asked: unknown) => (about.lengths.includes(Number(asked)) ? Number(asked) : about.lengths[0])
 
 /** A page handler; Express's request and response are left untyped. */
 export type Page = (req: any, res: any, next: () => void) => unknown
@@ -97,7 +91,7 @@ export function bookingPages(app: { set(name: string, value: unknown): void; use
   app.get('/book/:link/times', (req, res) => {
     const about = booking.about(req.params.link)
     if (!about) return res.status(404).json({ error: 'This link is closed.' })
-    const length = about.lengths.includes(Number(req.query.length)) ? Number(req.query.length) : about.lengths[0]
+    const length = lengthAsked(about, req.query.length)
     res.json({ length, lengths: about.lengths, times: booking.times(req.params.link, length) })
   })
   type Shown = { status?: number; error?: string; unreached?: string; form?: Form; start?: string } 
@@ -106,7 +100,7 @@ export function bookingPages(app: { set(name: string, value: unknown): void; use
     const about = booking.about(id)
     if (!about) return res.status(404).send(closedPage({ lang: lang(req) }))
     const asked = given ?? req.query
-    const length = about.lengths.includes(Number(asked.length)) ? Number(asked.length) : about.lengths[0]
+    const length = lengthAsked(about, asked.length)
     const tz = zoneOr(String(asked.tz ?? ''), about.zone)
     const times = booking.times(id, length)
     const day = String(req.query.day ?? '')

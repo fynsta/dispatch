@@ -1,7 +1,7 @@
 import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { bookable, handOver, publicAddress } from '../link.ts'
-import type { BookingHanded } from '../api/link.js'
+import type { BookingChanges, BookingHanded, BookingState } from '../api/link.js'
 import { hereZone } from '../text/dates.ts'
 import { DEFAULTS } from './availability.ts'
 import { linkId } from './booking.ts'
@@ -43,6 +43,33 @@ export function bookingDefaults() {
     name,
     line: 'Pick a time for a call.',
   }
+}
+
+/**
+ * Settings → Booking as the window shows it: the settings with defaults, the user's own link, and each account's main
+ * calendar, which a link from its mail books into. Not available without a server with a public address, or with
+ * calendars off.
+ */
+export function bookingShown(): BookingState {
+  if (!bookable()) return { available: false }
+  const { settings: own = {}, personal } = bookingSettings()
+  const writable = writing.writable()
+  const main = Object.fromEntries(listAccounts().map((account) => [account.id, mainCalendar(account.id, writable)]).filter(([, id]) => id))
+  return { available: true, settings: { ...bookingDefaults(), ...own }, personal, url: `${publicAddress()}/book/${personal.id}`, main }
+}
+
+/** Changes Settings → Booking, and whether the user's own link is open. */
+export function changeBooking({ personal, ...own }: BookingChanges) {
+  const kept = bookingSettings()
+  const open = typeof personal?.open === 'boolean' ? personal.open : kept.personal.open
+  updateSettings({ booking: { settings: { ...kept.settings, ...own }, personal: { ...kept.personal, open } } })
+}
+
+/** Replaces the user's own link; the old one stops working. */
+export function renewBookingLink() {
+  const kept = bookingSettings()
+  const name = kept.settings?.name || bookingDefaults().name
+  updateSettings({ booking: { ...kept, personal: { id: linkId(name), open: true } } })
 }
 
 /** What the server receives of Settings → Booking: settings with defaults and this Mac's time zone, the link and the address. */

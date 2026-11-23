@@ -1,11 +1,10 @@
 // Walkthrough for Google's OAuth verification: each permission Dispatch asks of a Google account, and what it does with
 // it, in the order the consent screen lists them. The consent screen itself is Google's, and recorded apart.
 // Run with PROVIDERS=1, against the Google stand-ins in scripts/demo/providers/. The consent screen is Google's own, recorded apart.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, button, row, field, top, act, savedContacts }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, button, row, field, top, act, savedContacts, menuItem }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
-  const named = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   // A callout in the Tour's manner: the thing is ringed in the accent color, and a card with an arrow to it names the
   // permission, in the accent color too, and what Dispatch does with it.
@@ -212,8 +211,8 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await until('the menu', () => document.querySelector('.context-menu button'))
   await sleep(700)
   seen.push(`menu for Mia: ${texts('.context-menu button').join(' | ')}`)
-  await mark([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith('Save Mia')), ['https://www.googleapis.com/auth/contacts'], 'Only when asked: Save to contacts adds the person to the account’s Google contacts.', 4800)
-  await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith('Save Mia')))
+  await mark(menuItem('Save Mia'), ['https://www.googleapis.com/auth/contacts'], 'Only when asked: Save to contacts adds the person to the account’s Google contacts.', 4800)
+  await click(menuItem('Save Mia'))
   await until('the saved toast', () => ($('[role=status]')?.textContent ?? '').startsWith('Saved'))
   seen.push(`toast: ${$('[role=status]')?.textContent.trim()}`)
   await say('Saved to Google Contacts', 2200)
@@ -248,10 +247,10 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await press('G K', () => (key('g'), key('k')))
   await until('the tasks', () => document.querySelector('.tasks-view'))
   await sleep(800)
-  await click(named(/^Manage task lists$/))
+  await click(button(/^Manage task lists$/))
   // They show by themselves where the account allows them.
-  await until('the lists or the offer', () => $('input[aria-label="Show My Tasks"]') || named(/Access its tasks/))
-  if (named(/Access its tasks/)) await click(named(/Access its tasks/))
+  await until('the lists or the offer', () => $('input[aria-label="Show My Tasks"]') || button(/Access its tasks/))
+  if (button(/Access its tasks/)) await click(button(/Access its tasks/))
   await until('the lists', () => $('input[aria-label="Show My Tasks"]'))
   await sleep(1000)
   await press('Esc', () => key('Escape'))

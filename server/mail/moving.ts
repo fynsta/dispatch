@@ -2,6 +2,9 @@ import type { Account } from '../accounts/accounts.ts'
 import { sourceOf, type Source } from './sources.ts'
 import type { Item, Moved, MoveTo, Snoozing } from '../api/mail.js'
 import type { Back, To } from './outboxActions.ts'
+import { mayIn, takesMail } from './foldernames.ts'
+import { refusal } from '../refusal.ts'
+import { t } from '../text/words.ts'
 
 /*
  * Every move of mail goes through here, whoever asks for it (the window, a notification's button, muting, snoozing,
@@ -44,11 +47,24 @@ export async function undoMove(move: Moved) {
   return back
 }
 
-/** Moves messages, folder by folder, to the folder with a role or to { path }; returns how to undo each move. */
-export async function moveMail(items: Item[], given: MoveTo): Promise<Moved[]> {
-  const to = typeof given === 'string' ? { role: given } : given
+/**
+ * Moves messages, folder by folder, to the folder with a role or to { path }; returns how to undo each move. Mail moved
+ * to Trash from Trash or Spam is deleted, which only `forGood` allows.
+ */
+export async function moveMail(items: Item[], given: MoveTo, forGood = false): Promise<Moved[]> {
+  const to = { ...(typeof given === 'string' ? { role: given } : given), ...(forGood && { forGood }) }
+  const groups = [...Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`).values()]
+  for (const group of groups) await refuseUnallowed(sourceOf(group[0].accountId), group[0].folder, to)
   const moves: (Moved | null)[] = []
-  for (const group of Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`).values())
-    moves.push(await moveIn(sourceOf(group[0].accountId), group[0].folder, group, to))
+  for (const group of groups) moves.push(await moveIn(sourceOf(group[0].accountId), group[0].folder, group, to))
   return moves.filter((moved) => moved !== null)
+}
+
+/** Refuses a move out of a folder shared read only, or into one that takes no mail moved in (Drafts, Starred, Snoozed). */
+async function refuseUnallowed(source: Source, folder: string, to: To) {
+  const list = await source.folders()
+  const from = list.find((f) => f.path === folder)
+  if (from && !mayIn(from, 'move')) throw refusal(403, t('You may read mail in {folder}, but not move or delete it.', { folder: from.name }))
+  const into = to.path ? list.find((f) => f.path === to.path) : undefined
+  if (into && !takesMail(into)) throw refusal(403, t('Mail can’t be moved into {folder}.', { folder: into.name }))
 }

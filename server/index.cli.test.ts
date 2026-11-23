@@ -43,7 +43,8 @@ describe('reading', () => {
     expect(out.split('\n')[0]).toMatch(/^\d+ unread$/)
     expect(out).toContain('Message 1')
     expect(out).toContain('me@example.com:INBOX:1')
-    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'is:unread', [], 10)
+    // The inbox's unread, which the count is of.
+    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'is:unread in:inbox', [], 10)
   })
 
   it('searches, for people and for scripts', async () => {
@@ -84,10 +85,10 @@ describe('reading', () => {
   })
 
   describe('the agenda', () => {
-    // A site with a calendar of a meeting at ten on the 22nd, and an all-day event on the 23rd.
+    // A site with a calendar of a meeting at ten on the 22nd, an all-day event on the 23rd, and a party from its night into the 24th.
     const site = createServer((req, res) =>
       res.writeHead(200, { 'content-type': 'text/calendar' }).end(
-        ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:planning', 'DTSTART:20261022T080000Z', 'DTEND:20261022T090000Z', 'SUMMARY:Planning', 'LOCATION:Room 4', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:offsite', 'DTSTART;VALUE=DATE:20261023', 'DTEND;VALUE=DATE:20261024', 'SUMMARY:Offsite', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+        ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:planning', 'DTSTART:20261022T080000Z', 'DTEND:20261022T090000Z', 'SUMMARY:Planning', 'LOCATION:Room 4', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:offsite', 'DTSTART;VALUE=DATE:20261023', 'DTEND;VALUE=DATE:20261024', 'SUMMARY:Offsite', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:party', 'DTSTART:20261023T200000Z', 'DTEND:20261024T000000Z', 'SUMMARY:Party', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
       ),
     )
     beforeAll(() => new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve)))
@@ -97,8 +98,8 @@ describe('reading', () => {
     it('lists the events of the days asked for', async () => {
       await api('calendars', { url: `http://127.0.0.1:${(site.address() as { port: number }).port}/team.ics` })
       expect((await dispatch(['agenda'])).out).toBe('  10:00–11:00  Planning  · Room 4\n')
-      expect((await dispatch(['agenda', '--days', '3'])).out).toBe('Thu 22 Oct\n  10:00–11:00  Planning  · Room 4\n\nFri 23 Oct\n  all day      Offsite\n\nSat 24 Oct\n  Nothing\n')
-      expect(JSON.parse((await dispatch(['agenda', '--days', '2', '--json'])).out).map((e) => e.summary)).toEqual(['Planning', 'Offsite'])
+      expect((await dispatch(['agenda', '--days', '3'])).out).toBe('Thu 22 Oct\n  10:00–11:00  Planning  · Room 4\n\nFri 23 Oct\n  all day      Offsite\n  22:00–02:00  Party\n\nSat 24 Oct\n  22:00–02:00  Party\n')
+      expect(JSON.parse((await dispatch(['agenda', '--days', '2', '--json'])).out).map((e) => e.summary)).toEqual(['Planning', 'Offsite', 'Party'])
     })
   })
 })
@@ -110,6 +111,10 @@ describe('changing', () => {
     expect(out).toBe('Added: Call Anna (due 2026-10-23)\n')
   })
 
+  it('says the day of a task due just after midnight', async () => {
+    expect((await dispatch(['task', 'add', 'Call', 'Anna', '--due', '2026-10-24T00:30'])).out).toBe('Added: Call Anna (due 2026-10-24)\n')
+  })
+
   it('sends at once with --now', async () => {
     const one = account('one@example.com', { label: 'Work' })
     account('two@example.com')
@@ -119,6 +124,15 @@ describe('changing', () => {
     expect(code).toBe(0)
     expect(out).toBe('Sent.\n')
     expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), expect.objectContaining({ to: 'a@example.com, b@example.com', subject: 'Hi', text: 'From the terminal', attachments: [expect.objectContaining({ filename: 'notes.txt', contentType: 'text/plain', size: 5 })] }))
+  })
+
+  it('sends from a send-as address, as a link names it', async () => {
+    const one = account('one@example.com')
+    mocks.identities.identities.mockImplementation(async (a) => (a.id === one.id ? [{ name: 'Help', email: 'help@example.com', source: 'manual' }] : []))
+    mocks.identities.sender.mockImplementation(async (a, address) => ({ name: 'Help', address: address ?? a.email }))
+    const { code, err } = await dispatch(['send', '--to', 'a@example.com', '--subject', 'Hi', '--account', 'Help@example.com', '--now'], { stdin: 'Hello' })
+    expect({ code, err }).toEqual({ code: 0, err: '' })
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), expect.objectContaining({ from: 'help@example.com' }))
   })
 
   it('moves messages to a folder by its role or its path', async () => {

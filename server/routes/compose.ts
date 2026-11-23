@@ -1,19 +1,18 @@
 import { firstOf, getAccount, listAccounts } from '../accounts/accounts.ts'
-import { jobs } from '../mail/schedule.ts'
 import { draftAt } from '../mail/drafts.ts'
 import * as kept from '../mail/kept.ts'
 import * as log from '../log.ts'
 import * as outbox from '../mail/outbox.ts'
 import { upload } from '../mail/cloudfiles.ts'
+import { fileType } from '../mail/filekinds.ts'
 import { closedTo, documentName } from '../mail/doclinks.ts'
 import * as schedule from '../mail/schedule.ts'
 import * as templates from '../mail/templates.ts'
 import { t } from '../text/words.ts'
 import { deleteDrafts, newestCopy, saveDraft, sendNow, undeleteDrafts } from '../mail/outgoing.ts'
-import { isTime } from '../text/dates.ts'
-import type { Context } from './shared.ts'
+import { refusal } from '../refusal.ts'
+import { misfit, needsTime, type Context } from './shared.ts'
 import type { App, Saved } from '../api/compose.js'
-import * as connections from '../mail/connections.ts'
 
 /** Routes for writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files. */
 export function composeRoutes(app: App, { broadcast }: Context) {
@@ -32,7 +31,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   // Uploads a file too large to send to the account's Drive or OneDrive, so a link can replace it.
   app.post('/api/cloud/upload', async (req, res) => {
     const { filename, contentType, content } = req.body
-    res.json(await upload(getAccount(String(req.body.account)), { filename: String(filename), contentType: String(contentType || 'application/octet-stream'), content: Buffer.from(String(content), 'base64') }))
+    res.json(await upload(getAccount(String(req.body.account)), { filename: String(filename), contentType: fileType(contentType), content: Buffer.from(String(content), 'base64') }))
   })
 
   // A saved draft, to continue writing it.
@@ -50,18 +49,11 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   })
 
   // Drafts kept on this Mac while being written, until Drafts takes them (kept.ts).
-  app.get('/api/kept', (req, res) =>
-    res.json(
-      kept
-        .list()
-        .filter((entry) => !entry.open)
-        .map(({ id, draft, at, error }) => ({ id, accountId: draft.accountId, to: draft.to ?? '', subject: draft.subject ?? '', at, error: error ?? null })),
-    ),
-  )
+  app.get('/api/kept', (req, res) => res.json(kept.closed()))
   app.post('/api/kept', (req, res) => {
     const { id, draft, open } = req.body
     // If it was already sent, the schedule holds it until the undo delay ends; keeping it here too would put it in Drafts after a quit.
-    if (jobs().some((job) => job.kind === 'send' && job.held && job.draft.kept === id)) return res.json({})
+    if (schedule.holds(id)) return res.json({})
     kept.keep(id, { ...draft, kept: id }, { open: open !== false })
     if (open === false) broadcast({ type: 'kept' })
     res.json({})
@@ -69,7 +61,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   // Reopens it in a composer, which saves it from then on.
   app.post('/api/kept/:id/open', (req, res) => {
     const found = kept.list().find((entry) => entry.id === req.params.id)
-    if (!found) return res.status(404).json({ error: t('That draft is in Drafts by now.') })
+    if (!found) throw refusal(404, t('That draft is in Drafts by now.'))
     kept.keep(found.id, found.draft)
     broadcast({ type: 'kept' })
     res.json(found.draft)
@@ -93,7 +85,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   app.post('/api/drafts/delete', async (req, res) => res.json({ undo: await deleteDrafts(req.body.items ?? []) }))
   app.post('/api/drafts/undelete', async (req, res) => {
     const restored = await undeleteDrafts(req.body.undo)
-    if (!restored) return res.status(404).json({ error: t('That can’t be undone.') })
+    if (!restored) throw refusal(404, t('That can’t be undone.'))
     for (const accountId of new Set(restored.map((draft) => draft.accountId))) broadcast({ type: 'mail', accountId })
     res.json({ restored })
   })
@@ -102,7 +94,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   app.get('/api/templates', (req, res) => res.json(templates.list()))
   app.get('/api/templates/:id', (req, res) => {
     const template = templates.get(req.params.id)
-    if (!template) return res.status(404).json({ error: t('That template no longer exists.') })
+    if (!template) throw refusal(404, t('That template no longer exists.'))
     res.json(template)
   })
   app.post('/api/templates', (req, res) => res.json(templates.save(req.body.name, req.body.draft ?? {})))
@@ -114,10 +106,10 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   // its server.
   app.post('/api/send', async (req, res) => {
     const { id, after, ...draft } = req.body
-    if (draft.remind && !isTime(draft.remind)) return res.status(400).json({ error: t('That is not a time.') })
+    if (draft.remind) needsTime(draft.remind)
     getAccount(draft.accountId)
     if (after === undefined) return res.json(await sendNow(draft))
-    if (!(Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) return res.status(400).json({ error: t('That is not a time.') })
+    if (!(Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) throw misfit()
     // A demo's page runs DISPATCH_TIME_SCALE times faster than this clock (scripts/demo/run.sh); `after` is in page time.
     const at = new Date(Date.now() + after / (Number(process.env.DISPATCH_TIME_SCALE) || 1)).toISOString()
     // The schedule owns it now; the local kept copy would only end up in Drafts beside it after a quit.
@@ -131,15 +123,10 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   app.get('/api/outbox', (req, res) => res.json(outbox.list()))
 
   // Cancels a queued action; the copy returns to how it was before.
-  app.post('/api/outbox/cancel', (req, res) => {
-    if (!outbox.cancel(req.body.id)) return res.status(404).json({ error: t('That is done already.') })
+  app.post('/api/outbox/cancel', async (req, res) => {
+    if (!(await outbox.callOff(req.body.id))) throw refusal(404, t('That is done already.'))
     res.json({})
   })
 
-  // Retries the offline accounts now instead of waiting for the next half-minute retry.
-  app.post('/api/outbox/retry', async (req, res) => {
-    const accounts = listAccounts().filter((account) => outbox.holding(account.id))
-    const results = await Promise.allSettled(accounts.map((account) => (outbox.waits(account.id) ? outbox.flush(account.id) : connections.reconnect(account))))
-    res.json({ offline: accounts.filter((account, index) => results[index].status === 'rejected').map((account) => account.id) })
-  })
+  app.post('/api/outbox/retry', async (req, res) => res.json({ offline: await outbox.retryNow() }))
 }

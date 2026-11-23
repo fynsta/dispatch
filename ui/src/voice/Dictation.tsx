@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { call } from '../api'
 import { size } from '../sizes'
 import { commandOf, fitted, withNames, type Command } from './spoken'
-import { t, tn, tx } from '../i18n'
+import { LANGUAGES, t, tn, tx } from '../i18n'
 import { composerKey, shown, titled } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
 import { Kbd } from '../components/Kbd'
@@ -17,19 +17,48 @@ import type { Heard, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } fro
  * (including what must be set up first when it can't start yet). Its settings are settings/Dictation.tsx. See VOICE.md.
  */
 
-/** Each language's own name, as the strip and the settings offer it. */
-export const OWN_NAMES: Record<VoiceLanguage, string> = { en: 'English', de: 'Deutsch' }
-const SHORT: Record<VoiceLanguage, string> = { en: 'EN', de: 'DE' }
+/** A language's own name, as the strip and the settings offer it. */
+export const ownName = (language: VoiceLanguage) => Object.fromEntries(LANGUAGES)[language]
 // Dictation stops by itself after this long (ms) without a word.
 const SILENCE = 20_000
-const LANGUAGES = 'voice.languages'
+const REMEMBERED = 'voice.languages'
 
 /** The language last used with a person, stored in this browser only. */
-const languages = () => stored<Record<string, VoiceLanguage>>(LANGUAGES) ?? {}
+const languages = () => stored<Record<string, VoiceLanguage>>(REMEMBERED) ?? {}
 const remembered = (key?: string) => (key ? languages()[key] : undefined)
 function remember(key: string | undefined, language: VoiceLanguage) {
-  if (key) store(LANGUAGES, { ...languages(), [key]: language })
+  if (key) store(REMEMBERED, { ...languages(), [key]: language })
 }
+
+/** Downloads a model or a language, one at a time, with how far it `got` (null while none goes); stopped when the view goes. */
+export function useDownload() {
+  const [got, setGot] = useState<{ what: VoiceDownload; done: number } | null>(null)
+  const stopper = useRef<AbortController | null>(null)
+  useEffect(() => () => stopper.current?.abort(), [])
+  /** Resolves true once `what` is here, false when stopped; throws with the server's message when it fails. */
+  async function start(what: VoiceDownload) {
+    stopper.current?.abort()
+    const stop = (stopper.current = new AbortController())
+    setGot({ what, done: 0 })
+    try {
+      await download(what, (done) => setGot({ what, done }), stop.signal)
+      return !stop.signal.aborted
+    } catch (e) {
+      if (stop.signal.aborted) return false
+      throw e
+    } finally {
+      if (stopper.current === stop) setGot(null)
+    }
+  }
+  return { got, start, stop: () => stopper.current?.abort() }
+}
+
+/** How much of a download is here. */
+export const Downloading = ({ done }: { done: number }) => (
+  <span className="nowrap">
+    <progress value={done} max={1} aria-label={t('Downloaded')} /> {Math.round(done * 100)} %
+  </span>
+)
 
 export type Phase = 'idle' | 'starting' | 'listening' | 'stopping'
 /** Why dictation isn't listening: a message, plus a `reason` that decides what the user can do about it. */
@@ -259,7 +288,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
       <div className="dictation" role="status" aria-label={t('Dictation')} data-held={d.held || undefined}>
         <span className="listening" ref={(el) => void (d.dot.current = el)} aria-hidden />
         <button className="language" onMouseDown={(e) => e.preventDefault()} onClick={d.switchLanguage} title={titled(t('Switch the language'), shown(COMPOSING['dictate-language']))} disabled={!other}>
-          {SHORT[d.language]}
+          {d.language.toUpperCase()}
         </button>
         {d.problem && d.phase === 'listening' ? (
           // An error while listening shows immediately, not only after it has stopped.
@@ -274,7 +303,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
           {other && !d.held && (
             <>
               {' '}
-              <Kbd keys={COMPOSING['dictate-language']} /> {OWN_NAMES[other]}
+              <Kbd keys={COMPOSING['dictate-language']} /> {ownName(other)}
             </>
           )}
         </span>
@@ -300,28 +329,20 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
 
 /** Explains why dictation isn't listening and offers the way past it: a permission to grant, an engine to pick, a model to download. */
 function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceState | undefined; onVoice: (voice: VoiceState) => void; onSetup?: () => void }) {
-  const [progress, setProgress] = useState<number | null>(null)
+  const { got, start, stop } = useDownload()
   const [error, setError] = useState('')
-  const stopper = useRef<AbortController | null>(null)
-  useEffect(() => () => stopper.current?.abort(), [])
   const problem = d.problem!
 
   async function fetchModel(what: VoiceDownload, engine?: VoiceEngine) {
     setError('')
-    setProgress(0)
-    const stop = (stopper.current = new AbortController())
     try {
       if (engine) onVoice(await call('PUT /api/voice', { engine }))
-      await download(what, setProgress, stop.signal)
-      if (stop.signal.aborted) return
+      if (!(await start(what))) return
       onVoice(await call('GET /api/voice'))
-      setProgress(null)
       d.clear()
       // Listen in the language that was just downloaded.
       d.start('language' in what ? what.language : undefined)
     } catch (e) {
-      if (stop.signal.aborted) return
-      setProgress(null)
       setError((e as Error).message)
     }
   }
@@ -333,16 +354,11 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   }
 
   const dismiss = (
-    <button className="ghost small" onClick={() => (stopper.current?.abort(), d.clear())}>
-      {progress === null ? t('Not now') : t('Stop')}
+    <button className="ghost small" onClick={() => (stop(), d.clear())}>
+      {got ? t('Stop') : t('Not now')}
     </button>
   )
-  const downloading = progress !== null && (
-    <>
-      <progress value={progress} max={1} aria-label={t('Downloaded')} />
-      <span className="muted small">{Math.round(progress * 100)} %</span>
-    </>
-  )
+  const downloading = got && <Downloading done={got.done} />
 
   let body: ReactNode
   if (problem.needs === 'choice') {
@@ -359,12 +375,12 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
             : t('Dictation needs a speech provider, such as Groq, and your key.')}
         </span>
         {downloading}
-        {progress === null && voice?.engines.whisper && (
+        {!got && voice?.engines.whisper && (
           <button className="ghost small" onClick={() => fetchModel({ model: voice.model }, 'whisper')}>
             <Download size={14} /> {t('Download Whisper')}
           </button>
         )}
-        {progress === null && (
+        {!got && (
           <button className="ghost small" onClick={useProvider}>
             {t('Use a speech provider')}
           </button>
@@ -376,7 +392,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
       <>
         <span className="said">{computer(t('Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.', { size: size(voice?.models[voice.model].size ?? 0) }))}</span>
         {downloading}
-        {progress === null && voice && (
+        {!got && voice && (
           <button className="ghost small" onClick={() => fetchModel({ model: voice.model })}>
             <Download size={14} /> {t('Download')}
           </button>
@@ -386,9 +402,9 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   else if (problem.reason === 'apple-download')
     body = (
       <>
-        <span className="said">{t('{language} needs a download, once, before this Mac can hear it.', { language: OWN_NAMES[d.language] })}</span>
+        <span className="said">{t('{language} needs a download, once, before this Mac can hear it.', { language: ownName(d.language) })}</span>
         {downloading}
-        {progress === null && (
+        {!got && (
           <button className="ghost small" onClick={() => fetchModel({ language: d.language })}>
             <Download size={14} /> {t('Download')}
           </button>

@@ -3,7 +3,7 @@ import libqp from 'libqp'
 import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as openpgp from 'openpgp'
-import { contentOf, crlfWhereBare, decoded, entity, partsOf, signedParts, valueOf, valuesOf, withContent } from '../text/mime.ts'
+import { contentOf, crlfText, crlfWhereBare, decoded, entity, partsOf, signedParts, valueOf, valuesOf, withContent } from '../text/mime.ts'
 import { t } from '../text/words.ts'
 import type { Security } from '../api/trust.js'
 
@@ -23,7 +23,6 @@ export type Carried = { address: string; key: string }
 
 const addressesIn = (key: openpgp.Key) => ([...new Set(key.users.map((u) => u.userID?.email?.toLowerCase()).filter(Boolean))] as string[])
 const nameIn = (key: openpgp.Key) => key.users.map((u) => u.userID?.name).find(Boolean) ?? null
-const crlf = (text: string) => text.replace(/\r?\n/g, '\r\n')
 
 /** A key's fingerprint, addresses, name and creation and expiry times (`expires` is null when it never expires). */
 async function describe(key: openpgp.Key) {
@@ -164,7 +163,7 @@ function textOf(headers: string[], body: Buffer) {
 }
 
 /** A text/plain part holding `text`, replacing a body that had inline PGP. */
-const plainPart = (text: string) => Buffer.from(`Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${crlf(text)}`, 'utf8')
+const plainPart = (text: string) => Buffer.from(`Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${crlfText(text)}`, 'utf8')
 
 /**
  * Opens the PGP layers of the message `source`: decrypts with `keys` (the user's own, armored) and verifies signatures
@@ -298,7 +297,7 @@ export async function sign(raw: Buffer, armored: string) {
         'Content-Description: OpenPGP digital signature',
         'Content-Disposition: attachment; filename="signature.asc"',
         '',
-        crlf(signature.armor()).trimEnd(),
+        crlfText(signature.armor()).trimEnd(),
         `--${boundary}--`,
         '',
       ].join('\r\n'),
@@ -339,7 +338,7 @@ export async function encrypt(raw: Buffer, recipients: string[], signing?: strin
       'Content-Description: OpenPGP encrypted message',
       'Content-Disposition: inline; filename="encrypted.asc"',
       '',
-      crlf(encrypted).trimEnd(),
+      crlfText(encrypted).trimEnd(),
       `--${boundary}--`,
       '',
     ].join('\r\n'),

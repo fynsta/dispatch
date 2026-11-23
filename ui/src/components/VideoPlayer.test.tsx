@@ -115,7 +115,7 @@ describe('videos in mail and feeds', () => {
   function frame(html: string, reducedMotion = false) {
     inView = undefined
     document.body.innerHTML = html
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: reducedMotion && query.includes('reduce') }))
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === `(prefers-reduced-motion: ${reducedMotion ? 'reduce' : 'no-preference'})` }))
     vi.stubGlobal('IntersectionObserver', class {
       watched = new Set<Element>()
       constructor(seen: IntersectionObserverCallback) {

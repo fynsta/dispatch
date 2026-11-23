@@ -4,12 +4,16 @@ import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named } from '../components/Palette'
 import { idsOf, labelsOn, many, type Thread } from '../mail/threads'
+import { folderAt } from '../mail/folders'
+import { sameName } from '../../../server/text/fold.ts'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import type { Folder, Summary } from '../../../server/api/mail.js'
 import { GMAIL_OWN } from '../../../server/mail/foldernames.ts'
+
+type Relabelling = { add: string[]; remove: string[] }
 
 /**
  * Gmail's labels on conversations: L's palette of them, adding and taking them off with Z to undo, and how the list and
@@ -34,7 +38,7 @@ export function useLabels({
   /** The user's own Gmail labels: folders without a role (labels on Gmail), excluding Gmail's built-in ones. */
   const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
   /** Labels as the list and reader display them: the label path as the name, with the label's color. */
-  const shownLabels = (accountId: string, paths: string[]) => paths.map((path) => ({ name: path, color: shownColor(folders[accountId]?.find((f) => f.path === path)?.color) }))
+  const shownLabels = (accountId: string, paths: string[]) => paths.map((path) => ({ name: path, color: shownColor(folderAt(folders, { account: accountId, folder: path })?.color) }))
   const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
 
   /**
@@ -64,7 +68,7 @@ export function useLabels({
       }
     })
     const typed = (name: string) =>
-      labelFolders(accountId, known).some((f) => f.path.toLowerCase() === name.toLowerCase())
+      labelFolders(accountId, known).some((f) => sameName(f.path, name))
         ? null
         : {
             id: 'new-label',
@@ -83,25 +87,72 @@ export function useLabels({
   }
 
   /**
-   * Adds and removes Gmail labels on conversations: applied to the list and reader at once, then sent to the server; Z
-   * restores each conversation's previous labels. Removing the label of the shown list removes the conversations from
-   * it. Resolves to the conversations with their new labels.
+   * Adds and removes Gmail labels on conversations, as `applyLabels` does; Z restores each conversation's previous
+   * labels. Resolves to the conversations with their new labels.
    */
-  async function relabel(list: Thread[], change: { add: string[]; remove: string[] }, { undoable = true } = {}): Promise<Thread[]> {
+  async function relabel(list: Thread[], change: Relabelling): Promise<Thread[]> {
     const labels = (change.add.length ? change.add : change.remove).join(', ')
     const [title, confirm] = change.add.length
       ? [tn(list.length, 'Label {n} conversation {labels}?', 'Label {n} conversations {labels}?', { n: many(list), labels }), t('Label')]
       : [tn(list.length, 'Take {labels} off {n} conversation?', 'Take {labels} off {n} conversations?', { n: many(list), labels }), t('Take off')]
-    if (asksFirst(list, title, confirm, () => void relabel(list, change, { undoable }))) return list
-    const accountId = list[0].accountId
+    if (asksFirst(list, title, confirm, () => void relabel(list, change))) return list
     const before = new Map(list.map((t) => [t, labelled(t)]))
+    const labelledIn = viewKey
+    const { request, after, leaving } = applyLabels(list, change)
+    const several = list.length > 1
+    const vars = { n: list.length, labels }
+    remember({
+      run: async () => {
+        await request
+        // Restore each conversation's previous labels: remove added labels it didn't have, re-add removed labels it had.
+        const groups = Map.groupBy(list, (t) => {
+          const had = before.get(t)!
+          return JSON.stringify({ add: change.remove.filter((l) => had.includes(l)), remove: change.add.filter((l) => !had.includes(l)) })
+        })
+        for (const [key, threads] of groups) {
+          const back = JSON.parse(key) as Relabelling
+          if (back.add.length || back.remove.length) await settled(applyLabels(threads, back).request)
+        }
+        if (leaving && latestView.current === labelledIn) latestLoad.current('merge')
+        notify(several ? t('{n} conversations labelled as before', vars) : t('Labelled as before'))
+      },
+    })
+    notify(
+      change.add.length
+        ? several
+          ? t('Labelled {n} conversations {labels}', vars)
+          : t('Labelled {labels}', vars)
+        : several
+          ? t('Took {labels} off {n} conversations', vars)
+          : t('Took {labels} off', vars),
+      true,
+    )
+    await settled(request)
+    return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
+  }
+
+  /** Waits for a change sent to the server; if it fails, says why and reloads the list. */
+  async function settled(request: Promise<unknown>) {
+    try {
+      await request
+    } catch (e) {
+      notify((e as Error).message)
+      load()
+    }
+  }
+
+  /**
+   * Adds and takes off labels in the list and the reader at once, and sends the change to the server. Removing the
+   * label of the shown list removes the conversations from it.
+   */
+  function applyLabels(list: Thread[], change: Relabelling) {
+    const accountId = list[0].accountId
     const threadIds = new Set(list.map((t) => t.latest.threadId).filter(Boolean))
     const ids = new Set(list.flatMap((t) => t.messages.map((m) => m.id)))
     const touched = (m: Summary) => ids.has(m.id) || (m.accountId === accountId && m.threadId != null && threadIds.has(m.threadId))
     const after = (m: Summary): Summary =>
       touched(m) ? { ...m, labels: [...new Set([...(m.labels ?? []), ...change.add])].filter((l) => !change.remove.includes(l)).sort() } : m
     const leaving = view.account === accountId && change.remove.includes(view.folder ?? '')
-    const labelledIn = viewKey
     if (leaving) {
       const next = nextAfter(new Set(list))
       setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
@@ -111,45 +162,14 @@ export function useLabels({
       setMessages((ms) => ms.map(after))
     }
     setConversation((c) => c && { ...c, messages: c.messages.map(after) })
-    const send = (threads: Thread[], { add, remove }: typeof change) =>
-      call('POST /api/labels', { accountId, conversations: threads.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })), add, remove })
-    const request = send(list, change)
+    const request = call('POST /api/labels', {
+      accountId,
+      conversations: list.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })),
+      add: change.add,
+      remove: change.remove,
+    })
     hold(ids, leaving ? null : after, request)
-    const several = list.length > 1
-    const vars = { n: list.length, labels }
-    const done = change.add.length
-      ? several
-        ? t('Labelled {n} conversations {labels}', vars)
-        : t('Labelled {labels}', vars)
-      : several
-        ? t('Took {labels} off {n} conversations', vars)
-        : t('Took {labels} off', vars)
-    if (undoable) {
-      remember({
-        run: async () => {
-          await request
-          // Restore each conversation's previous labels: remove added labels it didn't have, re-add removed labels it had.
-          const groups = Map.groupBy(list, (t) => {
-            const had = before.get(t)!
-            return JSON.stringify({ add: change.remove.filter((l) => had.includes(l)), remove: change.add.filter((l) => !had.includes(l)) })
-          })
-          for (const [key, threads] of groups) {
-            const back = JSON.parse(key) as typeof change
-            if (back.add.length || back.remove.length) await relabel(threads, back, { undoable: false })
-          }
-          if (leaving && latestView.current === labelledIn) latestLoad.current('merge')
-          notify(several ? t('{n} conversations labelled as before', vars) : t('Labelled as before'))
-        },
-      })
-      notify(done, true)
-    }
-    try {
-      await request
-    } catch (e) {
-      notify((e as Error).message)
-      load()
-    }
-    return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
+    return { request, after, leaving }
   }
 
   return { shownLabels, chooseLabels }

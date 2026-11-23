@@ -1,49 +1,38 @@
 // What a shortcut of server/keys.ts does, by its ID: when it can, what it is called and what it runs. Keys
-// (`shortcut`), the palette (`offer`) and the menu bar (`runAction`) all look it up here.
+// (`shortcut`), the palette (`offer`) and the menu bar (`runPressed`, as keys) all look it up here.
 import { byId, lookup, SHORTCUTS } from '../../../server/keys.ts'
-import { mboxUrl } from '../api'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import { TASK_MODES, type TaskMode } from '../tasks/tasks'
 import { keyPlace } from './sections'
 import type { AppScope } from './scope'
 import { phrase } from '../../../server/text/i18n.ts'
+import { displayName } from '../../../server/text/addresses.ts'
 import type { SectionId } from '../../../server/sections.ts'
 import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
-
-/** What the actions on conversations read: triage's, the view's role, and making a task where Tasks are on. */
-export type Acting = {
-  triage: Pick<
-    AppScope['triage'],
-    | 'isDoneless' | 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe'
-    | 'isMuted' | 'toggleMute' | 'spam' | 'openInBrowser' | 'opensPage' | 'mailingListOf' | 'toggleMuteList' | 'muteListLabel'
-    | 'mayMove' | 'mayMark' | 'isShared' | 'snoozesHere' | 'isGmail' | 'goesForGood'
-  >
-  viewRole: string | null
-  taskFrom?: (thread: Thread, markDone: (list: Thread[]) => void) => unknown
-}
+import type { Acting } from './useTriage'
 
 /** What the actions read of App's scope. */
 export type ActionScope = Pick<
   AppScope,
-  | 'mailOnly' | 'inFeeds' | 'inContacts' | 'isFeed' | 'answering' | 'showOriginal' | 'dictating' | 'lone'
+  | 'mailOnly' | 'inFeeds' | 'inContacts' | 'answering' | 'showOriginal' | 'dictating' | 'lone'
   | 'besideList' | 'reader' | 'refresh' | 'side' | 'peopleOn' | 'section' | 'sections'
   | 'openConversationLength'
 > & {
   composer: Pick<AppScope['composer'], 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'>
   list: Pick<AppScope['list'], 'current' | 'openThread' | 'targets' | 'pickAll'>
-  triage: Acting['triage']
+  triage: Pick<AppScope['triage'], 'acting' | 'mailingListOf'>
   data: Pick<AppScope['data'], 'keymap' | 'desktop' | 'settings' | 'bodies'>
   screen: Pick<AppScope['screen'], 'undoLast' | 'setOverlay'>
   looking: Pick<AppScope['looking'], 'viewRole' | 'search' | 'searchText'>
   saved: Pick<AppScope['saved'], 'saveSearch' | 'shownSaved'>
   nav: Pick<AppScope['nav'], 'openSearch' | 'goTo'>
-  files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'withFiles' | 'saveAttachments' | 'saveMbox' | 'importFolder' | 'importInput' | 'download'>
+  files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'withFiles' | 'saveAttachments' | 'saveMbox' | 'importFolder' | 'pickImport' | 'exportFolder'>
   windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere' | 'openHereLabel'>
   calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView'>
-  tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'taskFrom' | 'tasksView'>
-  people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson' | 'actContacts'>
+  tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'tasksView'>
+  people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson' | 'actContacts' | 'markedPeople' | 'shownGroup'>
   folderOps: Pick<AppScope['folderOps'], 'newFolder' | 'chooseAccounts'>
 }
 
@@ -51,9 +40,9 @@ type Action = {
   /** The palette's group, in English. */
   group: string
   label: (s: ActionScope) => string | Pick<Command, 'label' | 'shown'>
-  /** Whether it can run now: the palette lists it and the menu bar runs it. */
+  /** Whether it can run now: the palette lists it and buttons are enabled. */
   available: (s: ActionScope) => boolean
-  /** Whether its key runs it, where that differs from `available`: mostly wider, for an action that says why it can't. */
+  /** Whether its key and the menu bar run it, where that differs from `available`: mostly wider, for an action that says why it can't. */
   pressable?: (s: ActionScope) => boolean
   /** Returns false when it turned out to have nothing to do, so the key goes on as if unbound. */
   run: (s: ActionScope) => unknown
@@ -117,6 +106,11 @@ const ON_CONVERSATIONS = {
   },
   browser: { label: () => t('Open in the browser'), available: (list, a) => list.some(a.triage.opensPage), run: (list, a) => a.triage.openInBrowser(list) },
   unsubscribe: { label: () => t('Unsubscribe'), available: movableMail, run: (list, a) => a.triage.unsubscribe(list) },
+  unsnooze: {
+    label: () => t('Unsnooze'),
+    available: (list, a) => a.viewRole === 'snoozed' && movableMail(list, a),
+    run: (list, a) => a.triage.move(list, 'inbox', tn(list.length, 'Moved to Inbox', '{n} moved to Inbox')),
+  },
   spam: {
     label: (_, a) => (a.viewRole === 'spam' ? t('Not spam') : t('Mark as spam')),
     available: movableMail,
@@ -132,21 +126,23 @@ export type ConversationActionId = keyof typeof ON_CONVERSATIONS
 
 const availableOn = (id: ConversationActionId, list: Thread[], a: Acting) => list.length > 0 && ON_CONVERSATIONS[id].available(list, a)
 
-/** Conversation action `id` on `list`, as the header and the row menu show it. */
+/** Conversation action `id` on `list`, as the header, the row's buttons and its menu show it. */
 export function onConversations(id: ConversationActionId, list: Thread[], a: Acting) {
   const said = ON_CONVERSATIONS[id].label(list, a)
   return { ...(typeof said === 'string' ? { label: said } : said), available: availableOn(id, list, a), run: () => void ON_CONVERSATIONS[id].run(list, a) }
 }
 
-export const actingOf = (s: Pick<ActionScope, 'triage' | 'looking' | 'tasks'>): Acting => ({ triage: s.triage, viewRole: s.looking.viewRole, taskFrom: s.tasks.tasksOn ? s.tasks.taskFrom : undefined })
+/** Whether a key held down runs shortcut `id` once only, rather than again for each repeat. */
+export const runsOnce = (id: string) => id in ON_CONVERSATIONS || ONCE_ELSEWHERE.has(id)
+const ONCE_ELSEWHERE = new Set(['undo', 'task-done', 'task-important', 'task-delete', 'calendar-delete', 'people-remove'])
 
 /** A conversation action in the palette, on the conversations picked, else the open one or the one under the cursor; its key says why where it can't. */
 const onTargets = (id: ConversationActionId, group: string = ACTIONS): Action => ({
   group,
-  label: (s) => ON_CONVERSATIONS[id].label(targets(s), actingOf(s)),
-  available: (s) => (s.mailOnly || s.section === 'feeds') && availableOn(id, targets(s), actingOf(s)),
+  label: (s) => ON_CONVERSATIONS[id].label(targets(s), s.triage.acting),
+  available: (s) => (s.mailOnly || s.section === 'feeds') && availableOn(id, targets(s), s.triage.acting),
   pressable: always,
-  run: (s) => ON_CONVERSATIONS[id].run(targets(s), actingOf(s)),
+  run: (s) => ON_CONVERSATIONS[id].run(targets(s), s.triage.acting),
 })
 
 /** The calendar, Tasks or People, when shortcut `id` works there alone. */
@@ -219,7 +215,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   'dictate-reply': {
     group: ACTIONS,
     label: () => t('Dictate a reply'),
-    available: (s) => s.dictating && Boolean(s.list.openThread) && !s.isFeed(s.list.openThread!),
+    available: (s) => s.dictating && Boolean(s.list.openThread) && !isFeed(s.list.openThread!),
     run: (s) => s.composer.reply('reply', true, s.answering()),
   },
   // Without windows, ⇧C writes here.
@@ -249,6 +245,20 @@ const ACTION_BY_ID: Record<string, Action> = {
   task: onTargets('task', TASKS),
   ...Object.fromEntries(TASK_VIEWS.map((id) => [id, tasksMode(id.slice('tasks-'.length) as TaskMode)])),
   'new-contact': { group: phrase('People'), label: () => t('New contact'), available: (s) => s.peopleOn, run: (s) => s.people.newContact() },
+  // C in People writes to those checked, else to the group shown, else makes a contact.
+  'people-new': {
+    group: phrase('People'),
+    label: (s) =>
+      s.people.markedPeople.length > 1
+        ? t('Write to all {n}', { n: s.people.markedPeople.length })
+        : s.people.markedPeople.length
+          ? named('Write to {name}', { name: displayName(s.people.markedPeople[0]) })
+          : s.people.shownGroup
+          ? named('Write to {group}', { group: s.people.shownGroup.name })
+          : t('New contact'),
+    available: (s) => s.section === 'people',
+    run: (s) => actInSection('people-new', s),
+  },
 
   search: { group: ACTIONS, label: () => t('Search'), available: always, pressable: (s) => !s.lone, run: (s) => s.nav.openSearch() },
   // ⌘S also saves what is typed and not yet searched for, and says when the search is saved already.
@@ -256,7 +266,7 @@ const ACTION_BY_ID: Record<string, Action> = {
     group: phrase('Searches'),
     label: () => t('Save this search'),
     available: (s) => Boolean(s.looking.search) && !s.inFeeds && !s.inContacts && !s.saved.shownSaved,
-    pressable: (s) => s.looking.searchText !== null || Boolean(s.looking.search),
+    pressable: always,
     run: (s) => s.saved.saveSearch(),
   },
   undo: { group: ACTIONS, label: () => t('Undo'), available: always, run: (s) => s.screen.undoLast() },
@@ -279,6 +289,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   move: onTargets('move'),
   label: onTargets('label'),
   snooze: onTargets('snooze'),
+  unsnooze: onTargets('unsnooze'),
   unsubscribe: onTargets('unsubscribe'),
   mute: onTargets('mute'),
   'mute-list': onTargets('mute-list'),
@@ -311,23 +322,23 @@ const ACTION_BY_ID: Record<string, Action> = {
     group: phrase('Folders'),
     label: (s) => named('Import mail into {folder}', { folder: s.files.importFolder()!.name }),
     available: (s) => Boolean(s.files.importFolder()),
-    run: (s) => s.files.importInput.current?.click(),
+    run: (s) => s.files.pickImport(),
   },
   'export-folder': {
     group: phrase('Folders'),
     label: (s) => named('Export {folder} as mbox', { folder: s.files.importFolder()!.name }),
     available: (s) => Boolean(s.files.importFolder()),
     run: (s) => {
-      const { account, folder, name } = s.files.importFolder()!
-      s.files.download(mboxUrl({ account, folder: folder.path, name }))
+      const { account, folder } = s.files.importFolder()!
+      s.files.exportFolder(account, folder)
     },
   },
   refresh: { group: ACTIONS, label: () => t('Refresh'), available: always, run: (s) => s.refresh() },
   ai: {
     group: ACTIONS,
-    label: (s) => (s.list.openThread && !s.isFeed(s.list.openThread) ? t('Summarize this conversation') : t('Ask your mail')),
+    label: (s) => (s.list.openThread && !isFeed(s.list.openThread) ? t('Summarize this conversation') : t('Ask your mail')),
     available: (s) => Boolean(s.data.settings.ai?.ready),
-    run: (s) => (s.list.openThread && !s.isFeed(s.list.openThread) ? Boolean(s.reader.current?.act('ai')) : s.screen.setOverlay({ name: 'ask' })),
+    run: (s) => (s.list.openThread && !isFeed(s.list.openThread) ? Boolean(s.reader.current?.act('ai')) : s.screen.setOverlay({ name: 'ask' })),
   },
 
   sidebar: { group: ACTIONS, label: (s) => (s.side.sidebar.hidden ? t('Show sidebar') : t('Hide sidebar')), available: (s) => !s.lone, run: (s) => s.side.toggleSidebar() },
@@ -367,23 +378,23 @@ const ACTION_BY_ID: Record<string, Action> = {
   feeds: goToSection('feeds'),
 }
 
-/** Runs the action `id` as the menu bar does, when it can run now; returns whether it did something. */
-export function runAction(id: string, s: ActionScope): boolean {
-  return Boolean(ACTION_BY_ID[id]?.available(s)) && perform(id, s)
-}
-
-/** Runs the action `id` for its key, when its key runs it now; returns whether it did something. */
+/** Runs the action `id` for its key or the menu bar, when its key runs it now; returns whether it did something. */
 export function runPressed(id: string, s: ActionScope): boolean {
   const action = ACTION_BY_ID[id]
   return Boolean(action && (action.pressable ?? action.available)(s)) && perform(id, s)
 }
 
+/** Action `id` as a button shows it: what it is called now, whether it can run, and running it. */
+export function actionOf(id: string, s: ActionScope) {
+  const action = ACTION_BY_ID[id]
+  const said = action.label(s)
+  return { ...(typeof said === 'string' ? { label: said } : said), available: action.available(s), run: () => void perform(id, s) }
+}
+
 /** The palette's commands for the actions `ids` that can run now, in that order, each with the key that runs it here. */
 export function offer(s: ActionScope, ...ids: string[]): Command[] {
   return ids.flatMap((id) => {
-    const action = ACTION_BY_ID[id]
-    if (!action.available(s)) return []
-    const said = action.label(s)
-    return [{ id, ...(typeof said === 'string' ? { label: said } : said), group: t(action.group), keys: keyHere(id, s), run: () => void perform(id, s) }]
+    if (!ACTION_BY_ID[id].available(s)) return []
+    return [{ ...actionOf(id, s), id, group: t(ACTION_BY_ID[id].group), keys: keyHere(id, s) }]
   })
 }

@@ -1,5 +1,7 @@
 import { BrowserWindow, Menu, nativeTheme } from 'electron'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { writeWhole } from '../server/wholeFile.ts'
+import { clamp } from '../server/numbers.ts'
 import { t } from '../server/text/words.ts'
 
 /** What every window of the app's page opens with: the theme's background while the page loads, and a sandbox. */
@@ -24,9 +26,9 @@ export function keptZoom(file: () => string) {
   }
   /** Zooms by `steps` (negative zooms out), or back to the default size with 0, and returns the new level. */
   function by(steps: number) {
-    kept = steps ? Math.min(Math.max(level() + steps / 2, -3), 5) : 0
+    kept = steps ? clamp(level() + steps / 2, -3, 5) : 0
     try {
-      writeFileSync(file(), JSON.stringify({ level: kept }))
+      writeWhole(file(), JSON.stringify({ level: kept }))
     } catch {
       // Not kept; the zoom lasts until Dispatch quits.
     }

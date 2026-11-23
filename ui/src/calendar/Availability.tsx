@@ -4,8 +4,8 @@ import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { calendarName } from './calendar'
 import type { Account } from '../../../server/api/accounts.js'
-import { locale, t } from '../i18n'
-import { clock, lengthText } from '../times'
+import { t } from '../i18n'
+import { clock, dayText, keptDay, lengthText } from '../times'
 import { Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
@@ -166,7 +166,7 @@ export function Availability({
               title={free.length ? (out ? t('Offer this day') : t('Leave this day out')) : t('Nothing free')}
               onClick={() => toggle(d.key)}
             >
-              <span className="availability-date">{new Date(d.start).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+              <span className="availability-date">{dayText(new Date(d.start))}</span>
               <span className="availability-bar">
                 {free.map((x) => {
                   const at = place(Date.parse(x.start), Date.parse(x.end), d.start)
@@ -202,8 +202,5 @@ export function Availability({
   )
 }
 
-/** Formats a slot for the message text: "Tue 28 Oct, 10:00–11:00". */
-function timeRange(start: string, end: string) {
-  const day = new Date(start).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
-  return `${day}, ${clock(new Date(start))}–${clock(new Date(end))}`
-}
+/** A slot as the message text has it: "Tue, 28 Oct 2026, 10:00 – 11:00". */
+const timeRange = (start: string, end: string) => t('{day}, {time}', { day: keptDay(new Date(start)), time: `${clock(new Date(start))} – ${clock(new Date(end))}` })

@@ -1,17 +1,15 @@
 import { useState } from 'react'
 import { call } from '../api'
-import { repeatText } from '../calendar/repeat'
 import { RepeatPicker } from '../calendar/RepeatPicker'
 import { t, tn } from '../i18n'
-import { dueDay, dueText, lastList, listFor, listName, rememberList, withOrder } from './tasks'
+import { dueText, lastList, listFor, listName, rememberList, repeatsOf, repeatStart, withOrder } from './tasks'
 import { QuickTask } from './QuickTask'
 import { DuePicker, RemindPicker } from './TaskPickers'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import { readFile } from '../files'
-import { dayKey, startOfDay } from '../../../server/text/dates.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import { tooLong } from '../../../server/tasks/limits.ts'
-import { keptDue } from '../../../server/tasks/due.ts'
 
 export type TaskData = { lists: TaskList[]; tasks: Task[] }
 
@@ -44,6 +42,8 @@ export type TaskActions = {
   make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
   /** Reorders `ids` among themselves (see `reordered` in tasks.ts); Z undoes it. */
   order: (ids: string[], undoable?: boolean) => Promise<void>
+  /** Says why something can't be done, as a toast. */
+  notify: (text: string) => void
   /** Opens the list picker, where the app offers it. */
   pickList?: (tasks: Task[]) => void
   /** Opens the conversation a task came from, where the app offers it. */
@@ -110,10 +110,10 @@ export function useTaskActions({
     const all = [given].flat()
     const done = !all.every((task) => task.done)
     const tasks = all.filter((task) => Boolean(task.done) !== done)
-    const changed = (await Promise.all(tasks.map((task) => change(task, { done })))).filter((c): c is Task => Boolean(c))
+    const changed = (await Promise.all(tasks.map((task) => change(task, { done })))).filter((c) => c !== null)
     if (!changed.length) return
     // Completing a repeating task creates its next occurrence; undo (Z) deletes that and restores the repeat on this one.
-    const nextIds = changed.map((c) => (c as Task & { next?: string }).next)
+    const nextIds = changed.map((c) => c.next)
     remember(async () => {
       await Promise.all(
         changed.map(async (c, i) => {
@@ -152,7 +152,7 @@ export function useTaskActions({
   async function setDue(tasks: Task[], due: string | null) {
     const changed = await Promise.all(tasks.map((task) => change(task, { due })))
     remember(() => void Promise.all(changed.map((c, i) => c && change(c, { due: tasks[i].due }))))
-    const when = due ? dueText(due, new Date(), { full: true, inSentence: true }) : null
+    const when = due ? dueText(due, new Date(), { inSentence: true }) : null
     notify(tasks.length > 1 ? (when ? tn(tasks.length, '{n} task due {when}', '{n} tasks due {when}', { when }) : tn(tasks.length, '{n} task without a day', '{n} tasks without a day')) : when ? t('Due {when}', { when }) : t('No day'), true)
   }
 
@@ -195,12 +195,11 @@ export function useTaskActions({
     }
   }
 
-  /** Creates a task immediately, in the mail account's own list or else the last used; keeps a time on its day where the list supports one. */
+  /** Creates a task immediately, in the mail account's own list or else the last used. */
   async function makeNow(fields: TaskFields, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
     if (!list) throw new Error(t('There is no list to make it in.'))
-    const due = fields.due ? keptDue(fields.due, list.keeps.time) : fields.due
-    const made = await make(list.id, { ...fields, due }, mail)
+    const made = await make(list.id, fields, mail)
     notify(t('Made {title} in {list}', { title: made.title, list: listName(list, accounts) }), true)
     return made
   }
@@ -220,6 +219,7 @@ export function useTaskActions({
     detach,
     make: makeNow,
     order,
+    notify,
   }
 
   const element = (
@@ -231,7 +231,7 @@ export function useTaskActions({
           from={making}
           onMake={async (list, fields, then) => {
             const made = await make(list, fields, making.mail)
-            notify(made.due ? t('Made {title}, due {when}', { title: made.title, when: dueText(made.due, new Date(), { full: true, inSentence: true }) }) : t('Made {title}', { title: made.title }), true)
+            notify(made.due ? t('Made {title}, due {when}', { title: made.title, when: dueText(made.due, new Date(), { inSentence: true }) }) : t('Made {title}', { title: made.title }), true)
             if (then === 'done') making.andDone?.run()
             if (then === 'show') onShow(made.id)
           }}
@@ -244,7 +244,7 @@ export function useTaskActions({
           task={reminding}
           onPick={(remind) => {
             change(reminding, { remind }).then((changed) => changed && remember(() => void change(changed, { remind: reminding.remind })))
-            notify(remind ? t('Reminds {when}', { when: dueText(remind, new Date(), { full: true, inSentence: true }) }) : t('No reminder'), true)
+            notify(remind ? t('Reminds {when}', { when: dueText(remind, new Date(), { inSentence: true }) }) : t('No reminder'), true)
           }}
           onClose={() => setReminding(null)}
         />
@@ -252,11 +252,11 @@ export function useTaskActions({
       {repeating && (
         <RepeatPicker
           title={repeating.title}
-          start={dueDay(repeating) ?? startOfDay(new Date())}
+          start={repeatStart(repeating)}
           rule={repeating.repeat}
           onPick={(repeat) => {
             change(repeating, { repeat, ...(repeat && !repeating.due && { due: dayKey(new Date()) }) }).then((changed) => changed && remember(() => void change(changed, { repeat: repeating.repeat })))
-            notify(repeat ? t('Repeats: {how}', { how: repeatText(repeat) }) : t('Repeats no more'), true)
+            notify(repeat ? t('Repeats: {how}', { how: repeatsOf(repeating, repeat) }) : t('Repeats no more'), true)
           }}
           onClose={() => setRepeating(null)}
         />

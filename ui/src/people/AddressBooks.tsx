@@ -3,7 +3,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { call } from '../api'
 import { Group } from '../components/Controls'
-import { AccountTitle, Offer, SourceRow } from '../settings/Connections'
+import { AccountTitle, SourceRow } from '../settings/Connections'
+import { Offer } from '../components/Offer'
 import { SetAside } from '../settings/SetAside'
 import { t, tn } from '../i18n'
 import { shortDate } from '../times'
@@ -13,6 +14,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { AccountContacts, AddressBook, NewAddressBook } from '../../../server/api/people.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { accountName } from '../../../server/accounts/names.ts'
 
 const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {})
 
@@ -96,7 +98,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
     <form className="address-book-form" onSubmit={submit} aria-busy={busy || undefined}>
       {adding.account ? (
         <>
-          <h3>{t('Contacts of {address}', { address: accounts.find((a) => a.id === adding.account)?.email ?? '' })}</h3>
+          <h3>{t('Contacts of {address}', { address: accountName(accounts.find((a) => a.id === adding.account) ?? { email: '' }) })}</h3>
           {field('url', t('Server'), 'contacts.example.com', true)}
         </>
       ) : adding.kind === 'carddav' ? (
@@ -126,7 +128,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
     </form>
   )
 
-  const counted = (count: number, checked?: string | null) => tn(count, '{n} address', '{n} addresses') + (checked ? ` · ${t('read {when}', { when: shortDate(checked) })}` : '')
+  const counted = (count: number, checked?: string | null) => tn(count, '{n} address', '{n} addresses') + (checked ? ` · ${t('read {when}', { when: shortDate(checked, { inSentence: true }) })}` : '')
   const status = (book: AddressBook) =>
     book.kind === 'ldap'
       ? book.base
@@ -145,7 +147,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
       error={book.error}
       status={status(book)}
       refresh={{ title: t('Read again'), label: t('Read {name} again', { name: book.name }), run: () => run(() => call('POST /api/address-books/:id/refresh', { id: book.id }), book.id) }}
-      remove={{ title: t('Remove'), label: t('Remove {name}', { name: book.name }), run: () => run(() => call('DELETE /api/address-books/:id', { id: book.id }), book.id) }}
+      remove={{ title: t('Remove'), label: t('Remove {name}', { name: book.name }), ask: t('Remove {name}?', { name: book.name }), run: () => run(() => call('DELETE /api/address-books/:id', { id: book.id }), book.id) }}
     />
   )
 
@@ -161,7 +163,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
           name={<strong>{name}</strong>}
           error={contacts.error}
           status={!contacts.allowed ? t('The account hasn’t allowed Dispatch its contacts') : contacts.count != null && counted(contacts.count, contacts.checked)}
-          refresh={{ title: t('Read again'), label: t('Read {name} of {address} again', { name, address: account.email }), run: () => refreshAccount(account) }}
+          refresh={{ title: t('Read again'), label: t('Read {name} of {address} again', { name, address: accountName(account) }), run: () => refreshAccount(account) }}
         >
           {!contacts.allowed && allowing !== account.id && (
             <button className="ghost" disabled={busy} onClick={() => setAllowing(account.id)}>

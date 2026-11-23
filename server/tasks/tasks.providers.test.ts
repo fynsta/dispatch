@@ -86,6 +86,14 @@ describe('Google Tasks', () => {
     await expect(tasksFiles.attach(named('Slides for the offsite').id, { filename: 'a.txt', content: 'YQ==' })).rejects.toThrow('My Tasks keeps no files.')
   })
 
+  it('renames and recolors a list in Dispatch alone, as a calendar is', async () => {
+    tasks.changeList(listId, { name: 'Work', color: '#3B82F6' })
+    await syncing.refreshNow(account.id)
+    expect(own(account)[0]).toMatchObject({ name: 'Work', color: '#3b82f6' })
+    expect(asked.filter((a) => !a.startsWith('GET'))).toEqual([])
+    expect(tasks.changeList(listId, { name: ' ', color: null })).toMatchObject({ name: 'My Tasks', color: null })
+  })
+
   it('shows the account’s lists and tasks with their steps', () => {
     expect(own(account)).toEqual([expect.objectContaining({ kind: 'google', name: 'My Tasks', keeps: { time: false, important: false, steps: true, reminder: false, repeat: false, files: false } })])
     expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Check the cost estimate', 'Slides for the offsite', 'Usage numbers'])
@@ -226,6 +234,22 @@ describe('Google Tasks', () => {
     expect(named('Ask for a projector').parent).toBe(named('Book the room').id)
     expect(own(account)[0].waiting).toBe(false)
     expect(heard.at(-1)).toBe(`${account.email} is back. What you changed in its tasks meanwhile is done.`)
+  })
+
+  it('keeps of a task only what Google keeps, while it can’t be reached too', async () => {
+    down = true
+    const made = await tasks.create(listId, { title: 'Pay rent', due: '2026-10-26T09:00:00.000Z', important: true, remind: '2026-10-26T08:00:00.000Z', repeat: 'FREQ=MONTHLY' })
+    expect(made).toMatchObject({ due: '2026-10-26', important: false, remind: null, repeat: null })
+    await tasks.change(named('Check the cost estimate').id, { important: true })
+    expect(named('Check the cost estimate').important).toBe(false)
+  })
+
+  it('refuses to move in a task with what Google keeps none of, as it does a task with files', async () => {
+    const starred = await tasks.create('local', { title: 'Renew passport', important: true })
+    await expect(tasks.change(starred.id, { list: listId })).rejects.toThrow('My Tasks keeps no stars, and this task has one.')
+    const repeating = await tasks.create('local', { title: 'Water plants', repeat: 'FREQ=WEEKLY' })
+    await expect(tasks.change(repeating.id, { list: listId })).rejects.toThrow('My Tasks keeps no repeats, and this task has one.')
+    expect(reading.task(starred.id)).toMatchObject({ list: 'local' })
   })
 
   it('never sends a task made and deleted while offline', async () => {

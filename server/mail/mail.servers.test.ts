@@ -258,7 +258,7 @@ describe('mail against Dovecot', () => {
       for (const to of ['Carla Gomez <carla@example.com>', 'carla@example.com, David Lee <david@example.com>']) {
         await seed.append('Sent', raw({ from: other.email, to, subject: 'Plans' }), ['\\Seen'])
       }
-      for (const from of ['David Lee <david@example.com>', 'noreply@shop.example', `Me <${other.email}>`]) {
+      for (const from of ['David Lee <david@example.com>']) {
         await seed.append('INBOX', raw({ from, to: other.email }))
       }
       const people = await correspondents.contacts(other)

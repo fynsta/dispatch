@@ -364,7 +364,7 @@ describe('the public address', () => {
     expect(link.publicProblem('http://book.example.com')).toMatch(/https/)
     expect(link.publicProblem('https://localhost:4517')).toMatch(/this machine/)
     expect(link.publicProblem('https://box.tail1234.ts.net')).toMatch(/Tailscale/)
-    expect(link.publicProblem('https://100.101.102.103')).toMatch(/private/)
+    expect(link.publicProblem('https://100.101.102.103')).toMatch(/Tailscale/)
     expect(link.publicProblem('https://192.168.1.20')).toMatch(/private/)
     expect(link.publicProblem('nonsense')).toMatch(/address/)
   })

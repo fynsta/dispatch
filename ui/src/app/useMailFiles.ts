@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react'
-import { apiFile, attachmentUrl, call, emlFile, FEEDS, handOver, importMail } from '../api'
+import { apiFile, attachmentUrl, call, emlFile, handOver, importMail, mboxUrl } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { download } from '../files'
 import { folderAt, folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
@@ -11,11 +12,11 @@ import { useScreen } from './screen'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import { isFeed } from '../mail/threadFacts'
-import type { Thread } from '../mail/threads'
+import { conversationsName, subjectOf, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
 import { useView } from './view'
-import type { Summary } from '../../../server/api/mail.js'
+import type { Folder, Summary } from '../../../server/api/mail.js'
 
 /** Mail as files: Quick Look, print and Save as PDF, .eml and mbox export, Save all attachments, and importing mail files into the shown folder. */
 export function useMailFiles({ reader, images }: { reader: RefObject<ReaderControl | null>; images: Images }) {
@@ -53,7 +54,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   async function printable(one: boolean, making = () => {}) {
     const shown = openThread && reader.current?.printable(one)
     if (!openThread || !shown?.messages.length) return
-    const subject = openThread.subject || t('(no subject)')
+    const subject = subjectOf(openThread.subject)
     making()
     const messages = await Promise.all(shown.messages.map((m) => bodies.get(m)))
     return { subject, page: printDocument(subject, shown.messages.map((summary, i) => ({ summary, message: messages[i], images: images.shows(summary, messages[i]) }))) }
@@ -103,7 +104,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   function saveMbox(list: Thread[]) {
     const messages = list.filter((thread) => !isFeed(thread)).flatMap((thread) => (thread === openThread ? (openConversation ?? thread.messages) : thread.messages))
     if (!messages.length) return
-    const { url, ready } = handOver(messages, list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }))
+    const { url, ready } = handOver(messages, conversationsName(list))
     ready.then(() => download(url), (e) => notify((e as Error).message))
   }
 
@@ -163,7 +164,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
       }
       if (made) {
         const listed = await refreshFolders()
-        where = listed[into.account]?.find((f) => f.path === made)?.name ?? where
+        where = folderAt(listed, { account: into.account, folder: made })?.name ?? where
         show({ account: into.account, folder: shown ?? made })
       }
       const number = (n: number) => n.toLocaleString(locale())
@@ -179,6 +180,11 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     reload()
   }
   const importInput = useRef<HTMLInputElement>(null)
+  /** Asks for the mail files to import into the shown folder. */
+  const pickImport = () => importInput.current?.click()
 
-  return { look, print, savePdf, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput }
+  /** Saves an account's folder as one mbox file. */
+  const exportFolder = (account: string, folder: Folder) => download(mboxUrl({ account, folder: folder.path, name: folderName(folder) }))
+
+  return { look, print, savePdf, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput, pickImport, exportFolder }
 }

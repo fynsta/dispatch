@@ -33,9 +33,9 @@ describe('safeName', () => {
 })
 
 it('names a message’s file after its subject', () => {
-  expect(fileName('Re: Q3 / Q4 plans', 'eml')).toBe('Re Q3 Q4 plans.eml')
-  expect(fileName('Lunch?', 'pdf')).toBe('Lunch.pdf')
-  expect(fileName('  ', 'mbox')).toBe('Message.mbox')
+  expect(fileName('Re: Q3 / Q4 plans', 'eml', 'Message')).toBe('Re Q3 Q4 plans.eml')
+  expect(fileName('Lunch?', 'pdf', 'Message')).toBe('Lunch.pdf')
+  expect(fileName('  ', 'mbox', 'Message')).toBe('Message.mbox')
 })
 
 describe('nameParts', () => {

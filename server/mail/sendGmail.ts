@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Account } from '../accounts/accounts.ts'
-import { gmail } from '../accounts/apis.ts'
+import { gmail, googleRefusal } from '../accounts/apis.ts'
 import { idQuery } from '../text/addresses.ts'
 import { accessToken } from '../accounts/oauth.ts'
-import { t } from '../text/words.ts'
+import { fetchFrom, retryAfter, UPLOADING } from '../net/reach.ts'
 
 const UPLOAD = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart'
 
@@ -35,12 +35,12 @@ export async function sendGmail(account: Account, raw: Buffer, { inReplyTo }: { 
     raw,
     Buffer.from(`\r\n--${boundary}--\r\n`),
   ])
-  const response = await fetch(UPLOAD, {
+  const response = await fetchFrom('Gmail', UPLOAD, {
     method: 'POST',
     headers: { authorization: `Bearer ${await accessToken(account)}`, 'content-type': `multipart/related; boundary=${boundary}` },
     body,
-  })
+  }, UPLOADING)
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer.id ? messageIdOf(account, answer.id) : undefined
-  throw new Error(answer.error?.message ?? t('{name} refused the message ({status}).', { name: 'Gmail', status: response.status }))
+  throw googleRefusal('Gmail', response.status, answer, retryAfter(response.headers))
 }

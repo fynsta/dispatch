@@ -130,6 +130,11 @@ describe('unsubscribe', () => {
     expect(send).toHaveBeenCalledWith(account, { to: 'list+unsub@list.example', subject: 'Remove me', text: 'Please', attachments: [] })
   })
 
+  it('reads its address as a mail link does, a plus kept and a stray % as written', async () => {
+    await unsubscribe(account, headers(['mailto:unsub@list.example?subject=1+1%25&body=100%'], false))
+    expect(send).toHaveBeenCalledWith(account, { to: 'unsub@list.example', subject: '1+1%', text: '100%', attachments: [] })
+  })
+
   it('writes “Unsubscribe” when the address asks for nothing', async () => {
     await unsubscribe(account, headers(['mailto:unsub@list.example'], false))
     expect(send).toHaveBeenCalledWith(account, { to: 'unsub@list.example', subject: 'Unsubscribe', text: 'Unsubscribe', attachments: [] })

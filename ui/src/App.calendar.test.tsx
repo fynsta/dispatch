@@ -4,6 +4,7 @@ import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test
 import { dragTo, firstShown, palette, railItem, title } from '../../test/app'
 import { App } from './App'
 import { HOUR } from './calendar/calendar'
+import { fixedDay } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -205,7 +206,7 @@ describe('the calendar’s sidebar', () => {
     fireEvent.contextMenu(within(sidebar).getByRole('button', { name: 'Team' }), { clientX: 40, clientY: 80 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Unsubscribe…' }))
     expect(server.requests('DELETE calendars/c1')).toEqual([])
-    fireEvent.click(palette().getByText('Unsubscribe'))
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Unsubscribe from Team?' })).getByRole('button', { name: /^Unsubscribe/ }))
     await waitFor(() => expect(within(sidebar).queryByRole('button', { name: 'Team' })).toBeNull())
     expect(server.requests('DELETE calendars/c1')).toHaveLength(1)
   })
@@ -302,9 +303,9 @@ describe('the calendar', () => {
     await waitFor(() => expect(within(detail).getByRole('link', { name: 'Join Google Meet' })).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij'))
     expect(detail).toHaveTextContent('Room 4')
     expect(detail).toHaveTextContent('Team')
-    expect(within(detail).getByText('Anna').closest('li')).toHaveTextContent('Going')
+    expect(within(detail).getByText('Anna').closest('li')).toHaveTextContent('Accepted')
     // The user's own line says Me, first, rather than their address.
-    expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['MMeMaybe', 'AAnnaGoing'])
+    expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['MMeMaybe', 'AAnnaAccepted'])
     expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
     // What is done to it stands at its top, as a person's does, and Close comes last.
     const tools = within(detail).getByRole('toolbar', { name: 'Event' })
@@ -327,7 +328,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     const detail = await screen.findByRole('complementary', { name: 'Event' })
-    await waitFor(() => expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['BBen · OrganizerGoing', 'MMeGoing', 'AAnnaNot going']))
+    await waitFor(() => expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['BBen · OrganizerAccepted', 'MMeAccepted', 'AAnnaDeclined']))
     expect(detail).toHaveTextContent('3 guests · 2 going')
     expect(within(detail).queryByLabelText('Organizer')).toBeNull()
   })
@@ -342,7 +343,7 @@ describe('the calendar', () => {
     fireEvent.click(screen.getByText('Planning'))
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(within(detail).getByLabelText('Organizer').closest('div')).toHaveTextContent('Ben · Organizer'))
-    expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['AAnnaGoing'])
+    expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['AAnnaAccepted'])
   })
 
   it('shows the place of an event on a map when it is clicked', async () => {
@@ -490,8 +491,7 @@ describe('the calendar', () => {
     press('m')
     await waitFor(() => expect(document.querySelector('.month')).toBeTruthy())
     expect(document.querySelector('.section-head-heading')!.textContent).toBe(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(today))
-    const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
-    const cell = (days: number) => screen.getByRole('button', { name: long(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
+    const cell = (days: number) => screen.getByRole('button', { name: fixedDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
     await waitFor(() => expect(cell(0).textContent).toContain('Planning'))
     expect(cell(0).classList.contains('today')).toBe(true)
     expect([...cell(0).querySelectorAll('.event-title')].map((n) => n.textContent)).toEqual(['Standup', 'Planning', 'Dentist'])
@@ -504,7 +504,7 @@ describe('the calendar', () => {
     fireEvent.dragOver(cell(other), { dataTransfer })
     fireEvent.drop(cell(other), { dataTransfer })
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(other, 16), end: at(other, 17), allDay: false } }]))
-    fireEvent.click(screen.getByRole('button', { name: long(today) }))
+    fireEvent.click(screen.getByRole('button', { name: fixedDay(today) }))
     await waitFor(() => expect(document.querySelector('.week.days-1')).toBeTruthy())
   })
 
@@ -516,8 +516,7 @@ describe('the calendar', () => {
     go('c')
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     press('m')
-    const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
-    const cell = (days: number) => screen.getByRole('button', { name: long(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
+    const cell = (days: number) => screen.getByRole('button', { name: fixedDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
     await waitFor(() => expect(cell(0).textContent).toContain('Yoga'))
     const other = today.getDate() > 1 ? -1 : 1
     const dataTransfer = { types: ['application/x-dispatch-event'], setData: () => {}, effectAllowed: '', dropEffect: '' }
@@ -689,9 +688,9 @@ describe('managing calendars', () => {
     server.accounts.push(google)
     let allowed = false
     server.on('POST accounts/g1/calendar', () => {
-      if (!allowed) throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it.', 403), { access: 'google' })
+      if (!allowed) throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it.', 403), { access: 'google', permission: 'calendars' })
       server.calendars.push({ id: 'g1:mine', source: 'g1', name: 'Mine', color: '#9fe1e7', writable: true, hidden: false, error: null, checked: null })
-      return { ...google, calendar: 'https://www.googleapis.com/calendar/v3' }
+      return Object.assign(google, { calendar: 'https://www.googleapis.com/calendar/v3' })
     })
     server.on('POST oauth', () => ({ state: 'signing-in' }))
     server.on('GET oauth/signing-in', () => ((allowed = true), { status: 'done' }))
@@ -714,7 +713,7 @@ describe('Microsoft calendars', () => {
     const server = withCalendar()
     server.accounts.push(work)
     server.on('POST accounts/m1/calendar', () => {
-      throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.', 403), { access: 'microsoft' })
+      throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.', 403), { access: 'microsoft', permission: 'calendars' })
     })
     server.on('POST oauth', () => ({ state: 'waiting' }))
     server.on('GET oauth/waiting', () => ({ status: 'waiting' }))
@@ -906,10 +905,10 @@ describe('making and changing events', () => {
     const input = await screen.findByRole('textbox', { name: 'New event' })
     fireEvent.change(input, { target: { value: 'Call tomorrow 23:30 for 2h' } })
     const read = document.querySelector('.quick-event .quick-line-read')!.textContent!
-    const [today, tomorrow, after] = [0, 1, 2].map((n) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(at(n, 12))))
-    expect(read.split(tomorrow)).toHaveLength(2)
-    expect(read).toContain(after)
-    expect(read).not.toContain(today)
+    const after = new Intl.DateTimeFormat('en', { weekday: 'long' }).format(new Date(at(2, 12)))
+    expect(read.split('Tomorrow')).toHaveLength(2)
+    expect(read).toContain(`– ${after}, `)
+    expect(read).not.toContain('Today')
   })
 
   it('ends an event the next day at an end time before its start', async () => {
@@ -1135,19 +1134,38 @@ describe('making and changing events', () => {
     expect(server.changed[0]).not.toHaveProperty('made.endTimeZone')
   })
 
-  it('offers an invitation to answer, not edit or delete, on a right-click', async () => {
+  it('offers an invitation to answer and edit, not delete, on a right-click, with each key, as its page does', async () => {
     const server = await start(withHome())
     await openAgenda()
     const party = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Party'))!
     fireEvent.contextMenu(party, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Duplicate…', 'Going: Yes', 'Going: Maybe', 'Going: No'])
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Going: Maybe' }))
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Duplicate⌘D', 'Going: YesY', 'Going: Maybe⇧M', 'Going: NoN'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Going: Maybe/ }))
     await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'tentative' }]))
+    pick('Party')
+    await waitFor(() => expect(document.querySelector('.event-detail-tools')).toBeTruthy())
+    expect([...document.querySelectorAll('.event-detail-tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Edit', 'Duplicate', 'Close'])
     const dentist = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const own = await screen.findByRole('menu')
-    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Duplicate…', 'Delete…'])
+    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Move to calendar…V', 'Duplicate⌘D', 'Delete#'])
+  })
+
+  it('moves an event to another calendar with V, and opens its menu with .', async () => {
+    const server = withHome()
+    server.calendars.push({ id: 'c3', source: 'a1', name: 'Work', color: null, writable: true, hidden: false, error: null, checked: null })
+    await start(server)
+    await openAgenda()
+    pick('Dentist')
+    press('.')
+    expect((await screen.findAllByRole('menuitem')).map((b) => b.textContent)).toContain('Move to calendar…V')
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    press('v')
+    await screen.findByPlaceholderText('Move “Dentist” to…')
+    fireEvent.click(palette().getByText('Work'))
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', calendar: 'c3' } }]))
   })
 
   it('moves an event to another calendar', async () => {
@@ -1157,8 +1175,8 @@ describe('making and changing events', () => {
     await openAgenda()
     const dentist = () => [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist(), { clientX: 300, clientY: 200 })
-    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to calendar…' }))
-    expect(screen.getByPlaceholderText('Move “Dentist” to…')).toBeInTheDocument()
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: /Move to calendar…/ }))
+    expect(await screen.findByPlaceholderText('Move “Dentist” to…')).toBeInTheDocument()
     expect(palette().queryByText('Home')).toBeNull()
     fireEvent.click(palette().getByText('Work'))
     const id = 'Dentist@' + at(0, 16)
@@ -1239,7 +1257,8 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Duplicate…', 'Delete…'])
+    // The calendar's keys do other things beside the mail.
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit', 'Move to calendar…', 'Duplicate', 'Delete'])
   })
 
   it('edits an event of one’s own with E, sending only what changed', async () => {

@@ -2,21 +2,20 @@ import type { Account } from '../accounts/accounts.ts'
 import type { Summary } from '../api/mail.js'
 import { accountName } from '../accounts/names.ts'
 import { displayName } from '../text/addresses.ts'
-
-const keyOf = (m: Summary) => `${m.accountId}/${m.threadId ?? m.messageId ?? m.uid}`
+import { conversationsOf } from './threading.ts'
 
 /**
  * The newest unread conversations across the given inboxes, one entry per conversation (its newest message), for the menu
  * bar popover. Carries the ids Done needs to move the whole conversation. `account` is set only with several accounts.
  */
 export function latestUnread(results: { account: Account; messages: Summary[] }[], limit: number, several: boolean) {
-  const seen = new Set<string>()
-  return results
-    .flatMap(({ account, messages }) => messages.filter((m) => !m.seen && !m.draft).map((m) => ({ account, message: m })))
-    .sort((a, b) => b.message.date.localeCompare(a.message.date))
-    .filter(({ message }) => !seen.has(keyOf(message)) && Boolean(seen.add(keyOf(message))))
+  const unread = results
+    .flatMap(({ account, messages }) => messages.filter((m) => !m.seen && !m.draft).map((m) => ({ ...m, account })))
+    .sort((a, b) => b.date.localeCompare(a.date))
+  return conversationsOf(unread)
+    .map((group) => group[0])
     .slice(0, limit)
-    .map(({ account, message: m }) => ({
+    .map(({ account, ...m }) => ({
       id: m.id,
       accountId: m.accountId,
       folder: m.folder,

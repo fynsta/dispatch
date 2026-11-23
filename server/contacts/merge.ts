@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { takesNoReplies } from '../text/addresses.ts'
+import { isRobot } from '../text/addresses.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { DuplicateGroup } from '../api/people.js'
 import { settings, updateSettings } from '../settings.ts'
 import { contentOf, duplicateGroups, inSync, mergedOf, planOf, recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
-import { savedRecords } from './pictures.ts'
-import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
+import { savedRecords } from './saved.ts'
+import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
 import { contactLinks, link, linked, linkedWith, saveLinks, syncLinks, unlink } from './links.ts'
 import type { Link } from './links.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
@@ -47,9 +47,9 @@ export async function duplicates(): Promise<DuplicateGroup[]> {
   const apart = new Set(settings().notDuplicates ?? [])
   const records = await savedRecords()
   void syncLinks(records).catch(() => {})
-  return duplicateGroups(laidOver(records), (a) => own.has(a) || takesNoReplies(a))
+  return duplicateGroups(laidOver(records), (a) => own.has(a) || isRobot(a))
     .filter((records) => !inSync(records) && !linked(records) && !apart.has(groupId(records)))
-    .map((records) => ({ id: groupId(records), records: records.map((r) => ({ ...r, where: nameOf(r.place) })) }))
+    .map((records) => ({ id: groupId(records), records: records.map((r) => ({ ...r, where: placeName(r.place) })) }))
 }
 
 /**

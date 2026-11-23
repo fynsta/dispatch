@@ -14,7 +14,10 @@ export const headOf = (raw: string) => raw.split(/\r?\n\r?\n/)[0]
 export const headerIn = (headers: string, name: string) => new RegExp(`^${name}:[ \\t]*(.*)$`, 'im').exec(unfold(headers))?.[1].trim()
 
 /** The message with every line ending CRLF, as IMAP expects. */
-export const crlf = (raw: Buffer) => Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')
+export const crlf = (raw: Buffer) => Buffer.from(crlfText(raw.toString('latin1')), 'latin1')
+
+/** `text` with every line ending CRLF. */
+export const crlfText = (text: string) => text.replace(/\r?\n/g, '\r\n')
 
 /** Content with bare-LF line endings converted to CRLF; some clients sign or encrypt with LF only. Content with CRLF already is left byte for byte. */
 export const crlfWhereBare = (buffer: Buffer) => (buffer.includes('\r\n') ? buffer : crlf(buffer))
@@ -44,7 +47,7 @@ export function withoutHeaders(raw: Buffer, drop: (name: string) => boolean) {
   const end = raw.indexOf('\r\n\r\n')
   if (end === -1) return raw
   const lines = headerLines(raw.toString('latin1', 0, end))
-  const kept = lines.filter((h) => !drop(h.slice(0, h.indexOf(':')).trim().toLowerCase()))
+  const kept = lines.filter((h) => !drop(headerName(h)))
   return kept.length === lines.length ? raw : Buffer.concat([Buffer.from(kept.join('\r\n'), 'latin1'), raw.subarray(end)])
 }
 
@@ -68,11 +71,21 @@ export function textOfBytes(bytes: Uint8Array) {
   }
 }
 
-const nameOf = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
+/** Bytes as text in `charset`, as a header declares it; as `textOfBytes` reads them when none is given or it is unknown. */
+export function textIn(bytes: Uint8Array, charset?: string | null) {
+  try {
+    if (charset) return new TextDecoder(charset).decode(bytes)
+  } catch {
+    // An unknown charset is read as none.
+  }
+  return textOfBytes(bytes)
+}
+
+const headerName = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
 /** The values of every header line (as `entity` gives them) named `name`, unfolded and trimmed. */
-export const valuesOf = (headers: string[], name: string) => headers.filter((l) => nameOf(l) === name).map((l) => unfold(l.slice(l.indexOf(':') + 1)).trim())
+export const valuesOf = (headers: string[], name: string) => headers.filter((l) => headerName(l) === name).map((l) => unfold(l.slice(l.indexOf(':') + 1)).trim())
 export const valueOf = (headers: string[], name: string) => valuesOf(headers, name)[0] ?? ''
-const isContent = (line: string) => nameOf(line).startsWith('content-')
+const isContent = (line: string) => headerName(line).startsWith('content-')
 
 /** A part's body with its base64 transfer encoding undone. */
 export function decoded(headers: string[], body: Buffer) {

@@ -3,9 +3,11 @@ import { hasSecret } from '../secrets.ts'
 import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
+import { expiring } from '../expiring.ts'
 import { thisMonth } from '../text/dates.ts'
-import { computer } from '../text/system.ts'
-import { baseOf, keepKey, keyAt, keyId, reach, refused } from '../net/asking.ts'
+import { eventData } from '../text/lines.ts'
+import { baseOf, keepKey, keyAt, keyId, reach, refused, refusedWith, unanswered } from '../net/asking.ts'
+import { hostIn, isLoopback } from '../net/public-only.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
@@ -197,20 +199,12 @@ function count({ provider, url, model }: AiConfig & { model: string }, { input =
 
 /** A request's cost in dollars at list prices: 0 for a local server, null where the price is unknown. */
 export function costOf({ provider, url, model }: Pick<AiConfig, 'provider' | 'url'> & { model: string }, { input, output }: Tokens) {
-  if (provider === 'other') return url && onThisComputer(url) ? 0 : null
+  if (provider === 'other') return url && isLoopback(hostIn(url) ?? '') ? 0 : null
   if (provider !== 'anthropic') return null
   const price = PRICES[model.replace(/-\d{8}$/, '')]
   if (!price) return null
   const [sent, written] = price[2] && input > price[2].over ? price[2].price : price
   return (input * sent + output * written) / 1e6
-}
-
-const onThisComputer = (url: string) => {
-  try {
-    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)
-  } catch {
-    return false
-  }
 }
 
 /** The whole text of `ask`, once it has finished. */
@@ -234,7 +228,7 @@ export async function models() {
  */
 export function catalog() {
   const c = config()
-  const listing = lists.get(listKey(c))?.models ?? []
+  const listing = lists.last(listKey(c)) ?? []
   const families = Object.keys(c.provider ? PROVIDERS[c.provider].families : {}).flatMap((name) => {
     const id = newest(listing, name)?.id
     return id ? [{ name, id }] : []
@@ -242,9 +236,9 @@ export function catalog() {
   return { names: (Object.fromEntries(listing.filter((m) => m.name).map((m) => [m.id, m.name])) as Record<string, string>), families, resolved: { model: known(c, c.model), quick: known(c, c.quick) } }
 }
 
-// Each provider's model list, newest first, cached for six hours.
-const lists: Map<string, { at: number; models: Listed[] }> = new Map()
+// Each provider's model list, newest first, listed again after six hours; the last one names models meanwhile.
 const LISTED_FOR = 6 * 60 * 60 * 1000
+const lists = expiring<string, Listed[]>(LISTED_FOR, { stale: true })
 const listKey = (c: AiConfig) => `${c.provider} ${baseFor(c)}`
 
 async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
@@ -252,7 +246,7 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
   const key = keyOf(c.provider)
   if (c.provider !== 'other' && !key) throw new Error(t('Add your {name} key first.', { name: PROVIDERS[c.provider].name }))
   const kept = lists.get(listKey(c))
-  if (kept && !fresh && Date.now() - kept.at < LISTED_FOR) return kept.models
+  if (kept && !fresh) return kept
   const base = baseFor(c)
   let found: Listed[]
   if (c.provider === 'anthropic') {
@@ -260,7 +254,7 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
     try {
       for await (const model of anthropic(key, c.url).models.list()) found.push({ id: model.id, name: model.display_name, created: Date.parse(model.created_at) || 0 })
     } catch (error) {
-      throw anthropicError(error)
+      throw anthropicError(error, base)
     }
   } else {
     const response = await reach(asked(c.provider), base, c.provider === 'gemini' ? `${base}/models?pageSize=1000` : `${base}/models`, { headers: headers(c.provider, key) })
@@ -272,7 +266,7 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
         : (data.data ?? []).map((m) => ({ id: m.id, created: (m.created ?? 0) * 1000 }))
   }
   found.sort(newer)
-  lists.set(listKey(c), { at: Date.now(), models: found })
+  lists.set(listKey(c), found)
   return found
 }
 
@@ -316,7 +310,7 @@ async function resolve(c: AiConfig, name: string) {
 /** The model ID a family name stands for, from the cached list or the built-in fallbacks; null if `name` is an ID. */
 function known(c: AiConfig, name: string | null | undefined) {
   if (!name || !isFamily(name)) return null
-  const listing = lists.get(listKey(c))?.models ?? []
+  const listing = lists.last(listKey(c)) ?? []
   if (listing.some((m) => m.id === name)) return null
   return newest(listing, name)?.id ?? fallbackOf(c, name)
 }
@@ -329,7 +323,7 @@ export type Asking = AiConfig & { provider: AiProvider; model: string; base: str
 export type Prompt = { system: string; prompt: string; maxTokens: number }
 export type Stream = (c: Asking, request: Prompt, signal?: AbortSignal) => AsyncGenerator<{ text?: string; usage?: Tokens }>
 
-const anthropic = (key: string | null, url?: string) => new Anthropic({ apiKey: key, ...(url?.trim() && { baseURL: url.trim() }), maxRetries: 1 })
+const anthropic = (key: string | null, url?: string) => new Anthropic({ apiKey: key, ...(url?.trim() && { baseURL: url.trim() }), maxRetries: 0 })
 
 // Models that accept an effort setting (kept low so text starts sooner), and those whose refusals Anthropic's own API may
 // hand to another model (fallbacks: "default").
@@ -337,7 +331,7 @@ const TAKES_EFFORT = /^claude-(opus|sonnet|haiku|fable)-5/
 const FALLS_BACK = /^claude-(opus-5|opus-5-5|sonnet-5-5|fable-5-1)$/
 
 const STREAMS: Record<AiProvider, Stream> = {
-  async *anthropic({ model, key, url }, { system, prompt, maxTokens }, signal) {
+  async *anthropic({ model, key, url, base }, { system, prompt, maxTokens }, signal) {
     const fallback = FALLS_BACK.test(model) && !url?.trim()
     const request: Anthropic.Beta.Messages.MessageCreateParams = {
       model,
@@ -354,7 +348,7 @@ const STREAMS: Record<AiProvider, Stream> = {
       yield { usage: { input: message.usage.input_tokens, output: message.usage.output_tokens } }
       if (message.stop_reason === 'refusal') throw new Error(t('The model declined to write this.'))
     } catch (error) {
-      throw anthropicError(error)
+      throw anthropicError(error, base)
     }
   },
 
@@ -379,7 +373,7 @@ const STREAMS: Record<AiProvider, Stream> = {
     })
     if (!response.ok) throw await refused(asked(provider), response)
     let usage = null
-    for await (const data of events(response)) {
+    for await (const data of eventData(response.body as ReadableStream<Uint8Array>)) {
       const part: { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } } = JSON.parse(data)
       const text = (part.candidates?.[0]?.content?.parts ?? []).map((p) => (p.thought ? '' : (p.text ?? ''))).join('')
       if (text) yield { text }
@@ -407,7 +401,7 @@ async function* chat({ provider, base, model, key }: Asking, { system, prompt, m
     }),
   })
   if (!response.ok) throw await refused(asked(provider), response)
-  for await (const data of events(response)) {
+  for await (const data of eventData(response.body as ReadableStream<Uint8Array>)) {
     if (data === '[DONE]') break
     const part = JSON.parse(data)
     const text = part.choices?.[0]?.delta?.content
@@ -418,27 +412,12 @@ async function* chat({ provider, base, model, key }: Asking, { system, prompt, m
 
 const headers = (provider: AiProvider, key: string | null): Record<string, string> => (!key ? {} : provider === 'gemini' ? { 'x-goog-api-key': key } : { authorization: `Bearer ${key}` })
 
-/** The payloads of the `data:` lines in a server-sent events response. */
-async function* events(response: Response) {
-  const decoder = new TextDecoder()
-  let buffer = ''
-  for await (const chunk of (response.body as ReadableStream<Uint8Array>)) {
-    buffer += decoder.decode(chunk, { stream: true })
-    const lines = buffer.split(/\r?\n/)
-    buffer = lines.pop() ?? ''
-    for (const line of lines) if (line.startsWith('data:') && line.slice(5).trim()) yield line.slice(5).trim()
-  }
-}
+const asked = (provider: AiProvider) => ({ id: provider, name: PROVIDERS[provider].name, own: PROVIDERS[provider].url })
 
-const asked = (provider: AiProvider) => ({ id: provider, name: PROVIDERS[provider].name })
-
-function anthropicError(error: unknown) {
+/** What the Anthropic SDK's `error` says to the user, as `asking.ts` words every provider's, asked at `base`. */
+function anthropicError(error: unknown, base: string) {
   if (error instanceof Anthropic.APIUserAbortError) return error
-  if (error instanceof Anthropic.AuthenticationError) return new Error(t('Anthropic didn’t accept the key.'))
-  if (error instanceof Anthropic.PermissionDeniedError) return new Error(t('Anthropic didn’t allow this key: {error}', { error: (error.error as any)?.error?.message ?? error.message }))
-  if (error instanceof Anthropic.NotFoundError) return new Error(t('Anthropic doesn’t know that model.'))
-  if (error instanceof Anthropic.RateLimitError) return new Error(t('Anthropic says to slow down. Try again in a moment.'))
-  if (error instanceof Anthropic.APIConnectionError) return new Error(computer(t('{name} can’t be reached. Is this Mac online?', { name: 'Anthropic' })))
-  if (error instanceof Anthropic.APIError) return new Error(t('Anthropic: {error}', { error: error.error?.error?.message ?? error.message }))
+  if (error instanceof Anthropic.APIConnectionError) return unanswered(asked('anthropic'), base)
+  if (error instanceof Anthropic.APIError) return refusedWith(asked('anthropic'), error.status ?? 0, (error.error as { error?: { message?: string } })?.error?.message ?? '')
   return error
 }

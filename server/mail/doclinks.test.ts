@@ -4,6 +4,7 @@ import { GOOGLE_DRIVE_SCOPE } from '../accounts/google.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { closedTo, documentName, documentOf, shareId } from './doclinks.ts'
 import { FILES_SCOPE } from '../accounts/graph.ts'
+import { updateSettings } from '../settings.ts'
 
 // Google grants the Drive scope to the accounts in `allowed`; Microsoft gives a token for Files.Read.All to those in it,
 // and refuses the rest, as before they allow it.
@@ -113,6 +114,13 @@ describe('closedTo', () => {
       { link: doc, name: 'Q3 Budget', people: ['mia@partner.de'] },
     ])
     expect(asked[0].url).toBe('https://www.googleapis.com/drive/v3/files/1AbCdEfGhIjK?fields=name,permissions(type,emailAddress,domain)&supportsAllDrives=true')
+  })
+
+  it('names none of the account’s own addresses', async () => {
+    allowed.add('g')
+    readers['1AbCdEfGhIjK'] = [{ type: 'user', emailAddress: 'lena@example.com' }]
+    updateSettings({ identities: { g: [{ name: 'Fynn', email: 'hello@northwind.test' }] } })
+    expect(await closedTo([doc], ['hello@northwind.test', 'mia@partner.de'], [google])).toEqual([{ link: doc, name: 'Q3 Budget', people: ['mia@partner.de'] }])
   })
 
   it('names nobody for a document anyone with the link may open', async () => {

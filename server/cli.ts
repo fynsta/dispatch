@@ -13,9 +13,10 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountNamed } from './system/dispatchLinks.ts'
-import { deletesForGood } from './mail/foldernames.ts'
-import { addDays, dayKey, isDay, startOfDay } from './text/dates.ts'
+import { senderNamed } from './system/dispatchLinks.ts'
+import { addDays, dayKey, isDay, onDay, startOfDay } from './text/dates.ts'
+import { dueDayKey } from './tasks/due.ts'
+import { formatPerson } from './text/addresses.ts'
 import type { All as Routes } from './api/routes.js'
 import type { Occurrence } from './api/calendar.js'
 import type { Message } from './api/mail.js'
@@ -146,7 +147,7 @@ function lines(messages: ShortcutsMessage[], { out, now, columns }: Terminal) {
 
 async function unread(call: Call, options: Options, terminal: Terminal) {
   const account = one(options, 'account')
-  const [{ unread }, { messages }] = await Promise.all([call('GET /api/shortcuts/unread', { account }), call('GET /api/shortcuts/find', { q: 'is:unread', account, limit: '10' })])
+  const [{ unread }, { messages }] = await Promise.all([call('GET /api/shortcuts/unread', { account }), call('GET /api/shortcuts/find', { q: 'is:unread in:inbox', account, limit: '10' })])
   if (one(options, 'json')) return terminal.out(`${JSON.stringify({ unread, messages }, null, 2)}\n`)
   terminal.out(`${unread} unread\n`)
   lines(messages, terminal)
@@ -186,14 +187,12 @@ function idOf(id: string) {
   return { account, folder, uid }
 }
 
-const person = (p: { name?: string; address?: string }) => (p.name && p.address ? `${p.name} <${p.address}>` : (p.address ?? p.name ?? ''))
-
 async function show(call: Call, options: Options, { out }: Terminal) {
   const id = options.rest[1]
   if (!id) throw new Usage('Say which message: dispatch show <id>.')
   const message: Message = await call('GET /api/message', idOf(id))
   if (one(options, 'json')) return out(`${JSON.stringify({ ...message, html: undefined }, null, 2)}\n`)
-  const header = [['From', person(message.from)], ['To', message.to.map(person).join(', ')], ['Cc', message.cc.map(person).join(', ')], ['Date', new Date(message.date).toString()], ['Subject', message.subject]]
+  const header = [['From', formatPerson(message.from)], ['To', message.to.map(formatPerson).join(', ')], ['Cc', message.cc.map(formatPerson).join(', ')], ['Date', new Date(message.date).toString()], ['Subject', message.subject]]
   for (const [name, value] of header) if (value) out(`${name}: ${value}\n`)
   out(`\n${message.text.trim()}\n`)
   if (message.attachments.length) out(`\nAttachments: ${message.attachments.map((a) => a.filename).join(', ')}\n`)
@@ -218,9 +217,9 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   })
   const accounts = await call('GET /api/accounts')
   const named = one(options, 'account')
-  const account = named ? accountNamed(accounts, named) : accounts[0]
-  if (!account) throw new Refused(named ? `Dispatch has no account named ${named}.` : 'Dispatch has no account to send from.')
-  const draft = { accountId: account.id, to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
+  const sender = named ? senderNamed(accounts, await call('GET /api/identities'), named) : accounts[0] && { account: accounts[0] }
+  if (!sender) throw new Refused(named ? `Dispatch has no account or address ${named} to send from.` : 'Dispatch has no account to send from.')
+  const draft = { accountId: sender.account.id, ...(sender.from && { from: sender.from }), to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
   if (one(options, 'now')) return report(await call('POST /api/send', draft), out, err, one(options, 'json'))
   // The server holds the message for the undo delay and sends it even if this process exits; Ctrl-C unschedules it.
   const seconds = (await call('GET /api/settings')).undoSend ?? 5
@@ -255,8 +254,6 @@ async function move(call: Call, options: Options, { out }: Terminal) {
   const items = ids.map(idOf).map(({ account, folder, uid }) => ({ accountId: account, folder, uid: Number(uid) }))
   const folders = (await call('GET /api/folders')).flatMap((a) => ('folders' in a ? a.folders.map((f) => ({ ...f, accountId: a.accountId })) : []))
   const has = (accountId: string, path: string) => folders.find((f) => f.accountId === accountId && f.path === path)
-  if (to === 'trash' && items.some((item) => deletesForGood(has(item.accountId, item.folder)?.role)))
-    throw new Refused('Moving mail out of Trash or Spam into Trash deletes it for good. Do that in Dispatch.')
   const role = ROLES.find((r) => r === to)
   if (!role) for (const accountId of new Set(items.map((item) => item.accountId))) if (!has(accountId, to)) await call('POST /api/folders', { accountId, name: to })
   await call('POST /api/move', { items, to: role ?? { path: to } })
@@ -279,7 +276,7 @@ async function task(call: Call, options: Options, { out, now }: Terminal) {
   if (!title) throw new Usage('Give the task a title: dispatch task add "Call Anna".')
   const due = one(options, 'due')
   const made = await call('POST /api/tasks', { title, ...(due && { due: dueOf(due, now?.() ?? new Date()) }) })
-  out(one(options, 'json') ? `${JSON.stringify(made, null, 2)}\n` : `Added: ${made.title}${made.due ? ` (due ${made.due.slice(0, 10)})` : ''}\n`)
+  out(one(options, 'json') ? `${JSON.stringify(made, null, 2)}\n` : `Added: ${made.title}${made.due ? ` (due ${dueDayKey(made.due)})` : ''}\n`)
 }
 
 async function agenda(call: Call, options: Options, { out, now }: Terminal) {
@@ -289,14 +286,10 @@ async function agenda(call: Call, options: Options, { out, now }: Terminal) {
   const to = addDays(today, days)
   const events: Occurrence[] = (await call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })).sort((a, b) => a.start.localeCompare(b.start))
   if (one(options, 'json')) return out(`${JSON.stringify(events, null, 2)}\n`)
-  let last = ''
   for (let day = 0; day < days; day++) {
     const start = addDays(from, day)
-    const key = dayKey(start)
-    // An all-day event's end is exclusive (the day after its last day).
-    const shown = events.filter((event) => (event.allDay ? event.start.slice(0, 10) <= key && key < event.end.slice(0, 10) : dayKey(new Date(event.start)) === key))
-    if (days > 1 && key !== last) out(`${day ? '\n' : ''}${dayName(start)}\n`)
-    last = key
+    const shown = events.filter((event) => onDay(event, start))
+    if (days > 1) out(`${day ? '\n' : ''}${dayName(start)}\n`)
     if (!shown.length) out(days === 1 ? 'Nothing today.\n' : '  Nothing\n')
     for (const event of shown) out(`  ${event.allDay ? 'all day    ' : `${clock(new Date(event.start))}–${clock(new Date(event.end))}`}  ${event.summary || '(no title)'}${event.location ? `  · ${event.location}` : ''}\n`)
   }

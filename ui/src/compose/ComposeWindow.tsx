@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { call, events } from '../api'
-import { applyAppearance } from '../appearance'
-import { setLanguage, t, useLanguage } from '../i18n'
-import { setWeekStart } from '../calendar/calendar'
+import { useWindowLooks } from '../appearance'
+import { t } from '../i18n'
+import { setWeekStart } from '../weekStart'
 import { Composer } from './Composer'
 import { focusBack } from '../focusBack'
 import { Tooltip } from '../components/Tooltip'
@@ -45,9 +45,7 @@ export function ComposeWindow({ id }: { id: string }) {
   }, [id])
 
   useEffect(() => focusBack(), [])
-  useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
-  useLanguage()
-  useEffect(() => setLanguage(settings.language), [settings.language])
+  useWindowLooks(settings)
   useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
 
   const done = (body: { draft?: Draft; at?: string }) => call('POST /api/windows/:id/close', { id }, body).catch((e) => setFailed((e as Error).message))

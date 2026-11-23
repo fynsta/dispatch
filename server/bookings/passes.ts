@@ -2,6 +2,7 @@ import { TextWriter, Uint8ArrayReader, ZipReader } from '@zip.js/zip.js'
 import { knownZone, localTimeIn } from '../text/zones.ts'
 import { BEFORE } from '../text/maildates.ts'
 import { airportZone } from './airports.ts'
+import { isPass } from '../mail/filekinds.ts'
 import type { Found } from './flights.ts'
 
 /*
@@ -13,7 +14,7 @@ const MOST = 8
 const LARGEST = 2_000_000
 
 export async function passesOf(attachments: { content?: Uint8Array; contentType: string; filename?: string }[] = []): Promise<any[]> {
-  const files = attachments.filter((a) => a.content && a.content.length <= LARGEST && (/^application\/vnd\.apple\.pkpass$/i.test(a.contentType) || /\.pkpass$/i.test(a.filename ?? ''))).slice(0, MOST)
+  const files = attachments.filter((a) => a.content && a.content.length <= LARGEST && isPass(a)).slice(0, MOST)
   const read = await Promise.all(files.map((a) => passJson((a.content as Uint8Array)).catch(() => null)))
   return read.filter(Boolean)
 }

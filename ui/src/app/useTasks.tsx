@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { call, FEEDS } from '../api'
+import { call } from '../api'
+import { isFeed } from '../mail/threadFacts'
 import { inOrder } from '../order'
 import { askListColor, askName, askRename } from './shared'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
 import { computer } from '../platform'
-import { listColor, listName, tasksByMail, type TaskMode } from '../tasks/tasks'
+import { listName, movableTo, tasksByMail, type TaskMode } from '../tasks/tasks'
+import { colorOf } from '../calendar/calendar'
 import type { TasksHandle } from '../tasks/TasksView'
 import { mailOf, type Thread } from '../mail/threads'
 import { useData } from './data'
@@ -16,6 +18,7 @@ import { useTaskActions, type TaskData } from '../tasks/taskActions'
 import { usePlace } from './places'
 import { sectionOn } from '../../../server/sections.ts'
 import { bareSubject } from '../../../server/mail/quoting.ts'
+import { sameName } from '../../../server/text/fold.ts'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 
 /**
@@ -100,15 +103,14 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
   const taskOf = (thread: Thread): Task | undefined => thread.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
 
-  // ——— Task lists on this Mac: created, renamed, colored and deleted like folders, from ⌘K and a list's menu in Tasks. ———
+  // ——— Task lists: renamed and colored as calendars are; on this Mac also created and deleted like folders. ———
 
   const ownLists = () => (taskData?.lists ?? []).filter((l) => l.source === 'local')
 
-  /** Picks which local list a list command applies to; skipped when there is only one. */
-  function chooseOwnList(placeholder: string, onPick: (list: TaskList) => void) {
-    const own = ownLists()
-    if (own.length === 1) return onPick(own[0])
-    setOverlay({ name: 'palette', commands: own.map((l) => ({ id: `list:${l.id}`, label: listName(l, all), group: computer(t('On this Mac')), swatch: listColor(l, all), run: () => onPick(l) })), placeholder })
+  /** Picks which of `lists` a list command applies to; skipped when there is only one. */
+  function chooseList(lists: TaskList[], placeholder: string, onPick: (list: TaskList) => void) {
+    if (lists.length === 1) return onPick(lists[0])
+    setOverlay({ name: 'palette', commands: lists.map((l) => ({ id: `list:${l.id}`, label: listName(l, all), group: t('Lists'), swatch: colorOf(l, all), run: () => onPick(l) })), placeholder })
   }
 
   async function changeTaskList(list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color' | 'hidden'>>, done: string) {
@@ -123,7 +125,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   /** ⌘K → Rename task list, or Rename… on a list in Tasks: asks for the new name in the palette. */
   function renameTaskList(list?: TaskList) {
-    if (!list) return chooseOwnList(t('Rename task list…'), renameTaskList)
+    if (!list) return chooseList(taskData?.lists ?? [], t('Rename task list…'), renameTaskList)
     askRename(setOverlay, listName(list, all), t('Tasks'), (name, done) => changeTaskList(list, { name }, done))
   }
 
@@ -133,13 +135,13 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   /** ⌘K → Task list color, or Color… on a list in Tasks: the folder colors, or none for the accent color. */
   function colorTaskList(list?: TaskList) {
-    if (!list) return chooseOwnList(t('Color for which list…'), colorTaskList)
+    if (!list) return chooseList(taskData?.lists ?? [], t('Color for which list…'), colorTaskList)
     askListColor(setOverlay, listName(list, all), (color, done) => changeTaskList(list, { color }, done))
   }
 
   /** ⌘K → Delete task list, or Delete… on a list in Tasks. Asks first; the last local list can't be deleted. */
   function deleteTaskList(list?: TaskList) {
-    if (!list) return chooseOwnList(t('Delete task list…'), deleteTaskList)
+    if (!list) return chooseList(ownLists(), t('Delete task list…'), deleteTaskList)
     if (ownLists().length < 2) return notify(computer(t('The last list on this Mac can’t be deleted.')))
     setOverlay({ name: 'delete-task-list', list })
   }
@@ -157,7 +159,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   /** The tasks of a list, not counting steps. */
   const tasksIn = (list: TaskList) => (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.parent).length
 
-  /** A list's context menu in Tasks: new task, new list, hide, and for local lists rename, color and delete. */
+  /** A list's context menu in Tasks: new task, new list, rename, color, hide, and for local lists delete. */
   function taskListMenu(list: TaskList): Command[] {
     const [adding, changing] = listCommands(list)
     return [
@@ -169,16 +171,14 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     ]
   }
 
-  /** What a list's menus share, wherever the list is shown: a new task in it, and for a local list rename and color. */
+  /** What a list's menus share, wherever the list is shown: a new task in it, rename and color. */
   function listCommands(list: TaskList): [Command[], Command[]] {
     return [
       list.writable ? [{ id: 'menu:task', label: t('New task in it…'), group: '', run: () => taskActions.create({ list: list.id }) }] : [],
-      list.source === 'local'
-        ? [
-            { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameTaskList(list) },
-            { id: 'menu:color', label: t('Color…'), group: '', run: () => colorTaskList(list) },
-          ]
-        : [],
+      [
+        { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameTaskList(list) },
+        { id: 'menu:color', label: t('Color…'), group: '', run: () => colorTaskList(list) },
+      ],
     ]
   }
 
@@ -206,7 +206,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   /** T: new task from a conversation, linked to its newest message; ⌘↵ also marks the conversation Done with `markDone`. */
   function taskFrom(thread: Thread | undefined, markDone: (list: Thread[]) => void) {
-    if (!tasksOn || !thread || thread.accountId === FEEDS) return false
+    if (!tasksOn || !thread || isFeed(thread)) return false
     const mail = mailOf(thread)
     if (!mail) return notify(t('That message has no Message-ID to link a task to.')), true
     taskActions.create({ text: bareSubject(thread.subject || ''), mail, andDone: { label: t('and mark the conversation Done'), run: () => markDone([thread]) } })
@@ -215,12 +215,12 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   /** V in Tasks: palette to move tasks to another list. */
   function chooseTaskList(tasks: Task[]) {
-    const lists = (taskData?.lists ?? []).filter((l) => l.writable && !l.hidden && tasks.some((task) => task.list !== l.id))
+    const lists = (taskData?.lists ?? []).filter((l) => movableTo(tasks, l))
     if (!lists.length) return notify(t('There is no other list to move it to.'))
     setOverlay({
       name: 'palette',
       placeholder: tasks.length > 1 ? tn(tasks.length, 'Move {n} task to…', 'Move {n} tasks to…') : t('Move “{title}” to…', { title: tasks[0].title }),
-      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, all), group: t('Lists'), swatch: listColor(l, all), run: () => void moveTasks(tasks, l) })),
+      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, all), group: t('Lists'), swatch: colorOf(l, all), run: () => void moveTasks(tasks, l) })),
     })
   }
 
@@ -237,7 +237,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
       return
     }
     const lists = taskData?.lists ?? []
-    const isNamed = (l: TaskList) => [l.id, l.name, listName(l, all)].some((n) => n.toLowerCase() === link.list.toLowerCase())
+    const isNamed = (l: TaskList) => [l.id, l.name, listName(l, all)].some((n) => sameName(n, link.list))
     const list = link.list ? lists.find(isNamed) : undefined
     if (link.list && !list) notify(t('There is no list {list}; the task goes in the one shown.', { list: link.list }), false, 6000)
     return taskActions.create({ text: link.title, due: link.due, notes: link.notes, list: list?.id })

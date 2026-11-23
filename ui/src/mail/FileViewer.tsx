@@ -7,7 +7,7 @@ import { FileName } from '../components/FileCard'
 import { VideoPlayer } from '../components/VideoPlayer'
 import { lookOf, type Look } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
-import { titled } from '../keys'
+import { Action } from '../components/Action'
 import type { Message, Summary } from '../../../server/api/mail.js'
 
 type File = Message['attachments'][number]
@@ -123,12 +123,8 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
         {many && (
           <>
             <span className="muted small">{t('{n} of {total}', { n: shown + 1, total: files.length })}</span>
-            <button className="icon" aria-label={t('Previous file')} title={titled(t('Previous file'), '←')} onClick={() => step(-1)}>
-              <ChevronLeft size={16} />
-            </button>
-            <button className="icon" aria-label={t('Next file')} title={titled(t('Next file'), '→')} onClick={() => step(1)}>
-              <ChevronRight size={16} />
-            </button>
+            <Action icon={<ChevronLeft size={16} />} label={t('Previous file')} keys="←" onClick={() => step(-1)} />
+            <Action icon={<ChevronRight size={16} />} label={t('Next file')} keys="→" onClick={() => step(1)} />
           </>
         )}
         {saves && (

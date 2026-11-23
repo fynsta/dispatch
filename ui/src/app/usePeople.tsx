@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { inOrder } from '../order'
-import { call, FEEDS, itemOf } from '../api'
+import { call } from '../api'
+import { isFeed } from '../mail/threadFacts'
 import { accountName } from '../../../server/accounts/names.ts'
-import { displayName, formatPerson } from '../../../server/text/addresses.ts'
+import { displayName, firstNameOf, formatPerson } from '../../../server/text/addresses.ts'
 import type { ContactFields } from '../people/EditContact'
-import { withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
+import { withAll, type ContactRow, type ContactsShown } from '../people/contactList'
 import { stepped } from '../listKeys'
 import { useBlocking } from './useBlocking'
 import { useContactSaving } from './useContactSaving'
 import { useGroups } from './useGroups'
 import { usePeopleList } from './usePeopleList'
-import { blankDraft } from '../compose/drafts'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
+import { below } from '../components/ContextMenu'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
-import { idsOf, type Thread } from '../mail/threads'
+import { idsOf, threadsOf, type Thread } from '../mail/threads'
+import type { Undo } from './shared'
 import type { QuickLook } from '../mail/FileViewer'
 import { useData } from './data'
 import { useList } from './listing'
@@ -25,7 +27,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup, PersonFile, PersonInfo } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 import { toClipboard } from '../clipboard'
-import type { Draft } from '../../../server/api/compose.js'
 import type { Settings } from '../../../server/api/settings.js'
 
 /**
@@ -43,7 +44,7 @@ export function usePeople({
   dayShown,
   roomForPerson,
   writingAccount,
-  showDraft,
+  write,
   searchFor,
   showView,
   showPeople,
@@ -59,7 +60,8 @@ export function usePeople({
   dayShown: Date | null
   roomForPerson: () => boolean
   writingAccount: () => string | undefined
-  showDraft: (shown: { draft: Draft }) => void
+  /** Starts a new message from `accountId` to `to`, a recipient line. */
+  write: (accountId: string, to: string) => void
   searchFor: (text: string) => void
   /** Shows the All accounts inbox, where a search for someone runs. */
   showView: () => void
@@ -119,8 +121,8 @@ export function usePeople({
 
   const personSettings = settings.person ?? {}
   // In the mail list the panel shows the selected conversation's people, when the list leaves room for it. Feed items have nobody to show.
-  const personThread = openThread ? (openThread.accountId === FEEDS ? null : openThread) : listThread
-  const readList = openThread && openThread.accountId !== FEEDS ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
+  const personThread = openThread ? (isFeed(openThread) ? null : openThread) : listThread
+  const readList = openThread && !isFeed(openThread) ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
   /** The person a message is about: its sender, or for the user's own message the first other recipient. */
   const personOfMessage = (m?: Summary | null) => (m ? (isOwn(m.from) ? m.to.find((p) => p.address && !isOwn(p)) : m.from) : undefined)
   const peopleHere = [
@@ -211,17 +213,20 @@ export function usePeople({
 
   /** Writes to someone, from the shown conversation's account, else the account a new message would use. */
   function writeToPerson(person = shownPerson) {
-    const id = personThread ? personThread.accountId : openThread && openThread.accountId !== FEEDS ? openThread.accountId : writingAccount()
-    if (!person?.address || !id) return
-    const address = person.address.toLowerCase()
-    showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: people[address]?.name || person.name, address }) } })
+    const id = personThread ? personThread.accountId : openThread && !isFeed(openThread) ? openThread.accountId : writingAccount()
+    if (person?.address && id) write(id, recipientOf(person))
+  }
+
+  /** Someone as a recipient, by the name the panel knows them by. */
+  const recipientOf = (p: Person) => {
+    const address = p.address!.toLowerCase()
+    return formatPerson({ name: people[address]?.name || p.name, address })
   }
 
   /** Writes to every member of a group, from the account that holds it when it lives in one. */
   function writeToGroup(group: ContactGroup) {
     const id = accounts?.find((a) => a.email === group.where)?.id ?? writingAccount()
-    if (!id) return
-    showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: group.members.map(formatPerson).join(', ') } })
+    if (id) write(id, group.members.map(formatPerson).join(', '))
   }
 
   /** Searches all accounts for mail with someone, from anywhere; the person panel closes its overlay and key row. */
@@ -240,7 +245,7 @@ export function usePeople({
     const address = person.address?.toLowerCase()
     if (!address) return []
     const name = people[address]?.name || displayName(person)
-    const first = name.split(/\s+/)[0]
+    const first = firstNameOf({ name, address })
     const group = t('People')
     const says = (short: string, long: ReturnType<typeof named>) => (inMenu ? { label: short } : long)
     // For a member's row in People's Groups: the group that row is under.
@@ -274,7 +279,7 @@ export function usePeople({
         ? [{ id: 'person-ungroup', ...says(t('Remove from {group}', { group: inGroup.name }), named('Remove {name} from {group}', { name, group: inGroup.name })), group, run: () => void takeOut(inGroup, { name, address }) }]
         : []),
       settings.blocked?.[address]
-        ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address) }
+        ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address, name) }
         : { id: 'person-block', ...says(t('Block'), named('Block {name}', { name })), group, danger: true, run: () => blockPerson(address, name) },
     ]
   }
@@ -310,17 +315,18 @@ export function usePeople({
   }
 
   /** Done for the newest message awaiting an answer: marks it as needing none, or archives it like E does (per Settings); Z undoes it. */
-  async function doneWith(summary: Summary) {
+  async function doneWith(summary: Summary, markDone: (list: Thread[], undoneBy: (undo: Undo) => void) => unknown) {
+    const done = (undo: Undo) => {
+      remember({ run: async () => (await undo.run(), contactsChanged()) })
+      notify(t('Marked done'), true)
+    }
     try {
-      if (settings.answerDone === 'archive') {
-        const { undo } = await call('POST /api/move', { items: [itemOf(summary)], to: 'archive' })
-        remember({ run: async () => (await call('POST /api/restore', { moves: undo }), contactsChanged()) })
-      } else {
+      if (settings.answerDone === 'archive') await markDone(threadsOf([summary]), done)
+      else {
         const marking = { accountId: summary.accountId, messageId: summary.messageId ?? '' }
         await call('POST /api/no-answer', { ...marking, value: true })
-        remember({ run: async () => (await call('POST /api/no-answer', { ...marking, value: false }), contactsChanged()) })
+        done({ run: async () => void (await call('POST /api/no-answer', { ...marking, value: false })) })
       }
-      notify(t('Marked done'), true)
     } catch (e) {
       notify((e as Error).message)
     }
@@ -336,18 +342,20 @@ export function usePeople({
   function openPersonMenu(person: (Person & { inGroup?: string }) | undefined, at?: { x: number; y: number }) {
     if (!person?.address) return
     const under = document.querySelector('.contacts [data-selected] .more') ?? document.querySelector('.person h2')
-    const box = under?.getBoundingClientRect()
-    setPersonMenu({ person, ...(at ?? (box ? { x: box.left, y: box.bottom + 4 } : { x: 200, y: 120 })) })
+    setPersonMenu({ person, ...(at ?? (under ? below(under) : { x: 200, y: 120 })) })
   }
 
   const chosen = markedRows.length ? markedRows : pickedContact ? [pickedContact] : []
+  /** Searches all mail with those picked, or the one selected, at every address of theirs. */
+  const searchChosen = () => chosen.length > 0 && searchWith(chosen.map(withAll).join(' OR '))
   const asPeople = (rows: ContactRow[]): Person[] => rows.map((c) => ({ name: c.name, address: c.address }))
+  /** Who Add people offers for a group: those saved or written to. */
+  const addable = () => asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou))
 
   /** Writes to everyone in `list`, from the account a new message would use. */
   function writeToPeople(list: Person[]) {
     const id = writingAccount()
-    if (!id || !list.length) return
-    showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: list.map((p) => formatPerson({ name: people[p.address!]?.name || p.name, address: p.address! })).join(', ') } })
+    if (id && list.length) write(id, list.map(recipientOf).join(', '))
   }
 
   /** Runs a People shortcut by its ID in server/keys.ts: list navigation, actions on the picked person, and search. */
@@ -368,8 +376,7 @@ export function usePeople({
         setMarked(new Set(shownContacts.map((c) => c.address)))
         return true
       case 'people-open':
-        if (markedRows.length) searchWith(markedRows.map(withAll).join(' OR '))
-        else if (pickedContact) searchWith(withAll(pickedContact))
+        searchChosen()
         return true
       case 'people-new':
         // C writes to everyone checked, else to the shown group, else creates a contact.
@@ -378,12 +385,16 @@ export function usePeople({
         else newContact()
         return true
       case 'people-group':
-        if (shownGroup && !markedRows.length) addPeople(shownGroup, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou)))
+        if (shownGroup && !markedRows.length) addPeople(shownGroup, addable())
         else if (chosen.length) void addToGroup(asPeople(chosen))
         return Boolean(chosen.length || shownGroup)
-      case 'people-edit':
-        if (pickedContact && people[pickedContact.address]?.savedIn) editPerson(pickedContact.address)
-        return Boolean(pickedContact)
+      case 'people-edit': {
+        if (!pickedContact) return false
+        const person = people[pickedContact.address]
+        if (person?.savedIn) editPerson(pickedContact.address)
+        else if (person) notify(t('Save {name} to contacts to edit them.', { name: person.name || displayName(pickedContact) }))
+        return true
+      }
       case 'people-remove':
         if (!shownGroup || !chosen.length) return false
         for (const c of chosen) void takeOut(shownGroup, c)
@@ -517,6 +528,7 @@ export function usePeople({
     intoPerson,
     writeToPerson,
     searchWith,
+    searchChosen,
     personCommands,
     newGroup: () => newGroup(),
     saveToContacts,
@@ -571,12 +583,12 @@ export function usePeople({
     writeToPeople,
     addToGroup: (list: Person[]) => void addToGroup(list),
     newGroupOf: (list: Person[]) => newGroup(list),
-    addPeople: (group: ContactGroup) => addPeople(group, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou))),
+    addPeople: (group: ContactGroup) => addPeople(group, addable()),
     takeOut,
     renameGroup,
     openGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => setGroupMenu({ group, ...at }),
     groupMenu,
-    groupMenuCommands: (group: ContactGroup) => groupCommands(group, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou)), () => writeToGroup(group), shownGroup?.id === group.id),
+    groupMenuCommands: (group: ContactGroup) => groupCommands(group, addable(), () => writeToGroup(group), shownGroup?.id === group.id),
     closeGroupMenu: () => setGroupMenu(null),
     canGroup: groupPlaces().length > 0,
     canSave: (address: string) => savable(address.toLowerCase()).length > 0,

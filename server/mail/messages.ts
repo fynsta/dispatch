@@ -1,6 +1,7 @@
 // Reading messages from the server: list summaries, text, HTML, inline images, raw source, and the full parsed message for the reader.
 import { Splitter } from '@zone-eu/mailsplit'
-import { bareId, isRobot, peopleIn } from '../text/addresses.ts'
+import { bareId, isRobot, ownBy, peopleIn } from '../text/addresses.ts'
+import { addressesOf } from './identities.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
@@ -10,6 +11,7 @@ import * as cached from './cacheReading.ts'
 import { listedFiles } from './cachePages.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
+import { isCalendarFile } from './filekinds.ts'
 import { headerIn, headOf, textOfBytes } from '../text/mime.ts'
 import * as pgp from '../trust/pgp.ts'
 import { originOf } from './forwarded.ts'
@@ -17,8 +19,10 @@ import { previewOf } from './preview.ts'
 import * as reach from '../net/reach.ts'
 import * as smime from '../trust/smime.ts'
 import { t } from '../text/words.ts'
+import { accountName } from '../accounts/names.ts'
 import { connection, inMailbox, logOut, pack, type MailAccount } from './imap.ts'
 import { providerOf } from './providers.ts'
+import { listedId } from './listed.ts'
 import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
 import type { Security } from '../api/trust.js'
 
@@ -63,9 +67,10 @@ export const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|
 export function summaries(account: MailAccount, folder: string, fetched: Fetched[], { full = false } = {}) {
   const wokeAt = new Map(woken().filter((w) => w.accountId === account.id && w.folder === folder).map((w) => [w.messageId, w.at]))
   const inDrafts = isDrafts(account.id, folder)
+  const isOwn = ownBy(addressesOf(account))
   return Promise.all(
     fetched.map(async (m) => ({
-      id: `${account.id}:${folder}:${m.uid}`,
+      id: listedId({ accountId: account.id, folder, uid: m.uid }),
       accountId: account.id,
       folder,
       uid: m.uid,
@@ -87,7 +92,7 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
       answered: m.flags?.has('\\Answered') ?? false,
       forwarded: m.flags?.has('$Forwarded') ?? false,
       ...(m.labels && { labels: ownLabels(m.labels) }),
-      bulk: isBulk(account, m),
+      bulk: isBulk(isOwn, m),
       // The List-Id of the list it came through; muted lists are matched by it.
       ...withList(m),
       ...(await shown(m)),
@@ -138,9 +143,9 @@ export const isDrafts = (accountId: string, folder: string) => cached.keptFolder
 /** A Gmail message's user-created labels as folder paths, excluding system labels like \\Inbox and \\Important. */
 export const ownLabels = (labels: Iterable<string>) => [...labels].filter((l) => !l.startsWith('\\')).sort()
 
-export function isBulk(account: MailAccount, m: Pick<Fetched, 'envelope' | 'headers'>) {
+function isBulk(isOwn: (p: { address?: string }) => boolean, m: Pick<Fetched, 'envelope' | 'headers'>) {
   const from = m.envelope?.from?.[0]?.address?.toLowerCase() ?? ''
-  return from !== account.email && (BULK.test(m.headers?.toString() ?? '') || isRobot(from))
+  return !isOwn({ address: from }) && (BULK.test(m.headers?.toString() ?? '') || isRobot(from))
 }
 
 /**
@@ -170,7 +175,7 @@ export function filesIn(part: Part | undefined, inline = false): { name: string;
   const name = part.dispositionParameters?.filename ?? part.parameters?.name
   // Apple Mail sends files as named inline parts; those are listed as attachments too.
   const attached = part.disposition === 'attachment' || (!inline && Boolean(name))
-  if (!attached || (!name && part.type === 'text/calendar')) return []
+  if (!attached || (!name && isCalendarFile({ contentType: part.type }))) return []
   // A part's reported size is its encoded size; base64 uses four bytes per three.
   const size = part.encoding === 'base64' ? Math.floor((part.size ?? 0) * 0.75) : (part.size ?? 0)
   return [{ name: name ?? 'attachment', size, type: part.type }]
@@ -182,7 +187,7 @@ export function filesIn(part: Part | undefined, inline = false): { name: string;
  */
 export function aboutMeeting(m: Pick<Fetched, 'bodyStructure' | 'headers'>) {
   const calendar = (part: Part): boolean =>
-    /^(text\/calendar|application\/ics)$/i.test(part.type) || /\.ics$/i.test(part.dispositionParameters?.filename ?? part.parameters?.name ?? '') || (part.childNodes ?? []).some(calendar)
+    isCalendarFile({ contentType: part.type, filename: part.dispositionParameters?.filename ?? part.parameters?.name }) || (part.childNodes ?? []).some(calendar)
   return /^content-class:\s*urn:content-classes:calendarmessage/im.test(m.headers?.toString() ?? '') || (m.bodyStructure ? calendar(m.bodyStructure) : false)
 }
 
@@ -401,7 +406,7 @@ async function alternatives(source: Buffer) {
 async function keptFirst<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: () => Promise<T>): Promise<T> {
   const kept = cache.keptSource(account.id, path, Number(uid))
   if (kept) return fromKept(kept)
-  if (Number(uid) < 0 || reach.isDown(account.id)) throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
+  if (Number(uid) < 0 || reach.isDown(account.id)) throw Object.assign(new Error(t('{account} can’t be reached.', { account: accountName(account) })), { code: 'ENOTFOUND' })
   return fromServer()
 }
 

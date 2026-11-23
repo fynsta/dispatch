@@ -7,7 +7,7 @@ import * as oauth from './oauth.ts'
 vi.mock('./oauth.ts', { spy: true })
 
 const account = { id: 'a1', kind: 'microsoft' as const, via: undefined }
-const answer = (status: number, body?: unknown) => vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: status < 400, status, json: async () => (body === undefined ? Promise.reject(new SyntaxError('no JSON')) : body) }))
+const answer = (status: number, body?: unknown) => vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: status < 400, status, headers: new Headers(), json: async () => (body === undefined ? Promise.reject(new SyntaxError('no JSON')) : body) }))
 const refused = () => Object.assign(new Error('Sign in again.'), { access: 'microsoft' })
 const NOT_CONSENTED = new Error('AADSTS65001: The user or administrator has not consented to use the application.')
 

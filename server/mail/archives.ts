@@ -6,6 +6,7 @@ import type { PSTFolder, PSTMessage } from 'pst-extractor'
 import type { ZipFile } from 'yauzl'
 import { messageIdIn, withHeaders, withoutHeaders } from '../text/mime.ts'
 import type { FileMessage } from './mailfiles.ts'
+import { isZip } from './filekinds.ts'
 
 /*
  * Outlook archives, each holding a whole mailbox with folders: .pst (and .ost) from Outlook for Windows, .olm from
@@ -23,7 +24,7 @@ type File = { filename: string; content: Buffer; contentType?: string; cid?: str
 /** Detects an Outlook archive from its first bytes: .pst/.ost start with !BDN, .olm is a ZIP. */
 export function archiveKind(head: Buffer): 'pst' | 'olm' | null {
   if (head.length >= 4 && head.toString('latin1', 0, 4) === '!BDN') return 'pst'
-  if (head.length >= 4 && head.readUInt32LE(0) === 0x04034b50) return 'olm'
+  if (isZip(head)) return 'olm'
   return null
 }
 

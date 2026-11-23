@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { repeatOf } from '../calendar/rrule.ts'
-import { hexColor } from '../colors.ts'
+import { colorOf, ruleOf } from '../calendar/requested.ts'
 import * as log from '../log.ts'
 import { isDay, isTime } from '../text/dates.ts'
 import { sameName } from '../text/fold.ts'
@@ -10,12 +9,13 @@ import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type Fil
 import { refresh, taskIdFor } from './fetching.ts'
 import { attach, attachCopy, file, type Opened } from './files.ts'
 import { lists, task } from './reading.ts'
-import { kindOf, listSource, writerFor, type Source } from './sources.ts'
+import { kindOf, listSource, writerFor } from './sources.ts'
 import { tooLong } from './limits.ts'
-import { keptDue } from './due.ts'
+import { asKept } from './due.ts'
 import { current, making, reaching, remoteOf, unwaitTask, wait } from './waiting.ts'
 import { nextOf } from './when.ts'
-import type { GoneTask, ListFields, Task, TaskFields, TaskMail, TaskUpload } from '../api/tasks.js'
+import type { GoneTask, ListFields, Task, TaskFields, TaskList, TaskMail, TaskUpload } from '../api/tasks.js'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * Tasks (see TASKS.md), stored in tasks.db (db.ts) beside the settings. Two kinds of list live there:
@@ -52,14 +52,20 @@ export function makeList(given: ListFields = {}) {
   return lists().find((l) => l.id === id) as ReturnType<typeof lists>[number]
 }
 
-/** Shows or hides a list in the views (locally only); local lists can also be renamed or recolored. */
+/**
+ * Shows, hides, renames or recolors a list. An account's list is renamed and recolored in Dispatch alone, as a calendar
+ * is: an empty name gives back the name its source gives, a null color its source's color.
+ */
 export function changeList(id: string, given: ListFields) {
   const list = listRow(id)
   if (!list) throw new Error(t('That list no longer exists.'))
+  const own = list.source === LOCAL
   if (typeof given.hidden === 'boolean') data().prepare('UPDATE lists SET hidden = ? WHERE id = ?').run(given.hidden ? 1 : 0, id)
-  if (('name' in given || 'color' in given) && list.source !== LOCAL) throw new Error(t('{list} is named where it is kept.', { list: list.name }))
-  if ('name' in given) data().prepare('UPDATE lists SET name = ? WHERE id = ?').run(unused(nameOf(given.name), id), id)
-  if ('color' in given) data().prepare('UPDATE lists SET color = ? WHERE id = ?').run(colorOf(given.color), id)
+  if ('name' in given) {
+    if (own) data().prepare('UPDATE lists SET name = ? WHERE id = ?').run(unused(nameOf(given.name), id), id)
+    else data().prepare('UPDATE lists SET own_name = ? WHERE id = ?').run(String(given.name ?? '').trim().slice(0, 200) || null, id)
+  }
+  if ('color' in given) data().prepare(`UPDATE lists SET ${own ? 'color' : 'own_color'} = ? WHERE id = ?`).run(colorOf(given.color), id)
   return lists().find((l) => l.id === id) ?? null
 }
 
@@ -86,14 +92,6 @@ function unused(name: string, list?: string) {
   const other = (data().prepare('SELECT id, name FROM lists WHERE source = ?').all(LOCAL) as Pick<ListRow, 'id' | 'name'>[]).find((l) => l.id !== list && sameName(l.name, name))
   if (other) throw new Error(t('There is already a list named {name}.', { name: other.name }))
   return name
-}
-
-/** A list color as lowercase #rrggbb, or null for the account's or accent color. */
-function colorOf(color: unknown) {
-  if (color == null || color === '') return null
-  const hex = hexColor(color)
-  if (hex) return hex
-  throw new Error(t('That is not a color.'))
 }
 
 /**
@@ -131,13 +129,6 @@ function instantOf(at: unknown) {
   throw new Error(t('That is not a time to remind at.'))
 }
 
-/** Normalizes a repeat to an RRULE (see repeatOf); throws if it isn't one. */
-function ruleOf(rule: unknown) {
-  const kept = repeatOf(String(rule))
-  if (!kept) throw new Error(t('That is not a way to repeat.'))
-  return kept
-}
-
 /** Validates the task fields a request gives; fields it omits stay absent. */
 function fieldsOf(given: TaskFields) {
   const fields: Fields = {}
@@ -145,7 +136,7 @@ function fieldsOf(given: TaskFields) {
   if (typeof given.notes === 'string') fields.notes = given.notes.trim()
   if ('due' in given) fields.due = dueOf(given.due)
   if ('remind' in given) fields.remind = given.remind == null || given.remind === '' ? null : instantOf(given.remind)
-  if ('repeat' in given) fields.repeat = given.repeat == null || given.repeat === '' ? null : ruleOf(given.repeat)
+  if ('repeat' in given) fields.repeat = ruleOf(given.repeat)
   if (typeof given.important === 'boolean') fields.important = given.important
   if (typeof given.done === 'boolean') fields.done = given.done
   if ('parent' in given) fields.parent = given.parent ? current(String(given.parent)) : null
@@ -172,7 +163,7 @@ export async function create(listId: string, given: TaskFields, { mail }: { mail
       },
       () => {
         const made = `w${randomUUID()}`
-        insertRow(made, list.id, parent?.id ?? null, asKept(source, fields))
+        insertRow(made, list.id, parent?.id ?? null, fields)
         wait(list, { kind: 'create', task: made, title: fields.title, fields: rest, parent: parent?.id ?? null, mail: mail?.messageId ? { messageId: mail.messageId, subject: mail.subject ?? null } : null })
         return made
       },
@@ -246,7 +237,7 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
         await refresh(list.id)
       },
       () => {
-        setRow(id, before, asKept(source, fields))
+        setRow(id, before, fields)
         wait(list, { kind: 'update', task: id, was: before.parent, title: before.title, patch: { ...patch, ...('parent' in fields && { parent: fields.parent }) } })
       },
     )
@@ -257,16 +248,14 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
   return task(id)
 }
 
-/** The list `id` with its writer (writerFor), once it can keep the title and notes in `fields`. */
+/** The list `id` with its writer (writerFor), once it can keep the title and notes in `fields`; leaves in `fields` what its source keeps of them (asKept). */
 function keeping(id: string, fields: Fields) {
   const writer = writerFor(id)
   const refused = tooLong(kindOf(writer.list), fields)
   if (refused) throw new Error(t(refused.text, refused.values))
+  if (writer.source) Object.assign(fields, asKept(fields, writer.source.KEEPS))
   return writer
 }
-
-/** Fields as the source will keep them, for the local copy: a due time is cut to its day when the source keeps no times (Google). */
-const asKept = <F extends Fields>(source: Source, fields: F): F => (fields.due ? { ...fields, due: keptDue(fields.due, source.KEEPS.time) } : fields)
 
 /** Writes the given fields to the local task row. */
 function setRow(id: string, before: Pick<TaskRow, 'done'>, fields: Fields) {
@@ -287,15 +276,26 @@ async function remake(before: TaskRow, fields: Fields) {
 }
 
 /** Moves a task and its steps to another list by creating them there and deleting them here. */
+// What a task can have that a list may keep none of, so moving it there would lose it. Steps aren't lost: where a list
+// keeps none, each becomes a task of its own, as a step made there does.
+const NOT_KEPT: { keeps: keyof TaskList['keeps']; has: (task: Task) => boolean; text: string }[] = [
+  { keeps: 'files', has: (task) => task.attachments.length > 0, text: phrase('{list} keeps no files, and this task has some.') },
+  { keeps: 'important', has: (task) => task.important, text: phrase('{list} keeps no stars, and this task has one.') },
+  { keeps: 'reminder', has: (task) => Boolean(task.remind), text: phrase('{list} keeps no reminders, and this task has one.') },
+  { keeps: 'repeat', has: (task) => Boolean(task.repeat), text: phrase('{list} keeps no repeats, and this task has one.') },
+]
+
 async function move(before: TaskRow, to: string) {
   if (before.parent) throw new Error(t('A step moves with its task.'))
   // Recreating it elsewhere would delete it where it was assigned.
   if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat stays in its list.'))
   const { list: target, source: into } = writerFor(to)
+  const was = task(before.id) as Task
+  const lost = into && NOT_KEPT.find((what) => !into.KEEPS[what.keeps] && what.has(was))
+  if (lost) throw new Error(t(lost.text, { list: target.name }))
   const files = (data().prepare('SELECT id FROM files WHERE task = ?').all(before.id) as Pick<FileRow, 'id'>[])
-  if (files.length && into && !into.KEEPS.files) throw new Error(t('{list} keeps no files, and this task has some.', { list: target.name }))
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id) as TaskRow[])
-  const made = await makeAgain(to, task(before.id) as Task, null)
+  const made = await makeAgain(to, was, null)
   for (const { id } of files) await attachCopy(made.id, (await file(id) as Opened))
   for (const step of steps) await makeAgain(to, task(step.id) as Task, made.id)
   await removeRows([...steps, before])

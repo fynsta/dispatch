@@ -1,7 +1,7 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as calendars from '../calendar/calendars.ts'
-import { calendarColor, listColor } from '../colors.ts'
+import { ownedColor } from '../colors.ts'
 import { soundOf } from './notifications.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
@@ -11,7 +11,8 @@ import type { Task } from '../api/tasks.js'
 import * as copy from '../calendar/copy.ts'
 import * as when from '../tasks/when.ts'
 import * as reading from '../tasks/reading.ts'
-import { addDays, dayKey, nextDay } from '../text/dates.ts'
+import { addDays, dayKey, MORNING_AT, nextDay, shiftedBy } from '../text/dates.ts'
+import { dueDayKey } from '../tasks/due.ts'
 
 type Sound = ReturnType<typeof soundOf>
 
@@ -49,18 +50,18 @@ export function startReminding({
         snoozedReminders = snoozedReminders.filter((snoozed) => snoozed.at > now)
         // Each carries its calendar's color, which the notification icon is drawn in.
         const shown = due.length ? copy.list() : []
-        for (const occurrence of due) onReminder?.({ ...occurrence, color: calendarColor(shown.find((calendar) => calendar.id === occurrence.calendar), listAccounts()) }, sound)
+        for (const occurrence of due) onReminder?.({ ...occurrence, color: ownedColor(shown.find((calendar) => calendar.id === occurrence.calendar), listAccounts()) }, sound)
       }
     } catch (error) {
       log.warn('calendars: could not look for reminders', { error })
     }
-    // Tasks remind at their time; each morning (09:00 unless set otherwise or turned off) the tasks due today are announced.
+    // Tasks remind at their time; each morning (unless turned off) the tasks due today are announced.
     if (!tasksOn()) return
     try {
       const due = when.due(since, now)
       const lists = due.length ? reading.lists() : []
-      for (const task of due) onTaskReminder?.({ ...task, color: listColor(lists.find((list) => list.id === task.list), listAccounts()) }, sound)
-      const morning = notifications.tasksAt === undefined ? '09:00' : notifications.tasksAt
+      for (const task of due) onTaskReminder?.({ ...task, color: ownedColor(lists.find((list) => list.id === task.list), listAccounts()) }, sound)
+      const morning = notifications.tasksAt === undefined ? MORNING_AT : notifications.tasksAt
       if (morning && onTasksDue && when.morningDue(morning, new Date(now))) {
         const today = when.dueToday(new Date(now))
         if (today.length) onTasksDue(today, sound)
@@ -76,14 +77,8 @@ export function startReminding({
 export async function answerTaskReminder(id: string, action: string) {
   const task = reading.task(id)
   if (!task) return
-  // A calendar day on, not 24 hours, so the clock time survives daylight saving changes.
-  const sameTimeTomorrow = (at: string) => {
-    const day = new Date(at)
-    day.setDate(day.getDate() + 1)
-    return day.toISOString()
-  }
-  const later = (at: string) => (at.length === 10 ? nextDay(at) : sameTimeTomorrow(at))
+  const later = (at: string) => (at.length === 10 ? nextDay(at) : shiftedBy(new Date(at), 1).toISOString())
   const today = new Date()
   if (action === 'done') await tasks.change(id, { done: true })
-  else await tasks.change(id, { due: !task.due || task.due.slice(0, 10) < dayKey(today) ? dayKey(addDays(today, 1)) : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
+  else await tasks.change(id, { due: !task.due || dueDayKey(task.due) < dayKey(today) ? dayKey(addDays(today, 1)) : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
 }

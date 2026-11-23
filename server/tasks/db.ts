@@ -9,7 +9,7 @@ import { t } from '../text/words.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Action } from './waiting.ts'
 
-const VERSION = 4
+const VERSION = 5
 const SCHEMA = `
   CREATE TABLE lists (
     id TEXT PRIMARY KEY,
@@ -20,7 +20,9 @@ const SCHEMA = `
     -- Left out of the views, in Dispatch alone.
     hidden INTEGER NOT NULL DEFAULT 0,
     -- The source's mark of the list as its lists were last asked for (FoundList's stamp).
-    stamp TEXT
+    stamp TEXT,
+    -- An account's list renamed or recolored in Dispatch alone, over the name and color its source gives.
+    own_name TEXT, own_color TEXT
   );
   -- A CalDAV list's resources, each as the server gave it; ics is null for one that holds no task, kept for its ETag.
   CREATE TABLE resources (list TEXT NOT NULL, href TEXT NOT NULL, etag TEXT, ics TEXT, PRIMARY KEY (list, href));
@@ -82,11 +84,12 @@ const MIGRATIONS: Record<number, string | ((db: DatabaseSync) => void)> = {
   // 3: sender address beside the name.
   3: 'ALTER TABLE links ADD COLUMN address TEXT',
   4: 'ALTER TABLE lists ADD COLUMN stamp TEXT',
+  5: 'ALTER TABLE lists ADD COLUMN own_name TEXT; ALTER TABLE lists ADD COLUMN own_color TEXT',
 }
 export const LOCAL = 'local'
 export const LISTS: Kind = { area: 'tasks', table: 'lists', one: 'list', many: 'task lists' }
 
-export type ListRow = { id: string; source: string; remote: string | null; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; hidden: number; stamp: string | null }
+export type ListRow = { id: string; source: string; remote: string | null; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; hidden: number; stamp: string | null; own_name: string | null; own_color: string | null }
 export type ResourceRow = { list: string; href: string; etag: string | null; ics: string | null }
 export type TaskRow = { id: string; list: string; remote: string | null; parent: string | null; title: string; notes: string; due: string | null; important: number; done: string | null; created: string; remind: string | null; repeat: string | null; assigned: number }
 export type LinkRow = { task: string; message_id: string; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null }

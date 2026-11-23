@@ -4,6 +4,7 @@ import { MAIL_WRITE_SCOPE } from '../accounts/graph.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import { folderFor } from './folders.ts'
+import { providerOf } from './providers.ts'
 import type { Account } from '../accounts/accounts.ts'
 
 /*
@@ -22,7 +23,7 @@ const refused: Map<string, number> = new Map() // account id → when Microsoft 
  * junk. Never throws.
  */
 export async function reportMoved(account: Account, from: string, to: string, messageIds: (string | null | undefined)[]) {
-  if (account.kind !== 'microsoft' || account.via || from === to) return
+  if (!providerOf(account).reportsJunk || from === to) return
   try {
     const [junk, trash] = await Promise.all([folderFor(account, 'spam'), folderFor(account, 'trash')])
     if (!junk) return

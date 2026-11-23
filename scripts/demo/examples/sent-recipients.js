@@ -1,17 +1,16 @@
 // Sent names whom the mail went to, not the user who wrote it.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, field, top, compose, sent }) => {
   const seen = []
   const senders = () => [...document.querySelectorAll('.list-row .sender')].map((s) => s.textContent)
   const send = () => keyHere('Enter', { metaKey: true })
 
   await say('Sending a message to two people', 1800)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@test.local, ben@test.local')
   await typeIn(field('Subject'), 'Slides for Thursday')
   await typeIn(top(), 'Hi both,\n\nthe slides are ready.', 32)
   await press('⌘↵', send)
-  await sleep(6500)
+  await sent()
 
   await say('…and answering Lena')
   await click(row(/Team offsite/))
@@ -20,7 +19,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, fiel
   await sleep(700)
   await typeIn(top(), 'The second week works for me.', 32)
   await press('⌘↵', send)
-  await sleep(6500)
+  await sent()
   keydown(document.body, 'Escape')
   await sleep(500)
 

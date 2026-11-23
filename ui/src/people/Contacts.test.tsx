@@ -5,7 +5,7 @@ import { recipientsIn } from '../../../test/recipients'
 import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
 import { dragTo, firstShown, onScreen } from '../../../test/app'
 import { App } from '../App'
-import { byNextBirthday, filterContacts, memberRows } from './Contacts'
+import { byNextBirthday, filterContacts, memberRows } from './contactList'
 import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.js'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -217,6 +217,16 @@ describe('contacts', () => {
     expect(button).toHaveAccessibleName('New contact')
     fireEvent.click(button)
     expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
+  })
+
+  it('writes to the people checked with the header button, as C does', async () => {
+    await start()
+    await openContacts()
+    press('x')
+    const button = document.querySelector('header button.compose') as HTMLElement
+    expect(button).toHaveAccessibleName('Write to Anna Schmidt')
+    fireEvent.click(button)
+    await waitFor(() => expect(recipientsIn('To')).toBe('Anna Schmidt <anna@acme.example>'))
   })
 
   it('offers to review people saved more than once', async () => {
@@ -484,7 +494,7 @@ describe('saving someone to contacts', () => {
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
-    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.offer')!)
     fireEvent.click(within(card).getByRole('button', { name: 'Save' }))
     const name = await screen.findByRole('textbox', { name: 'Name' })
     expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a3', address: 'anna@acme.example' })
@@ -497,7 +507,7 @@ describe('saving someone to contacts', () => {
     const server = await start({}, [work], (s) => s.on('PATCH contacts', () => ({ changed: true })))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
-    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.offer')!)
     fireEvent.click(within(card).getByRole('button', { name: 'Add to contact…' }))
     expect(screen.getByPlaceholderText('Add anna@acme.example to…')).toBeTruthy()
     expect([...document.querySelectorAll('.palette-item')].map((i) => i.textContent)).toEqual([expect.stringContaining('Zoë Quiet')])
@@ -510,7 +520,7 @@ describe('saving someone to contacts', () => {
     const server = await start({}, [me, work, home], (s) => s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), mailIn: ['a2'] })))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
-    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.offer')!)
     fireEvent.click(within(card).getByRole('button', { name: 'Save' }))
     expect([...document.querySelectorAll('.palette-item')].map((i) => i.textContent)[0]).toContain('me@outlook.com')
     expect(server.requests('POST contacts/save')).toEqual([])
@@ -525,25 +535,25 @@ describe('saving someone to contacts', () => {
     })
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
-    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.offer')!)
     expect(card.querySelector('span')!.textContent).toBe('me@work.example and me@outlook.com get mail with Anna but have no contact for them.')
     fireEvent.click(within(card).getByRole('button', { name: 'Keep in me@work.example' }))
     await waitFor(() => expect(server.requests('POST contacts/copy')[0]?.body).toEqual({ address: 'anna@acme.example', accountId: 'a3' }))
     expect(await screen.findByText('Saved a copy of Anna Schmidt to me@work.example’s contacts')).toBeTruthy()
     // One left: the panel asks again and offers it alone.
-    await waitFor(() => expect(panel()!.querySelector('.person-offer span')?.textContent).toBe('me@outlook.com gets mail with Anna but has no contact for them.'))
+    await waitFor(() => expect(panel()!.querySelector('.offer-text')?.textContent).toBe('me@outlook.com gets mail with Anna but has no contact for them.'))
     press('.')
     expect(menu()).toContain('Keep a copy in me@outlook.com')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
-    fireEvent.click(within(panel()!.querySelector<HTMLElement>('.person-offer')!).getByRole('button', { name: 'Keep apart' }))
+    fireEvent.click(within(panel()!.querySelector<HTMLElement>('.offer')!).getByRole('button', { name: 'Keep apart' }))
     await waitFor(() => expect(server.requests('POST contacts/keep-apart')[0]?.body).toEqual({ address: 'anna@acme.example', accountIds: ['a2'] }))
-    await waitFor(() => expect(panel()!.querySelector('.person-offer')).toBeNull())
+    await waitFor(() => expect(panel()!.querySelector('.offer')).toBeNull())
   })
 
   it('asks the account for the permission where it lacks it', async () => {
     const server = await start({}, [work])
     server.on('POST contacts/save', () => {
-      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google' })
+      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google', permission: 'save-contacts' })
     })
     server.on('POST oauth', () => ({ state: 's1' }))
     await openContacts()
@@ -606,7 +616,7 @@ describe('a new contact', () => {
   it('asks the account for the permission it lacks', async () => {
     const server = await start({}, [work])
     server.on('POST contacts/save', () => {
-      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google' })
+      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google', permission: 'save-contacts' })
     })
     await openContacts()
     fireEvent.click(document.querySelector('header button.compose')!)
@@ -690,7 +700,7 @@ describe('blocking someone', () => {
     server.on('POST unblock', () => ((blocked = {}), {}))
     server.on('GET settings', () => ({ blocked }))
     // The fake finds by subject and text; from: finds Anna's one message here.
-    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [hello] : [], cursor: null, errors: [] }))
+    server.on('GET every', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [hello] : [], errors: [] }))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('.')
@@ -719,7 +729,7 @@ describe('blocking someone', () => {
     server.on('POST block', ({ body }) => ((blocked = { [body.address]: [] }), (back = false), told(), { blocked: true }))
     server.on('POST unblock', () => ((blocked = {}), told(), {}))
     server.on('GET settings', () => ({ blocked }))
-    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [server.mail[0]] : [], cursor: null, errors: [] }))
+    server.on('GET every', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [server.mail[0]] : [], errors: [] }))
     server.on('POST restore', () => ((back = true), { restored: [] }))
     await openContacts()
     press('.')
@@ -747,6 +757,23 @@ describe('blocking someone in another window', () => {
     press('.')
     await waitFor(() => expect(menu().at(-1)).toBe('Unblock'))
   })
+
+  it('unblocks them by name, and Z blocks them again', async () => {
+    const server = await start()
+    server.on('GET settings', () => ({ blocked: { 'anna@acme.example': [] } }))
+    server.on('POST unblock', () => ({}))
+    server.on('POST block', () => ({ blocked: true }))
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    act(() => emit({ type: 'people' }))
+    await waitFor(() => expect(server.requests('GET settings').length).toBeGreaterThan(1))
+    press('.')
+    await waitFor(() => expect(menu().at(-1)).toBe('Unblock'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unblock' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Anna Schmidt is no longer blocked'))
+    press('z')
+    await waitFor(() => expect(server.requests('POST block')).toHaveLength(1))
+  })
 })
 
 describe('blocking someone with more mail than a page holds', () => {
@@ -756,8 +783,7 @@ describe('blocking someone with more mail than a page holds', () => {
     const later = { ...hello, id: 'later', subject: 'Later' }
     server.on('POST block', () => ({ blocked: true }))
     server.on('GET settings', () => ({ blocked: {} }))
-    // The first page has a cursor to the second.
-    server.on('GET messages', ({ params }) => (params.get('q') !== 'from:anna@acme.example' ? { messages: [], cursor: null, errors: [] } : params.get('cursor') ? { messages: [later], cursor: null, errors: [] } : { messages: [hello], cursor: { a1: 'more' }, errors: [] }))
+    server.on('GET every', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [hello, later] : [], errors: [] }))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('.')
@@ -846,6 +872,16 @@ describe('who wrote last, and the order', () => {
     expect([...document.querySelectorAll('.list-row.contact[data-checked]')]).toHaveLength(2)
     press('c')
     await waitFor(() => expect([...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title'))).toEqual(['anna@acme.example', 'ben@gmail.com']))
+  })
+
+  it('searches every address of those picked, from the button as with the key', async () => {
+    const server = await start({}, [me], () => {}, list)
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    press('x')
+    press('J', { shiftKey: true })
+    fireEvent.click(await screen.findByRole('button', { name: /All mail with them/ }))
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@acme.example OR with:anna@posteo.example OR with:ben@gmail.com'))
   })
 
   it('lets go of those picked with Esc', async () => {
@@ -985,6 +1021,15 @@ describe('copies kept in sync', () => {
 })
 
 describe('editing a contact', () => {
+  it('says why E can’t edit someone not saved', async () => {
+    await start()
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    await waitFor(() => expect(panel()).toBeTruthy())
+    press('e')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Save Anna Schmidt to contacts to edit them.'))
+  })
+
   it('opens with E for a saved contact', async () => {
     const details = { phones: [{ kind: 'mobile' as const, value: '+49 170 1' }], places: [], birthday: null, websites: [], notes: '' }
     const server = await start({}, [me], (s) => {

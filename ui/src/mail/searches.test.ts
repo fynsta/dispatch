@@ -32,8 +32,8 @@ describe('saved searches', () => {
   })
 
   it('makes a filter’s fields from a search, leaving out what a filter can’t hold', () => {
-    expect(filterOf('from:anna subject:"Q3 report" has:attachment budget draft')).toEqual({
-      when: { from: 'anna', subject: 'Q3 report', attachment: true, words: 'budget draft' },
+    expect(filterOf('from:anna subject:"Q3 report" has:attachment budget "first draft"')).toEqual({
+      when: { from: 'anna', subject: 'Q3 report', attachment: true, words: 'budget "first draft"' },
       left: [],
     })
     expect(filterOf('is:unread -from:ben from:anna OR from:carl before:2026-01-01')).toEqual({

@@ -1,13 +1,12 @@
 import type * as React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { takesNoReplies } from '../../../server/text/addresses.ts'
+import { addressedTo, entriesIn, isRecipient, isRobot, lineWithout } from '../../../server/text/addresses.ts'
 import { listed, t, tn } from '../i18n'
 import { loadContacts } from '../people/suggestions'
-import { addressedTo, isRecipient, recipients } from './drafts'
 import { type RichText } from './Editor'
 import { mentionsAttachment } from './forgotten'
 import { filesOf, largestFile, withoutFile } from './largest'
-import { fixed, nudgeFor, without, type Nudge } from './nudges'
+import { fixed, nudgeFor, type Nudge } from './nudges'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, ClosedLink, Draft } from '../../../server/api/compose.js'
 import type { Contact } from '../../../server/api/people.js'
@@ -55,13 +54,13 @@ export function usePreSendQuestions(scope: Scope) {
   useEffect(() => void (nudges && loadContacts().then(setContacts)), [nudges])
 
   // No-reply recipients (such as a shop's noreply@), confirmed before sending.
-  const noReply = useMemo(() => [...new Set(addressedTo(draft).filter(takesNoReplies))], [draft.to, draft.cc, draft.bcc])
+  const noReply = useMemo(() => [...new Set(addressedTo(draft).filter(isRobot))], [draft.to, draft.cc, draft.bcc])
 
   // Exchange refused the last send from this shared mailbox and the draft is from its own address; it may refuse again.
   const refused = own?.sendRefused && (!draft.from || draft.from.toLowerCase() === own.email) ? own : undefined
 
   function addressed() {
-    const entries = [draft.to, draft.cc, draft.bcc].flatMap(recipients)
+    const entries = [draft.to, draft.cc, draft.bcc].flatMap((line) => entriesIn(line ?? ''))
     const wrong = entries.filter((e) => !isRecipient(e))
     if (!entries.length) setAddressError(t('Add at least one recipient.'))
     else if (wrong.length) {
@@ -101,10 +100,10 @@ export function usePreSendQuestions(scope: Scope) {
     body.current?.focus()
   }
 
-  const removeNoReply = () => answer((d) => ({ ...d, to: without(d.to, noReply), cc: without(d.cc, noReply), bcc: without(d.bcc, noReply) }))
+  const removeNoReply = () => answer((d) => ({ ...d, to: lineWithout(d.to, noReply), cc: lineWithout(d.cc, noReply), bcc: lineWithout(d.bcc, noReply) }))
 
   function removeLargest() {
-    const largest = largestFile(draft.attachments, draft.text)
+    const largest = largestFile(draft)
     if (largest) answer((d) => withoutFile(d, largest))
   }
 

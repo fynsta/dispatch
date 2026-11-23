@@ -1,5 +1,6 @@
 import { Cake, Globe, MapPin, NotebookText, Phone } from 'lucide-react'
-import { birthdayParts, KIND_NAMES, nextBirthday, placeLines, placeText, siteLink, type ContactDetails } from '../../../server/contacts/details.ts'
+import { birthdayParts, KIND_NAMES, nextBirthday, placeLines, placeText, type ContactDetails } from '../../../server/contacts/details.ts'
+import { shownAddress, typedUrl } from '../../../server/net/hosts.ts'
 import { MapsButton } from '../components/MapsButton'
 import { locale, t, tn } from '../i18n'
 
@@ -45,8 +46,8 @@ export function ContactFacts({ details, onCopy }: { details: ContactDetails; onC
           </dt>
           <dd className="person-sites">
             {details.websites.map((w) => (
-              <a key={w} href={siteLink(w)} target="_blank" rel="noreferrer">
-                {w.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
+              <a key={w} href={typedUrl(w)} target="_blank" rel="noreferrer">
+                {shownAddress(w)}
               </a>
             ))}
           </dd>

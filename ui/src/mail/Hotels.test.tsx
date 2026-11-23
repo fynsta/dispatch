@@ -37,9 +37,11 @@ describe('the hotel stays a message books', () => {
   })
 
   it('shows days without times', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 1) })
     render(card([zermatt], { onShowEvent: () => {} }))
     const stay = screen.getByLabelText('Stay at Pension Bergsicht')
     expect(stay).toHaveTextContent('Check-inFri, Jan 87 nightsCheck-outFri, Jan 15')
+    vi.useRealTimers()
     expect(screen.queryByRole('button', { name: 'Directions' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
     expect(stay).not.toHaveTextContent('Booking')

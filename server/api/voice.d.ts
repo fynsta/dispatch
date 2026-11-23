@@ -17,7 +17,8 @@ export type VoiceState = {
   languages: VoiceLanguage[]
   engine: VoiceEngine | null
   engines: { apple: boolean; whisper: boolean }
-  apple: { authorized: string; locales: Record<string, ModelStatus>; recognizer: 'analyzer' | 'recognizer' } | null
+  /** `locales`: each language's model on this Mac. */
+  apple: { authorized: string; locales: Partial<Record<VoiceLanguage, ModelStatus>>; recognizer: 'analyzer' | 'recognizer' } | null
   model: 'turbo' | 'small'
   models: Record<'turbo' | 'small', { size: number; here: boolean }>
   provider: SpeechProvider | null

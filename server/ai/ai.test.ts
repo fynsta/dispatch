@@ -252,6 +252,12 @@ describe('asking', () => {
     ai.change({ provider: 'anthropic', url: stub.url, key: 'wrong' })
     stub.fail = { status: 401, message: 'invalid x-api-key' }
     await expect(ask()).rejects.toThrow('Anthropic didn’t accept the key.')
+    stub.fail = { status: 429, message: 'Rate limited' }
+    await expect(ask()).rejects.toThrow('Anthropic says to slow down, or the key has no credit left. (Rate limited)')
+    stub.fail = { status: 403, message: 'Not allowed' }
+    await expect(ask()).rejects.toThrow('Anthropic didn’t accept the key.')
+    ai.change({ url: 'http://127.0.0.1:1' })
+    await expect(ask()).rejects.toThrow('Nothing answers at http://127.0.0.1:1. Is the server running?')
 
     ai.change({ provider: 'other', model: 'llama', url: 'http://127.0.0.1:1/v1' })
     await expect(ask()).rejects.toThrow('Nothing answers at http://127.0.0.1:1/v1. Is the server running?')

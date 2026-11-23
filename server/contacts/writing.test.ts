@@ -6,12 +6,12 @@ import { saveAccount } from '../accounts/accounts.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { add, waiting } from './db.ts'
 import { changeGroup, changeLabel, contactGroups, newGroup } from './groups.ts'
-import * as pictures from './pictures.ts'
+import * as saved from './saved.ts'
 import * as saving from './google.ts'
 import { onWrite, reset, resume, settled } from './writing.ts'
 import { standsIn } from '../queue.ts'
 
-vi.mock('./pictures.ts', { spy: true })
+vi.mock('./saved.ts', { spy: true })
 vi.mock('./google.ts', { spy: true })
 
 // The account's labels at Google, which `held` holds the answers of until let go, and refuses with `refuse`.
@@ -28,7 +28,7 @@ beforeEach(() => {
   google.held = null
   google.refuse = null
   google.made = 0
-  standIn(pictures, { googleGroups: async () => google.labels.map((l) => ({ ...l, members: [...l.members], account: l.account })), forget: () => {}, labelDeleted: () => {} })
+  standIn(saved, { googleGroups: async () => google.labels.map((l) => ({ ...l, members: [...l.members], account: l.account })), forget: () => {}, labelDeleted: () => {} })
   standIn(saving, {
     newGoogleGroup: async (account, name) => {
       await google.held
@@ -103,8 +103,8 @@ describe('contact groups', () => {
     letGo()
     await settled()
     expect(google.labels).toEqual([])
-    expect(pictures.labelDeleted).toHaveBeenLastCalledWith(me.id, 'contactGroups/club')
-    expect(pictures.forget).toHaveBeenCalledWith(me.id)
+    expect(saved.labelDeleted).toHaveBeenLastCalledWith(me.id, 'contactGroups/club')
+    expect(saved.forget).toHaveBeenCalledWith(me.id)
     expect(() => changeLabel({ account: me.id }, 'contactGroups/x', '  ')).toThrow('A group needs a name.')
   })
 

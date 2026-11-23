@@ -4,7 +4,9 @@ import * as log from '../log.ts'
 import { pool } from '../scheduler.ts'
 import { fetched } from '../syncing.ts'
 import { shownHost } from '../net/hosts.ts'
-import { feedLinks, readFeed, unfeed } from './rss.ts'
+import { atTyped } from '../net/http.ts'
+import { readFeed } from './rss.ts'
+import { feedLinks } from './pages.ts'
 import { readOpml, toOpml } from './opml.ts'
 import { t } from '../text/words.ts'
 import { dueAfter, findIcon, getFeed, saveFirst } from './fetching.ts'
@@ -122,21 +124,6 @@ export function rename(id: string, title: string) {
   data().prepare('UPDATE feeds SET title = ? WHERE id = ?').run(name, id)
 }
 
-/** The URLs to try for typed text: a bare host is tried with https:// and then http://, which some sites still use. */
-function addressesOf(address: string) {
-  const text = unfeed(String(address ?? '').trim())
-  const bare = !/^[a-z][a-z\d+.-]*:\/\//i.test(text)
-  let urls
-  try {
-    urls = bare ? [new URL(`https://${text}`), new URL(`http://${text}`)] : [new URL(text)]
-  } catch {
-    throw new Error(t('That is not a web address.'))
-  }
-  if (urls.some((url) => url.protocol !== 'http:' && url.protocol !== 'https:')) throw new Error(t('Feeds come from http and https addresses only.'))
-  if (bare && !urls[0].hostname.includes('.') && urls[0].hostname !== 'localhost') throw new Error(t('That is not a web address.'))
-  return urls.map((url) => url.href)
-}
-
 /** The feed at `url`, else the feeds the page there links to, then those at common paths, each once. */
 async function feedsAt(url: string) {
   const page = await getFeed(url, { own: url })
@@ -157,15 +144,7 @@ async function feedsAt(url: string) {
   return feeds
 }
 
-/** The feeds at the first of `address`'s URLs that has any, as `feedsAt` finds them; the first address's failure if none has. */
-async function feedsAtAddress(address: string) {
-  let failure
-  for (const url of addressesOf(address)) {
-    const found = await feedsAt(url).catch((error) => ((failure ??= error), null))
-    if (found) return found
-  }
-  throw failure
-}
+const feedsAtAddress = (address: string) => atTyped(String(address ?? ''), feedsAt)
 
 /** The feeds `address` offers, as `subscribe` would look for them, each with whether it is followed already. */
 export async function discover(address: string): Promise<Offered[]> {

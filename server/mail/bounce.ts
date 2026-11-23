@@ -1,6 +1,7 @@
 import { simpleParser, type ParsedMail } from 'mailparser'
 import { inviteText, readInvite } from '../calendar/invite.ts'
 import { peopleIn } from '../text/addresses.ts'
+import { groups, valueOf } from './reports.ts'
 import type { Bounce, Message } from '../api/mail.js'
 
 /*
@@ -33,19 +34,6 @@ const WHY: Record<string, Reason> = {
   '7.1': 'refused',
   '7.26': 'unproven',
 }
-
-/** Parses a delivery-status part into groups of lower-cased { field: value }: the message's first, then one per address. */
-export function groups(text: string): Record<string, string>[] {
-  return String(text)
-    .replace(/\r\n/g, '\n')
-    .replace(/\n[ \t]+/g, ' ')
-    .split(/\n\s*\n/)
-    .map((block) => Object.fromEntries(block.split('\n').map((line) => line.match(/^([\w-]+):\s*(.*)$/)).filter((m) => m !== null).map(([, k, v]) => [k.toLowerCase(), v.trim()])))
-    .filter((g) => Object.keys(g).length)
-}
-
-// The value of a `type; value` field such as `rfc822; anna@example.com` or `smtp; 550 5.1.1 …`.
-export const valueOf = (field: string | undefined) => String(field ?? '').replace(/^[\w-]+\s*;\s*/, '').trim()
 
 /**
  * Why delivery failed, from the status code: 'address' (no such), 'domain' (takes no mail), 'moved', 'off', 'full',

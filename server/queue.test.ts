@@ -2,8 +2,9 @@
 // that answers as each test has it.
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TRIES, hookable, queue, standIn, standIns, standsIn, waitingTable } from './queue.ts'
+import { TRIES, callOffAnywhere, queue, resumeEvery, standIn, standIns, standsIn, waitingEverywhere, waitingTable } from './queue.ts'
 import { stopAll } from './scheduler.ts'
+import { reset as resetReach, wentDown } from './net/reach.ts'
 
 const unreachable = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
 const busy = () => Object.assign(new Error('Too many simultaneous connections'), { serverResponseCode: 'UNAVAILABLE' })
@@ -33,7 +34,7 @@ function make({ server = async () => 'ok', ...more } = {}) {
 }
 
 let made
-afterEach(() => made?.q.reset())
+afterEach(() => (made?.q.reset(), resetReach()))
 
 describe('a line', () => {
   it('does what waits in order, and what came while it ran after it', async () => {
@@ -128,6 +129,26 @@ describe('a server that can’t be reached', () => {
     }
   })
 
+  it('waits as long as a server too busy asks', async () => {
+    vi.useFakeTimers()
+    try {
+      let asked = 0
+      made = make({ server: async () => {
+        if (!asked++) throw Object.assign(new Error('Too many requests.'), { status: 429, wait: 90_000 })
+      } })
+      made.wait('a', 'one')
+      await made.q.start('a')
+      expect(made.heard.refused).toEqual([])
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(asked).toBe(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await made.q.settled()
+      expect(made.waiting()).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('isn’t tried again once the server closes', async () => {
     vi.useFakeTimers()
     try {
@@ -172,6 +193,87 @@ describe('a server that can’t be reached', () => {
     const { stopped } = await made.q.start('a')
     expect(stopped.why).toBe('down')
     expect(made.heard.ended).toEqual([{ line: 'a', done: 0, refused: 0, stopped: 'down' }])
+  })
+
+  it('says nothing of an account whose mail already said it can’t be reached', async () => {
+    let away = true
+    made = make({ accountOf: (line) => line, server: async () => {
+      if (away) throw unreachable()
+    } })
+    wentDown('a')
+    made.wait('a', 'one')
+    made.wait('b', 'two')
+    await made.q.start('a')
+    await made.q.start('b')
+    away = false
+    await made.q.start('a')
+    await made.q.start('b')
+    expect(made.heard.notices).toEqual(['b@example.com can’t be reached.', 'b@example.com is back.'])
+  })
+
+  it('says nothing of a server missed while the Mac slept', async () => {
+    vi.useFakeTimers()
+    try {
+      let asked = 0
+      made = make({ server: async () => {
+        if (asked++) return
+        vi.setSystemTime(Date.now() + 15 * 60_000)
+        throw unreachable()
+      } })
+      made.wait('a', 'one')
+      await made.q.start('a')
+      expect(made.q.isDown('a')).toBe(false)
+      await vi.advanceTimersByTimeAsync(30_000)
+      await made.q.settled()
+      expect(made.waiting()).toEqual([])
+      expect(made.heard.notices).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('goes again at once with every other area’s when asked to', async () => {
+    let away = true
+    const server = async () => {
+      if (away) throw unreachable()
+    }
+    made = make({ server })
+    const other = make({ server })
+    made.wait('a', 'one')
+    other.wait('b', 'two')
+    await made.q.start('a')
+    await other.q.start('b')
+    away = false
+    resumeEvery()
+    await made.q.settled()
+    await other.q.settled()
+    expect([...made.waiting(), ...other.waiting()]).toEqual([])
+    other.q.reset()
+  })
+
+  it('lists what waits with every area’s, and calls one off quietly', async () => {
+    const calledOff = []
+    made = make({
+      server: async () => {
+        throw unreachable()
+      },
+      listed: () => made.waiting().map(({ line, ...entry }) => ({ line, entry })),
+      callOff: (entry) => calledOff.push(entry.action.what),
+    })
+    made.wait('a', 'one')
+    made.wait('a', 'two')
+    await made.q.start('a')
+    const listed = waitingEverywhere().filter((w) => w.id.startsWith('test:'))
+    expect(listed).toEqual([
+      { id: 'test:1', line: 'a', place: 'a@example.com', what: 'Do one' },
+      { id: 'test:2', line: 'a', place: 'a@example.com', what: 'Do two' },
+    ])
+    made.heard.notices.length = 0
+    expect(await callOffAnywhere('test:2')).toBe(true)
+    expect(calledOff).toEqual(['two'])
+    expect(made.waiting().map((w) => w.action.what)).toEqual(['one'])
+    expect(made.heard.notices).toEqual([])
+    expect(await callOffAnywhere('test:9')).toBe(false)
   })
 
   it('names no one where `owner` says nothing', async () => {

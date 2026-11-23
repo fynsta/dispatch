@@ -1,5 +1,6 @@
 import { day as dayOf, tokens } from '../query.ts'
-import { addDays, dayKey, namesIn, startOfDay } from '../text/dates.ts'
+import { addDays, dayKey, namesIn, startOfDay, startOfWeek } from '../text/dates.ts'
+import { settings } from '../settings.ts'
 import { fold, spelledOut } from '../text/fold.ts'
 
 /*
@@ -99,8 +100,7 @@ const OPERATORS = set('from to cc bcc with subject has is before after since old
 const ROLES: Record<string, string> = { from: 'from', von: 'from', vom: 'from', by: 'from', to: 'to', an: 'to', with: 'with', mit: 'with', cc: 'cc' }
 
 const monthStart = (year: number, month: number) => new Date(year, month, 1)
-// Weeks start on Monday.
-const monday = (d: Date) => addDays(startOfDay(d), -((d.getDay() + 6) % 7))
+const weekOf = (d: Date) => startOfWeek(d, settings().weekStart)
 const quoted = (value: string) => (/\s/.test(value) ? `"${value}"` : value)
 
 /** One piece of the typed search: a ready-made `term`, a quoted `phrase`, or a word (`orig` as typed, `word` folded for comparison). */
@@ -263,7 +263,7 @@ export function understood(text: string, now = new Date()) {
 
   function ago(n: number, unit: string) {
     if (unit === 'd') return { from: addDays(today, -n), to: addDays(today, -n + 1) }
-    if (unit === 'w') return { from: addDays(monday(today), -7 * n), to: addDays(monday(today), -7 * n + 7) }
+    if (unit === 'w') return { from: addDays(weekOf(today), -7 * n), to: addDays(weekOf(today), -7 * n + 7) }
     if (unit === 'm') return { from: monthStart(today.getFullYear(), today.getMonth() - n), to: monthStart(today.getFullYear(), today.getMonth() - n + 1) }
     return { from: monthStart(today.getFullYear() - n, 0), to: monthStart(today.getFullYear() - n + 1, 0) }
   }
@@ -275,7 +275,7 @@ export function understood(text: string, now = new Date()) {
   }
   function calendarUnit(unit: string, by: number) {
     if (unit === 'd') return { from: addDays(today, by), to: addDays(today, by + 1) }
-    if (unit === 'w') return { from: addDays(monday(today), 7 * by), to: addDays(monday(today), 7 * by + 7) }
+    if (unit === 'w') return { from: addDays(weekOf(today), 7 * by), to: addDays(weekOf(today), 7 * by + 7) }
     if (unit === 'm') return { from: monthStart(today.getFullYear(), today.getMonth() + by), to: monthStart(today.getFullYear(), today.getMonth() + by + 1) }
     return { from: monthStart(today.getFullYear() + by, 0), to: monthStart(today.getFullYear() + by + 1, 0) }
   }

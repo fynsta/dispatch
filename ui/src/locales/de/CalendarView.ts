@@ -1,7 +1,5 @@
 export default {
-  Going: 'Nimmt teil',
   Maybe: 'Vielleicht',
-  'Not going': 'Nimmt nicht teil',
   'Not answered yet': 'Noch nicht geantwortet',
   Day: 'Tag',
   Week: 'Woche',
@@ -40,8 +38,6 @@ export default {
   Repeats: 'Wiederholt sich',
   'Join {meeting}': '{meeting} beitreten',
   '{n} going': '{n} nehmen teil',
-  'Edit…': 'Bearbeiten…',
-  'Duplicate…': 'Duplizieren…',
   'Get a booking link': 'Buchungslink holen',
   '{n} more': '{n} weitere',
   Birthday: 'Geburtstag',

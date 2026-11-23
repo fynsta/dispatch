@@ -10,6 +10,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { answer, refuse, request } from './helper-stand-in.ts'
 
 type Reply = { when: string; text: string }
 
@@ -23,20 +24,18 @@ function main() {
   const file = process.env.DISPATCH_FAKE_TRANSLATE as string
   const state = JSON.parse(readFileSync(file, 'utf8'))
   const { languages, missing, replies } = state
-  const answer = (value: unknown) => (process.stdout.write(JSON.stringify(value)), process.exit(0))
-  const refuse = (error: string, code: string) => (process.stdout.write(JSON.stringify({ error, code })), process.exit(1))
   const command = process.argv[2]
   const base = (tag: string) => tag.split('-')[0]
   if (command === 'languages') return answer(languages)
   if (command === 'prepare') {
     // The user agrees to Apple's prompt, unless the file says `cancels`, and the languages are downloaded.
     if (state.cancels) return refuse('The download was cancelled.', 'cancelled')
-    const { from, to } = JSON.parse(readFileSync(0, 'utf8'))
+    const { from, to } = request()
     writeFileSync(file, JSON.stringify({ ...state, missing: missing.filter((tag: string) => ![from, to].map(base).includes(base(tag))) }, null, 2))
     return answer({ installed: true })
   }
   if (command !== 'translate') return refuse(`Unknown command: ${command}`, 'failed')
-  const { texts, from, to } = JSON.parse(readFileSync(0, 'utf8'))
+  const { texts, from, to } = request()
   if (![from, to].every((tag) => !tag || languages.map(base).includes(base(tag)))) return refuse('This Mac can’t translate it.', 'unsupported')
   if ([from, to].some((tag) => tag && missing.map(base).includes(base(tag)))) return refuse('The language isn’t downloaded.', 'missing')
   const translated = (text: string) => (!text.trim() ? text : ((replies as Reply[]).find((reply) => text.includes(reply.when))?.text ?? `[${to}] ${text}`))

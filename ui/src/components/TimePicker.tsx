@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { clock, read } from '../times'
+import { clock } from '../times'
+import { read } from '../typedTimes'
+import { stepOf, stepped } from '../listKeys'
 
 const STEP = 15
 const TIMES = Array.from({ length: (24 * 60) / STEP }, (_, i) => `${String(Math.floor((i * STEP) / 60)).padStart(2, '0')}:${String((i * STEP) % 60).padStart(2, '0')}`)
@@ -42,9 +44,10 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const by = stepOf(e)
+    if (by) {
       if (!open) show()
-      else (setAt((i) => Math.max(0, Math.min(TIMES.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))), setMoved(true))
+      else (setAt((i) => stepped(i, by, TIMES.length)), setMoved(true))
     } else if (e.key === 'Enter' && open) commit(text !== shownAs(value) ? typed(text) : moved ? TIMES[at] : null)
     else if (e.key === 'Escape' && open) (setOpen(false), setText(shownAs(value)))
     else return

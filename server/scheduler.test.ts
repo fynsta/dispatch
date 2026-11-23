@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { after, every, expiring, oneAtATime, pause, pool, retrying, stopAll } from './scheduler.ts'
+import { after, every, oneAtATime, pause, pool, retrying, stopAll } from './scheduler.ts'
 
 describe('oneAtATime', () => {
   it('runs once more for calls made while it ran, and gives them that run', async () => {
@@ -22,19 +22,6 @@ describe('pool', () => {
     const work = () => limit(async () => ((busy++, (most = Math.max(most, busy))), await Promise.resolve(), await Promise.resolve(), busy--))
     await Promise.all([work(), work(), work(), work(), work()])
     expect(most).toBe(2)
-  })
-})
-
-describe('expiring', () => {
-  it('forgets an entry once its time is up', () => {
-    vi.useFakeTimers()
-    const kept = expiring<string, { failed: boolean }>((value) => (value.failed ? 1000 : 5000))
-    kept.set('ok', { failed: false })
-    kept.set('failed', { failed: true })
-    vi.advanceTimersByTime(2000)
-    expect(kept.get('ok')).toEqual({ failed: false })
-    expect(kept.get('failed')).toBeUndefined()
-    vi.useRealTimers()
   })
 })
 

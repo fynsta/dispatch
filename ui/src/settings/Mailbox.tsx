@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { call } from '../api'
 import { accountName } from '../../../server/accounts/names.ts'
 import { AllowAccess } from './Access'
+import type { ServerError } from '../useWork'
+import { Action } from '../components/Action'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { folderName } from '../mail/folders'
 import { t } from '../i18n'
@@ -11,6 +13,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { describeFilter } from '../../../server/mail/filterwords.ts'
 
 /*
  * Settings stored with the mailbox itself (see server/mail/mailbox.ts): the auto-reply and the filters that sort new
@@ -39,9 +42,10 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 const EMPTY: AutoReply = { enabled: false, subject: '', text: '', start: null, end: null, audience: 'all' }
 
 /** One account's result: its value, or the error (with the provider whose permission is missing, if that is the cause). */
-type Each<T> = { account: Account } & ({ value: T } | { error: string; access?: Account['kind'] })
-const failed = <T,>(each: Each<T>): each is Extract<Each<T>, { error: string }> => 'error' in each
-const problemOf = (account: Account, e: unknown): Each<never> => ({ account, error: (e as Error).message, access: (e as { access?: Account['kind'] }).access })
+type Each<T> = { account: Account } & ({ value: T } | { error: ServerError })
+type Problem = { account: Account; error: ServerError }
+const failed = <T,>(each: Each<T>): each is Extract<Each<T>, Problem> => 'error' in each
+const problemOf = (account: Account, e: unknown): Each<never> => ({ account, error: e as ServerError })
 
 /** Loads `load(account)` for each account; `reload` loads again. */
 function useEach<T>(accounts: Account[], load: (account: Account) => Promise<T>) {
@@ -54,15 +58,14 @@ function useEach<T>(accounts: Account[], load: (account: Account) => Promise<T>)
   return [loaded, reload] as const
 }
 
-/** Lists accounts' errors, each with a sign-in button when the cause is a missing permission. */
-function Problems({ problems, onAllowed }: { problems: Extract<Each<unknown>, { error: string }>[]; onAllowed: () => void }) {
-  const many = problems.length > 1 || problems.some((p) => p.account)
+/** Lists accounts' errors, each with a sign-in button when the cause is a missing permission; `named` in a sheet for several accounts. */
+function Problems({ problems, named = false, onAllowed }: { problems: Problem[]; named?: boolean; onAllowed: () => void }) {
   return (
     <>
       {problems.map((p) => (
         <div key={p.account.id}>
-          <p className="error small">{many ? `${accountName(p.account)}: ${p.error}` : p.error}</p>
-          {p.access && <AllowAccess account={p.account} onAllowed={onAllowed} />}
+          <p className="error small">{named ? `${accountName(p.account)}: ${p.error.message}` : p.error.message}</p>
+          {p.error.access && <AllowAccess account={p.account} permission={p.error.permission} onAllowed={onAllowed} />}
         </div>
       ))}
     </>
@@ -85,7 +88,7 @@ function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all: Accoun
 export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: { accounts: Account[]; all?: Account[]; onSaved: (reply: AutoReply, count: number) => void; onClose: () => void }) {
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/autoreply', { account: a.id }))
   const [reply, setReply] = useState<AutoReply | null>(null)
-  const [saving, setSaving] = useState<{ busy?: boolean; problems?: Extract<Each<unknown>, { error: string }>[] } | null>(null)
+  const [saving, setSaving] = useState<{ busy?: boolean; problems?: Problem[] } | null>(null)
 
   const usable = (loaded ?? []).flatMap((each) => (!failed(each) && each.value ? [{ account: each.account, state: each.value }] : []))
   useEffect(() => {
@@ -116,7 +119,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   if (!usable.length) {
     return (
       <Sheet title={title} onClose={onClose}>
-        {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
+        {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
         {unsupported.length > 0 && <p className="muted">{unsupported.length === 1 && accounts.length === 1 && unsupported[0].via
               ? t('A shared mailbox’s auto-reply is set in Outlook on the web.')
               : unsupported.length === 1 && accounts.length === 1
@@ -133,7 +136,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
     <Sheet title={title} onClose={onClose}>
       <p className="muted small">{t('Each sender gets it once in a few days.')}</p>
       {unsupported.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: unsupported.map(accountName).join(', ') })}</p>}
-      {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
+      {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
       <form onSubmit={save}>
         <label className="check">
           <input type="checkbox" checked={reply.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
@@ -174,7 +177,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
             </div>
           )}
         </fieldset>
-        {saving?.problems && <Problems problems={saving.problems} onAllowed={() => setSaving(null)} />}
+        {saving?.problems && <Problems problems={saving.problems} named={accounts.length > 1} onAllowed={() => setSaving(null)} />}
         <button className="primary wide" type="submit" disabled={Boolean(saving?.busy)}>
           {usable.length > 1 ? t('Save for {n} accounts', { n: usable.length }) : t('Save')}
         </button>
@@ -183,26 +186,12 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   )
 }
 
-/** Describes a filter in words. */
-export function describeFilter({ when, then }: Pick<Filter, 'when' | 'then'>, folders: Folder[] = []) {
-  const which = [
-    when.from && t('from {who}', { who: when.from }),
-    when.sender && t('from {who} only', { who: when.sender }),
-    when.to && t('to {who}', { who: when.to }),
-    when.subject && t('subject “{words}”', { words: when.subject }),
-    when.words && t('with “{words}”', { words: when.words }),
-    when.attachment && t('with attachments'),
-  ].filter(Boolean)
-  const folder = then.folder && folders.find((f) => f.path === then.folder)
-  const does = [
-    then.folder && t('move to {folder}', { folder: folder ? folderName(folder) : then.folder }),
-    then.archive && t('archive'),
-    then.trash && t('delete'),
-    then.read && t('mark read'),
-    then.star && t('star'),
-  ].filter(Boolean)
-  return t('Mail {which} → {does}', { which: which.join(', '), does: does.join(', ') })
-}
+/** A filter in words, with its folder as the sidebar names it. */
+const described = (filter: Pick<Filter, 'when' | 'then'>, folders: Folder[]) =>
+  describeFilter(filter, t, (path) => {
+    const folder = folders.find((f) => f.path === path)
+    return folder ? folderName(folder) : path
+  })
 
 const WHEN_FIELDS = [
   { key: 'from', label: phrase('From'), placeholder: phrase('anna@example.com or example.com') },
@@ -296,7 +285,7 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
 function AccountFilters({ account, start, folders, heading, onNew }: { account: Account; start: Each<Filters>; folders: Folder[]; heading: boolean; onNew: () => void }) {
   const [loaded, setLoaded] = useState(start)
   const [editing, setEditing] = useState<Draft | null>(null)
-  const [problem, setProblem] = useState<Extract<Each<unknown>, { error: string }> | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function change(work: () => Promise<Filters>) {
@@ -306,7 +295,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
       setLoaded({ account, value: await work() })
       setEditing(null)
     } catch (e) {
-      setProblem(problemOf(account, e) as Extract<Each<unknown>, { error: string }>)
+      setProblem(problemOf(account, e) as Problem)
     } finally {
       setBusy(false)
     }
@@ -329,13 +318,9 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
           <ul className="filters">
             {loaded.value.rules.map((r) => (
               <li key={r.id}>
-                <span>{describeFilter(r, folders)}</span>
-                <button className="icon" title={t('Change')} aria-label={t('Change filter: {filter}', { filter: describeFilter(r, folders) })} disabled={busy} onClick={() => setEditing(r)}>
-                  <Pencil size={15} />
-                </button>
-                <button className="icon" title={t('Delete')} aria-label={t('Delete filter: {filter}', { filter: describeFilter(r, folders) })} disabled={busy} onClick={() => remove(r.id)}>
-                  <Trash2 size={15} />
-                </button>
+                <span>{described(r, folders)}</span>
+                <Action icon={<Pencil size={15} />} label={t('Change filter: {filter}', { filter: described(r, folders) })} tip={t('Change')} disabled={busy} onClick={() => setEditing(r)} />
+                <Action icon={<Trash2 size={15} />} label={t('Delete filter: {filter}', { filter: described(r, folders) })} tip={t('Delete')} disabled={busy} onClick={() => remove(r.id)} />
               </li>
             ))}
             {loaded.value.foreign.map((f) => (
@@ -343,9 +328,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
                 <span>
                   {f.description} <span className="muted small">{madeIn(loaded.value.where)}</span>
                 </span>
-                <button className="icon" title={t('Delete')} aria-label={t('Delete filter: {filter}', { filter: f.description })} disabled={busy} onClick={() => remove(f.id)}>
-                  <Trash2 size={15} />
-                </button>
+                <Action icon={<Trash2 size={15} />} label={t('Delete filter: {filter}', { filter: f.description })} tip={t('Delete')} disabled={busy} onClick={() => remove(f.id)} />
               </li>
             ))}
           </ul>
@@ -410,7 +393,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
   const [start, setStart] = useState(initialQuery ?? '')
   const [draft, setDraft] = useState<Draft>(() => ({ when: initialQuery ? filterOf(initialQuery).when : {}, then: {} }))
-  const [saving, setSaving] = useState<{ busy?: boolean; problems?: Extract<Each<unknown>, { error: string }>[] } | null>(null)
+  const [saving, setSaving] = useState<{ busy?: boolean; problems?: Problem[] } | null>(null)
   // Accounts already saved to, which a retry skips.
   const [done, setDone] = useState<string[]>([])
 
@@ -418,7 +401,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   if (!loaded) return <Sheet title={title} onClose={onClose}><p className="muted">{t('Asking the mail servers…')}</p></Sheet>
   const problems = loaded.filter(failed)
   const ready = loaded.flatMap((each) => (failed(each) ? [] : [{ account: each.account, can: each.value }]))
-  if (!ready.length) return <Sheet title={title} onClose={onClose}><Problems problems={problems} onAllowed={reload} /></Sheet>
+  if (!ready.length) return <Sheet title={title} onClose={onClose}><Problems problems={problems} named={accounts.length > 1} onAllowed={reload} /></Sheet>
   const when = ready[0].can.when.filter((w) => ready.every((r) => r.can.when.includes(w)))
   const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
@@ -447,8 +430,8 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   return (
     <Sheet title={title} onClose={onClose}>
       {ready.length > 1 && then.length < THEN_CHECKS.length + 1 && <p className="muted small">{t('It offers what every one of these accounts can do.')}</p>}
-      {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
-      {saving?.problems && <Problems problems={saving.problems} onAllowed={() => setSaving(null)} />}
+      {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
+      {saving?.problems && <Problems problems={saving.problems} named={accounts.length > 1} onAllowed={() => setSaving(null)} />}
       {searches.length > 0 && (
         <label className="stacked">
           <span>{t('Start from a saved search')}</span>

@@ -3,7 +3,7 @@ import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { addressedAs, everyOwnAddress, forget, identities, pushSignatures, sender } from './identities.ts'
+import { addressedAs, addressesOf, everyOwnAddress, forget, identities, pushSignatures, sender } from './identities.ts'
 import * as cached from './cacheReading.ts'
 import * as oauth from '../accounts/oauth.ts'
 
@@ -115,6 +115,21 @@ describe('addressedAs', () => {
     updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }] } })
     expect(await addressedAs(a, [{ address: 'anna@else.example' }, { address: 'Help@example.com' }])).toEqual({ name: 'Support', address: 'help@example.com' })
     expect(await addressedAs(a, [{ address: 'anna@else.example' }])).toEqual({ name: 'Me', address: 'me@example.com' })
+  })
+
+  it('goes by the order of the people, as a reply does', async () => {
+    const a = account()
+    updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }] } })
+    expect(await addressedAs(a, [{ address: 'help@example.com' }, { address: 'me@example.com' }])).toEqual({ name: 'Support', address: 'help@example.com' })
+  })
+})
+
+describe('addressesOf', () => {
+  it('holds the same addresses as the identities, shared inboxes too', async () => {
+    const a = account()
+    folders.set(a.id, [{ path: 'Shared/team@example.com', name: 'Team', shared: { owner: 'team@example.com', inbox: true } }])
+    updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'Help@example.com' }] } })
+    expect(addressesOf(a)).toEqual(['me@example.com', 'help@example.com', 'team@example.com'])
   })
 })
 

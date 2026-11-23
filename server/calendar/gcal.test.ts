@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import * as oauth from '../accounts/oauth.ts'
-import { unreachable } from '../net/reach.ts'
+import { passing, unreachable } from '../net/reach.ts'
 import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
 import { saveCalendarChoices } from './choices.ts'
@@ -475,14 +475,15 @@ describe('writing to Google calendars', () => {
     expect(written.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /calendars/me@gmail.com/events', 'PATCH /calendars/me@gmail.com/events/standup', 'DELETE /calendars/me@gmail.com/events/made'])
   })
 
-  it('waits and tries again when Google says too much was asked', async () => {
+  it('leaves a change Google says came too fast to be tried again later', async () => {
     const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
     const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])
     const key = iso(soon + 14 * 24 * HOUR)
     const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
-    refusing = [{ method: 'POST', status: 429, reason: 'rateLimitExceeded' }, { method: 'PATCH', status: 403, reason: 'rateLimitExceeded' }]
-    await gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' })
-    expect(written.map((w) => w.method)).toEqual(['POST', 'POST', 'PATCH', 'PATCH'])
+    refusing = [{ method: 'PATCH', status: 403, reason: 'rateLimitExceeded' }]
+    const error = await gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' }).catch((e) => e)
+    expect(passing(error)).toBe(true)
+    expect(written.map((w) => w.method)).toEqual(['POST', 'PATCH', 'DELETE'])
   })
 
   it('moves the weekdays the rule picks when the series moves to another day', async () => {

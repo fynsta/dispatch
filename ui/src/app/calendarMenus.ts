@@ -2,7 +2,7 @@ import { call } from '../api'
 import { named, type Command } from '../components/Palette'
 import { t } from '../i18n'
 import { computer } from '../platform'
-import { askConfirm, askListColor, askRename } from './shared'
+import { askListColor, askRename } from './shared'
 import type { SidebarScope } from './sidebars'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { TaskList } from '../../../server/api/tasks.js'
@@ -52,12 +52,12 @@ export function calendarSidebar({ calendar, tasks, data, screen }: Pick<SidebarS
   const rename = (c: CalendarInfo) => askRename(setOverlay, c.name, computer(t('On this Mac')), (name, done) => changeCalendar(c, { name }, done))
   const color = (c: CalendarInfo) => askListColor(setOverlay, c.name, (shown, done) => changeCalendar(c, { color: shown }, done))
 
-  /** Unsubscribing forgets the calendar's events, so it asks first in the palette, as a feed's does. */
   const unsubscribe = (c: CalendarInfo) =>
-    askConfirm(setOverlay, t('Unsubscribe from {feed}?', { feed: c.name }), {
-      id: 'unsubscribe',
-      label: t('Unsubscribe'),
-      group: c.name,
+    setOverlay({
+      name: 'confirm',
+      title: t('Unsubscribe from {feed}?', { feed: c.name }),
+      detail: t('Its events go with it.'),
+      confirm: t('Unsubscribe'),
       danger: true,
       run: () =>
         void call('DELETE /api/calendars/:id', { id: c.id })

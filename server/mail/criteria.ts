@@ -2,6 +2,7 @@
 // of mail answers the same search in cacheQuery.ts.
 import { ago, bytes, clauses, day, gmailLabel, isMe, type Token } from '../query.ts'
 import { bareId } from '../text/addresses.ts'
+import { addDays } from '../text/dates.ts'
 import type { SearchObject } from 'imapflow'
 
 /** A search for messages any of `list` finds; undefined for an empty list. */
@@ -49,8 +50,16 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
     case 'rfc822msgid':
       return { header: { 'message-id': bareId(value) } }
     case 'is': {
-      // Bulk mail is recognized from its headers (see isBulk in mail/messages.ts).
-      if (value.toLowerCase() === 'bulk') return { or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] }
+      // The headers isBulk (mail/messages.ts) reads; the robot senders it also counts aren't a header to search for.
+      if (value.toLowerCase() === 'bulk')
+        return {
+          or: [
+            { header: { 'list-id': true } },
+            { header: { 'list-unsubscribe': true } },
+            ...['bulk', 'list', 'junk'].map((precedence) => ({ header: { precedence } })),
+            { header: { 'auto-submitted': true }, not: { header: { 'auto-submitted': 'no' } } },
+          ],
+        }
       const flags: Record<string, SearchObject> = { unread: { seen: false }, read: { seen: true }, starred: { flagged: true }, flagged: { flagged: true } }
       const flag = flags[value.toLowerCase()]
       return flag ?? null
@@ -64,7 +73,8 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
     case 'older_than':
     case 'newer_than': {
       const date = ago(value, now)
-      return date && (key === 'older_than' ? { before: calendarDay(date) } : { since: calendarDay(date) })
+      // The whole day the age ends in; searchPage keeps those of the exact age (withinDates).
+      return date && (key === 'older_than' ? { before: calendarDay(addDays(date, 1)) } : { since: calendarDay(date) })
     }
   }
   return null

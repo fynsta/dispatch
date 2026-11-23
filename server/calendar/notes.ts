@@ -2,6 +2,8 @@
 // Teams, Meet and Zoom write their blocks in the invitee's language, so they are found by their links and the shape of
 // their numbers rather than by their words.
 
+import { meetingLinksIn, meetingService } from './meetings.ts'
+
 /** How to join a meeting by phone, and the numbers to give when joining it. */
 export type DialIn = {
   id: string | null
@@ -19,8 +21,11 @@ export type DialIn = {
  */
 export type Notes = { notes: string; link: string | null; block: string | null; dialIn: DialIn | null }
 
+/** The line of underscores Teams puts above and below its block. */
+export const TEAMS_RULE = /_{10,}/
+
 const JOIN_LINE = /^Join: (https?:\/\/\S+)[ \t]*$/m
-const TEAMS_LINE = /^\\?_{10,}[ \t]*$/gm
+const TEAMS_LINE = new RegExp(`^\\\\?${TEAMS_RULE.source}[ \\t]*$`, 'gm')
 const GOOGLE_LINE = /^-::~[:~]*::-[ \t]*$/gm
 const ZOOM_JOIN = /https:\/\/[\w.-]*zoom\.us\/j\/\d+/i
 const PHONE = /\+\d[\d ().-]{6,}\d(?:,,[\d#*,]+)?/
@@ -43,14 +48,14 @@ export const joinedNotes = ({ notes, link, block }: Omit<Notes, 'dialIn'>) => [l
 /** Where the meeting service's block is in the notes, from its first line to its last; null when there is none. */
 function blockIn(text: string): { start: number; end: number } | null {
   for (const [line, service] of [
-    [TEAMS_LINE, /teams\.(?:microsoft|live)\.com/i],
-    [GOOGLE_LINE, /meet\.google\.com/i],
+    [TEAMS_LINE, 'Teams'],
+    [GOOGLE_LINE, 'Google Meet'],
   ] as const) {
     const lines = [...text.matchAll(line)]
     if (!lines.length) continue
     const start = lines[0].index
     const end = lines.length > 1 ? lines.at(-1)!.index + lines.at(-1)![0].length : text.length
-    if (service.test(text.slice(start, end))) return { start, end }
+    if (meetingLinksIn(text.slice(start, end)).some((link) => meetingService(link) === service)) return { start, end }
   }
   return zoomBlockIn(text)
 }

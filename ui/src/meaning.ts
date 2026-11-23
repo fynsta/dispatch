@@ -12,6 +12,7 @@
  */
 
 import { fold, variants } from '../../server/text/fold.ts'
+import { oneEditApart } from '../../server/text/typos.ts'
 
 /** Synonym groups (English and German): typing one word finds the others in its group. */
 const WORDS: string[][] = [
@@ -80,19 +81,9 @@ function matesOf(word: string): string[] {
   return [...new Set(named.flat())].filter((w) => w !== word)
 }
 
-/** Whether `a` equals `b` with at most one letter wrong, missing or extra, or two swapped. */
-function near(a: string, b: string): boolean {
-  if (a === b) return true
-  if (Math.abs(a.length - b.length) > 1) return false
-  let i = 0
-  while (i < a.length && i < b.length && a[i] === b[i]) i++
-  const [restA, restB] = [a.slice(i), b.slice(i)]
-  return restA.slice(1) === restB.slice(1) || restA.slice(1) === restB || restA === restB.slice(1) || (restA[0] === restB[1] && restA[1] === restB[0] && restA.slice(2) === restB.slice(2))
-}
-
 /** Returns a word of `words` that `word` is one letter off from, whole or as far as it has been typed. */
 const nearIn = (word: string, words: string[]) =>
-  word.length >= 5 && words.find((w) => [w, w.slice(0, word.length - 1), w.slice(0, word.length), w.slice(0, word.length + 1)].some((part) => near(word, part)))
+  word.length >= 5 && words.find((w) => [w, w.slice(0, word.length - 1), w.slice(0, word.length), w.slice(0, word.length + 1)].some((part) => oneEditApart(word, part)))
 
 export type Fields = { name: string; group?: string; also?: string }
 type Fit = { score: number; via?: string }

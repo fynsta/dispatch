@@ -1,4 +1,5 @@
 import { fold } from '../text/fold.ts'
+import { shownAddress } from '../net/hosts.ts'
 import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { placeLines } from './details.ts'
@@ -130,7 +131,7 @@ function union<T>(lists: T[][], key: (item: T) => string | null, better: (kept: 
 }
 
 const placeKey = (p: Postal) => placeLines(p).map(fold).join('|')
-const siteKey = (site: string) => fold(site).replace(/^[a-z][a-z0-9+.-]*:\/\/(www\.)?/, '').replace(/\/$/, '')
+const siteKey = (site: string) => fold(shownAddress(site))
 
 /** Prefers the birthday with a year when the same day is also given without one. */
 function birthdayOf(birthdays: (string | null)[]): string | null {

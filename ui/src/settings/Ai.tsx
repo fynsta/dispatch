@@ -5,7 +5,7 @@ import { locale, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { useCalled } from '../useCalled'
 import { Group, Hint, Switch } from '../components/Controls'
-import { KeyField, ModelField, type Provider } from './ProviderFields'
+import { answering, CheckedLine, KeyField, ModelField, OPENAI, useSaving, type Checked, type Provider } from './ProviderFields'
 import type { SectionEntry } from './sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AiCatalog, AiChanges, AiProvider, AiState } from '../../../server/api/ai.js'
@@ -26,7 +26,7 @@ export const aiSection: SectionEntry = {
 
 const PROVIDERS: Record<AiProvider, Provider> = {
   anthropic: { name: 'Anthropic', keys: 'https://console.anthropic.com/settings/keys', looks: 'sk-ant-…' },
-  openai: { name: 'OpenAI', keys: 'https://platform.openai.com/api-keys', looks: 'sk-…' },
+  openai: OPENAI,
   gemini: { name: 'Google Gemini', keys: 'https://aistudio.google.com/apikey', looks: 'AIza…' },
   other: { name: phrase('Other') },
 }
@@ -53,22 +53,11 @@ export const OFF: AiState = {
  */
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
   const [catalog, setCatalog] = useState<AiCatalog | null>(null)
-  const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [checked, setChecked] = useState<Checked | null>(null)
+  const { error, save } = useSaving((changes: AiChanges) => call('PUT /api/ai', changes), onChange)
   const tabs = useId()
   const provider = state.provider ? PROVIDERS[state.provider] : null
   const reachable = state.on && !!state.provider && (state.provider === 'other' ? !!state.url : !!state.key)
-
-  async function save(changes: AiChanges) {
-    setError(null)
-    try {
-      onChange(await call('PUT /api/ai', changes))
-      return true
-    } catch (e) {
-      setError((e as Error).message)
-      return false
-    }
-  }
 
   // A different provider has different models and its own key to check.
   useEffect(() => {
@@ -85,10 +74,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
     (listed) => {
       const { models } = listed
       setCatalog(listed)
-      setChecked({
-        ok: true,
-        text: state.provider === 'other' ? tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') : tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.'),
-      })
+      setChecked(state.provider === 'other' ? answering(models) : { ok: true, text: tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.') })
       if (!state.model && models[0]) save({ model: models[0] })
     },
     { failed: (e) => (setCatalog(null), setChecked({ ok: false, text: e.message })) },
@@ -170,13 +156,13 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
                     onBlur={(e) => e.target.value.trim() !== (state.url ?? '') && save({ url: e.target.value })}
                   />
                   <Hint>{t('Any OpenAI-compatible server, such as Ollama or LM Studio.')}</Hint>
-                  {reachable && checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
+                  {reachable && <CheckedLine checked={checked} />}
                 </div>
               )}
 
               {provider && (
                 <KeyField key={state.provider} label={state.provider === 'other' ? t('Key, if it needs one') : t('Key')} saved={state.key} provider={provider} onSave={(key) => save({ key })}>
-                  {state.provider !== 'other' && reachable && checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
+                  {state.provider !== 'other' && reachable && <CheckedLine checked={checked} />}
                 </KeyField>
               )}
 

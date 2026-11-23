@@ -2,8 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { InviteCard, MessageInvite } from './Invite'
-import { dayAndHours, when } from './meetingTimes'
-import { clock, describe as dayAndTime } from '../times'
+import { clock, dayText, dayWithin, describe as dayAndTime, spanText } from '../times'
 import type { Invite } from '../../../server/api/calendar.js'
 import type { Message, Person } from '../../../server/api/mail.js'
 
@@ -278,12 +277,12 @@ describe('an invitation other mail moved', () => {
 
   it('shows the time since struck through before the later one', () => {
     const open = shown({ change: { mail: later, ...nine, location: 'Room 4.12' } })
-    expect(struck()).toEqual([dayAndHours(invite())!.hours])
-    expect(document.querySelector('.invite .booked-now')).toHaveTextContent(dayAndHours(nine)!.hours)
-    expect(document.querySelector('.invite .note-line')).toHaveTextContent(dayAndHours(nine)!.day)
+    expect(struck()).toEqual([spanText(invite(), { within: true })])
+    expect(document.querySelector('.invite .booked-now')).toHaveTextContent(spanText(nine, { within: true }))
+    expect(document.querySelector('.invite .note-line')).toHaveTextContent(dayText(dayWithin(nine)!))
     cleanup()
     shown({ change: { mail: later, start: '2026-10-23T09:00:00.000Z', end: '2026-10-23T10:00:00.000Z', location: 'Room 4.12' } })
-    expect(struck()).toEqual([when(invite())])
+    expect(struck()).toEqual([spanText(invite())])
   })
 
   it('opens the mail that moved it', () => {
@@ -310,22 +309,6 @@ describe('an invitation other mail moved', () => {
   })
 })
 
-describe('when', () => {
-  it('puts the times of one day after the day', () => {
-    const text = when({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', allDay: false })
-    expect(text.split(' · ')).toHaveLength(2)
-    expect(text).toContain(clock(new Date('2026-10-22T08:00:00.000Z')))
-  })
-
-  it('counts an all-day event to the day before its end', () => {
-    const one = when({ start: '2026-10-22', end: '2026-10-23', allDay: true })
-    expect(one).toMatch(/, all day$/)
-    expect(one).not.toContain('–')
-    const three = when({ start: '2026-10-22', end: '2026-10-25', allDay: true })
-    expect(three).toContain(new Date(2026, 9, 24).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))
-  })
-})
-
 describe('a new time', () => {
   // Anna proposes Friday afternoon for the meeting the user organizes on Thursday morning.
   const proposal = (fields: Partial<Invite> = {}) =>
@@ -347,8 +330,8 @@ describe('a new time', () => {
     const server = show(proposal())
     server.on('POST proposal', () => ({ outcome: 'moved' }))
     screen.getByText('New time proposed')
-    expect(screen.getByText(when({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' })).tagName).toBe('S')
-    screen.getByText(when({ start: '2026-10-23T12:00:00.000Z', end: '2026-10-23T13:00:00.000Z' }))
+    expect(screen.getByText(spanText({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' })).tagName).toBe('S')
+    screen.getByText(spanText({ start: '2026-10-23T12:00:00.000Z', end: '2026-10-23T13:00:00.000Z' }))
     screen.getByText('Anna Schmidt: “Dentist on Thursday. Friday?”')
     const move = screen.getByRole('button', { name: /^Move to / })
     expect(move.textContent).toContain(clock(new Date('2026-10-23T12:00:00.000Z')))
@@ -415,7 +398,7 @@ describe('a new time', () => {
     fireEvent.keyDown(note, { key: 'Enter' })
     await waitFor(() => expect(server.requests('POST rsvp/propose')).toHaveLength(1))
     expect(server.requests('POST rsvp/propose')[0].body).toMatchObject({ accountId: 'a1', uid: 7, ...monday, comment: 'Dentist first.' })
-    await screen.findByText((text) => text.includes(`You proposed ${when(monday)}`))
+    await screen.findByText((text) => text.includes(`You proposed ${spanText(monday, { inSentence: true })}`))
     expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
     expect(pressed()).toEqual(['Maybe'])
   })

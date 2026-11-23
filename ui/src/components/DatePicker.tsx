@@ -1,7 +1,10 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
-import { daysOf, useWeekStart } from '../calendar/calendar'
+import { daysOf } from '../calendar/calendar'
+import { useWeekStart } from '../weekStart'
 import { locale, t } from '../i18n'
+import { dayText } from '../times'
+import { Action } from './Action'
 import { addDays, addMonths, dayKey, dayOf, sameDay } from '../../../server/text/dates.ts'
 
 /** Picks a day ('YYYY-MM-DD') from a month grid; arrows move by day or week, Page Up/Down by month. */
@@ -37,7 +40,7 @@ export function DatePicker({ label, value, min, onChange }: { label: string; val
   return (
     <span className="date-picker" ref={root}>
       <button type="button" className="date-picker-value" aria-label={label} aria-haspopup="dialog" aria-expanded={open} data-value={value} onClick={toggle}>
-        {day.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+        {dayText(day)}
       </button>
       {open && (
         <MonthGrid
@@ -103,13 +106,9 @@ export function MonthGrid({
   return (
     <div className={['date-picker-panel', className].filter(Boolean).join(' ')} {...rest} onKeyDown={onKeyDown}>
       <div className="date-picker-head">
-        <button type="button" className="icon" aria-label={t('Month before')} onClick={() => onFocus(addMonths(focus, -1))}>
-          <ChevronLeft size={15} />
-        </button>
+        <Action icon={<ChevronLeft size={15} />} label={t('Month before')} keys="PageUp" onClick={() => onFocus(addMonths(focus, -1))} />
         <b>{first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</b>
-        <button type="button" className="icon" aria-label={t('Month after')} onClick={() => onFocus(addMonths(focus, 1))}>
-          <ChevronRight size={15} />
-        </button>
+        <Action icon={<ChevronRight size={15} />} label={t('Month after')} keys="PageDown" onClick={() => onFocus(addMonths(focus, 1))} />
       </div>
       <div className="date-picker-grid" role="grid" ref={grid}>
         {days.slice(0, 7).map((d) => (

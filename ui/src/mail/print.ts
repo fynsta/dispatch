@@ -1,10 +1,12 @@
 
-import { FEEDS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { formatPerson } from '../../../server/text/addresses.ts'
-import { language, locale, t, tn } from '../i18n'
+import { language, t, tn } from '../i18n'
 import { remoteOff, trackersIn, withoutTrackers } from './images'
-import { MAIL_COLOURS, quoteStyle } from './MailFrame'
+import { subjectOf } from './threads'
+import { MAIL_COLOURS, quoteStyle } from './mailColours'
 import { escapeHtml as escape } from '../../../server/text/escape.ts'
+import { keptTime } from '../times'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
 /** A message to print; `images` is whether its remote images show in the reader, in which case they print too. */
@@ -23,7 +25,7 @@ export function printDocument(subject: string, printed: Printed[]): { html: stri
   // No remote loading unless some message's images are shown; never scripts.
   const remoteSources = allowed.length ? ' http: https:' : ''
   const policy = `default-src 'none'; img-src data: blob:${remoteSources}; style-src 'unsafe-inline'${remoteSources}; font-src data:${remoteSources}`
-  const title = escape(subject || t('(no subject)'))
+  const title = escape(subjectOf(subject))
   const html = `<!doctype html>
 <html lang="${language()}">
 <head>
@@ -43,7 +45,7 @@ ${printed.map(messageHtml).join('\n')}
 
 function messageHtml({ summary, message, images }: Printed) {
   const feed = summary.accountId === FEEDS
-  const date = new Date(message.date || summary.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
+  const date = keptTime(new Date(message.date || summary.date))
   const line = (label: string, people: Person[]) => (people.length ? `<div class="line"><span>${label}</span> ${people.map((p) => escape(formatPerson(p))).join(', ')}</div>` : '')
   const body = message.html
     ? `<div class="mail"><template shadowrootmode="open"><style>${MAIL_STYLE}</style>${inert(message.html, images)}</template></div>`

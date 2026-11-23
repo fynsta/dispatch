@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { store, stored } from '../stored'
 import type { Mode } from '../calendar/calendar'
 import type { View } from './view'
-import type { ContactsShown } from '../people/Contacts'
+import type { ContactsShown } from '../people/contactList'
 import type { TaskMode } from '../tasks/tasks'
 import type { SectionId } from '../../../server/sections.ts'
 

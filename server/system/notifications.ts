@@ -4,13 +4,16 @@
  * sound and a preview; `vips` are addresses that always notify. `on` applies to mail only.
  */
 
-import { splitOf } from '../mail/splits.ts'
+import { notifies, splitOf } from '../mail/splits.ts'
 import { toneFile } from './tones.ts'
-import { addDays, laterToday } from '../text/dates.ts'
+import { laterToday, MORNING, on } from '../text/dates.ts'
 import type { SavedSearch, Settings } from '../api/settings.js'
 import type { Matched } from '../query.ts'
 
-export const isVip = ({ notifications = {} }: Settings, address?: string) => Boolean(address && (notifications.vips ?? []).includes(address.toLowerCase()))
+/** Whether `account` is left out of notifications, and so out of the Dock's, the menu bar's and Shortcuts' counts too. */
+export const isQuiet = ({ notifications = {} }: Settings, account: { id: string }) => Boolean(notifications.left?.includes(account.id))
+
+export const isVip =({ notifications = {} }: Settings, address?: string) => Boolean(address && (notifications.vips ?? []).includes(address.toLowerCase()))
 
 /**
  * Selects the new messages that notify, and whether with a sound. None when notifications are off; VIPs always; others
@@ -28,12 +31,12 @@ export function toNotify<M extends Matched>(
   const { notifications = {}, searches } = settings
   if (notifications.on === false) return { messages: [], ...soundOf(settings) }
   const from = notifications.from ?? 'everyone'
-  const left = notifications.left?.includes(account.id) || from === 'vips'
+  const left = isQuiet(settings, account) || from === 'vips'
   const known = from === 'people' ? writtenTo() : null
   const loud = ({ m, split }: { m: M; split?: SavedSearch }) => {
     if (isVip(settings, m.from?.address)) return true
     if (left || (known && !known.has(m.from?.address?.toLowerCase() ?? ''))) return false
-    return !split || Boolean(split.notify)
+    return notifies(split)
   }
   return {
     messages: messages
@@ -58,14 +61,8 @@ export function previewOf({ notifications = {} }: Settings, message: { snippet?:
   return text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text
 }
 
-/** When a notification's Snooze ends: later today, as the window's Later today; else tomorrow at 08:00. */
-export function snoozeUntil(now = new Date()) {
-  const later = laterToday(now)
-  if (later) return later
-  const tomorrow = addDays(now, 1)
-  tomorrow.setHours(8)
-  return tomorrow
-}
+/** When a notification's Snooze ends: later today, else tomorrow morning, as the window's first two snoozes. */
+export const snoozeUntil = (now = new Date()) => laterToday(now) ?? on(now, 1, MORNING)
 
 /** The Dock badge text: the unread count, or a dot / nothing when `badge` is 'dot' / 'none'. */
 export const badgeOf = ({ badge }: Settings, unread: number) => (!unread || badge === 'none' ? '' : badge === 'dot' ? '•' : String(unread))

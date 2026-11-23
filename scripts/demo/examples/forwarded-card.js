@@ -1,6 +1,6 @@
 // A forward shows the mail it passes on as a card: who it was from, to whom and when, then the mail as it was; a forward
 // in a forward nests. The card's sender opens their panel. A message you forward yourself shows the same way in Sent.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, top, field, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, top, field, pointAt, sent }) => {
   const seen = []
   const frame = () => $('.reader-message iframe.mail')?.contentDocument
   // Each card's head as it reads, in the frame (HTML mail) or the reader (plain text).
@@ -48,7 +48,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, top,
     await typeIn(top(), 'Ben, can you approve this?', 40)
     await sleep(1200)
     await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-    await sleep(6500)
+    await sent()
     await say('In Sent, it shows the same way', 1600)
     await press('G T', () => (keydown(document.body, 'g'), keydown(document.body, 't')))
     await until('the sent mail', () => row(/Budget for the offsite/))

@@ -1,7 +1,7 @@
 import { domainToASCII, domainToUnicode } from 'node:url'
 import libmime from 'libmime'
 import type { ParsedMail } from 'mailparser'
-import { getDomain, parse } from 'tldts'
+import { parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Person } from '../api/mail.js'
 import { forwardInText, personIn } from '../mail/forwarded.ts'
@@ -9,12 +9,15 @@ import { bareSubject } from '../mail/quoting.ts'
 import { domainOf, peopleIn } from '../text/addresses.ts'
 import { linksIn } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
-import { headerIn, headOf } from '../text/mime.ts'
+import { headerIn, headOf, unfold } from '../text/mime.ts'
 import { phrase } from '../text/i18n.ts'
 import { language, t } from '../text/words.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
-import { labelOf, related, siteOf } from './domains.ts'
+import { home, labelOf, related } from './domains.ts'
+import { destinationOf, isTracker } from './links.ts'
+import { siteOf } from '../net/hosts.ts'
+import { escapeRegExp } from '../text/patterns.ts'
 import { catalogue, catalogueCurrent, represents } from './identity.ts'
 import type { Entity } from './identity.ts'
 import { nameKey, skeleton as unicodeSkeleton } from './confusables.ts'
@@ -56,8 +59,8 @@ const FILLER = new Set(
   ),
 )
 
-/** The ICANN registrable domain, "mail.paypal.co.uk" → "paypal.co.uk"; the input itself when it has none. */
-const home = (domain?: string | null) => (domain ? (getDomain(domain, { allowPrivateDomains: false }) ?? domain).toLowerCase() : '')
+/** The first sender in From, with groups opened. */
+const senderOf = (parsed: ParsedMail) => peopleIn(parsed.from)[0]
 /** A domain for display; punycode domains are shown as Unicode with the real form in parentheses: "pаypal.com (xn--pypal-4ve.com)". */
 const shown = (domain: string) => (domain.includes('xn--') ? `${domainToUnicode(domain)} (${domain})` : domain)
 
@@ -67,7 +70,7 @@ const shown = (domain: string) => (domain.includes('xn--') ? `${domainToUnicode(
  * other mail may imitate).
  */
 export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = [] }: { account?: Receiver; known?: Set<string>; own?: string[] } = {}) {
-  const from = [parsed.from?.value ?? []].flat()[0]
+  const from = senderOf(parsed)
   const address = from?.address?.toLowerCase()
   if (!address?.includes('@')) return []
   // mailparser returns internationalized domains as Unicode; compare their ASCII (punycode) form.
@@ -118,7 +121,7 @@ const saysItsFrom = (what: Subject, claimed: string, domain: string) =>
  * to give elsewhere. `names` are the people the user writes to, by address.
  */
 export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: Receiver; names: ReadonlyMap<string, string> }) {
-  const from = [parsed.from?.value ?? []].flat()[0]
+  const from = senderOf(parsed)
   const address = from?.address?.toLowerCase()
   if (!address?.includes('@') || names.has(address)) return []
   const domain = domainToASCII(domainOf(address)) || domainOf(address)
@@ -139,44 +142,6 @@ function addressesNamed(name: string, names: ReadonlyMap<string, string>) {
 /** A person's name compared by look, without what follows a "|" ("Anna Schmidt | Example Inc"). */
 const personKey = (name: string) => nameKey(name.split('|')[0]).replace(/\s+/g, ' ').trim()
 
-// Click-tracking domains used by newsletters; a link through one doesn't reveal its final destination.
-const TRACKERS = new Set(
-  'list-manage.com mailchimp.com sendgrid.net mandrillapp.com mailgun.org mailgun.net sparkpostmail.com hubspotlinks.com hs-analytics.net exacttarget.com mailjet.com mjt.lu sendibt2.com sendibt3.com brevo.com klclick.com klclick1.com klclick2.com klclick3.com rs6.net awstrack.me cmail19.com cmail20.com createsend.com convertkit-mail.com convertkit-mail2.com inflection.io mlsend.com urldefense.com mimecast.com mimecastprotect.com'.split(' '),
-)
-// Newsletter platforms where anyone can publish a page: only their click addresses count as trackers.
-const PLATFORM_CLICKS = /^(?:substack\.com\/redirect\/|[\w-]+\.mg[\w-]*\.substack\.com\/|link\.mail\.beehiiv\.com\/)/
-
-function isTracker(href: string) {
-  if (!URL.canParse(href)) return false
-  const { hostname, pathname } = new URL(href)
-  return TRACKERS.has(home(hostname)) || PLATFORM_CLICKS.test(hostname + pathname)
-}
-
-/** Whether a link goes through a known click tracker, which counts the visit. */
-export const throughTracker = (href: string) => hopsOf(href).some(isTracker)
-
-/** Where a link ends up once provider wrappers and click trackers that show their destination are unwrapped. */
-export const destinationOf = (href: string) => hopsOf(href).at(-1)!
-
-/** The addresses a link passes through: itself, then each address a wrapper or tracker carries in its query. */
-export function hopsOf(href: string) {
-  const hops = [href]
-  while (hops.length <= 8 && URL.canParse(hops.at(-1)!)) {
-    const inner = innerOf(new URL(hops.at(-1)!))
-    if (!inner || !/^https?:\/\//i.test(inner) || !URL.canParse(inner)) break
-    hops.push(inner)
-  }
-  return hops
-}
-
-/** The address a Microsoft Safe Link, Google's /url redirect or Inflection's click tracker carries in its query. */
-function innerOf(url: URL) {
-  const host = url.hostname, site = siteOf(host)
-  if (host === 'safelinks.protection.outlook.com' || host.endsWith('.safelinks.protection.outlook.com')) return url.searchParams.get('url')
-  if (labelOf(host) === 'google' && (host === site || host === `www.${site}`) && represents(GOOGLE, host))
-    return url.pathname === '/url' ? url.searchParams.get('q') ?? url.searchParams.get('url') : null
-  return home(host) === 'inflection.io' && url.pathname.endsWith('/redirect') ? url.searchParams.get('redirect') : null
-}
 
 const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em|rem|%)?|opacity\s*:\s*0|max-height\s*:\s*0|width\s*:\s*0)\s*(?:!important\s*)?(?:;|$)/i
 
@@ -194,7 +159,6 @@ function shownText(element: Element) {
   }
   return text
 }
-const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
 
 /**
  * Links in the message HTML whose text is an address on a different site than the link goes to ("www.paypal.com"
@@ -203,7 +167,7 @@ const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
  */
 export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
   if (!parsed.html || fromUser(parsed, own, account)) return []
-  const sender = home(domainOf([parsed.from?.value ?? []].flat()[0]?.address))
+  const sender = home(domainOf(senderOf(parsed)?.address))
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
@@ -305,7 +269,7 @@ function openStorageIn(parsed: ParsedMail) {
  * they deliver; other servers are taken to have delivered mail they marked with Return-Path or Delivered-To.
  */
 function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
-  const address = [parsed.from?.value ?? []].flat()[0]?.address?.toLowerCase()
+  const address = senderOf(parsed)?.address?.toLowerCase()
   if (!address || !own.some((o) => o.toLowerCase() === address)) return false
   const lines = parsed.headerLines ?? []
   const domain = domainOf(address)
@@ -397,7 +361,7 @@ function checkers(account?: Receiver): string[] {
  * Comments are dropped; a header without an authserv-id (as Microsoft writes it) has results from its first part.
  */
 export function readResults(value: string) {
-  let text = value.replace(/\r?\n[ \t]+/g, ' ')
+  let text = unfold(value)
   for (let last = null; last !== text; ) (last = text), (text = text.replace(/\([^()]*\)/g, ' '))
   const parts = text.split(';').map((p) => p.trim()).filter(Boolean)
   const authserv = parts[0] && !/^[\w.-]+\s*=/.test(parts[0]) ? parts.shift()!.split(/\s+/)[0].toLowerCase() : null
@@ -420,7 +384,7 @@ export function validatedMark(parsed: ParsedMail, account?: Receiver) {
   // Header position on an unknown provider is good enough for a warning but not for positive evidence.
   const known = (account?.kind && PROVIDERS[account.kind]) || Object.keys(CHECKERS).some((d) => home(account?.imap?.host) === d)
   if (!known) return null
-  const domain = domainToASCII(domainOf(peopleIn(parsed.from)[0]?.address ?? ''))
+  const domain = domainToASCII(domainOf(senderOf(parsed)?.address ?? ''))
   if (!domain) return null
   const results = trustedResults(parsed.headerLines ?? [], account) ?? []
   const dmarc = results.find((r) => r.method === 'dmarc')
@@ -472,7 +436,7 @@ export function claimedSender(fullName: string, domain: string) {
   }
   const longest = claims.toSorted((a, b) => b.length - a.length)[0]
   if (!longest) return null
-  if (!bare(longest.written).includes(bare(longest.said))) return t('“{written}” (made to look like {said})', { written: longest.written, said: longest.said })
+  if (!bare(longest.written).includes(bare(longest.said))) return t('“{written}” (made to look like {said})', longest)
   return displayed(name, longest.said) ?? longest.said
 }
 
@@ -498,7 +462,7 @@ function nearBrand(words: string[]) {
 }
 
 /** A name's words in look-alike-normalized form, without punctuation: "HM Revenue & Customs" → hm, revenue, customs. */
-const wordsOf = (text: string) => look(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+const wordsOf = (text: string) => nameKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
 // Each brand's names, longest first, with their words and joined letters; computed once and cached.
 type BrandName = { said: string; pieces: string[]; whole: string }
@@ -554,7 +518,9 @@ const bare = (text: string) => text.replace(/\p{Cf}/gu, '').normalize('NFKC').to
 
 /** The brand as the sender's name spells it ("PayPal" for "paypal"); null when the name writes it differently. */
 const displayed = (name: string, said: string) =>
-  name.normalize('NFKC').match(new RegExp(said.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
+  name.normalize('NFKC').match(new RegExp(said.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(escapeRegExp).join('[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
+
+const looksLikeHint = (what: string, site: string, other: string) => t('{what} was sent from {site}, which looks like {other} but isn’t.', { what, site: shown(site), other })
 
 /**
  * A sentence when `domain` only looks like one of `others` or like one of the most imitated domains; else null.
@@ -578,12 +544,10 @@ function lookalike(domain: string, others: string[], subject: Subject = MESSAGE.
   for (const other of candidates) {
     // The same name under another TLD (company.de vs company.com) is usually the same company.
     const otherLabel = TARGET_LABELS.get(other) ?? labelOf(other)
-    if (otherLabel && (otherLabel !== label || at !== home(at)) && looksLike(label, otherLabel) && !related(at, other)) {
-      return t('{what} was sent from {site}, which looks like {other} but isn’t.', { what, site: shown(at), other })
-    }
+    if (otherLabel && (otherLabel !== label || at !== home(at)) && looksLike(label, otherLabel) && !related(at, other)) return looksLikeHint(what, at, other)
   }
   const popular = popularLike(at, label)
-  if (popular) return t('{what} was sent from {site}, which looks like {other} but isn’t.', { what, site: shown(at), other: popular })
+  if (popular) return looksLikeHint(what, at, popular)
   const brand = brandOf(label, domain)
   if (brand) return t('{what} was sent from {site}, which uses {brand}’s name.', { what, site: shown(at), brand })
   return null
@@ -632,9 +596,6 @@ export function looksLike(a: string, b: string, looks: (text: string) => string 
 
 /** UTS #39 skeleton of a domain name, in Unicode. */
 const skeleton = (name: string) => unicodeSkeleton(domainToUnicode(name).toLowerCase()).toLowerCase()
-
-/** Name key for look-alike matching: no invisible characters or accents, lowercase, confusables folded. */
-const look = nameKey
 
 const POPULAR = new Set(popularDomains)
 const TARGETS = [...new Set([...popularDomains.slice(0, topCount), ...catalogue.flatMap((e) => e.assertions.map((a) => a.host))])]

@@ -3,14 +3,17 @@
 // mail's do, and its links are never loaded.
 import { parseHTML } from 'linkedom'
 import { get } from '../net/http.ts'
+import { expiring } from '../expiring.ts'
 import { pointsInside } from '../net/public-only.ts'
-import { throughTracker } from '../trust/phishing.ts'
+import { shownHost } from '../net/hosts.ts'
+import { absolute, iconLinks } from './pages.ts'
+import { throughTracker } from '../trust/links.ts'
 import type { LinkPreview } from '../api/feeds.js'
 
 const KEPT = 60 * 60_000
 const LARGEST = 2 * 1024 * 1024
 
-const known = new Map<string, { preview: Promise<LinkPreview | null>; at: number }>()
+const known = expiring<string, Promise<LinkPreview | null>>(KEPT)
 
 /** Whether a link may be loaded to preview it: a web page, not through a tracker that would count it as a click. */
 export function mayLoad(link: string) {
@@ -20,10 +23,9 @@ export function mayLoad(link: string) {
 }
 
 /** A picture's address on the public web; none inside the user's network, as the window loads it as it is. */
-function absolute(href: string | null | undefined, base: string) {
-  if (!href || !URL.canParse(href, base)) return null
-  const url = new URL(href, base)
-  return /^https?:$/.test(url.protocol) && !pointsInside(url) ? url.href : null
+function outside(href: string | null | undefined, base: string) {
+  const at = absolute(href, base)
+  return at && !pointsInside(at) ? at : null
 }
 
 /** What a page's head says of it, or null when it has no title. */
@@ -35,9 +37,9 @@ function headOf(html: string, url: string): LinkPreview | null {
   return {
     title,
     description: meta('og:description', 'twitter:description', 'description'),
-    image: absolute(meta('og:image', 'twitter:image'), url),
-    site: meta('og:site_name') ?? new URL(url).hostname.replace(/^www\./, ''),
-    icon: absolute(document.querySelector('link[rel~="icon"]')?.getAttribute('href') ?? '/favicon.ico', url),
+    image: outside(meta('og:image', 'twitter:image'), url),
+    site: meta('og:site_name') ?? shownHost(url),
+    icon: outside(iconLinks(html, url)[0], url),
   }
 }
 
@@ -46,7 +48,7 @@ async function article(url: URL): Promise<LinkPreview | null> {
   const title = url.pathname.slice('/wiki/'.length)
   const summary = await get(`${url.origin}/api/rest_v1/page/summary/${title}`, { accept: 'application/json', largest: LARGEST })
   const { title: shown, extract, thumbnail } = JSON.parse(summary.body)
-  return shown ? { title: shown, description: extract || null, image: absolute(thumbnail?.source, url.href), site: 'Wikipedia', icon: `${url.origin}/favicon.ico` } : null
+  return shown ? { title: shown, description: extract || null, image: outside(thumbnail?.source, url.href), site: 'Wikipedia', icon: `${url.origin}/favicon.ico` } : null
 }
 
 const isArticle = (url: URL) => /(^|\.)wikipedia\.org$/.test(url.hostname) && /^\/wiki\/[^/:]+$/.test(url.pathname)
@@ -62,8 +64,8 @@ async function load(link: string): Promise<LinkPreview | null> {
 /** A link's preview, kept a while. */
 export function preview(link: string) {
   const kept = known.get(link)
-  if (kept && kept.at > Date.now() - KEPT) return kept.preview
+  if (kept) return kept
   const loading = load(link)
-  known.set(link, { preview: loading, at: Date.now() })
+  known.set(link, loading)
   return loading
 }

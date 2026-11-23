@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { CONTACTS, FEEDS } from '../api'
+import { CONTACTS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { accountName } from '../../../server/accounts/names.ts'
-import { folderName, roleName } from '../mail/folders'
+import { folderAt, folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../mail/searches'
@@ -118,7 +119,7 @@ export function useSearches({
   function whereOf(saved: SavedSearch) {
     const account = accountOf(saved.account)
     if (!account) return saved.role ? t('{folder}, all accounts', { folder: roleName(saved.role) }) : t('All accounts')
-    const folder = saved.folder && folders[account.id]?.find((f) => f.path === saved.folder)
+    const folder = saved.folder && folderAt(folders, { account: account.id, folder: saved.folder })
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
   }
 

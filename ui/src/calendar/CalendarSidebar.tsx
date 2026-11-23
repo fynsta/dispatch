@@ -3,12 +3,12 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { accountName } from '../../../server/accounts/names.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { MonthGrid } from '../components/DatePicker'
-import { CheckDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { CheckDot, NavGroup, NavItem, NavRows, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { useKey } from '../keys'
 import { AccountBadge } from '../components/AccountBadge'
 import { inOrder, spotIn, useOrders, type Named } from '../order'
-import { listColor, listGroups, ownName, soleList } from '../tasks/tasks'
+import { listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from './calendar'
 import type { Command } from '../components/Palette'
 import type { CalendarSpot } from '../app/calendarMenus'
@@ -94,7 +94,7 @@ export function CalendarSidebar({
       <NavItem
         key={`tasks ${list.id}`}
         {...reorder.row(spotIn('taskLists', list.source, list.id))}
-        icon={<CheckDot color={listColor(list, accounts)} on={on} round />}
+        icon={<CheckDot color={colorOf(list, accounts)} on={on} round />}
         label={name}
         aria-pressed={on}
         title={on ? t('Hide the tasks of {name}', { name }) : t('Show the tasks of {name}', { name })}
@@ -106,20 +106,17 @@ export function CalendarSidebar({
   /** A group of calendars and task lists; an account's is dragged among the accounts by its head. */
   const group = (id: string, name: string, list: CalendarInfo[], spot: CalendarSpot, badge?: ReactNode, lists: TaskList[] = [], account?: Named<'calendarAccounts'>) => {
     if (!list.length && !lists.length) return null
-    const headed = account && reorder.headed(account)
+    const { head, ...headed } = (account && reorder.headed(account)) || {}
+    const rows = [...list.map(row), ...lists.map(taskRow)]
+    if (!list.length && soleList({ name, lists }))
+      return (
+        <NavRows key={id} {...headed}>
+          {rows}
+        </NavRows>
+      )
     return (
-      <NavGroup
-        key={id}
-        name={name}
-        badge={badge}
-        open={!collapsed.includes(id)}
-        flat={!list.length && soleList({ name, lists })}
-        onToggle={() => onCollapse(id)}
-        {...headed}
-        head={{ ...headed?.head, onContextMenu: (e) => openMenu(e, spot) }}
-      >
-        {list.map(row)}
-        {lists.map(taskRow)}
+      <NavGroup key={id} name={name} badge={badge} open={!collapsed.includes(id)} onToggle={() => onCollapse(id)} {...headed} head={{ ...head, onContextMenu: (e) => openMenu(e, spot) }}>
+        {rows}
       </NavGroup>
     )
   }
@@ -147,9 +144,7 @@ export function CalendarSidebar({
       {calendars
         .filter((c) => c.source === 'birthdays')
         .map((c) => (
-          <NavGroup key={c.id} name={c.name} open flat onToggle={() => {}}>
-            {row(c)}
-          </NavGroup>
+          <NavRows key={c.id}>{row(c)}</NavRows>
         ))}
       {listGroups(shownLists, accounts)
         .filter((g) => !g.account)

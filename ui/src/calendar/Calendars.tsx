@@ -5,13 +5,14 @@ import { call } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Choice, Group, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
-import { dayName } from './calendar'
-import { AccountTitle, Offer, SourceRow } from '../settings/Connections'
+import { AccountTitle, SourceRow } from '../settings/Connections'
+import { Offer } from '../components/Offer'
 import { t } from '../i18n'
 import { SubscribeForm } from '../components/SubscribeForm'
 import { composingKey } from '../keys'
-import { shortDate } from '../times'
+import { shortDate, weekdayName } from '../times'
 import { useWork } from '../useWork'
+import { colorOf } from './calendar'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
@@ -33,21 +34,19 @@ export const calendarsSection: SectionEntry = {
 /** Dialog to subscribe to a calendar by the URL of an .ics file or webcal:// link. */
 export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <SubscribeForm
-        icon={<CalendarDays size={16} />}
-        label={t('Calendar address')}
-        placeholder={t('Subscribe to a calendar… its .ics or webcal:// address')}
-        fetching={t('Fetching the calendar…')}
-        hint={t('Press Enter to subscribe.')}
-        subscribe={async (url) => {
-          const calendar = await call('POST /api/calendars', { url })
-          onClose()
-          onDone(calendar)
-        }}
-        onClose={onClose}
-      />
-    </div>
+    <SubscribeForm
+      icon={<CalendarDays size={16} />}
+      label={t('Calendar address')}
+      placeholder={t('Subscribe to a calendar… its .ics or webcal:// address')}
+      fetching={t('Fetching the calendar…')}
+      hint={t('Press Enter to subscribe.')}
+      subscribe={async (url) => {
+        const calendar = await call('POST /api/calendars', { url })
+        onClose()
+        onDone(calendar)
+      }}
+      onClose={onClose}
+    />
   )
 }
 
@@ -88,12 +87,11 @@ export function CalendarSettings({
   /** Refetches the calendars and accounts after a change. */
   onChanged: () => Promise<unknown>
 }) {
-  const { busy, working, error, run } = useWork(onChanged)
+  const { busy, working, error, failure, run } = useWork(onChanged)
   // The account whose CalDAV server address is being entered, and the typed address.
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
   // Google or Microsoft account that must sign in again (to grant calendar access) before its calendars show.
-  const [needsAccess, setNeedsAccess] = useState<string | null>(null)
-  const [shown, setShown] = useState(accounts)
+  const needsAccess = failure?.error.access ? failure.key : null
 
   function rename(calendar: CalendarInfo, name: string) {
     if (name.trim() === calendar.name) return
@@ -102,21 +100,10 @@ export function CalendarSettings({
 
   const showFor = (account: Account, url = '') =>
     run(async () => {
-      try {
-        const saved = await call('POST /api/accounts/:id/calendar', { id: account.id }, { url })
-        setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: saved.calendar } : a)))
-        setAsking(null)
-        setNeedsAccess(null)
-      } catch (e) {
-        if ((e as { access?: string }).access) setNeedsAccess(account.id)
-        throw e
-      }
+      await call('POST /api/accounts/:id/calendar', { id: account.id }, { url })
+      setAsking(null)
     }, account.id)
-  const stopFor = (account: Account) =>
-    run(async () => {
-      await call('DELETE /api/accounts/:id/calendar', { id: account.id })
-      setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: null } : a)))
-    }, account.id)
+  const stopFor = (account: Account) => run(() => call('DELETE /api/accounts/:id/calendar', { id: account.id }), account.id)
 
   const row = (calendar: CalendarInfo) => (
     <SourceRow
@@ -128,7 +115,7 @@ export function CalendarSettings({
           type="color"
           className="calendar-color"
           aria-label={t('Color of {name}', { name: calendar.name })}
-          value={hexColor(calendar.color) ?? '#1badf8'}
+          value={hexColor(colorOf(calendar, accounts)) ?? getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}
           onChange={(e) => run(() => call('PATCH /api/calendars/:id', { id: calendar.id }, { color: e.target.value }), calendar.id)}
         />
       }
@@ -143,11 +130,11 @@ export function CalendarSettings({
       }
       url={calendar.url}
       error={calendar.error}
-      status={calendar.checked && t('Fetched {when}', { when: shortDate(calendar.checked) })}
+      status={calendar.checked && t('Fetched {when}', { when: shortDate(calendar.checked, { inSentence: true }) })}
       refresh={{ title: t('Fetch now'), label: t('Fetch {name} now', { name: calendar.name }), run: () => run(() => call('POST /api/calendars/refresh', { id: calendar.id }), calendar.id) }}
       remove={
         calendar.source === 'subscription'
-          ? { title: t('Unsubscribe'), label: t('Unsubscribe from {name}', { name: calendar.name }), run: () => run(() => call('DELETE /api/calendars/:id', { id: calendar.id }), calendar.id) }
+          ? { title: t('Unsubscribe'), label: t('Unsubscribe from {name}', { name: calendar.name }), ask: t('Unsubscribe from {feed}?', { feed: calendar.name }), run: () => run(() => call('DELETE /api/calendars/:id', { id: calendar.id }), calendar.id) }
           : undefined
       }
     />
@@ -164,7 +151,7 @@ export function CalendarSettings({
     <div className="calendars connections">
       {calendars === null && !error && <span className="spinner" />}
 
-      {shown.map((account) => {
+      {accounts.map((account) => {
         const own = calendars?.filter((c) => c.source === account.id) ?? []
         return (
           <Group
@@ -194,11 +181,10 @@ export function CalendarSettings({
             ) : (
               <Offer text={t('Not shown')}>{access(account)}</Offer>
             )}
-            {/* A shared mailbox's calendar access comes from the account it is opened through. */}
             {needsAccess === account.id && (
               <AllowAccess
-                account={(account.via && accounts.find((a) => a.id === account.via)) || account}
-                permission={account.via ? 'shared-calendars' : 'calendars'}
+                account={accounts.find((a) => a.id === failure?.error.accountId) ?? account}
+                permission={failure?.error.permission}
                 onAllowed={() => showFor(account)}
               />
             )}
@@ -224,7 +210,7 @@ export function CalendarSettings({
 
       <Group title={t('Display')}>
         <Choice label={t('Second time zone')} value={zone} options={[['', t('Off')], ...zoneChoices(zone || undefined)]} onChange={onZone} />
-        <Choice label={t('Week starts on')} value={weekStart} options={[1, 0, 6].map((day) => [day, dayName(day)])} onChange={onWeekStart} />
+        <Choice label={t('Week starts on')} value={weekStart} options={[1, 0, 6].map((day) => [day, weekdayName(day)])} onChange={onWeekStart} />
         {onDeclinedHidden && <Switch label={t('Hide declined events')} checked={declinedHidden} onChange={onDeclinedHidden} />}
         {onDoneHidden && <Switch label={t('Hide done tasks')} checked={doneHidden} onChange={onDoneHidden} />}
       </Group>

@@ -17,6 +17,7 @@ describe('sending', () => {
     expect(mayHaveGone(fetchFailed('UND_ERR_SOCKET'))).toBe(true)
     expect(mayHaveGone(fetchFailed('ECONNRESET'))).toBe(true)
     expect(mayHaveGone(fetchFailed('UND_ERR_HEADERS_TIMEOUT'))).toBe(true)
+    expect(mayHaveGone(new Error('Gmail took too long to answer.', { cause: new DOMException('The operation timed out.', 'TimeoutError') }))).toBe(true)
     expect(mayHaveGone(fetchFailed('UND_ERR_CONNECT_TIMEOUT'))).toBe(false)
     expect(mayHaveGone(fetchFailed('ENOTFOUND'))).toBe(false)
     expect(mayHaveGone(fetchFailed('ECONNREFUSED'))).toBe(false)
@@ -24,7 +25,9 @@ describe('sending', () => {
 
   it('says what a failed send means', () => {
     expect(failureOf(Object.assign(new Error('read ECONNRESET'), { code: 'ESOCKET', originalCode: 'ECONNRESET' }))).toBe('mayHaveGone')
-    expect(failureOf(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }))).toBe('unreachable')
+    expect(failureOf(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }))).toBe('later')
+    expect(failureOf(Object.assign(new Error('Message failed: 451 try again later'), { responseCode: 451 }))).toBe('later')
+    expect(failureOf(Object.assign(new Error('Too many requests.'), { status: 429 }))).toBe('later')
     expect(failureOf(Object.assign(new Error('Message failed: 554 rejected'), { responseCode: 554 }))).toBe('refused')
   })
 

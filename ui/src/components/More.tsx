@@ -1,8 +1,9 @@
 import { Ellipsis } from 'lucide-react'
 import { useState, type MouseEvent } from 'react'
 import { t } from '../i18n'
-import { titled, untitled } from '../keys'
-import { ContextMenu } from './ContextMenu'
+import { untitled } from '../keys'
+import { Action } from './Action'
+import { below, ContextMenu, type MenuPlace } from './ContextMenu'
 import type { Command } from './Palette'
 
 /**
@@ -10,9 +11,8 @@ import type { Command } from './Palette'
  * them with their keys and ticks pressed ones. A divider in the row becomes a separator.
  */
 export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLButtonElement[]; size: number; className: string }) {
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const [menu, setMenu] = useState<(MenuPlace & { items: Command[] }) | null>(null)
   const open = (e: MouseEvent<HTMLButtonElement>) => {
-    const at = e.currentTarget.getBoundingClientRect()
     const groups = new Map<Element | null, string>()
     const items = of(e.currentTarget).map((button, i): Command => {
       const group = button.closest('.group, .actions')
@@ -27,15 +27,11 @@ export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLB
         run: () => button.click(),
       }
     })
-    // Opens downward from the window head, upward from the foot of a message.
-    const below = at.bottom < window.innerHeight / 2
-    setMenu({ x: at.left, y: below ? at.bottom + 4 : at.top - 4 - items.length * 32 - 8, items })
+    setMenu({ ...below(e.currentTarget), items })
   }
   return (
     <>
-      <button className={`icon ${className}`} title={titled(t('More'), undefined)} aria-label={t('More')} aria-haspopup="menu" onClick={open}>
-        <Ellipsis size={size} />
-      </button>
+      <Action className={className} icon={<Ellipsis size={size} />} label={t('More')} aria-haspopup="menu" onClick={open} />
       {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
     </>
   )

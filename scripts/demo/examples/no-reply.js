@@ -1,5 +1,5 @@
 // Sending asks first when a recipient is an address nobody reads, and Remove it takes it out.
-async ({ sleep, $, say, press, keydown, keyHere, click, button, row, top, typeIn }) => {
+async ({ sleep, $, say, press, keydown, keyHere, click, button, row, top, typeIn, sent }) => {
   const seen = []
   const asked = () => $('.ask')?.textContent.trim() ?? 'nothing'
   const to = () => [...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title')).join(', ')
@@ -22,8 +22,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click, button, row, top, typeIn
   await say('Remove it leaves the others', 2000)
   await press('⌘↵', send)
   seen.push(`after ⌘↵: ${open()}`)
-  // Sending waits five seconds, in which Z takes it back.
-  await sleep(6500)
+  await sent()
   await say('')
   return seen
 }

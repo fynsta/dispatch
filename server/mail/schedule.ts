@@ -1,25 +1,27 @@
 import { randomUUID } from 'node:crypto'
 import { wokenNow } from './woken.ts'
-import { isTime } from '../text/dates.ts'
+import { DAY_MS, isTime } from '../text/dates.ts'
 import { findAccount, getAccount, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
-import { moveFrom, onMoved, onUndone } from './moving.ts'
+import { moveFrom, onMoved, onUndone, undoMove } from './moving.ts'
 import * as outbox from './outbox.ts'
 import * as reach from '../net/reach.ts'
 import * as scheduler from '../scheduler.ts'
 import * as smtp from './send.ts'
-import { afterSent, failureOf, nameOf, onSent, reason, sentNotice, type Failure } from './sending.ts'
+import { afterSent, failureOf, draftName, onSent, reason, sentNotice, type Failure } from './sending.ts'
 import { t } from '../text/words.ts'
 import type { Draft, Sent } from '../api/compose.js'
 import type { Action, Back, Moved } from './outboxActions.ts'
 import type { Loop } from '../scheduler.ts'
 import type { Broadcast } from '../events.js'
-import type { Conversation, Snoozing, Summary } from '../api/mail.js'
+import type { Conversation, Restored, Snoozing, Summary } from '../api/mail.js'
 import type { Went } from './send.ts'
 import * as folders from './folders.ts'
 import * as changes from './changes.ts'
 import { answeredBySomeone } from './finding.ts'
+import { addressesOf } from './identities.ts'
+import { ownBy } from '../text/addresses.ts'
 import * as mailDrafts from './drafts.ts'
 
 /*
@@ -67,7 +69,7 @@ export const saveJobs = (list: Job[]) => writeData('schedule.json', list)
 // hands the job over again, by which time it may already have run and left the job list.
 const taken = (): { id: string; at: string }[] => readData('taken.json', [])
 function saveTaken(list: { id: string; at: string }[]) {
-  const since = new Date(Date.now() - 2 * 24 * 3600_000).toISOString()
+  const since = new Date(Date.now() - 2 * DAY_MS).toISOString()
   writeData('taken.json', list.filter((entry) => entry.at > since))
 }
 
@@ -207,9 +209,24 @@ export function snoozedHere() {
 }
 
 /** Cancels a user-only snooze (what undoing it does). */
-export function unsnoozeHere(id: string) {
+function unsnoozeHere(id: string) {
   drop(id)
   changed()
+}
+
+/** Undoes moves, returning each message's folder and its new UID there. A user-only snooze moved nothing, so its messages stay where they are. */
+export async function undoMoves(moves: Moved[]) {
+  const restored: Restored[] = []
+  for (const move of moves) {
+    if (move.here) {
+      unsnoozeHere(move.here)
+      restored.push(...move.messages.map((message) => ({ accountId: move.accountId, folder: move.to, was: message.was, uid: message.uid })))
+      continue
+    }
+    const messages = await undoMove(move)
+    restored.push(...(messages ?? []).map((message) => ({ accountId: move.accountId, folder: move.to, ...message })))
+  }
+  return restored
 }
 
 /**
@@ -264,7 +281,8 @@ onUndone(resnooze)
 
 /** A new reply to a snoozed conversation wakes it immediately; a reply to a message with a reminder cancels the reminder. */
 export function answered(account: Account, messages: Summary[]) {
-  const theirs = messages.filter((m) => m.from?.address?.toLowerCase() !== account.email)
+  const isOwn = ownBy(addressesOf(account))
+  const theirs = messages.filter((m) => !isOwn(m.from ?? {}))
   const before = jobs()
   const after = before.filter((j) => j.kind !== 'remind' || j.accountId !== account.id || !theirs.some((m) => m.parents.includes(j.messageId)))
   if (after.length !== before.length) {
@@ -311,6 +329,9 @@ export const release = (id: string) => waiting.delete(id)
 
 /** Whether a message is currently held for the Undo window. */
 export const holding = () => jobs().some((j) => j.held)
+
+/** Whether the draft kept here as `kept` was sent and is held for the Undo window. */
+export const holds = (kept: string) => jobs().some((j) => j.kind === 'send' && j.held && j.draft.kept === kept)
 
 /** Sends everything held for Undo immediately as Dispatch quits; resolves when each has gone or failed. */
 export async function leaving() {
@@ -462,8 +483,8 @@ const backInDrafts = async (account: Account, draft: Draft) => mailDrafts.saveDr
 /** What to say of a message put back in Drafts after it failed with `error`, `gone` if it may have gone nonetheless. */
 const notSent = (draft: Draft, gone: boolean, error: string) =>
   gone
-    ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name: nameOf(draft), error })
-    : t('{name} was not sent ({error}). It is in Drafts.', { name: nameOf(draft), error })
+    ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name: draftName(draft), error })
+    : t('{name} was not sent ({error}). It is in Drafts.', { name: draftName(draft), error })
 
 /**
  * Sends a scheduled message. It is marked as sending first so nothing sends it twice, and leaves the schedule once sent.
@@ -489,9 +510,9 @@ async function send(job: Send) {
       const failure = failureOf(e)
       const gone = failure === 'mayHaveGone'
       // Sent while offline, it waits for the server rather than going back to Drafts, which also live on the server.
-      if (job.soon && failure === 'unreachable') {
+      if (job.soon && failure === 'later') {
         setAside({ sending: undefined, retry: retryAt(), error: reason(e) })
-        log.warn('schedule: not sent yet, the server cannot be reached', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
+        log.warn('schedule: not sent yet, the server cannot take it now', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
         return changed()
       }
       try {
@@ -569,7 +590,7 @@ async function unsure(job: Send) {
     if (!(job.held && draft.saved)) await backInDrafts(account, draft)
     drop(job.id)
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
-    emit({ type: 'notice', text: t('{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.', { name: nameOf(draft) }), alert: true })
+    emit({ type: 'notice', text: t('{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.', { name: draftName(draft) }), alert: true })
   } catch (e) {
     setJob(job.id, { retry: retryAt(), error: reason(e) })
     log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
@@ -585,7 +606,7 @@ function orphaned(job: Send) {
   setJob(job.id, { retry: retryAt(), error: t('its account was removed from Dispatch'), orphaned: true })
   if (!job.orphaned) {
     log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
-    emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name: nameOf(job.draft) }), alert: true })
+    emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name: draftName(job.draft) }), alert: true })
   }
   changed()
 }

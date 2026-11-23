@@ -1,19 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { call } from '../api'
 import { accountName } from '../../../server/accounts/names.ts'
-import { applyAppearance } from '../appearance'
+import { useWindowLooks } from '../appearance'
 import { bodyStore, type Bodies } from '../mail/bodies'
 import { conversationStore, type Conversations } from '../mail/conversations'
-import { folderName } from '../mail/folders'
+import { folderAt, folderName } from '../mail/folders'
 import { inOrder } from '../order'
-import { setLanguage, t, useLanguage } from '../i18n'
-import { setWeekStart } from '../calendar/calendar'
+import { t } from '../i18n'
+import { setWeekStart } from '../weekStart'
 import type { Keymap } from '../../../server/keys.ts'
 import { keymapOf } from '../keys'
 import { hideSplash } from '../splash'
 import { useToasting, type Toasting } from './toast'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { DraftReply, Folder, Muted, Person } from '../../../server/api/mail.js'
+import { ownBy } from '../../../server/text/addresses.ts'
 import type { KeptDraft, Outbox } from '../../../server/api/compose.js'
 import type { Reminder, Scheduled } from '../../../server/api/later.js'
 import type { Settings } from '../../../server/api/settings.js'
@@ -56,7 +57,7 @@ export type Data = Counts & {
   nameOf: (id?: string) => string
   roleOf: (accountId: string, path: string) => string | null
   folderLabelOf: (accountId: string, path: string) => string
-  /** Whether the person is one of the user's accounts. */
+  /** Whether the person is the user: at one of their accounts' or send-as addresses. */
   isOwn: (p: Person) => boolean
   /** Every address the user has: the accounts' and those they send as, lowercased. */
   ownAddresses: string[]
@@ -73,7 +74,7 @@ export type Data = Counts & {
   refreshSettings: (...keys: (keyof Settings)[]) => Promise<void>
   keymap: Keymap
   /** A shortcut's first key, for hints. */
-  k: (id: string) => string
+  k: (id: string) => string | undefined
   desktop: Desktop
   setDesktop: Dispatch<SetStateAction<Desktop>>
   /** Addresses each account can send from. */
@@ -130,10 +131,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // Accounts in the order the user dragged them into in the sidebar; Tab and the palette follow it too.
   const accountOrder = settings.sidebar?.accounts
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
-  useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
-  // Re-renders every component below when the language changes.
-  useLanguage()
-  useEffect(() => setLanguage(settings.language), [settings.language])
+  useWindowLooks(settings)
   useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
 
   const accountOf = useCallback((id?: string | null) => accounts?.find((a) => a.id === id), [accounts])
@@ -144,10 +142,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     [accountOf],
   )
-  const roleOf = useCallback((accountId: string, path: string) => folders[accountId]?.find((f) => f.path === path)?.role ?? null, [folders])
+  const roleOf = useCallback((accountId: string, path: string) => folderAt(folders, { account: accountId, folder: path })?.role ?? null, [folders])
   const folderLabelOf = useCallback(
     (accountId: string, path: string) => {
-      const folder = folders[accountId]?.find((f) => f.path === path)
+      const folder = folderAt(folders, { account: accountId, folder: path })
       return folder ? folderName(folder) : path
     },
     [folders],
@@ -156,7 +154,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     () => [...new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map((a) => a.toLowerCase()))],
     [accounts, identities],
   )
-  const isOwn = useCallback((p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? ''), [ownAddresses])
+  const isOwn = useMemo(() => ownBy(ownAddresses), [ownAddresses])
 
   const saveSettings = useCallback(
     (changes: Partial<Settings>, saved?: () => void) => {

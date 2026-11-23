@@ -7,6 +7,10 @@ describe('mailing lists', () => {
     expect(listOf(headers)).toEqual({ id: 'rust-users.lists.rust-lang.org', name: 'Rust users', post: 'rust-users@lists.rust-lang.org' })
   })
 
+  it('decodes a name written in encoded words', () => {
+    expect(listOf('List-Id: =?utf-8?q?Verein_M=C3=BCnchen?= <verein.example.org>\r\n')?.name).toBe('Verein München')
+  })
+
   it('names a list by its ID where it gives no name', () => {
     expect(listOf('List-Id: <news.example.com>\r\nList-Post: NO (posting not allowed on this list)\r\n')).toEqual({ id: 'news.example.com', name: 'news.example.com' })
     expect(listIdOf('List-ID: announce.example.com\r\n')).toBe('announce.example.com')

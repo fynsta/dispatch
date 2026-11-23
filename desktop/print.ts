@@ -1,6 +1,7 @@
 import { app, BrowserWindow, session } from 'electron'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { fileName } from '../server/text/filenames.ts'
+import { writeFresh } from '../server/mail/save-files.ts'
 
 // The page to print (built by the UI's print.ts) renders in a hidden window with its own session: no scripts, its
 // document served by a custom scheme, and web loads limited to the allowed addresses (those of mail whose images are
@@ -63,8 +64,5 @@ export function print(html: string, allowed: string[]) {
 export async function printToFolder(html: string, allowed: string[], title: string) {
   const folder = (process.env.DISPATCH_PRINT_TO as string)
   mkdirSync(folder, { recursive: true })
-  const name = (n: number) => join(folder, `Printed ${basename(title).replace(/[/:]/g, ' ')}${n > 1 ? ` ${n}` : ''}.pdf`)
-  let n = 1
-  while (existsSync(name(n))) n++
-  writeFileSync(name(n), await pdf(html, allowed))
+  await writeFresh(folder, fileName(`Printed ${title}`, 'pdf', 'Printed'), await pdf(html, allowed))
 }

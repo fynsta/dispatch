@@ -1,13 +1,15 @@
 import { KeyRound } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
-import { either, t } from '../i18n'
-import { longDay } from '../times'
-import { Switch } from '../components/Controls'
-import { toClipboard } from '../clipboard'
+import { t } from '../i18n'
+import { dayText } from '../times'
+import { useCopied } from '../clipboard'
+import { FilePassword, SigningKey } from './SigningKey'
 import type { Account, PgpKey } from '../../../server/api/accounts.js'
+
+const dayOn = (iso: string) => dayText(new Date(iso), new Date(), { inSentence: true })
 
 /** Splits a fingerprint into groups of four so two can be compared by eye. */
 const grouped = (fingerprint: string) => fingerprint.match(/.{1,4}/g)?.join(' ') ?? fingerprint
@@ -20,26 +22,21 @@ const grouped = (fingerprint: string) => fingerprint.match(/.{1,4}/g)?.join(' ')
 export function PgpSettings({ account, onChanged }: { account: Account; onChanged?: () => void }) {
   const [key, setKey] = useState<PgpKey | null | undefined>(undefined)
   const [chosen, setChosen] = useState<{ name: string; text: string } | null>(null)
-  const [passphrase, setPassphrase] = useState('')
   const [removing, setRemoving] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopied()
   const { busy, error, setError, run } = useWork()
   const file = useRef<HTMLInputElement>(null)
 
   useCalled('GET /api/accounts/:id/pgp', [{ id: account.id }], [account.id], (k) => setKey(k?.fingerprint ? k : null), { failed: (e) => setError(e.message) })
 
-  const added = (k: PgpKey) => (setKey(k), setChosen(null), setPassphrase(''), onChanged?.())
+  const added = (k: PgpKey) => (setKey(k), setChosen(null), onChanged?.())
   const make = () => run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { generate: true })))
-  const bring = (e: FormEvent) => {
-    e.preventDefault()
-    if (chosen) run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { key: chosen.text, passphrase })))
-  }
   const setSigning = (sign: boolean) => run(async () => (setKey(await call('PATCH /api/accounts/:id/pgp', { id: account.id }, { sign })), onChanged?.()))
   const remove = () => run(async () => (await call('DELETE /api/accounts/:id/pgp', { id: account.id }), setKey(null), setRemoving(false), onChanged?.()))
-  const copy = () =>
+  const copyPublicKey = () =>
     run(async () => {
       const { key: armored } = await call('GET /api/accounts/:id/pgp/public', { id: account.id })
-      if (armored && (await toClipboard(armored))) setCopied(true)
+      if (armored) await copy(armored)
     })
 
   if (key === undefined && !error) return <span className="spinner" />
@@ -47,29 +44,29 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
     <div className="certificate">
       {key ? (
         <>
-          <p className="certificate-what">
-            <KeyRound size={15} />
-            <span>
-              {key.name ?? key.addresses[0]} · {key.addresses.join(', ')}
-              <span className="muted small">
-                {' '}
-                {!key.expires
-                  ? t('made {date}', { date: longDay(key.created) })
-                  : new Date(key.expires) < new Date()
-                    ? t('made {date}, expired {until}', { date: longDay(key.created), until: longDay(key.expires) })
-                    : t('made {date}, until {until}', { date: longDay(key.created), until: longDay(key.expires) })}
-              </span>
-              <span className="fingerprint muted small" title={t('Its fingerprint, to compare with what its owner sees')}>
-                {grouped(key.fingerprint)}
-              </span>
-            </span>
-          </p>
-          {!key.addresses.includes(account.email) && (
-            <p className="muted small hint">
-              {t('It isn’t for {email}, so only mail from {addresses} can be signed with it.', { email: account.email, addresses: either(key.addresses) })}
-            </p>
-          )}
-          <Switch label={t('Sign new mail with it')} checked={key.sign} disabled={busy} onChange={setSigning} />
+          <SigningKey
+            account={account}
+            icon={<KeyRound size={15} />}
+            owner={key}
+            about={
+              <>
+                <span className="muted small">
+                  {' '}
+                  {!key.expires
+                    ? t('made {date}', { date: dayOn(key.created) })
+                    : new Date(key.expires) < new Date()
+                      ? t('made {date}, expired {until}', { date: dayOn(key.created), until: dayOn(key.expires) })
+                      : t('made {date}, until {until}', { date: dayOn(key.created), until: dayOn(key.expires) })}
+                </span>
+                <span className="fingerprint muted small" title={t('Its fingerprint, to compare with what its owner sees')}>
+                  {grouped(key.fingerprint)}
+                </span>
+              </>
+            }
+            sign={key.sign}
+            busy={busy}
+            onSign={setSigning}
+          />
           {removing ? (
             <div className="ask">
               <span>{t('Mail encrypted to this key won’t open any more, unless another app has it too.')}</span>
@@ -82,7 +79,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
             </div>
           ) : (
             <div className="mailbox-buttons">
-              <button type="button" className="ghost" disabled={busy} onClick={copy}>
+              <button type="button" className="ghost" disabled={busy} onClick={copyPublicKey}>
                 {copied ? t('Copied') : t('Copy public key')}
               </button>
               <button type="button" className="ghost" disabled={busy} onClick={() => setRemoving(true)}>
@@ -92,20 +89,13 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
           )}
         </>
       ) : chosen ? (
-        <form onSubmit={bring}>
-          <label className="stacked">
-            <span>{t('Passphrase for {file}, if it has one', { file: chosen.name })}</span>
-            <input type="password" autoFocus value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
-          </label>
-          <div className="mailbox-buttons">
-            <button type="submit" className="primary" disabled={busy}>
-              {t('Add key')}
-            </button>
-            <button type="button" className="ghost" onClick={() => (setChosen(null), setPassphrase(''), setError(''))}>
-              {t('Cancel')}
-            </button>
-          </div>
-        </form>
+        <FilePassword
+          label={t('Passphrase for {file}, if it has one', { file: chosen.name })}
+          add={t('Add key')}
+          busy={busy}
+          onAdd={(passphrase) => run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { key: chosen.text, passphrase })))}
+          onCancel={() => (setChosen(null), setError(''))}
+        />
       ) : (
         <>
           <div className="mailbox-buttons">

@@ -1,12 +1,10 @@
 // A task's menu: a right-click on a task, in Tasks or in the calendar, lists what can be done with it, each with its key;
 // `.` opens it for the task picked, and the buttons over a task have Delete too.
-async ({ sleep, until, $, say, press, keydown, click, row, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, pointAt, menu, menuItem }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
   const taskRow = (re) => [...document.querySelectorAll('.tasks-list .task')].find((t) => re.test(t.querySelector('.task-title')?.textContent))
-  const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
-  const item = (re) => [...document.querySelectorAll('.context-menu button')].find((b) => re.test(b.textContent))
   async function rightClick(el) {
     await pointAt(el)
     const r = el.getBoundingClientRect()
@@ -22,7 +20,7 @@ async ({ sleep, until, $, say, press, keydown, click, row, pointAt }) => {
   await rightClick(taskRow(/landlord/))
   seen.push(`menu: ${menu().join(' | ')}`)
   await say('Each with its key, to learn as you go', 2000)
-  await click(item(/Another day/))
+  await click(menuItem(/Another day/))
   await until('the palette', () => $('.palette'), 45000).catch(() => null)
   await sleep(1200)
   seen.push(`picker open: ${Boolean($('.palette'))}`)
@@ -33,7 +31,7 @@ async ({ sleep, until, $, say, press, keydown, click, row, pointAt }) => {
   await press('.', () => keydown(body, '.'))
   await sleep(1200)
   seen.push(`. opened it for: ${$('.tasks-list .task[data-selected] .task-title')?.textContent}`)
-  await click(item(/^Delete/))
+  await click(menuItem(/^Delete/))
   await until('the landlord task gone', () => !rows().some((r) => /landlord/.test(r)), 45000).catch(() => null)
   await sleep(1400)
   seen.push(`after Delete: ${rows().join(' | ')}; toast: ${$('[role=status]')?.textContent}`)
@@ -56,7 +54,7 @@ async ({ sleep, until, $, say, press, keydown, click, row, pointAt }) => {
   await rightClick($('.week-day.today .day-task'))
   seen.push(`calendar menu: ${menu().join(' | ')}`)
   await sleep(1400)
-  await click(item(/Open in Tasks/))
+  await click(menuItem(/Open in Tasks/))
   await sleep(1500)
   seen.push(`opened in Tasks: ${$('.tasks-list .task[data-selected] .task-title')?.textContent}`)
   await say('', 600)

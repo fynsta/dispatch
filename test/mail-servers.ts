@@ -28,23 +28,22 @@ export function testAccount(name = 'Me Test') {
   return account
 }
 
-/** A connection of the test's own, beside Dispatch's, to put mail in place and look at what Dispatch did. */
-export async function seeder(account) {
-  const client = new ImapFlow({ ...IMAP, secure: false, doSTARTTLS: false, auth: { user: account.email, pass: PASSWORD }, logger: false })
+/** A connection to Dovecot at `imap` as `user`, beside Dispatch's, to put mail in place and look at what Dispatch did. */
+export async function imapAs(user, imap = IMAP) {
+  const client = new ImapFlow({ ...imap, secure: false, doSTARTTLS: false, auth: { user, pass: PASSWORD }, logger: false })
   client.on('error', () => {})
   await client.connect()
   return client
 }
+
+export const seeder = (account) => imapAs(account.email)
 
 /** Waits for Dovecot, Mailpit, Radicale and OpenLDAP to take connections; Docker starts them in a few seconds. */
 export async function serversReady(timeout = 45_000) {
   const until = Date.now() + timeout
   for (;;) {
     try {
-      const client = new ImapFlow({ ...IMAP, secure: false, doSTARTTLS: false, auth: { user: 'ready@test.local', pass: PASSWORD }, logger: false })
-      client.on('error', () => {})
-      await client.connect()
-      await client.logout()
+      await (await imapAs('ready@test.local')).logout()
       const response = await fetch(`${MAILPIT}/api/v1/info`)
       const calendars = await fetch(CALDAV, { method: 'OPTIONS' })
       const directory = new Client({ url: LDAP.url, connectTimeout: 2000 })

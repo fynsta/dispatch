@@ -3,10 +3,10 @@ import type { App as AppOf, Elsewhere } from './routes.js'
 
 /** A followed feed. `folder` is the name of its feed folder, or null; `articles`: whether its items show the whole article from their pages. */
 export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null; folder?: string | null; articles: boolean }
-/** The result of importing an OPML file. */
 /** A feed an address offers: its own address, its title, and whether it is followed already. */
 export type Offered = { url: string; title: string; following: boolean }
-export type Imported ={ added: number; known: number; failed: { url: string; title: string; error: string }[] }
+/** The result of importing an OPML file. */
+export type Imported = { added: number; known: number; failed: { url: string; title: string; error: string }[] }
 /** What a link leads to, as its page says of itself: `image` a picture for it and `icon` its site's, both addresses on the web. */
 export type LinkPreview = { title: string; description: string | null; image: string | null; site: string; icon: string | null }
 
@@ -24,7 +24,7 @@ export type Routes = {
   'POST /api/feeds/folders': { body: { name: string }; answer: { name: string } }
   // `name` is the resulting name, which may be another folder's, in which case the two merge.
   'POST /api/feeds/folders/rename': { body: { from: string; name: string }; answer: { name: string } }
-  'POST /api/feeds/folders/delete': { body: { name: string }; answer: { ok: true } }
+  'POST /api/feeds/folders/delete': { body: { name: string }; answer: {} }
   // Marks everything the folder at `path` shows as read (all feeds if omitted); `uids` are the items marked, for undo.
   'POST /api/feeds/read': { body: { path?: string }; answer: { uids: number[] } }
   'GET /api/feeds/opml': { answer: Elsewhere }

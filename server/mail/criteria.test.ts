@@ -47,7 +47,7 @@ describe('criteria', () => {
   it('reads dates and ages, as the days IMAP names', () => {
     expect(criteria('before:2026-10-01')).toEqual({ before: new Date('2026-10-01T00:00:00Z') })
     expect(criteria('after:1.10.2026')).toEqual({ since: new Date('2026-10-01T00:00:00Z') })
-    expect(criteria('older_than:2w', NOW)).toEqual({ before: new Date('2026-10-07T00:00:00Z') })
+    expect(criteria('older_than:2w', NOW)).toEqual({ before: new Date('2026-10-08T00:00:00Z') })
     expect(criteria('newer_than:3d', NOW)).toEqual({ since: new Date('2026-10-18T00:00:00Z') })
   })
 
@@ -87,7 +87,16 @@ describe('criteria', () => {
   })
 
   it('looks for the headers of mail sent to many', () => {
-    expect(criteria('is:bulk')).toEqual({ or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] })
+    expect(criteria('is:bulk')).toEqual({
+      or: [
+        { header: { 'list-id': true } },
+        { header: { 'list-unsubscribe': true } },
+        { header: { precedence: 'bulk' } },
+        { header: { precedence: 'list' } },
+        { header: { precedence: 'junk' } },
+        { header: { 'auto-submitted': true }, not: { header: { 'auto-submitted': 'no' } } },
+      ],
+    })
   })
 })
 

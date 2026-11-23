@@ -3,9 +3,9 @@ import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
 import { EventKindIcon } from '../components/EventKindIcon'
 import { MailCard } from '../components/MailCard'
-import { locale, t } from '../i18n'
+import { t, tx } from '../i18n'
 import { Confirm } from '../components/Confirm'
-import { clock } from '../times'
+import { clock, dayText } from '../times'
 import type { Booked, BookedEvent, Message, Summary } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
@@ -25,8 +25,14 @@ export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
 /** The clock time of a booking time, as shown where it happens; '' when it has only a day. */
 export const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) : '')
 
-/** A booking's day, e.g. "Fri, 13 Nov". */
-export const dayIn = (time: string) => dayOf(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
+/** A booking's day, as "Tomorrow" or "Fri, 13 Nov". */
+export const dayIn = (time: string) => dayText(dayOf(time))
+
+/** Details joined with " · ", skipping empty ones. */
+export const detailLine = (...details: (ReactNode | false | undefined | '')[]) => details.filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))
+
+/** "Booking ABC123", the code in bold; nothing without one. */
+export const bookingCode = (reference?: string) => reference && tx('Booking {codes}', { codes: <b key="codes">{reference}</b> })
 
 /** One end of a booking's span (or its single time): a small label over the day or time, with a line beneath. */
 export function End({ label, main, sub, out }: { label?: string; main: string; sub?: string; out?: boolean }) {

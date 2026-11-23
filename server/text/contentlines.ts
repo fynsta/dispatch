@@ -1,5 +1,6 @@
 // The content lines iCalendar (RFC 5545) and vCard (RFC 6350) are both written in: components between BEGIN and END,
 // lines folded at 75 octets, and their values' escapes. calendar/ical.ts and contacts/vcard.ts read what the lines say.
+import { textIn } from './mime.ts'
 
 export type Line = { name: string; params: Record<string, string>; value: string; raw: string }
 export type Component = { name: string; lines: Line[]; children: Component[] }
@@ -59,15 +60,9 @@ export function contentLine(raw: string): Omit<Line, 'raw'> {
   return { name: name.toUpperCase(), params: merged, value: raw.slice(end + 1) }
 }
 
-/** Decodes vCard 2.1 QUOTED-PRINTABLE text (=C3=BC) in the line's charset, default UTF-8. */
-export function quotedPrintable(value: string, charset = 'utf-8') {
-  const bytes = Buffer.from(value.replace(/=([0-9A-F]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))), 'latin1')
-  try {
-    return new TextDecoder(charset).decode(bytes)
-  } catch {
-    return new TextDecoder().decode(bytes)
-  }
-}
+/** Decodes vCard 2.1 QUOTED-PRINTABLE text (=C3=BC) in the line's charset. */
+export const quotedPrintable = (value: string, charset?: string) =>
+  textIn(Buffer.from(value.replace(/=([0-9A-F]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))), 'latin1'), charset)
 
 export const unescape = (value = '') => value.replace(/\\([\\;,nN])/g, (_, c: string) => (c === 'n' || c === 'N' ? '\n' : c))
 

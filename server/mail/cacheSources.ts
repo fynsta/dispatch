@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeWhole } from '../wholeFile.ts'
 import { gunzipSync, gzipSync } from 'node:zlib'
 
 /*
@@ -23,7 +24,7 @@ export const closeSources = () => (dir = null)
 export function writeSource(bytes: Buffer) {
   const name = `${randomUUID()}.eml.gz`
   const data = gzipSync(bytes)
-  writeFileSync(join((dir as string), name), data, { mode: 0o600 })
+  writeWhole(join((dir as string), name), data)
   return { name, bytes: data.length }
 }
 

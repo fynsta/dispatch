@@ -2,12 +2,14 @@ import { ArrowLeft, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus,
 import type { CSSProperties } from 'react'
 import { t } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
-import { FEEDS, focusedWindow } from '../api'
+import { focusedWindow } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { DayPanel } from '../calendar/DayPanel'
 import { EventDetail } from '../calendar/EventDetail'
 import { SearchField } from '../mail/SearchField'
 import { splittable } from '../mail/searches'
-import { Contacts, withAll } from '../people/Contacts'
+import { Contacts } from '../people/Contacts'
+import { withAll } from '../people/contactList'
 import { PersonPanel } from '../people/PersonPanel'
 import { PeoplePicked } from '../people/PeoplePicked'
 import { EditContact } from '../people/EditContact'
@@ -24,11 +26,12 @@ import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
 import { labelsOn, mailOf } from '../mail/threads'
+import { isFeed } from '../mail/threadFacts'
 import { fitting, HeadMore, PickAll } from '../mail/Toolbar'
 import { Action } from '../components/Action'
 import { TasksView } from '../tasks/TasksView'
 import { TaskStrip } from '../tasks/TaskStrip'
-import { actingOf, onConversations, type ConversationActionId } from './actions'
+import { actionOf, onConversations, type ActionScope, type ConversationActionId } from './actions'
 import { sectionBadges } from './badges'
 import { listOf, placeOf, SECTIONS } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
@@ -140,13 +143,12 @@ function sidebarPane(scope: AppLayoutScope) {
 
 /** The header: title, actions for the open conversation or the list, search and compose. */
 function headerBar(scope: AppLayoutScope) {
-  const { k } = scope.data
-  const { sidebar, toggleSidebar } = scope.side
+  const { sidebar } = scope.side
   const { title, subtitle, section, lone, arrived } = scope
   const listed = section === 'mail' || section === 'feeds'
   return (
         <header ref={fitting} className="top">
-          {sidebar.hidden && arrived && !lone && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
+          {sidebar.hidden && arrived && !lone && actionButton(scope, 'sidebar', <PanelLeftOpen size={18} />)}
           <HeadSlot place="title" />
           {listed && !lone && <SectionHead title={title} subtitle={subtitle} />}
           {listed ? conversationActions(scope) : <HeadSlot place="actions" />}
@@ -155,15 +157,20 @@ function headerBar(scope: AppLayoutScope) {
   )
 }
 
+/** Action `id` of actions.ts as a header button. */
+function actionButton(scope: AppLayoutScope, id: string, icon: React.JSX.Element, className?: string) {
+  const { label, available, run } = actionOf(id, scope)
+  return <Action icon={icon} label={label} keys={scope.data.k(id)} disabled={!available} className={className} onClick={run} />
+}
+
 /** Header actions for the open conversation, else for the conversations picked in the list or under the cursor. */
 function conversationActions(scope: AppLayoutScope) {
   const { k } = scope.data
   const { openThread, close, alone, all, threads, pickAll, setChecked, gathering, targets } = scope.list
-  const { reply } = scope.composer
-  const { tasks, lone, title, picked, mailOnly, labelling, answering } = scope
+  const { tasks, lone, title, picked, mailOnly, labelling } = scope
   const list = targets()
   const button = (id: ConversationActionId, icon: React.JSX.Element) => {
-    const { label, available, run } = onConversations(id, list, actingOf(scope))
+    const { label, available, run } = onConversations(id, list, scope.triage.acting)
     return <Action icon={icon} label={label} keys={k(id)} disabled={!available} onClick={run} />
   }
   return (
@@ -204,9 +211,9 @@ function conversationActions(scope: AppLayoutScope) {
               {openThread && mailOnly && (
                 <span className="group optional">
                   <span className="divider" />
-                  <Action icon={<Reply size={18} />} label={t('Reply')} keys={k('reply')} onClick={() => reply('reply', false, answering())} />
-                  <Action icon={<ReplyAll size={18} />} label={t('Reply all')} keys={k('reply-all')} onClick={() => reply('all', false, answering())} />
-                  <Action icon={<Forward size={18} />} label={t('Forward')} keys={k('forward')} onClick={() => reply('forward', false, answering())} />
+                  {actionButton(scope, 'reply', <Reply size={18} />)}
+                  {actionButton(scope, 'reply-all', <ReplyAll size={18} />)}
+                  {actionButton(scope, 'forward', <Forward size={18} />)}
                 </span>
               )}
             </div>
@@ -220,22 +227,20 @@ function headerTools(scope: AppLayoutScope) {
   const { view, search, searchText, setSearchText } = scope.looking
   const { openThread, alone, index, threads, unloaded, step, hasMore } = scope.list
   const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
-  const { asking, searchAsSaid, searchTyped, closeSearch, openSearch } = scope.nav
-  const { linkHere, openHereInWindow } = scope.windows
+  const { asking, searchAsSaid, searchTyped, closeSearch } = scope.nav
+  const { linkHere } = scope.windows
   const { setOverlay } = scope.screen
-  const { personThread, personVisible } = people
-  const { calendar, tasks, composer, elsewhere, lone, inFeeds, inContacts, section } = scope
+  const { personThread } = people
+  const { elsewhere, lone, inFeeds, inContacts, section } = scope
   // The last button does what C does here: new event in the calendar, new task in Tasks, new contact in People,
   // subscribe in Feeds, and a new message elsewhere.
   const fresh = section === 'calendar'
-    ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => calendar.calendarView.current?.act('calendar-new') }
+    ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => scope.runShortcut('calendar-new') }
     : section === 'tasks'
-      ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => tasks.tasksView.current?.act('task-new') }
+      ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => scope.runShortcut('task-new') }
       : section === 'people' && !openThread
-        ? { label: t('New contact'), key: 'people-new', icon: <UserPlus size={17} />, run: people.newContact }
-        : section === 'feeds' && !openThread
-          ? { label: t('Subscribe'), key: 'compose', icon: <Rss size={17} />, run: () => setOverlay({ name: 'subscribe' }) }
-          : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => composer.compose() }
+        ? { ...actionOf('people-new', scope), key: 'people-new', icon: people.markedPeople.length || people.shownGroup ? <SquarePen size={17} /> : <UserPlus size={17} /> }
+        : { label: inFeeds && !openThread ? t('Subscribe') : t('Compose'), key: 'compose', icon: inFeeds && !openThread ? <Rss size={17} /> : <SquarePen size={17} />, run: () => scope.runShortcut('compose') }
   // Tasks and People filter their own lists with a search field of their own, in the same place.
   const ownSearch = section === 'tasks' || (section === 'people' && !openThread)
   const placeholder = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail, as in Gmail: from:, is:unread… or ? and words')
@@ -254,7 +259,7 @@ function headerTools(scope: AppLayoutScope) {
                   <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1 && !hasMore} onClick={() => step(1)} />
                 </>
               )}
-              {personThread && <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={people.togglePerson} />}
+              {personThread && actionButton(scope, 'person-panel', <PanelRight size={18} />)}
             </div>
           )}
           {lone ? null : ownSearch ? (
@@ -283,11 +288,9 @@ function headerTools(scope: AppLayoutScope) {
               onClose={closeSearch}
             />
           ) : (
-            <Action icon={<Search size={18} />} label={t('Search')} keys={k('search')} onClick={openSearch} />
+            actionButton(scope, 'search', <Search size={18} />)
           )}
-          {desktop.windows && !focusedWindow && linkHere() && (
-            <Action icon={<SquareArrowOutUpRight size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
-          )}
+          {desktop.windows && !focusedWindow && linkHere() && actionButton(scope, 'window-open', <SquareArrowOutUpRight size={18} />, 'dispensable')}
           <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
           <HeadMore />
           <button className="compose" title={titled(fresh.label, k(fresh.key))} aria-label={fresh.label} onClick={fresh.run}>
@@ -300,7 +303,6 @@ function headerTools(scope: AppLayoutScope) {
 
 /** Everything under the header: the list, the reader beside or replacing it, and the side panels. */
 function besidePane(scope: AppLayoutScope) {
-  const { saveSettings, settings } = scope.data
   const { openThread } = scope.list
   const { besideList, pane, messageList } = scope
   const { sizeOf, measured, cramped, squeezed, measureRoom, sash, room, setDragged } = scope.space
@@ -321,7 +323,7 @@ function besidePane(scope: AppLayoutScope) {
             snap={openThread ? [{ below: pane === 'below' ? LIST_HEIGHT_HIDE : LIST_HIDE, to: 0 }] : undefined}
             onDone={(size) =>
               size === 0
-                ? (setDragged({}), saveSettings({ appearance: { ...settings.appearance, readingPane: 'off' } }))
+                ? (setDragged({}), scope.settingsOps.placeReader('off'))
                 : sash(pane === 'below' ? 'listHeight' : 'list').onDone(size)
             }
           />
@@ -419,17 +421,18 @@ function mainPane(scope: AppLayoutScope) {
 /** A list's page: the conversation open in it, else the list, or where the list is beside, what to press to open one. */
 function listPage(scope: AppLayoutScope) {
   const { calendar, tasks, people, feedIcons } = scope
-  const { settings, saveSettings, desktop, identities, bodies } = scope.data
+  const { settings, saveSettings, desktop, bodies } = scope.data
   const addLanguage = (list: 'untranslated' | 'alwaysTranslated', language: string) => saveSettings({ [list]: [...new Set([...(settings[list] ?? []), language])] })
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen } = scope.triage
   const { look, saveAttachments } = scope.files
-  const { dismissWarning, showLabel } = scope.nav
+  const { showLabel } = scope.nav
+  const { dismissWarning } = scope.settingsOps
   const { calendarOn } = calendar
   const { tasksOn, taskData } = tasks
   const { isOwn } = people
-  const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, isFeed, reader, images, removeInvite, answeredInvite, openMail } = scope
+  const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
   return openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
@@ -439,8 +442,7 @@ function listPage(scope: AppLayoutScope) {
               thread={openThread}
               conversation={shownConversation}
               sending={(m) => outgoingOf(m)?.state}
-              account={scope.data.accountOf(openThread.accountId)}
-              aliases={identities[openThread.accountId]?.map((i) => i.email)}
+              isOwn={isOwn}
               bodies={bodies}
               safetyVersion={safetyVersion}
               images={images}
@@ -538,7 +540,7 @@ function sidePanels(scope: AppLayoutScope) {
             onWrite={() => people.writeToPeople(people.markedPeople)}
             onAddToGroup={() => people.addToGroup(people.markedPeople)}
             onNewGroup={() => people.newGroupOf(people.markedPeople)}
-            onSearch={() => people.searchWith(people.markedPeople.map((p) => `with:${p.address}`).join(' OR '))}
+            onSearch={people.searchChosen}
             onClear={people.clearMarked}
           />
         ) : personVisible && shownPerson && meeting ? (
@@ -575,7 +577,7 @@ function sidePanels(scope: AppLayoutScope) {
             onCopy={people.copyAddress}
             quickLook={people.fileLook}
             onWriteTo={(address) => people.writeToPerson({ name: shownPerson.name, address })}
-            onDone={people.doneWith}
+            onDone={(summary) => people.doneWith(summary, scope.triage.markDone)}
             onEdit={() => people.editPerson(shownPerson.address!.toLowerCase())}
             editor={people.editing && people.personInfo && <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />}
             after={
@@ -663,11 +665,12 @@ function hintsFooter(scope: AppLayoutScope) {
 
 /** What the layout reads of App's scope, plus the rendered message list and overlays. */
 type AppLayoutScope = SidebarScope &
+  ActionScope &
   Pick<
     AppScope,
     | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'space' | 'sections'
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
-    | 'isFeed' | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
-  > & { messageList: React.JSX.Element; overlays: React.JSX.Element }
+    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
+  > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

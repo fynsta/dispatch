@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from './i18n'
-import { clock, describe as describeTime, parse, parseEvent, parseTask, sendChoices, shortDate, snoozeChoices } from './times'
+import { clock, describe as describeTime, fixedDay, remindChoices, sendChoices, shortDate, snoozeChoices, spanText } from './times'
+import { parse, parseEvent, parseTask } from './typedTimes'
+import { setWeekStart } from './weekStart'
 
 // Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
 const now = new Date(2026, 9, 21, 10, 15)
@@ -37,6 +39,12 @@ describe('parse', () => {
     expect(read('weekend')).toBe(at(10, 24, 8).getTime())
     expect(read('this weekend')).toBe(at(10, 24, 8).getTime())
     expect(read('next month')).toBe(at(11, 21, 8).getTime())
+  })
+
+  it('reads the weekend on a weekend as the day it is', () => {
+    expect(parse('weekend 10:00', at(10, 23, 9))?.getTime()).toBe(at(10, 24, 10).getTime())
+    expect(parse('weekend 10:00', at(10, 24, 9))?.getTime()).toBe(at(10, 24, 10).getTime())
+    expect(parse('this weekend 10:00', at(10, 25, 9))?.getTime()).toBe(at(10, 25, 10).getTime())
   })
 
   it('reads weekdays as the next one to come, today’s as next week’s', () => {
@@ -82,6 +90,8 @@ describe('parse', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
     expect(read('11/3')).toBe(at(3, 11, 8, 0, 2027).getTime())
     expect(read('3/11/2026')).toBe(at(11, 3, 8).getTime())
+    // A second number above 12 can only be the day, as in mail.
+    expect(read('2/13/2027')).toBe(at(2, 13, 8, 0, 2027).getTime())
   })
 
   it('reads dates with month names and ISO dates', () => {
@@ -244,9 +254,15 @@ describe('snoozeChoices', () => {
     expect(labels(at(10, 25, 9))).not.toContain('This weekend')
   })
 
-  it('takes next week to be the coming Monday', () => {
-    expect(snoozeChoices(at(10, 25, 9)).find((c) => c.label === 'Next week')?.at.getTime()).toBe(at(10, 26, 8).getTime())
-    expect(snoozeChoices(at(10, 26, 9)).find((c) => c.label === 'Next week')?.at.getTime()).toBe(at(11, 2, 8).getTime())
+  it('takes next week to begin on the day weeks start on', () => {
+    const nextWeek = (date: Date) => snoozeChoices(date).find((c) => c.label === 'Next week')?.at.getTime()
+    expect(nextWeek(at(10, 25, 9))).toBe(at(10, 26, 8).getTime())
+    expect(nextWeek(at(10, 26, 9))).toBe(at(11, 2, 8).getTime())
+    setWeekStart(0)
+    expect(nextWeek(at(10, 21, 9))).toBe(at(10, 25, 8).getTime())
+    expect(remindChoices(at(10, 21, 9)).find((c) => c.label === 'Next week')?.at.getTime()).toBe(at(10, 25, 8).getTime())
+    expect(parse('next week', at(10, 21, 9))?.getTime()).toBe(at(10, 25, 8).getTime())
+    setWeekStart(1)
   })
 })
 
@@ -561,14 +577,47 @@ describe('the words that lead to a time', () => {
 describe('shortDate', () => {
   afterEach(() => vi.useRealTimers())
 
-  it('shortens the date by how recent it is', () => {
+  it('gives the clock today and the day otherwise', () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
     const today = new Date(2026, 9, 21, 9, 30)
     expect(shortDate(today.toISOString())).toBe(clock(today))
+    expect(shortDate(new Date(2026, 9, 20, 9).toISOString())).toBe('Yesterday')
     const march = new Date(2026, 2, 5, 9)
-    expect(shortDate(march.toISOString())).toBe(march.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
-    const old = new Date(2025, 11, 31, 9)
-    expect(shortDate(old.toISOString())).toBe(old.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' }))
-    expect(shortDate(old.toISOString())).toContain('25')
+    expect(shortDate(march.toISOString())).toBe(fixedDay(march))
+    expect(shortDate(new Date(2025, 11, 31, 9).toISOString())).toContain('2025')
+  })
+})
+
+describe('spanText', () => {
+  afterEach(() => vi.useRealTimers())
+  const nine = new Date(2026, 9, 22, 9, 30)
+  const eleven = new Date(2026, 9, 22, 11)
+  const timed = { start: nine.toISOString(), end: eleven.toISOString() }
+
+  it('puts the hours of one day after the day', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
+    expect(spanText(timed)).toBe(`Tomorrow, ${clock(nine)} – ${clock(eleven)}`)
+    expect(spanText(timed, { within: true })).toBe(`${clock(nine)} – ${clock(eleven)}`)
+    expect(spanText({ start: nine.toISOString(), end: new Date(2026, 9, 23).toISOString() }, { within: true })).toBe(`${clock(nine)} – ${clock(new Date(2026, 9, 23))}`)
+  })
+
+  it('names both days of a span over several', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
+    const later = new Date(2026, 9, 23, 10)
+    expect(spanText({ start: nine.toISOString(), end: later.toISOString() }, { within: true })).toBe(`Tomorrow, ${clock(nine)} – Friday, ${clock(later)}`)
+  })
+
+  it('counts an all-day event to the day before its end', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
+    expect(spanText({ start: '2026-10-22', end: '2026-10-23', allDay: true })).toBe('Tomorrow, all day')
+    expect(spanText({ start: '2026-10-22', end: '2026-10-23', allDay: true }, { within: true })).toBe('All day')
+    expect(spanText({ start: '2026-10-22', end: '2026-10-25', allDay: true })).toBe('Tomorrow – Saturday, all day')
+    expect(spanText({ start: '2026-10-22', end: '2026-10-25', allDay: true }, { within: true })).toBe('All day, until Saturday')
+  })
+
+  it('names the year only for another year', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
+    expect(fixedDay(new Date(2026, 10, 24))).not.toContain('2026')
+    expect(fixedDay(new Date(2027, 0, 4))).toContain('2027')
   })
 })

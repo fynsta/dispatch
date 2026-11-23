@@ -2,6 +2,7 @@
 // the rest as `actions.ts` says.
 import { actInSection, isSectionsOwn, runPressed, type ActionScope } from './actions'
 import type { AppScope } from './scope'
+import { below } from '../components/ContextMenu'
 import { offNotice, turnedOffFor } from './sections'
 import { isExtensionShortcut } from '../../../server/keys.ts'
 
@@ -99,8 +100,9 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'menu': {
       const at = openThread ? threads.findIndex((thread) => thread.id === openThread.id) : index
       if (!threads[at]) return false
-      const box = (document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions'))?.getBoundingClientRect()
-      scope.triage.openRowMenu(at, box ? box.left + 32 : 0, box ? box.bottom : 0)
+      const under = document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions')
+      const { x, y } = under ? below(under) : { x: 0, y: 0 }
+      scope.triage.openRowMenu(at, x, y)
       return true
     }
     case 'person-into':

@@ -2,6 +2,7 @@ import express from 'express'
 import * as voice from '../voice/voice.ts'
 import * as whisper from '../voice/whisper.ts'
 import { t } from '../text/words.ts'
+import { refusal } from '../refusal.ts'
 import { failsWith, linesOf, streamed, type Context } from './shared.ts'
 import type { App, Routes } from '../api/voice.js'
 import type { Handler } from '../api/routes.js'
@@ -58,13 +59,7 @@ export function voiceRoutes(app: App, { desktop }: Context) {
   // dropping this request ends the session.
   app.post('/api/voice/listen', async (req, res) => {
     const say = linesOf(res)
-    let started
-    try {
-      started = voice.listen(req.body ?? {}, say)
-    } catch (error) {
-      const refused = (error as Error & { status?: number, needs?: string })
-      return res.status(refused.status ?? 400).json({ error: refused.message, ...(refused.needs && { needs: refused.needs }) })
-    }
+    const started = voice.listen(req.body ?? {}, say)
     res.type('application/x-ndjson')
     res.on('close', () => started.session.abort())
     say({ id: started.id, engine: started.engine, language: started.language })
@@ -77,7 +72,7 @@ export function voiceRoutes(app: App, { desktop }: Context) {
   const audioBody = express.raw({ type: () => true, limit: '4mb' }) as unknown as Handler<'/api/voice/:id/audio', Routes['POST /api/voice/:id/audio']>
   app.post('/api/voice/:id/audio', audioBody, (req, res) => {
     const session = voice.sessionOf(req.params.id)
-    if (!session) return res.status(404).json({ error: t('Dictation has stopped.') })
+    if (!session) throw refusal(404, t('Dictation has stopped.'))
     if (Buffer.isBuffer(req.body) && req.body.length) session.write(req.body)
     res.json({})
   })

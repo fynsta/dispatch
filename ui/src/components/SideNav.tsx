@@ -1,7 +1,7 @@
 import { Check, ChevronRight, PanelLeftClose, type LucideIcon } from 'lucide-react'
 import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { titled } from '../keys'
+import { Action } from './Action'
 
 const EDGE = 48
 
@@ -26,9 +26,7 @@ export function SideNav({
   return (
     <nav className={['sidebar', className].filter(Boolean).join(' ')} aria-label={label} {...rest}>
       <div className="sidebar-top">
-        <button className="icon" title={titled(t('Hide sidebar'), hideKey)} aria-label={t('Hide sidebar')} onClick={onHide}>
-          <PanelLeftClose size={16} />
-        </button>
+        <Action icon={<PanelLeftClose size={16} />} label={t('Hide sidebar')} keys={hideKey} onClick={onHide} />
       </div>
       <div className="sidebar-list" onDragOverCapture={scrollNearEdge}>
         {children}
@@ -106,19 +104,18 @@ type GroupProps = {
   actions?: ReactNode
   /** Extra props for the head element, e.g. drag and context-menu handlers. */
   head?: HTMLAttributes<HTMLDivElement>
-  /** Renders the rows without a head. */
-  flat?: boolean
   children?: ReactNode
 } & Omit<HTMLAttributes<HTMLElement>, 'title'>
 
+/** Sidebar rows grouped without a head, as a group of one list that its rows name well enough. */
+export const NavRows = ({ className, children, ...rest }: HTMLAttributes<HTMLElement>) => (
+  <section className={['sidebar-account', 'sidebar-flat', className].filter(Boolean).join(' ')} {...rest}>
+    {children}
+  </section>
+)
+
 /** A foldable group of sidebar rows under a head, e.g. an account's folders. */
-export function NavGroup({ name, badge, open, onToggle, count = 0, title, actions, head, flat, className, children, ...rest }: GroupProps) {
-  if (flat)
-    return (
-      <section className={['sidebar-account', 'sidebar-flat', className].filter(Boolean).join(' ')} {...rest}>
-        {children}
-      </section>
-    )
+export function NavGroup({ name, badge, open, onToggle, count = 0, title, actions, head, className, children, ...rest }: GroupProps) {
   return (
     <section className={['sidebar-account', className].filter(Boolean).join(' ')} {...rest}>
       <div className="account-head" {...head}>

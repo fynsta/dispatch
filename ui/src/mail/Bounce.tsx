@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { t, tn } from '../i18n'
-import { when } from '../calendar/meetingTimes'
+import { spanText } from '../times'
 import { Note } from '../components/Note'
+import { YourMessage } from './Receipt'
 import type { Bounce } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { domainOf } from '../../../server/text/addresses.ts'
@@ -76,7 +77,7 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
   const { original } = bounce
   const invitation = useInvitation(bounce, at)
   const booked = Boolean(invitation?.booking)
-  const event = invitation && { summary: invitation.summary || t('Untitled event'), when: when(invitation) }
+  const event = invitation && { summary: invitation.summary || t('Untitled event'), when: spanText(invitation, { inSentence: true }) }
 
   async function cancel() {
     setCancelling(true)
@@ -131,13 +132,7 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
       )}
       {event && booked && cancelled && <span className="note-line">{t('The booking is cancelled, and the meeting gone from your calendar.')}</span>}
       {event && !booked && <span className="note-line muted">{t('The invitation to “{summary}”, {when}', event)}</span>}
-      {!invitation && original && (original.subject || original.date) && (
-        <span className="note-line muted">
-          {original.date
-            ? t('Your message “{subject}”, {when}', { subject: original.subject || t('(no subject)'), when: when({ start: original.date, end: null, allDay: false }) })
-            : t('Your message “{subject}”', { subject: original.subject || t('(no subject)') })}
-        </span>
-      )}
+      {!invitation && original && <YourMessage original={original} />}
       {said.length > 0 && (
         <details className="bounce-said">
           <summary>{t('What their server said')}</summary>

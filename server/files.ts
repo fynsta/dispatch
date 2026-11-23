@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { readFileSync, renameSync, statSync, type BigIntStats } from 'node:fs'
+import { join } from 'node:path'
 import * as log from './log.ts'
 import { dataDir } from './platform.ts'
+import { writeWhole } from './wholeFile.ts'
 
 /*
  * Reads and writes the JSON files in the app data folder (accounts.json, settings.json, …). A parsed file is cached until
@@ -69,24 +69,3 @@ export function writeData(name: string, value: unknown) {
   parsed.set(path, { stamp: stampOf(statSync(path, { bigint: true })), value: frozen(JSON.parse(text)) })
 }
 
-/** Writes `text` to `path` atomically: to a temporary file (mode 0600) beside it, fsynced, then renamed over the target. */
-export function writeWhole(path: string, text: string) {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-  const temporary = join(dirname(path), `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`)
-  const fd = openSync(temporary, 'w', 0o600)
-  try {
-    writeSync(fd, text)
-    fsyncSync(fd)
-  } catch (error) {
-    closeSync(fd)
-    unlinkSync(temporary)
-    throw error
-  }
-  closeSync(fd)
-  try {
-    renameSync(temporary, path)
-  } catch (error) {
-    unlinkSync(temporary)
-    throw error
-  }
-}

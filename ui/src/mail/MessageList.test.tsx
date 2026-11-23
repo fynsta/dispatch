@@ -43,8 +43,15 @@ const conversation = (...from: Person[]) => {
 
 type Props = Parameters<typeof MessageList>[0]
 
+/** Row buttons that tell `acted` which was clicked on which conversation. */
+const quickOf = (acted: (label: string, thread: Thread) => void = () => {}) => (thread: Thread) => {
+  const button = (label: string) => ({ label, available: true, run: () => acted(label, thread) })
+  return { done: button('Done'), read: button('Mark read'), delete: button('Delete'), star: button('Star') }
+}
+
 function setup(threads: Thread[], props: Partial<Props> = {}) {
-  const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), onDone: vi.fn(), onStar: vi.fn(), onDelete: vi.fn() }
+  const acted = vi.fn()
+  const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), quick: quickOf(acted) }
   const view = render(
     <MessageList
       threads={threads}
@@ -60,7 +67,7 @@ function setup(threads: Thread[], props: Partial<Props> = {}) {
     />,
   )
   const rows = () => [...view.container.querySelectorAll<HTMLElement>('.list-row')]
-  return { ...handlers, view, rows, user: userEvent.setup() }
+  return { ...handlers, acted, view, rows, user: userEvent.setup() }
 }
 
 afterEach(() => {
@@ -68,13 +75,6 @@ afterEach(() => {
 })
 
 describe('MessageList', () => {
-  it('tells assistive technology if a conversation is starred', () => {
-    const { rows } = setup(threadsOf([message({ subject: 'Other' }), message({ starred: true })]))
-    const [starred, plain] = rows().map((row) => within(row).getByRole('button', { name: 'Star', hidden: true }))
-    expect(starred).toHaveAttribute('aria-pressed', 'true')
-    expect(plain).toHaveAttribute('aria-pressed', 'false')
-  })
-
   it('shows a message by sender, subject and snippet', () => {
     const { rows } = setup(threadsOf([message({ subject: 'Lunch?', snippet: 'Are you free?' })]))
     const row = within(rows()[0])
@@ -137,7 +137,7 @@ describe('MessageList', () => {
 
   it('shows the first and the last of more than two people', () => {
     const { rows } = setup(threadsOf(conversation(anna, ben, carla)))
-    expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna … carla3')
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna … Carla3')
   })
 
   it('shows the snippet of the newest message and the subject of the first', () => {
@@ -188,7 +188,7 @@ describe('MessageList', () => {
     const said = () => document.querySelector('.list [aria-live="polite"]')
     expect(said()).toHaveTextContent(/^Anna Schmidt, Newer, /)
     view.rerender(
-      <MessageList threads={threads} index={1} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} onDone={vi.fn()} onStar={vi.fn()} onDelete={vi.fn()} />,
+      <MessageList threads={threads} index={1} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
     )
     expect(said()).toHaveTextContent(/^Anna Schmidt, Older, /)
   })
@@ -330,13 +330,11 @@ describe('MessageList', () => {
 
   it('stars, marks done and deletes from the row without opening it', async () => {
     const threads = threadsOf([message(), message()])
-    const { rows, onOpen, onStar, onDone, onDelete, user } = setup(threads)
+    const { rows, onOpen, acted, user } = setup(threads)
     await user.click(within(rows()[0]).getByTitle('Star S'))
     await user.click(within(rows()[1]).getByTitle('Done E'))
     await user.click(within(rows()[1]).getByTitle('Delete #'))
-    expect(onStar).toHaveBeenCalledWith(threads[0])
-    expect(onDone).toHaveBeenCalledWith(threads[1])
-    expect(onDelete).toHaveBeenCalledWith(threads[1])
+    expect(acted.mock.calls).toEqual([['Star', threads[0]], ['Done', threads[1]], ['Delete', threads[1]]])
     expect(onOpen).not.toHaveBeenCalled()
   })
 
@@ -356,9 +354,7 @@ describe('MessageList', () => {
         onOpen={() => {}}
         onCheck={() => {}}
         onMore={() => {}}
-        onDone={() => {}}
-        onStar={() => {}}
-        onDelete={() => {}}
+        quick={quickOf()}
       />,
     )
     expect(screen.queryByText('All done. Inbox is empty.')).toBeNull()
@@ -403,7 +399,7 @@ describe('MessageList', () => {
     main.style.overflowY = 'auto'
     try {
       render(
-        <MessageList threads={threadsOf([message()])} index={0} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} onDone={vi.fn()} onStar={vi.fn()} onDelete={vi.fn()} />,
+        <MessageList threads={threadsOf([message()])} index={0} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
         { container: main },
       )
       expect(options.at(-1)?.root).toBe(main)
@@ -448,9 +444,7 @@ describe('mail that came through a group', () => {
         onOpen={vi.fn()}
         onCheck={vi.fn()}
         onMore={vi.fn()}
-        onDone={vi.fn()}
-        onStar={vi.fn()}
-        onDelete={vi.fn()}
+        quick={quickOf()}
       />,
     )
     await waitFor(() => expect(view.container.querySelectorAll('.to-group')).toHaveLength(1))

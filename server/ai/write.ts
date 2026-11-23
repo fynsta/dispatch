@@ -1,5 +1,9 @@
 import { htmlToText } from '../text/html.ts'
-import { user, type Me } from './summary.ts'
+import { getAccount } from '../accounts/accounts.ts'
+import * as cached from '../mail/cacheReading.ts'
+import { sourceOf } from '../mail/sources.ts'
+import * as ai from './ai.ts'
+import { textOf, user, type Me } from './summary.ts'
 import type { WriteRequest } from '../api/ai.js'
 
 /*
@@ -11,6 +15,29 @@ import type { WriteRequest } from '../api/ai.js'
 
 // A long conversation's quote is cut at this many characters, keeping the top where the newest messages are.
 const QUOTE_LIMIT = 60_000
+
+/**
+ * The prompt for `draft`, written from its account. Refuses where AI may not read the account, or where the mail the
+ * draft answers or forwards is only in accounts left out of AI. With no quote in the draft (plain-text mail with no
+ * signature to detect it by), the model gets that mail from the local copy, through an account AI may read.
+ */
+export async function writingFor(draft: Partial<WriteRequest>) {
+  const account = getAccount(String(draft.accountId))
+  ai.allow(account.id)
+  const left = new Set(ai.state().left)
+  for (const id of [draft.inReplyTo, draft.forwarding]) {
+    const holders = id ? cached.accountsWith(String(id)) : []
+    if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
+  }
+  const id = draft.inReplyTo || draft.forwarding
+  let original = draft.original
+  if (id && !draft.quote && !original) {
+    const holder = cached.accountsWith(String(id)).find((candidate) => !left.has(candidate))
+    const found = holder && cached.withMessageId(holder, String(id))
+    if (found) original = await textOf(sourceOf(holder), { accountId: holder, folder: found.folder, uid: found.uid }, 20_000).catch(() => '')
+  }
+  return writing({ ...draft, original }, { name: account.name, email: draft.from || account.email }, ai.state().style)
+}
 
 /**
  * Prompt for `draft` (instruction, text, selected, quote, replying, to, cc, subject, tidy, names) from `me`. `quote` is the

@@ -1,20 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
 import { data, database, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
-import { holdFolders, type AccountFolder, type Tree } from './folders.ts'
+import { holdFolders, type Tree } from './folders.ts'
 import { logOut } from './imap.ts'
 import { providerOf } from './providers.ts'
 import * as gmailCopy from './gmail-copy.ts'
 import * as junkReport from './junkreport.ts'
 import * as log from '../log.ts'
-import * as mailbox from './mailbox.ts'
+import * as folderPaths from './folderpaths.ts'
 import * as reach from '../net/reach.ts'
-import { queue, waitingTable } from '../queue.ts'
+import { callOffAnywhere, onWaiting, queue, resumeEvery, waitingEverywhere, waitingTable } from '../queue.ts'
+import type { Outbox } from '../api/compose.js'
 import * as scheduler from '../scheduler.ts'
 import { t } from '../text/words.ts'
+import { accountName } from '../accounts/names.ts'
+import { refusal } from '../refusal.ts'
 import { phrase } from '../text/i18n.ts'
 import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder } from '../api/mail.js'
@@ -126,10 +129,19 @@ export function start(onEvent: (event: OutboxEvent) => void) {
   probe()
 }
 
-/** For the UI: which accounts are offline and the queued actions, oldest first, each described briefly; `wakes` ones can't be cancelled. */
-export function list() {
-  return { offline: reach.downList(), waiting: waiting.all().map(({ action: a }) => ({ id: a.id, accountId: a.accountId, at: a.at, what: describe(a), ...(a.wake && { wakes: true }) })) }
+onWaiting(() => changed())
+
+/**
+ * For the UI: which accounts are offline and what waits for a server, mail's and every other area's, oldest first in
+ * each, each described briefly with the `place` it waits for; `wakes` ones can't be called off.
+ */
+export function list(): Outbox {
+  const mail = waiting.all().map(({ action: a }) => ({ id: a.id, accountId: a.accountId, place: findAccount(a.accountId)?.email ?? a.accountId, what: describe(a), ...(a.wake && { wakes: true }) }))
+  return { offline: reach.downList(), waiting: [...mail, ...waitingEverywhere().map(({ line, ...listed }) => listed)] }
 }
+
+/** Calls off what `list` says waits as `id`, mail's or another area's; false when it no longer waits. */
+export const callOff = async (id: string) => Boolean(cancel(id)) || (await callOffAnywhere(id))
 
 /** Queued Gmail label colors by path; null means the color is being removed. */
 export function colors(accountId: string) {
@@ -183,7 +195,8 @@ export async function move(account: Account, path: string, messages: { uid: numb
   const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: path, uids }), (state, roles) => gmailCopy.moved(state, roles, path, destination))
   if (destination === path) {
     if (to.role !== 'trash') return null
-    const gone = messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
+    if (!to.forGood) throw refusal(409, t('Mail in Trash or Spam would be deleted for good. Delete it in Dispatch.'))
+    const gone =messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
     keep(() => {
       cache.remove(account.id, path, uids)
       return { kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity, ...gmail() }
@@ -285,7 +298,7 @@ export async function snoozeFolder(account: Account): Promise<string> {
 export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => mailFolders.newFolder(account, tree, name, parent))
 
 /** Adds the folder `folderIn` gives to the copy's folder list and queues creating it on the server; returns its path. */
-async function make(account: Account, folderIn: (tree: Tree) => AccountFolder) {
+async function make(account: Account, folderIn: (tree: Tree) => Folder) {
   const tree = await mailFolders.folderTree(account)
   const made = folderIn(tree)
   keep(() => {
@@ -534,11 +547,19 @@ export function flush(accountId: string): Promise<number> {
 
 /** Tries the accounts that are offline, or have something waiting, again. */
 function probe() {
-  for (const account of (listAccounts() as Account[])) {
-    if (waits(account.id)) flush(account.id).catch(() => {})
-    else if (reach.isDown(account.id)) connections.reconnect(account).catch(() => {})
-  }
+  for (const account of offline()) retry(account).catch(() => {})
 }
+
+/** Tries the offline accounts, and what waits in every area, now instead of at the next probe; resolves to the IDs of those still offline. */
+export async function retryNow() {
+  resumeEvery()
+  const accounts = offline()
+  const results = await Promise.allSettled(accounts.map(retry))
+  return accounts.filter((account, index) => results[index].status === 'rejected').map((account) => account.id)
+}
+
+const offline = () => (listAccounts() as Account[]).filter((account) => holding(account.id))
+const retry = (account: Account) => (waits(account.id) ? flush(account.id) : connections.reconnect(account))
 
 /**
  * Handles an action the server refused: drops it and restores the cache in one transaction, removes state stored
@@ -568,7 +589,7 @@ function keep(change: () => Unkept<Action>) {
   })
   for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(action)
   log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
-  if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: getAccount(action.accountId).email }) })
+  if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: accountName(getAccount(action.accountId)) }) })
   copyChanged(action)
   if (!down) flush(action.accountId).catch(() => {})
   return action.id
@@ -594,7 +615,7 @@ async function replay(account: Account, action: Action) {
   } else if (action.kind === 'empty') {
     await changes.emptyFolder(account, action.folder)
   } else if (action.kind === 'color') {
-    await mailbox.setFolderColor(account, action.path, action.color)
+    await folderPaths.setFolderColor(account, action.path, action.color)
   } else if (action.kind === 'move') {
     // Messages whose placeholders never got UIDs (e.g. the move that put them there was refused) are gone from here.
     const present = action.messages.filter((m): m is MoveAction['messages'][number] & { was: number } => given(m.was))

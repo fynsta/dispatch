@@ -1,8 +1,10 @@
 import { resolveMx } from 'node:dns/promises'
 import { XMLParser } from 'fast-xml-parser'
+import { fetchFrom } from '../net/reach.ts'
 import { computer } from '../text/system.ts'
 import { domainOf } from '../text/addresses.ts'
 import { t } from '../text/words.ts'
+import { loginOf } from './names.ts'
 import type { Discovery, HostService, NewAccount, Server } from '../api/accounts.js'
 import { phrase } from '../text/i18n.ts'
 import { HOSTS, type HostId } from './services.ts'
@@ -43,7 +45,7 @@ export async function discover(email: string): Promise<Discovery> {
 }
 
 async function providerServers(domain: string): Promise<{ imap: Server; smtp: Server } | null> {
-  const response = await fetch(`https://autoconfig.thunderbird.net/v1.1/${domain}`).catch(() => null)
+  const response = await fetchFrom('Thunderbird', `https://autoconfig.thunderbird.net/v1.1/${domain}`).catch(() => null)
   if (!response?.ok) return null
   const provider = new XMLParser({ ignoreAttributes: false }).parse(await response.text())?.clientConfig?.emailProvider
   // `servers` is Thunderbird's parsed XML: one server or a list.
@@ -94,7 +96,7 @@ export function loginError(error: { code?: string; message?: string; authenticat
   const words = (text: string, servers = false) => Object.assign(new Error(computer(text)), { servers })
   if (error.authenticationFailed || error.code === 'EAUTH') {
     const hint = passwordNote(account.imap.host)?.note ?? t('Check it, and the username under Server settings; some hosts take an app password for mail apps.')
-    return words(t('{host} did not take the password for {user}. {hint}', { host, user: account.username || account.email, hint }))
+    return words(t('{host} did not take the password for {user}. {hint}', { host, user: loginOf(account), hint }))
   }
   if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(errorText)) return words(t('There is no {name} server {host}, or this Mac is offline. Check its name under Server settings.', { name, host }), true)
   if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME/.test(errorText))

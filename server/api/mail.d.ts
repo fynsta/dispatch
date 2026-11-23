@@ -23,8 +23,8 @@ export type Folder = {
   icon?: string | null
   /** For a feed, whether its items show the whole article from their pages. */
   articles?: boolean
-  /** Set on a folder another user shares: `owner` is whose it is (null for public folders), `inbox` whether it is their inbox. */
-  shared?: { owner: string | null; inbox: boolean }
+  /** Set on a folder another user shares: `owner` is whose it is (null for public folders), `inbox` whether it is their inbox, `role` its role in their mailbox. */
+  shared?: { owner: string | null; inbox: boolean; role?: string | null }
   /** For a shared folder, the user's rights as RFC 4314 letters, or null when the server doesn't say. */
   rights?: string | null
 }
@@ -393,7 +393,8 @@ export type Routes = {
   'POST /api/conversation': { body: { accountId: string; folder: string; threadId: string | null; ids?: string[] }; answer: Summary[] }
   'POST /api/unsubscribe': { body: Item; answer: Unsubscribed }
   'POST /api/flag': { body: { items: Item[]; flag: 'seen' | 'starred'; value: boolean }; answer: {} }
-  'POST /api/move': { body: { items: Item[]; conversations?: Conversation[]; to: MoveTo }; answer: { undo: Moved[] } }
+  // `forGood` lets mail moved to Trash from Trash or Spam be deleted.
+  'POST /api/move': { body: { items: Item[]; conversations?: Conversation[]; to: MoveTo; forGood?: boolean }; answer: { undo: Moved[] } }
   // Gmail labels, given as folder paths.
   'POST /api/labels': { body: { accountId: string; conversations: { threadId?: string | null; ids?: string[]; subject?: string }[]; add?: string[]; remove?: string[] }; answer: {} }
   'GET /api/muted': { answer: Muted[] }

@@ -1,6 +1,5 @@
 import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
-import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
 import MimeNode from 'nodemailer/lib/mime-node'
 import SMTPConnection from 'nodemailer/lib/smtp-connection'
@@ -8,25 +7,26 @@ import { getSecret } from '../secrets.ts'
 import { pgpIdentity, smimeIdentity, type PgpIdentity, type SmimeIdentity } from '../trust/own-keys.ts'
 import { graphToken, needsAccess } from '../accounts/apis.ts'
 import { sendGmail } from './sendGmail.ts'
-import { formatPerson, messageIdFor } from '../text/addresses.ts'
+import { addressedTo, addressIn, entriesIn, isRecipient, messageIdFor } from '../text/addresses.ts'
 import { htmlToText } from '../text/html.ts'
 import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE } from '../accounts/graph.ts'
 import { sendMime } from './graphmail.ts'
 import { sender } from './identities.ts'
 import { encryptionTo } from '../trust/keys.ts'
 import * as log from '../log.ts'
-import { expiring } from '../scheduler.ts'
+import { expiring } from '../expiring.ts'
 import { DAY_MS } from '../text/dates.ts'
 import * as pgp from '../trust/pgp.ts'
 import { coverNote, protect } from '../trust/protect.ts'
 import { sendRefused } from './sharedMailboxes.ts'
 import * as smime from '../trust/smime.ts'
 import { t } from '../text/words.ts'
+import { accountName, loginOf } from '../accounts/names.ts'
 import { providerOf, type MailProvider } from './providers.ts'
 import type { MailAccount } from './imap.ts'
 import type { Draft } from '../api/compose.js'
 import type { Server } from '../api/accounts.js'
-import { isFormatted, messageHtml, plainOf } from './markdown.ts'
+import { isFormatted, messageHtml, plainOf, sentFiles } from './markdown.ts'
 import { isLoopback } from '../net/public-only.ts'
 import { saveToSent } from './drafts.ts'
 import { phrase } from '../text/i18n.ts'
@@ -35,13 +35,13 @@ export type Outgoing = Partial<Draft> & { replyTo?: string; messageId?: string; 
 
 export type Refused = Error & { refused?: string[] }
 
-const addresses = (text: string | undefined) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
+const addresses = (line: string | undefined) => addressedTo({ to: line })
 
 /** `draft` with each address in To, Cc and Bcc once, whatever its case, where it first shows: To before Cc before Bcc. */
 function eachOnce(draft: Outgoing): Outgoing {
   const seen = new Set<string>()
-  const firstTime = (address: string) => !seen.has(address.toLowerCase()) && Boolean(seen.add(address.toLowerCase()))
-  const kept = (line?: string) => addressparser(line ?? '', { flatten: true }).filter((p) => p.address && firstTime(p.address)).map(formatPerson).join(', ')
+  const firstTime = (address: string) => !seen.has(address) && Boolean(seen.add(address))
+  const kept = (line?: string) => entriesIn(line ?? '').filter((entry) => isRecipient(entry) && firstTime(addressIn(entry))).join(', ')
   return { ...draft, to: kept(draft.to), cc: kept(draft.cc), bcc: kept(draft.bcc) }
 }
 
@@ -93,7 +93,7 @@ export async function largest(account: MailAccount): Promise<number | null> {
 }
 
 /** Checks the password by logging in to the SMTP server; sends nothing. */
-export const verify = (account: MailAccount, pass: string) => transport(account, { user: account.username || account.email, pass }).verify()
+export const verify = (account: MailAccount, pass: string) => transport(account, { user: loginOf(account), pass }).verify()
 
 /** Moves data: URI images of a quoted original (as mailparser returns them) into separate MIME parts, which more mail apps display. */
 function withImageParts(html: string) {
@@ -121,8 +121,7 @@ function withImageParts(html: string) {
 export async function compose(account: MailAccount, draft: Outgoing, { keepBcc = false, forDrafts = false, encryptTo }: { keepBcc?: boolean; forDrafts?: boolean; encryptTo?: string[] } = {}): Promise<Buffer> {
   const formatted = isFormatted(draft.text, draft.quote)
   const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
-  // An image removed from the text is dropped from the message too.
-  const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
+  const files = sentFiles(draft.attachments ?? [], html ?? '')
   const password = !forDrafts && !draft.encrypt ? draft.protect?.password : null
   const sealed = password
     ? await protect(
@@ -203,7 +202,7 @@ function gossipTo(found: { address: string; key?: string | Buffer }[], sender: s
  */
 async function encryptingTo(account: MailAccount, recipients: string[]) {
   const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
-  if (!own.smime && !own.pgp) throw new Error(t('{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Accounts, or send it unencrypted.', { account: account.email }))
+  if (!own.smime && !own.pgp) throw new Error(t('{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Accounts, or send it unencrypted.', { account: accountName(account) }))
   const { method, keys, found, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
   if (problem) throw new Error(t('It can’t be encrypted. {problem} Send it unencrypted, or without them.', { problem }))
   return { method, keys: [method === 'smime' ? own.smime!.certificates[0] : own.pgp!.publicKey, ...keys], found }
@@ -223,7 +222,7 @@ function signingWith(account: MailAccount, address: string, method?: string | nu
     ...(pgpId ? [{ method: 'pgp' as const, identity: pgpId }] : []),
   ].filter((w) => !method || w.method === method)
   if (!ways.length) {
-    const vars = { account: account.email }
+    const vars = { account: accountName(account) }
     throw new Error(
       method === 'pgp'
         ? t('{account} has no PGP key to sign with. Add one in Settings → Accounts, or send it unsigned.', vars)
@@ -351,7 +350,7 @@ async function sendShared(account: MailAccount, raw: Buffer, { recipients }: Del
 }
 
 async function sendSmtp(account: MailAccount, raw: Buffer, { from, recipients, toSent = true, bcc }: Delivery) {
-  const { rejected = [], rejectedErrors = [] } = await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
+  const { rejected = [], rejectedErrors = [] } = await transport(account, { user: loginOf(account), pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp?.host, recipients: recipients.length, refused: rejected.length })
   // Nodemailer sends as soon as the server accepts any recipient; the ones it refused did not get the message, and that is reported.
   const refused = rejected.length ? Object.assign(new Error([...new Set(rejectedErrors.map((e) => e.response ?? e.message))].join('; ')), { refused: rejected }) : undefined

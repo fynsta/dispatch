@@ -1,7 +1,7 @@
 import type { Person } from '../api/mail.js'
 import { nameOf } from '../text/addresses.ts'
-import { headerIn, personIn, trimStart } from './forwarded.ts'
-import { QUOTES, RULE_LINE, headerAt, linesWithNodes, quoteStart, type Line } from './quoting.ts'
+import { personIn, quotedHeaderIn, trimStart } from './forwarded.ts'
+import { QUOTES, RULE_LINE, headerAt, isBlank, linesWithNodes, quoteStart, type Line } from './quoting.ts'
 import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { datesIn, timesOn } from '../text/maildates.ts'
 
@@ -50,8 +50,19 @@ function beginsAt(texts: string[], i: number): Begin | null {
   if (wordsFor('reply', LANGUAGES).test(line)) return { line: i, end: i, ...attribution(line) }
   const fields = RULE_LINE.test(line) ? i + 1 : i
   if (fields >= texts.length || !headerAt(texts, fields)) return null
-  const header = headerIn(texts.slice(i))
+  const header = quotedHeaderIn(texts.slice(i))
   return header && { ...header, line: i, end: i + header.end }
+}
+
+/** The people a quote's attribution lines and headers name, in a text with its `>` marks: writers, then whom they wrote to. */
+export function peopleQuoted(text: string): Person[] {
+  const texts = text.split('\n').map((line) => line.replace(/^[>\s]+/, ''))
+  const people: Person[] = []
+  for (let i = 0; i < texts.length; i++) {
+    const begin = beginsAt(texts, i)
+    if (begin) (people.push(begin.from, ...begin.to, ...begin.cc), (i = begin.end))
+  }
+  return people
 }
 
 /** The date the quote gives, read in this Mac's time zone; a year it leaves out is the one before `reply`. */
@@ -60,13 +71,6 @@ function sentOf(date: string, reply: Date): string | null {
   if (!day) return null
   const sent = new Date(`${day.iso}T${timesOn(date)[0] ?? '12:00'}`)
   return Number.isNaN(sent.getTime()) ? null : sent.toISOString()
-}
-
-const isBlank = (node: Node): boolean => {
-  if (node.nodeType === 3) return !node.nodeValue?.trim()
-  if (node.nodeType !== 1) return true
-  const element = node as Element
-  return element.matches('br, hr') || (!element.textContent?.trim() && !element.matches('img, table') && !element.querySelector('img, table'))
 }
 
 /** Removes the rules and empty elements a cut leaves at the end, as far down as they go. */

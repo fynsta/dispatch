@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forwardInText, headerIn, originOf, personIn, shownFirst } from './forwarded.ts'
+import { forwardInText, quotedHeaderIn, originOf, personIn, shownFirst } from './forwarded.ts'
 
 describe('personIn', () => {
   it('reads a name and address as each app writes them', () => {
@@ -11,9 +11,9 @@ describe('personIn', () => {
   })
 })
 
-describe('headerIn', () => {
+describe('quotedHeaderIn', () => {
   it('reads Gmail’s, Outlook’s and Apple Mail’s fields', () => {
-    expect(headerIn(['---------- Forwarded message ---------', 'From: Anna <anna@example.org>', 'Date: Tue, 28 Oct 2026 at 09:14', 'Subject: Rooms', 'To: Lea <lea@example.org>, "Kim, Ben" <ben@example.org>', 'Cc: Eva Roth <eva@example.org>', '', 'Hi'])).toEqual({
+    expect(quotedHeaderIn(['---------- Forwarded message ---------', 'From: Anna <anna@example.org>', 'Date: Tue, 28 Oct 2026 at 09:14', 'Subject: Rooms', 'To: Lea <lea@example.org>, "Kim, Ben" <ben@example.org>', 'Cc: Eva Roth <eva@example.org>', '', 'Hi'])).toEqual({
       from: { name: 'Anna', address: 'anna@example.org' },
       date: 'Tue, 28 Oct 2026 at 09:14',
       subject: 'Rooms',
@@ -22,16 +22,16 @@ describe('headerIn', () => {
       end: 5,
     })
     // Outlook leaves "Last, First" unquoted, and parts people with semicolons.
-    expect(headerIn(['From: Anna <anna@example.org>', 'Sent: Tuesday, 28 October 2026 09:14', 'To: Weber, Clara <clara@example.org>, Tom Berger <tom@example.org>', 'Cc: Roth, Eva <eva@example.org>; Ben Okafor <ben@example.org>'])).toMatchObject({
+    expect(quotedHeaderIn(['From: Anna <anna@example.org>', 'Sent: Tuesday, 28 October 2026 09:14', 'To: Weber, Clara <clara@example.org>, Tom Berger <tom@example.org>', 'Cc: Roth, Eva <eva@example.org>; Ben Okafor <ben@example.org>'])).toMatchObject({
       to: [{ name: 'Clara Weber', address: 'clara@example.org' }, { name: 'Tom Berger', address: 'tom@example.org' }],
       cc: [{ name: 'Eva Roth', address: 'eva@example.org' }, { name: 'Ben Okafor', address: 'ben@example.org' }],
     })
-    expect(headerIn(['Von: Anna <anna@example.org>', 'Gesendet: Dienstag, 28. Oktober 2026 09:14', 'An: Lea', 'Betreff: Zimmer'])).toMatchObject({ date: 'Dienstag, 28. Oktober 2026 09:14', subject: 'Zimmer', to: [{ name: 'Lea' }] })
+    expect(quotedHeaderIn(['Von: Anna <anna@example.org>', 'Gesendet: Dienstag, 28. Oktober 2026 09:14', 'An: Lea', 'Betreff: Zimmer'])).toMatchObject({ date: 'Dienstag, 28. Oktober 2026 09:14', subject: 'Zimmer', to: [{ name: 'Lea' }] })
   })
 
   it('needs fields, one of them who it was from', () => {
-    expect(headerIn(['Forwarded message', 'Hi Lea,'])).toBeNull()
-    expect(headerIn(['Note: bring snacks', 'Time: noon'])).toBeNull()
+    expect(quotedHeaderIn(['Forwarded message', 'Hi Lea,'])).toBeNull()
+    expect(quotedHeaderIn(['Note: bring snacks', 'Time: noon'])).toBeNull()
   })
 })
 

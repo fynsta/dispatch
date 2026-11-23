@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { call } from '../api'
+import type { ServerError } from '../useWork'
 import { useContextMenu } from '../components/ContextMenu'
 import { carriesFiles, readFile } from '../files'
 import { t } from '../i18n'
@@ -12,6 +13,7 @@ import type { Edit } from './rich'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, Draft } from '../../../server/api/compose.js'
 import { providerOf } from '../../../server/mail/providers.ts'
+import { pictureMarkdown } from '../../../server/mail/markdown.ts'
 
 /** A forward's files while they load: their names are known at once; sending, sending later and closing wait for the promise. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
@@ -65,7 +67,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   const [largest, setLargest] = useState<{ accountId: string; largest: number | null }>()
   useAsked(hasFiles ? () => largestOf(draft.accountId) : null, [draft.accountId, hasFiles], (l) => setLargest({ accountId: draft.accountId, largest: l }))
   const serverSaid = largest?.accountId === draft.accountId ? largest.largest : undefined
-  const total = filesSize(draft.attachments, draft.text)
+  const total = filesSize(draft)
   const limit = filesLimit(serverSaid)
   const tooLarge = total > limit
 
@@ -73,7 +75,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   // account allows it (the `uploads` permission). `inside`: the link opens only for the organisation's people.
   const cloud = own ? providerOf(own).cloud : null
   const canShare = Boolean(cloud)
-  const [unshared, setUnshared] = useState<{ error: string; access: boolean; files: Attachment[] } | null>(null)
+  const [unshared, setUnshared] = useState<{ error: ServerError; files: Attachment[] } | null>(null)
   const [inside, setInside] = useState(false)
 
   /** The largest files, taken in order until the remaining total fits the server's limit. */
@@ -104,8 +106,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
           return { ...d, text: `${above}${above ? '\n\n' : ''}${line}${d.text.slice(at) || '\n'}`, attachments: d.attachments.filter((a) => a !== file) }
         })
       } catch (e) {
-        const error = e as Error & { access?: string }
-        setUnshared({ error: error.message, access: Boolean(error.access), files: files.slice(i) })
+        setUnshared({ error: e as ServerError, files: files.slice(i) })
         unqueue()
         break
       } finally {
@@ -150,7 +151,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
     const added = await Promise.all(images.map(async (f) => ({ ...(await readFile(f)), cid: `${crypto.randomUUID()}@dispatch` })))
     add(added)
     for (const a of added) pictures.current.set(`cid:${a.cid}`, `data:${a.contentType};base64,${a.content}`)
-    const insert = added.map((a) => `![${a.filename.replace(/[[\]]/g, '')}](cid:${a.cid})`).join('\n')
+    const insert = added.map((a) => pictureMarkdown(a.filename, `cid:${a.cid}`)).join('\n')
     apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
   }
 

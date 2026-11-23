@@ -2,7 +2,7 @@ import { named } from '../text/addresses.ts'
 import { labelled } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 
-// The names the user saved people under, by address, as the last read of the saved contacts (pictures.ts) had them.
+// The names the user saved people under, by address, as the last read of the saved contacts (saved.ts) had them.
 let saved: Map<string, string> = new Map()
 let changed = () => {}
 

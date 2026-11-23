@@ -10,11 +10,11 @@ import { googleList, seldom } from './changes.ts'
 import { bare, GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
 import type { GoogleDetails } from './contactfields.ts'
 import { noDetails } from './details.ts'
+import { addressKey } from '../text/addresses.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import type { ContactSource, Fields, Label, People, Profile, Unaddressed } from './sources.ts'
-import { pictureFrom } from './vcard.ts'
-import type { Photo, Picture } from './vcard.ts'
+import { asPicture, photoAt, type Photo, type Picture } from './photos.ts'
 import { phrase } from '../text/i18n.ts'
 
 // A Google account's people, from the People API: its own profile, its contacts and its other contacts (people it has
@@ -182,7 +182,8 @@ async function remove(account: Account, contact: string, into: string) {
 
 async function photo(account: Account, contact: string): Promise<Picture | null> {
   const url = (await peopleApi(account, `${contact}?personFields=photos`)).photos?.find((p: { default?: boolean }) => !p.default)?.url
-  return url ? pictureFrom(await fetch(url)) : null
+  const found = url && (await photoAt(url))
+  return found ? asPicture(found) : null
 }
 
 async function setPhoto(account: Account, contact: string, picture: Picture) {
@@ -213,13 +214,13 @@ export async function changeGoogleLabel(account: Account, group: string, { renam
 /** Adds someone to a label (saving them as a contact first if needed) or removes an address from it. */
 export async function changeGoogleGroup(account: Account, group: string, { add, remove }: { add?: { address: string; name?: string }; remove?: string }) {
   if (add) {
-    const address = String(add.address).trim().toLowerCase()
+    const address = addressKey(add.address)
     const [found] = await contactsWith(account, address)
     const contact = found ?? (await save(account, { address, name: String(add.name ?? '').trim(), organization: '' }))
     await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
   }
   if (remove) {
-    const contacts = await contactsWith(account, String(remove).trim().toLowerCase())
+    const contacts = await contactsWith(account, addressKey(remove))
     if (contacts.length) await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToRemove: contacts } })
   }
   log.info('contacts: changed who is in a label', { account: account.id })

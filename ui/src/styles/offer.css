@@ -1,0 +1,18 @@
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.offer-text {
+  flex: 1 1 14em;
+  color: var(--muted);
+}
+
+.offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

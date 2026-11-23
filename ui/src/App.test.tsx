@@ -1167,7 +1167,7 @@ describe('settings', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Show a preview' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@example.com'], from: 'vips', preview: false } })
     fireEvent.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Remove anna@example.com?' })).getByRole('button', { name: /^Remove/ }))
     expect(server.requests('POST settings').at(-1)!.body.notifications.vips).toEqual([])
   })
 

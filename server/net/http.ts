@@ -1,9 +1,10 @@
 // Fetches what an address the user or a site gave holds: decodes the declared charset, reports cache headers, caps the size.
-import { shownHost } from './hosts.ts'
+import { shownHost, typedWebAddresses } from './hosts.ts'
 import { fetchPublic } from './public-only.ts'
-import { notReached } from './reach.ts'
+import { notReached, retryAfter } from './reach.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
+import { textIn } from '../text/mime.ts'
 import type { Response as UndiciResponse } from 'undici'
 
 const TIMEOUT = 20_000
@@ -51,10 +52,28 @@ export async function get(url: string, { etag, lastModified, accept = '*/*', age
   if (res.status === 304) return { unchanged: true, url: address, moved, keep, etag, lastModified }
   if (!res.ok) {
     const message = t('{host} answered {status}.', { host: shownHost(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` })
-    throw refusal(res.status, message, { wait: retryAfter(res) })
+    throw refusal(res.status, message, { wait: retryAfter(res.headers) })
   }
   const bytes = await capped(res, largest)
   return { body: decode(bytes, res.headers.get('content-type')), url: address, moved, keep, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }
+}
+
+/**
+ * What `find` finds at the first of the web addresses typed text stands for (`typedWebAddresses`) where it finds
+ * anything; the first address's failure when it finds nothing at any.
+ */
+export async function atTyped<T>(typed: string, find: (url: string) => Promise<T>): Promise<T> {
+  const urls = typedWebAddresses(typed)
+  if (!urls) throw new Error(t('That is not a web address.'))
+  let failure
+  for (const url of urls) {
+    try {
+      return await find(url)
+    } catch (error) {
+      failure ??= error
+    }
+  }
+  throw failure
 }
 
 /**
@@ -85,13 +104,6 @@ function keepFor(res: Answer) {
   return Number.isNaN(expires) ? 0 : Math.max(0, expires - (Date.parse(res.headers.get('date') ?? '') || Date.now()))
 }
 
-/** The wait in ms a 429 or 503 response asks for in Retry-After (seconds or a date); 0 when absent. */
-function retryAfter(res: Answer) {
-  const value = res.headers.get('retry-after')?.trim() ?? ''
-  if (/^\d+$/.test(value)) return Number(value) * 1000
-  const at = Date.parse(value)
-  return Number.isNaN(at) ? 0 : Math.max(0, at - Date.now())
-}
 
 async function capped(res: Answer, largest: number) {
   const tooLarge = () => new Error(t('What {host} sends is too large.', { host: shownHost(res.url) }))
@@ -119,25 +131,19 @@ const machineOf = (address: string) => new URL(address).hostname
 
 const fetchFor = (own: string | undefined): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (own && machineOf(address) === machineOf(own) ? fetch(address, init) : fetchPublic(address, init))
 
-/** Fetches an icon as { type, data }; null when it is not a known image type or is too large. */
-export async function getImage(url: string, { own, agent = AGENT }: { own: string; agent?: string }) {
+/** Fetches an image as { type, data }, an icon unless `largest` says more; null when it is not a known image type or is too large. */
+export async function getImage(url: string, { own, agent = AGENT, largest = ICON_LARGEST }: { own?: string; agent?: string; largest?: number } = {}) {
   const res = (await followed(url, 5, (address) => fetchFor(own)(address, { headers: { 'user-agent': agent, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })))?.res
   if (!res?.ok) return null
-  const data = await capped(res, ICON_LARGEST)
+  const data = await capped(res, largest)
   const type = IMAGES.find((image) => image.is(data))?.type
   return type ? { type, data } : null
 }
 
-/** Decodes with the charset from Content-Type or the XML declaration, else UTF-8. */
+/** Decodes with the charset from Content-Type or the XML declaration; a UTF-16 byte order mark wins, as UTF-16 has no ASCII declaration to read. */
 function decode(bytes: Buffer, type?: string | null) {
-  // A UTF-16 byte order mark wins: UTF-16 has no ASCII declaration to read.
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes)
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return textIn(bytes, 'utf-16le')
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return textIn(bytes, 'utf-16be')
   const head = bytes.subarray(0, 200).toString('latin1')
-  const charset = type?.match(/charset\s*=\s*"?([\w-]+)/i)?.[1] ?? head.match(/^<\?xml[^>]*encoding\s*=\s*["']([\w-]+)/i)?.[1] ?? 'utf-8'
-  try {
-    return new TextDecoder(charset).decode(bytes)
-  } catch {
-    return new TextDecoder().decode(bytes)
-  }
+  return textIn(bytes, type?.match(/charset\s*=\s*"?([\w-]+)/i)?.[1] ?? head.match(/^<\?xml[^>]*encoding\s*=\s*["']([\w-]+)/i)?.[1])
 }

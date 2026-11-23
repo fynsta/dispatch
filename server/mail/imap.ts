@@ -6,6 +6,8 @@ import * as reach from '../net/reach.ts'
 import { isLoopback } from '../net/public-only.ts'
 import { providerOf } from './providers.ts'
 import { t } from '../text/words.ts'
+import { accountName, loginOf } from '../accounts/names.ts'
+import { expiring } from '../expiring.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'
 
@@ -19,7 +21,7 @@ export const about = (account: MailAccount) => ({ account: account.id, host: acc
 
 async function credentials(account: MailAccount) {
   return account.kind === 'password'
-    ? { user: account.username || account.email, pass: getSecret(account.id) }
+    ? { user: loginOf(account), pass: getSecret(account.id) }
     : { user: account.email, accessToken: await accessToken(account) }
 }
 
@@ -47,13 +49,12 @@ async function signIn(account: MailAccount, auth: ImapFlowOptions['auth'], optio
 // same error, so no connection is attempted for the account for a few minutes.
 const CROWDED_FOR = 3 * 60_000
 const CROWDED = /too many simultaneous connections/i
-const crowded: Map<string, { until: number; error: unknown }> = new Map() // account id → { until, error }
+const crowded = expiring<string, unknown>(CROWDED_FOR) // account id → the error
 
 /** A dedicated connection separate from the shared one (sync.ts uses these). */
 export async function connection(account: MailAccount, options?: Partial<ImapFlowOptions>) {
   const blocked = crowded.get(account.id)
-  if (blocked && Date.now() < blocked.until) throw blocked.error
-  crowded.delete(account.id)
+  if (blocked) throw blocked
   let client
   const from = Date.now()
   // Failing to reach the server, or to renew a token without it, marks the account offline.
@@ -61,7 +62,7 @@ export async function connection(account: MailAccount, options?: Partial<ImapFlo
     client = await signIn(account, await credentials(account), options)
   } catch (error) {
     reach.missed(account.id, error, from)
-    if (CROWDED.test(String((error as { responseText?: string }).responseText ?? ''))) crowded.set(account.id, { until: Date.now() + CROWDED_FOR, error })
+    if (CROWDED.test(String((error as { responseText?: string }).responseText ?? ''))) crowded.set(account.id, error)
     throw error
   }
   reach.cameBack(account.id)
@@ -70,7 +71,7 @@ export async function connection(account: MailAccount, options?: Partial<ImapFlo
 
 /** Checks the password by logging in, then disconnects. */
 export async function verify(account: MailAccount, pass: string) {
-  const client = await signIn(account, { user: account.username || account.email, pass })
+  const client = await signIn(account, { user: loginOf(account), pass })
   await client.logout()
 }
 
@@ -152,7 +153,7 @@ export function failedWhy(account: MailAccount, error: Error & { code?: string; 
     .trim()
   const words = (text: string) => Object.assign(new Error(text), { code: error.code })
   if (CROWDED.test(said))
-    return words(t('{host} has too many connections open for {account} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.', { host: who, account: account.email }))
+    return words(t('{host} has too many connections open for {account} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.', { host: who, account: accountName(account) }))
   if (/temporary|try again later/i.test(said)) return words(t('{host} has a passing problem and didn’t send this message. Try again in a few minutes.', { host: who }))
   if (error.code === 'NoConnection') return words(t('{host} broke off the connection before it sent this message. Try again in a moment.', { host: who }))
   if (said) return words(t('{host} wouldn’t send this message: “{said}.”', { host: who, said: said.replace(/[.\s]+$/, '') }))

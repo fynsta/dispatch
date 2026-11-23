@@ -1,28 +1,29 @@
 import { randomUUID } from 'node:crypto'
-import { domainOf, isAddress, organisationOf } from '../text/addresses.ts'
+import { domainOf, isAddress } from '../text/addresses.ts'
+import { organisationOf } from '../net/hosts.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { settings } from '../settings.ts'
 import { gmail, graph } from '../accounts/apis.ts'
 import { forgetGraphFolders, graphFolders, type GraphFolders } from './graphmail.ts'
 import { identities } from './identities.ts'
 import * as log from '../log.ts'
-import { expiring } from '../scheduler.ts'
+import { expiring } from '../expiring.ts'
 import * as sieve from './sieve.ts'
 import { providerOf } from './providers.ts'
 import { t } from '../text/words.ts'
-import { foldKey } from './foldernames.ts'
+import { accountName } from '../accounts/names.ts'
 import type { AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.js'
 import type { Account } from '../accounts/accounts.ts'
-import { folderColorOf } from './foldercolors.ts'
+import { describeFilter } from './filterwords.ts'
+import { tokens } from '../query.ts'
 import * as mailFolders from './folders.ts'
 
 /*
- * Mailbox settings stored with the account's mail on the host, so they work while Dispatch is closed and in every other app:
- * - the filters that sort new mail (and the auto-reply, autoreply.ts): in Gmail's settings, in Outlook's (via Microsoft
- *   Graph), or in a Sieve script on hosts that accept one. On a host without Sieve, Dispatch stores the filters and runs
- *   them itself (rules.ts).
- * - folder colors: Gmail's label colors (which Gmail shows too); elsewhere, where folders have none, stored in Dispatch.
+ * The filters that sort new mail (and the auto-reply, autoreply.ts), stored with the account's mail on the host, so they
+ * work while Dispatch is closed and in every other app: in Gmail's settings, in Outlook's (via Microsoft Graph), or in a
+ * Sieve script on hosts that accept one. On a host without Sieve, Dispatch stores the filters and runs them itself
+ * (rules.ts).
  *
  * A filter is { id, when: { from, sender, to, subject, words, attachment }, then: { folder, archive, read, star, trash } }:
  * it applies to mail matching all of `when` (`to` also matches Cc, `words` the subject and text), and `folder` is the path
@@ -211,7 +212,7 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
   if (then.folder) {
     delete then.archive
     const folder = (await mailFolders.folders(account)).find((f) => f.path === then.folder)
-    if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: then.folder }))
+    if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: then.folder }))
     if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role ?? '')) throw new Error(t('A filter moves mail to a folder of your own, Archive or Trash.'))
   }
   return { when, then }
@@ -226,8 +227,11 @@ type GmailLabel = { id: string; name: string; type: string; color?: { background
 
 const labelCache = expiring<string, GmailLabel[]>(LABELS_TTL) // account id → labels
 
+/** Drops the account's cached Gmail labels, as after one changed. */
+export const forgetLabels = (accountId: string) => void labelCache.delete(accountId)
+
 /** Gmail's labels ([{ id, name, type, color }]), cached for a few minutes. */
-async function labels(account: Account, { fresh = false } = {}): Promise<GmailLabel[]> {
+export async function labels(account: Account, { fresh = false } = {}): Promise<GmailLabel[]> {
   const known = labelCache.get(account.id)
   if (!fresh && known) return known
   const list = (await gmail(account, 'labels')).labels ?? []
@@ -382,7 +386,7 @@ async function saveGraphRule(account: Account, { when, then, name }: NewRule, id
   if ((then.folder || then.archive) && !folderId) throw new Error(then.folder ? t('Outlook has no folder “{folder}”.', { folder: then.folder }) : t('Outlook has no Archive folder.'))
   const existing = id ? null : (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
   const body = {
-    displayName: name ?? describe({ when, then }),
+    displayName: name ?? describeFilter({ when, then }, t),
     isEnabled: true,
     ...(existing && { sequence: Math.max(0, ...existing.map((r: GraphRule) => r.sequence ?? 0)) + 1 }),
     conditions: {
@@ -406,28 +410,6 @@ async function saveGraphRule(account: Account, { when, then, name }: NewRule, id
 }
 
 const deleteGraphRule: Keeping['remove'] = (account, id) => graph(account, `me/mailFolders/inbox/messageRules/${encodeURIComponent(id)}`, { method: 'DELETE' })
-
-/** A filter described in words, used as the rule name in Outlook's list. */
-export function describe({ when, then }: Pick<Rule, 'when' | 'then'>) {
-  const which = [
-    when.from && `from ${when.from}`,
-    when.sender && `from ${when.sender}`,
-    when.senders && `from ${when.senders.join(', ')}`,
-    when.to && `to ${when.to}`,
-    when.subject && `subject “${when.subject}”`,
-    when.words && `with “${when.words}”`,
-    when.attachment && 'with attachments',
-  ].filter(Boolean)
-  const does = [
-    then.folder && `move to ${then.folder}`,
-    then.archive && 'archive',
-    then.trash && 'delete',
-    then.spam && 'move to Junk',
-    then.read && 'mark read',
-    then.star && 'star',
-  ].filter(Boolean)
-  return `Mail ${which.join(', ')}: ${does.join(', ')}`
-}
 
 // Sieve: one Dispatch script holding the filters and the auto-reply, regenerated whole from what Dispatch stores in it.
 // A script that was active before keeps running: Dispatch's script includes it.
@@ -460,9 +442,6 @@ export async function sieveVacation(account: Account): Promise<AutoReply> {
 
 export const setSieveVacation = (account: Account, reply: AutoReply) => saveSieve(account, { autoReply: reply })
 
-/** Quotes a string for Sieve. */
-const str = (text: unknown) => `"${String(text).replace(/[\\"]/g, '\\$&')}"`
-
 /**
  * The text of Dispatch's Sieve script: the auto-reply, then the filters in order, then the previously active script.
  * `paths` are the account's Archive, Trash and Spam folders; `addresses` are the addresses it receives mail as, which
@@ -479,10 +458,10 @@ export function sieveScript(
     needs.add('vacation')
     const tests = []
     if (reply.start || reply.end) needs.add('date').add('relational')
-    if (reply.start) tests.push(`currentdate :value "ge" "date" ${str(reply.start)}`)
-    if (reply.end) tests.push(`currentdate :value "le" "date" ${str(reply.end)}`)
-    if (reply.audience === 'organisation' && domain) tests.push(`address :domain :is "from" ${str(domain)}`)
-    const vacation = [`vacation :days ${REPLY_DAYS}`, ...(reply.subject ? [`:subject ${str(reply.subject)}`] : []), ...(addresses.length ? [`:addresses [${addresses.map(str).join(', ')}]`] : []), str(reply.text)].join(' ')
+    if (reply.start) tests.push(`currentdate :value "ge" "date" ${sieve.quote(reply.start)}`)
+    if (reply.end) tests.push(`currentdate :value "le" "date" ${sieve.quote(reply.end)}`)
+    if (reply.audience === 'organisation' && domain) tests.push(`address :domain :is "from" ${sieve.quote(domain)}`)
+    const vacation = [`vacation :days ${REPLY_DAYS}`, ...(reply.subject ? [`:subject ${sieve.quote(reply.subject)}`] : []), ...(addresses.length ? [`:addresses [${addresses.map(sieve.quote).join(', ')}]`] : []), sieve.quote(reply.text)].join(' ')
     blocks.push(tests.length ? `if allof (${tests.join(', ')}) {\n  ${vacation};\n}` : `${vacation};`)
   }
   // Mirrors rules.ts: every matching filter applies its marks, and the first filter that moves the mail moves it, once.
@@ -493,13 +472,17 @@ export function sieveScript(
   for (const { when, then } of rules) {
     const tests = [
       // Match the whole From header, not just the address, so part of the sender's name matches too (as in Dispatch's own filters and Gmail's).
-      when.from && `header :contains "from" ${str(when.from)}`,
+      when.from && `header :contains "from" ${sieve.quote(when.from)}`,
       // The whole address, case-insensitively, which is Sieve's default comparator behaviour.
-      when.sender && `address :all :is "from" ${str(when.sender)}`,
-      when.senders && `address :all :is "from" [${when.senders.map(str).join(', ')}]`,
-      when.to && `header :contains ["to", "cc"] ${str(when.to)}`,
-      when.subject && `header :contains "subject" ${str(when.subject)}`,
-      when.words && (needs.add('body'), `anyof (header :contains "subject" ${str(when.words)}, body :text :contains ${str(when.words)})`),
+      when.sender && `address :all :is "from" ${sieve.quote(when.sender)}`,
+      when.senders && `address :all :is "from" [${when.senders.map(sieve.quote).join(', ')}]`,
+      when.to && `header :contains ["to", "cc"] ${sieve.quote(when.to)}`,
+      when.subject && `header :contains "subject" ${sieve.quote(when.subject)}`,
+      // Each word on its own and each "phrase" whole, as search reads them.
+      ...(when.words ? (needs.add('body'), tokens(when.words).map(({ negated, key, value, raw }) => {
+        const text = sieve.quote(key ? raw.replace(/^-/, '') : value)
+        return `${negated ? 'not ' : ''}anyof (header :contains "subject" ${text}, body :text :contains ${text})`
+      })) : []),
       when.attachment && `header :contains "content-type" "multipart/mixed"`,
     ].filter(Boolean)
     const flags = [then.read && '\\\\Seen', then.star && '\\\\Flagged'].filter(Boolean)
@@ -513,111 +496,23 @@ export function sieveScript(
     }
     if (to) {
       needs.add('fileinto')
-      moves.push(`${moves.length ? 'elsif' : 'if'} ${test} {\n  fileinto ${str(to)};\n}`)
+      moves.push(`${moves.length ? 'elsif' : 'if'} ${test} {\n  fileinto ${sieve.quote(to)};\n}`)
     }
   }
   blocks.push(...marks, ...(moves.length ? [moves.join(' ')] : []))
   if (include) {
     needs.add('include')
-    blocks.push(`include :personal ${str(include)};`)
+    blocks.push(`include :personal ${sieve.quote(include)};`)
   }
   const missing = [...needs].filter((n) => !extensions.includes(n))
   if (missing.length) throw new Error(t('The mail server’s Sieve lacks {extensions}.', { extensions: missing.join(', ') }))
   return [
     '# Dispatch’s filters and auto-reply, which Dispatch writes whole from the line below: changes made here go when it next saves.',
     `# dispatch: ${JSON.stringify({ rules, autoReply, include })}`,
-    ...(needs.size ? [`require [${[...needs].map(str).join(', ')}];`] : []),
+    ...(needs.size ? [`require [${[...needs].map(sieve.quote).join(', ')}];`] : []),
     ...blocks,
     '',
   ].join('\n')
-}
-
-// ——— Folder colors ———
-
-/** The account's folder colors by path: Gmail's label colors, otherwise those set in Dispatch. */
-export async function folderColors(account: Account): Promise<Record<string, string>> {
-  if (providerOf(account).labels) {
-    try {
-      return Object.fromEntries((await labels(account)).flatMap((l) => (l.type === 'user' && l.color?.backgroundColor ? [[l.name, l.color.backgroundColor]] : [])))
-    } catch (error) {
-      log.failing(`labels ${account.id}`, 'mailbox: could not read Gmail’s labels', { account: account.id, error })
-      return {}
-    }
-  }
-  return settings().folderColors?.[account.id] ?? {}
-}
-
-/** `color` if it is one of FOLDER_COLORS, or null for none; throws otherwise. */
-export function folderColor(color: unknown) {
-  if (color !== null && !folderColorOf(color)) throw new Error(t('That is not one of the colors a folder can have.'))
-  return (color as string | null)
-}
-
-/** Sets a folder's color (one of FOLDER_COLORS, or null for none): in Gmail for a label, otherwise in Dispatch. */
-export async function setFolderColor(account: Account, path: string, color: string | null) {
-  const choice = folderColorOf(folderColor(color))
-  if (providerOf(account).labels) {
-    const label = (await labels(account, { fresh: true })).find((l) => l.name === path && l.type === 'user')
-    if (!label) throw new Error(t('Only labels of your own have colors in Gmail.'))
-    await gmail(account, `labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', body: { color: choice ? { backgroundColor: choice.color, textColor: choice.text } : null } })
-    labelCache.delete(account.id)
-  } else {
-    const all = settings().folderColors ?? {}
-    const { [path]: _, ...rest } = all[account.id] ?? {}
-    updateSettings({ folderColors: { ...all, [account.id]: color ? { ...rest, [path]: color } : rest } })
-  }
-  log.info('mailbox: set a folder color', { account: account.id })
-}
-
-type Moved = { from: string; to: string | null }[]
-
-/** Where each path is after `moved`: its new path, null for a folder deleted, or itself. */
-function pathAfter(moved: Moved) {
-  const changed: Map<string | undefined, string | null> = new Map(moved.map((m) => [m.from, m.to]))
-  return (path: string | undefined) => (changed.has(path) ? changed.get(path) : path)
-}
-
-/**
- * Updates what Dispatch keeps by folder path after folders were renamed or deleted (`moved` is [{ from, to }], `to` null
- * for a deletion): the colors it stores, the sidebar order and which folders are folded. Gmail and Outlook identify labels and folders by ID, which
- * survives a rename, so a Gmail label keeps its color.
- */
-export function pathsChanged(account: Account, moved: Moved) {
-  labelCache.delete(account.id)
-  forgetGraphFolders(account.id)
-  const after = pathAfter(moved)
-  const { folderColors = {}, sidebar = {} } = settings()
-  const colors = Object.entries(folderColors[account.id] ?? {}).flatMap(([path, color]) => (after(path) ? [[after(path), color]] : []))
-  const order = sidebar.folders?.[account.id]?.map(after).filter(Boolean)
-  const ours = foldKey(account.id, '')
-  const collapsed = sidebar.collapsed?.flatMap((key: string) => {
-    if (!key.startsWith(ours)) return [key]
-    const to = after(key.slice(ours.length))
-    return to ? [foldKey(account.id, to)] : []
-  })
-  updateSettings({
-    ...(!providerOf(account).labels && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
-    ...((order || collapsed) && { sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...(collapsed && { collapsed }) } }),
-  })
-}
-
-/**
- * Updates everything that refers to folders by path once the server has renamed or deleted them: what `pathsChanged`
- * does, and filters that move mail to those folders where Dispatch or a Sieve script holds them.
- */
-export async function foldersChanged(account: Account, moved: Moved) {
-  pathsChanged(account, moved)
-  const after = pathAfter(moved)
-  if (!moved.some((m) => m.to) || typeof providerOf(account).keeper === 'object') return
-  try {
-    const { where, rules } = await filters(account)
-    if (where !== 'sieve' && where !== 'dispatch') return
-    for (const rule of rules.filter((r) => r.then.folder && after(r.then.folder) && after(r.then.folder) !== r.then.folder)) {
-      await saveFilter(account, { ...rule, then: { ...rule.then, folder: (after(rule.then.folder) as string) } }, rule.id)
-    }
-  } catch (error) {
-    log.warn('mailbox: could not point filters at a renamed folder', { account: account.id, error })
-  }
 }
 
 /** Clears the cached labels and folders of an account, e.g. when it signs in again or is removed. */

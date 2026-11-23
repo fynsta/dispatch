@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { call, itemOf } from '../api'
-import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, sentAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
+import { blankDraft, forwardAllDraft, identityFor, replyAs, sentAs, withFirstName, type ReplyKind } from '../compose/drafts'
+import { signatureOf } from '../compose/signatures'
+import { folderAt } from '../mail/folders'
+import { addressesIn } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
-import { parseMailto, type MailLink } from '../compose/mailto'
+import { parseMailto, type MailLink } from '../../../server/mail/mailto.ts'
 import { groupOf, loadGroupAddresses } from '../people/groups'
 import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Images } from '../mail/reading'
 import { isFeed } from '../mail/threadFacts'
-import { oldestFirst, type Thread } from '../mail/threads'
-import { timeInSentence } from '../times'
+import { oldestFirst, subjectOf, type Thread } from '../mail/threads'
+import { describe } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -20,6 +23,7 @@ import type { Message, Summary } from '../../../server/api/mail.js'
 import { type Attaching } from '../compose/useComposerFiles'
 import { readFile } from '../files'
 import type { Stored } from '../compose/useDraftSaving'
+import { listedId } from '../../../server/mail/listed.ts'
 
 /**
  * The message in the composer, with any send error and the files of a forward still being fetched (`attaching`).
@@ -52,7 +56,7 @@ export function useCompose({
   const { current, openThread, openConversation, latestLoad, load, setMessages, setConversationAsked, askSizes } = useList()
   /** Refetches the open conversation, e.g. after a draft in it was sent. */
   const askConversation = () => setConversationAsked((n) => n + 1)
-  const { accountOf, folders, settings, notify, notifySent, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
+  const { accountOf, folders, settings, notify, notifySent, identities, isOwn, desktop, bodies, refreshScheduled, refreshUnread } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole } = useView()
   /** Whether the desktop app can open a draft in its own window. */
@@ -138,8 +142,7 @@ export function useCompose({
       const message = await bodies.get(target)
       // The group address the message came through; ⇧L replies to it when there is no mailing list.
       const groups = kind === 'list' || kind === 'all' ? await loadGroupAddresses() : new Map()
-      const ownAddresses = new Set([account.email.toLowerCase(), ...(identities[account.id] ?? []).map((i) => i.email.toLowerCase())])
-      const group = groupOf([...message.to, ...message.cc], (p) => ownAddresses.has(p.address?.toLowerCase() ?? ''), groups)
+      const group = groupOf([...message.to, ...message.cc], isOwn, groups)
       if (kind === 'list' && !message.list && !group) return notify(t('This conversation didn’t come through a mailing list or a group.'))
       if (kind === 'list' && message.list && !message.list.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list.name }))
       // Reply all omits known members of a group address it goes to, since the group reaches them.
@@ -151,7 +154,8 @@ export function useCompose({
         replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part, {
           group: group && { name: group.name, address: group.address },
           members,
-        }, folders[account.id]?.find((f) => f.path === target.folder)?.shared?.owner ?? undefined),
+          isOwn,
+        }, folderAt(folders, { account: account.id, folder: target.folder })?.shared?.owner ?? undefined),
         [[target, message]],
       )
       // Reply all and list replies reopen the existing draft only if it is addressed to everyone they would address;
@@ -203,9 +207,12 @@ export function useCompose({
     }
   }
 
+  /** A new message from `accountId`, or its send-as address `from`, with that address's signature. */
+  const newDraft = (accountId: string, from?: string): Draft => ({ ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) })
+
   function compose(listen = false) {
     const id = writingAccount()
-    if (id) showDraft({ draft: blankDraft(id, settings.signatures?.[id]), listen })
+    if (id) showDraft({ draft: newDraft(id), listen })
   }
 
   /** Files dropped on the window while nothing is being written: opens a new message with them attached. */
@@ -214,7 +221,7 @@ export function useCompose({
     if (!id) return
     try {
       const attachments = await Promise.all([...files].map(readFile))
-      showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), attachments } })
+      showDraft({ draft: { ...newDraft(id), attachments } })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -225,7 +232,7 @@ export function useCompose({
     if (!id) return
     try {
       const { about, ...fields } = await call('GET /api/bug-report')
-      const draft = blankDraft(id, settings.signatures?.[id])
+      const draft = newDraft(id)
       setOverlay(null)
       showDraft({ draft: { ...draft, ...fields, text: `\n\n${about}${draft.text}` } })
     } catch (e) {
@@ -237,7 +244,7 @@ export function useCompose({
   function composeInWindow() {
     const id = writingAccount()
     if (!id) return
-    if (canOpenWindows) openWindow(blankDraft(id, settings.signatures?.[id]))
+    if (canOpenWindows) openWindow(newDraft(id))
     else compose()
   }
 
@@ -262,7 +269,7 @@ export function useCompose({
   /** Keeps a draft that can't be shown anywhere on this Mac; it is saved to Drafts, and ⌘K reopens it until then. */
   function keepAside(draft: Draft, error?: string) {
     const id = draft.kept ?? crypto.randomUUID()
-    const subject = draft.subject || t('(no subject)')
+    const subject = subjectOf(draft.subject)
     call('POST /api/kept', { id, draft: { ...draft, kept: id }, open: false })
       .then(() => notify(error ? t('“{subject}” was not sent ({error}), and goes to Drafts.', { subject, error }) : t('“{subject}” goes to Drafts.', { subject }), false, 8000))
       .catch((e) => notify((e as Error).message))
@@ -291,7 +298,7 @@ export function useCompose({
       const accountId = kept && accountOf(kept) ? kept : writingAccount()
       if (!accountId) return
       const from = accountId === kept ? keptFrom : undefined
-      const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
+      const draft = newDraft(accountId, from)
       const text = fields.to ? withFirstName(fields.text, fields.to) : fields.text
       const started = { ...draft, ...fields, text: text + draft.text }
       if (composing) openWindow(started)
@@ -312,7 +319,7 @@ export function useCompose({
     // A link's body is plain text; convert it so nothing is interpreted as formatting.
     const body = plain && plainAsMarkdown(plain)
     if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6000)
-    const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
+    const draft = newDraft(accountId, from)
     if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
     setOverlay(null)
     showDraft({ draft: { ...draft, ...fields, text: body + draft.text } })
@@ -325,7 +332,7 @@ export function useCompose({
     try {
       const message = await call('GET /api/message', { account: item.accountId, folder: item.folder, uid: String(item.uid) })
       // Sent from the address the message was sent to, with that address's signature (as R does).
-      const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {})
+      const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {}, undefined, { isOwn })
       send({ ...draft, text: plainAsMarkdown(text.trim()) + draft.text })
       await call('POST /api/flag', { items: [item], flag: 'seen', value: true })
     } catch (e) {
@@ -345,7 +352,7 @@ export function useCompose({
     // The draft's conversation shows it as sending, then as sent. Its copies there are the copy it was saved as, or the
     // open conversation's draft replying to the same message (Gmail's All Mail holds such a copy while Drafts has another).
     const { saved, inReplyTo } = draft
-    const savedAs = saved && `${saved.accountId}:${saved.folder}:${saved.uid}`
+    const savedAs = saved?.uid != null && listedId({ ...saved, uid: saved.uid })
     const copies = (openConversation ?? []).filter((m) => m.draft && (m.id === savedAs || (inReplyTo && m.parents.includes(inReplyTo))))
     const key = crypto.randomUUID()
     const ids = [...(savedAs ? [savedAs] : []), ...copies.map((m) => m.id)]
@@ -395,7 +402,7 @@ export function useCompose({
           notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6000)
         }
         else if (warning) notify(warning, false, 6000)
-        else notifySent(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeInSentence(new Date(draft.remind)) }) : t('Sent'))
+        else notifySent(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: describe(new Date(draft.remind), new Date(), { inSentence: true }) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
         // The server marks the replied-to or forwarded message; mirror that in the list at once (the conversation also gains a message).
         const marks = [draft.inReplyTo && ([draft.inReplyTo, 'answered'] as const), draft.forwarding && ([draft.forwarding, 'forwarded'] as const)].filter((x) => !!x)
@@ -422,7 +429,7 @@ export function useCompose({
     try {
       const { id } = await call('POST /api/schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
-      notify(t('Scheduled for {time}', { time: timeInSentence(at) }), true)
+      notify(t('Scheduled for {time}', { time: describe(at, new Date(), { inSentence: true }) }), true)
       if (draft.saved && viewRole === 'drafts') latestLoad.current()
     } catch (e) {
       back(draft, (e as Error).message)
@@ -463,6 +470,7 @@ export function useCompose({
 
   return {
     composing,
+    newDraft,
     closed,
     outgoingOf,
     shownConversation,

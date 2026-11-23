@@ -6,6 +6,7 @@ import { like, matching, type Condition } from './cacheQuery.ts'
 import { woken } from './woken.ts'
 import type { Summary } from '../api/mail.js'
 import type { Split } from './splits.ts'
+import { listedId } from './listed.ts'
 
 /** A row of the `messages` table (see SCHEMA in cache.ts). */
 export type MessageRow = {
@@ -41,11 +42,19 @@ export function withAddress(accountId: string, address: string, skip: string[] =
        ORDER BY date DESC, uid DESC`,
       )
       .all(accountId, `people : "${list.join(' ')}"`, exact, exact, exact, ...skip) as MessageRow[])
-  const seen = new Set()
   return withWoke(
     accountId,
-    rows.filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id))).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]'), zone: row.zone || null, meeting: Boolean(row.meeting) })),
+    oncePerMessage(rows, (row) => row.message_id).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]'), zone: row.zone || null, meeting: Boolean(row.meeting) })),
   )
+}
+
+/** `list` with a message in several folders once, as its first copy; one without a Message-ID always stays. */
+export function oncePerMessage<T>(list: T[], idOf: (item: T) => string | null | undefined): T[] {
+  const seen = new Set<string>()
+  return list.filter((item) => {
+    const id = idOf(item)
+    return !id || (!seen.has(id) && Boolean(seen.add(id)))
+  })
 }
 
 /** Unread count of a cached folder; with `split`, only messages in the inbox splits it names (see `homeIn`). */
@@ -157,10 +166,7 @@ export function conversation(accountId: string, folders: string[], { threadId, i
 /** Deduplicates messages across folders, keeping the copy from the folder listed first in `folders`. */
 function once(messages: Summary[], folders: string[]) {
   const rank = (m: Summary) => folders.indexOf(m.folder)
-  const seen = new Set()
-  return messages
-    .toSorted((a, b) => rank(a) - rank(b))
-    .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
+  return oncePerMessage(messages.toSorted((a, b) => rank(a) - rank(b)), (m) => m.messageId)
 }
 
 export type Place = { path: string; outOf?: string | null }
@@ -218,7 +224,7 @@ export const listedFiles = (files: NonNullable<Summary['files']>) => (files.leng
 /** A cached message as a list summary, matching what messages.ts produces for live messages. */
 export function summary(row: MessageRow): Summary {
   return {
-    id: `${row.account}:${row.folder}:${row.uid}`,
+    id: listedId({ accountId: row.account, folder: row.folder, uid: row.uid }),
     accountId: row.account,
     folder: row.folder,
     uid: row.uid,

@@ -6,9 +6,10 @@ import { recipientsIn } from '../../../test/recipients'
 import { framed } from '../../../test/frames'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { Composer } from './Composer'
-import { signatureBlock, replyDraft } from './drafts'
+import { replyDraft } from './drafts'
+import { signatureBlock } from './signatures'
 import type { RichText } from './Editor'
-import { parse } from '../times'
+import { parse } from '../typedTimes'
 import type { Draft, Attachment } from '../../../server/api/compose.js'
 import type { Message } from '../../../server/api/mail.js'
 
@@ -1939,7 +1940,7 @@ describe('asking before sending', () => {
         const { server } = open({ text: 'Hi', attachments: [file('deck.pdf', 8_000_000)] }, { accounts: [google] }, (server) => {
           tenMegabytes(server)
           server.on('POST cloud/upload', () => {
-            if (!allowed) throw Object.assign(new Refusal('Google hasn’t allowed Dispatch to put files in this account’s Drive.', 403), { access: 'google' })
+            if (!allowed) throw Object.assign(new Refusal('Google hasn’t allowed Dispatch to put files in this account’s Drive.', 403), { access: 'google', permission: 'uploads' })
             return { link, scope: 'anyone' }
           })
           server.on('POST oauth', () => ({ state: 'again' }))

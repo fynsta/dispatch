@@ -25,29 +25,34 @@ const shortcut =
   (id: string, label: string, ...keys: string[]): Shortcut => ({ id, label, group, places, keys, ...(section && { section }) })
 
 const move = shortcut(phrase('Move around'), MAIL)
+const inList = shortcut(phrase('Move around'), ['list'])
 const reading = shortcut(phrase('Move around'), ['reading'])
 const anywhere = shortcut(phrase('Move around'), ANYWHERE)
 const act = shortcut(phrase('Act'), MAIL)
+const actAnywhere = shortcut(phrase('Act'), ANYWHERE)
+const actReading = shortcut(phrase('Act'), ['reading'])
 const goTo = shortcut(phrase('Go to'), ANYWHERE)
 const goToSection = (section: Switched) => shortcut(phrase('Go to'), ANYWHERE, section)
 const calendar = shortcut(phrase('Calendar'), ['calendar'], 'calendar')
 const tasks = shortcut(phrase('Tasks'), ['tasks'], 'tasks')
 const people = shortcut(phrase('People'), ['people'], 'people')
 const more = shortcut(phrase('More'), MAIL)
+const moreAnywhere = shortcut(phrase('More'), ANYWHERE)
+const moreReading = shortcut(phrase('More'), ['reading'])
 
 /** Every shortcut with its default keys on a Mac (`OFF_MAC` lists the differences). Those without keys run only from the palette until given some. */
 export const SHORTCUTS: Shortcut[] = [
   move('next', phrase('Next'), 'J'),
   move('previous', phrase('Previous'), 'K'),
-  shortcut(phrase('Move around'), ['list'])('open', phrase('Open'), 'O'),
+  inList('open', phrase('Open'), 'O'),
   // For Settings → Appearance's option to list conversations with their messages.
-  shortcut(phrase('Move around'), ['list'])('open-out', phrase('Show a conversation’s messages in the list'), '→'),
-  shortcut(phrase('Move around'), ['list'])('fold-in', phrase('Hide a conversation’s messages in the list'), '←'),
+  inList('open-out', phrase('Show a conversation’s messages in the list'), '→'),
+  inList('fold-in', phrase('Hide a conversation’s messages in the list'), '←'),
   move('back', phrase('Back to the list'), 'U'),
-  shortcut(phrase('Move around'), ['list'])('select', phrase('Select'), 'X'),
-  shortcut(phrase('Move around'), ['list'])('select-next', phrase('Select the next too'), '⇧J'),
-  shortcut(phrase('Move around'), ['list'])('select-previous', phrase('Select the previous too'), '⇧K'),
-  shortcut(phrase('Move around'), ['list'])('select-all', phrase('Select all'), '⌘A'),
+  inList('select', phrase('Select'), 'X'),
+  inList('select-next', phrase('Select the next too'), '⇧J'),
+  inList('select-previous', phrase('Select the previous too'), '⇧K'),
+  inList('select-all', phrase('Select all'), '⌘A'),
   reading('next-message', phrase('Next message, reading'), 'N'),
   reading('previous-message', phrase('Previous message, reading'), 'P'),
   reading('page-down', phrase('Page down, reading'), 'Space'),
@@ -79,7 +84,7 @@ export const SHORTCUTS: Shortcut[] = [
     phrase('Seventh tab'),
     phrase('Eighth tab'),
     phrase('Ninth tab'),
-  ].map((label, i) => shortcut(phrase('Move around'), ['list'])(`split-${i + 1}`, label, `⇧⌘${i + 1}`)),
+  ].map((label, i) => inList(`split-${i + 1}`, label, `⇧⌘${i + 1}`)),
   anywhere('settings', phrase('Settings'), '⌘,'),
   // Desktop app only: windows.
   anywhere('window-new', phrase('New window'), '⌘N'),
@@ -97,22 +102,22 @@ export const SHORTCUTS: Shortcut[] = [
   act('spam', phrase('Spam / not spam'), '!'),
   act('unsubscribe', phrase('Unsubscribe'), '⌘U'),
   act('browser', phrase('Open in the browser: a feed item’s page, or the page a message points to'), '⇧O'),
-  shortcut(phrase('Act'), ANYWHERE)('undo', phrase('Undo'), 'Z', '⌘Z'),
+  actAnywhere('undo', phrase('Undo'), 'Z', '⌘Z'),
   // In the calendar, C creates an event instead.
   act('compose', phrase('Compose'), 'C'),
   shortcut(phrase('Act'), ANYWHERE, 'calendar')('new-event', phrase('New event'), 'B'),
   shortcut(phrase('Act'), ANYWHERE, 'tasks')('new-task', phrase('New task'), '⇧T'),
   shortcut(phrase('Act'), ANYWHERE, 'people')('new-contact', phrase('New contact'), '⇧P'),
   shortcut(phrase('Act'), MAIL, 'tasks')('task', phrase('Task from this conversation'), 'T'),
-  shortcut(phrase('Act'), ANYWHERE)('compose-window', phrase('Compose in its own window'), '⇧C'),
+  actAnywhere('compose-window', phrase('Compose in its own window'), '⇧C'),
   act('reply', phrase('Reply'), 'R'),
   act('reply-all', phrase('Reply all'), 'A'),
   act('reply-list', phrase('Reply to list'), '⇧L'),
   act('forward', phrase('Forward'), 'F'),
   act('forward-all', phrase('Forward the whole conversation'), '⇧F'),
-  shortcut(phrase('Act'), ['reading'])('print', phrase('Print'), '⌘P'),
+  actReading('print', phrase('Print'), '⌘P'),
   act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
-  shortcut(phrase('Act'), ['reading'])('dictate-reply', phrase('Reply by voice'), '⌘D'),
+  actReading('dictate-reply', phrase('Reply by voice'), '⌘D'),
 
   goTo('mail', phrase('Mail'), 'G M'),
   goToSection('calendar')('calendar', phrase('Calendar'), 'G C'),
@@ -148,6 +153,8 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-edit', phrase('Edit an event'), 'E'),
   calendar('calendar-delete', phrase('Delete an event'), '#', '⌘⌫'),
   calendar('calendar-duplicate', phrase('Duplicate an event'), '⌘D'),
+  calendar('calendar-move', phrase('Move an event to another calendar'), 'V'),
+  calendar('calendar-menu', phrase('What to do with an event'), '.'),
   calendar('calendar-yes', phrase('Going: Yes'), 'Y'),
   calendar('calendar-maybe', phrase('Going: Maybe'), '⇧M'),
   calendar('calendar-no', phrase('Going: No'), 'N'),
@@ -206,18 +213,18 @@ export const SHORTCUTS: Shortcut[] = [
   people('people-birthdays', phrase('Birthdays'), '⇧⌘4'),
   people('people-groups', phrase('Next group'), '⇧⌘5'),
 
-  shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
+  moreAnywhere('refresh', phrase('Refresh'), '⌘R'),
   more('source', phrase('Show original'), '⌥⌘U'),
   more('save-search', phrase('Save this search'), '⌘S'),
-  shortcut(phrase('More'), ['reading'])('save-pdf', phrase('Save as PDF')),
-  shortcut(phrase('More'), ['reading'])('save-eml', phrase('Save as .eml')),
-  shortcut(phrase('More'), ['reading'])('save-attachments', phrase('Save all attachments'), '⇧⌘S'),
+  moreReading('save-pdf', phrase('Save as PDF')),
+  moreReading('save-eml', phrase('Save as .eml')),
+  moreReading('save-attachments', phrase('Save all attachments'), '⇧⌘S'),
   more('save-mbox', phrase('Save conversations as mbox')),
   more('import-mail', phrase('Import mail into this folder')),
   more('export-folder', phrase('Export this folder as mbox')),
-  shortcut(phrase('More'), ANYWHERE)('filters', phrase('Filters')),
-  shortcut(phrase('More'), ANYWHERE)('autoreply', phrase('Auto-reply')),
-  shortcut(phrase('More'), ANYWHERE)('new-folder', phrase('New folder')),
+  moreAnywhere('filters', phrase('Filters')),
+  moreAnywhere('autoreply', phrase('Auto-reply')),
+  moreAnywhere('new-folder', phrase('New folder')),
   shortcut(phrase('More'), ANYWHERE, 'calendar')('subscribe-calendar', phrase('Subscribe to a calendar')),
 ]
 
@@ -274,6 +281,12 @@ export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
   const defaults: Keymap = onMac ? {} : OFF_MAC
   const extensions = Object.entries(changed).filter(([id]) => isExtensionShortcut(id))
   return Object.fromEntries([...SHORTCUTS.map((s) => [s.id, changed[s.id] ?? defaults[s.id] ?? s.keys]), ...extensions])
+}
+
+/** A key's modifiers and the key they are held with: "⌥⌘U" is ⌥ and ⌘ with U. Words for them depend on who reads them. */
+export function partsOf(key: string) {
+  const mods = /^[⌃⌥⇧⌘]*/u.exec(key)![0]
+  return { control: mods.includes('⌃'), alt: mods.includes('⌥'), shift: mods.includes('⇧'), command: mods.includes('⌘'), key: key.slice(mods.length) }
 }
 
 export const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])

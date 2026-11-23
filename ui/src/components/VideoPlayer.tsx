@@ -1,6 +1,7 @@
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useReducer } from 'react'
 import { createRoot } from 'react-dom/client'
+import { motionAllowed } from '../appearance'
 import { t } from '../i18n'
 import { keyOf, titled } from '../keys'
 
@@ -130,7 +131,7 @@ function moving(loops: HTMLVideoElement[]) {
     })
   }
   const view = loops[0]?.ownerDocument.defaultView as (Window & typeof globalThis) | null | undefined
-  if (!view?.IntersectionObserver || view.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!view?.IntersectionObserver || !motionAllowed(view)) return
   const watch = new view.IntersectionObserver((seen) => {
     for (const { target, isIntersecting } of seen) {
       const video = target as HTMLVideoElement

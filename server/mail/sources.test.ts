@@ -21,6 +21,7 @@ import { gmailAddsUntil } from '../bookings/inMail.ts'
 import * as sync from './sync.ts'
 import * as connections from './connections.ts'
 import * as mailMessages from './messages.ts'
+import { unreadCounts } from '../unread.ts'
 
 vi.mock('imapflow', { spy: true })
 
@@ -115,6 +116,12 @@ describe('a message that brings a one-time code', () => {
     expect(message.flights).toMatchObject([{ airline: 'LX', number: '1902', departs: '2026-11-20' }])
     expect(message.text).toContain('X7K2PQ')
     expect(message.code).toBeUndefined()
+  })
+
+  it('warns of a look-alike of any of the user’s own addresses', async () => {
+    updateSettings({ identities: { [account.id]: [{ name: 'Me', email: 'me@weber-moebel.de' }] } })
+    host.add('INBOX', { from: 'Boss <boss@weber-rnoebel.de>', subject: 'Transfer' })
+    expect((await sourceOf(account.id).message('INBOX', 1)).hints).toEqual(['This was sent from weber-rnoebel.de, which looks like weber-moebel.de but isn’t.'])
   })
 
   it('reads no flight from mail it warns about', async () => {
@@ -427,6 +434,19 @@ describe('a split by what only the server can tell', () => {
     const subjects = async (homes) => (await sourceOf(account.id).page('INBOX', null, split(homes))).messages.map((m) => m.subject)
     expect(await subjects([0])).toEqual(['Large'])
     expect(await subjects([-1])).toEqual(['Small'])
+  })
+
+  it('counts the mail the server finds as the split’s, apart from the inbox’s own', async () => {
+    host.add('INBOX', [
+      { subject: 'Small', messageId: '<small@example.com>', body: 'Hi' },
+      { subject: 'Large', messageId: '<large@example.com>', body: 'x'.repeat(4000) },
+    ])
+    kept(1, { subject: 'Small', messageId: '<small@example.com>', seen: false })
+    kept(2, { subject: 'Large', messageId: '<large@example.com>', seen: false })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    updateSettings({ searches: [{ id: 's1', name: 'Big', query: 'larger:2K', split: true }] })
+    const counts = await unreadCounts({ withSplitMail: async (searches) => searches ?? [], withdrawRead: () => {} })
+    expect(counts.splits[account.id]).toEqual({ '': 1, s1: 1 })
   })
 })
 

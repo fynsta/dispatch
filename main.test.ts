@@ -293,7 +293,7 @@ describe('new mail notifications', () => {
     await fake.options.onNewMail(account, [message({ subject: '' })])
     await fake.options.onNewMail(account, [1, 2, 3, 4, 5].map((n) => message({ id: `a:INBOX:${n}`, uid: n, from: { name: `P${n}` } })))
     expect(fake.notifications.map((n) => [n.options.subtitle, n.options.actions?.map((a) => a.text), n.options.replyPlaceholder, n.options.title, n.options.body])).toEqual([
-      ['(Kein Betreff)', ['Erledigt', 'Zurückstellen', 'Löschen'], 'Antworten', 'Anna', ''],
+      ['(kein Betreff)', ['Erledigt', 'Zurückstellen', 'Löschen'], 'Antworten', 'Anna', ''],
       [undefined, undefined, undefined, '5 neue E-Mails', 'P1, P2, P3 und 2 weitere'],
     ])
   })
@@ -360,12 +360,12 @@ describe('new mail notifications', () => {
     expect(fake.notifications[0].options.actions).toBeUndefined()
   })
 
-  it('marks the message done, snoozes it or deletes it from its buttons, without the window', async () => {
+  it('marks the conversation done, snoozes it or deletes it from its buttons, without the window', async () => {
     await launch()
-    await fake.options.onNewMail(account, [message({ threadId: 't1' })])
+    await fake.options.onNewMail(account, [message({ threadId: 't1', parents: ['<0@test>'] })])
     fake.windows[0].show.mockClear()
     for (const actionIndex of [0, 1, 2]) fake.notifications[0].handlers.action({ actionIndex })
-    expect(fake.mailAction.mock.calls).toEqual(['done', 'snooze', 'delete'].map((action) => [{ ...item, threadId: 't1' }, action]))
+    expect(fake.mailAction.mock.calls).toEqual(['done', 'snooze', 'delete'].map((action) => [{ items: [item], ids: ['<1@test>', '<0@test>'], threadId: 't1' }, action]))
     expect(fake.windows[0].show).not.toHaveBeenCalled()
   })
 
@@ -922,7 +922,7 @@ describe('the menu bar', () => {
   it('speaks the language Settings picks, or the system’s, naming the standard items too, which Electron would leave in English', async () => {
     await launch()
     fake.options.desktop.language('de')
-    expect(fake.menu.template.map((m) => m.label)).toEqual([undefined, 'Ablage', 'Bearbeiten', 'Darstellung', 'E-Mail', 'Fenster', 'Hilfe'])
+    expect(fake.menu.template.map((m) => m.label)).toEqual([undefined, 'Ablage', 'Bearbeiten', 'Darstellung', 'Nachricht', 'Fenster', 'Hilfe'])
     expect(fake.menu.template.map((m) => m.role)).toEqual(['appMenu', undefined, 'editMenu', undefined, undefined, 'windowMenu', 'help'])
     expect(fake.menu.template[0].submenu.map((i) => i.label ?? i.type)).toEqual(
       ['Über Dispatch', 'separator', 'Einstellungen…', 'Erscheinungsbild…', 'Signaturen, Textbausteine und Vorlagen…', 'Absenderadressen…', 'separator', 'Dienste', 'separator', 'Dispatch ausblenden', 'Andere ausblenden', 'Alle einblenden', 'separator', 'Dispatch beenden'],
@@ -1091,7 +1091,7 @@ describe('alerts', () => {
   it('shows news the user must hear of while Dispatch is in the background', async () => {
     await launch()
     fake.options.onAlert('“Hi” was not sent.')
-    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: '', body: '“Hi” was not sent.' }])
+    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: '', body: '“Hi” was not sent.', silent: false }])
     expect(fake.notifications[0].shown).toBe(true)
     fake.notifications[0].handlers.click()
     expect(fake.windows[0].show).toHaveBeenCalled()

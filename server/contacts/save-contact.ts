@@ -1,10 +1,11 @@
 import { findAccount, getAccount } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
+import { accountName } from '../accounts/names.ts'
 import { doer, say, told, wait } from './writing.ts'
 import * as log from '../log.ts'
-import { isAddress } from '../text/addresses.ts'
-import { forget, recordAt, savedContacts } from './pictures.ts'
+import { addressKey, isAddress } from '../text/addresses.ts'
+import { forget, recordAt, savedContacts } from './saved.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
 import type { Content, Where } from './duplicates.ts'
 import { sourceOf } from './sources.ts'
@@ -13,7 +14,7 @@ import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
 import type { ContactDetails } from './details.ts'
-import type { Picture } from './vcard.ts'
+import type { Picture } from './photos.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -51,12 +52,15 @@ type EditAction = SaveAction & { title: string; addresses: string[]; labels: Add
 /** The writing.ts queue line that a place's changes wait on. */
 export const lineOf = (place: Where) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
 
-/** A place's display name for notices: the account's address or the address book's name. */
-export const nameOf = (place: Where) => (place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : (findAccount(place.account)?.email ?? ''))
+/** A place's display name for notices: the account's name or the address book's. */
+export const placeName = (place: Where) => {
+  const account = !place.book && findAccount(place.account)
+  return place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : account ? accountName(account) : ''
+}
 
 /** Queues adding `address` as a contact (`name`, `organization`) to the account or `{ book }`, unless saved already. Throws at once when the account lacks the permission, so it can be requested. */
 export async function saveContact(account: Target, { address, name = '', organization = '' }: { address: string; name?: string; organization?: string }) {
-  address = String(address ?? '').trim().toLowerCase()
+  address = addressKey(address)
   name = String(name ?? '').trim()
   organization = String(organization ?? '').trim()
   if (!isAddress(address)) throw new Error(t('That isn’t an address to save.'))
@@ -72,7 +76,7 @@ export async function saveContact(account: Target, { address, name = '', organiz
 }
 
 doer<SaveAction>('save', {
-  where: (action) => nameOf(action.place),
+  where: (action) => placeName(action.place),
   async run({ place, address, name, organization }) {
     if (place.book) {
       await addressBooks.addContact(place.book, { address, name, organization })
@@ -85,7 +89,7 @@ doer<SaveAction>('save', {
     forget(account.id)
     log.info('contacts: saved someone', { account: account.id })
   },
-  refused: (action, error) => say(t('Couldn’t save {name} to {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+  refused: (action, error) => say(t('Couldn’t save {name} to {place}: {error}', { name: action.name || action.address, place: placeName(action.place), error: error.message })),
 })
 
 /**
@@ -94,11 +98,11 @@ doer<SaveAction>('save', {
  * another contact is refused; merging duplicates is the provider's job.
  */
 export async function editContact(address: string, fields: { name?: string; organization?: string; title?: string; addresses?: string[]; labels?: AddressLabels; details?: Partial<ContactDetails> }) {
-  address = String(address ?? '').trim().toLowerCase()
+  address = addressKey(address)
   const name = String(fields.name ?? '').trim()
   const organization = String(fields.organization ?? '').trim()
   const title = String(fields.title ?? '').trim()
-  const addresses = [...new Set((fields.addresses ?? []).map((a) => String(a).trim().toLowerCase()).filter(Boolean))]
+  const addresses = [...new Set((fields.addresses ?? []).map(addressKey).filter(Boolean))]
   const labels = cleanLabels(Object.fromEntries(Object.entries(fields.labels ?? {}).map(([a, label]) => [a.toLowerCase(), String(label ?? '')])), addresses)
   if (!addresses.length) throw new Error(t('A contact needs an address.'))
   const wrong = addresses.find((a) => !isAddress(a))
@@ -126,14 +130,14 @@ export async function mayChange(place: Where, { addresses = [], details }: { add
 }
 
 doer<EditAction>('edit', {
-  where: (action) => nameOf(action.place),
+  where: (action) => placeName(action.place),
   async run({ place, address, remove = [], picture, after, merge, link, was, at, ...fields }) {
     await change(place, address, was ? await onTopOf(place, was, fields, at ?? null) : fields)
     if (picture) await setPicture(place, picture)
     for (const gone of remove) await deleteContact(gone, place)
   },
   refused: (action, error) =>
-    say(t(action.merge ? phrase('Couldn’t merge {name} in {place}: {error}') : action.link ? phrase('Couldn’t keep {name} in sync in {place}: {error}') : phrase('Couldn’t change {name} in {place}: {error}'), { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+    say(t(action.merge ? phrase('Couldn’t merge {name} in {place}: {error}') : action.link ? phrase('Couldn’t keep {name} in sync in {place}: {error}') : phrase('Couldn’t change {name} in {place}: {error}'), { name: action.name || action.address, place: placeName(action.place), error: error.message })),
 })
 
 /**

@@ -14,7 +14,6 @@ import type { Feed } from '../api/feeds.js'
  * included in backups and migrates in place.
  */
 
-export const ID = 'feeds'
 export const FEEDS: Kind = { area: 'feeds', table: 'feeds', one: 'feed', many: 'feeds' }
 // Full-text index and the triggers that keep it in sync with `items`. Indexed text is folded (see fold.ts), like the
 // search terms, so ß finds ss and ue finds ü, which the tokenizer's accent folding doesn't.

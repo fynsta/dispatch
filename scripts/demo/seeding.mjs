@@ -1,9 +1,10 @@
 // What both demo backends' seeding shares (seed.mjs, and providers/backend.mjs for PROVIDERS=1): the backend's API, waiting
 // for what Docker or the backend is still starting, the seed's days, its messages' content and invitations, and its
 // `settings`, `ai`, `voice` and `feeds`.
-import { ImapFlow } from 'imapflow'
 import { addDays, dayKey } from '../../server/text/dates.ts'
-import { stamp } from '../../server/calendar/ical.ts'
+import { cn, stamp } from '../../server/calendar/ical.ts'
+import { escapeText } from '../../server/text/contentlines.ts'
+import { personIn } from '../../server/text/addresses.ts'
 
 const { DEMO_PORT, DEMO_TOKEN, DEMO_AI, DEMO_FEEDS } = process.env
 
@@ -25,13 +26,8 @@ export async function retry(attempt, { tries = 40, wait = 1000 } = {}) {
   }
 }
 
-/** A connection to Dovecot on DEMO_IMAP as `user`, whose password is the test servers' one. */
-export async function imapAs(user) {
-  const client = new ImapFlow({ host: 'localhost', port: Number(process.env.DEMO_IMAP), secure: false, doSTARTTLS: false, auth: { user, pass: 'pass' }, logger: false })
-  client.on('error', () => {})
-  await client.connect()
-  return client
-}
+/** The demo's Dovecot, on DEMO_IMAP, for `imapAs` (test/mail-servers.ts). */
+export const DOVECOT = { host: 'localhost', port: Number(process.env.DEMO_IMAP) }
 
 /**
  * The midnight a seed's `day`s count from: today, or with `"midweek": true` this week's Wednesday (the week as the
@@ -48,7 +44,6 @@ export function dayAt(zero, day, at = '00:00') {
 }
 
 const crlf = (text = '') => text.replace(/\r?\n/g, '\r\n')
-export const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
 const icsDay = (date) => dayKey(date).replaceAll('-', '')
 
 /** An iCalendar time from `zero`: `day` days on, at `at` (HH:MM) here, for `minutes`; or all day, for `days`. */
@@ -64,33 +59,47 @@ export function when({ day = 0, at, minutes = 60, days = 1 }, zero) {
  * (an address) and `organizerName`, status }.
  */
 export function vevent(e, zero, method) {
-  const lines = [`UID:${e.uid ?? crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, ...when(e, zero), `SUMMARY:${escape(e.summary)}`]
+  const lines = [`UID:${e.uid ?? crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, ...when(e, zero), `SUMMARY:${escapeText(e.summary)}`]
   if (e.sequence) lines.push(`SEQUENCE:${e.sequence}`)
-  if (e.location) lines.push(`LOCATION:${escape(e.location)}`)
-  if (e.description) lines.push(`DESCRIPTION:${escape(e.description)}`)
-  if (e.comment) lines.push(`COMMENT:${escape(e.comment)}`)
+  if (e.location) lines.push(`LOCATION:${escapeText(e.location)}`)
+  if (e.description) lines.push(`DESCRIPTION:${escapeText(e.description)}`)
+  if (e.comment) lines.push(`COMMENT:${escapeText(e.comment)}`)
   if (e.rrule) lines.push(`RRULE:${e.rrule}`)
   if (e.transparent) lines.push('TRANSP:TRANSPARENT')
   if (e.status) lines.push(`STATUS:${e.status}`)
-  if (e.organizer) lines.push(`ORGANIZER${e.organizerName ? `;CN=${e.organizerName}` : ''}:mailto:${e.organizer}`)
-  for (const a of e.attendees ?? []) lines.push(`ATTENDEE;PARTSTAT=${a.status ?? 'NEEDS-ACTION'}${a.rsvp ? ';RSVP=TRUE' : ''}${a.name ? `;CN=${a.name}` : ''}:mailto:${a.address}`)
+  if (e.organizer) lines.push(`ORGANIZER${cn(e.organizerName)}:mailto:${e.organizer}`)
+  for (const a of e.attendees ?? []) lines.push(`ATTENDEE;PARTSTAT=${a.status ?? 'NEEDS-ACTION'}${a.rsvp ? ';RSVP=TRUE' : ''}${cn(a.name)}:mailto:${a.address}`)
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch demo//EN', ...(method ? [`METHOD:${method}`] : []), 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
 }
 
 /**
- * A seed message's content, as rawMessage takes it ({ contentType, body }): its `text`, with `html` beside it (and
+ * A seed message's calendar part ({ method, text }), from its `invite` (an event as the calendars have it, sent by its
+ * `from` to `to`, { name, email }, with its `method`, REQUEST unless it says) or its `calendar` (an iCalendar text).
+ */
+export function calendarOf(m, to, zero) {
+  const method = m.invite?.method ?? 'REQUEST'
+  const sender = personIn(m.from ?? '')
+  const text = m.invite ? vevent({ organizer: sender.address, organizerName: sender.name, attendees: [{ address: to.email, name: to.name, rsvp: true }], ...m.invite }, zero, method) : m.calendar
+  return text && { method, text }
+}
+
+/** A seed message's IMAP flags: `seen` (a message filed in a `folder`, a draft or one sent is seen too), `draft`, `starred`, `answered`. */
+export const flagsOf = (m) => [...(m.seen || m.folder || m.draft || m.sent ? ['\\Seen'] : []), ...(m.draft ? ['\\Draft'] : []), ...(m.starred ? ['\\Flagged'] : []), ...(m.answered ? ['\\Answered'] : [])]
+
+/**
+ * A seed message's content, as rawMessage takes it ({ contentType, body }): its `text` (left out when it has `html` alone), with `html` beside it (and
  * `images`, the HTML's own parts: each a `cid`, its `type` and its `base64` or `text`), `calendar` ({ method, text }) as a
  * part beside them too, and `attachments`, each a `filename`, its `type` and its `text` or `base64`.
  */
 export function contentOf({ text = '', html, images, calendar, attachments = [] }) {
-  const parts = [['text/plain; charset=utf-8', text]]
+  const parts = text || !html ? [['text/plain; charset=utf-8', text]] : []
   if (html && images?.length) {
     const related = ['--related', 'Content-Type: text/html; charset=utf-8', '', html]
     for (const image of images) related.push('--related', `Content-Type: ${image.type}`, `Content-ID: <${image.cid}>`, 'Content-Transfer-Encoding: base64', '', image.base64 ?? Buffer.from(image.text).toString('base64'))
     parts.push(['multipart/related; boundary="related"', [...related, '--related--'].join('\n')])
   } else if (html) parts.push(['text/html; charset=utf-8', html])
   if (calendar) parts.push([`text/calendar; charset=utf-8; method=${calendar.method}`, calendar.text])
-  const [contentType, body] = parts.length === 1 ? [parts[0][0], crlf(text)] : ['multipart/alternative; boundary="seed"', [...parts.flatMap(([type, part]) => ['--seed', `Content-Type: ${type}`, '', crlf(part)]), '--seed--', ''].join('\r\n')]
+  const [contentType, body] = parts.length === 1 ? [parts[0][0], crlf(parts[0][1])] : ['multipart/alternative; boundary="seed"', [...parts.flatMap(([type, part]) => ['--seed', `Content-Type: ${type}`, '', crlf(part)]), '--seed--', ''].join('\r\n')]
   if (!attachments.length) return { contentType, body }
   const files = attachments.flatMap((a) => ['--files', `Content-Type: ${a.type ?? 'application/octet-stream'}; name="${a.filename}"`, `Content-Disposition: attachment; filename="${a.filename}"`, 'Content-Transfer-Encoding: base64', '', a.base64 ?? Buffer.from(a.text ?? '').toString('base64')])
   return { contentType: 'multipart/mixed; boundary="files"', body: ['--files', `Content-Type: ${contentType}`, '', body, ...files, '--files--', ''].join('\r\n') }

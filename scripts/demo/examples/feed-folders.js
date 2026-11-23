@@ -1,10 +1,9 @@
 // Folders of feeds, made and used from the sidebar as in NetNewsWire: a right-click on Feeds makes one, which stays empty
 // until a feed goes in; a feed's menu moves it there, and dragging does too; a folder's menu renames and deletes it.
 // The seed's feeds are served on this Mac by feeds.mjs.
-async ({ sleep, until, $, say, press, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keyHere, typeIn, click, pointAt, menu, menuItem, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
-  const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const tree = () =>
     [...document.querySelectorAll('nav[aria-label="Feeds"] .sidebar-list .item')]
@@ -18,8 +17,8 @@ async ({ sleep, until, $, say, press, keyHere, typeIn, click, pointAt }) => {
     const r = el.getBoundingClientRect()
     el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }))
     await sleep(900)
-    seen.push(`menu on ${name}: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(', ')}`)
-    await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === choice))
+    seen.push(`menu on ${name}: ${menu().join(', ')}`)
+    await click(menuItem(choice))
   }
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
@@ -39,7 +38,7 @@ async ({ sleep, until, $, say, press, keyHere, typeIn, click, pointAt }) => {
   await say('A feed’s menu moves it into one')
   await menu(feedRow('The Kitchn'), 'Move to folder…', 'The Kitchn')
   await sleep(500)
-  seen.push(`move to: ${items().join(', ')}`)
+  seen.push(`move to: ${paletteItems().join(', ')}`)
   await click([...document.querySelectorAll('.palette-item')].find((i) => /^Reading/.test(i.textContent)))
   await sleep(1400)
   seen.push(`after moving: ${toast()}; ${tree()}`)

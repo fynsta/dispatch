@@ -2,7 +2,7 @@
 // then an answer to Mira, who has no certificate or key, sent password-protected with its budget attached.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, top, pickFiles }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, top, pickFiles, sent }) => {
   const seen = []
   const open = async (re) => {
     if (!row(re)) await press('Esc', () => keydown(document.body, 'Escape'))
@@ -36,8 +36,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   seen.push(`password: ${password}; note: ${$('.composer .protected')?.textContent.trim()}`)
   await say('A password made for it, to give her by phone or text', 2800)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  // Sending waits five seconds, in which Z takes it back.
-  await sleep(6500)
+  await sent()
 
   await say('What goes says where the message is; the rest opens with the password')
   await press('G T', async () => (keydown(document.body, 'g'), await sleep(80), keydown(document.body, 't')))

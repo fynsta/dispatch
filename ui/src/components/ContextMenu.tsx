@@ -1,18 +1,30 @@
 import { Check } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { motionAllowed } from '../appearance'
 import { commandRan } from '../focusBack'
 import { ariaKey, shown } from '../keys'
 import { stepOf, stepped } from '../listKeys'
+import { clamp } from '../../../server/numbers.ts'
 import type { Command } from './Palette'
+
+/** Where a menu opens: at `x`, `y`, or where it doesn't fit below that, ending at `above` (the top of what opened it). */
+export type MenuPlace = { x: number; y: number; above?: number }
 
 /**
  * Context menu at the pointer: ↑ ↓ move, ↵ picks, Esc or a click outside closes. `withKeys` shows each item's key at its
  * end; otherwise `keys` is only what the palette would show. A separator divides groups, and `about` what the menu
  * is about from them, below.
  */
-export function ContextMenu({ x, y, items, about, withKeys = false, onClose }: { x: number; y: number; items: Command[]; about?: ReactNode; withKeys?: boolean; onClose: () => void }) {
+export function ContextMenu({ x, y, above, items, about, withKeys = false, onClose }: MenuPlace & { items: Command[]; about?: ReactNode; withKeys?: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  const [top, setTop] = useState(y)
+  useLayoutEffect(() => {
+    const height = ref.current?.offsetHeight ?? 0
+    const room = window.innerHeight - 8
+    if (y + height <= room) setTop(y)
+    else setTop(above !== undefined && above - height >= 8 ? above - height : clamp(room - height, 0, y))
+  }, [y, above, items.length, Boolean(about)])
   useLayoutEffect(() => {
     const menu = ref.current
     return () => {
@@ -40,7 +52,6 @@ export function ContextMenu({ x, y, items, about, withKeys = false, onClose }: {
   // If any item is checkable, all reserve room for the tick so names line up.
   const ticks = items.some((item) => item.checked !== undefined)
   const left = Math.min(x, window.innerWidth - 260)
-  const top = Math.max(0, Math.min(y, window.innerHeight - items.length * 32 - (about ? 72 : 0) - 24))
   // Portalled to body so no ancestor's transform or animation displaces it from the pointer.
   return createPortal(
     <div
@@ -106,9 +117,18 @@ export function useContextMenu({ withKeys = false } = {}) {
   return { open, openAt, menu: at && <ContextMenu {...at} withKeys={withKeys} onClose={() => setAt(null)} /> }
 }
 
-/** Fades out a non-interactive copy of the closed menu, the picked item still lit. Skipped unless the browser reports no reduced-motion preference (so also in tests). */
+/** Where a menu opened from `element` (a button, a row) goes: just below it, or above it where there is no room below. */
+export function below(element: Element): MenuPlace {
+  const box = element.getBoundingClientRect()
+  return { x: box.left, y: box.bottom + 4, above: box.top - 4 }
+}
+
+/** Where the menu `e` opens goes: at the pointer for a right-click, else below what was clicked. */
+export const menuPlace = (e: MouseEvent): MenuPlace => (e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : below(e.currentTarget as Element))
+
+/** Fades out a non-interactive copy of the closed menu, the picked item still lit. */
 function fadeAway(menu: HTMLElement) {
-  if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
+  if (!motionAllowed()) return
   const ghost = menu.cloneNode(true) as HTMLElement
   const picked = [...menu.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
   ghost.querySelectorAll('button')[picked]?.classList.add('picked')

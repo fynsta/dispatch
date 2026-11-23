@@ -37,5 +37,8 @@ export function noisyOf(searches: SavedSearch[] | undefined, accountId: string, 
   return { queries: list.map((s) => s.query), homes: [-1, ...list.flatMap((s, i) => (s.notify ? [i] : []))], own }
 }
 
+/** Whether mail in `split` (undefined for the inbox's own list) notifies and counts in the Dock. */
+export const notifies = (split: SavedSearch | undefined) => !split || Boolean(split.notify)
+
 /** The split an arriving inbox message belongs to, or undefined for the inbox's own list. */
 export const splitOf: (searches: SavedSearch[] | undefined, accountId: string, message: Matched, now?: Date, own?: string[]) => SavedSearch | undefined = (searches, accountId, message, now = new Date(), own = []): SavedSearch | undefined => splitsOf(searches, accountId).find((s) => matches(s.query, message, now, own))

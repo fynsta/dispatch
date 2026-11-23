@@ -1,7 +1,7 @@
 /*
  * Mail as files, as exchanged with other mail apps: .eml (one message), Apple Mail's .emlx, and mbox (many messages in
  * one file, exported and imported by Apple Mail, Thunderbird and Google Takeout). Dispatch writes .eml and mbox and
- * reads all three into a folder (see `importInto` in changes.ts).
+ * reads all three into a folder (see `importInto` in importing.ts).
  *
  * mbox uses the mboxrd variant: each message starts with a "From " line, and any body line starting with "From " (after
  * any number of ">") gets one more ">" prefix, which reading removes.
@@ -17,8 +17,30 @@ import { archiveKind, archiveMessages } from './archives.ts'
 import { crlf, headerIn, withoutHeaders } from '../text/mime.ts'
 import { fileName } from '../text/filenames.ts'
 import { t } from '../text/words.ts'
+import { refusal } from '../refusal.ts'
+import { expiring } from '../expiring.ts'
 
 const NL = 10
+
+type Chosen = { accountId: string; folder: string; uid: number }[]
+
+// Mail dragged out of the window to the Finder is fetched by the browser without a token, so what the window hands over
+// is served by its random ID alone, once (macOS records where a download came from), within the hour.
+const handed = expiring<string, Chosen>(60 * 60_000)
+
+/** Keeps the messages chosen to save as a file under `id`, for the download or the Finder to fetch once. */
+export const hand = (id: string, items: Chosen) => handed.set(id, items)
+
+/** Whether messages wait under `id` to be fetched as a file. */
+export const isHanded = (id: string) => handed.get(id) !== undefined
+
+/** The messages handed under `id`, which are then no longer to be had. */
+export function taken(id: string) {
+  const items = handed.get(id)
+  if (!items) throw refusal(404, t('Those messages are no longer to be had. Save them again.'))
+  handed.delete(id)
+  return items
+}
 
 /** A message read from a mail file; `folders` (Outlook archives only) are the folders it was in. */
 export type FileMessage = { raw: Buffer; messageId: string | null; seen: boolean; flagged: boolean; deleted?: boolean; date?: Date; folders?: string[] }
@@ -26,7 +48,7 @@ export type FileMessage = { raw: Buffer; messageId: string | null; seen: boolean
 /** The .eml file name for the message `source`, from its subject, which may be encoded or in another charset. */
 export async function emlName(source: Buffer) {
   const end = source.indexOf('\r\n\r\n')
-  return fileName((await simpleParser(end === -1 ? source : source.subarray(0, end + 4))).subject, 'eml')
+  return fileName((await simpleParser(end === -1 ? source : source.subarray(0, end + 4))).subject, 'eml', t('Message'))
 }
 
 /**

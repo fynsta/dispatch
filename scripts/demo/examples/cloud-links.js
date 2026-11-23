@@ -1,14 +1,13 @@
 // Files too large to send go as links to the account's Drive, above the signature, and a pasted link to a document the
 // recipients may not open says so before sending. Run with PROVIDERS=1, for the Google account whose Drive the stand-in
 // answers.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act, compose }) => {
   const seen = []
   const markdown = () => body().value.split('\n\n-- \n')[0]
   const files = () => [...document.querySelectorAll('.composer .files .file-card-name')].map((f) => f.textContent.trim())
 
   await say('A recording too large to send', 1800)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@northwind.test')
   keyHere('Enter')
   await typeIn(field('Subject'), 'Pitch rehearsal')

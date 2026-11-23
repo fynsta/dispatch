@@ -4,6 +4,7 @@ import { byId, COMPOSING, EDITING, type Keymap } from '../../../server/keys.ts'
 import { findsShortcut, Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
 import { SheetSearch } from './SheetSearch'
+import { SECTIONS } from '../app/sections'
 import { phrase } from '../../../server/text/i18n.ts'
 
 /** `then` when the IDs' keys are pressed one after the other; `also`, fixed keys that do the same; `where` it works. */
@@ -128,7 +129,9 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['calendar-new'], phrase('New event')],
       [['calendar-edit'], phrase('Edit an event')],
       [['calendar-duplicate'], phrase('Duplicate an event')],
+      [['calendar-move'], phrase('Move an event to another calendar')],
       [['calendar-delete'], phrase('Delete an event')],
+      [['calendar-menu'], phrase('What to do with an event')],
       [['calendar-yes', 'calendar-maybe', 'calendar-no'], phrase('Going: yes / maybe / no')],
       [['calendar-yes-quietly', 'calendar-maybe-quietly', 'calendar-no-quietly'], phrase('The same, without telling the organizer')],
       [['calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'], phrase('Day / week / month / agenda')],
@@ -281,10 +284,8 @@ function Caps({ sets }: { sets: KeySet[] }) {
   )
 }
 
-const EVERY_SECTION = ['mail', 'calendar', 'tasks', 'people', 'feeds']
-
 /** Cheat sheet of the current keys (customizable in Settings → Shortcuts), for the sections that are `on`. */
-export function Shortcuts({ on = EVERY_SECTION, onClose, onChange }: { on?: string[]; onClose: () => void; onChange?: () => void }) {
+export function Shortcuts({ on = SECTIONS.map((s) => s.id), onClose, onChange }: { on?: string[]; onClose: () => void; onChange?: () => void }) {
   const keymap = useContext(Keys)
   const [query, setQuery] = useState('')
   const columns = useRef<HTMLDivElement>(null)

@@ -60,7 +60,7 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
               <span className="suggested-title">{s.title}</span>
               {s.due && (
                 <span className="muted small">
-                  <CalendarDays size={12} /> {dueText(s.due, new Date(), { full: true })}
+                  <CalendarDays size={12} /> {dueText(s.due)}
                 </span>
               )}
             </div>

@@ -1,11 +1,10 @@
 // People in the sidebar, the one picked in the person panel beside, found by typing; and the menu of what can be done
 // with someone, from a contact, their profile in the panel, and a right-click on them in a conversation.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, menu, menuItem }) => {
   const seen = []
   const contacts = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
-  const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
-  const choose = (label) => click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith(label)))
+  const choose = (label) => click(menuItem(label))
   const list = () => [...document.querySelectorAll('.list-row:not(.contact) .subject')].map((s) => s.textContent)
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
   async function rightClick(el) {

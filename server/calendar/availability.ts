@@ -1,5 +1,5 @@
 import { dayIn, instantOf, wallIn, wallMs } from '../text/zones.ts'
-import { isDay, nextDay } from '../text/dates.ts'
+import { isDay, nextDay, weekdayOf } from '../text/dates.ts'
 import type { BookingSettings } from '../api/link.js'
 
 /*
@@ -36,7 +36,7 @@ export type Busy = { start: string; end?: string; allDay?: boolean }
 export type Context = { busy?: Busy[]; booked?: string[]; now?: number; length?: number; days?: string[]; step?: number }
 
 /** Fills in missing settings from DEFAULTS and drops invalid values. */
-export function settled(given: Settings = {}) {
+export function withDefaults(given: Settings = {}) {
   const merged = { ...DEFAULTS, ...given }
   const hours: Record<number, [ string, string ][]> = {}
   for (let d = 0; d < 7; d++) {
@@ -69,8 +69,6 @@ export function instantAt(day: string, wall: string, zone: string, { forward = f
   return wallIn(guess, zone) === wanted || forward ? guess : null
 }
 
-const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
-
 /**
  * Free slots for a meeting of `length` minutes as [{ start, end }] ISO instants, ordered by start.
  *
@@ -81,7 +79,7 @@ const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
  *   step     minutes between offered starts; default the length, at most 30
  */
 export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.now(), length, days, step }: Context = {}) {
-  const resolved = settled(given)
+  const resolved = withDefaults(given)
   const { zone } = resolved
   if (length === undefined || !(length > 0)) return []
   step = (step ?? Math.min(length, 30)) * MINUTE
@@ -110,7 +108,7 @@ export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.
     if (only && !only.has(day)) continue
     if (off(day) || busyDays.has(day)) continue
     if (resolved.perDay && (perDay.get(day) ?? 0) >= resolved.perDay) continue
-    for (const [from, to] of resolved.hours[weekday(day)]) {
+    for (const [from, to] of resolved.hours[weekdayOf(day)]) {
       const opens = (instantAt(day, from, zone, { forward: true }) as number)
       const closes = (to === '24:00' ? instantAt(nextDay(day), '00:00', zone, { forward: true }) : instantAt(day, to, zone, { forward: true })) as number
       for (let start = opens; start + length * MINUTE <= closes; start += step) {
@@ -128,7 +126,7 @@ export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.
 export function isFree(given: Settings, start: string, length: number, context: Context & { anyLength?: boolean } = {}) {
   const at = Date.parse(start)
   if (!Number.isFinite(at)) return false
-  const resolved = settled(given)
+  const resolved = withDefaults(given)
   if (!resolved.lengths.includes(length) && !context.anyLength) return false
   return freeTimes(resolved, { ...context, length, days: context.days ?? [dayIn(at, resolved.zone)] }).some((t) => Date.parse(t.start) === at)
 }

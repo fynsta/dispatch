@@ -75,7 +75,7 @@ describe('discover', () => {
       smtp: { host: 'smtp.example.org', port: 587 },
       found: true,
     })
-    expect(fetch).toHaveBeenCalledWith('https://autoconfig.thunderbird.net/v1.1/example.org')
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://autoconfig.thunderbird.net/v1.1/example.org'])
   })
 
   it('takes the servers from the provider database by the mail server’s domain', async () => {
@@ -83,8 +83,7 @@ describe('discover', () => {
     providers['mailhost.net'] = config(server('incomingServer', 'imap', 'imap.mailhost.net', 993), server('outgoingServer', 'smtp', 'smtp.mailhost.net', 465))
     const found = await discover('me@small.org')
     expect(found).toEqual({ kind: 'password', imap: { host: 'imap.mailhost.net', port: 993 }, smtp: { host: 'smtp.mailhost.net', port: 465 }, found: true })
-    expect(fetch).toHaveBeenCalledWith('https://autoconfig.thunderbird.net/v1.1/small.org')
-    expect(fetch).toHaveBeenCalledWith('https://autoconfig.thunderbird.net/v1.1/mailhost.net')
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://autoconfig.thunderbird.net/v1.1/small.org', 'https://autoconfig.thunderbird.net/v1.1/mailhost.net'])
   })
 
   it('picks the IMAP server and skips plain-text servers', async () => {

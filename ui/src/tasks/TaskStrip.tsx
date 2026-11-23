@@ -14,11 +14,11 @@ export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists:
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   return (
     <div className="task-strip" role="note" aria-label={t('Task: {title}', { title: task.title })} onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY }))}>
-      {menu && <TaskMenu task={task} lists={lists} actions={actions} {...menu} onOpen={onOpen} onClose={() => setMenu(null)} />}
+      {menu && <TaskMenu tasks={[task]}lists={lists} actions={actions} {...menu} onOpen={onOpen} onClose={() => setMenu(null)} />}
       <Tick task={task} onToggle={() => actions.toggleDone(task)} />
       <span className="what">
         <strong>{task.title}</strong>
-        {task.due && <span className={late(task, now) ? 'due late' : 'due'}>{t('due {when}', { when: dueText(task.due, now, { full: true, inSentence: true }) })}</span>}
+        {task.due && <span className={late(task, now) ? 'due late' : 'due'}>{t('due {when}', { when: dueText(task.due, now, { inSentence: true }) })}</span>}
       </span>
       <button className="ghost" title={titled(t('Open in Tasks'), key('tasks'))} onClick={onOpen}>
         {t('Open in Tasks')}

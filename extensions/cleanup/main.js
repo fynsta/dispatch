@@ -58,7 +58,7 @@ const SYSTEM = `You help someone clear out their mailbox. They say in their own 
 Answer one line for each message that clearly fits what they said: its number, a |, and a short reason of two to four words in the language they wrote in, the same words for messages that go for the same reason. Leave out every message you are unsure of: a message wrongly kept costs nothing, one wrongly deleted may cost a lot. Write nothing else.`
 
 /** @param {Date} date */
-const dayOf = (date) => date.toISOString().slice(0, 10)
+export const dayOf = (date) => date.toLocaleDateString('sv')
 /** @param {string} day */
 const nextDay = (day) => dayOf(new Date(Date.parse(day) + 86_400_000))
 /** @param {number} n */
@@ -80,10 +80,7 @@ async function cleanUp(dispatch, w) {
   const [accounts, folders, kept] = await Promise.all([dispatch.accounts.list(), dispatch.folders.list(), dispatch.data.load()])
   const last = /** @type {{ until?: string; what?: string; folders?: string[] }} */ (kept ?? {})
   /** @param {string} id */
-  const nameOf = (id) => {
-    const account = accounts.find((a) => a.id === id)
-    return account?.label || account?.email || id
-  }
+  const nameOf = (id) => accounts.find((a) => a.id === id)?.label ?? id
   const options = folders.flatMap(({ accountId, folders }) =>
     folders.filter((f) => !['drafts', 'trash', 'sent', 'junk', 'spam'].includes(f.role ?? '')).map((f) => ({ value: `${accountId}\t${f.path}`, label: f.name, group: nameOf(accountId), inbox: f.role === 'inbox' })),
   )

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { keymap, type Keymap } from '../../server/keys.ts'
+import { keymap, partsOf, type Keymap } from '../../server/keys.ts'
 import { hasWords } from '../../server/text/fold.ts'
 import { t } from './i18n'
 import { mac, system } from './platform'
@@ -34,6 +34,9 @@ export const composingKey = (e: KeyboardEvent | { nativeEvent: KeyboardEvent; ke
 /** Whether `target` is in a field the user types into, where keys are text rather than shortcuts. Works across frames. */
 export const inField = (target: EventTarget | null) =>
   Boolean((target as Element | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
+
+/** Whether a click is a ⌘-click: Ctrl off the Mac, and never ⌃ on it, where ⌃-click is a right-click. */
+export const commandHeld = (e: { metaKey: boolean; ctrlKey: boolean }) => (mac ? e.metaKey : e.ctrlKey)
 
 /** Every shortcut's keys on this system: the defaults plus the changes in `changed`. */
 export const keymapOf =(changed: Keymap = {}): Keymap => keymap(changed, mac)
@@ -108,11 +111,10 @@ const WORDS: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦
  */
 export function shown(text: string, on = system): string {
   if (on === 'mac') return text
-  return text.replace(/([⌃⌥⇧⌘]+)(Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.)/gu, (_, mods: string, key: string) =>
-    [mods.includes('⌘') && 'Ctrl', mods.includes('⌃') && (on === 'windows' ? 'Win' : 'Super'), mods.includes('⌥') && 'Alt', mods.includes('⇧') && 'Shift', WORDS[key] ?? key]
-      .filter(Boolean)
-      .join('+'),
-  )
+  return text.replace(/[⌃⌥⇧⌘]+(?:Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.)/gu, (written) => {
+    const { command, control, alt, shift, key } = partsOf(written)
+    return [command && 'Ctrl', control && (on === 'windows' ? 'Win' : 'Super'), alt && 'Alt', shift && 'Shift', WORDS[key] ?? key].filter(Boolean).join('+')
+  })
 }
 
 /** Spoken form of a key sequence: "G I" becomes "G then I", with modifiers named as the system names them. */
@@ -134,12 +136,9 @@ const ARIA: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦'
  * Ctrl is ⌘). Returns undefined for a sequence such as G I, which that format can't express.
  */
 export function ariaKey(key: string, onMac = mac): string | undefined {
-  const m = /^([⌃⌥⇧⌘]*)(.+)$/u.exec(key)
-  if (!m || key.includes(' ')) return
-  const [, mods, name] = m
-  const command = onMac ? 'Meta' : 'Control'
-  const control = onMac ? 'Control' : 'Meta'
-  return [mods.includes('⌃') && control, mods.includes('⌥') && 'Alt', mods.includes('⇧') && 'Shift', mods.includes('⌘') && command, ARIA[name] ?? name].filter(Boolean).join('+')
+  const { control, alt, shift, command, key: name } = partsOf(key)
+  if (!name || key.includes(' ')) return
+  return [control && (onMac ? 'Control' : 'Meta'), alt && 'Alt', shift && 'Shift', command && (onMac ? 'Meta' : 'Control'), ARIA[name] ?? name].filter(Boolean).join('+')
 }
 
 /**

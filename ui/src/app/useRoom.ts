@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
-import { clamp, READER_BELOW_LIST, READER_BESIDE_LIST, READER_WIDTH, SIZES } from './sizes'
+import { PEOPLE_LIST_WIDTH, READER_BELOW_LIST, READER_BESIDE_LIST, READER_WIDTH, SIZES } from './sizes'
+import { clamp } from '../../../server/numbers.ts'
 import type { Settings, Sizes } from '../../../server/api/settings.js'
 
 /**
@@ -30,25 +31,25 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
   /** Props for a Sash: drag limits, and callbacks that show the size while dragging and save it on release. */
   const sash = (name: keyof Sizes, max = SIZES[name][2]) => ({
     min: SIZES[name][1],
-    max: Math.max(SIZES[name][1], Math.min(SIZES[name][2], max)),
+    max: clamp(max, SIZES[name][1], SIZES[name][2]),
     onSize: (size: number | null) => setDragged({ [name]: size ?? undefined }),
     onDone: (size: number | null) => (setDragged({}), saveSettings({ sizes: { ...settings.sizes, [name]: size ?? undefined } })),
   })
 
   /**
    * Room for a right-hand panel (person panel or day): whether it fits beside the conversation (and the list, when that
-   * is on its left). In People the panel gives way once the list would have less than 312 px.
+   * is on its left). In People the panel gives way once the list would be narrower than its minimum.
    */
   function panels({ besideList, inContacts, dayShown }: { besideList: boolean; inContacts: boolean; dayShown: boolean }) {
     const panelRoom = room.width - (besideList && pane === 'right' ? listWidth : 0)
     const panelFits = (width: number) => panelRoom - width >= READER_WIDTH
     return {
       // Widest a panel can be dragged while leaving the conversation (in People, the list) its minimum, so it never hides under the pointer.
-      panelMax: measured ? (inContacts ? room.width - 312 : panelRoom - READER_WIDTH) : undefined,
+      panelMax: measured ? (inContacts ? room.width - PEOPLE_LIST_WIDTH : panelRoom - READER_WIDTH) : undefined,
       roomForPerson: () => !measured || panelFits(sizeOf('person')),
       // When the conversation would get too narrow, the person panel or day overlays it instead.
       cramped: !panelFits(dayShown ? sizeOf('day') : sizeOf('person')),
-      squeezed: room.width - sizeOf('person') < 312,
+      squeezed: room.width - sizeOf('person') < PEOPLE_LIST_WIDTH,
     }
   }
 

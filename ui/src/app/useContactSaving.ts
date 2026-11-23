@@ -1,9 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { call } from '../api'
-import { ACCOUNT_KINDS, accountName } from '../../../server/accounts/names.ts'
+import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
-import type { ContactPlace, NewContactFields } from '../people/NewContact'
+import { writableBooks, type ContactPlace, type NewContactFields } from '../people/NewContact'
 import { useData } from './data'
 import { useScreen } from './screen'
 import type { usePeopleList } from './usePeopleList'
@@ -43,7 +43,9 @@ export function useContactSaving({
   const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
 
   /** Everywhere a contact can be saved: Google and Microsoft accounts, and writable CardDAV address books. */
-  const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => providerOf(a).contacts), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
+  const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => providerOf(a).contacts), ...writableBooks(addressBooks)]
+
+  const saveIn = (place: ContactPlace, fields: NewContactFields) => call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), ...fields })
 
   /** Places Save to contacts can add someone to (see `contactPlaces`); none when they are already saved or are a mailing list or automated sender. */
   function savable(address: string): ContactPlace[] {
@@ -107,7 +109,7 @@ export function useContactSaving({
   async function saveNewContact({ name, address, organization }: NewContactFields, place: ContactPlace) {
     address = address.toLowerCase()
     try {
-      await call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
+      await saveIn(place, { name, address, organization })
     } catch (e) {
       const error = e as Error & { access?: string }
       if (!error.access || !('email' in place)) throw error
@@ -137,7 +139,7 @@ export function useContactSaving({
       placeholder: t('Save to the contacts of…'),
       commands: among.map((place) =>
         'email' in place
-          ? { id: `save:${place.id}`, label: accountName(place), group: place.label ? place.email : ACCOUNT_KINDS[place.kind], run: () => saveToContacts(person, place) }
+          ? { id: `save:${place.id}`, label: accountName(place), group: accountBeside(place), run: () => saveToContacts(person, place) }
           : { id: `save:${place.id}`, label: place.name, group: t('Address books'), run: () => saveToContacts(person, place) },
       ),
     })
@@ -151,7 +153,7 @@ export function useContactSaving({
     const name = info?.name || contact?.name || displayName(person)
     const organization = given ?? info?.organization ?? contact?.organization ?? ''
     try {
-      await call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
+      await saveIn(place, { name, address, organization })
       saved(place, { name, address, organization })
       afterSaving(address)
     } catch (e) {
@@ -162,7 +164,7 @@ export function useContactSaving({
   }
 
   /** Asks the account to allow writing its contacts, then does `retry`. */
-  const askAccess = (account: Account, title: string, error: Error, retry: () => void) => setOverlay({ name: 'save-contact', account, title, error: error.message, retry })
+  const askAccess = (account: Account, title: string, error: Error, retry: () => void) => setOverlay({ name: 'save-contact', account, title, error, retry })
 
   /** Keeps a copy of someone's saved contact in an account their mail comes to, kept in sync with it. */
   async function keepCopy(address: string, name: string, account: Account) {

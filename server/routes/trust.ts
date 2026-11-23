@@ -1,9 +1,9 @@
 import { getAccount } from '../accounts/accounts.ts'
 import { pgpInfo, pgpIdentity, removePgp, removeSmime, savePgp, saveSmime, setPgpSigning, setSmimeSigning, smimeInfo } from '../trust/own-keys.ts'
-import { settings } from '../settings.ts'
 import { encryptionTo, lookUpKeys } from '../trust/keys.ts'
 import * as log from '../log.ts'
-import { reputation } from '../trust/reputation.ts'
+import { listedUrls, reputation } from '../trust/reputation.ts'
+import { refusal } from '../refusal.ts'
 import * as pgp from '../trust/pgp.ts'
 import * as keychain from '../trust/keychain.ts'
 import { keychainIdentities, keychainIdentity, readIdentity } from '../trust/smime.ts'
@@ -16,7 +16,7 @@ export function trustRoutes(app: App) {
   app.post('/api/accounts/:id/smime', async (req, res) => {
     const account = getAccount(req.params.id)
     const identity = req.body.keychain ? await keychainIdentity(String(req.body.keychain)) : readIdentity(Buffer.from(req.body.file ?? '', 'base64'), req.body.password ?? '')
-    if (!identity.addresses.length) return res.status(400).json({ error: t('This certificate isn’t for an email address, so it can’t sign mail.') })
+    if (!identity.addresses.length) throw refusal(400, t('This certificate isn’t for an email address, so it can’t sign mail.'))
     log.info('smime: added', { account: account.id, expires: identity.expires })
     res.json(saveSmime(account.id, identity))
   })
@@ -33,7 +33,7 @@ export function trustRoutes(app: App) {
   app.post('/api/accounts/:id/pgp', async (req, res) => {
     const account = getAccount(req.params.id)
     const key = req.body.generate ? await pgp.generate({ name: account.name, address: account.email }) : await pgp.readIdentity(String(req.body.key ?? ''), req.body.passphrase)
-    if (!key.addresses.length) return res.status(400).json({ error: t('This key isn’t for an email address, so it can’t sign mail.') })
+    if (!key.addresses.length) throw refusal(400, t('This key isn’t for an email address, so it can’t sign mail.'))
     log.info('pgp: added', { account: account.id, generated: Boolean(req.body.generate) })
     res.json(savePgp(account.id, key))
   })
@@ -65,6 +65,6 @@ export function trustRoutes(app: App) {
   app.post('/api/link-safety/refresh', async (req, res) => res.json(await reputation().refresh()))
   app.post('/api/link-safety/check', (req, res) => {
     const url = req.body.url
-    res.json(settings().linkSafety === true && typeof url === 'string' && url.length <= 16_384 ? reputation().matchUrls([url]) : [])
+    res.json(typeof url === 'string' && url.length <= 16_384 ? listedUrls([url]) : [])
   })
 }

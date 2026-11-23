@@ -76,8 +76,14 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   (`withStayTimes` in `ui/src/calendar/calendar.ts`).
   `quoting.ts` shares quote
   boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `quotedmail.ts` reads the earlier mails out of a reply's quote, which the reader shows as messages of their own where the conversation lacks them (`ui/src/mail/quoted.ts`, whose bodies `bodies.ts` makes from the reply's). The window fetches bodies (`bodies.ts`) and whole conversations (`conversations.ts`) ahead of the reader, which opens only with all of a conversation;
-  `markdown.ts` writes the composer's Markdown as mail's HTML, for both sides; `foldernames.ts` what folders are called
-  (by role, Exchange's own) and may be called, for both sides, and `snippetnames.ts` what snippets and templates may be called.
+  `markdown.ts` writes the composer's Markdown as mail's HTML and says which files go with it, for both sides;
+  `mailto.ts` reads a mailto: link, for both sides; `foldernames.ts` what folders are called
+  (by role, Exchange's own) and may be called, and what may be done in and moved into one, for both sides,
+  `threading.ts` which messages are one conversation, for both sides, `filterwords.ts` a filter in words, for both sides, and
+  `snippetnames.ts` what snippets and templates may be called. `mailbox.ts` keeps the filters where the host keeps them;
+  `filing.ts` files mail coming into the inbox, before anything announces it, as `mute.ts`'s muted conversations and
+  `rules.ts`'s filters (for hosts without their own) say; and `folderpaths.ts` folder colours and what else Dispatch keeps by a folder's path, following it when it is renamed.
+  `bounce.ts` reads delivery reports and `receipts.ts` read receipts, from the fields `reports.ts` reads.
   `identities.ts` is the addresses an account sends from, `sharedMailboxes.ts` Microsoft's shared mailboxes,
   `graphmail.ts` Outlook's folders and messages as Graph knows them, and `sendGmail.ts` sends through Gmail's API.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
@@ -96,12 +102,16 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   the mail that booked a flight first and the last that changed it (`historyOf`), `stayChanges.ts` of its stays (cancelled, the hotel's new number, and their `stayHistoryOf`), from what each message says of them,
   kept with the copy of mail by `mail/cacheBookings.ts`.
 - `compose/` (UI): the composer, its editor, drafts, addresses. `Composer.tsx` holds the draft and sending, and draws
-  through `composerLayout.tsx`; its parts are hooks beside it: `useDraftSaving` (Drafts and the local copy, closing,
+  it with the parts beside it, each given the hook whose state it shows: `ComposerFields` (head, From, recipients,
+  subject), `ComposerFind`, `ComposerText` (the editor and the quote), `SnippetChoices`, `ComposerFiles`, `ComposerNotes`,
+  `ComposerAsk` (the question before sending) and `ComposerFoot` (the buttons). Its state is in hooks beside it: `useDraftSaving` (Drafts and the local copy, closing,
   discarding), `useComposerFiles` (attachments, inline images, size limit, links to Drive or OneDrive),
   `usePreSendQuestions` (what is asked before sending), `useMessageSecurity` (signing, encrypting, a password),
   `useDictatedText`, `useWriteWithAi`, `snippets.ts`, `useFind`, `useGroupExposure` (Move to Bcc), `useClosedLinks`
-  (linked documents recipients can't open) and `senders.ts` (the From select). `NotesEditor.tsx` is its editor for a
-  task's and an event's notes.
+  (linked documents recipients can't open) and `senders.ts` (the From select). `drafts.ts` makes replies and forwards,
+  `signatures.ts` puts the signature in and swaps it. A To, Cc or Bcc line is read by `server/text/addresses.ts`, for
+  the server too. `NotesEditor.tsx` is its editor for a task's and an event's notes. `ui/src/find.ts` is how find matches,
+  in the composer and in the reader.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs. It imports nothing of mail, calendars, tasks or contacts. What reaches
   from an account into calendars, tasks and contacts is at the top of `server/`: `allowed.ts` shows what an account
   allows besides mail, `removing.ts` removes one; what an account's mail adds to it is in `mail/`. `apis.ts` is every
@@ -110,7 +120,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are
   busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` fetches the calendars and
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
-  their copy in calendars.db (its occurrences, IDs and reminders); `writing.ts` changes events in the copy
+  their copy in calendars.db (its occurrences, IDs and reminders), over the span of `span.ts`, which Microsoft's are
+  fetched for too; `requested.ts` checks what a request asks of an event, `writing.ts` changes events in the copy
   first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
   reads a repeat rule into its parts, checks it, reads and sets its end and writes it back, for the server and the UI
   alike, and `graphRepeats.ts` turns one into Graph's recurrence and back, for Outlook's calendars and To Do alike;
@@ -125,7 +136,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, `GuestClocks.tsx`
   guests' local times for an event's start (here and in `NewTime.tsx`) and `zones.tsx` the zones kept in Settings (a guest's, the week's second), `ZonePicker.tsx` picking one,
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
-  another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
+  another time from one, picked with the editor's `DatePicker` and `TimePicker`; `times.ts` says when an event is (`eventTime`).
   `grid.tsx` is what the calendar's views and the day panel draw a day's hours with, `repeat.ts` says a repeat rule in words
   and `RepeatPicker.tsx` picks one, for events and tasks alike, and `answers.ts` lists an invitation's answers. In `ui/src/tasks/`,
   `TasksView.tsx` is Tasks, `TaskPage.tsx` the selected task's page, `taskActions.tsx` what changes tasks (and their types),
@@ -141,9 +152,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.ts` queues
   blocking, saving, editing and groups for their accounts, behind what the windows show at once, in contacts.db
   (`db.ts`). `sources.ts` is where an account's contacts come from and go to, by its kind: Google's People API
-  (`google.ts`) or Outlook through Graph (`outlook.ts`). `pictures.ts` gathers from them and the address books
-  (`addressbooks.ts`) someone's picture and profile and the contacts saved, keeping what they read, and the pictures
-  they link to, in contacts.db with `kept.ts`, which answers from it first and reads again behind.
+  (`google.ts`) or Outlook through Graph (`outlook.ts`). `saved.ts` gathers from them and the address books
+  (`addressbooks.ts`) someone's profile and the contacts saved, keeping what they read in contacts.db with `kept.ts`,
+  which answers from it first and reads again behind; `pictures.ts` finds someone's picture there and downloads and
+  keeps the ones they link to, from the public internet only (`photos.ts`).
+  `groups.ts` is the contact groups (Google's labels, CardDAV's groups), `groupAddresses.ts` the addresses that reach
+  many (distribution lists, Microsoft 365 and directory groups, and those learnt from mail) and who is in them.
   `person.ts` says who someone is and whom you owe an answer; `saved-names.ts` names the people in mail by the name
   saved for them, and `address-labels.ts` adds the label of the address they write from ("Prestige - Buchhaltung"),
   for the server and the window alike; `save-contact.ts` writes contacts and Google's labels,
@@ -154,12 +168,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `duplicates.ts` says which saved contacts are one person, what merging them keeps and what it does in each account
   (merged within one, kept in sync between them), for both sides too; `merge.ts` lists them and queues the merge, held a
   few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on, and `copies.ts` offers a saved contact a linked copy in the accounts their mail comes to. In the UI, `app/usePeople.tsx` holds the person panel, People's keys and what changes contacts (saving them in `app/useContactSaving.ts`, blocking in `app/useBlocking.ts`), `app/usePeopleList.ts` People's list, what it shows and who is picked in it, `app/useGroups.ts` what changes groups, and `people/` the
-  list, the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
+  list (`contactList.ts` filtering, sorting and searching it), the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
   `EditDetails.tsx`, `ContactFacts.tsx`, the details in the panel, and `DuplicateContacts.tsx`, the merge sheet).
 - `feeds/` (server): feeds. `store.ts` keeps feeds.db, `following.ts` follows a feed or an
-  OPML file's, `folders.ts` groups them, `fetching.ts` fetches each when due with its icon, `reading.ts` shows them as
-  messages, `source.ts` adds them to mail's sources (and says whether feeds are on), `rss.ts` reads feeds and the
-  feeds and icons a page names, `opml.ts` reads and writes OPML, `article.ts` finds an item's article on its page, and `linkpreview.ts` says what a link in an item leads to while the pointer rests on it
+  OPML file's, `folders.ts` groups them, `spanning.ts` names the folders that span every feed (All feeds, Today…) for both sides, `fetching.ts` fetches each when due with its icon, `reading.ts` shows them as
+  messages, `source.ts` adds them to mail's sources (and says whether feeds are on), `rss.ts` reads feeds, `pages.ts` the
+  feeds and icons a page names and its embeds, `opml.ts` reads and writes OPML, `article.ts` finds an item's article on its page, and `linkpreview.ts` says what a link in an item leads to while the pointer rests on it
   (`ui/src/mail/LinkTip.tsx`); mail's links are never loaded.
 - `trust/` (server): phishing, lookalikes, PGP, S/MIME; `trust/data/` is generated by `scripts/update-*.mjs`.
   `warnings.ts` says which of a message's warnings stand once the user dismissed them or trusts its sender, for the
@@ -192,9 +206,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   video player of both the file viewer and mail frames (`playersIn`), the switches and choices settings are made of (`Controls.tsx`),
   the icon buttons of every toolbar (`Action.tsx`) and an account's initial on its color (`AccountBadge.tsx`).
   At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late;
-  `times.ts` reads typed times and writes dates and lengths of time, `dates.ts` the clock in another time zone, `sizes.ts` a file's size; `clipboard.ts` copies; `files.ts` reads a picked or
+  `typedTimes.ts` reads typed times (a time, a new event's or task's line, a repeat), `times.ts` writes dates and lengths of time and offers the usual times, `weekStart.ts` the day weeks start on, `dates.ts` the clock in another time zone, `sizes.ts` a file's size; `clipboard.ts` copies, and a Copy button's state (`useCopied`); `files.ts` reads a picked or
   dropped file and downloads one; `browser.ts` opens a page in the browser;
-  `appearance.ts` applies the theme, text size and density;
+  `appearance.ts` applies the theme, text size, density and a window's language (`useWindowLooks`), and says whether things may move (`motionAllowed`);
   `useWork.ts` runs a form's or pane's work one at a time, with its spinner and the error it failed with;
   `listKeys.ts` moves ↑ and ↓ through a list; `order.ts` keeps the order things are dragged into; `stored.ts` keeps a window's conveniences in the browser;
   `useRowMotion.ts` slides away rows that leave a list and glides the rest into place, `useEmptied.ts` says a list was
@@ -204,7 +218,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.ts`, which opens
 every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`, which a transaction
 begun inside joins), and `server/files.ts`, which reads and writes the app data's JSON files
-(`settings.json`, `accounts.json`, …), each kept by the module it is about: `settings.ts` the settings, `secrets.ts` the
+(`settings.json`, `accounts.json`, …) whole with `wholeFile.ts`, which every file the app writes, the desktop app's too, is written with, each kept by the module it is about: `settings.ts` the settings, `secrets.ts` the
 passwords and keys, `accounts/accounts.ts` the accounts, `mail/mute.ts` the muted conversations, and so on. What a module
 keeps by an account's ID goes when the account does through `forget.ts`'s `onForget`, and starts anew when it is signed in
 again through its `onSignedInAgain`. `server/queue.ts` is the one queue every area's copy-first changes wait
@@ -236,15 +250,16 @@ The rest of the top of `server/`, by what it is for:
   languages a text is in, the one a message is written in for the reader to offer it translated, and the patterns for
   them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with; it also has a day here as
   YYYY-MM-DD and this computer's time zone, for both sides), `zones.ts` (an instant on a time zone's clock and back,
-  for calendars, bookings and the window alike), `fold.ts` (text folded for matching, for both sides), `html.ts` (HTML as a document, as plain text and as Markdown),
+  for calendars, bookings and the window alike), `fold.ts` (text folded for matching, for both sides), `typos.ts` (whether two words are one typo apart), `html.ts` (HTML as a document, as plain text and as Markdown),
   `escape.ts` (text escaped for HTML and XML, for both sides), `mime.ts` (raw headers and parts, for import, lists and
   signing alike), `contentlines.ts` (the lines iCalendar and vCard are both written in: components, folding, escapes), `markup.ts` (the schema.org items senders embed) and `addresses.ts` (what an address is and what it
   says, its domain, no-reply, free mail, for the server and every field in the window that takes one).
-- `net/`, reaching other servers: `dav.ts` (WebDAV for CalDAV and CardDAV, and their sync-collection), `reach.ts`
-  (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the
+- `net/`, reaching other servers: `dav.ts` (WebDAV for CalDAV and CardDAV: finding their server, and their sync-collection), `reach.ts`
+  (which accounts' servers can't be reached now, what a server that couldn't do it just now asks, and `fetchFrom`,
+  every request to another server, given up in time), `public-only.ts` (addresses from mail or a site reach only the
   internet), `http.ts` (what an address the user gave holds, for feeds and calendar subscriptions: redirects kept off
   the user's network, Retry-After, a permanent move, the size capped), `hosts.ts` (a URL's host, to tell servers apart,
-  and as people name it, for the server and the window alike), `asking.ts` (what AI's and speech's providers answer when
+  and as people name it, its site, and its % escapes decoded, for the server and the window alike), `asking.ts` (what AI's and speech's providers answer when
   they can't be reached or refuse).
 - The rest: `colors.ts` (the colors of accounts, calendars, task lists and people, and people's initials, for the
   window and notifications' icons), `refusal.ts` (an error a route answers with its status), `settings-file.ts`

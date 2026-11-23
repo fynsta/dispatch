@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imagesOff, trackersBy, trackersIn, withoutTrackers } from './images'
+import { imagesOff, siteOfPage, trackersBy, trackersIn, withoutTrackers } from './images'
 
 const by = (html: string) => trackersIn(html).map((tracker) => tracker.by)
 
@@ -70,6 +70,11 @@ describe('trackersIn', () => {
     const trackers = trackersIn(pixel + pixel + '<img src="https://u1.ct.sendgrid.net/wf/open?upn=b">')
     expect(trackers).toHaveLength(2)
     expect(trackersBy(trackers)).toEqual([{ by: 'SendGrid', hosts: ['u1.ct.sendgrid.net'] }])
+  })
+
+  it('names a pixel by its site under a country’s second level', () => {
+    expect(by('<img src="https://t.shop.co.uk/a.gif" width="1" height="1">')).toEqual(['shop.co.uk'])
+    expect(siteOfPage('https://news.bbc.co.uk/story')).toBe('bbc.co.uk')
   })
 
   it('knows SendGrid on a host of the sender’s own', () => {

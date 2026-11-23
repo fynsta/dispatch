@@ -2,7 +2,8 @@ import { MailCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
-import { when } from '../calendar/meetingTimes'
+import { subjectOf } from './threads'
+import { describe } from '../times'
 import { Note } from '../components/Note'
 import { Strip } from '../components/Strip'
 import type { Message, Receipt, Summary } from '../../../server/api/mail.js'
@@ -98,13 +99,18 @@ export function ReceiptCard({ receipt, onFind }: { receipt: Receipt; onFind?: (m
       name={name}
     >
       {disposition === 'displayed' && <span className="note-line">{t('Their mail app says it showed your message. It can’t say it was read.')}</span>}
-      {original && (original.subject || original.date) && (
-        <span className="note-line muted">
-          {original.date
-            ? t('Your message “{subject}”, {when}', { subject: original.subject || t('(no subject)'), when: when({ start: original.date, end: null, allDay: false }) })
-            : t('Your message “{subject}”', { subject: original.subject || t('(no subject)') })}
-        </span>
-      )}
+      {original && <YourMessage original={original} />}
     </Note>
+  )
+}
+
+/** The line naming the user's message that a receipt or a bounce is about: its subject and when it went. */
+export function YourMessage({ original: { subject, date } }: { original: { subject: string; date: string | null } }) {
+  if (!subject && !date) return null
+  const named = subjectOf(subject)
+  return (
+    <span className="note-line muted">
+      {date ? t('Your message “{subject}”, {when}', { subject: named, when: describe(new Date(date), new Date(), { inSentence: true }) }) : t('Your message “{subject}”', { subject: named })}
+    </span>
   )
 }

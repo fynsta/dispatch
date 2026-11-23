@@ -1,26 +1,25 @@
-import { findAccount, getAccount, saveAccount } from '../accounts/accounts.ts'
+import { findAccount, getAccount } from '../accounts/accounts.ts'
 import { answerInvitation, answerProposal, proposeTime } from '../calendar/answering.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { withBookings } from '../calendar/links.ts'
-import { draftOf } from '../calendar/events.ts'
+import { draftOf } from '../calendar/requested.ts'
 import { freeBusy, timesFor } from '../calendar/freebusy.ts'
 import { mapsLink } from '../calendar/maps.ts'
 import { places } from '../calendar/places.ts'
-import { showCalendars } from '../allowed.ts'
+import { hideCalendars, showCalendars } from '../allowed.ts'
 import { calendarOn } from '../settings.ts'
 import { moveMail } from '../mail/moving.ts'
 import { callingOff } from '../mail/sources.ts'
 import { meetingIn } from '../mail/invitations.ts'
 import { t } from '../text/words.ts'
 import { writtenTo } from '../mail/written.ts'
-import { isTime } from '../text/dates.ts'
-import { misfit, shown, type Context } from './shared.ts'
+import { misfit, needsTime, shown, type Context } from './shared.ts'
+import { refusal } from '../refusal.ts'
 import { bookingOf } from '../bookings/booked.ts'
-import type { App } from '../api/calendar.js'
+import type { App, Which } from '../api/calendar.js'
 import * as writing from '../calendar/writing.ts'
 import * as reading from '../calendar/reading.ts'
 import * as copy from '../calendar/copy.ts'
-import * as db from '../tasks/db.ts'
 
 /** Routes for calendars and events: showing, creating and changing them, and answering invitations. */
 export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
@@ -33,7 +32,8 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.post('/api/rsvp/propose', async (req, res) => {
     const { accountId, folder, uid, start, end, comment = '' } = req.body
-    if (!isTime(start) || !isTime(end) || Date.parse(end) <= Date.parse(start) || typeof comment !== 'string') throw misfit()
+    needsTime(start, end)
+    if (Date.parse(end) <= Date.parse(start) || typeof comment !== 'string') throw misfit()
     const proposed = { start: new Date(start).toISOString(), end: new Date(end).toISOString() }
     res.json(await proposeTime(getAccount(accountId), { folder, uid }, proposed, comment.slice(0, 2000)))
     broadcast({ type: 'calendar' })
@@ -50,15 +50,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json(shown(await showCalendars(getAccount(req.params.id), String(req.body.url ?? '').trim() || undefined))),
   )
 
-  app.delete('/api/accounts/:id/calendar', (req, res) => {
-    const { calendar: _, ...account } = getAccount(req.params.id)
-    calendars.forget(account.id)
-    db.forget(account.id)
-    const saved = saveAccount({ ...account, calendar: null })
-    broadcast({ type: 'calendar' })
-    broadcast({ type: 'tasks' })
-    res.json(shown(saved))
-  })
+  app.delete('/api/accounts/:id/calendar', (req, res) => res.json(shown(hideCalendars(req.params.id))))
 
   // The shown calendars (calendars.ts): subscribing by address, renaming, recoloring and hiding.
   app.get('/api/calendars', (req, res) => {
@@ -93,7 +85,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   // Occurrences between `from` and `to` (ISO instants) in the shown calendars.
   app.get('/api/occurrences', (req, res) => {
     const [from, to] = [Date.parse(req.query.from), Date.parse(req.query.to)]
-    if (!(from < to)) return res.status(400).json({ error: t('That is not a span of time.') })
+    if (!(from < to)) throw refusal(400, t('That is not a span of time.'))
     res.json(withBookings(calendars.between(from, to)))
   })
 
@@ -103,7 +95,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   // Shows a place (an event's, or a hotel a message books) in Maps, or in Google Maps off the Mac.
   app.post('/api/maps', (req, res) => {
     const place = typeof req.body.place === 'string' ? req.body.place.trim() : ''
-    if (!place) return res.status(400).json({ error: t('There is no place to show.') })
+    if (!place) throw refusal(400, t('There is no place to show.'))
     openExternal?.(mapsLink(place))
     res.json({})
   })
@@ -113,7 +105,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.get('/api/event', (req, res) => {
     const event = reading.event(req.query.id)
-    if (!event) return res.status(404).json({ error: t('That event is no longer in the calendar.') })
+    if (!event) throw refusal(404, t('That event is no longer in the calendar.'))
     res.json(event)
   })
 
@@ -132,13 +124,14 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   // Free times to propose instead of a meeting's time (timesFor).
   app.get('/api/free-times', (req, res) => {
     const { start, end, uid } = req.query
-    if (!isTime(start) || !isTime(end)) throw misfit()
+    needsTime(start, end)
     res.json(timesFor({ start: String(start), end: String(end), uid: uid ? String(uid) : undefined }))
   })
 
   app.post('/api/free-busy', async (req, res) => {
     const { calendar, guests, start, end, uid } = req.body
-    if (!isTime(start) || !isTime(end) || !Array.isArray(guests) || !guests.every((guest) => typeof guest === 'string')) throw misfit()
+    needsTime(start, end)
+    if (!Array.isArray(guests) || !guests.every((guest) => typeof guest === 'string')) throw misfit()
     res.json(await freeBusy({ calendar: String(calendar), guests, start, end, uid: uid ? String(uid) : undefined }))
   })
 
@@ -148,7 +141,6 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   // the shape events.ts defines; `which` says whether a change to a repeating event applies to this occurrence ('one'),
   // this and later ones ('following'), or all.
   app.get('/api/calendars/writable', (req, res) => res.json(writing.writable()))
-  const WHICH = ['one', 'following', 'all']
 
   // Each changes the copy and responds at once; the calendar's server is updated in the background, which notifies the
   // windows and mails the guests.
@@ -161,9 +153,8 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.patch('/api/event', async (req, res) => {
     const { id, which, calendar, ...fields } = req.body
     const draft = draftOf(fields)
-    const refused = typeof calendar === 'string' && writing.moveRefusal(id, calendar)
-    if (refused) throw new Error(refused)
-    if (Object.keys(draft).length) await writing.change(id, draft, { which: which && WHICH.includes(which) ? which : 'all' })
+    if (typeof calendar === 'string') writing.mayMove(id, calendar)
+    if (Object.keys(draft).length) await writing.change(id, draft, { which: whichOf(which) })
     if (typeof calendar === 'string') await writing.move(id, calendar)
     res.json({})
   })
@@ -172,7 +163,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.delete('/api/event', async (req, res) => {
     const { id, which, done } = req.body
     const calling = done ? await callingOff(String(id)) : null
-    await writing.remove(String(id), { which: which && WHICH.includes(which) ? which : 'all' })
+    await writing.remove(String(id), { which: whichOf(which) })
     if (calling) {
       await moveMail([calling], 'archive')
       broadcast({ type: 'mail', accountId: calling.accountId })
@@ -186,3 +177,5 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({ answer })
   })
 }
+
+const whichOf = (which: unknown): Which => (which === 'one' || which === 'following' ? which : 'all')

@@ -8,7 +8,10 @@ import { handOver } from '../link.ts'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.ts'
 import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, notConsented, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.ts'
 import * as log from '../log.ts'
+import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
+import { fetchFrom } from '../net/reach.ts'
+import { refusal } from '../refusal.ts'
 import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.js'
 import { GMAIL_SCOPE, GMAIL_SETTINGS_SCOPE, GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE, GOOGLE_DRIVE_SCOPE, GOOGLE_FREE_BUSY_SCOPE, GOOGLE_TASKS_SCOPE, GOOGLE_UPLOAD_SCOPE } from './google.ts'
 
@@ -52,7 +55,7 @@ export const PROVIDERS = {
 export const PERMISSIONS: Record<Provider, Permission[]> = {
   google: [
     { id: 'settings', what: 'Change the auto-reply, filters and signatures', scopes: [GMAIL_SETTINGS_SCOPE], atSignIn: true },
-    // Read-only contacts, for pictures and identifying people (pictures.ts).
+    // Read-only contacts, for pictures and identifying people (saved.ts).
     {
       id: 'contacts',
       what: 'Show your contacts’ pictures and who they are',
@@ -95,11 +98,10 @@ export const PERMISSIONS: Record<Provider, Permission[]> = {
 const scopesOf = (provider: Provider, ids: string[]) => PERMISSIONS[provider].filter((permission) => ids.includes(permission.id)).flatMap((permission) => permission.scopes)
 
 const signIns: Map<string, SignIn> = new Map() // OAuth state → the sign-in in progress
-const accessTokens: Map<string, { token: string; expires: number; scope?: string }> = new Map() // tokenKey (account id and scope) → access token
+// A token is renewed a minute before it expires, so none expires on its way to the server.
+const accessTokens = expiring<string, Tokens>((tokens) => tokens.expires_in * 1000 - 60_000) // tokenKey (account id and scope) → tokens
 const tokenKey = (account: Pick<Account, 'id'>, scope: string = '') => `${account.id} ${scope}`
-/** Keeps the access token a provider gave for the account's `scope` until it expires. */
-const keepToken = (account: Pick<Account, 'id'>, scope: string | undefined, tokens: Tokens) =>
-  accessTokens.set(tokenKey(account, scope), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000, scope: tokens.scope })
+const keepToken = (account: Pick<Account, 'id'>, scope: string | undefined, tokens: Tokens) => accessTokens.set(tokenKey(account, scope), tokens)
 const refreshing: Map<string, Promise<string>> = new Map() // token key → the access token being refreshed
 
 export type OauthClients = Partial<Record<Provider, { clientId?: string; clientSecret?: string }>>
@@ -229,7 +231,7 @@ export async function accessToken(account: Pick<Account, 'id' | 'kind' | 'via'>,
   if (account.via) return accessToken(getAccount(account.via), scope)
   const key = tokenKey(account, scope)
   const cached = accessTokens.get(key)
-  if (cached && cached.expires > Date.now() + 60_000) return cached.token
+  if (cached) return cached.access_token
   // Sync, calendars and contacts ask at once; share one refresh so a rotated refresh token is stored once.
   if (!refreshing.has(key)) refreshing.set(key, refresh(account, scope).finally(() => refreshing.delete(key)))
   return (refreshing.get(key) as Promise<string>)
@@ -286,7 +288,8 @@ export async function permissions(account: Account): Promise<ApiPermission[]> {
 
 async function redeem(provider: Provider, grant: Record<string, string>): Promise<Tokens> {
   const { clientId, clientSecret } = registration(provider)
-  const response = await fetch(PROVIDERS[provider].token, {
+  const { title, token } = PROVIDERS[provider]
+  const response = await fetchFrom(title, token, {
     method: 'POST',
     body: new URLSearchParams({
       client_id: clientId,
@@ -296,7 +299,14 @@ async function redeem(provider: Provider, grant: Record<string, string>): Promis
       ...grant,
     }),
   })
-  const tokens = await response.json()
-  if (!response.ok) throw new Error(tokens.error_description ?? tokens.error ?? t('The sign-in was refused.'))
-  return tokens
+  const tokens = await response.json().catch(() => ({}))
+  if (response.ok) return tokens
+  const said = tokens.error_description ?? tokens.error ?? t('The sign-in was refused.')
+  // A refresh token revoked, expired or outdated by a new password; Microsoft says the same of scopes not consented to.
+  if (grant.grant_type === 'refresh_token' && tokens.error === 'invalid_grant' && !notConsented(new Error(said))) throw signedOut(provider)
+  throw refusal(response.status, said)
 }
+
+/** The error for an account its provider signed Dispatch out of: signing in again for mail fixes it. */
+const signedOut = (provider: Provider) =>
+  Object.assign(new Error(t('{provider} has signed Dispatch out of this account. Sign in again.', { provider: PROVIDERS[provider].title })), { access: provider, permission: 'mail' })

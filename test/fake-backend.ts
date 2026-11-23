@@ -2,9 +2,9 @@
 // and /api/events as a stand-in that tests push events into.
 import { act } from '@testing-library/react'
 import { vi } from 'vitest'
-import { FEEDS } from '../ui/src/api'
 import { formatPerson } from '../server/text/addresses.ts'
 import { msOf } from '../server/text/dates.ts'
+import { FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
 import type { Account, Identity } from '../server/api/accounts.js'
 import type { AutoReply, Filter, Folder, Message, Moved, Muted, Summary } from '../server/api/mail.js'
 import type { Booking, CalendarEvent, CalendarInfo, Occurrence } from '../server/api/calendar.js'
@@ -47,7 +47,7 @@ export const account = (id: string, email: string, name = ''): Account => ({ id,
 
 /** An occurrence in a calendar, `c1` unless said, from `start` to `end`: ISO instants, or days for an all-day one. */
 export function occurrence(summary: string, start: string, end: string, fields: Partial<Occurrence> = {}): Occurrence {
-  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: !fields.answer, ...fields }
+  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: !fields.answer, reschedulable: !fields.answer, ...fields }
 }
 
 /** A day in October 2026, at nine in the morning UTC. */
@@ -76,13 +76,12 @@ export function mail(fields: Partial<Summary> = {}): Summary {
     draft: false,
     snippet: `About message ${uid}`,
     ...fields,
-    id: `${accountId}:${folder}:${uid}`,
+    id: listedId({ accountId, folder, uid }),
   }
 }
 
 const answer = (status: number, data: unknown) =>
   ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => data, blob: async () => (data instanceof Blob ? data : new Blob([JSON.stringify(data)])) }) as unknown as Response
-const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 
 export class FakeServer {
@@ -350,7 +349,7 @@ export class FakeServer {
 
   private relocate(accountId: string, folder: string, uid: number, to: string) {
     const next = this.nextUid++
-    this.mail = this.mail.map((m) => (m.accountId === accountId && m.folder === folder && m.uid === uid ? { ...m, folder: to, uid: next, id: `${accountId}:${to}:${next}` } : m))
+    this.mail = this.mail.map((m) => (m.accountId === accountId && m.folder === folder && m.uid === uid ? { ...m, folder: to, uid: next, id: listedId({ accountId, folder: to, uid: next }) } : m))
     return next
   }
 
@@ -516,7 +515,7 @@ export class FakeServer {
     'POST feeds/folders/delete': ({ body }) => {
       this.feedFolders = this.feedFolders.filter((f) => f !== body.name)
       this.feeds = this.feeds.map((f) => (f.folder === body.name ? { ...f, folder: null } : f))
-      return { ok: true }
+      return {}
     },
     'POST feeds/opml': ({ body }) => {
       for (let i = 0; i < this.imported.added; i++) this.feeds.push({ id: `f${this.nextUid++}`, url: `https://imported.example/${i}`, title: `${body.text.trim()} ${i + 1}` })

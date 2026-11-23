@@ -9,9 +9,13 @@ import { randomUUID } from 'node:crypto'
 import { isAnswer } from './answers.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
-import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
+import { CALLED_OFF, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
+import { hookable } from '../hookable.ts'
 import { hereZone } from '../text/dates.ts'
+import { dayIn } from '../text/zones.ts'
+import { clamped } from './rrule.ts'
 import { t } from '../text/words.ts'
+import { refusal } from '../refusal.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
 import { eventDraft, mayChange, movable } from './drafted.ts'
@@ -75,18 +79,20 @@ function resourceFor(id: string): Target {
 }
 
 /** The calendars where events can be created. */
-export const writable = () => list().filter((c) => c.writable && c.source !== SUBSCRIPTION && writerOf(kindOf(c.source)))
+export const writable = () => list().filter((c) => c.writable)
 
 /**
- * Adjusts a draft's repeat rule to end consistently with its times (see untilFor), falling back to those of `event`.
- * A repeating timed event gets a time zone (this machine's if it has none); without one its occurrences would keep their
- * UTC time and shift on the clock at daylight saving changes.
+ * Adjusts a draft's repeat rule to end consistently with its times (see untilFor) and to keep to the last day of short
+ * months (see clamped), falling back to the times of `event`. A repeating timed event gets a time zone (this machine's
+ * if it has none); without one its occurrences would keep their UTC time and shift on the clock at daylight saving changes.
  */
-function ruled(draft: Draft, event: { allDay?: boolean; timeZone?: string | null }): Draft {
+function ruled(draft: Draft, event: { allDay?: boolean; timeZone?: string | null; start?: string }): Draft {
   if (!draft.repeat) return draft
   const allDay = draft.allDay ?? event.allDay
   const zone = draft.timeZone ?? event.timeZone ?? (allDay ? undefined : hereZone())
-  return { ...draft, ...(zone && !allDay && draft.start && { timeZone: zone }), repeat: untilFor(draft.repeat, { allDay, zone }) }
+  const start = draft.start ?? event.start
+  const repeat = start ? clamped(draft.repeat, allDay || !zone ? start.slice(0, 10) : dayIn(start, zone)) : draft.repeat
+  return { ...draft, ...(zone && !allDay && draft.start && { timeZone: zone }), repeat: untilFor(repeat, { allDay, zone }) }
 }
 
 /** Applies `work`'s guess of the server's result to the copy; if it fails, the copy waits for the next fetch. */
@@ -215,16 +221,15 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
 
 const movesItself = (from: ReturnType<typeof writerFor>, to: ReturnType<typeof writerFor>) => from.account.id === to.account.id && Boolean(from.writer.move)
 
-/** Why `move` would refuse to move the event into the calendar, checked before anything else of it is changed; null when it wouldn't. */
-export function moveRefusal(id: string, calendarId: string): string | null {
+/** Refuses with a 409 where `move` couldn't move the event into the calendar, checked before anything else of it is changed. */
+export function mayMove(id: string, calendarId: string) {
   const read = event(id) as CalendarEvent
-  if (!movable(read)) return t('Only its organizer can move this event.')
+  if (!movable(read)) throw refusal(409, t('Only its organizer can move this event.'))
   const resource = resourceFor(id)
   const from = writerFor(resource.calendar)
   const to = writerFor(calendarId)
-  if (from.calendar.id === to.calendar.id || movesItself(from, to)) return null
-  if (eventDraft(read).guests.length || resource.repeats) return t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.')
-  return null
+  if (from.calendar.id === to.calendar.id || movesItself(from, to)) return
+  if (eventDraft(read).guests.length || resource.repeats) throw refusal(409, t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
 }
 
 /**
@@ -234,8 +239,7 @@ export function moveRefusal(id: string, calendarId: string): string | null {
  * Resolves to { done } like `create`.
  */
 export async function move(id: string, calendarId: string) {
-  const refused = moveRefusal(id, calendarId)
-  if (refused) throw new Error(refused)
+  mayMove(id, calendarId)
   const resource = resourceFor(id)
   const read = event(id) as CalendarEvent
   const from = writerFor(resource.calendar)
@@ -318,24 +322,30 @@ export type Entry = { id: number; calendar: string; action: Action; result?: Wri
  * rest waits briefly or for the next fetch round (calendars.ts `start`). After a run the calendar is re-fetched and each
  * stand-in's occurrences take the IDs of the event that was made.
  */
+const entryOf = (row: { seq: number; calendar: string; action: Action }): Entry => ({ id: row.seq, calendar: row.calendar, action: row.action })
+
+/** Drops what waits and puts the calendar's copy back as its server has it, with what waited on an event it would have made. */
+function unqueue({ id: seq, calendar, action }: Entry, error: Error) {
+  promised.get(seq)?.reject(error)
+  promised.delete(seq)
+  inTransaction(() => (waiting.drop(seq), fetchWhole(calendar)))
+  const made = action.kind === 'create' ? action.href : action.made
+  if (made) for (const w of waiting.of(calendar).filter((w) => w.action.resource?.href === made)) unwait(w.seq, error)
+}
+
 const calendars = queue({
   name: 'calendars',
   // Read fresh when its turn comes, because earlier actions may have changed it.
   next(id: string): Entry | undefined {
     const next = waiting.first(id)
-    return next && { id: next.seq, calendar: id, action: next.action }
+    return next && entryOf(next)
   },
   lines: waiting.lines,
   drop: waiting.drop,
   apply: ({ calendar, action }: Entry) => replay(calendar, action),
-  refuse({ id: seq, calendar, action }: Entry, error: Error) {
-    promised.get(seq)?.reject(error)
-    promised.delete(seq)
-    inTransaction(() => (waiting.drop(seq), fetchWhole(calendar)))
-    // Queued changes to an event this action would have created fail with it.
-    const made = action.kind === 'create' ? action.href : action.made
-    if (made) for (const w of waiting.of(calendar).filter((w) => w.action.resource?.href === made)) unwait(w.seq, error)
-  },
+  refuse: unqueue,
+  listed: () => waiting.all().map((row) => ({ line: row.calendar, entry: entryOf(row) })),
+  callOff: (entry: Entry) => (unqueue(entry, new Error(t(CALLED_OFF))), hooks.changed({ type: 'calendar' })),
   async end(id: string, { done, refused, stopped }: Ran<Entry>) {
     if (!done.length && !refused.length) return
     // Capture the stand-ins' occurrences before the fetch, to map each to the event it became.
@@ -370,6 +380,7 @@ const calendars = queue({
     const calendar = calendarRow(id)
     return (calendar && ownerOf(calendar.source) as Account | null | undefined)?.email ?? calendar?.name ?? t('A calendar')
   },
+  accountOf: (id: string) => calendarRow(id)?.source,
   describe: (action: Action) => describeAction(action),
   notice: (text: string, alert: boolean) => hooks.notice(text, alert),
   words: {

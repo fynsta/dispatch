@@ -1,6 +1,6 @@
 // Sending throws a paper plane into the toast, which fades as it goes; done rows slide away, and the inbox's stamp lands
 // once the last one is done.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top, compose }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.rows > .list-row')].map((r) => r.querySelector('.subject')?.textContent)
   const done = async () => {
@@ -15,8 +15,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top }) => {
   }
 
   await say('Sending', 1400)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'lena@test.local')
   await typeIn(field('Subject'), 'Offsite: second week works')
   await typeIn(top(), 'Hi Lena,\n\nthe second week works for me.', 34)

@@ -1,24 +1,22 @@
 import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { Fragment, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { AccountBadge } from '../components/AccountBadge'
+import { Action } from '../components/Action'
 import type { View } from '../app/view'
 import { accountName } from '../../../server/accounts/names.ts'
 import { shownColor } from '../../../server/mail/foldercolors.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { folderName, hasRole, mayIn, roleName, sidebarFolders, unfoldedFolders } from './folders'
+import { folderName, hasRole, roleName, sidebarFolders, TOGETHER, unfoldedFolders } from './folders'
 import { moved, useReorder, type Spot } from '../order'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
-import { useKey } from '../keys'
-import { mac } from '../platform'
+import { commandHeld, useKey } from '../keys'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
-import { foldKey, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
+import { foldKey, GMAIL_OWN, mayIn } from '../../../server/mail/foldernames.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
-/** The roles shown under All accounts, in order, for roles any account has a folder for; the inbox is always shown. */
-export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
 /** All accounts' key in the list of collapsed accounts. */
 export const ALL_ACCOUNTS = 'all-accounts'
 
@@ -161,7 +159,7 @@ export function Sidebar({
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split } : view
   /** Opens the row in a new window on ⌘-click (Ctrl off the Mac) where possible; returns whether it did. */
   const opensWindow = (e: MouseEvent, to: View) => {
-    const opening = (mac ? e.metaKey : e.ctrlKey) && newWindow?.(to)
+    const opening = commandHeld(e) && newWindow?.(to)
     if (opening) opening()
     return Boolean(opening)
   }
@@ -260,9 +258,7 @@ export function Sidebar({
               actions={
                 <>
                   {(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
-                  <button className="icon small" title={t('Account settings')} aria-label={t('Settings for {name}', { name })} onClick={() => onSettings(a.id)}>
-                    <Settings2 size={13} />
-                  </button>
+                  <Action className="small" icon={<Settings2 size={13} />} label={t('Settings for {name}', { name })} tip={t('Account settings')} onClick={() => onSettings(a.id)} />
                 </>
               }
             >
@@ -270,7 +266,7 @@ export function Sidebar({
                   const spot = folderSpot(a.id, f.path, parent)
                   if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, spot)
                   // Gmail's own folders are labels: shown with a tag in the label's color under their own heading.
-                  const gmailLabel = providerOf(a).labels &&!f.role && !GMAIL_OWN.test(f.path) && !f.shared
+                  const gmailLabel = providerOf(a).labels && isLabel(f)
                   const open = !collapsed.includes(foldKey(a.id, f.path))
                   const plain = (f.role && ICONS[f.role]) || (holds && open ? FolderOpen : FolderIcon)
                   const folderRow = item(
@@ -286,7 +282,7 @@ export function Sidebar({
                     !f.role,
                   )
                   const row = holds ? <NavFolder key={f.path} name={folderName(f)} open={open} depth={depth} onToggle={() => onCollapse(foldKey(a.id, f.path))} row={folderRow} /> : folderRow
-                  const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !folder.shared && !GMAIL_OWN.test(folder.path))
+                  const first = gmailLabel && !all.slice(0, i).some(({ folder }) => isLabel(folder))
                   if (first) return [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row]
                   // Folders shared with the user go under their own heading.
                   if (f.shared && !all[i - 1]?.folder.shared) return [<div key="shared" className="sidebar-heading">{t('Shared')}</div>, row]
@@ -299,6 +295,9 @@ export function Sidebar({
     </SideNav>
   )
 }
+
+/** Whether a Gmail account's folder is a label of the user's own: not a role, shared or one of Gmail's. */
+const isLabel = (f: Folder) => !f.role && !f.shared && !GMAIL_OWN.test(f.path)
 
 /** Tooltip for a folder another user shares: the owner, plus "Read only" if the user can't move mail out of it. */
 function sharedTitle(f: Folder) {

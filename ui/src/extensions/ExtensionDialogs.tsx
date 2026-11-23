@@ -1,10 +1,11 @@
 import { Check, Minus } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { DatePicker } from '../components/DatePicker'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
-import { composingKey, keyOf, shown, titled } from '../keys'
+import { composingKey, keyOf, shown } from '../keys'
 import { useListKeys } from '../listKeys'
+import { useAsked } from '../useCalled'
 import { QuoteFrame } from '../compose/QuoteFrame'
 import { useDarkScheme } from '../appearance'
 import type { Dispatch, Field, MessageContent, Reviewed, Values } from '../../../extensions/dispatch'
@@ -29,22 +30,9 @@ export function ExtensionDialog({ asked, onClose }: { asked: Asked; onClose: () 
 function ExtensionForm({ form, onDone }: { form: Form; onDone: (values: Values | null) => void }) {
   const [values, setValues] = useState<Values>(() => Object.fromEntries(form.fields.map((f) => [f.id, f.value])))
   const [note, setNote] = useState('')
-  const set = (id: string, value: string | string[]) => setValues((v) => ({ ...v, [id]: value }))
-
-  useEffect(() => {
-    if (!form.note) return
-    let current = true
-    setNote('')
-    const timer = setTimeout(
-      () =>
-        void form.note!(values).then(
-          (text) => current && setNote(text),
-          (e: Error) => current && setNote(e.message),
-        ),
-      300,
-    )
-    return () => ((current = false), clearTimeout(timer))
-  }, [values])
+  const set = (id: string, value: string | string[]) => (setValues((v) => ({ ...v, [id]: value })), setNote(''))
+  const { note: noteOf } = form
+  useAsked(noteOf ? () => noteOf(values) : null, [values], setNote, { delay: 300, failed: (e) => setNote(e.message) })
 
   const ready = form.fields.every((f) => !('required' in f && f.required) || String(values[f.id]).trim())
   const submit = () => ready && onDone(values)
@@ -248,15 +236,11 @@ function ReviewPreview({ row, read }: { row: Reviewed; read: (id: string) => Pro
   const kept = useRef(new Map<string, Promise<MessageContent>>())
   const [shown, setShown] = useState<{ id: string; content: MessageContent } | null>(null)
   const dark = useDarkScheme()
-  useEffect(() => {
-    let current = true
-    if (!kept.current.has(row.id)) kept.current.set(row.id, read(row.id))
-    kept.current.get(row.id)!.then(
-      (content) => current && setShown({ id: row.id, content }),
-      (e: Error) => current && setShown({ id: row.id, content: { html: null, text: e.message } }),
-    )
-    return () => void (current = false)
-  }, [row.id])
+  const readKept = (id: string) => {
+    if (!kept.current.has(id)) kept.current.set(id, read(id))
+    return kept.current.get(id)!
+  }
+  useAsked(() => readKept(row.id), [row.id], (content) => setShown({ id: row.id, content }), { failed: (e) => setShown({ id: row.id, content: { html: null, text: e.message } }) })
   const content = shown?.id === row.id ? shown.content : null
   return (
     <article className="extension-review-preview" aria-label={row.title} aria-busy={!content}>

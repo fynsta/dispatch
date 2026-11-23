@@ -1,5 +1,5 @@
 
-import { ID as FEEDS } from '../feeds/store.ts'
+import { FEEDS } from '../mail/listed.ts'
 import { inert, misfit, type Context } from './shared.ts'
 import type { App } from '../api/feeds.js'
 import type { Res } from '../api/routes.js'
@@ -52,7 +52,7 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
   app.post('/api/feeds/folders/delete', (req, res) => {
     folders.deleteFolder(String(req.body.name ?? ''))
     tellBoth()
-    res.json({ ok: true })
+    res.json({})
   })
 
   // Marks everything a feed folder shows as read; returns the items so it can be undone.

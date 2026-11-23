@@ -4,9 +4,9 @@ import * as scheduler from '../scheduler.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { applied, contentOf, editsOf, fingerprint, recordId, unchanged } from './duplicates.ts'
 import type { Content, ContactRecord, Edits, Where } from './duplicates.ts'
-import { readSoon, savedRecords } from './pictures.ts'
+import { readSoon, savedRecords } from './saved.ts'
 import * as addressBooks from './addressbooks.ts'
-import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
+import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
 import { say, told, wait, waitingOf } from './writing.ts'
 import { t } from '../text/words.ts'
 import { mayRead } from '../onScreen.ts'
@@ -19,7 +19,7 @@ import { mayRead } from '../onScreen.ts'
  * write, never with what was written, because providers store some fields differently.
  */
 
-/** How often linked copies are compared; matches the accounts' change polling (pictures.ts). */
+/** How often linked copies are compared; matches the accounts' change polling (saved.ts). */
 const EVERY = 60_000
 /** A copy missing from this many consecutive reads counts as deleted and leaves its link. */
 const GONE = 3
@@ -103,7 +103,7 @@ async function compare(given?: ContactRecord[]) {
         try {
           await mayChange(r.place, { addresses: next.addresses, details: next.details })
         } catch (error) {
-          say(t('Couldn’t keep {name} in sync in {place}: {error}', { name: next.name || r.name, place: nameOf(r.place), error: (error as Error).message }))
+          say(t('Couldn’t keep {name} in sync in {place}: {error}', { name: next.name || r.name, place: placeName(r.place), error: (error as Error).message }))
           continue
         }
         const { name, organization, title, addresses, labels, details } = next

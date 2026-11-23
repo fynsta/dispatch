@@ -1,7 +1,7 @@
 import { Mails, Search, X } from 'lucide-react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { t } from '../i18n'
-import { composingKey, keyOf, shown, titled } from '../keys'
+import { composingKey, keyOf } from '../keys'
 import { Action } from './Action'
 import { HeadSearch } from './SectionHead'
 
@@ -50,14 +50,8 @@ export function FindField({
             e.stopPropagation()
           }}
         />
-        {all && (
-          <button className="icon small" title={titled(t('Search all mail and events'), shown('⌘↵'))} aria-label={t('Search all mail and events')} onClick={all}>
-            <Mails size={14} />
-          </button>
-        )}
-        <button className="icon small" title={titled(t('Close'), 'Esc')} aria-label={t('Close')} onClick={onClose}>
-          <X size={14} />
-        </button>
+        {all && <Action className="small" icon={<Mails size={14} />} label={t('Search all mail and events')} keys="⌘↵" onClick={all} />}
+        <Action className="small" icon={<X size={14} />} label={t('Close')} keys="Esc" onClick={onClose} />
       </label>
     </HeadSearch>
   )

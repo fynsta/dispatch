@@ -45,8 +45,11 @@ function useSignInAgain(account: Account, onDone: () => void) {
   return { ...state, ask }
 }
 
-/** Offers to sign in again for `permission`. A work account's organisation may have to approve it first. */
-export function AllowAccess({ account, permission = 'settings', onAllowed }: { account: Account; permission?: string; onAllowed: () => void }) {
+/**
+ * Offers to sign in again for `permission`, as the server's refusal names it (mail alone without one). A work account's
+ * organisation may have to approve it first.
+ */
+export function AllowAccess({ account, permission, onAllowed }: { account: Account; permission: string | undefined; onAllowed: () => void }) {
   const { waiting, error, ask } = useSignInAgain(account, onAllowed)
   const provider = ACCOUNT_KINDS[account.kind]
   return (
@@ -56,7 +59,7 @@ export function AllowAccess({ account, permission = 'settings', onAllowed }: { a
           ? t('Signing in to {provider} again asks for it. At work or school, an admin may need to approve it.', { provider })
           : t('Signing in to {provider} again asks for it.', { provider })}
       </p>
-      <button type="button" className="primary" onClick={() => ask([permission])} disabled={Boolean(waiting)}>
+      <button type="button" className="primary" onClick={() => ask(permission ? [permission] : [])} disabled={Boolean(waiting)}>
         {waiting ? t('Waiting for {provider}…', { provider }) : t('Sign in to {provider} again', { provider })}
       </button>
       {error && <p className="error small">{error}</p>}

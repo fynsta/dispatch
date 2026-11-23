@@ -71,7 +71,6 @@ export type AppScope = {
   arrived: boolean
   besideList: boolean
   dictating: boolean
-  dismissWarning: (how: { messageId: string } | { sender: string }) => void
   elsewhere: boolean
   /** The folder shown, and of it the feed. */
   folderOfView: Folder | undefined
@@ -82,7 +81,6 @@ export type AppScope = {
   /** The section shown, and all enabled sections in rail order. */
   section: SectionId
   sections: Section[]
-  isFeed: (t: Thread) => boolean
   kb: (id: string) => '' | JSX.Element
   labelling: boolean
   lone: boolean

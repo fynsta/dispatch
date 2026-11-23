@@ -1,6 +1,7 @@
 // HTML read as a document, as plain text and as Markdown: mail's, feeds', events' and websites' alike.
 import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
+import { isBold, isItalic } from '../mail/markdown.ts'
 
 /** A document of an HTML fragment, such as a message's HTML, inside a body of its own. */
 export const documentOf = (html: string) => parseHTML(`<!doctype html><html><body>${html}</body></html>`).document
@@ -95,17 +96,51 @@ const convertToText = (html: string) =>
     .replace(/ /g, ' ')
     .replace(/^--$/gm, '-- ')
 
-/** HTML from elsewhere (e.g. Gmail signatures) as composer Markdown: keeps bold, italics, links and web images; the rest becomes plain text. */
+const marked = (mark: string, ...tags: string[]) => tags.map((selector) => ({ selector, format: 'markdownMark', options: { mark } }))
+
+const styleOf = (element: Element, property: string) => element.getAttribute('style')?.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'i'))?.[1] ?? ''
+
+const EMPHASIS = [
+  { tags: /^(b|strong)$/i, shows: isBold, property: 'font-weight', tag: 'b' },
+  { tags: /^(i|em)$/i, shows: isItalic, property: 'font-style', tag: 'i' },
+]
+
+/** The HTML with bold and italics as their tags alone: those written as a style get the tag, and a tag styled plain is dropped. */
+function emphasisAsTags(html: string) {
+  const { body } = documentOf(html)
+  for (const element of [...body.querySelectorAll('*')])
+    for (const { tags, shows, property, tag } of EMPHASIS) {
+      const shown = shows(element.tagName, styleOf(element, property))
+      if (tags.test(element.tagName) && !shown) {
+        element.replaceWith(...element.childNodes)
+        break
+      }
+      if (!tags.test(element.tagName) && shown) {
+        const mark = element.ownerDocument.createElement(tag)
+        mark.append(...element.childNodes)
+        element.append(mark)
+      }
+    }
+  return body.innerHTML
+}
+
+/**
+ * HTML from elsewhere (e.g. Gmail signatures, other apps' drafts) as composer Markdown, keeping what the composer writes:
+ * bold, italics, struck-out text, code, links, web images, headings, lists and quotes; the rest becomes plain text.
+ */
 export function htmlToMarkdown(html: string | null | undefined): string {
-  const converted: string = convert(html ?? '', {
+  const converted: string = convert(emphasisAsTags(html ?? ''), {
     wordwrap: false,
     selectors: [
       { selector: 'a', format: 'markdownLink' },
       { selector: 'img', format: 'markdownImage' },
-      { selector: 'b', format: 'markdownMark', options: { mark: '**' } },
-      { selector: 'strong', format: 'markdownMark', options: { mark: '**' } },
-      { selector: 'i', format: 'markdownMark', options: { mark: '*' } },
-      { selector: 'em', format: 'markdownMark', options: { mark: '*' } },
+      ...marked('**', 'b', 'strong'),
+      ...marked('*', 'i', 'em'),
+      ...marked('~~', 's', 'del', 'strike'),
+      ...marked('`', 'code', 'tt'),
+      ...[1, 2, 3, 4, 5, 6].map((level) => ({ selector: `h${level}`, format: 'markdownBlock', options: { prefix: `${'#'.repeat(Math.min(level, 3))} ` } })),
+      { selector: 'blockquote', format: 'markdownQuote' },
+      { selector: 'ol', format: 'markdownNumbered' },
       { selector: 'ul', options: { itemPrefix: BULLET } },
     ],
     formatters: ({
@@ -127,20 +162,43 @@ export function htmlToMarkdown(html: string | null | undefined): string {
         walk(element.children, builder)
         builder.addInline(`${CLOSE}${mark}${SHUT}`, { noWordTransform: true })
       },
+      markdownBlock: (element, walk, builder, { prefix }) => {
+        builder.openBlock({ leadingLineBreaks: 2 })
+        builder.addInline(`${MARKUP}${prefix}`, { noWordTransform: true })
+        walk(element.children, builder)
+        builder.closeBlock({ trailingLineBreaks: 2 })
+      },
+      markdownQuote: (element, walk, builder) => {
+        builder.openBlock({ leadingLineBreaks: 2, reservedLineLength: 2 })
+        walk(element.children, builder)
+        builder.closeBlock({ trailingLineBreaks: 2, blockTransform: (text: string) => text.replace(/^\n+|\n+$/g, '').replace(/^/gm, `${MARKUP}> `) })
+      },
+      markdownNumbered: (element, walk, builder) => {
+        let n = Number(element.attribs.start) || 1
+        builder.openBlock({ leadingLineBreaks: 2 })
+        for (const item of element.children.filter((child: any) => child.name === 'li')) {
+          builder.openBlock({ leadingLineBreaks: 1 })
+          builder.addInline(`${MARKUP}${n++}. `, { noWordTransform: true })
+          walk(item.children, builder)
+          builder.closeBlock({ trailingLineBreaks: 1 })
+        }
+        builder.closeBlock({ trailingLineBreaks: 2 })
+      },
     } as Record<string, Formatter>),
   })
   return (
     converted
       .replace(
-        new RegExp(`${OPEN}(\\*+)${SHUT}(\\s*)([\\s\\S]*?)(\\s*)${CLOSE}\\1${SHUT}`, 'g'),
+        new RegExp(`${OPEN}(\\*+|~~|\`)${SHUT}(\\s*)([\\s\\S]*?)(\\s*)${CLOSE}\\1${SHUT}`, 'g'),
         (_, mark, lead, inside, trail) => (inside ? `${lead}${mark}${inside}${mark}${trail}` : `${lead}${trail}`),
       )
       // Unpaired marks are restored as written.
-      .replace(new RegExp(`[${OPEN}${CLOSE}](\\*+)${SHUT}`, 'g'), '$1')
+      .replace(new RegExp(`[${OPEN}${CLOSE}](\\*+|~~|\`)${SHUT}`, 'g'), '$1')
       // Escape lines that start like a list, quote or heading so they stay plain text, as they were in the HTML.
       .replace(/^( {0,3})(?=>|#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
       .replace(/^( *\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
       .replaceAll(BULLET, '- ')
+      .replaceAll(MARKUP, '')
       .trim()
   )
 }
@@ -165,5 +223,7 @@ const OPEN = '\uE000'
 const CLOSE = '\uE001'
 const SHUT = '\uE002'
 const BULLET = '\uE003'
+// Before Markdown the conversion writes itself (# , > , 1. ), so escaping lines that only look like it passes them by.
+const MARKUP = '\uE004'
 
 const textOf: (node: any) => string = (node): string => (node.type === 'text' ? node.data : (node.children ?? []).map(textOf).join(''))

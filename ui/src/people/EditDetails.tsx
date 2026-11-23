@@ -12,7 +12,9 @@ import {
   type Phone,
   type Place,
 } from '../../../server/contacts/details.ts'
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
+import { Action } from '../components/Action'
+import { monthName } from '../times'
 
 /** Contact details as typed in the form: the birthday as day/month/year strings, year empty if unknown. */
 type DetailsDraft = Omit<ContactDetails, 'birthday'> & { birthday: { day: string; month: string; year: string } }
@@ -47,12 +49,8 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
   const [added, setAdded] = useState<string | null>(null)
   const set = (change: Partial<DetailsDraft>) => onChange({ ...draft, ...change })
   const at = <T,>(list: T[], i: number, value: T) => list.map((v, j) => (j === i ? value : v))
-  const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(locale(), { month: 'long' }))
-  const remove = (label: string, onClick: () => void) => (
-    <button type="button" className="icon small" title={t('Remove')} aria-label={label} onClick={onClick}>
-      <X size={13} />
-    </button>
-  )
+  const months = Array.from({ length: 12 }, (_, i) => monthName(i + 1))
+  const remove = (label: string, onClick: () => void) => <Action className="small" icon={<X size={13} />} label={label} tip={t('Remove')} onClick={onClick} />
   const add = (label: string, onClick: () => void) => (
     <button type="button" className="ghost contact-details-add" onClick={onClick}>
       <Plus size={14} /> {label}

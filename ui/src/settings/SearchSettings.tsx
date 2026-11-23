@@ -1,9 +1,11 @@
 import { Bell, BellOff, Filter, GripVertical, Plus, Search, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useSavedOnClose } from './useSavedOnClose'
 import { t, tx } from '../i18n'
 import { shown, useKey } from '../keys'
 import { system } from '../platform'
 import { savedOf, splittable, viewOf } from '../mail/searches'
+import { Action } from '../components/Action'
 import { Choice, Group, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import type { SavedSearch, Settings } from '../../../server/api/settings.js'
@@ -56,16 +58,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
   const [list, setList] = useState(searches)
   const [dragging, setDragging] = useState<string | null>(null)
   const hint = useKey()
-  const latest = useRef(list)
-  latest.current = list
-
-  useEffect(() => {
-    const before = JSON.stringify(cleaned(searches))
-    return () => {
-      const after = cleaned(latest.current)
-      if (JSON.stringify(after) !== before) onSave(after)
-    }
-  }, [])
+  useSavedOnClose(list, cleaned, onSave)
 
   const edit = (id: string, change: Partial<SavedSearch>) => setList((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)))
   // Splits first, in order, then the other searches.
@@ -95,11 +88,12 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
       onDragOver={(e) => dragging && (e.preventDefault(), moveTo(dragging, s.id))}
       onDrop={(e) => e.preventDefault()}
     >
-      <button
-        className="icon grip"
+      <Action
+        className="grip"
+        icon={<GripVertical size={14} />}
+        label={t('Move {name}', { name: s.name || s.query })}
+        tip={shown(t('Drag, or ⌥↑ and ⌥↓, to change the order'))}
         draggable
-        title={shown(t('Drag, or ⌥↑ and ⌥↓, to change the order'))}
-        aria-label={t('Move {name}', { name: s.name || s.query })}
         onDragStart={(e) => (e.dataTransfer.setData('text/plain', s.id), (e.dataTransfer.effectAllowed = 'move'), setDragging(s.id))}
         onDragEnd={() => setDragging(null)}
         onKeyDown={(e) => {
@@ -107,29 +101,21 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
           e.preventDefault()
           moveBy(s, e.key === 'ArrowUp' ? -1 : 1)
         }}
-      >
-        <GripVertical size={14} />
-      </button>
+      />
       <input className="name" aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
       <input className="query" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
       <div className="actions">
         {s.split && (
-          <button
-            className="icon"
+          <Action
+            icon={s.notify ? <Bell size={15} /> : <BellOff size={15} />}
+            label={t('Notify of new mail in {name}', { name: s.name || s.query })}
+            tip={t(s.notify ? NOTIFIED[system] : QUIET[system])}
             aria-pressed={Boolean(s.notify)}
-            title={t(s.notify ? NOTIFIED[system] : QUIET[system])}
-            aria-label={t('Notify of new mail in {name}', { name: s.name || s.query })}
             onClick={() => edit(s.id, { notify: !s.notify })}
-          >
-            {s.notify ? <Bell size={15} /> : <BellOff size={15} />}
-          </button>
+          />
         )}
-        <button className="icon" title={t('Make a filter from this search')} aria-label={t('Make a filter from {name}', { name: s.name || s.query })} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })}>
-          <Filter size={15} />
-        </button>
-        <button className="icon" title={t('Remove')} aria-label={t('Remove {name}', { name: s.name || s.query })} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))}>
-          <Trash2 size={15} />
-        </button>
+        <Action icon={<Filter size={15} />} label={t('Make a filter from {name}', { name: s.name || s.query })} tip={t('Make a filter from this search')} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })} />
+        <Action icon={<Trash2 size={15} />} label={t('Remove {name}', { name: s.name || s.query })} tip={t('Remove')} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))} />
       </div>
       <div className="saved-where">
         <span className="muted small">{t('In {place}', { place: whereOf(s) })}</span>

@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream'
-import { describe, expect, it } from 'vitest'
-import { mboxEntry, messagesIn } from './mailfiles.ts'
+import { afterEach, describe, expect, it } from 'vitest'
+import { emlName, mboxEntry, messagesIn } from './mailfiles.ts'
+import { setLanguage } from '../text/words.ts'
 
 const read = async (content, size = 7) => {
   const bytes = Buffer.from(content, 'latin1')
@@ -110,5 +111,14 @@ describe('writing mbox', () => {
     // Read and unstarred since, then exported.
     const [again] = await read(mboxEntry(Buffer.from(imported.raw, 'latin1'), new Date(), new Set(['\\Seen'])).toString('latin1'))
     expect([again.seen, again.flagged]).toEqual([true, false])
+  })
+})
+
+describe('emlName', () => {
+  afterEach(() => setLanguage('en'))
+
+  it('names a message without a subject in the language picked', async () => {
+    setLanguage('de')
+    expect(await emlName(Buffer.from('From: Ana <ana@example.com>\r\n\r\nHello.\r\n'))).toBe('Nachricht.eml')
   })
 })

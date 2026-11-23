@@ -20,4 +20,6 @@ export default {
   tomorrow: 'morgen',
   yesterday: 'gestern',
   '{day}, {time}': '{day}, {time}',
+  '{first} – {last}, all day': '{first} – {last}, ganztägig',
+  '{day}, all day': '{day}, ganztägig',
 } satisfies Record<string, string>

@@ -30,6 +30,8 @@ export type Occurrence = {
   repeats: boolean
   /** Whether it is the calendar owner's own rather than an invitation (which only its organizer can change). */
   mine: boolean
+  /** Whether the user may change its time where its calendar can be written (drafted.ts mayChange). */
+  reschedulable: boolean
   /**
    * The kind of event, where Dispatch knows it: a birthday (from the Birthdays calendar) or a booking kind, derived from
    * the mail that booked it or from Gmail's title; as /api/occurrences returns it.

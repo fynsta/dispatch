@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from '../../../server/mail/markdown.ts'
-import { formatPerson } from '../../../server/text/addresses.ts'
-import { blankDraft, firstName, forwardAllDraft, identityFor, isRecipient, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, typedRecipients, withFirstName } from './drafts'
+import { ownBy } from '../../../server/text/addresses.ts'
+import { blankDraft, forwardAllDraft, identityFor, replyAs, replyDraft, withFirstName } from './drafts'
+import { signatureBlock, signatureOf, swapSignature } from './signatures'
+import { keptTime } from '../times'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Message } from '../../../server/api/mail.js'
 
@@ -26,7 +28,7 @@ const message = (fields: Partial<Message> = {}): Message => ({
   unsubscribe: false,
   ...fields,
 })
-const when = (m: Message) => new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const when = (m: Message) => keptTime(new Date(m.date))
 
 describe('signatures', () => {
   it('puts a signature after the line that marks it', () => {
@@ -160,13 +162,13 @@ describe('replyDraft', () => {
 
   it('replies to the group address it came through', () => {
     const team = { name: 'Team', address: 'team@example.com' }
-    const draft = replyDraft('list', message({ to: [team], cc: [carla] }), account, undefined, undefined, undefined, [], { group: team })
+    const draft = replyDraft('list', message({ to: [team], cc: [carla] }), account, undefined, undefined, undefined, { group: team })
     expect(draft).toMatchObject({ to: 'Team <team@example.com>', cc: '' })
   })
 
   it('leaves out group members on reply all', () => {
     const team = { name: 'Team', address: 'team@example.com' }
-    const draft = replyDraft('all', message({ to: [team, ben], cc: [carla] }), account, undefined, undefined, undefined, [], { members: new Set(['ben@example.com']) })
+    const draft = replyDraft('all', message({ to: [team, ben], cc: [carla] }), account, undefined, undefined, undefined, { members: new Set(['ben@example.com']) })
     expect(draft.cc).toBe('Team <team@example.com>, carla@example.com')
   })
 
@@ -257,17 +259,11 @@ describe('a quoted original’s HTML', () => {
   })
 })
 
-describe('firstName', () => {
-  it('is the first word of the first recipient’s name', () => {
-    expect(firstName('Anna Schmidt <anna@example.com>, ben@example.com')).toBe('Anna')
-    expect(firstName('anna.schmidt@example.com')).toBe('Anna')
-  })
-
-  it('is the given name of one written “Surname, Given”', () => {
-    expect(firstName('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toBe('Jonas')
-    expect(firstName('"Dr. Anna Müller" <anna@example.com>')).toBe('Anna')
-    expect(firstName('"Prof. Dr. Weber, Jonas" <jonas@example.com>')).toBe('Jonas')
-    expect(firstName('Dr. <dr@example.com>')).toBe('Dr.')
+describe('{first_name}', () => {
+  it('is the first name of the first recipient', () => {
+    expect(withFirstName('{first_name}', 'Anna Schmidt <anna@example.com>, ben@example.com')).toBe('Anna')
+    expect(withFirstName('{first_name}', 'anna.schmidt@example.com')).toBe('Anna')
+    expect(withFirstName('{first_name}', '"Weber, Jonas" <jonas@example.com>, anna@example.com')).toBe('Jonas')
   })
 })
 
@@ -322,6 +318,12 @@ describe('identities', () => {
     expect(replyAs('reply', toSales, account, [...identities, team], {}, undefined, {}, 'team@example.com')).toMatchObject({ from: 'sales@example.com' })
   })
 
+  it('leaves the user’s other accounts out of reply all', () => {
+    const work = { name: 'Me', address: 'Me@Work.example' }
+    const draft = replyDraft('all', message({ cc: [work, carla] }), account, undefined, undefined, undefined, { isOwn: ownBy(['me@example.com', 'me@work.example']) })
+    expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
+  })
+
   it('answers your own message from an alias to its recipients', () => {
     const m = message({ from: { name: 'Me', address: 'me@alias.com' }, to: [ben], cc: [me, carla] })
     const draft = replyAs('all', m, account, identities, {})
@@ -340,46 +342,6 @@ describe('identities', () => {
     expect(signatureOf(signatures, 'me', 'sales@example.com')).toBe('Sales team')
     expect(signatureOf(signatures, 'me', 'me@alias.com')).toBe('Me')
     expect(signatureOf(signatures, 'me')).toBe('Me')
-  })
-})
-
-describe('recipients', () => {
-  it('splits a line at its commas, but not in quotes', () => {
-    expect(recipients('anna@example.com, Ben <ben@example.com>,  ')).toEqual(['anna@example.com', 'Ben <ben@example.com>'])
-    expect(recipients('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'anna@example.com'])
-    expect(recipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
-    expect(recipients('"A \\"B, C\\" D" <abcd@example.com>, ben@example.com')).toEqual(['"A \\"B, C\\" D" <abcd@example.com>', 'ben@example.com'])
-    expect(recipients('')).toEqual([])
-  })
-
-  it('keeps a written person whose name has an @ or a comma whole', () => {
-    const line = formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })
-    expect(recipients(line)).toEqual([line])
-  })
-
-  it('splits after an <address> that more follows', () => {
-    expect(recipients('Jonas <jonas@example.com> Anna <anna@example.com>')).toEqual(['Jonas <jonas@example.com>', 'Anna <anna@example.com>'])
-    expect(recipients('"A > B" <ab@example.com> <c@example.com>, Dr (work) <d@example.com>')).toEqual(['"A > B" <ab@example.com>', '<c@example.com>', 'Dr (work) <d@example.com>'])
-  })
-
-  it('splits at semicolons too', () => {
-    expect(recipients('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
-    expect(recipients('"Weber; Jonas" <jonas@example.com>; anna@example.com')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'anna@example.com'])
-  })
-
-  it('keeps a word without an address apart from the next address', () => {
-    expect(recipients('zorro, Anna Becker <anna@example.com>')).toEqual(['zorro', 'Anna Becker <anna@example.com>'])
-  })
-
-  it('reads “Weber, Jonas <…>” as one person', () => {
-    expect(typedRecipients('Weber, Jonas <jonas@example.com>, ben@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'ben@example.com'])
-    expect(typedRecipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <Jonas@Example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', '"Weber, Jonas" <Jonas@Example.com>'])
-    expect(typedRecipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
-  })
-
-  it('takes an address alone or after a name', () => {
-    expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isRecipient)).toBe(true)
-    expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isRecipient)).toBe(false)
   })
 })
 

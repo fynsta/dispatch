@@ -12,6 +12,7 @@ import { sectionOn } from '../../../server/sections.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Notifications, Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { MORNING_AT } from '../../../server/text/dates.ts'
 
 export const notificationsSection: SectionEntry = {
   id: 'notifications',
@@ -93,7 +94,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           {tasksOn && (
             <Choice
               label={t('Tasks due today')}
-              value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
+              value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? MORNING_AT)}
               options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
               onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
             />
@@ -149,7 +150,7 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
           key={vip}
           mark={<Avatar person={{ name: vip.split('@')[0], address: vip }} small />}
           name={<span className="vip-address">{vip}</span>}
-          remove={{ title: t('Remove'), label: t('Remove {address}', { address: vip }), run: () => onChange(vips.filter((v) => v !== vip)) }}
+          remove={{ title: t('Remove'), label: t('Remove {address}', { address: vip }), ask: t('Remove {address}?', { address: vip }), run: () => onChange(vips.filter((v) => v !== vip)) }}
         />
       ))}
       {!vips.length && !adding && <p className="settings-card-empty">{t('None yet.')}</p>}

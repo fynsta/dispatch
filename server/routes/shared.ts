@@ -6,6 +6,7 @@ import { attachmentName, readMessage } from '../mail/reading.ts'
 import { refusal } from '../refusal.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
+import { isTime } from '../text/dates.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Conversation } from '../api/mail.js'
 import type { SavedSearch, Settings } from '../api/settings.js'
@@ -21,13 +22,11 @@ export type Context = {
   unreadCounts: () => Promise<Unread>
   /** The previous count (the server recounts whenever something changes it); counts only if there is none yet. */
   lastUnread: () => Promise<Unread>
-  /** Starts or stops what the settings in `changes` turn on or off, and counts unread mail again if they change it. */
+  /** Does what the settings in `changes` set off once saved: what they turn on or off, show in the app, or count again. */
   restart: (changes: Partial<Settings>) => void
   desktop: Abilities | undefined
-  host: string
   listening: () => number | undefined
   openExternal?: (url: string) => unknown
-  speak: (chosen: string | undefined) => unknown
   watchAll: () => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
   withTaskMail: (query: string) => Promise<string>
@@ -68,6 +67,11 @@ export const inert = <R extends { [more: string]: any }>(res: R): R => (res.set(
 
 /** The refusal for a request whose body isn't what the app sends: a 400 instead of a TypeError's 500. */
 export const misfit = () => refusal(400, t('That isn’t something Dispatch can use.'))
+
+/** Refuses a request where any of `values` isn't an instant. */
+export function needsTime(...values: unknown[]) {
+  if (!values.every(isTime)) throw refusal(400, t('That is not a time.'))
+}
 
 /** What `work` answers; anything it throws is refused with `status`, keeping its message. */
 export async function failsWith<T>(status: number, work: () => Promise<T>) {
@@ -115,7 +119,6 @@ export const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, 
   }
 }
 
-export const servers = (account: Pick<MailAccount, 'kind' | 'imap' | 'smtp'> & { id?: string }) => ({ account: account.id, kind: account.kind, imap: `${account.imap?.host}:${account.imap?.port}`, smtp: `${account.smtp?.host}:${account.smtp?.port}` })
 
 /** Adds to each conversation ({ items, ids, threadId }) the messages the list hadn't loaded, looked up in the folder of its first item. */
 export const withRest = (threads: Conversation[]) => Promise.all(threads.map(async (thread) => ({ ...thread, items: [...thread.items, ...(await restOf([thread], () => [thread.items[0].folder]))] })))

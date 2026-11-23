@@ -1,12 +1,11 @@
 // The buttons below a message are icons; resting the pointer on one shows its name and key.
-async ({ sleep, $, say, press, keydown, typeIn, pointAt, field, top }) => {
+async ({ sleep, $, say, press, keydown, typeIn, pointAt, field, top, compose }) => {
   const seen = []
   const actions = () => [...document.querySelectorAll('.composer-foot .action')]
   const tip = () => $('.tooltip')?.textContent || 'no tip'
 
   await say('The buttons below a message are icons', 1800)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@test.local')
   await typeIn(field('Subject'), 'Slides')
   await typeIn(top(), 'Hi Anna,\n\nthe slides for Thursday are attached.', 25)

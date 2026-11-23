@@ -1,5 +1,6 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeWhole } from '../server/wholeFile.ts'
 
 /*
  * Files in the data folder that tell other programs where the running server listens: shortcuts.json for the Shortcuts
@@ -9,7 +10,7 @@ import { join } from 'node:path'
 
 /** Writes `name` with the origin of `url` and `secret` stored under the key `as`. */
 export function tell(dataDir: string, name: string, url: string, as: string, secret: string) {
-  writeFileSync(join(dataDir, name), JSON.stringify({ url: new URL(url).origin, [as]: secret, written: Date.now() }), { mode: 0o600 })
+  writeWhole(join(dataDir, name), JSON.stringify({ url: new URL(url).origin, [as]: secret, written: Date.now() }))
 }
 
 /** Removes `name` on quit, unless another Dispatch instance has since written it with a different `secret`. */

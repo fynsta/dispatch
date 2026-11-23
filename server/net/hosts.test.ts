@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { hostOf, shownHost } from './hosts.ts'
+import { hostOf, organisationOf, shownHost, typedWebAddresses } from './hosts.ts'
+
+describe('organisationOf', () => {
+  it('takes a subdomain as its organisation', () => {
+    expect(organisationOf('bo@eu.firma.de')).toBe('firma.de')
+    expect(organisationOf('firma.de')).toBe('firma.de')
+    expect(organisationOf('mail.firma.co.uk')).toBe('firma.co.uk')
+    expect(organisationOf('prof@geo.uni-nord.ch')).toBe('uni-nord.ch')
+    expect(organisationOf('anna@mail.sap.de')).toBe('sap.de')
+    expect(organisationOf('anna@gmail.com')).toBe('')
+  })
+})
+
+describe('typedWebAddresses', () => {
+  it('reads a typed calendar or feed address alike', () => {
+    expect(typedWebAddresses('example.com/cal.ics')).toEqual(['https://example.com/cal.ics', 'http://example.com/cal.ics'])
+    expect(typedWebAddresses('webcal://example.com/cal.ics')).toEqual(['https://example.com/cal.ics'])
+    expect(typedWebAddresses('feed:https://example.com/rss')).toEqual(['https://example.com/rss'])
+    expect(typedWebAddresses('feed://example.com/rss')).toEqual(['https://example.com/rss'])
+    expect(typedWebAddresses('http://intranet/cal.ics')).toEqual(['http://intranet/cal.ics'])
+    expect(typedWebAddresses('localhost:4517')).toEqual(['https://localhost:4517/', 'http://localhost:4517/'])
+    for (const nothing of ['hello', 'ftp://example.com/x', 'webcal://', '']) expect(typedWebAddresses(nothing)).toBeNull()
+  })
+})
 
 describe('hostOf', () => {
   it('tells servers apart by their port and www', () => {

@@ -1,13 +1,11 @@
 import { KeyRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { Note } from '../components/Note'
-import { toClipboard } from '../clipboard'
+import { useCopied } from '../clipboard'
 
 /** A message's one-time code (see server/mail/codes.ts), one character per box, with a Copy code button. */
 export function CodeCard({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => setCopied(false), [code])
+  const { copied, copy } = useCopied(code)
   return (
     <Note
       className="code"
@@ -24,7 +22,7 @@ export function CodeCard({ code }: { code: string }) {
         </span>
       }
       actions={
-        <button className="ghost" onClick={() => void toClipboard(code).then(setCopied)}>
+        <button className="ghost" onClick={() => void copy(code)}>
           {copied ? t('Copied') : t('Copy code')}
         </button>
       }

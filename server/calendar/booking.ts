@@ -1,13 +1,13 @@
 import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
-import { freeTimes, isFree, settled, type Busy } from './availability.ts'
+import { freeTimes, isFree, withDefaults, type Busy } from './availability.ts'
 import { DAY_MS, isDay } from '../text/dates.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../text/fold.ts'
 import * as log from '../log.ts'
-import { domainOf, isAddress } from '../text/addresses.ts'
+import { addressKey, domainOf, isAddress } from '../text/addresses.ts'
 import { refusal } from '../refusal.ts'
-import { language, t } from '../text/words.ts'
+import { locale, t } from '../text/words.ts'
 import type { BookingLink, BookingLinkFields, BookingSettings } from '../api/link.js'
 import type { EventDraft } from '../api/calendar.js'
 import type { Form } from './bookpage.ts'
@@ -110,7 +110,7 @@ export function configure(given: { settings: Data['settings']; personal?: Data['
   save({ ...data, settings: given.settings, personal: given.personal ?? null, address: String(given.address ?? '').replace(/\/+$/, '') || null })
 }
 
-const settingsOf = (data: Data) => settled(data.settings ?? undefined)
+const settingsOf = (data: Data) => withDefaults(data.settings ?? undefined)
 /** A booking's event title: the settings' template with the booker's name. */
 const titleFor = (config: ReturnType<typeof settingsOf>, name: string) => (config.title || '{name}').replace(/\{name\}/g, () => name)
 const urlOf = (data: Data, id: string) => `${data.address}/book/${id}`
@@ -139,7 +139,7 @@ export function makeLink({ length, days, to, calendar }: BookingLinkFields, now 
     until: new Date(now + RUNS).toISOString(),
     length,
     days: Array.isArray(days) ? days.filter(isDay) : [],
-    to: (Array.isArray(to) ? to : []).map((a) => String(a).trim().toLowerCase()).filter(isAddress),
+    to: (Array.isArray(to) ? to : []).map(addressKey).filter(isAddress),
     calendar: typeof calendar === 'string' && calendar ? calendar : null,
     booked: null,
   }
@@ -263,16 +263,14 @@ export function cleanName(name: unknown) {
     .trim()
 }
 
-const whenText = (start: string, zone: string, locale = 'en-GB') =>
-  new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+/** A booking's start for the user's notices and mail, e.g. "Wed, Oct 29, 14:30". */
+const whenText = (start: string, zone: string) =>
+  new Intl.DateTimeFormat(locale(), { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date(start))
 
-/** Locale for times in the app's notices and mail to the user, following Dispatch's language. */
-const noticeLocale = () => (language() === 'de' ? 'de' : 'en-GB')
-
-/** A booking's time for the user's mail, e.g. "Wed 29 Oct, 14:30–15:30 (Europe/Berlin)". */
+/** A booking's time for the user's mail, e.g. "Wed, Oct 29, 14:30–15:30 (Europe/Berlin)". */
 const spanText = (start: string, end: string, zone: string) =>
-  `${whenText(start, zone, noticeLocale())}–${new Intl.DateTimeFormat(noticeLocale(), { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(end))} (${zone})`
+  `${whenText(start, zone)}–${new Intl.DateTimeFormat(locale(), { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(end))} (${zone})`
 
 /** The first of `addresses` whose domain can't receive mail; null when all can. */
 async function firstUnreached(addresses: string[]) {
@@ -301,8 +299,8 @@ async function booking(id: string, form: Form, now: number) {
   if (!link) throw refused('closed')
   const config = settingsOf(data)
   const name = cleanName(form.name)
-  const address = String(form.address ?? '').trim().toLowerCase()
-  const guests = [...new Set((Array.isArray(form.guests) ? form.guests : [form.guests]).map((g) => String(g ?? '').trim().toLowerCase()).filter(Boolean))]
+  const address = addressKey(form.address)
+  const guests = [...new Set((Array.isArray(form.guests) ? form.guests : [form.guests]).map(addressKey).filter(Boolean))]
   if (!name || !isAddress(address) || guests.length > MOST_GUESTS || !guests.every(isAddress)) throw refused('form')
   const length = Number(form.length)
   if (!link.lengths.includes(length)) throw refused('taken')
@@ -336,7 +334,7 @@ async function booking(id: string, form: Form, now: number) {
   log.info('booking: booked', { link: link.kind, guests: guests.length })
   const note = String(form.note ?? '').trim().slice(0, 1000)
   // The note stays out of the event, which goes to the guests.
-  const when = whenText(start, config.zone, noticeLocale())
+  const when = whenText(start, config.zone)
   deps.notice(note ? t('{name} booked {when}: “{note}”', { name, when, note }) : t('{name} booked {when}.', { name, when }))
   // Also mail the owner, so the booking reaches their phone and stays in the inbox; replies go to the booker. This mail
   // is in Dispatch's language and includes the note; the event, which goes to the guests, does not.
@@ -389,9 +387,9 @@ export async function cancel(token: string, now: number = Date.now(), { untold =
   after.links = after.links.map((l) => (l.id === stored.link && l.booked ? { ...l, booked: null } : l))
   save(after)
   if (!was.gone && !owner) {
-    deps.notice(t('{name} cancelled {when}.', { name: stored.name, when: whenText(stored.start, was.zone, noticeLocale()) }))
+    deps.notice(t('{name} cancelled {when}.', { name: stored.name, when: whenText(stored.start, was.zone) }))
     await deps.mailOwner(stored.calendar, {
-      subject: t('Cancelled: {event}, {when}', { event: was.title, when: whenText(stored.start, was.zone, noticeLocale()) }),
+      subject: t('Cancelled: {event}, {when}', { event: was.title, when: whenText(stored.start, was.zone) }),
       ...(stored.address && { replyTo: stored.address }),
       text: stored.address
         ? t('{name} ({address}) cancelled {span}. It is gone from your calendar.', { name: stored.name, address: stored.address, span: spanText(stored.start, stored.end, was.zone) })

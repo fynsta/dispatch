@@ -184,6 +184,13 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(field('Subject')).toHaveValue(''))
   })
 
+  it('runs a menu bar command wherever its key would', async () => {
+    await start()
+    press('j')
+    emit({ type: 'command', id: 'forward-all' })
+    await waitFor(() => expect((field('Subject') as HTMLInputElement | null)?.value).toMatch(/^Fwd: /))
+  })
+
   it('leaves the composer to its message when Compose is picked in the menu bar', async () => {
     await start()
     press('c')
@@ -419,7 +426,7 @@ describe('new windows, in the app', () => {
     press('j')
     press('o')
     await waitFor(() => expect(reading()).not.toBeNull())
-    fireEvent.click(header().getByRole('button', { name: 'Open in a new window' }))
+    fireEvent.click(header().getByRole('button', { name: 'Open the conversation in a new window' }))
     await waitFor(() => expect(server.mainWindows.at(-1)).toBe('dispatch://message?id=%3Clunch-3%40test%3E&account=me%40example.com'))
     press('n', { metaKey: true })
     await waitFor(() => expect(server.mainWindows).toHaveLength(3))

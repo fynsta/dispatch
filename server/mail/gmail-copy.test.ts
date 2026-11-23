@@ -137,7 +137,7 @@ describe('moves, which change its labels', () => {
 
   it('deletes it for good from Trash', async () => {
     has(copy(TRASH, 301, { labels: ['Work'] }))
-    await outbox.move(gmail, TRASH, item(TRASH), { role: 'trash' })
+    await outbox.move(gmail, TRASH, item(TRASH), { role: 'trash', forGood: true })
     expect(where()).toEqual([])
   })
 

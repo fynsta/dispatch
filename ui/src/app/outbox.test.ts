@@ -5,7 +5,7 @@ import { standIn } from '../../../test/stand-in'
 
 vi.mock('../api', { spy: true })
 
-const actions = (waiting: { id: string; accountId: string; at: string; what: string }[]) => {
+const actions = (waiting: { id: string; accountId?: string; place: string; what: string }[]) => {
   const setOverlay = vi.fn()
   const ops = outboxActions({
     accountOf: (id?: string | null) => (id === 'a1' ? { id: 'a1', email: 'kim@example.com' } : undefined),
@@ -32,9 +32,27 @@ describe('clicking an offline account’s sign', () => {
   })
 
   it('lists what waits, to call off, when something does', () => {
-    const { showWaiting, setOverlay } = actions([{ id: 'w1', accountId: 'a1', at: '', what: 'Move 1 message' }])
+    const { showWaiting, setOverlay } = actions([{ id: 'w1', accountId: 'a1', place: 'kim@example.com', what: 'Move 1 message' }])
     showWaiting('a1')
     expect(setOverlay.mock.calls[0][0].commands.map((c: { label: string }) => c.label)).toEqual(['Call off: Move 1 message', 'Try again now'])
     expect(api.call).not.toHaveBeenCalled()
+  })
+
+  it('lists what waits in other areas beside mail', () => {
+    const { showWaiting, setOverlay } = actions([
+      { id: 'w1', accountId: 'a1', place: 'kim@example.com', what: 'Move 1 message' },
+      { id: 'calendars:4', accountId: 'a1', place: 'kim@example.com', what: 'Change “Standup”' },
+      { id: 'people:2', place: 'CardDAV', what: 'Save Anna' },
+    ])
+    showWaiting()
+    const commands = setOverlay.mock.calls[0][0].commands
+    expect(commands.map((c: { label: string; group: string }) => [c.label, c.group])).toEqual([
+      ['Call off: Move 1 message', 'Waiting for kim@example.com'],
+      ['Call off: Change “Standup”', 'Waiting for kim@example.com'],
+      ['Call off: Save Anna', 'Waiting for CardDAV'],
+      ['Try again now', 'Offline'],
+    ])
+    commands[2].run()
+    expect(api.call).toHaveBeenCalledWith('POST /api/outbox/cancel', { id: 'people:2' })
   })
 })

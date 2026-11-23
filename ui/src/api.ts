@@ -1,12 +1,12 @@
 
 
+import { byLine } from '../../server/text/lines.ts'
+import { queryOf } from '../../server/system/dispatchLinks.ts'
 import type { Account } from '../../server/api/accounts.js'
 import type { StreamPart } from '../../server/api/ai.js'
 import type { Summary } from '../../server/api/mail.js'
 import type { All, Answer, Args, At, Body, Lines, Params, Streams } from '../../server/api/routes.js'
 
-/** The account ID that feeds use in views, summaries, and the per-account folder and unread counts. */
-export const FEEDS = 'feeds'
 /** Contacts, shown in the sidebar as a view of its own beside the accounts and feeds. */
 export const CONTACTS = 'contacts'
 
@@ -63,7 +63,7 @@ async function request(route: keyof All, url: string, { json, bytes, signal }: {
 /** A route's path with its `:params` filled in, plus the query string when `asked` is given. */
 function address(route: keyof All, params: Record<string, string> = {}, asked?: Record<string, string | number | undefined>) {
   const path = route.split(' ')[1].replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name]))
-  return asked ? `${path}?${query(asked)}` : path
+  return asked ? `${path}?${queryOf(asked)}` : path
 }
 
 /** Splits a route's arguments into path params (empty when the route has none) and the query or body that follows. */
@@ -93,15 +93,11 @@ export async function call<K extends keyof All>(route: K, ...args: Args<K>): Pro
 /** Passes each JSON line of a streamed response to `onLine` until the stream ends or `signal` aborts. */
 async function eachLine<L>(response: Response, signal: AbortSignal, onLine: (line: L) => void): Promise<void> {
   const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
+  const take = byLine((line) => line.trim() && onLine(JSON.parse(line) as L))
   for (;;) {
     const { value, done } = await reader.read()
     if (signal.aborted) return
-    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = done ? '' : lines.pop()!
-    for (const line of lines.filter((l) => l.trim())) onLine(JSON.parse(line) as L)
+    take(done ? undefined : value)
     if (done) return
   }
 }
@@ -137,8 +133,6 @@ export async function apiFile<K extends keyof All>(route: K, body: Body<K>): Pro
   return (await request(route, address(route), { json: body })).blob()
 }
 
-export const query = (params: Record<string, string | number | undefined>) =>
-  new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)])).toString()
 
 /** Has the server set the cookie that replaces the token in addresses the page fetches itself; call before the first such fetch. */
 export const openSession = () => call('POST /api/session').catch(() => {})

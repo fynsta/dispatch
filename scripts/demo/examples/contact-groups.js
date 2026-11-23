@@ -1,7 +1,7 @@
 // Contact groups: a Google account's labels are suggested in the recipients field, and picking one puts in all its
 // members; People's sidebar lists them under Groups, ⇧⌘4 goes from one to the next, and Write to all writes to all of
 // one. Run with PROVIDERS=1.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, sent }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
@@ -25,7 +25,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   await typeIn(field('Subject'), 'Thursday')
   await typeIn(top(), 'Hi all,\n\nsee you on Thursday at six.', 38)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  await sleep(6500)
+  await sent()
   seen.push(`composer after sending: ${$('.composer') ? 'open' : 'closed'}`)
 
   await say('People lists your groups in its sidebar', 1800)

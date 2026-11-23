@@ -1,7 +1,7 @@
 // The composer formats as it is written: Markdown typed turns into what it formats, the toolbar and ⌘B, ⌘I, ⌘K do the
 // rest, Markdown and formatted text paste as what they show, and a Google Docs link pasted alone shows the document's name.
 // Run with PROVIDERS=1, for the Google account whose Drive the stand-in answers.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act, compose }) => {
   const seen = []
   const tools = (name) => $(`.rich-tools button[aria-label="${name}"]`)
   const markdown = () => body().value.split('\n\n-- \n')[0]
@@ -15,8 +15,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   }
 
   await say('Formatting as you write', 1800)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@northwind.test')
   keyHere('Enter')
   await typeIn(field('Subject'), 'Plan for Thursday')

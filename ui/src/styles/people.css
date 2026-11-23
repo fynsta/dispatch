@@ -228,30 +228,16 @@
   font-weight: 600;
 }
 
-/* A card offering something to do with the person (save them, keep a copy); the buttons go below the sentence when the panel is narrow. */
-.person-offer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
+/* A card offering something to do with the person (save them, keep a copy). */
+.person .offer {
+  justify-content: flex-start;
   margin-top: var(--s5);
   padding: var(--s3);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  color: var(--muted);
 }
 
-.person-offer > span {
-  flex: 1 1 14em;
-}
-
-.person-offer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-
-.person-offer button,
+.person .offer button,
 .people-picked-actions button,
 .contact-edit-buttons button {
   display: inline-flex;
@@ -266,7 +252,7 @@
   white-space: nowrap;
 }
 
-.person-offer button:hover,
+.person .offer button:hover,
 .people-picked-actions button:hover,
 .contact-edit-buttons button:hover {
   border-color: var(--accent);

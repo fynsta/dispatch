@@ -1,8 +1,10 @@
-import { block, calendarOf, cn, first, readEvent, stamp, text, time, tzidOf } from './ical.ts'
-import { wallIn } from '../text/zones.ts'
+import { block, calendarOf, cn, first, readEvent, stamp, text, time } from './ical.ts'
+import { likeStart } from './events.ts'
+import { formatPerson } from '../text/addresses.ts'
 import { contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
-import { textOfBytes } from '../text/mime.ts'
+import { textIn } from '../text/mime.ts'
+import { isCalendarFile } from '../mail/filekinds.ts'
 import type { Person } from '../api/mail.js'
 
 /*
@@ -119,7 +121,7 @@ export function imip({ method, ics, to, summary, name, from, said = '' }: { meth
       DECLINECOUNTER: `${name} keeps ${what} at its time.`,
     } as Record<string, string>)[method] ?? `${name} has ${word.toLowerCase()} this invitation.`
   return {
-    to: to.map((p) => (p.name ? `"${p.name.replace(/"/g, "'")}" <${p.address}>` : p.address)).join(', '),
+    to: to.map(formatPerson).join(', '),
     subject: `${word}: ${summary || 'Event'}`,
     text: [text, said.trim()].filter(Boolean).join('\n\n'),
     icalEvent: { method, content: ics },
@@ -130,28 +132,17 @@ export function imip({ method, ics, to, summary, name, from, said = '' }: { meth
 /** A message part as mailparser returns it; header values are untyped. */
 export type Part = { contentType: string; filename?: string; content: Buffer; headers?: Map<string, any> }
 
-const isCalendar = (a: Part) => /^text\/calendar$/i.test(a.contentType) || /^application\/ics$/i.test(a.contentType) || /\.ics$/i.test(a.filename ?? '')
-
 /** The invitation's iCalendar text from a parsed message's parts: the calendar part, else an attached .ics. */
 export function inviteText(attachments: Part[]) {
-  const part = attachments.find((a) => isCalendar(a) && !a.filename) ?? attachments.find(isCalendar)
+  const part = attachments.find((a) => isCalendarFile(a) && !a.filename) ?? attachments.find(isCalendarFile)
   return part ? decoded(part) : null
 }
 
+const decoded = (part: Part) => textIn(part.content, part.headers?.get?.('content-type')?.params?.charset)
+
 /** Every event a message's calendar parts and attached .ics files carry, as `readInvite` reads them. */
 export const eventsIn = (attachments: Part[]) =>
-  attachments.filter(isCalendar).flatMap((a) => readInvite(decoded(a)) ?? [])
-
-/** Decodes a calendar part with the Content-Type charset; else UTF-8, falling back to Windows-1252 for invalid UTF-8. */
-function decoded(part: Part) {
-  const charset = part.headers?.get?.('content-type')?.params?.charset
-  try {
-    if (charset) return new TextDecoder(String(charset)).decode(part.content)
-  } catch {
-    // An unknown charset is treated as none.
-  }
-  return textOfBytes(part.content)
-}
+  attachments.filter(isCalendarFile).flatMap((a) => readInvite(decoded(a)) ?? [])
 
 /**
  * The iMIP mail body for an event the user organizes: METHOD:REQUEST with the event as it is now, or CANCEL. `key`
@@ -166,17 +157,8 @@ export function requestFor(ics: string, uid: string, { method = 'REQUEST', key =
     const master = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0]
     const sequence = (Number(text(master, 'SEQUENCE')) || 0) + 1
     const kept = master.lines.filter((l) => ['UID', 'DTSTART', 'DTEND', 'DURATION', 'RRULE', 'SUMMARY', 'ORGANIZER', 'ATTENDEE'].includes(l.name)).map((l) => l.raw)
-    const recurrence = key && occurrenceLine(master, key)
+    const recurrence = key && likeStart('RECURRENCE-ID', master, key)
     body = ['BEGIN:VEVENT', ...kept.filter((l) => !(recurrence && /^RRULE/i.test(l))), ...(recurrence ? [recurrence] : []), `SEQUENCE:${sequence}`, `DTSTAMP:${stamp(new Date())}`, 'STATUS:CANCELLED', 'END:VEVENT']
   } else body = events.flatMap((e) => block({ ...e, lines: e.lines.filter((l) => l.name !== 'DTSTAMP').concat(({ raw: `DTSTAMP:${stamp(new Date())}` } as Line)) }))
   return itipText(method, read.zones, body)
-}
-
-/** A RECURRENCE-ID line for the occurrence at `key`, in the same form (date, zoned or UTC) as the event's DTSTART. */
-function occurrenceLine(master: Component, key: string) {
-  const start = first(master, 'DTSTART')
-  if (key.length === 10) return `RECURRENCE-ID;VALUE=DATE:${key.replace(/-/g, '')}`
-  const tzid = tzidOf(start)
-  const wall = tzid && wallIn(Date.parse(key), tzid)
-  return wall ? `RECURRENCE-ID;TZID=${tzid}:${wall}` : `RECURRENCE-ID:${stamp(new Date(key))}`
 }

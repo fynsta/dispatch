@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freeTimes, instantAt, isFree, settled } from './availability.ts'
+import { freeTimes, instantAt, isFree, withDefaults } from './availability.ts'
 import { dayIn } from '../text/zones.ts'
 
 // Wednesday 21 October 2026, 10:00 in Zurich (CEST, UTC+2).
@@ -8,9 +8,9 @@ const ZURICH = { zone: 'Europe/Zurich', notice: 0, ahead: 7, lengths: [30, 60] }
 const startsOn = (times, day, zone = 'Europe/Zurich') => times.filter((t) => dayIn(Date.parse(t.start), zone) === day).map((t) => wall(t.start, zone))
 const wall = (iso, zone) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 
-describe('settled', () => {
+describe('withDefaults', () => {
   it('fills in what is left out and drops what makes no sense', () => {
-    const s = settled({ hours: { 1: [['10:00', '09:00'], ['09:00', '12:00'], ['x', '10:00']] }, lengths: [60, 30, 30, 2, 9999], perDay: 0, notice: -5 })
+    const s = withDefaults({ hours: { 1: [['10:00', '09:00'], ['09:00', '12:00'], ['x', '10:00']] }, lengths: [60, 30, 30, 2, 9999], perDay: 0, notice: -5 })
     expect(s.hours[1]).toEqual([['09:00', '12:00']])
     expect(s.hours[2]).toEqual([])
     expect(s.lengths).toEqual([30, 60])
@@ -19,7 +19,7 @@ describe('settled', () => {
   })
 
   it('drops days off on a day no calendar has', () => {
-    const s = settled({ daysOff: [{ from: '2026-02-30' }, { from: '2026-03-01', to: '2026-13-01' }, { from: '2026-03-02' }] })
+    const s = withDefaults({ daysOff: [{ from: '2026-02-30' }, { from: '2026-03-01', to: '2026-13-01' }, { from: '2026-03-02' }] })
     expect(s.daysOff).toEqual([{ from: '2026-03-02', to: '2026-03-02' }])
   })
 })

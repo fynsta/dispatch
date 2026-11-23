@@ -1,7 +1,11 @@
 import { nativeImage, WebContentsView } from 'electron'
 import { hueFor, initialsOf } from '../server/colors.ts'
-import type { PhotoData } from '../server/contacts/vcard.ts'
+import type { PhotoData } from '../server/contacts/photos.ts'
+import type { Occurrence } from '../server/api/calendar.js'
 import { locale } from '../server/text/words.ts'
+import { msOf } from '../server/text/dates.ts'
+import { within } from '../server/scheduler.ts'
+import { expiring } from '../server/expiring.ts'
 
 // Notification icons: the sender's picture or initials for mail, a day tile in the calendar's color for an event, a tick
 // in the list's color for a task. They are drawn on a canvas in a hidden page that no window list shows; the page is
@@ -96,7 +100,11 @@ async function pictureData(address: string, pictureOf: PictureOf) {
   return picture && `data:${picture.type};base64,${Buffer.from(picture.data).toString('base64')}`
 }
 
-const within = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> => Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(resolve, ms, undefined))])
+/** The weekday and day of the month an event's tile shows, as the event starts here. */
+export function dayTile({ start }: Pick<Occurrence, 'start'>) {
+  const date = new Date(msOf(start))
+  return { weekday: date.toLocaleDateString(locale(), { weekday: 'short' }).replace('.', '').toUpperCase(), day: String(date.getDate()) }
+}
 
 type PictureOf = (address: string) => Promise<PhotoData | undefined>
 
@@ -105,7 +113,7 @@ export function iconMaker(pictureOf: PictureOf) {
   let view: WebContentsView | null = null
   let ready: Promise<Electron.WebContents> | null = null
   let idle: NodeJS.Timeout | undefined
-  const people: Map<string, { icon: Promise<Electron.NativeImage | undefined>; at: number }> = new Map()
+  const people = expiring<string, Promise<Electron.NativeImage | undefined>>(KEPT)
 
   function drawing() {
     clearTimeout(idle)
@@ -131,18 +139,15 @@ export function iconMaker(pictureOf: PictureOf) {
   function person({ name, address }: { name?: string | null; address?: string | null }) {
     const key = (address || name || '').toLowerCase()
     const kept = people.get(key)
-    if (kept && kept.at > Date.now() - KEPT) return within(kept.icon, WAIT)
+    if (kept) return within(kept, WAIT)
     const label = name || address || '?'
     const made = (async () => icon({ kind: 'person', picture: address && (await pictureData(address, pictureOf).catch(() => null)), hue: hueFor(address || label), initials: initialsOf(label) || '?' }))()
-    people.set(key, { icon: made, at: Date.now() })
+    people.set(key, made)
     return within(made, WAIT)
   }
 
   /** An event's day tile in its calendar's color. */
-  function event({ start, color }: { start: string; color?: string | null }) {
-    const startDate = new Date(start)
-    return within(icon({ kind: 'event', color: color || BLUE, weekday: startDate.toLocaleDateString(locale(), { weekday: 'short' }).replace('.', '').toUpperCase(), day: String(startDate.getDate()) }), WAIT)
-  }
+  const event = ({ start, color }: { start: string; color?: string | null }) => within(icon({ kind: 'event', color: color || BLUE, ...dayTile({ start }) }), WAIT)
 
   /** A task's tick in its list's color. */
   const task = ({ color }: { color?: string | null }) => within(icon({ kind: 'task', color: color || BLUE }), WAIT)

@@ -15,7 +15,7 @@ import * as finding from './finding.ts'
 import * as folders from './folders.ts'
 import * as imap from './imap.ts'
 import * as junkReport from './junkreport.ts'
-import * as mailbox from './mailbox.ts'
+import * as folderPaths from './folderpaths.ts'
 import * as messages from './messages.ts'
 
 // What says where folders go, and keeps their list, is the modules' own; what asks the server is not.
@@ -26,7 +26,7 @@ vi.mock('./finding.ts', { spy: true })
 vi.mock('./messages.ts', { spy: true })
 vi.mock('./connections.ts', { spy: true })
 vi.mock('./imap.ts', { spy: true })
-vi.mock('./mailbox.ts', { spy: true })
+vi.mock('./folderpaths.ts', { spy: true })
 vi.mock('./junkreport.ts', { spy: true })
 import * as mute from './mute.ts'
 import * as outbox from './outbox.ts'
@@ -102,7 +102,7 @@ beforeEach(() => {
   standIn(messages, { original: async () => undefined })
   standIn(finding, { inList: async () => [] })
   standIn(imap, { connection: async () => undefined })
-  standIn(mailbox, { setFolderColor: async () => undefined })
+  standIn(folderPaths, { setFolderColor: async () => undefined })
   standIn(junkReport, { reportMoved: async () => undefined })
   standIn(connections, { reconnect: async () => { throw offline() } })
   events = []
@@ -272,7 +272,7 @@ describe('while the server answers', () => {
   })
 
   it('shows a Gmail label’s color while it waits', async () => {
-    vi.mocked(mailbox.setFolderColor).mockRejectedValueOnce(new Error('Label not found'))
+    vi.mocked(folderPaths.setFolderColor).mockRejectedValueOnce(new Error('Label not found'))
     outbox.color(account, 'Work', '#fb4c2f')
     expect(outbox.colors(account.id)).toEqual({ Work: '#fb4c2f' })
     expect(events).toContainEqual({ type: 'folders', accountId: account.id })
@@ -301,8 +301,8 @@ describe('while it cannot be reached', () => {
     expect(outbox.list()).toEqual({
       offline: [account.id],
       waiting: [
-        { id: expect.any(String), accountId: account.id, at: expect.any(String), what: 'Mark “Lunch on Friday” read' },
-        { id: expect.any(String), accountId: account.id, at: expect.any(String), what: 'Star “Invoice”' },
+        { id: expect.any(String), accountId: account.id, place: account.email, what: 'Mark “Lunch on Friday” read' },
+        { id: expect.any(String), accountId: account.id, place: account.email, what: 'Star “Invoice”' },
       ],
     })
     // Offline, the server is not asked until it answers.
@@ -373,9 +373,15 @@ describe('while it cannot be reached', () => {
   it('deletes for good what is deleted in Trash', async () => {
     cache.put(account.id, 'Trash', [record(9, 'Old news')])
     await goOffline()
-    expect(await outbox.move(account, 'Trash', [{ uid: 9, messageId: '<m9@example.com>' }], { role: 'trash' })).toBeNull()
+    expect(await outbox.move(account, 'Trash', [{ uid: 9, messageId: '<m9@example.com>' }], { role: 'trash', forGood: true })).toBeNull()
     expect(inFolder('Trash')).toEqual([])
     expect(outbox.list().waiting.at(-1).what).toBe('Delete “Old news” for good')
+  })
+
+  it('deletes for good only when told to', async () => {
+    cache.put(account.id, 'Trash', [record(9, 'Old news')])
+    await expect(outbox.move(account, 'Trash', [{ uid: 9, messageId: '<m9@example.com>' }], { role: 'trash' })).rejects.toThrow('for good')
+    expect(inFolder('Trash').map((m) => m.subject)).toEqual(['Old news'])
   })
 
   it('keeps undoing a move the server did', async () => {

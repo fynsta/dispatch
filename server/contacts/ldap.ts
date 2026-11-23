@@ -34,9 +34,15 @@ export const addressFilter = (address: string) => {
   return `(|(mail=${escaped})(mailAlternateAddress=${escaped})(proxyAddresses=smtp:${escaped}))`
 }
 
+/** A directory's address as typed, with ldaps:// when it names no scheme. */
+export const directoryUrl = (typed: string) => (/^ldaps?:\/\//i.test(typed) ? typed : `ldaps://${typed}`)
+
+/** The server of a directory's address. */
+export const directoryHost = (url: string) => hostOf(url.replace(/^ldaps?/i, 'http'))
+
 /** Runs `work` on a bound connection to the book's server, then closes it. */
 async function connected<T>(book: AddressBook, work: (client: Client) => Promise<T>): Promise<T> {
-  const url = /^ldaps?:\/\//i.test(book.url) ? book.url : `ldaps://${book.url}`
+  const url = directoryUrl(book.url)
   const client = new Client({ url, timeout: TIMEOUT, connectTimeout: TIMEOUT, strictDN: false })
   try {
     if (book.username) await client.bind(book.username, hasSecret(book.id) ? getSecret(book.id) : '')
@@ -52,7 +58,7 @@ export type LdapError = Error & { code?: number | string }
 
 /** Turns an LDAP error into a user-facing one. */
 function explain(error: LdapError, url: string) {
-  const host = hostOf(url.replace(/^ldaps?/i, 'http'))
+  const host = directoryHost(url)
   if (error.code === 49 || error.name === 'InvalidCredentialsError') return refusal(401, t('{host} did not accept that sign-in.', { host }))
   if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH/.test(String(error.code ?? error.message))) return new Error(t('Couldn’t reach {host}.', { host }))
   if (/timeout/i.test(error.message) || error.name === 'TimeoutError') return new Error(t('{host} took too long to answer.', { host }))
@@ -74,14 +80,15 @@ async function baseOf(client: Client, book: AddressBook) {
 const all = (value: unknown) => (value == null ? [] : [value].flat().map(String).filter(Boolean))
 const one = (value: unknown) => all(value)[0] || null
 
+/** The mail addresses among Exchange's `proxyAddresses`, those written `smtp:`; Graph gives them alike. */
+export const mailProxies = (proxies: string[]) => proxies.filter((p) => /^smtp:/i.test(p)).map((p) => p.slice(5))
+
 /** A directory entry as a person; `addresses` has the primary address first. */
 export function personOf(entry: Partial<Entry>) {
   const addresses = [
     ...all(entry.mail),
     ...all(entry.mailAlternateAddress),
-    ...all(entry.proxyAddresses)
-      .filter((p) => /^smtp:/i.test(p))
-      .map((p) => p.slice(5)),
+    ...mailProxies(all(entry.proxyAddresses)),
   ].map((a) => a.toLowerCase())
   return {
     name: one(entry.displayName) || one(entry.cn) || [one(entry.givenName), one(entry.sn)].filter(Boolean).join(' '),

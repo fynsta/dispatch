@@ -1,11 +1,11 @@
 import { instantOf, localTimeIn } from '../text/zones.ts'
 import { AFTER, calledOff, callsOff, completedBy, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
 import { flightsNamed, fromText, numbersIn } from './itineraries.ts'
-import { airlines, airports, airportZone } from './airports.ts'
+import { AIRLINE, airlines, airports, airportZone, flightNumber } from './airports.ts'
 import { DAY_MS } from '../text/dates.ts'
 import { BEFORE } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
-import { first, itemsOf, nameOf, referenceOf, wall, type Item } from '../text/markup.ts'
+import { first, itemsOf, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import type { Flight } from '../api/mail.js'
@@ -16,7 +16,7 @@ import type { Flight } from '../api/mail.js'
  * markup is dropped.
  */
 
-const CODE = /^(?:[A-Z]{2}|[A-Z]\d|\d[A-Z])$/
+const CODE = new RegExp(`^(?:${AIRLINE})$`)
 const NUMBER = /^\d{1,4}$/
 const AIRPORT = /^[A-Z]{3}$/
 const DAY = /^\d{4}-\d{2}-\d{2}/
@@ -49,7 +49,7 @@ export const flightsOf = (mail: Read) => flightsRead(mail).booked
 
 export const cancelledFlightsIn = (mail: Read) => flightsRead(mail).cancelled
 
-const numberOf = (f: Found) => `${String(f.airline).toUpperCase()}${Number(f.number)}`
+const numberOf = (f: Found) => flightNumber({ airline: String(f.airline).toUpperCase(), number: String(Number(f.number)) })
 
 /** Takes the time from the text when markup or a pass gives only the day, as SWISS's passes do. */
 function filledFrom(marked: Found, read: Found[]) {
@@ -107,12 +107,12 @@ export function flightsIn(
   const sent = sentOf(date).getTime()
   const { booked, cancelled } = flightsRead({ html, text, subject, date, sender, passes, events: attached })
   const read: Flight[] = [...booked, ...cancelled.map(calledOffFlight)]
-  const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject, sender })])]
+  const numbers = [...new Set([...read.map(flightNumber), ...numbersIn({ html, text, subject, sender })])]
   const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
   const used: Set<FlightEvent> = new Set()
   const linked = read.map((flight) => {
     const matches = events.filter(
-      (e) => !used.has(e) && e.number === `${flight.airline}${flight.number}` && sameDay(flight, e.event),
+      (e) => !used.has(e) && e.number === flightNumber(flight) && sameDay(flight, e.event),
     )
     // The user may have added their own event as well.
     const found = matches.find((e) => e.event.fromGmail) ?? matches[0]
@@ -121,7 +121,7 @@ export function flightsIn(
     return { ...flight, event: eventOf(found.event) }
   })
   // An unmatched event for a flight the mail gives is another booking of it.
-  const readNumbers = new Set(read.map((f) => `${f.airline}${f.number}`))
+  const readNumbers = new Set(read.map(flightNumber))
   const seenKeys = new Set()
   const fromEvents = events
     .filter((e) => !used.has(e) && !readNumbers.has(e.number) && Date.parse(e.event.end ?? e.event.start) >= sent)
@@ -161,7 +161,7 @@ function flightOfEvent({ number, event }: FlightEvent): Flight | null {
   return flight && { ...flight, event: eventOf(event) }
 }
 
-const keyOf = (flight: Flight) => `${flight.airline}${flight.number} ${flight.departs.slice(0, 10)}`
+const keyOf = (flight: Flight) => `${flightNumber(flight)} ${flight.departs.slice(0, 10)}`
 
 function dedupe(flights: Flight[]) {
   const seen = new Map()
@@ -291,12 +291,12 @@ function reservation(item: Item): Found[] {
       const airline = first(flight.airline) ?? first(flight.provider) ?? {}
       const raw = String(first(flight.flightNumber) ?? '').replace(/\s+/g, '')
       // "LX1902" carries its airline's code.
-      const [, prefix, number] = raw.toUpperCase().match(/^([A-Z]{2}|[A-Z]\d|\d[A-Z])?(\d{1,4})$/) ?? []
+      const [, prefix, number] = raw.toUpperCase().match(new RegExp(`^(${AIRLINE})?(\\d{1,4})$`)) ?? []
       const code = (typeof airline === 'object' && first(airline.iataCode)) || prefix
       return {
         airline: code,
         number,
-        name: nameOf(airline),
+        name: itemName(airline),
         from: airportOf(first(flight.departureAirport)),
         to: airportOf(first(flight.arrivalAirport)),
         departs: first(flight.departureTime),

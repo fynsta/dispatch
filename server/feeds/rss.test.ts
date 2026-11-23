@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { feedLinks, iconLinks, readFeed } from './rss.ts'
+import { readFeed } from './rss.ts'
+import { feedLinks, iconLinks } from './pages.ts'
 import { readArticle } from './article.ts'
 import { readOpml, toOpml } from './opml.ts'
 import { textFromHtml } from '../text/html.ts'
@@ -209,6 +210,12 @@ ${ending}]]></content></entry></feed>`
     const doctype = '<p>&lt;!DOCTYPE svg PUBLIC “-//W3C//DTD SVG 1.1//EN” “http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd”&gt;</p>'
     const [item] = readFeed(atom(`<entry><id>1</id><title>A</title><link href="https://borretti.example/a"/><content type="html"><![CDATA[${doctype}]]></content></entry>`), 'https://borretti.example/feed').items
     expect(item.html).toBe('<p>&lt;!DOCTYPE svg PUBLIC “-//W3C//DTD SVG 1.1//EN” “<a href="http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd</a>”&gt;</p>')
+  })
+
+  it('links a text address with its parentheses, as mail does', () => {
+    const wiki = 'https://en.wikipedia.org/wiki/Mercury_(planet)'
+    const [item] = readFeed(atom(`<entry><id>1</id><title>A</title><link href="https://ex.org/a"/><content type="html"><![CDATA[<p>(see ${wiki}) and &lt;https://ex.org/b&gt;</p>]]></content></entry>`), 'https://ex.org/feed').items
+    expect(item.html).toBe(`<p>(see <a href="${wiki}">${wiki}</a>) and &lt;<a href="https://ex.org/b">https://ex.org/b</a>&gt;</p>`)
   })
 
   it('keeps picture sources when a media query contains >', () => {

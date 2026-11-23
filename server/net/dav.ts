@@ -1,22 +1,23 @@
 import { XMLParser } from 'fast-xml-parser'
-import { getDomain } from 'tldts'
 import { t } from '../text/words.ts'
-import { hostOf } from './hosts.ts'
+import { hostOf, siteOf, typedUrl } from './hosts.ts'
 import { AGENT } from './http.ts'
-import { notReached } from './reach.ts'
+import { fetchFrom, retryAfter } from './reach.ts'
 import { refusal } from '../refusal.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 import { phrase } from '../text/i18n.ts'
+import { domainOf } from '../text/addresses.ts'
 
 /*
  * WebDAV client shared by CalDAV (caldav.js) and CardDAV (carddav.js): authenticated requests (basic auth) and
  * multistatus parsing.
  */
 
-const TIMEOUT = 30_000
-
 /** What a server's refusal of a change to an event whose ETag is stale says. */
 export const EVENT_CHANGED = phrase('The event was changed elsewhere meanwhile. Try again once it has been fetched.')
+
+/** `error`, or for a refusal of a stale ETag (412) the error that says the event changed elsewhere. */
+export const staleEvent = (error: unknown) => ((error as { status?: number }).status === 412 ? refusal(412, t(EVENT_CHANGED)) : error)
 
 const parser = new XMLParser({
   removeNSPrefix: true,
@@ -45,8 +46,8 @@ export function sameSite(base: string | URL, url: string | URL) {
   }
   if (baseUrl.origin === target.origin) return true
   if (baseUrl.protocol !== 'https:' || target.protocol !== 'https:') return false
-  const site = getDomain(baseUrl.hostname)
-  return Boolean(site) && site === getDomain(target.hostname)
+  const site = siteOf(baseUrl.hostname)
+  return Boolean(site) && site === siteOf(target.hostname)
 }
 
 export type RequestOptions = { method?: string; depth?: number; body?: string; headers?: Record<string, string> }
@@ -58,7 +59,7 @@ export type RequestOptions = { method?: string; depth?: number; body?: string; h
 export async function request({ user, password, what, whose = 'the', thing = 'It', site }: { user: string; password: string; what?: string; whose?: string; thing?: string; site?: string }, url: string, { method = 'PROPFIND', depth, body, headers }: RequestOptions = {}) {
   // Servers may point to other hosts (calendar home, collections); the password goes only to the same site.
   if (site && !sameSite(site, url)) throw new Error(t('{host} is not on the same site as the server this sign-in is for, so Dispatch did not send the password there.', { host: hostOf(url) }))
-  const res = await fetch(url, {
+  const res = await fetchFrom(hostOf(url), url, {
     method,
     headers: {
       authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`,
@@ -69,8 +70,7 @@ export async function request({ user, password, what, whose = 'the', thing = 'It
     },
     body,
     redirect: 'follow',
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch(notReached(hostOf(url)))
+  })
   if (res.status === 401) {
     const host = hostOf(url)
     const message =
@@ -88,7 +88,8 @@ export async function request({ user, password, what, whose = 'the', thing = 'It
     const message = thing === 'The event' ? t(EVENT_CHANGED) : t('It was changed elsewhere meanwhile. Try again once it has been fetched.')
     throw refusal(412, message)
   }
-  if (!res.ok) throw refusal(res.status, t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
+  const gone = method === 'DELETE' && (res.status === 404 || res.status === 410)
+  if (!res.ok && !gone) throw refusal(res.status, t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }), { wait: retryAfter(res.headers) })
   return { url: res.url || url, text: await res.text(), headers: res.headers }
 }
 
@@ -162,8 +163,96 @@ export const writable = (props: Props) => {
 }
 
 /** A collection's displayname, falling back to the last path segment (some servers use the path as the name). */
-export function nameOf(props: Props, href: string, base: string | URL) {
+export function collectionName(props: Props, href: string, base: string | URL) {
   const path = decodeURIComponent(new URL(href, base).pathname).replace(/^\/|\/$/g, '')
   const named = textOf(props.displayname).trim()
   return named && named !== path ? named : (path.split('/').pop() as string)
+}
+
+/** Calendars or contacts: what is looked for, its namespace and home-set property, and what is said when it isn't found. */
+const SERVICES = {
+  caldav: {
+    namespace: 'urn:ietf:params:xml:ns:caldav',
+    home: 'calendar-home-set',
+    listing: 'calendar',
+    elsewhere: phrase('{host} names a calendar server on another site, so Dispatch did not go there.'),
+    none: phrase('{host} keeps no calendars for this account.'),
+    empty: phrase('{host} has no calendars for this account.'),
+    unknown: phrase('There is no calendar server for this account.'),
+  },
+  carddav: {
+    namespace: 'urn:ietf:params:xml:ns:carddav',
+    home: 'addressbook-home-set',
+    listing: 'contacts',
+    elsewhere: phrase('{host} names a contacts server on another site, so Dispatch did not go there.'),
+    none: phrase('{host} keeps no contacts for this sign-in.'),
+    empty: phrase('{host} has no address books for this sign-in.'),
+    unknown: phrase('Give the address of the contacts server: Dispatch can’t tell it from that username.'),
+  },
+}
+export type Service = keyof typeof SERVICES
+
+// Where providers keep calendars and contacts when their mail domain's /.well-known has neither.
+const PROVIDERS: ({ mail: RegExp } & Record<Service, string>)[] = [
+  { mail: /(^|\.)mail\.me\.com$|(^|\.)(icloud|me|mac)\.com$/i, caldav: 'https://caldav.icloud.com/', carddav: 'https://contacts.icloud.com/' },
+  { mail: /(^|\.)fastmail\.(com|fm)$/i, caldav: 'https://caldav.fastmail.com/dav/', carddav: 'https://carddav.fastmail.com/dav/' },
+  { mail: /(^|\.)mailbox\.org$/i, caldav: 'https://dav.mailbox.org/caldav/', carddav: 'https://dav.mailbox.org/carddav/' },
+  { mail: /(^|\.)posteo\.(de|net)$/i, caldav: 'https://posteo.de:8443/', carddav: 'https://posteo.de:8843/' },
+]
+
+/**
+ * The URLs to try for a `service` server: `given`, else the known provider's, the email domain's .well-known and the
+ * mail host's. The password is sent to each, so the domain's website is tried only when the mail server is on that
+ * domain too; a domain whose mail is hosted elsewhere (e.g. Fastmail) may have any website.
+ */
+export function candidates(service: Service, email: string | null | undefined, given?: string | null, host?: string | null) {
+  if (given) return [typedUrl(given)]
+  const domain = email?.includes('@') && domainOf(email)
+  if (!domain) return []
+  const hosts = [host, domain].filter((h): h is string => Boolean(h))
+  const known = PROVIDERS.find((p) => hosts.some((h) => p.mail.test(h)))
+  const ownDomain = !host || siteOf(host) === siteOf(domain)
+  return [...new Set([...(known ? [known[service]] : []), ...(ownDomain ? [`https://${domain}/.well-known/${service}`] : []), ...(host ? [`https://${host}/.well-known/${service}`] : [])])]
+}
+
+/** A request signed in as the one discovering, to `url`, that may send the password to `site`. */
+export type Asking = (url: string, options: RequestOptions & { site: string }) => Promise<{ url: string; text: string }>
+
+/** The home of `service` on the server at `url`, found directly or through the current user's principal. */
+async function homeAt(service: Service, ask: Asking, url: string): Promise<string> {
+  const { namespace, home: property, listing, elsewhere, none } = SERVICES[service]
+  const body = (props: string) => xml(`<d:propfind xmlns:d="DAV:" xmlns:c="${namespace}"><d:prop>${props}</d:prop></d:propfind>`)
+  // Addresses the server returns must stay on its site, so the password is never sent beyond it.
+  const within = (address: string) => (sameSite(url, address) ? address : Promise.reject(new Error(t(elsewhere, { host: hostOf(url) }))))
+  const first = await ask(url, { site: url, depth: 0, body: body(`<d:current-user-principal/><c:${property}/>`) })
+  const [here] = responses(first.text, listing)
+  const home = hrefOf(here?.props[property])
+  if (home) return within(absolute(home, first.url))
+  const principal = hrefOf(here?.props['current-user-principal'])
+  if (!principal) throw new Error(t(none, { host: hostOf(url) }))
+  const second = await ask(absolute(principal, first.url), { site: url, depth: 0, body: body(`<c:${property}/>`) })
+  const found = hrefOf(responses(second.text, listing)[0]?.props[property])
+  if (!found) throw new Error(t(none, { host: hostOf(url) }))
+  return within(absolute(found, second.url))
+}
+
+/**
+ * Finds the `service` server for `email` (at `given`, or where the mail `host` or address usually keeps it) and returns
+ * its home, once `holds(home)` finds something there. Throws the first failure when no candidate holds anything.
+ */
+export async function discover(service: Service, { email, given, host, ask, holds }: { email: string | null | undefined; given?: string | null; host?: string | null; ask: Asking; holds: (home: string) => Promise<boolean> }) {
+  const { empty, unknown } = SERVICES[service]
+  let failure: unknown
+  for (const url of candidates(service, email, given, host)) {
+    try {
+      const home = await homeAt(service, ask, url)
+      if (await holds(home)) return home
+      failure ??= new Error(t(empty, { host: hostOf(url) }))
+    } catch (error) {
+      // A wrong password fails the same way at every address, so stop.
+      if ((error as { status?: number }).status === 401) throw error
+      failure ??= error
+    }
+  }
+  throw failure ?? new Error(t(unknown))
 }

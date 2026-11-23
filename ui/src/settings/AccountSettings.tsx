@@ -1,6 +1,7 @@
 import { Check, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { AllowAccess, Permissions } from './Access'
+import { useSavedOnClose } from './useSavedOnClose'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
 import { COLORS, hueOf } from '../../../server/colors.ts'
@@ -62,6 +63,7 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
       )}
       <form
         className="shared-add"
+        noValidate
         aria-label={t('Add shared mailbox')}
         onSubmit={(e) => {
           e.preventDefault()
@@ -121,28 +123,21 @@ export function AccountSettings({
   const initial: Fields = { label: account.label ?? '', name: account.name, color: hueOf(account), signature }
   const [fields, setFields] = useState(initial)
   const [removing, setRemoving] = useState(false)
-  const latest = useRef({ fields, removed: false })
-  latest.current.fields = fields
-
-  useEffect(
-    () => () => {
-      const { fields: after, removed } = latest.current
-      if (removed) return
-      const changes: AccountChanges['account'] = {}
-      if (after.label.trim() !== initial.label) changes.label = after.label.trim()
-      if (after.name.trim() !== initial.name) changes.name = after.name.trim()
-      if (after.color !== initial.color) changes.color = after.color
-      const signature = after.signature !== initial.signature ? after.signature : undefined
-      if (Object.keys(changes).length || signature !== undefined) onSave({ account: changes, signature })
-    },
-    [],
-  )
+  const removed = useRef(false)
+  useSavedOnClose(fields, (f) => ({ ...f, label: f.label.trim(), name: f.name.trim() }), (after) => {
+    if (removed.current) return
+    const changes: AccountChanges['account'] = {}
+    if (after.label !== initial.label) changes.label = after.label
+    if (after.name !== initial.name) changes.name = after.name
+    if (after.color !== initial.color) changes.color = after.color
+    onSave({ account: changes, ...(after.signature !== initial.signature && { signature: after.signature }) })
+  })
 
   const set = (change: Partial<Fields>) => setFields((f) => ({ ...f, ...change }))
   const shown = { ...account, label: fields.label.trim(), color: fields.color }
 
   function remove() {
-    latest.current.removed = true
+    removed.current = true
     onRemove()
   }
 

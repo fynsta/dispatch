@@ -1,9 +1,8 @@
 // Blocking someone from the menu of what can be done with them, which sends what they sent to Trash and Z takes back;
 // and Settings → Calendar and People, which turns either off and lists who is blocked.
-async ({ sleep, until, $, say, press, keydown, keyHere, click }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, click, menu, menuItem }) => {
   const seen = []
-  const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
-  const choose = (label) => click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith(label)))
+  const choose = (label) => click(menuItem(label))
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const inbox = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sidebar = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent).slice(0, 3)

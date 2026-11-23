@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
+import { clamp } from '../../../server/numbers.ts'
 
 /**
  * ⌘F in the reader: finds in every message of the conversation, in `box`; `openAll` opens the folded messages as soon as
@@ -49,7 +50,7 @@ export function useConversationFind(box: RefObject<HTMLElement | null>, pane: ()
     const hits = findIn(container, finding.query, finding.matchCase)
     const searched = `${finding.matchCase} ${finding.query}`
     setMatches(hits)
-    setMatch((at) => (!hits.length ? -1 : looked.current !== searched ? 0 : Math.min(Math.max(at, 0), hits.length - 1)))
+    setMatch((at) => (!hits.length ? -1 : looked.current !== searched ? 0 : clamp(at, 0, hits.length - 1)))
     looked.current = searched
   }, [finding, changed])
 

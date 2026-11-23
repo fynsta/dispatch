@@ -2,8 +2,8 @@
  * Find and replace in the composer's text and find in the open conversation: match positions and the edit that replaces
  * one. Matching ignores case and accents ("strasse" finds Straße, "e" finds "é"; see server/text/fold.ts) unless matchCase is set.
  */
-import { foldMap, variants } from '../../../server/text/fold.ts'
-import type { Edit } from './rich'
+import { foldMap, variants } from '../../server/text/fold.ts'
+import type { Edit } from './compose/rich'
 
 export type Match = [start: number, end: number]
 

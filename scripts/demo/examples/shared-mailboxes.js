@@ -1,7 +1,7 @@
 // Shared mailboxes: a Microsoft account's settings add a team's shared mailbox by its address. Microsoft hasn't allowed
 // shared mailboxes yet, so signing in again asks for them, and the mailbox opens as an account of its own; one the
 // organisation never gave access to says so. A reply goes out from the shared address. Run with PROVIDERS=1.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click, top, consent }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click, top, consent, sent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
@@ -71,7 +71,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click,
   seen.push(`from: ${from ? from.selectedOptions[0].textContent : 'no choice, the account’s own'}`)
   await typeIn(top(), 'Hello Tom,\n\nhere it is again.', 38)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  await sleep(6500)
+  await sent()
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(600)
   await say('Its copy is in the shared mailbox’s Sent', 1400)

@@ -1,7 +1,7 @@
 /*
- * Tracks which accounts' servers are unreachable (no network, or the host not answering). The mail, calendar, task and
- * contact clients mark an account down when a connection fails that way and clear it on success; outbox.js and queue.js
- * hold the user's changes meanwhile. A rejected password or sign-in is not unreachability: retrying wouldn't help.
+ * Tracks which accounts' mail servers are unreachable (no network, or the host not answering). The mail connections and
+ * the outbox mark an account down when a connection fails that way and clear it on success; queue.ts holds the user's
+ * changes meanwhile, and says nothing more of an account mail already said was offline. A rejected password or sign-in is not unreachability: retrying wouldn't help.
  */
 
 import { t } from '../text/words.ts'
@@ -14,7 +14,10 @@ const CODES = new Set(
 )
 
 /** The fields the mail, DAV and HTTP clients add to the errors they throw. */
-type Failure = { code?: string; errors?: unknown[]; cause?: unknown; message?: string; name?: string; serverResponseCode?: string; responseText?: string; unreachable?: boolean }
+type Failure = { code?: string; errors?: unknown[]; cause?: unknown; message?: string; name?: string; serverResponseCode?: string; responseText?: string; responseCode?: number; status?: number; reasons?: string[]; unreachable?: boolean }
+
+// Google answers 403 with these reasons for asking too much at once.
+const RATE_LIMITED = ['rateLimitExceeded', 'userRateLimitExceeded']
 
 /** Whether `error` means the server could not be reached, as opposed to refusing. */
 export function unreachable(error: unknown): boolean {
@@ -32,12 +35,36 @@ export const notReached = (host: string) => (error: Error) => {
   throw Object.assign(new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Couldn’t reach {host}.', { host }), { cause: error }), { unreachable: true })
 }
 
-/** Whether `error` means the server answered but couldn't do it just now (e.g. too many connections); a retry later would succeed, unlike a refusal. */
+/** How long sending a message or a file may take, for `fetchFrom`'s `within`. */
+export const UPLOADING = 10 * 60_000
+
+/**
+ * `fetch` from another server, which `host` names to the user: given up after `within` ms unless `init` brings a signal
+ * of its own, and failing with `notReached(host)` when no answer comes.
+ */
+export const fetchFrom = (host: string, url: string | URL, init: RequestInit = {}, within = 30_000) =>
+  fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(within) }).catch(notReached(host))
+
+/**
+ * Whether `error` means the server answered but couldn't do it just now: IMAP's too many connections, HTTP's 429 and 503
+ * (Google's rate limits too), SMTP's 4xx; a retry later would succeed, unlike a refusal. Its `wait` is how long the server
+ * asked for, when it said.
+ */
 export function passing(error: unknown) {
   if (!error || unreachable(error)) return false
   const e = (error as Failure)
+  if (e.status === 429 || e.status === 503 || (e.status === 403 && e.reasons?.some((reason) => RATE_LIMITED.includes(reason)))) return true
+  if (e.responseCode && e.responseCode >= 400 && e.responseCode < 500) return true
   if (['UNAVAILABLE', 'INUSE', 'SERVERBUG', 'LIMIT'].includes(String(e.serverResponseCode).toUpperCase())) return true
   return /too many simultaneous connections|temporar|try again later|\[(?:UNAVAILABLE|INUSE|SERVERBUG)\]/i.test(String(e.responseText ?? ''))
+}
+
+/** The wait in ms a response asks for in Retry-After (seconds or a date); 0 when absent. */
+export function retryAfter(headers: Headers | { get(name: string): string | null }) {
+  const value = headers.get('retry-after')?.trim() ?? ''
+  if (/^\d+$/.test(value)) return Number(value) * 1000
+  const at = Date.parse(value)
+  return Number.isNaN(at) ? 0 : Math.max(0, at - Date.now())
 }
 
 const down: Set<string> = new Set() // account ids

@@ -27,7 +27,7 @@ import { LinkAddress, LinkTip } from './LinkTip'
 import type { Props } from './Reader'
 import type { Bodies } from './bodies'
 import { linkCommands, pageLink, senderDomain } from './reading'
-import { shownHost } from '../../../server/net/hosts.ts'
+import { shownAddress, shownHost } from '../../../server/net/hosts.ts'
 import { MessageFiles } from './MessageFiles'
 import { Strip } from '../components/Strip'
 import { standingWarnings } from '../../../server/trust/warnings.ts'
@@ -278,7 +278,7 @@ export function MessageBody({
   // A post about an external page links there with a full-width card (the page is what the post is about); the post's
   // title links to the post.
   const page = message.external ?? message.link
-  const externalAddress = message.external ? message.external.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : ''
+  const externalAddress = message.external ? shownAddress(message.external) : ''
   const linkTo = (url: string) => pageLink(url, key('browser'), onOpenLink, (e) => (e.preventDefault(), linkMenu(url, e.clientX, e.clientY)))
   return (
     <>

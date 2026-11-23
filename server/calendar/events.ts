@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.ts'
-import { addressOf, alarmLines, attachLine, block, calendarOf, cn, day, first, linksFile, midOf, personOf, stamp, text, time, tzidOf, wallTime, zoneBlock, type Wall } from './ical.ts'
+import { addressOf, alarmLines, attachLine, block, calendarOf, cn, dateValue, day, first, linksFile, personOf, stamp, text, time, tzidOf, wallTime, zoneBlock, type Wall } from './ical.ts'
 import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { components, contentLine, contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
-import { ruleOfParts, ruleParts, validRule } from './rrule.ts'
-import { isAddress } from '../text/addresses.ts'
+import { ruleOfParts, ruleParts } from './rrule.ts'
+import { midOf } from '../text/addresses.ts'
 import { DAY_MS, hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { Draft } from './sources.ts'
@@ -20,7 +20,7 @@ import type { Draft } from './sources.ts'
  * after the last day. `timeZone` is the IANA zone the times were given in, `endTimeZone` the end's zone if different.
  * `guests` are [{ name, address }]. `reminders` are minutes before the start (negative for after it, such as an
  * all-day event's on the day); [] means never, and missing means Dispatch's default: ten minutes before a timed event,
- * none for an all-day one. `repeat` is an RRULE value (see ruleOf), or null for no repeat.
+ * none for an all-day one. `repeat` is an RRULE value (see requested.ts), or null for no repeat.
  */
 
 export type Organizer = { name: string; address: string }
@@ -67,7 +67,7 @@ export function movedSeries(from: number, was: number, now: number, zone: string
  * the second occurrence of a wall time that repeats when clocks go back, since in the zone it would mean the first.
  */
 export function timeLine(name: string, at: string, { allDay, zone }: { allDay?: boolean; zone?: string | null }) {
-  if (allDay) return `${name};VALUE=DATE:${at.slice(0, 10).replace(/-/g, '')}`
+  if (allDay) return `${name};VALUE=DATE:${dateValue(at)}`
   const wall = knownZone(zone) && !isSecond(Date.parse(at), zone) && wallIn(Date.parse(at), (zone as string))
   return wall ? `${name};TZID=${zone}:${wall}` : `${name}:${stamp(new Date(at))}`
 }
@@ -194,9 +194,9 @@ function zoned(calendar: Component, event: Component, zone: string) {
 }
 
 /** A line named `name` (RECURRENCE-ID, EXDATE) for the occurrence at `at`, written in the same form as the master's DTSTART. */
-function likeStart(name: string, master: Component, at: string) {
+export function likeStart(name: string, master: Component, at: string) {
   const start = (first(master, 'DTSTART') as Line)
-  if (at.length === 10 || start.params.VALUE === 'DATE') return `${name};VALUE=DATE:${at.slice(0, 10).replace(/-/g, '')}`
+  if (at.length === 10 || start.params.VALUE === 'DATE') return `${name};VALUE=DATE:${dateValue(at)}`
   const zone = tzidOf(start)
   if (zone && knownZone(zone)) return `${name};TZID=${start.params.TZID}:${wallIn(Date.parse(at), zone)}`
   return `${name}:${stamp(new Date(at))}`
@@ -276,7 +276,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
   const values = l.value.split(',').map((value) => {
     const read = wallTime(l, zones, value.trim())
     if (!read) return value
-    if (read.allDay) return day(read.wall + Math.round(by / DAY_MS) * DAY_MS).replace(/-/g, '')
+    if (read.allDay) return dateValue(read.wall + Math.round(by / DAY_MS) * DAY_MS)
     // Moved by `wall` ms on the event's zone clock, so a daylight saving change in between doesn't shift the time.
     const instant = value.endsWith('Z') ? (zone ? instantOf(clockMs(read.wall, zone) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
     const tzid = tzidOf(l)
@@ -298,12 +298,10 @@ function wallOf(instant: number, l: Line) {
   return clockMs(instant, hereZone())
 }
 
-const digits = (wall: number) => day(wall).replace(/-/g, '')
-
 /** A time line moved `by` ms later in days, keeping the time of day. */
 function redated(l: Line, zones: Component[], by: number) {
   if (!by) return l
-  const values = l.value.split(',').map((value) => `${digits(dayOf(l, zones, value.trim()) + by)}${value.trim().slice(8)}`)
+  const values = l.value.split(',').map((value) => `${dateValue(dayOf(l, zones, value.trim()) + by)}${value.trim().slice(8)}`)
   return lineOf(l.name, l.params, values.join(','))
 }
 
@@ -318,7 +316,7 @@ function rerule(event: Component, before: Line, zones: Component[]) {
  * the start's time of day in its zone. Used for events that changed from all-day to timed, or back.
  */
 function retimed(l: Line, start: Line, zones: Component[], by: number) {
-  const values = l.value.split(',').map((value) => `${digits(dayOf(l, zones, value.trim()) + by)}${start.value.slice(8)}`)
+  const values = l.value.split(',').map((value) => `${dateValue(dayOf(l, zones, value.trim()) + by)}${start.value.slice(8)}`)
   return lineOf(l.name, start.params, values.join(','))
 }
 
@@ -412,14 +410,6 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
 
 // --- Repeats
 
-/** A rule sent by the window, as `validRule` keeps it; null for no rule. Throws for anything that isn't a valid rule. */
-export function ruleOf(value: string | null | undefined) {
-  if (value == null || value === '') return null
-  const rule = validRule(value)
-  if (!rule) throw new Error(t('That is not a way an event can repeat.'))
-  return rule
-}
-
 /**
  * Rewrites a rule's UNTIL in the form RFC 5545 requires for the event's start: a date for all-day events, else a UTC
  * instant. A date-only UNTIL on a timed event means the end of that day in `zone` (default: the local zone).
@@ -467,8 +457,8 @@ export function splitRule(master: Component, zones: Component[], key: string) {
   // A timed series ends on the previous day in its zone, as the editor's "last day" does (not one second before the
   // occurrence, which would name the occurrence's own day).
   const zone = seriesZone(master) ?? hereZone()
-  const before = day(clockMs(ms(key), zone) - DAY_MS).replace(/-/g, '')
-  const until = start.allDay ? day(ms(key) - DAY_MS).replace(/-/g, '') : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
+  const before = dateValue(clockMs(ms(key), zone) - DAY_MS)
+  const until = start.allDay ? dateValue(ms(key) - DAY_MS) : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
   return {
     before: ruleOfParts({ ...rest, UNTIL: until }),
     after: COUNT ? ruleOfParts({ ...rest, COUNT: Math.max(1, Number(COUNT) - countBefore(master, zones, key)) }) : rrule.value,
@@ -598,56 +588,23 @@ export function answerIn(ics: string, { uid, key, was }: { uid: string; key?: st
   return write(calendar)
 }
 
-/** The attendees of an event in a resource as [{ name, address }], excluding the `ownAddress`. */
-export function guestsOf(ics: string, uid: string, ownAddress: string | null | undefined) {
+/** The attendees of an event in a resource as [{ name, address }], excluding the user's `own` addresses. */
+export function guestsOf(ics: string, uid: string, own: Set<string>) {
   const read = calendarOf(ics)
   const event = read?.events.find((e) => text(e, 'UID') === uid && !first(e, 'RECURRENCE-ID')) ?? read?.events.find((e) => text(e, 'UID') === uid)
   return (event?.lines ?? [])
-    .filter((l) => l.name === 'ATTENDEE' && addressOf(l) !== ownAddress?.toLowerCase())
+    .filter((l) => l.name === 'ATTENDEE' && !own.has(addressOf(l)))
     .map(personOf)
 }
 
-/** Whether `ownAddress` organizes the event in a resource, or nobody does (the user's own event). */
-export function organizes(ics: string, uid: string, ownAddress: string | null | undefined) {
-  const event = calendarOf(ics)?.events.find((e) => text(e, 'UID') === uid)
-  const organizer = event && first(event, 'ORGANIZER')
-  return !organizer || addressOf(organizer) === ownAddress?.toLowerCase()
+/** Whether the calendar owner owns the event (organizes it by one of their `own` addresses, or nobody does) rather than being invited. */
+export const isMine = (event: Component, own: Set<string>) => {
+  const organizer = first(event, 'ORGANIZER')
+  return !organizer || own.has(addressOf(organizer))
 }
 
-const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/
-const isTime = (value: unknown, allDay: boolean) => typeof value === 'string' && (allDay ? DAY_TEXT.test(value) : !Number.isNaN(Date.parse(value)) && !DAY_TEXT.test(value))
-
-/** Validates a request body into a draft with only the draft's fields; throws for unreadable times. */
-export function draftOf(body: Record<string, any> = {}): Draft {
-  const draft: Draft = {}
-  for (const field of (['summary', 'location', 'description'] as const)) if (typeof body[field] === 'string') draft[field] = body[field].slice(0, 20_000)
-  if (body.start != null) {
-    draft.allDay = Boolean(body.allDay)
-    if (!isTime(body.start, draft.allDay) || (body.end != null && !isTime(body.end, draft.allDay))) throw new Error(t('That is not a time an event can have.'))
-    draft.start = draft.allDay ? body.start : new Date(body.start).toISOString()
-    if (body.end != null) draft.end = draft.allDay ? body.end : new Date(body.end).toISOString()
-    if (draft.end && ms(draft.end) < ms((draft.start as string))) throw new Error(t('An event cannot end before it starts.'))
-    if (typeof body.timeZone === 'string' && knownZone(body.timeZone)) draft.timeZone = body.timeZone
-    if (!draft.allDay && typeof body.endTimeZone === 'string' && knownZone(body.endTimeZone)) draft.endTimeZone = body.endTimeZone
-  }
-  if (Array.isArray(body.guests)) {
-    draft.guests = body.guests
-      .filter((g) => typeof g?.address === 'string' && isAddress(g.address.trim()))
-      .map((g) => ({ name: typeof g.name === 'string' ? g.name.trim() : '', address: g.address.trim().toLowerCase() }))
-  }
-  // At most five (Google's limit), from four weeks before the start to a day after.
-  if (Array.isArray(body.reminders))
-    draft.reminders = [...new Set(body.reminders.filter((m) => Number.isFinite(m) && m >= -1440 && m <= 40320).map(Math.round))].sort((a, b) => a - b).slice(0, 5)
-  if (body.meeting === true) draft.meeting = true
-  // Files linked on the web, at most 25 (Google's limit).
-  if (Array.isArray(body.files)) {
-    draft.files = body.files
-      .filter((f) => typeof f?.url === 'string' && /^https:\/\/\S+$/i.test(f.url))
-      .slice(0, 25)
-      .map((f) => ({ name: typeof f.name === 'string' ? f.name.trim().slice(0, 255) : '', url: f.url, type: typeof f.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(f.type) ? f.type : null }))
-  }
-  if ('repeat' in body) draft.repeat = ruleOf(body.repeat)
-  if (typeof body.mail?.messageId === 'string' && body.mail.messageId.trim())
-    draft.mail = { messageId: body.mail.messageId.trim(), subject: typeof body.mail.subject === 'string' ? body.mail.subject.slice(0, 1000) : null }
-  return draft
+/** Whether the event with `uid` in a resource is the user's own (`isMine`). */
+export function organizes(ics: string, uid: string, own: Set<string>) {
+  const event = calendarOf(ics)?.events.find((e) => text(e, 'UID') === uid)
+  return !event || isMine(event, own)
 }

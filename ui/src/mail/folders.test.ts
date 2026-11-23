@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { folderName, mayIn, sidebarFolders, unfoldedFolders } from './folders'
+import { folderName, sidebarFolders, unfoldedFolders } from './folders'
+import { mayIn } from '../../../server/mail/foldernames.ts'
 import { setLanguage } from '../i18n'
 import type { Folder } from '../../../server/api/mail.js'
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { replyDraft, signatureBlock } from './drafts'
+import { replyDraft } from './drafts'
+import { signatureBlock } from './signatures'
 import { mentionsAttachment, ownText } from './forgotten'
 import { setLanguage } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'

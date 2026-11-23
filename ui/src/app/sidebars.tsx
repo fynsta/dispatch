@@ -1,4 +1,4 @@
-import { FEEDS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { CalendarSidebar } from '../calendar/CalendarSidebar'
 import { FeedsSidebar } from '../mail/FeedsSidebar'
 import { splitsIn, unreadIn } from '../mail/searches'

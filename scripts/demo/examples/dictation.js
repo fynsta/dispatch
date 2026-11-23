@@ -2,7 +2,7 @@
 // though heard as "Ana", a spoken command, "lösch das", and Tidy up. Dictation hears the tone speak() sounds, and the
 // seed's `voice.phrases` say what each phrase is heard as.
 // Film it with SPEED=1: the audio keeps real time, which the page's faster clock would outrun.
-async ({ sleep, $, say, press, keydown, keyHere, click, row, speak }) => {
+async ({ sleep, $, say, press, keydown, keyHere, click, row, speak, sent }) => {
   const seen = []
   const strip = () => $('.dictation')?.textContent.replace(/\s+/g, ' ').trim() ?? 'no strip'
   // What is written above the signature, read without moving the caret, as top() would.
@@ -45,7 +45,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click, row, speak }) => {
   await say('Nothing is sent until you send it', 1600)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
   await say('')
-  await sleep(6500)
+  await sent()
   seen.push(`composer: ${$('.composer') ? 'open' : 'closed'}`)
   return seen
 }

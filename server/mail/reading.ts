@@ -1,5 +1,4 @@
 import libmime from 'libmime'
-import { listAccounts } from '../accounts/accounts.ts'
 import { ownAddresses } from './identities.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
@@ -12,12 +11,14 @@ import { attachedFor } from '../bookings/flights.ts'
 import { bookedIn, gmailAddsUntil } from '../bookings/inMail.ts'
 import { checked } from './checked.ts'
 import { bounceOf, isOriginal, isReport } from './bounce.ts'
+import { isCalendarFile } from './filekinds.ts'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.ts'
 import { invitationOf, inviteOf, meetingAsk } from './invitations.ts'
 import { listOf } from './lists.ts'
 import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
 import { fileName } from '../text/filenames.ts'
+import { t } from '../text/words.ts'
 import { deceptiveLinks, hintsOf, spamHintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
 import { standingWarnings } from '../trust/warnings.ts'
@@ -78,7 +79,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
   const invitation = inviteOf(account, parsed)
   const meeting = meetingAsk(parsed, invitation)
   const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
-  const own = listAccounts().map((a: MailAccount) => a.email)
+  const own = ownAddresses()
   const hintsKnowing = (people: Set<string>) => checked('who sent it', () => hintsOf(parsed, { account, known: people, own }), [])
   const sender = people(parsed.from)[0]?.address?.toLowerCase()
   const hints = [...hintsKnowing(known), ...(inSpam ? checked('why it is spam', () => spamHintsOf(parsed, { account, names: written }), []) : [])]
@@ -108,7 +109,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     mark,
     receipt,
     // Without flags, as offline, whether a receipt was sent is unknown.
-    asksReceipt: parsed.flags && receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: !trusted }),
+    asksReceipt: parsed.flags && receiptAsked(parsed, { flags: parsed.flags, own, careful: !trusted }),
     action: trusted && actionOf(parsed.html || null, people(parsed.from)[0]?.address),
     // A cancellation number (such as a PIN) isn't a code to copy.
     code: trusted && !flights.length && !hotels.length && !Object.keys(others).length && codeOf({ subject: parsed.subject, text: parsed.text, html: parsed.html || null }),
@@ -192,7 +193,7 @@ export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bo
       (a) =>
         !a.related &&
         !(a.alternative && !a.filename) &&
-        !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) &&
+        !(invite && !a.filename && isCalendarFile(a)) &&
         !isReport(a) &&
         !(receipt && isReceiptPart(a)),
     )
@@ -201,7 +202,7 @@ export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bo
       filename:
         a.filename ??
         (bounce && isOriginal(a)
-          ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml')
+          ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml', t('Message'))
           : attachmentName(a, a.index)),
     }))
 }
@@ -211,7 +212,7 @@ export function attachmentName(a: Pick<Attachment, 'filename' | 'contentType' | 
   if (a.filename) return a.filename
   if (/^message\/rfc822$/i.test(a.contentType) && a.content) {
     const subject = headerIn(headOf(a.content.toString('utf8')), 'subject')
-    return fileName(subject && libmime.decodeWords(subject), 'eml')
+    return fileName(subject && libmime.decodeWords(subject), 'eml', t('Message'))
   }
   return `attachment-${index + 1}`
 }

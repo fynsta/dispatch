@@ -2,7 +2,7 @@ import { findAccount, getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as cached from './cacheReading.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { keepLinks } from '../calendar/links.ts'
-import { identities } from './identities.ts'
+import { addressesOf, identities } from './identities.ts'
 import { enrich, fromCopy, messageOf, readMessage } from './reading.ts'
 import { checked } from './checked.ts'
 import { learnOrganizer, meetingOfMail } from './invitations.ts'
@@ -10,12 +10,13 @@ import * as outbox from './outbox.ts'
 import { providerOf } from './providers.ts'
 import { roleSearch } from './foldernames.ts'
 import { idQuery } from '../text/addresses.ts'
-import { serversOnly, tokens } from '../query.ts'
+import { isMe, serversOnly, tokens } from '../query.ts'
 import * as sync from './sync.ts'
 import type { MailAccount } from './imap.ts'
 import type { Conversation, Folder, Item, Message, Moved, Summary } from '../api/mail.js'
 import type { Back, To } from './outboxActions.ts'
-import type { Split } from './splits.ts'
+import { splitsOf, type Split } from './splits.ts'
+import type { SavedSearch } from '../api/settings.js'
 import type { Parsed } from './messages.ts'
 import * as cachePages from './cachePages.ts'
 import * as reading from '../calendar/reading.ts'
@@ -65,7 +66,7 @@ export const sourceOf = (id: string): Source => added.get(id)?.source ?? mailSou
  * on other accounts Starred is the starred mail wherever it is. Null if neither applies.
  */
 export async function roleView(account: MailAccount, role: string): Promise<{ path?: string; query?: string } | null> {
-  const query = roleSearch(account.kind, role)
+  const query = roleSearch(account, role)
   if (query) return { query }
   const path = await mailFolders.folderFor(account, role).catch(() => undefined)
   if (path) return { path }
@@ -167,27 +168,30 @@ function mailSource(account: MailAccount): Source {
 }
 
 /**
- * The inbox's splits (`split` as splits.ts defines it) with each query the cache can't answer (larger:, category:,
- * is:important…) replaced by the Message-IDs of the inbox mail the server finds for it, which the cache can match;
- * left as written those terms would match nothing. Only the newest of them (SPLIT_MOST).
+ * A split's query as the cache can answer it: one with terms only the server can (larger:, category:, is:important…)
+ * becomes the Message-IDs of the inbox mail the server finds for it, the newest SPLIT_MOST; left as written those terms
+ * would match nothing. `own` is what `me` means.
  */
-async function onServer(account: MailAccount, split?: Split | null) {
-  const { labels } = providerOf(account)
-  if (!split?.queries.some((q) => serversOnly(q, { labels }))) return split
-  const queries = await Promise.all(
-    split.queries.map(async (q) => {
-      if (!serversOnly(q, { labels })) return q
-      const found = await finding.search(account, 'INBOX', `${q} in:inbox`, split.own, SPLIT_MOST)
-      return (
-        found
-          .flatMap((m) => (m.messageId ? [idQuery(m.messageId)] : []))
-          .join(' OR ') || 'rfc822msgid:none@dispatch.invalid'
-      )
-    }),
-  )
-  return { ...split, queries }
+async function answerable(account: MailAccount, query: string, own: string[]) {
+  if (!serversOnly(query, providerOf(account))) return query
+  const found = await finding.search(account, 'INBOX', `${query} in:inbox`, own, SPLIT_MOST)
+  return found.flatMap((m) => (m.messageId ? [idQuery(m.messageId)] : [])).join(' OR ') || 'rfc822msgid:none@dispatch.invalid'
 }
 const SPLIT_MOST = 500
+
+/** The inbox's splits (`split` as splits.ts defines it), each query `answerable`. */
+const onServer = async (account: MailAccount, split?: Split | null) =>
+  split && { ...split, queries: await Promise.all(split.queries.map((q) => answerable(account, q, split.own))) }
+
+/**
+ * The saved searches, those that split the account's inbox with their queries `answerable`, so what the unread counts and
+ * notifications match the account's mail with is what its split lists hold; one the server can't answer now stays as written.
+ */
+export const answerableSplits = (account: MailAccount, searches: SavedSearch[] = []) => {
+  const splitting = new Set(splitsOf(searches, account.id))
+  const own = addressesOf(account)
+  return Promise.all(searches.map(async (s) => (splitting.has(s) ? { ...s, query: await answerable(account, s.query, own).catch(() => s.query) } : s)))
+}
 
 /** A page of a cached folder, newest first (or `oldest` first), starting after the cursor `at` ("cache:date uid"), with the cursor for the next page and how many messages follow. */
 function kept(account: MailAccount, path: string, at: string | number | null | undefined, split: Split | null | undefined, oldest: boolean, size = PAGE) {
@@ -209,7 +213,7 @@ function kept(account: MailAccount, path: string, at: string | number | null | u
  */
 async function find(account: MailAccount, path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
   // `me` (from:me) means any of the account's addresses.
-  const own = tokens(q).some((t) => t.key && t.value.toLowerCase() === 'me')
+  const own = tokens(q).some((t) => t.key && isMe(t.value))
     ? (await identities(account)).map((i) => i.email)
     : []
   // As for a folder's list: a cursor from a cache that is gone ends the search.
@@ -222,7 +226,7 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
     (!deep && String(at ?? '').startsWith('imap:'))
   )
     return server()
-  const places = await finding.searchFolders(account, path, q, { wide: true })
+  const places = await finding.searchFolders(account, path, q)
   const known = places.filter((p) => cached.folder(account.id, p.path))
   // A folder the cache doesn't hold (e.g. a Gmail label) is searched entirely on the server.
   const everywhere = known.length < places.length

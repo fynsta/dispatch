@@ -1,4 +1,7 @@
 import { fold } from '../../../server/text/fold.ts'
+import { oneEditApart } from '../../../server/text/typos.ts'
+import { entriesIn, formatPerson, isRoleAddress, localOf, nameOf, personIn } from '../../../server/text/addresses.ts'
+import { peopleQuoted } from '../../../server/mail/quotedmail.ts'
 import type { VoiceLanguage } from '../../../server/api/voice.js'
 
 /**
@@ -75,9 +78,6 @@ export function commandEdit(before: string, command: 'line' | 'paragraph' | 'bul
   return { remove, insert: `${atLineStart ? '' : '\n'}${command === 'bullet' ? '- ' : '> '}` }
 }
 
-// Address local parts that name a role, not a person.
-const ROLES = new Set('info kontakt contact hello hallo hi mail office team support service help sales admin noreply no-reply donotreply newsletter news billing invoice invoices rechnung post buero büro jobs hr press presse'.split(' '))
-
 /**
  * Names from recipient lines, as words the recogniser should expect: "Anna Weber <anna@example.org>" gives Anna Weber,
  * and a bare address such as "jonas.mueller@…" gives Jonas Mueller when its local part reads as a name.
@@ -85,15 +85,17 @@ const ROLES = new Set('info kontakt contact hello hallo hi mail office team supp
 export function namesIn(...lists: string[]): string[] {
   const names: string[] = []
   for (const list of lists)
-    for (const entry of list.split(/[,;]/)) {
-      const name = entry.replace(/<[^>]*>/, '').replace(/["']/g, '').trim()
-      if (name && !name.includes('@') && /\p{L}/u.test(name) && !/\d/.test(name)) names.push(name)
-      else if (name.includes('@')) {
-        const local = name.split('@')[0].split('+')[0]
-        if (ROLES.has(local.toLowerCase())) continue
-        const parts = local.split(/[._-]/).filter((p) => /^\p{L}{2,}$/u.test(p))
-        if (parts.length && parts.length <= 3 && parts.length === local.split(/[._-]/).length) names.push(parts.map((p) => p[0].toUpperCase() + p.slice(1)).join(' '))
+    for (const entry of entriesIn(list)) {
+      const { name: written, address } = personIn(entry)
+      const name = nameOf(written, address)
+      if (name) {
+        if (/\p{L}/u.test(name) && !/\d/.test(name)) names.push(name)
+        continue
       }
+      const local = localOf(address).split('+')[0]
+      if (!address.includes('@') || isRoleAddress(address)) continue
+      const parts = local.split(/[._-]/).filter((p) => /^\p{L}{2,}$/u.test(p))
+      if (parts.length && parts.length <= 3 && parts.length === local.split(/[._-]/).length) names.push(parts.map((p) => p[0].toUpperCase() + p.slice(1)).join(' '))
     }
   return [...new Set(names)]
 }
@@ -105,21 +107,8 @@ export function textOfHtml(html: string): string {
   return new DOMParser().parseFromString(broken, 'text/html').body.textContent ?? ''
 }
 
-/**
- * Names found in a quoted conversation's headers: "On …, Anna Weber <anna@…> wrote:", "Am … schrieb Anna Weber:", and
- * the From, To and Cc lines of a forwarded message.
- */
-export function namesInQuote(text: string): string[] {
-  const lines = text.split('\n').map((l) => l.replace(/^[>\s]+/, ''))
-  const found: string[] = []
-  for (const line of lines) {
-    const wrote = /^On .+, (.+?) wrote:$/.exec(line) ?? /^Am .+? schrieb (.+?):$/.exec(line)
-    const header = /^(?:From|To|Cc|Von|An|Kopie):\s*(.+)$/i.exec(line)
-    if (wrote) found.push(...namesIn(wrote[1]))
-    if (header) found.push(...namesIn(header[1]))
-  }
-  return [...new Set(found)]
-}
+/** Names found in a quoted conversation's attribution lines ("On …, Anna Weber <anna@…> wrote:") and headers. */
+export const namesInQuote = (text: string): string[] => namesIn(...peopleQuoted(text).map(formatPerson))
 
 // Common words that must never be corrected to a name, even when they sound like one.
 const COMMON = new Set([...GERMAN, ...ENGLISH, ...'hi hey dear thanks thank yes no okay ok see then there here this these those our your their his her its my me him them us oh ah'.split(' ')])
@@ -155,17 +144,6 @@ function soundOf(word: string): string {
   return (first + w.replace(/[aeiou]/g, '')).replace(/(.)\1+/g, '$1')
 }
 
-/** Levenshtein distance: the number of single-letter edits to turn `a` into `b`. */
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-    row = next
-  }
-  return row[b.length]
-}
-
 /**
  * Corrects the spelling of words in `text` that sound like one of `names` (or a first or last name part of one):
  * "Hi Finn" becomes Fynn, "ask Grazeggers" or "Greg Eggers" becomes Grzegorz. Only capitalised words are considered
@@ -189,7 +167,7 @@ export function withNames(text: string, names: string[]): string {
     if (key.length < 2) return undefined
     if (known.has(key)) return known.get(key) ?? undefined
     if (key.length < 5) return undefined
-    const close = [...known.entries()].filter(([k, n]) => n && Math.abs(k.length - key.length) <= 1 && distance(k, key) <= 1)
+    const close = [...known.entries()].filter(([k, n]) => n && oneEditApart(k, key))
     return close.length === 1 ? close[0][1]! : undefined
   }
   // First try a name heard as two words ("Greg Eggers"), then each word alone.

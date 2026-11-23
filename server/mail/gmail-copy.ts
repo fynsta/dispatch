@@ -4,6 +4,7 @@ import * as cached from './cacheReading.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as folders from './folders.ts'
+import { providerOf } from './providers.ts'
 
 /*
  * On Gmail a message exists once and appears in every folder at the same time: folders are views of its labels. Inbox
@@ -134,7 +135,7 @@ function reconcile(account: Account, roles: Roles, state: State) {
  * the snapshot so cancelling it can restore the messages (`putBack`). Null for non-Gmail accounts.
  */
 export async function taken(account: Account, emailIds: string[]): Promise<Taken | null> {
-  if (account.kind !== 'google' || !emailIds.length) return null
+  if (!providerOf(account).labels || !emailIds.length) return null
   const roles = await rolesOf(account)
   return { roles, states: [...statesOf(account, roles, emailIds).values()] }
 }

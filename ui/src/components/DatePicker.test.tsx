@@ -1,16 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n'
 import { DatePicker } from './DatePicker'
 
 afterEach(() => setLanguage('en'))
 
 describe('DatePicker', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 1) }))
+  afterEach(() => vi.useRealTimers())
+
   it('shows its day in words, and picks another from the month with a click', () => {
     const picked = vi.fn()
     render(<DatePicker label="Start date" value="2026-11-08" onChange={picked} />)
     const value = screen.getByRole('button', { name: 'Start date' })
-    expect(value).toHaveTextContent('Sun, Nov 8, 2026')
+    expect(value).toHaveTextContent('Sun, Nov 8')
     fireEvent.click(value)
     expect(screen.getByRole('dialog', { name: 'Start date' })).toHaveTextContent('November 2026')
     expect(screen.getByRole('gridcell', { name: 'Sunday, November 8, 2026' })).toHaveAttribute('aria-selected', 'true')
@@ -53,7 +56,7 @@ describe('DatePicker', () => {
   it('says its day and month in German', () => {
     setLanguage('de')
     render(<DatePicker label="Beginn" value="2026-11-08" onChange={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Beginn' })).toHaveTextContent('So., 8. Nov. 2026')
+    expect(screen.getByRole('button', { name: 'Beginn' })).toHaveTextContent('So., 8. Nov.')
     fireEvent.click(screen.getByRole('button', { name: 'Beginn' }))
     expect(screen.getByRole('button', { name: 'Monat danach' })).toBeInTheDocument()
   })

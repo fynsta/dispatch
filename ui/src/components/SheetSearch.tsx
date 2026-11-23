@@ -2,6 +2,7 @@ import { Search, X } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
+import { Action } from './Action'
 
 /** A sheet's own search field. Esc clears what is typed before it closes the sheet. */
 export function SheetSearch({
@@ -36,11 +37,7 @@ export function SheetSearch({
           } else onKeyDown?.(e)
         }}
       />
-      {query && (
-        <button className="icon" title={t('Clear search')} aria-label={t('Clear search')} onClick={() => onQuery('')}>
-          <X size={13} />
-        </button>
-      )}
+      {query && <Action icon={<X size={13} />} label={t('Clear search')} onClick={() => onQuery('')} />}
     </div>
   )
 }

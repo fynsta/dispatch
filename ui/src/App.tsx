@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
-import { idQuery } from '../../server/text/addresses.ts'
-import { call, CONTACTS, FEEDS, focusedWindow } from './api'
-import { parseLink, resolveLink } from './links'
+import { call, CONTACTS, focusedWindow } from './api'
+import { FEEDS } from '../../server/mail/listed.ts'
+import { isFeed } from './mail/threadFacts'
+import { folderAt } from './mail/folders'
 import { focusBack } from './focusBack'
 import type { ReaderControl } from './mail/Reader'
 import { useImages } from './mail/reading'
-import type { View } from './app/view'
 import { Kbd } from './components/Kbd'
-import { sizeKey, type Thread } from './mail/threads'
+import { sizeKey, subjectOf, type Thread } from './mail/threads'
 import { feedActions } from './app/feeds'
 import { folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
-import { runAction } from './app/actions'
+import { runPressed } from './app/actions'
 import { appCommands } from './app/commands'
 import { DataProvider, useData } from './app/data'
 import { ToastProvider } from './app/toast'
@@ -21,7 +21,8 @@ import { ScreenProvider, useScreen, useShared } from './app/screen'
 import type { Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
-import { plainWords, useFound } from './app/useFound'
+import { useFound } from './app/useFound'
+import { plainWords } from '../../server/query.ts'
 import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
 import { providerOf } from '../../server/mail/providers.ts'
@@ -32,26 +33,25 @@ import { useExtensions } from './extensions/useExtensions'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
 import { useMailFiles } from './app/useMailFiles'
-import { listKey } from './app/useMailList'
 import { ListProvider, useLists } from './app/listing'
 import { usePeople } from './app/usePeople'
 import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { listOf, listTitle, offNotice, sectionOf, sectionsOn, windowTitle } from './app/sections'
+import { listOf, listTitle, sectionsOn, windowTitle } from './app/sections'
 import { sectionOn } from '../../server/sections.ts'
 import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
 import type { AppScope } from './app/scope'
 import { useSettingsActions } from './app/settings'
 import { useNavigation } from './app/useNavigation'
+import { useLinks } from './app/useLinks'
 import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
 import { MailList } from './app/list'
 import type { Draft, Saved } from '../../server/api/compose.js'
 import type { Invite } from '../../server/api/calendar.js'
-import type { Summary } from '../../server/api/mail.js'
 import { useFileDrop } from './app/useFileDrop'
 import { useTour } from './app/useTour'
 
@@ -77,7 +77,7 @@ function Main() {
   const looking = useView()
   const {
     accounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, bodies, conversations, settings,
-    saveSettings, k, desktop, identities, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
+    saveSettings, k, desktop, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
   const { section, view, setView, show, showSection, search } = looking
@@ -86,12 +86,6 @@ function Main() {
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
   const room = useRoom({ pane, settings, saveSettings })
-  // A window opened at one thing shows only that (see focusedWindow): nothing until its link arrives. `lone` means a
-  // single conversation, and its window closes when the user goes back or the conversation leaves.
-  const [arrived, setArrived] = useState(!focusedWindow)
-  const [lone, setLone] = useState(false)
-  // The ID of a message of the conversation a lone window shows.
-  const loneOpened = useRef<string | null>(null)
   const [safetyVersion, setSafetyVersion] = useState(0)
   /** Fetches mail again, for its warnings and what they hold back (its bookings, its page) to be worked out anew. */
   const recheckSafety = () => {
@@ -120,7 +114,6 @@ function Main() {
   })
 
   const calendar = useCalendar()
-  const tasks = useTasks({ openMail })
   const booking = useBooking()
   const extensions = useExtensions({ settings, saveSettings, notify, remember: screen.remember, keymap: data.keymap })
   const { dayShown } = calendar
@@ -128,7 +121,6 @@ function Main() {
   // Feeds are their own source: they get most of what mail has, except answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
-  const isFeed = (t: Thread) => t.accountId === FEEDS
   const inContacts = view.account === CONTACTS
   // The calendar or Tasks is showing in place of the list and the reader.
   const elsewhere = section === 'calendar' || section === 'tasks'
@@ -141,24 +133,24 @@ function Main() {
   const sections = sectionsOn(settings)
   // All accounts (inboxes and other folders combined) exists with more than one account, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
-  /** The inbox a message of `accountId` is listed in: All accounts' inbox, or its own account's when All accounts is off. */
-  const inboxFor = (accountId?: string): View => (accountId && !together ? { account: accountId } : {})
   /** The account new mail is written from: the account shown, else the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
-  const nav = useNavigation({ together, calendar, sections, openAlone, besideList, recheckSafety })
-  const { searching, searchFor, dismissWarning, closeSearch, cycleInbox } = nav
+  const nav = useNavigation({ together, calendar, sections, besideList })
+  const { searching, searchFor, cycleInbox, inboxFor, openAlone, openMail } = nav
+  const tasks = useTasks({ openMail })
 
   // Composing and sending.
   const composer = useCompose({ images, writingAccount })
   const {
-    composing, closed, shownConversation, refreshTemplates, editDraft, showDraft, openWindow, writeTo, writeLink, replyFromNotification,
+    composing, closed, shownConversation, refreshTemplates, editDraft, showDraft, openWindow, writeTo, replyFromNotification,
     send, sendLater, editScheduled,
   } = composer
+  const { arrived, lone, openLink } = useLinks({ composer, calendar, tasks, nav })
 
   // Mail as files: print, save and import.
   const files = useMailFiles({ reader, images })
-  const { look, download, importFolder, importInput } = files
+  const { look, importFolder, pickImport, exportFolder } = files
 
   // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
   // a feed item has nobody to show.
@@ -173,7 +165,7 @@ function Main() {
     dayShown,
     roomForPerson: space.roomForPerson,
     writingAccount,
-    showDraft,
+    write: (accountId, to) => showDraft({ draft: { ...composer.newDraft(accountId), to } }),
     searchFor,
     showView: () => setView({}),
     showPeople: () => showSection('people'),
@@ -220,17 +212,9 @@ function Main() {
     recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
-  // A conversation's own window closes once it has shown the conversation and the conversation is gone (done, deleted
-  // or moved). The list may advance to the next conversation, which isn't this window's.
-  useEffect(() => {
-    if (!lone) return
-    const shown = loneOpened.current
-    if (shown === null) loneOpened.current = openThread?.latest.id ?? null
-    else if (!openThread?.messages.some((m) => m.id === shown)) window.close()
-  }, [lone, openThread])
   useEffect(() => {
     if (!focusedWindow || !arrived) return
-    document.title = lone ? openThread?.subject || t('(no subject)') : windowTitle(section, placeShown)
+    document.title = lone ? subjectOf(openThread?.subject) : windowTitle(section, placeShown)
   })
 
   /**
@@ -265,14 +249,14 @@ function Main() {
   function removeInvite(invite: Invite) {
     if (!invite.event) return
     const thread = openThread
-    const done = thread && !isDoneless(thread) && !isFeed(thread)
+    const done = thread && doable(thread)
     calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }, { now: true, then: done ? () => markDone([thread]) : undefined })
   }
 
   // After answering an invitation, a conversation that is just that message is marked done.
   function answeredInvite() {
     const thread = openThread
-    if (thread?.messages.length === 1 && !isDoneless(thread) && !isFeed(thread)) markDone([thread])
+    if (thread?.messages.length === 1 && doable(thread)) markDone([thread])
   }
 
   function showOriginal() {
@@ -282,39 +266,15 @@ function Main() {
 
   const fileDrop = useFileDrop({ writingAccount, files, composer })
 
-  /** Handles a dispatch: link (from Shortcuts or a script): opens the composer, a search or a folder, but leaves a message being written alone. */
-  function openLink(url: string) {
-    setArrived(true)
-    const link = parseLink(url)
-    if (!link) return notify(t('Dispatch does not know the link {url}.', { url }), false, 6000)
-    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: inFeeds ? undefined : view.account })
-    if ('error' in target) return notify(target.error, false, 6000)
-    if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
-    const to = 'calendar' in target ? 'calendar' : 'tasks' in target ? 'tasks' : 'view' in target ? sectionOf(target.view) : 'mail'
-    if (!sectionOn(settings, to)) return notify(offNotice(to), false, 6000)
-    if (composing) return notify(t('Send or close this message first.'), false, 6000)
-    if ('calendar' in target) return calendar.openLink(target.calendar)
-    if ('tasks' in target) return tasks.openLink(target.tasks)
-    if ('message' in target) return setOverlay(null), setLone(focusedWindow), void openMail(target.message.messageId, target.message.accountId)
-    setReading(false)
-    if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
-    setOverlay(null)
-    setView(target.view)
-    if (target.search) searchFor(target.search)
-    else closeSearch()
-  }
-
-  /** Runs a command picked in the menu bar like the palette would; while composing, it is ignored so the message is kept. */
+  /** Runs a command picked in the menu bar as its key would, saying why where it can't; while composing, it is ignored so the message is kept. */
   function runCommand(id: string) {
     if (id === 'palette') return void runShortcut(id)
     if (composing) return
     setOverlay(null)
-    // File → Save Search reports when there is nothing to save or it is already saved, where ⌘K just hides the command.
-    if (id === 'save-search') return saveSearch()
-    if (!runAction(id, scope)) appCommands(scope).find((c) => c.id === id)?.run()
+    if (!runPressed(id, scope)) appCommands(scope).find((c) => c.id === id)?.run()
   }
 
-  const settingsOps = useSettingsActions()
+  const settingsOps = useSettingsActions({ recheckSafety })
 
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
 
@@ -327,7 +287,7 @@ function Main() {
     taskFrom: tasks.tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
     unfollow: feedOps.confirmUnfollow,
   })
-  const { markDone, isDoneless, isGmail } = triage
+  const { markDone, doable, isGmail } = triage
 
   /** The message that R, A and F reply to or forward (if the reader has one chosen) and the text selected in it. */
   const answering = () => (openThread ? reader.current?.answering() : undefined)
@@ -352,32 +312,6 @@ function Main() {
     if (inFeeds) refreshFolders().catch(() => {})
   }
 
-  /**
-   * Opens the conversation of the message with this Message-ID on its own, in `accountId` when known. If the local mail
-   * copy doesn't have it, a search of all mail finds it, shown over the inbox (or its `split`).
-   */
-  async function openMail(messageId: string, accountId?: string, split?: string) {
-    const message = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
-    if (!message) return findMail(messageId, accountId, split)
-    openAlone(message)
-  }
-
-  /** Opens a message's conversation on its own: Mail shows once it is fetched, and closing it goes back to where it was opened from. */
-  function openAlone(message: Summary) {
-    const from = section
-    lists.mail.openAlone(message, () => showSection('mail'), () => showSection(from))
-  }
-
-  function findMail(messageId: string, accountId?: string, split?: string) {
-    const where = { ...inboxFor(accountId), ...(split && { split }) }
-    const query = idQuery(messageId)
-    lists.mail.pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
-    setView(where)
-    searchFor(query)
-    // Blur the search field so keys go to the conversation, as after searching with ↵.
-    setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur())
-  }
-
   function trust(address: string) {
     saveSettings({ imagesFrom: [...new Set([...(settings.imagesFrom ?? []), address])] })
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
@@ -385,7 +319,7 @@ function Main() {
 
   // Saved searches and the inbox splits made from them.
   const saved = useSearches({ searchFor, markDone })
-  const { searches, splitShown, saveSearch } = saved
+  const { searches, splitShown } = saved
 
   const runShortcut = (id: string): boolean => shortcut(id, scope)
 
@@ -394,7 +328,7 @@ function Main() {
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, reminders: data.reminders, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
   // Creating, changing and deleting the user's folders from ⌘K and the sidebar menus.
-  const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, importInput, download })
+  const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, pickImport, exportFolder })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
 
@@ -408,7 +342,7 @@ function Main() {
     everyone: people.everyone,
   })
 
-  const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
+  const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
   const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   // What of the section a window's title names: the search, or the list, but nothing where the section shows all of itself.
@@ -422,7 +356,10 @@ function Main() {
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
   // A shortcut's first key formatted for hints and tours.
-  const kb = (id: string) => k(id) && <Kbd key={id} keys={k(id)!} />
+  const kb = (id: string) => {
+    const keys = k(id)
+    return keys ? <Kbd key={id} keys={keys} /> : ''
+  }
 
   const tour = useTour({
     calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,
@@ -437,7 +374,7 @@ function Main() {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
-    dismissWarning, elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, isFeed, kb,
+    elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
@@ -457,5 +394,5 @@ function Main() {
     )
 
   const messageList = <MailList {...scope} found={found} hovered={hovered} fetchAhead={fetchAhead} />
-  return <AppLayout {...scope} messageList={messageList} overlays={<AppOverlays {...scope} commands={() => appCommands(scope)} />} />
+  return <AppLayout {...scope} runShortcut={runShortcut} messageList={messageList} overlays={<AppOverlays {...scope} commands={() => appCommands(scope)} />} />
 }

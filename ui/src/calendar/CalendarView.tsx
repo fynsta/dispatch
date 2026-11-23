@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
-import { daysOf, useWeekStart, eventAfter, eventStyle, isAllDay, keyOf, movableIn, onDay, spanOf, stateOf, step, titleOf, whenOf, type Mode } from './calendar'
+import { useWeekStart } from '../weekStart'
+import { daysOf, eventAfter, eventStyle, isAllDay, keyOf, movableIn, spanOf, stateOf, step, titleOf, type Mode } from './calendar'
 import { zoneName } from '../dates'
-import { daysBetween, msOf, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
+import { daysBetween, msOf, onDay, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import { AllDay, emptyMenuOn, eventTip, Hours, useCalendarLooks, useFollow, useOccurrences, useScrolledTo, useSettled } from './grid'
 import { useZoneHours } from './zones'
 import { ANSWERS } from './answers'
@@ -10,7 +11,9 @@ import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { locale, t } from '../i18n'
-import { clock } from '../times'
+import { clock, dayText, fixedDay, spanText } from '../times'
+import { Action } from '../components/Action'
+import { below } from '../components/ContextMenu'
 import { Empty } from '../components/EmptyArt'
 import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
@@ -161,7 +164,7 @@ function MonthGrid({
               onContextMenu={emptyMenuOn(day, onEmptyMenu)}
               {...drag.onto(day)}
             >
-              <button className="month-date" aria-label={new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)} onClick={() => onShowDay(day)}>
+              <button className="month-date" aria-label={fixedDay(day)} onClick={() => onShowDay(day)}>
                 {day.getDate()}
               </button>
               {tasks && <DayTasks day={day} tasks={tasks} accounts={accounts} />}
@@ -174,7 +177,7 @@ function MonthGrid({
                       .filter(Boolean)
                       .join(' ')}
                     style={eventStyle(colors(o))}
-                    title={eventTip(o, day)}
+                    title={eventTip(o)}
                     {...drag.from(o, day)}
                     onClick={() => onOpen(o)}
                     onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
@@ -262,7 +265,7 @@ export const CalendarView = forwardRef<
   const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
   useEffect(() => {
     if (!wanted || !occurrences) return
-    const found = occurrences.find((o) => o.uid === wanted.uid && startOfDay(new Date(o.start)).getTime() <= wanted.day && wanted.day < Date.parse(o.end))
+    const found = occurrences.find((o) => o.uid === wanted.uid && onDay(o, new Date(wanted.day)))
     if (found) (setSelected(found.id), setOpen(found.id), setWanted(null))
   }, [occurrences, wanted])
   // An event in no calendar (such as an unanswered invitation) only shows its day.
@@ -334,6 +337,15 @@ export const CalendarView = forwardRef<
         case 'calendar-duplicate':
           if (chosen) actions.duplicate(chosen.id)
           return Boolean(chosen)
+        case 'calendar-move':
+          if (chosen) actions.moveTo(chosen.id)
+          return Boolean(chosen)
+        case 'calendar-menu': {
+          const shown = document.querySelector('.calendar .selected')
+          const { x, y } = shown ? below(shown) : { x: 0, y: 0 }
+          if (chosen) onMenu(chosen, x, y)
+          return Boolean(chosen)
+        }
         default: {
           const said = ANSWERS.find(({ key }) => id === key || id === `${key}-quietly`)
           // Only invitations have an answer.
@@ -353,7 +365,7 @@ export const CalendarView = forwardRef<
 
   const key = useKey()
   const openOne = (o: Occurrence) => (setSelected(o.id), setOpen(o.id))
-  const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: openOne, onPick: (o) => setSelected(o.id) })
+  const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, keyed: true, actions, onOpen: openOne, onPick: (o) => setSelected(o.id) })
   const opened = open ? list.find((o) => o.id === open) : null
   const shown = calendars.filter((c) => !c.hidden)
 
@@ -361,15 +373,11 @@ export const CalendarView = forwardRef<
     <div className="calendar">
       <SectionHead title={titleOf(mode, days)}>
         <div className="calendar-nav">
-          <button className="icon" title={titled(t('Back'), key('calendar-back'))} aria-label={t('Back')} onClick={() => stepBy(-1)}>
-            <ChevronLeft size={16} />
-          </button>
+          <Action icon={<ChevronLeft size={16} />} label={t('Back')} keys={key('calendar-back')} onClick={() => stepBy(-1)} />
           <button className="ghost" title={titled(t('Today'), key('calendar-today'))} onClick={() => setAnchor(startOfDay(new Date()))}>
             {t('Today')}
           </button>
-          <button className="icon" title={titled(t('Ahead'), key('calendar-ahead'))} aria-label={t('Ahead')} onClick={() => stepBy(1)}>
-            <ChevronRight size={16} />
-          </button>
+          <Action icon={<ChevronRight size={16} />} label={t('Ahead')} keys={key('calendar-ahead')} onClick={() => stepBy(1)} />
         </div>
         <div className="segmented occasional" role="group" aria-label={t('View')}>
           {VIEWS.map((m) => (
@@ -424,7 +432,7 @@ export const CalendarView = forwardRef<
                 const events = list.filter((o) => onDay(o, day))
                 return (
                   <section key={day.getTime()} className={sameDay(day, new Date()) ? 'agenda-day today' : 'agenda-day'} {...(tasks && takesTasks(day, tasks))}>
-                    <h3>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</h3>
+                    <h3>{dayText(day)}</h3>
                     {tasks && (
                       <div className="agenda-tasks">
                         <DayTasks day={day} tasks={tasks} accounts={accounts} />
@@ -441,7 +449,7 @@ export const CalendarView = forwardRef<
                         onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
                       >
                         <span className="dot" />
-                        <span className="agenda-when">{isAllDay(o, day) ? t('All day') : whenOf(o, day)}</span>
+                        <span className="agenda-when">{isAllDay(o, day) ? t('All day') : spanText(o, { within: true })}</span>
                         <span className="agenda-what">
                           <EventName o={o} />
                         </span>
@@ -500,7 +508,7 @@ export const CalendarView = forwardRef<
           )}
           {menus}
           {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
-          {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} color={colors(opened)} calendar={named(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
+          {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} color={colors(opened)} calendar={named(opened)} version={version} actions={actions} keyed onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
         </div>
       )}
       {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden; Manage calendars shows them.')}</p>}

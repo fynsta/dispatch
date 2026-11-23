@@ -334,7 +334,7 @@ if (command === 'listen') {
   it('says how it stands', async () => {
     process.env.FAKE_MISSING = 'de-DE'
     await voice.appleStatus()
-    expect(voice.state()).toMatchObject({ engine: 'apple', apple: { authorized: 'authorized', locales: { 'en-US': 'installed', 'de-DE': 'downloadable' } } })
+    expect(voice.state()).toMatchObject({ engine: 'apple', apple: { authorized: 'authorized', locales: { en: 'installed', de: 'downloadable' } } })
   })
 
   it('says a language must be downloaded before it listens', async () => {

@@ -37,13 +37,19 @@ export const DAY_MS = 86_400_000
 /** A day here, as YYYY-MM-DD, as a task due on a day and an all-day event keep it. */
 export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-/** The month it is, as YYYY-MM. */
-export const thisMonth = () => new Date().toISOString().slice(0, 7)
+/** The month it is here, as YYYY-MM. */
+export const thisMonth = () => dayKey(new Date()).slice(0, 7)
 
 export const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** The day after a day, '2026-11-14'. */
 export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
+
+/** The day before a day, '2026-11-12'. */
+export const previousDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
+
+/** The weekday of a day, 0 for Sunday, as `getDay` counts. */
+export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
 
 /** Whether the value is a real YYYY-MM-DD date; rejects 2026-02-30, which Date would roll over to 2 March. */
 export const isDay = (value: unknown): value is string => {
@@ -62,6 +68,28 @@ export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getM
 
 /** The start of the day `days` days on, by the calendar, so a daylight saving change doesn't shift it. */
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+
+/** Whether a span, of days or instants as `msOf` reads them, overlaps a day here; a zero-length one counts when it starts in the day. */
+export function onDay(span: { start: string; end: string }, day: Date) {
+  const [start, end] = [msOf(span.start), msOf(span.end)]
+  return start < addDays(day, 1).getTime() && Math.max(end, start + 1) > startOfDay(day).getTime()
+}
+
+/** The hour a day without a time of day means, as snoozing until tomorrow takes it. */
+export const MORNING = 8
+
+/** That hour as HH:MM, as the morning's notification of tasks due comes unless set otherwise. */
+export const MORNING_AT = `${String(MORNING).padStart(2, '0')}:00`
+
+/** The date `days` after `base`, at `hour`:`minute`. */
+export function on(base: Date, days: number, hour: number, minute = 0) {
+  const date = addDays(base, days)
+  date.setHours(hour, minute, 0, 0)
+  return date
+}
+
+/** The start of the week `date` is in, the week starting on weekday `first` (0 is Sunday) as Settings → Calendar sets it. */
+export const startOfWeek = (date: Date, first = 1) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
 
 /** `date` moved `days` on the calendar and `minutes` on the clock, keeping its time of day where the clocks change between. */
 export function shiftedBy(date: Date, days: number, minutes = 0) {

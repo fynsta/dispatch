@@ -33,8 +33,15 @@ export type MailProvider = {
   keeper: { where: 'google' | 'microsoft'; audiences: Audience[]; stars: boolean } | 'sieve' | 'dispatch'
   /** Gmail puts what mail books in the calendar itself, a few minutes after it comes. */
   addsBookings: boolean
-  /** Exchange knows which meeting a mail is about by the mail's Message-ID, though it carries no invitation. */
-  meetingsByMail: boolean
+  /**
+   * Its mailbox is Exchange's, which Graph answers for: which meeting a mail is about by the mail's Message-ID, though
+   * it carries no invitation, and which of the folders IMAP lists hold mail.
+   */
+  exchange: boolean
+  /** Moving mail into or out of Junk tells its junk filter, as Outlook's Report button does. */
+  reportsJunk: boolean
+  /** Its own settings list the addresses it sends as, with their signatures (Gmail's "Send mail as"). */
+  sendAs: boolean
   /** Where files too large to send, and an event's files, are put and linked from. */
   cloud: 'Drive' | 'OneDrive' | null
   /** The meetings its calendar makes links for. */
@@ -56,7 +63,9 @@ const imap: MailProvider = {
   largest: null,
   keeper: 'sieve',
   addsBookings: false,
-  meetingsByMail: false,
+  exchange: false,
+  reportsJunk: false,
+  sendAs: false,
   cloud: null,
   meetings: null,
   contacts: false,
@@ -73,6 +82,7 @@ const google: MailProvider = {
   largest: PROVIDER_LARGEST,
   keeper: { where: 'google', audiences: ['all', 'contacts', 'organisation'], stars: true },
   addsBookings: true,
+  sendAs: true,
   cloud: 'Drive',
   meetings: 'Google Meet',
   contacts: true,
@@ -85,13 +95,14 @@ const microsoft: MailProvider = {
   sends: 'graph',
   largest: PROVIDER_LARGEST,
   keeper: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], stars: false },
-  meetingsByMail: true,
+  exchange: true,
+  reportsJunk: true,
   cloud: 'OneDrive',
   meetings: 'Teams',
   contacts: true,
 }
 
-const shared: MailProvider = { ...microsoft, sends: 'shared', keeper: 'dispatch' }
+const shared: MailProvider = { ...microsoft, sends: 'shared', keeper: 'dispatch', reportsJunk: false }
 
 /** The provider of an account's mail. */
 export const providerOf = (account: { kind: string; via?: string }): MailProvider =>

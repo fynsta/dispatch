@@ -8,8 +8,9 @@
 import { askGoogle, askGraph } from '../accounts/apis.ts'
 import { FILES_SCOPE, notConsented, oneDriveAt } from '../accounts/graph.ts'
 import * as log from '../log.ts'
-import { expiring } from '../scheduler.ts'
+import { expiring } from '../expiring.ts'
 import { domainOf } from '../text/addresses.ts'
+import { addressesOf } from './identities.ts'
 import { hasScope } from '../accounts/oauth.ts'
 import { DRIVE, GOOGLE_DRIVE_SCOPE } from '../accounts/google.ts'
 import type { Account } from '../accounts/accounts.ts'
@@ -143,9 +144,10 @@ export async function closedTo(links: string[], recipients: string[], accounts: 
       }
       unseen = null
       if (readers.anyone || readers.unsure) break
+      const own = addressesOf(account)
       const people = recipients.filter((r) => {
         const address = r.toLowerCase()
-        return address !== account.email.toLowerCase() && !readers.people.includes(address) && !readers.domains.includes(domainOf(address))
+        return !own.includes(address) && !readers.people.includes(address) && !readers.domains.includes(domainOf(address))
       })
       if (people.length) closed.push({ link, name: readers.name ?? null, people })
       break

@@ -25,7 +25,8 @@ import { accountsRoutes } from './routes/accounts.ts'
 import { trustRoutes } from './routes/trust.ts'
 import { composeRoutes } from './routes/compose.ts'
 import { mailRoutes } from './routes/mail.ts'
-import { filesRoutes, isHanded } from './routes/files.ts'
+import { filesRoutes } from './routes/files.ts'
+import { isHanded } from './mail/mailfiles.ts'
 import { calendarRoutes } from './routes/calendar.ts'
 import { desktopRoutes } from './routes/desktop.ts'
 import { laterRoutes } from './routes/later.ts'
@@ -37,11 +38,12 @@ import { settingsRoutes } from './routes/settings.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { extensionsRoutes } from './routes/extensions.ts'
 import { voiceRoutes } from './routes/voice.ts'
-import { servers } from './routes/shared.ts'
+import { servers } from './accounts/adding.ts'
 import type { Context } from './routes/shared.ts'
 import type { MailAccount } from './mail/imap.ts'
 import type { NextFunction as Next, Request as Req, Response as Res } from 'express'
 import type { Abilities } from './api/desktop.js'
+import type { Settings } from './api/settings.js'
 import type { App } from './api/session.js'
 import type { AddressInfo } from 'node:net'
 import * as connections from './mail/connections.ts'
@@ -76,7 +78,7 @@ type Options = Omit<Running, 'broadcast' | 'tell' | 'bookingPages'> & {
  *   tasks due today (see tasks.js `due` and `morningDue`).
  *
  * Returned: `broadcast` sends an event to every window, `tell` to one main window and holds it until one listens;
- * `mailAction(item, action)` does what a mail notification's buttons do; `snoozeReminder(occurrence)` repeats an event's reminder after five minutes.
+ * `mailAction(conversation, action)` does what a mail notification's buttons do; `snoozeReminder(occurrence)` repeats an event's reminder after five minutes.
  *
  * `keepLog` writes the log in the app data folder (log.js); `keepCache` keeps the mail copy that lists, conversations
  * and search read first (CACHE.md). Most tests leave both off.
@@ -136,13 +138,17 @@ export async function startServer({
   for (const id of cache.keptAccounts()) if (!findAccount(id)) cache.forget(id)
   // Later log lines refer to accounts by ID; log each account's servers once.
   listAccounts().forEach((account: MailAccount) => log.info('account', servers(account)))
-  desktop?.theme?.(settings().appearance?.theme)
-  desktop?.keys?.(settings().keys)
-  desktop?.menuBar?.(settings().menuBar === true)
-  // Sets the language of server messages (sign-in errors, notices) from Settings → General. The app resolves 'system' to
-  // the system languages and uses it for the menu and notifications too; without `desktop`, the server speaks English.
-  const speak = (chosen: string | undefined) => (setLanguage(chosen), desktop?.language?.(chosen))
-  speak(settings().language)
+  /** Shows the settings in `changes` that the app shows: theme, keys, menu bar icon and language. */
+  const shownByApp = (changes: Partial<Settings>) => {
+    if ('appearance' in changes) desktop?.theme?.(changes.appearance?.theme)
+    if ('keys' in changes) desktop?.keys?.(changes.keys)
+    if ('menuBar' in changes) desktop?.menuBar?.(changes.menuBar === true)
+    // The language of server messages (sign-in errors, notices). The app resolves 'system' to the system languages and
+    // uses it for the menu and notifications too; without `desktop`, the server speaks English.
+    if ('language' in changes) (setLanguage(changes.language), desktop?.language?.(changes.language))
+  }
+  const { appearance, keys, menuBar, language } = settings()
+  shownByApp({ appearance, keys, menuBar, language })
 
   const events = eventStream()
   const { broadcast, tell, toWindow } = events
@@ -229,7 +235,8 @@ export async function startServer({
   })
 
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { ...running, broadcast, desktop, host, listening: () => listeningPort, openExternal, speak, tell }
+  const restart = (changes: Partial<Settings>) => (shownByApp(changes), running.restart(changes))
+  const ctx: Context = { ...running, restart, broadcast, desktop, listening: () => listeningPort, openExternal, tell }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -262,7 +269,7 @@ export async function startServer({
     const message = error.message || (reach.unreachable(error) ? t('The server can’t be reached.') : t('Something went wrong.'))
     // An error with its own `status` (thrown refusals, the body parser's) keeps it.
     const status = error.access ? 403 : Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500
-    res.status(status).json({ error: message, ...(error.access && { access: error.access, permission: error.permission, accountId: error.accountId }) })
+    res.status(status).json({ error: message, ...error.more, ...(error.access && { access: error.access, permission: error.permission, accountId: error.accountId }) })
   })
 
   const listener = app.listen(port ?? 0, host)

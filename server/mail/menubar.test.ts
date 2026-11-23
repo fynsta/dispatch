@@ -3,7 +3,7 @@ import { latestUnread } from './menubar.ts'
 
 const account = (id: string, label?: string) => ({ id, email: `${id}@example.com`, label }) as any
 const message = (uid: number, extra: Record<string, unknown> = {}) =>
-  ({ id: `a:${uid}`, accountId: 'a', folder: 'INBOX', uid, messageId: `<${uid}@x>`, threadId: null, from: { name: 'Anna', address: 'anna@x.com' }, subject: `Subject ${uid}`, date: `2026-11-0${uid}T10:00:00Z`, seen: false, draft: false, snippet: `Text ${uid}`, ...extra }) as any
+  ({ id: `a:${uid}`, accountId: 'a', folder: 'INBOX', uid, messageId: `<${uid}@x>`, threadId: null, parents: [], from: { name: 'Anna', address: 'anna@x.com' }, subject: `Subject ${uid}`, date: `2026-11-0${uid}T10:00:00Z`, seen: false, draft: false, snippet: `Text ${uid}`, ...extra }) as any
 
 describe('latestUnread', () => {
   it('lists the newest unread first, up to the limit', () => {
@@ -19,6 +19,8 @@ describe('latestUnread', () => {
   it('lists a conversation once, by its newest message', () => {
     const found = latestUnread([{ account: account('a'), messages: [message(1, { threadId: 't' }), message(2, { threadId: 't' }), message(3)] }], 5, false)
     expect(found.map((m) => m.uid)).toEqual([3, 2])
+    // Without a thread ID, as on most IMAP hosts, a reply is joined by the message it answers.
+    expect(latestUnread([{ account: account('a'), messages: [message(1), message(2, { parents: ['<1@x>'] })] }], 5, false).map((m) => m.uid)).toEqual([2])
   })
 
   it('merges accounts and names where mail came to only with several', () => {

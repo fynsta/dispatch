@@ -1,6 +1,7 @@
 import { graphMessages } from '../mail/graphmail.ts'
 import { bareId, idQuery } from '../text/addresses.ts'
 import * as log from '../log.ts'
+import { expiring } from '../expiring.ts'
 import type { MailAccount } from '../mail/imap.ts'
 
 /*
@@ -10,8 +11,7 @@ import type { MailAccount } from '../mail/imap.ts'
  * so their mail is handed off to Dispatch only.
  */
 
-const kept: Map<string, string | null> = new Map() // `${account id} ${Message-ID}` → Outlook's link, or null
-const LARGEST = 500
+const kept = expiring<string, string | null>(Infinity, { most: 500 }) // `${account id} ${Message-ID}` → Outlook's link, or null
 
 /** The webmail page for the message; null when the account's host has none. */
 export async function webpageOf(account: MailAccount, messageId: string | null | undefined): Promise<string | null> {
@@ -20,7 +20,8 @@ export async function webpageOf(account: MailAccount, messageId: string | null |
   if (account.kind === 'google') return `https://mail.google.com/mail/u/${encodeURIComponent(account.email)}/#search/${encodeURIComponent(idQuery(bare))}`
   if (account.kind !== 'microsoft') return null
   const key = `${account.id} ${messageId}`
-  if (kept.has(key)) return kept.get(key) ?? null
+  const known = kept.get(key)
+  if (known !== undefined) return known
   let link = null
   try {
     link = (await graphMessages(account, bare, { select: 'webLink' }))[0]?.webLink ?? null
@@ -29,7 +30,6 @@ export async function webpageOf(account: MailAccount, messageId: string | null |
     log.warn('handoff: Outlook could not say where the message is', { account: account.id, error })
     return null
   }
-  if (kept.size >= LARGEST) kept.delete((kept.keys().next().value as string))
   kept.set(key, link)
   return link
 }

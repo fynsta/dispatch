@@ -33,8 +33,8 @@ export function safeName(name: string | null | undefined, fallback = 'attachment
   return cleaned || fallback
 }
 
-/** A file name for a message, from its subject, with `ext`. */
-export const fileName = (subject: string | null | undefined, ext: string, fallback = 'Message'): string => `${safeName(subject, fallback)}.${ext}`
+/** A file name for a message, from its subject, with `ext`; `untitled` (as each side's `t` says "Message") without one. */
+export const fileName = (subject: string | null | undefined, ext: string, untitled: string): string => `${safeName(subject, untitled)}.${ext}`
 
 /** The name with ` n` inserted before the extension ("report 2.pdf"); the first copy keeps the plain name. */
 export function numbered(name: string, n: number): string {

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { clamp } from '../../../server/numbers.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { inField, titled } from '../keys'
 
@@ -60,7 +61,7 @@ function placeCard(box: Box | null, card: { width: number; height: number }) {
   const w = window.innerWidth
   const h = window.innerHeight
   if (!box) return { left: (w - card.width) / 2, top: (h - card.height) / 2 }
-  const left = Math.min(Math.max(16, box.left + box.width / 2 - card.width / 2), w - card.width - 16)
+  const left = clamp(box.left + box.width / 2 - card.width / 2, 16, w - card.width - 16)
   if (box.top + box.height + GAP + card.height < h - 16) return { left, top: box.top + box.height + GAP }
   if (box.top - GAP - card.height > 16) return { left, top: box.top - GAP - card.height }
   return { left, top: Math.max(16, box.top + box.height - card.height - GAP) }

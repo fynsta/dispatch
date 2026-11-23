@@ -1,5 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cameBack, isDown, missed, nobodysFault, reset } from './reach.ts'
+import { cameBack, isDown, missed, nobodysFault, passing, reset } from './reach.ts'
+
+describe('passing', () => {
+  it('holds what any server says it can’t do just now', () => {
+    const refused = (fields) => Object.assign(new Error('No.'), fields)
+    expect(passing(refused({ serverResponseCode: 'UNAVAILABLE' }))).toBe(true)
+    expect(passing(refused({ status: 429 }))).toBe(true)
+    expect(passing(refused({ status: 503 }))).toBe(true)
+    expect(passing(refused({ status: 403, reasons: ['userRateLimitExceeded'] }))).toBe(true)
+    expect(passing(refused({ responseCode: 451, command: 'DATA' }))).toBe(true)
+    expect(passing(refused({ status: 403, reasons: ['forbidden'] }))).toBe(false)
+    expect(passing(refused({ responseCode: 550 }))).toBe(false)
+    expect(passing(refused({ status: 404 }))).toBe(false)
+  })
+})
 
 const unreached = Object.assign(new Error('Failed to establish connection in required time'), { code: 'CONNECT_TIMEOUT' })
 

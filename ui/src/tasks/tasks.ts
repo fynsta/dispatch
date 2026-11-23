@@ -1,12 +1,14 @@
 import { accountName } from '../../../server/accounts/names.ts'
-import { listColor as colorOfList } from '../../../server/colors.ts'
 import { hasWords } from '../../../server/text/fold.ts'
 import { isDueBy, timed } from '../../../server/tasks/due.ts'
-import { addDays, dayKey, daysBetween, msOf, sameDay, startOfDay } from '../../../server/text/dates.ts'
-import { locale, t } from '../i18n'
+import { addDays, dayKey, daysBetween, MORNING, msOf, on, sameDay, startOfDay } from '../../../server/text/dates.ts'
+import { t } from '../i18n'
+import { repeatText } from '../calendar/repeat'
+import { placeFor } from '../calendar/calendar'
 import { computer } from '../platform'
 import { store, stored } from '../stored'
-import { ahead, clock, dayText, describe, type TaskLine } from '../times'
+import { dayText, describe, fixedDay, monthText, nextWeek, thisEvening, thisWeekend } from '../times'
+import type { TaskLine } from '../typedTimes'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -32,32 +34,47 @@ export type TaskGroup = { key: string; label: string; detail?: string; late?: bo
 
 /** Midnight of the due day, or null. */
 export const dueDay = (task: Pick<Task, 'due'>) => (task.due ? startOfDay(new Date(msOf(task.due))) : null)
+/** The day a task's repeats count from: its due day, else today. */
+export const repeatStart = (task: Pick<Task, 'due'>) => dueDay(task) ?? startOfDay(new Date())
+
+/** How a task repeats in words, counted from its due day as its picker counts them. */
+export const repeatsOf = (task: Pick<Task, 'due'>, rule: string) => repeatText(rule, { start: repeatStart(task) })
+
 /** Whether a task is overdue: past its time, or past its due day. */
 export function late(task: Pick<Task, 'due' | 'done'>, now = new Date()) {
   if (!task.due || task.done) return false
   return timed(task) ? msOf(task.due) < now.getTime() : dueDay(task)! < startOfDay(now)
 }
 
-const short = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), options).format(date)
 
-/**
- * A task's due date as a row shows it: "10:00" today, otherwise its day as `dayText` gives it, plus its time when it has
- * one. `full` gives "Today, 10:00" for today too; `inSentence` uses lowercase "today" and "tomorrow" inside a sentence.
- */
-export function dueText(due: string, now = new Date(), { full = false, inSentence = false } = {}) {
+/** A task's due day, with its time when it has one: "Tomorrow", "Today, 10:00". */
+export function dueText(due: string, now = new Date(), { inSentence = false } = {}) {
   const at = new Date(msOf(due))
-  if (!timed({ due })) return dayText(at, now, { inSentence })
-  return !full && sameDay(at, now) ? clock(at) : describe(at, now, { inSentence })
+  return timed({ due }) ? describe(at, now, { inSentence }) : dayText(at, now, { inSentence })
 }
 
-/** Quick due-day choices: today, tomorrow, the coming weekend, next Monday. */
+/** Quick due-day choices: today, tomorrow, this weekend and next week, on the days snoozing takes them to. */
 export function snoozes(now: Date) {
-  const today = startOfDay(now)
+  const weekend = thisWeekend(now)
   return [
-    { label: t('Today'), due: dayKey(today) },
-    { label: t('Tomorrow'), due: dayKey(addDays(today, 1)) },
-    { label: t('This weekend'), due: dayKey(addDays(today, ahead(today, 6))) },
-    { label: t('Next week'), due: dayKey(addDays(today, ahead(today, 1))) },
+    { label: t('Today'), due: dayKey(now) },
+    { label: t('Tomorrow'), due: dayKey(addDays(now, 1)) },
+    ...(weekend ? [{ label: t('This weekend'), due: dayKey(weekend) }] : []),
+    { label: t('Next week'), due: dayKey(nextWeek(now)) },
+  ]
+}
+
+/** Quick reminder choices: when it is due (a time to come), that day's morning (to come), this evening, tomorrow morning, none. */
+export function remindTimes(task: Pick<Task, 'due'>, now: Date) {
+  const day = dueDay(task)
+  const morning = day && on(day, 0, MORNING)
+  const evening = thisEvening(now)
+  return [
+    ...(timed(task) && msOf(task.due!) > now.getTime() ? [{ label: t('When it is due'), remind: task.due }] : []),
+    ...(morning && morning > now ? [{ label: t('That morning'), remind: morning.toISOString() }] : []),
+    ...(evening ? [{ label: t('This evening'), remind: evening.toISOString() }] : []),
+    { label: t('Tomorrow morning'), remind: on(now, 1, MORNING).toISOString() },
+    { label: t('No reminder'), remind: null },
   ]
 }
 
@@ -89,14 +106,14 @@ export const ownName = (list: TaskList) => (list.source === 'local' && list.id =
 /** Whether a group holds a single list with the group's own name (the lone "On this Mac" list), shown as one row without a heading. */
 export const soleList = (group: { name: string; account?: Account; lists: TaskList[] }) => !group.account && group.lists.length === 1 && ownName(group.lists[0]) === group.name
 
-/** A list's color: the server's, else its account's, else the accent. */
-export const listColor = (list: TaskList | undefined, accounts: Account[]) => colorOfList(list, accounts) ?? 'var(--accent)'
 
-/** The list for a new task: the mail account's own list, else the last used, else the first writable. */
-export function listFor(lists: TaskList[], { accountId, last }: { accountId?: string | null; last?: string | null } = {}) {
-  const writable = lists.filter((l) => l.writable && !l.hidden)
-  return (accountId && writable.find((l) => l.source === accountId)) || writable.find((l) => l.id === last) || writable[0] || null
-}
+/** The list for a new task (see placeFor): the mail account's own list, else the last used. */
+export const listFor = (lists: TaskList[], { accountId, last }: { accountId?: string | null; last?: string | null } = {}) =>
+  placeFor(
+    lists.filter((l) => l.writable),
+    (l) => Boolean(accountId) && l.source === accountId,
+    last,
+  )
 
 const LAST_LIST = 'tasks.list'
 /** The list a task was last made in, which a new one goes to by default. */
@@ -105,6 +122,10 @@ export const rememberList = (id: string) => store(LAST_LIST, id)
 
 /** Whether a task, not a step, can have `what`: its list keeps it. */
 export const canHave = (task: Pick<Task, 'list' | 'parent'>, lists: TaskList[], what: keyof TaskList['keeps']) => !task.parent && lists.find((l) => l.id === task.list)?.keeps[what] !== false
+
+/** Whether `tasks` can be moved into `list`: one shown that takes changes and isn't theirs already, and no step, which goes with its task. */
+export const movableTo = (tasks: Task[], list: TaskList) =>
+  list.writable && !list.hidden && tasks.length > 0 && tasks.every((task) => !task.parent) && tasks.some((task) => task.list !== list.id)
 
 /** Whether all the tasks can be starred. */
 export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 && tasks.every((task) => canHave(task, lists, 'important'))
@@ -160,21 +181,11 @@ export function withOrder(tasks: Task[], ids: string[]) {
   return tasks.map((task) => ({ ...task, position: placed.get(task.id)! }))
 }
 
-/** The first line of a task's notes with the Markdown stripped, for its row. */
-export const notesLine = (notes: string) =>
-  notes
-    .split('\n')
-    .map((line) =>
-      line
-        .replace(/^\s*(?:[-*+>]|#{1,3}|\d+\.)\s+/, '')
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/(\*\*|__|~~|`)/g, '')
-        .trim(),
-    )
-    .find(Boolean) ?? ''
+/** What a task is found by: its title and notes. */
+export const taskText = (task: Task) => `${task.title} ${task.notes}`
 
 /** Whether every word of `text` appears in the task's title or notes. */
-export const matches = (task: Task, text: string) => hasWords(`${task.title} ${task.notes}`, text)
+export const matches = (task: Task, text: string) => hasWords(taskText(task), text)
 
 /**
  * The groups of each view mode. Today: overdue, then today's, with tasks done today and undated tasks (to plan) folded
@@ -213,8 +224,8 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
       const days = daysBetween(today, day)
       const group: Omit<TaskGroup, 'tasks'> =
         days < 8
-          ? { key: dayKey(day), label: days === 1 ? t('Tomorrow') : short(day, { weekday: 'long' }), detail: short(day, { weekday: days === 1 ? 'short' : undefined, day: 'numeric', month: 'short' }) }
-          : { key: `${day.getFullYear()}-${day.getMonth()}`, label: short(day, { month: 'long', ...(day.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }) }
+          ? { key: dayKey(day), label: dayText(day, now), ...(days < 7 && { detail: fixedDay(day, now) }) }
+          : { key: `${day.getFullYear()}-${day.getMonth()}`, label: monthText(day, now) }
       if (!groups.has(group.key)) groups.set(group.key, { ...group, tasks: [] })
       groups.get(group.key)!.tasks.push(task)
     }
@@ -241,7 +252,7 @@ export function tasksByMail(tasks: Task[]) {
 }
 
 /** Label of a conversation's task, for its mark in the list. */
-export const taskMark = (task: Task) => (task.due ? t('Task: {title}, due {when}', { title: task.title, when: dueText(task.due, new Date(), { full: true, inSentence: true }) }) : t('Task: {title}', { title: task.title }))
+export const taskMark = (task: Task) => (task.due ? t('Task: {title}, due {when}', { title: task.title, when: dueText(task.due, new Date(), { inSentence: true }) }) : t('Task: {title}', { title: task.title }))
 
 /** Tasks the calendar shows on a day: those due that day, excluding steps, timed ones first. Overdue open tasks show on today, not on their due day. */
 export function tasksOnDay(tasks: Task[], day: Date, now = new Date()) {

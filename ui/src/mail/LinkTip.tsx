@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { call } from '../api'
+import { clamp } from '../../../server/numbers.ts'
 import type { LinkPreview } from '../../../server/api/feeds.js'
 
 /** How long the pointer rests on a link before its page is asked for, so passing over links loads none. */
@@ -32,7 +33,7 @@ export function LinkTip({ url, x, y, note, previews }: { url: string; x: number;
     const width = box?.width ?? 0
     const height = box?.height ?? 0
     setAt({
-      left: Math.max(8, Math.min(x + 14, window.innerWidth - width - 8)),
+      left: clamp(x + 14, 8, window.innerWidth - width - 8),
       top: y + 20 + height > window.innerHeight - 8 ? Math.max(8, y - height - 10) : y + 20,
     })
   }, [url, x, y, preview])

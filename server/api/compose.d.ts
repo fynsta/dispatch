@@ -62,7 +62,8 @@ export type KeptDraft = { id: string; accountId: string; to: string; subject: st
  * The unreachable accounts, and what is queued for their mail until they are back, oldest first. `wakes`: a snoozed
  * conversation returning, which can't be cancelled.
  */
-export type Outbox = { offline: string[]; waiting: { id: string; accountId: string; at: string; what: string; wakes?: boolean }[] }
+/** Accounts offline, and what waits for a server: `place` is whom it waits for, `accountId` the account where it is one. */
+export type Outbox = { offline: string[]; waiting: { id: string; accountId?: string; place: string; what: string; wakes?: boolean }[] }
 
 /**
  * A linked document that some recipients (`people`) may not be able to open, or null where no account can see who may;

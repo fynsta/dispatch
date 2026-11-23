@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { t } from '../i18n'
+import { clamp } from '../../../server/numbers.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 /** Aria labels by `label`, as whole phrases so each language can word them freely. */
@@ -70,7 +71,7 @@ export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Pro
     if (!d) return
     const moved = (at(e) - d.from) * (sizes === 'before' ? 1 : -1)
     const size = d.size + moved
-    d.now = snap?.find((s) => size < s.below)?.to ?? Math.round(Math.min(max, Math.max(min, size)))
+    d.now = snap?.find((s) => size < s.below)?.to ?? Math.round(clamp(size, min, max))
     onSize(d.now)
   }
 

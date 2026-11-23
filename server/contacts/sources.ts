@@ -5,7 +5,7 @@ import type { ContactDetails } from './details.ts'
 import type { ContactRecord, Where } from './duplicates.ts'
 import { google } from './google.ts'
 import { outlook } from './outlook.ts'
-import type { Photo, Picture } from './vcard.ts'
+import type { Photo, Picture } from './photos.ts'
 
 // Where an account's contacts come from and go to, by its kind: Google's People API (google.ts) or Outlook through Graph
 // (outlook.ts). Password accounts have no contacts of their own, only the address books (addressbooks.ts).

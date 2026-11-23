@@ -1,5 +1,6 @@
 import { CalendarDays, CircleCheck, Inbox, Rss, Users, type LucideIcon } from 'lucide-react'
-import { CONTACTS, FEEDS } from '../api'
+import { CONTACTS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { t } from '../i18n'
 import { inOrder } from '../order'
 import { byId, type Place } from '../../../server/keys.ts'

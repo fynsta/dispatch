@@ -1,6 +1,6 @@
 // A group known from mail alone, as a Google Group is: mail from several people that came to you through one address
 // says "to Hiking", the address is suggested as a group, and ⇧L answers it.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
@@ -24,7 +24,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field }) 
   await press('Esc', () => keyHere('Escape'))
   await sleep(800)
   await say('And it is suggested as a group', 1600)
-  await press('C', () => keydown(document.body, 'c'))
+  await compose()
   await until('a new message', () => field('To'))
   await typeIn(field('To'), 'hik')
   await until('the suggestion', () => options().length > 0)

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { clamp } from '../../../server/numbers.ts'
 import { fold, variants } from '../../../server/text/fold.ts'
-import { addressIn, formatPerson } from '../../../server/text/addresses.ts'
-import { isRecipient, personOf, recipients, typedRecipients } from './drafts'
+import { addressIn, entriesIn, formatPerson, isRecipient, personIn, typedRecipients } from '../../../server/text/addresses.ts'
 import { isTaken, loadContacts, loadGroups, suggest, suggestGroups } from '../people/suggestions'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
@@ -37,7 +37,7 @@ const listed = (entries: string[]) => entries.map((e) => `${e}, `).join('')
 /** A field's value with `entries` added after its chips, before what is being typed. */
 function withRecipients(value: string, entries: string[]) {
   const cut = chipsEnd(value)
-  return listed([...recipients(value.slice(0, cut)), ...entries]) + value.slice(cut)
+  return listed([...entriesIn(value.slice(0, cut)), ...entries]) + value.slice(cut)
 }
 
 /** Another recipients field a chip can be moved to. */
@@ -108,7 +108,7 @@ export function AddressInput({
   }, [])
 
   const cut = chipsEnd(value)
-  const chips = recipients(value.slice(0, cut))
+  const chips = entriesIn(value.slice(0, cut))
   const typed = value.slice(cut)
   const term = typed.trim()
   // When unfocused, the typed text shows as a chip too, without changing the draft.
@@ -164,7 +164,7 @@ export function AddressInput({
   /** Takes chip `i` away, then selects the chip at `next` among those left, or the field when none are. */
   function removeSelecting(i: number, next: number) {
     remove(i)
-    focusNext.current = shown.length > 1 ? Math.max(0, Math.min(next, shown.length - 2)) : 'input'
+    focusNext.current = shown.length > 1 ? clamp(next, 0, shown.length - 2) : 'input'
   }
 
   /** Moves chip `from` to stand at `to` among the others. */
@@ -287,7 +287,7 @@ export function AddressInput({
       onDrop={drop}
     >
       {shown.map((entry, i) => {
-        const person = personOf(entry)
+        const person = personIn(entry)
         const valid = isRecipient(entry)
         if (editing?.index === i) return <RecipientEditor key={`${i} ${entry}`} entry={entry} part={editing.part} onDone={(changed, back) => edited(i, changed, back)} />
         return (

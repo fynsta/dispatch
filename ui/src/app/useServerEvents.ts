@@ -3,19 +3,18 @@ import type { ServerEvent as Event } from '../../../server/events.js'
 import { events } from '../api'
 import { t } from '../i18n'
 import { shown } from '../keys'
-import type { View } from './view'
 import { askGroupAddressesAgain } from '../people/groups'
 import { useData } from './data'
 import { useList, useLists } from './listing'
 import { useScreen } from './screen'
-import { useView } from './view'
+import { listKey, useView, type View } from './view'
 import { useBooking } from './useBooking'
 import { useCalendar } from './useCalendar'
 import { useCompose } from './useCompose'
-import { listKey } from './useMailList'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 import type { Draft } from '../../../server/api/compose.js'
+import { accountOfListed } from '../../../server/mail/listed.ts'
 
 /** An event from /api/events, with `Draft` as the window's own draft type. */
 export type ServerEvent = Event<Draft>
@@ -94,7 +93,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
         // split it went to, whatever list is shown and in whatever order.
         setOverlay(null)
         lists.mail.setReading(false)
-        const accountId = event.accountId ?? event.id.split(':')[0]
+        const accountId = event.accountId ?? accountOfListed(event.id)
         if (event.messageId) return openMail(event.messageId, accountId, event.split)
         const where = inboxFor(accountId)
         lists.mail.pendingOpen.current = { id: event.id, where: listKey(where, '') }

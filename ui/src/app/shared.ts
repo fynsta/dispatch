@@ -9,6 +9,7 @@ import type { Shown } from '../mail/FileViewer'
 import type { Choice } from '../times'
 import { t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
+import type { ServerError } from '../useWork'
 import type { Folder, FolderSize, Summary } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import type { TaskList } from '../../../server/api/tasks.js'
@@ -19,7 +20,7 @@ export type Overlay =
   | { name: 'delete-task-list'; list: TaskList }
   | { name: 'clear-trash'; trashes: Trash[] }
   | { name: 'delete-for-good'; threads: Thread[]; messages: number; from: 'trash' | 'spam' }
-  | { name: 'confirm-bulk'; title: string; confirm: string; run: () => void }
+  | { name: 'confirm'; title: string; detail?: string; confirm: string; danger?: boolean; run: () => void }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
   | { name: 'about' }
@@ -35,7 +36,7 @@ export type Overlay =
   | { name: 'subscribe-calendar'; fromSettings?: boolean }
   | { name: 'booking-link' }
   | { name: 'ask' }
-  | { name: 'save-contact'; account: Account; title: string; error: string; retry: () => void }
+  | { name: 'save-contact'; account: Account; title: string; error: ServerError; retry: () => void }
   | { name: 'new-contact'; start: string }
   | { name: 'duplicates' }
   | null
@@ -79,11 +80,6 @@ export function askName(setOverlay: Show, { placeholder, group, label, onName, i
     return why === null ? { id: 'name', ...label(name), group, run: () => onName(name) } : why || null
   }
   setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed })
-}
-
-/** Asks in the palette whether to do something that can't be taken back: `question` above the one command that does it. */
-export function askConfirm(setOverlay: Show, question: string, command: Command) {
-  setOverlay({ name: 'palette', placeholder: question, commands: [command] })
 }
 
 /** Asks for one of the folder colors in the palette, or none (null). */

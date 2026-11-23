@@ -2,14 +2,15 @@
  * The notes of a booking's calendar event, formatted like the events Gmail creates: what the booking cards write when
  * they add an event, and what the calendar shows for a booked event that has none.
  */
-import { countryName, locale, t } from '../i18n'
+import { countryName, t } from '../i18n'
+import { keptDay } from '../times'
 import { fold } from '../../../server/text/fold.ts'
 import { at, dayOf } from './Booked'
 import type { Appointment, Flight, Hotel, Journey, Restaurant, Stop, Ticket } from '../../../server/api/mail.js'
 import type { Booking } from '../../../server/api/calendar.js'
 
-/** A booking's full day plus its time if any: "Wed, 18 Nov 2026 15:00". */
-const whenIn = (time: string) => [dayOf(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), at(time)].filter(Boolean).join(' ')
+/** A booking's day plus its time if any: "Wed, 18 Nov 2026 15:00". */
+const whenIn = (time: string) => [keptDay(dayOf(time)), at(time)].filter(Boolean).join(' ')
 
 /** Paragraphs of lines, skipping empty ones. */
 const said = (...paragraphs: (string | number | false | null | undefined)[][]) =>

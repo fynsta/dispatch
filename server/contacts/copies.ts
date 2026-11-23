@@ -1,11 +1,12 @@
 import { findAccount, getAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { t } from '../text/words.ts'
+import { addressKey } from '../text/addresses.ts'
 import * as log from '../log.ts'
 import type { Where } from './duplicates.ts'
 import { link } from './links.ts'
-import { forget, recordAt, savedContacts, savedRecords } from './pictures.ts'
-import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
+import { forget, recordAt, savedContacts, savedRecords } from './saved.ts'
+import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
 import { sourceOf } from './sources.ts'
 import type { Fields } from './sources.ts'
 import { doer, say, told, wait, waitingOf } from './writing.ts'
@@ -43,11 +44,11 @@ const hasContacts = (accountId: string) => {
 
 /** Queues a copy of the saved contact with `address` in the account, linked to it. Throws at once when the account lacks the permission, so it can be requested. */
 export async function keepCopy(address: string, accountId: string) {
-  address = String(address ?? '').trim().toLowerCase()
-  const from = (await savedContacts()).get(address)?.place
+  address = addressKey(address)
+  const from =(await savedContacts()).get(address)?.place
   const record = from?.contact ? await recordAt(from) : undefined
   if (!from || !record) throw new Error(t('{name} isn’t among your saved contacts.', { name: address }))
-  if (!(await copyPlaces(address, record.addresses, [accountId])).length) throw new Error(t('{place} has {name} already.', { place: nameOf({ account: accountId }), name: record.name || address }))
+  if (!(await copyPlaces(address, record.addresses, [accountId])).length) throw new Error(t('{place} has {name} already.', { place: placeName({ account: accountId }), name: record.name || address }))
   const place = { account: accountId }
   await mayChange(place, { addresses: record.addresses, details: record.details })
   const { name, organization, title, addresses, labels, details } = record
@@ -57,13 +58,13 @@ export async function keepCopy(address: string, accountId: string) {
 
 /** Turns down copying the contact with `address` to each of `accounts`; they aren't offered again. */
 export function keepApart(address: string, accounts: string[]) {
-  address = String(address ?? '').trim().toLowerCase()
+  address = addressKey(address)
   updateSettings({ [APART]: [...new Set([...apart(), ...accounts.map((id) => `${address} ${id}`)])] })
   told()
 }
 
 doer<CopyAction>('copy', {
-  where: (action) => nameOf(action.place),
+  where: (action) => placeName(action.place),
   async run({ place, from, address, ...fields }) {
     const account = getAccount(place.account)
     const source = sourceOf(account)
@@ -77,5 +78,5 @@ doer<CopyAction>('copy', {
     forget(account.id)
     log.info('contacts: kept a copy of a contact in another account', { account: account.id })
   },
-  refused: (action, error) => say(t('Couldn’t keep a copy of {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+  refused: (action, error) => say(t('Couldn’t keep a copy of {name} in {place}: {error}', { name: action.name || action.address, place: placeName(action.place), error: error.message })),
 })

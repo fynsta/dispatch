@@ -13,9 +13,9 @@ import { defaultCalendar, remember, writableOf, type Pending } from './eventDraf
 import { QuickEvent } from './QuickEvent'
 import { bookingText } from '../mail/bookingText'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which as Occurrences, Occurrence } from '../../../server/api/calendar.js'
+import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
-import { eventDraft } from '../../../server/calendar/drafted.ts'
+import { eventDraft, movable } from '../../../server/calendar/drafted.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 /*
@@ -26,9 +26,6 @@ import { phrase } from '../../../server/text/i18n.ts'
 
 /** An event opened for editing or copying, with its booking mail if any. */
 type Opened = CalendarEvent & { booked?: Booking }
-
-// Same name as the `Which` dialog component below.
-type Which = Occurrences
 
 export type EventActions = {
   /** Creates an event from a typed line, or opens the editor prefilled from `draft`. */
@@ -51,7 +48,7 @@ export type EventActions = {
   /** Opens the editor prefilled with a copy of the event. */
   duplicate: (id: string) => void
   /** Asks which other calendar to move the event, all of it, into. */
-  moveTo: (event: Pick<CalendarEvent, 'id' | 'summary' | 'calendar'>) => void
+  moveTo: (id: string) => void
   /** Makes events from `drafts` at once, without the editor, in the main calendar of `account` (whose mail booked them). */
   makeAll: (drafts: Partial<EventDraft>[], account: string) => void
 }
@@ -76,7 +73,7 @@ const OFFERED: Partial<Record<keyof typeof ASKS, Which[]>> = {
 }
 
 /** Asks which occurrences of a repeating event to change or delete: T this one, F this and following, A all, Esc none. `offered` limits the choices (the rule itself can't change for one occurrence only). */
-function Which({
+function AskWhich({
   title,
   question,
   offered = ['one', 'following', 'all'],
@@ -260,22 +257,29 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           return make(calendar, { ...draft, allDay: false, start: start.toISOString(), end: end.toISOString() }).then(() => true)
         })
         .catch((e) => (failed(t('The event was not copied'))(e), false)),
-    moveTo: (event) =>
-      choose(
-        writableOf(calendars)
-          .filter((c) => c.id !== event.calendar)
-          .map((c) => ({
-            id: `move:${c.id}`,
-            label: c.name,
-            group: accountName(accounts.find((a) => a.id === c.source)!),
-            swatch: colorOf(c, accounts),
-            run: () =>
-              call('PATCH /api/event', { id: event.id, which: 'all', calendar: c.id })
-                .then(() => notify(t('Moved {event} to {calendar}', { event: named(event), calendar: c.name })))
-                .catch(failed(t('The event was not moved'))),
-          })),
-        t('Move “{title}” to…', { title: event.summary || t('Untitled event') }),
-      ),
+    moveTo: (id) =>
+      call('GET /api/event', { id })
+        .then((event) => {
+          if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
+          if (!movable(event))
+            return notify(event.mine ? t('Google lets no other app move {event}, which Gmail made.', { event: named(event) }) : t('Only {organizer} can move {event}.', { event: named(event), organizer: organizerOf(event) }))
+          choose(
+            writableOf(calendars)
+              .filter((c) => c.id !== event.calendar)
+              .map((c) => ({
+                id: `move:${c.id}`,
+                label: c.name,
+                group: accountName(accounts.find((a) => a.id === c.source)!),
+                swatch: colorOf(c, accounts),
+                run: () =>
+                  call('PATCH /api/event', { id, which: 'all', calendar: c.id })
+                    .then(() => notify(t('Moved {event} to {calendar}', { event: named(event), calendar: c.name })))
+                    .catch(failed(t('The event was not moved'))),
+              })),
+            t('Move “{title}” to…', { title: event.summary || t('Untitled event') }),
+          )
+        })
+        .catch(failed(t('The event could not be opened'))),
     duplicate: (id) =>
       opened(id)
         .then((event) =>
@@ -329,7 +333,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         }}
       />
     ) : dialog?.name === 'which' ? (
-      <Which title={dialog.title} question={dialog.question} offered={dialog.offered} onPick={dialog.onPick} onCancel={dialog.onCancel} onClose={close} />
+      <AskWhich title={dialog.title} question={dialog.question} offered={dialog.offered} onPick={dialog.onPick} onCancel={dialog.onCancel} onClose={close} />
     ) : dialog?.name === 'confirm' ? (
       <Confirm title={dialog.title} detail={dialog.detail} confirm={dialog.confirm} cancel={t('Cancel')} danger onConfirm={dialog.onConfirm} onClose={close} />
     ) : null

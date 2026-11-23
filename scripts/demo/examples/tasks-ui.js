@@ -1,13 +1,12 @@
 // Tasks, reworked: stars as mail has them, the buttons over a task, notes formatted with links, steps to change and
 // reorder, putting tasks off from their menu, several picked at once, Starred and Done, and Lists' column, where a list
 // is renamed and takes tasks dropped on it; a long list name and subject no longer run into each other on a row.
-async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeIn, setValue, paste, row, act }) => {
+async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeIn, setValue, paste, row, act, menu, menuItem }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
   const taskRow = (re) => [...document.querySelectorAll('.tasks-list .task')].find((t) => re.test(t.querySelector('.task-title')?.textContent))
   const tool = (name) => $(`.task-tools button[aria-label="${name}"]`)
-  const item = (re) => [...document.querySelectorAll('.context-menu button')].find((b) => re.test(b.textContent))
   const listItem = (re) => [...document.querySelectorAll('.task-lists-item')].find((b) => re.test(b.textContent))
   // A task dragged onto a list, as the mouse drags it.
   const dropOn = act(async (from, to) => {
@@ -83,8 +82,8 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeI
   await say('Put a task off from its menu')
   await rightClick(taskRow(/Kick-Off/))
   await sleep(900)
-  seen.push(`menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(' | ')}`)
-  await click(item(/^Tomorrow/))
+  seen.push(`menu: ${menu().join(' | ')}`)
+  await click(menuItem(/^Tomorrow/))
   await until('the Kick-Off task gone', () => !taskRow(/Kick-Off/), 45000).catch(() => null)
   await sleep(900)
 

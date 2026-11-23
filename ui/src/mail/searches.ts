@@ -2,7 +2,8 @@ import { suggest } from '../people/suggestions'
 import { has } from '../../../server/text/fold.ts'
 import { tokens } from '../../../server/query.ts'
 import { splitsOf } from '../../../server/mail/splits.ts'
-import { CONTACTS, FEEDS } from '../api'
+import { CONTACTS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import type { View } from '../app/view'
 import type { Contact } from '../../../server/api/people.js'
 import type { FilterWhen } from '../../../server/api/mail.js'
@@ -59,7 +60,7 @@ export function filterOf(query: string): { when: FilterWhen; left: string[] } {
   const left: string[] = []
   for (const { negated, key, value, raw } of tokens(query)) {
     if (negated || raw === 'OR') left.push(raw)
-    else if (!key) words.push(value)
+    else if (!key) words.push(raw)
     else if ((key === 'from' || key === 'to' || key === 'subject') && !when[key]) when[key] = value
     else if (key === 'has' && /^attachments?$/i.test(value)) when.attachment = true
     else left.push(raw)

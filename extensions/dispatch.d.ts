@@ -26,6 +26,7 @@ export type Dispatch = {
   /** The language Dispatch shows, as 'en' or 'de'. */
   language: () => string
   commands: { add: (command: Command) => void }
+  /** The accounts, `label` as Dispatch shows it. */
   accounts: { list: () => Promise<Account[]> }
   /** Each account's folders, `name` as Dispatch shows it. */
   folders: { list: () => Promise<{ accountId: string; folders: Folder[] }[]> }

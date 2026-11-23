@@ -1,8 +1,7 @@
 import { useRef, type FocusEvent, type KeyboardEvent } from 'react'
-import { formatPerson } from '../../../server/text/addresses.ts'
+import { formatPerson, personIn } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
-import { personOf } from './drafts'
 
 export type Part = 'name' | 'address'
 
@@ -12,7 +11,7 @@ export type Part = 'name' | 'address'
  * undefined when nothing is to change, and whether focus goes back to the chip.
  */
 export function RecipientEditor({ entry, part, onDone }: { entry: string; part: Part; onDone: (entry: string | undefined, back: boolean) => void }) {
-  const person = personOf(entry)
+  const person = personIn(entry)
   const name = useRef<HTMLInputElement>(null)
   const address = useRef<HTMLInputElement>(null)
   const done = useRef(false)

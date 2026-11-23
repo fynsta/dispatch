@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { BlockList, isIPv4 } from 'node:net'
-import { hostOf } from './net/hosts.ts'
+import { hostOf, typedUrl } from './net/hosts.ts'
 import { hostIn, isLoopback, isPrivateAddress } from './net/public-only.ts'
+import { fetchFrom } from './net/reach.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
@@ -10,6 +11,7 @@ import * as log from './log.ts'
 import { during } from './stalls.ts'
 import * as scheduler from './scheduler.ts'
 import { computer } from './text/system.ts'
+import { eventData } from './text/lines.ts'
 import { t } from './text/words.ts'
 import type { Broadcast, ServerEvent } from './events.js'
 import type { ServerState } from './api/link.js'
@@ -168,16 +170,12 @@ export function publicProblem(url: string) {
   if (process.env.DISPATCH_LOCAL_BOOKING === '1' && isLoopback(host)) return null
   if (new URL(url).protocol !== 'https:') return t('People book through it from anywhere, so it needs an https:// address.')
   if (isLoopback(host)) return t('That address is this machine’s own, which nobody else reaches.')
-  if (host.endsWith('.ts.net')) return t('That is a Tailscale address, which only your own devices reach.')
+  if (onTailnet(host)) return t('That is a Tailscale address, which only your own devices reach.')
   if (isPrivateAddress(host)) return t('That address is a private network’s, which people outside don’t reach.')
   return null
 }
 
-/** An address as typed, without a trailing slash, and with https:// when it names no scheme. */
-const addressFrom = (typed: string) => {
-  const address = String(typed ?? '').trim().replace(/\/+$/, '')
-  return !address || /^[a-z]+:\/\//i.test(address) ? address : `https://${address}`
-}
+const addressFrom = (typed: string) => typedUrl(String(typed ?? '')).replace(/\/+$/, '')
 
 /** Whether booking is available: linked to a server with a public address, and calendars on. */
 export const bookable = () => Boolean(publicAddress()) && calendarOn()
@@ -223,12 +221,11 @@ const base = () => (settings().server as { url: string }).url.replace(/\/+$/, ''
 /** A request to the server; throws the server's error message. */
 export async function call(method: string, path: string, body?: unknown, { url = base(), token = getSecret(TOKEN) } = {}): Promise<any> {
   // The token and the handed-over data (including passwords) go only to the linked server, never to a redirect target.
-  const res = await fetch(`${url}${path}`, {
+  const res = await fetchFrom(hostOf(url), `${url}${path}`, {
     method,
     headers: { 'x-dispatch-token': token, ...(body !== undefined && { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
     redirect: 'manual',
-    signal: AbortSignal.timeout(30_000),
   })
   if (res.status >= 300 && res.status < 400) {
     const place = res.headers.get('location') ?? ''
@@ -335,32 +332,22 @@ async function handAll() {
 /** Streams the server's news while linked and relays it to the window: mail sent or not, replies not received. */
 function listen() {
   stopListening()
-  let wait = 5_000
+  let failures = 0
   events = scheduler.retrying(async (again, signal) => {
     try {
       // Redirects aren't followed, as in `call`: the token goes only to the linked server.
       const res = await fetch(`${base()}/api/events`, { headers: { 'x-dispatch-token': getSecret(TOKEN) }, redirect: 'manual', signal })
       if (!res.ok) throw new Error(t('The server answered {status}.', { status: res.status }))
-      wait = 5_000
+      failures = 0
       listening = true
-      let rest = ''
-      for await (const chunk of res.body!.pipeThrough(new TextDecoderStream())) {
-        rest += chunk
-        const messages = rest.split('\n\n')
-        rest = messages.pop() as string
-        for (const message of messages) {
-          const data = message.split('\n').find((line) => line.startsWith('data: '))
-          if (data) heard(JSON.parse(data.slice(6)))
-        }
-      }
+      for await (const data of eventData(res.body!)) heard(JSON.parse(data))
     } catch (error) {
       if (signal.aborted) return
       log.failing('link-events', 'link: not hearing the Dispatch server', { error })
     } finally {
       listening = false
     }
-    again(wait)
-    wait = Math.min(wait * 2, 5 * 60_000)
+    again(scheduler.backoff(5_000, failures++, 5 * 60_000))
   })
 }
 

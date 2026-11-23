@@ -1,7 +1,9 @@
 import { Plus, Send, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useSavedOnClose } from './useSavedOnClose'
 import { isAddress } from '../../../server/text/addresses.ts'
 import { accountName } from '../../../server/accounts/names.ts'
+import { Action } from '../components/Action'
 import { Group } from '../components/Controls'
 import { t } from '../i18n'
 import type { SectionEntry } from './sections'
@@ -54,16 +56,7 @@ export function IdentitySettings({
 }) {
   const [typed, setTyped] = useState<Record<string, Typed[]>>(settings.identities ?? {})
   const [signatures, setSignatures] = useState(settings.signatures ?? {})
-  const latest = useRef({ typed, signatures })
-  latest.current = { typed, signatures }
-
-  useEffect(() => {
-    const before = JSON.stringify({ identities: cleaned(settings.identities ?? {}), signatures: settings.signatures ?? {} })
-    return () => {
-      const after = { identities: cleaned(latest.current.typed), signatures: latest.current.signatures }
-      if (JSON.stringify(after) !== before) onSave(after)
-    }
-  }, [])
+  useSavedOnClose({ typed, signatures }, (now) => ({ identities: cleaned(now.typed), signatures: now.signatures }), onSave)
 
   const edit = (id: string, i: number, change: Partial<Typed>) => setTyped((all) => ({ ...all, [id]: (all[id] ?? []).map((one, j) => (j === i ? { ...one, ...change } : one)) }))
   const signature = (account: Account, email: string) => (
@@ -103,14 +96,12 @@ export function IdentitySettings({
                   aria-invalid={Boolean(one.email.trim()) && !isAddress(one.email.trim())}
                   spellCheck={false}
                 />
-                <button
-                  className="icon"
-                  title={t('Remove')}
-                  aria-label={one.email ? t('Remove {address}', { address: one.email }) : t('Remove address')}
+                <Action
+                  icon={<Trash2 size={15} />}
+                  label={one.email ? t('Remove {address}', { address: one.email }) : t('Remove address')}
+                  tip={t('Remove')}
                   onClick={() => setTyped((all) => ({ ...all, [a.id]: (all[a.id] ?? []).filter((_, j) => j !== i) }))}
-                >
-                  <Trash2 size={15} />
-                </button>
+                />
                 {isAddress(one.email.trim())
                   ? signature(a, one.email.trim().toLowerCase())
                   : one.email.trim() && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { motionAllowed } from './appearance'
 
 const GLIDE: KeyframeAnimationOptions = { duration: 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
 
 /** A row and where it is within the box, which scrolls with it. */
 type Placed = { row: HTMLElement; top: number; left: number; width: number }
 
-const moves = () => typeof Element.prototype.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const moves = () => typeof Element.prototype.animate === 'function' && motionAllowed()
 
 /**
  * Rows that leave `box` (the elements in it with a `data-id`) slide away from where they were, in `ghosts`, an empty

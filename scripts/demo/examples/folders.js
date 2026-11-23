@@ -1,9 +1,8 @@
 // Folders of your own: made from ⌘K and the sidebar's menu, made by V with a new name, renamed, moved into another,
 // and deleted after asking in the palette, against Dovecot.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt, row }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt, row, menu, menuItem, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
-  const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
   const item = (re) => [...document.querySelectorAll('.palette-item')].find((i) => re.test(i.textContent))
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const folders = () => [...document.querySelectorAll('.sidebar .item')].map((b) => `${'  '.repeat(Number(b.style.getPropertyValue('--depth') || 0))}${b.querySelector('.name').textContent}`).join(' | ')
@@ -30,8 +29,8 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
     const r = el.getBoundingClientRect()
     el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }))
     await sleep(900)
-    seen.push(`menu on ${name}: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(', ')}`)
-    await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === choice))
+    seen.push(`menu on ${name}: ${menu().join(', ')}`)
+    await click(menuItem(choice))
   }
 
   await say('Folders of your own, made from Dispatch', 1800)
@@ -40,7 +39,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   await say('Type its name', 600)
   await typeIn(input(), 'Clients', 80)
   await sleep(600)
-  seen.push(`offered: ${items().join(', ')}`)
+  seen.push(`offered: ${paletteItems().join(', ')}`)
   await enter()
   await sleep(1400)
   seen.push(`after making Clients: ${toast()}; showing ${shown()}`)
@@ -63,7 +62,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   await press('V', () => keydown(document.body, 'v'))
   await typeIn(input(), 'Legal', 90)
   await sleep(500)
-  seen.push(`V offers: ${items().join(', ')}`)
+  seen.push(`V offers: ${paletteItems().join(', ')}`)
   await enter()
   await sleep(900)
   // The sidebar is longer than the window now: Legal is below the fold until scrolled to.
@@ -87,7 +86,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   await sleep(400)
   await enter()
   await sleep(500)
-  seen.push(`move to: ${items().join(', ')}`)
+  seen.push(`move to: ${paletteItems().join(', ')}`)
   await typeIn(input(), 'Clients', 80)
   await sleep(400)
   await click(item(/^Clients/))
@@ -100,7 +99,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   await say('Deleting asks first, with what goes with it')
   await menu('Clients', 'Delete…')
   await sleep(1500)
-  seen.push(`asks: ${items().join(' / ')}`)
+  seen.push(`asks: ${paletteItems().join(' / ')}`)
   await say('Keep comes first, so ↵ alone deletes nothing', 1800)
   await enter()
   await sleep(800)

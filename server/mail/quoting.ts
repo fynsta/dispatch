@@ -143,6 +143,14 @@ export function quoteIn(root: Document | Element): Element | null {
 }
 
 const isElement = (node: Node): node is Element => node.nodeType === 1
+
+/** Whether a node shows nothing: blank text, a line break or rule, or an element without text, picture or table. */
+export function isBlank(node: Node): boolean {
+  if (node.nodeType === 3) return !node.nodeValue?.trim()
+  if (!isElement(node)) return true
+  return node.matches('br, hr') || (!node.textContent?.trim() && !node.matches('img, table') && !node.querySelector('img, table'))
+}
+
 const hasContent = (node: Node) =>
   Boolean(node.textContent?.trim()) || (isElement(node) && Boolean(node.matches('img') || node.querySelector('img')))
 const textWithBreaks = (element: Element) => {

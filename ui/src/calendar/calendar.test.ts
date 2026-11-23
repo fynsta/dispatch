@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { daysOf, eventAfter, isAllDay, keyOf, layoutDay, movableIn, onDay, step, titleOf, whenOf, withStayTimes } from './calendar'
+import { daysOf, eventAfter, isAllDay, keyOf, layoutDay, movableIn, step, titleOf, withStayTimes } from './calendar'
 import { clockIn, instantIn, wallOf } from '../dates'
 import { repeatChoices, repeatText, sameRule } from './repeat'
-import { dayKey } from '../../../server/text/dates.ts'
+import { dayKey, onDay } from '../../../server/text/dates.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
 // The tests keep this Mac in Berlin.
@@ -22,9 +22,19 @@ const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {})
   answer: null,
   repeats: false,
   mine: true,
+  reschedulable: true,
   ...extra,
 })
 const day = new Date(2026, 9, 22)
+
+describe('dragging an event', () => {
+  it('moves it where the server would let its time change, and nowhere else', () => {
+    const movable = movableIn(new Set(['c']))
+    expect(movable(occurrence(at('2026-10-22T09:00'), at('2026-10-22T10:00'), { summary: 'Flight', reschedulable: false }))).toBe(false)
+    expect(movable(occurrence(at('2026-10-22T09:00'), at('2026-10-22T10:00'), { mine: false, answer: 'accepted' }))).toBe(true)
+    expect(movable(occurrence(at('2026-10-22T09:00'), at('2026-10-22T10:00'), { calendar: 'subscribed' }))).toBe(false)
+  })
+})
 
 describe('days', () => {
   it('shows a day, a week or a fortnight', () => {
@@ -92,14 +102,14 @@ describe('repeating', () => {
     expect(said('FREQ=WEEKLY;COUNT=10')).toBe('Every week on Thursday, 10 times')
     expect(said('FREQ=WEEKLY;BYDAY=MO,WE')).toBe('Every week on Monday and Wednesday')
     expect(said('FREQ=WEEKLY;INTERVAL=3;BYDAY=FR')).toBe('Every 3 weeks on Friday')
-    expect(said('FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270630')).toBe('Every month on the second Tuesday, until Jun 30, 2027')
+    expect(said('FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270630')).toBe('Every month on the second Tuesday, until Wed, Jun 30, 2027')
     expect(said('FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR')).toBe('Every 2 months on the last Friday')
     expect(said('FREQ=DAILY;INTERVAL=2;COUNT=1')).toBe('Every 2 days, once')
     expect(said('FREQ=YEARLY;INTERVAL=2')).toBe('Every 2 years on October 22')
   })
 
   it('says the day a rule ends on by the clock of the event’s zone, not this Mac’s', () => {
-    expect(repeatText('FREQ=WEEKLY;UNTIL=20270101T075959Z', { start: new Date(2026, 9, 22), zone: 'America/Los_Angeles', now: new Date(2026, 9, 22) })).toBe('Every week on Thursday, until Dec 31')
+    expect(repeatText('FREQ=WEEKLY;UNTIL=20270101T075959Z', { start: new Date(2026, 9, 22), zone: 'America/Los_Angeles', now: new Date(2026, 9, 22) })).toBe('Every week on Thursday, until Thu, Dec 31')
   })
 })
 
@@ -118,7 +128,7 @@ describe('repeatText', () => {
     ['FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH', 'Every weekday', 'Jeden Werktag'],
     ['FREQ=MONTHLY;BYMONTHDAY=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
     ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
-    // What a task due on the 29th or 30th repeats by once ticked off (anchored in server/tasks/tasks.ts), said as it was before.
+    // Every month from the 29th or 30th as `clamped` keeps it, said as it was before.
     ['FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1', 'Every month', 'Jeden Monat'],
     ['FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every 2 months', 'Alle 2 Monate'],
     ['FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every year', 'Jedes Jahr'],
@@ -130,8 +140,8 @@ describe('repeatText', () => {
     ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1', 'Every month on the last weekday', 'Jeden Monat am letzten Werktag'],
     ['FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15', 'Every year on March 15', 'Jedes Jahr am 15. März'],
     ['FREQ=YEARLY;BYMONTH=11;BYDAY=4TH', 'Every year in November on the fourth Thursday', 'Jedes Jahr im November am vierten Donnerstag'],
-    ['FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Every week, until Dec 31', 'Jede Woche, bis 31. Dez.'],
-    ['FREQ=DAILY;UNTIL=20270115', 'Every day, until Jan 15, 2027', 'Jeden Tag, bis 15. Jan. 2027'],
+    ['FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Every week, until Thu, Dec 31', 'Jede Woche, bis Do., 31. Dez.'],
+    ['FREQ=DAILY;UNTIL=20270115', 'Every day, until Fri, Jan 15, 2027', 'Jeden Tag, bis Fr., 15. Jan. 2027'],
   ]
   it.each(cases)('says %s in full, in English and German', (rule, english, german) => {
     expect(repeatText(rule, { now })).toBe(english)
@@ -244,14 +254,6 @@ describe('layoutDay', () => {
     // 02:30 summer time to 02:30 winter time, on the clock the same minute, is an hour.
     const [placed] = layoutDay([occurrence('2026-10-25T00:30:00.000Z', '2026-10-25T01:30:00.000Z')], new Date('2026-10-25T00:00'))
     expect([placed.top, placed.height]).toEqual([150, 60])
-  })
-})
-
-describe('whenOf', () => {
-  it('says when an event is', () => {
-    expect(whenOf(occurrence(at('2026-10-22T09:30'), at('2026-10-22T11:00')))).toMatch(/9:30.*11:00/)
-    expect(whenOf(occurrence('2026-10-22', '2026-10-23'))).toBe('All day')
-    expect(whenOf(occurrence('2026-10-22', '2026-10-25'))).toMatch(/^All day, until (24 Oct|Oct 24)/)
   })
 })
 

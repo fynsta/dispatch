@@ -2,18 +2,21 @@ import { AlignLeft, Bell, ChevronDown, CircleAlert, Clock, MapPin, Paperclip, Re
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from '../compose/AddressInput'
 import { NotesEditor } from '../compose/NotesEditor'
+import { Action } from '../components/Action'
+import { Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
-import { locale, t, tn } from '../i18n'
+import { t, tn } from '../i18n'
+import { spanText } from '../times'
 import { composingKey, keyOf, shown } from '../keys'
-import { calendarName, colorOf, linkOf, meetingName, whenOf } from './calendar'
+import { calendarName, colorOf, linkOf, meetingName } from './calendar'
 import { instantIn, wallOf } from '../dates'
 import { repeatText } from './repeat'
 import { RepeatPicker } from './RepeatPicker'
 import { endOf, withoutEnd } from '../../../server/calendar/rrule.ts'
 import { changes, defaultReminders, draftFrom, endKept, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
-import { peopleIn } from '../compose/drafts'
+import { peopleOnLine } from '../../../server/text/addresses.ts'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
 import { useGuestClocks } from './GuestClocks'
@@ -83,7 +86,7 @@ export function EventEditor({
   const calendar = calendars.find((c) => c.id === fields.calendar)
   const account = accounts.find((a) => a.id === calendar?.source)
   const kind = account?.kind
-  const guests = useMemo(() => peopleIn(fields.guests), [fields.guests])
+  const guests = useMemo(() => peopleOnLine(fields.guests), [fields.guests])
   const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
   const maker = account ? providerOf(account).meetings : null
   // A Meet/Teams link created by the provider, managed by it: not a "Join:" line in the notes nor part of the place.
@@ -208,7 +211,7 @@ export function EventEditor({
         <h2 className="event-title-input">{fields.summary || t('Untitled event')}</h2>
       )}
 
-      {!content && event && row(<Clock size={16} />, <p>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(msOf(event.start)))} · {whenOf({ ...event, end: event.end ?? event.start })}</p>)}
+      {!content && event && row(<Clock size={16} />, <p>{spanText(event)}</p>)}
       {content && row(
         <Clock size={16} />,
         <>
@@ -241,10 +244,7 @@ export function EventEditor({
       {content && row(
         <Sun size={16} />,
         <div className="event-allday">
-          <label className="switch">
-            <input type="checkbox" role="switch" checked={fields.allDay} onChange={(e) => allDay(e.target.checked)} />
-            <span>{t('All day')}</span>
-          </label>
+          <Switch label={t('All day')} checked={fields.allDay} onChange={allDay} />
           {!fields.allDay && shownAsOneDay && (
             <button type="button" className="link" onClick={() => setOtherDay(true)}>
               {t('Ends another day')}
@@ -314,9 +314,7 @@ export function EventEditor({
                   </option>
                 ))}
               </select>
-              <button type="button" className="icon small" aria-label={t('Remove reminder {n}', { n: i + 1 })} title={t('Remove')} onClick={() => set('reminders', fields.reminders.filter((_, j) => j !== i))}>
-                <X size={14} />
-              </button>
+              <Action className="small" icon={<X size={14} />} label={t('Remove reminder {n}', { n: i + 1 })} tip={t('Remove')} onClick={() => set('reminders', fields.reminders.filter((_, j) => j !== i))} />
             </span>
           ))}
           {!fields.reminders.length && <span className="muted">{t('No reminder')}</span>}

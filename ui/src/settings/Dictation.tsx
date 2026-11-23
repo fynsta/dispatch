@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { size } from '../sizes'
 import { t, tn, tx } from '../i18n'
@@ -7,9 +7,8 @@ import { COMPOSING } from '../../../server/keys.ts'
 import { Kbd } from '../components/Kbd'
 import { computer } from '../platform'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
-import { download } from '../voice/voice'
-import { OWN_NAMES } from '../voice/Dictation'
-import { KeyField, ModelField, type Provider } from './ProviderFields'
+import { Downloading, ownName, useDownload } from '../voice/Dictation'
+import { answering, CheckedLine, KeyField, ModelField, OPENAI, useSaving, type Checked, type Provider } from './ProviderFields'
 import type { AiState } from '../../../server/api/ai.js'
 import type { SpeechProvider, VoiceChanges, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -17,7 +16,7 @@ import { phrase } from '../../../server/text/i18n.ts'
 const PROVIDERS: Record<SpeechProvider, Provider> = {
   groq: { name: 'Groq', keys: 'https://console.groq.com/keys', looks: 'gsk_…' },
   mistral: { name: 'Mistral', keys: 'https://console.mistral.ai/api-keys', looks: '…' },
-  openai: { name: 'OpenAI', keys: 'https://platform.openai.com/api-keys', looks: 'sk-…' },
+  openai: OPENAI,
   other: { name: phrase('Other (OpenAI-compatible)') },
 }
 
@@ -34,12 +33,10 @@ const ENGINES: Record<VoiceEngine, string> = {
  */
 export function DictationSettings({ state, ai, onChange }: { state: VoiceState; ai?: AiState; onChange: (state: VoiceState) => void }) {
   const [models, setModels] = useState<string[] | null>(null)
-  const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null)
+  const [checked, setChecked] = useState<Checked | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [progress, setProgress] = useState<Record<string, number>>({})
-  const stopper = useRef<AbortController | null>(null)
-  useEffect(() => () => stopper.current?.abort(), [])
+  const { error, setError, save } = useSaving((changes: VoiceChanges) => call('PUT /api/voice', changes), onChange)
+  const { got, start } = useDownload()
   const provider = state.provider ? PROVIDERS[state.provider] : null
 
   // Ask the helper for Apple's recognition status when the section opens.
@@ -47,24 +44,13 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
     call('GET /api/voice').then(onChange, () => {})
   }, [])
 
-  async function save(changes: VoiceChanges) {
-    setError(null)
-    try {
-      onChange(await call('PUT /api/voice', changes))
-      return true
-    } catch (e) {
-      setError((e as Error).message)
-      return false
-    }
-  }
-
   async function check() {
     setBusy(true)
     setChecked(null)
     try {
       const { models } = await call('POST /api/voice/check')
       setModels(models)
-      setChecked({ ok: true, text: tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') })
+      setChecked(answering(models))
     } catch (e) {
       setChecked({ ok: false, text: (e as Error).message })
     } finally {
@@ -72,17 +58,12 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
     }
   }
 
-  async function fetchModel(id: string, what: VoiceDownload) {
-    const stop = (stopper.current = new AbortController())
-    setProgress((p) => ({ ...p, [id]: 0 }))
+  async function fetchModel(what: VoiceDownload) {
     setError(null)
     try {
-      await download(what, (fraction) => setProgress((p) => ({ ...p, [id]: fraction })), stop.signal)
-      onChange(await call('GET /api/voice'))
+      if (await start(what)) onChange(await call('GET /api/voice'))
     } catch (e) {
-      if (!stop.signal.aborted) setError((e as Error).message)
-    } finally {
-      setProgress(({ [id]: _, ...rest }) => rest)
+      setError((e as Error).message)
     }
   }
 
@@ -96,12 +77,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
 
   const engines = (Object.keys(ENGINES) as VoiceEngine[]).filter((e) => (e === 'apple' ? state.engines.apple : e === 'whisper' ? state.engines.whisper : true))
   const engineName = (e: VoiceEngine) => (e === 'whisper' && state.engines.apple ? t('Whisper, also for mixed languages') : computer(t(ENGINES[e])))
-  const downloading = (id: string) =>
-    progress[id] !== undefined && (
-      <span className="nowrap">
-        <progress value={progress[id]} max={1} aria-label={t('Downloaded')} /> {Math.round(progress[id] * 100)} %
-      </span>
-    )
+  const downloading = (what: VoiceDownload) => got && JSON.stringify(got.what) === JSON.stringify(what) && <Downloading done={got.done} />
 
   return (
     <Group title={t('Dictation')}>
@@ -113,17 +89,17 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
           <div className="stacked">
             <span>{t('Languages')}</span>
             {(['en', 'de'] as VoiceLanguage[]).map((language) => {
-              const status = state.engine === 'apple' ? state.apple?.locales[language === 'en' ? 'en-US' : 'de-DE'] : undefined
+              const status = state.engine === 'apple' ? state.apple?.locales[language] : undefined
               return (
                 <Switch
                   key={language}
-                  label={OWN_NAMES[language]}
+                  label={ownName(language)}
                   note={
                     status === 'installed'
                       ? t('On this Mac')
                       : status === 'downloadable'
-                        ? downloading(language) || (
-                            <button className="link" onClick={() => fetchModel(language, { language })}>
+                        ? downloading({ language }) || (
+                            <button className="link" onClick={() => fetchModel({ language })}>
                               {t('Download')}
                             </button>
                           )
@@ -152,13 +128,13 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                     <input type="radio" name="whisper-model" checked={state.model === model} onChange={() => save({ model })} />
                     {model === 'turbo' ? t('Accurate, {size}', { size: size(state.models.turbo.size) }) : t('Fast, {size}', { size: size(state.models.small.size) })}
                   </label>
-                  {downloading(model) ||
+                  {downloading({ model }) ||
                     (state.models[model].here ? (
                       <button className="link" onClick={() => removeModel(model)}>
                         {t('Remove')}
                       </button>
                     ) : (
-                      <button className="link" onClick={() => fetchModel(model, { model })}>
+                      <button className="link" onClick={() => fetchModel({ model })}>
                         {t('Download')}
                       </button>
                     ))}
@@ -211,7 +187,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                     </button>
                   }
                 >
-                  {checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
+                  <CheckedLine checked={checked} />
                 </ModelField>
               )}
               <div className="stacked">

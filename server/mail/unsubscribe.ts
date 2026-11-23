@@ -3,6 +3,7 @@ import * as log from '../log.ts'
 import { pointsInside, publicLookup } from '../net/public-only.ts'
 import { headerIn } from '../text/mime.ts'
 import * as smtp from './send.ts'
+import { parseMailto } from './mailto.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
 import type { Unsubscribed } from '../api/mail.js'
@@ -33,13 +34,8 @@ export async function unsubscribe(account: MailAccount, headers: string): Promis
     log.warn('unsubscribe: one-click failed', { account: account.id, error: refused })
   }
   if (mailto) {
-    const address = new URL(mailto)
-    await smtp.send(account, {
-      to: decodeURIComponent(address.pathname),
-      subject: address.searchParams.get('subject') || 'Unsubscribe',
-      text: address.searchParams.get('body') || 'Unsubscribe',
-      attachments: [],
-    })
+    const { to, subject, body } = parseMailto(mailto)
+    await smtp.send(account, { to, subject: subject || 'Unsubscribe', text: body || 'Unsubscribe', attachments: [] })
     return { how: 'mail' }
   }
   if (refused?.code === 'PRIVATE') throw refused

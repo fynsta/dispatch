@@ -1,9 +1,10 @@
-import { FEEDS } from '../api'
-import { mayIn } from './folders'
+import { FEEDS } from '../../../server/mail/listed.ts'
+import { folderAt } from './folders'
 import type { Thread } from './threads'
 import type { Account } from '../../../server/api/accounts.js'
 import type { DraftReply, Folder, MailingList, Muted, Person } from '../../../server/api/mail.js'
 import { providerOf } from '../../../server/mail/providers.ts'
+import { mayIn, roleIn } from '../../../server/mail/foldernames.ts'
 
 /** What the facts about conversations are worked out from: the window's folders, accounts, drafts, muted mail and the role of the list shown. */
 export type Known = {
@@ -21,8 +22,8 @@ export const isFeed = (thread: Thread) => thread.accountId === FEEDS
 /** What may be done to conversations and what the list shows of them, as `known` has it; no state of its own. */
 export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn }: Known) {
   /** The folder a conversation or message is in. */
-  const folderOf = (m: { accountId: string; folder: string }) => folders[m.accountId]?.find((f) => f.path === m.folder)
-  const roleOf = (m: { accountId: string; folder: string }) => folderOf(m)?.role ?? null
+  const folderOf = (m: { accountId: string; folder: string }) => folderAt(folders, { account: m.accountId, folder: m.folder })
+  const roleOf = (m: { accountId: string; folder: string }) => roleIn(folderOf(m))
   /** Whether all of them may leave their folder; false in folders another user shares read-only. */
   const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
   /** Whether read state or stars may change on all of them; false in shared folders without those rights. */

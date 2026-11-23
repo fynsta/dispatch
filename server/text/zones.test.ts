@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { instantOf, offsetIn, wallIn } from './zones.ts'
+import { instantOf, offsetIn, wallIn, zoneOr } from './zones.ts'
+
+describe('zoneOr', () => {
+  it('keeps any zone the runtime knows, under its new name or an old one', () => {
+    expect(['Asia/Kolkata', 'Asia/Calcutta', 'Europe/Kyiv', 'US/Eastern', 'UTC'].map((zone) => zoneOr(zone, 'Europe/Berlin'))).toEqual(['Asia/Kolkata', 'Asia/Calcutta', 'Europe/Kyiv', 'US/Eastern', 'UTC'])
+    expect(['Nowhere/Atlantis', ''].map((zone) => zoneOr(zone, 'Europe/Berlin'))).toEqual(['Europe/Berlin', 'Europe/Berlin'])
+  })
+})
 
 describe('offsetIn', () => {
   it('gives a zone’s offset as a Date header does', () => {

@@ -7,15 +7,15 @@ import { CloseButton, Dialog } from '../components/Dialog'
 import { Empty } from '../components/EmptyArt'
 import { listed, t, tn } from '../i18n'
 import { titled } from '../keys'
+import { stepped } from '../listKeys'
 import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
 import type { Account } from '../../../server/api/accounts.js'
 import { toClipboard } from '../clipboard'
+import { useWork } from '../useWork'
 import type { DuplicateGroup } from '../../../server/api/people.js'
 
 type Contact = DuplicateGroup['records'][number]
-/** A merge error; `accountId` is set when that account hasn't allowed Dispatch to change its contacts. */
-type Failure = { text: string; accountId?: string }
 
 /**
  * Merge duplicate contacts: one group of saved contacts that are probably the same person at a time. ↑ and ↓ pick the
@@ -36,18 +36,16 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   const [skipped, setSkipped] = useState<string[]>([])
   const [keep, setKeep] = useState<string | null>(null)
   const [left, setLeft] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<Failure | null>(null)
-
-  const look = () =>
+  const look = (): Promise<unknown> =>
     call('GET /api/contacts/duplicates')
       .then(setGroups)
-      .catch((e) => setFailure({ text: e.message }))
+      .catch((e) => setError(e.message))
+  const { busy, error, failure, setError, run } = useWork(look)
   useEffect(() => void look(), [version])
 
   const shown = groups?.filter((g) => !skipped.includes(g.id)) ?? []
   const group = shown[0]
-  useEffect(() => (setKeep(null), setLeft([]), setFailure(null)), [group?.id])
+  useEffect(() => (setKeep(null), setLeft([]), setError(null)), [group?.id])
 
   const kept = group?.records.find((r) => r.id === keep) ?? group?.records[0]
   const merging = group && kept ? [kept, ...group.records.filter((r) => r !== kept && !left.includes(r.id))] : []
@@ -55,23 +53,9 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   const plan = planOf(merging)
   const deleted = plan.flatMap((p) => p.gone)
   const synced = plan.map((p) => p.stays).filter((r) => r !== kept)
-  const asking = failure?.accountId ? accounts.find((a) => a.id === failure.accountId) : undefined
-
-  /** Runs `work`, showing any error in the sheet. */
-  async function act(work: () => Promise<unknown>) {
-    if (busy) return
-    setBusy(true)
-    setFailure(null)
-    try {
-      await work()
-      await look()
-    } catch (e) {
-      const error = e as Error & { access?: string; accountId?: string }
-      setFailure({ text: error.message, accountId: error.access ? error.accountId : undefined })
-    } finally {
-      setBusy(false)
-    }
-  }
+  // The account that hasn't allowed Dispatch to change its contacts.
+  const asking = failure?.error.access ? accounts.find((a) => a.id === failure.error.accountId) : undefined
+  const act = (work: () => Promise<unknown>) => !busy && run(work)
 
   const merge = () =>
     kept && merged && merging.length > 1 &&
@@ -85,17 +69,17 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   const step = (by: number) => {
     if (!group || !kept) return
     const at = group.records.indexOf(kept)
-    setKeep(group.records[Math.min(Math.max(at + by, 0), group.records.length - 1)].id)
+    setKeep(group.records[stepped(at, by, group.records.length)].id)
   }
   const leaveOut = (id: string) => setLeft((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))
 
   function onKey(e: KeyboardEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest('button') && (e.key === 'Enter' || e.key === ' ')) return
     const keys: Record<string, () => unknown> = { ArrowDown: () => step(1), ArrowUp: () => step(-1), ' ': () => kept && leaveOut(kept.id), Enter: merge, ArrowRight: skip, d: apart }
-    const run = keys[e.key]
-    if (!run || e.metaKey || e.ctrlKey || e.altKey) return
+    const pressed = keys[e.key]
+    if (!pressed || e.metaKey || e.ctrlKey || e.altKey) return
     e.preventDefault()
-    run()
+    pressed()
   }
 
   return (
@@ -103,9 +87,9 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
       <CloseButton onClick={onClose} />
       <h2>{t('Duplicate contacts')}</h2>
       {!groups ? (
-        failure ? (
+        error ? (
           <p className="error small" role="alert">
-            {failure.text}
+            {error}
           </p>
         ) : (
           <div className="empty">
@@ -144,12 +128,12 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
               <ContactFacts details={merged.details} onCopy={(text) => void toClipboard(text)} />
             </dl>
           </div>
-          {failure && (
+          {error && (
             <div className="contact-merge-failure">
               <p className="error small" role="alert">
-                {failure.text}
+                {error}
               </p>
-              {asking && <AllowAccess account={asking} permission="save-contacts" onAllowed={() => void merge()} />}
+              {asking && <AllowAccess account={asking} permission={failure?.error.permission} onAllowed={() => void merge()} />}
             </div>
           )}
           <div className="sheet-buttons">

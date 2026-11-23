@@ -1,13 +1,40 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { t, tx } from '../i18n'
+import { t, tn, tx } from '../i18n'
 import { stepOf, useListKeys } from '../listKeys'
+import { Action } from '../components/Action'
 import { Hint } from '../components/Controls'
 import type { AiCatalog } from '../../../server/api/ai.js'
 import { hasWords } from '../../../server/text/fold.ts'
 
 /** A provider's name, the page where its API keys are made (`keys`), and how one starts (`looks`), shown as placeholder. */
 export type Provider = { name: string; keys?: string; looks?: string }
+
+/** OpenAI, which Settings → AI and Dictation both offer. */
+export const OPENAI: Provider = { name: 'OpenAI', keys: 'https://platform.openai.com/api-keys', looks: 'sk-…' }
+
+/** What checking a provider found: how many models it answers with, or why it failed. */
+export type Checked = { ok: boolean; text: string }
+
+export const answering = (models: string[]): Checked => ({ ok: true, text: tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') })
+
+export const CheckedLine = ({ checked }: { checked: Checked | null }) => checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>
+
+/** Saves a section's changes with `put`, giving `onChange` what the server then holds; `error` says why the last one failed. */
+export function useSaving<C, S>(put: (changes: C) => Promise<S>, onChange: (state: S) => void) {
+  const [error, setError] = useState<string | null>(null)
+  async function save(changes: C) {
+    setError(null)
+    try {
+      onChange(await put(changes))
+      return true
+    } catch (e) {
+      setError((e as Error).message)
+      return false
+    }
+  }
+  return { error, setError, save }
+}
 
 /**
  * A provider's API key: the end of the one saved, with Replace and Remove, else a field to paste one, and where keys are
@@ -165,19 +192,16 @@ export function ModelField({
             onKeyDown={onKeyDown}
             onBlur={() => take(text)}
           />
-          <button
-            type="button"
-            className="icon small"
+          <Action
+            className="small"
+            icon={<ChevronDown size={14} />}
+            label={t('All models')}
             tabIndex={-1}
-            aria-label={t('All models')}
-            title={t('All models')}
             disabled={!catalog}
             // Keeps focus in the field instead of moving it to the button.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => (setOpen((o) => (o === 'all' ? null : 'all')), setActive(-1), field.current?.focus())}
-          >
-            <ChevronDown size={14} />
-          </button>
+          />
           {options.length > 0 && (
             <div className="suggestions model-options" role="listbox" id={`${id}-list`} aria-label={label}>
               {options.map((o, i) => (

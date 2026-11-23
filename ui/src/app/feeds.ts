@@ -1,14 +1,17 @@
-import { call, FEEDS } from '../api'
+import { call } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedName } from '../mail/FeedsSidebar'
 import type { View } from './view'
-import { askConfirm, askName, type Shared } from './shared'
+import { askName, type Shared } from './shared'
 import type { Feed } from '../../../server/api/feeds.js'
 import type { Folder } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { foldKey } from '../../../server/mail/foldernames.ts'
+import { sameName } from '../../../server/text/fold.ts'
+import { folderAt } from '../mail/folders'
 import { toClipboard } from '../clipboard'
 
 /** Feed actions: the sidebar's context menu for feeds and feed folders, mark all read, follow/unfollow. */
@@ -41,10 +44,11 @@ export function feedActions({
   bodies: Bodies
 }) {
   const inFeeds = view.account === FEEDS
+  const feedAt = (path: string) => folderAt(folders, { account: FEEDS, folder: path })
 
   /** Context menu for a right-click in the feeds sidebar: the head (no path), a built-in entry (All feeds, Today, Unread, Starred), a feed folder or a feed. */
   function feedMenu(path?: string): Command[] {
-    const item = path ? folders[FEEDS]?.find((f) => f.path === path) : undefined
+    const item = path ? feedAt(path) : undefined
     const read = { id: 'menu:read', label: t('Mark all read'), group: '', run: () => markAllRead(item?.path ?? 'INBOX') }
     if (!item)
       return [
@@ -57,7 +61,7 @@ export function feedActions({
       return [
         read,
         { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeedFolder(item.name) },
-        { id: 'menu:delete', label: t('Delete folder'), group: '', danger: true, run: () => deleteFeedFolder(item.name) },
+        { id: 'menu:delete', label: t('Delete'), group: '', danger: true, run: () => deleteFeedFolder(item.name) },
       ]
     if (item.role) return [read]
     return [
@@ -77,7 +81,7 @@ export function feedActions({
   /** Path of the shown feeds folder; 'INBOX' means all feeds. */
   const shownPath = () => (inFeeds && view.folder) || 'INBOX'
   const nameOf = (path: string) => {
-    const f = folders[FEEDS]?.find((g) => g.path === path)
+    const f = feedAt(path)
     return f ? feedName(f) : t('All feeds')
   }
 
@@ -110,7 +114,8 @@ export function feedActions({
   /** ⌘K commands in the feeds: mark the shown folder read; for a single feed, toggle whole articles. */
   const commands = (): Command[] => {
     if (!inFeeds) return []
-    const feed = folders[FEEDS]?.find((f) => f.path === shownPath() && !f.role)
+    const shown = feedAt(shownPath())
+    const feed = shown?.role ? undefined : shown
     return [
       { id: 'feeds-read', ...named('Mark all read in {feed}', { feed: nameOf(shownPath()) }), group: t('Feeds'), run: () => markAllRead(shownPath()) },
       ...(feed
@@ -217,8 +222,8 @@ export function feedActions({
 
   /** Moves a feed (drag in the sidebar, or its menu) into the feeds folder named `folder`; '' takes it out of its folder. */
   async function moveFeed(id: string, folder: string) {
-    const feed = folders[FEEDS]?.find((f) => f.path === id)
-    const from = folders[FEEDS]?.find((f) => f.path === feed?.parent)?.name
+    const feed = feedAt(id)
+    const from = feed?.parent ? feedAt(feed.parent)?.name : undefined
     try {
       await call('PATCH /api/feeds/:id', { id }, { folder })
       await refreshFolders()
@@ -242,7 +247,7 @@ export function feedActions({
       ],
       placeholder: t('Move {feed} to…', { feed: feed.name }),
       typed: (name) =>
-        feedFolders.some((f) => f.name.toLowerCase() === name.trim().toLowerCase())
+        feedFolders.some((f) => sameName(f.name, name))
           ? null
           : { id: 'new-folder', ...named('New folder {name}', { name }), group: feed.name, run: () => moveFeed(feed.path, name) },
     })
@@ -264,11 +269,13 @@ export function feedActions({
   /** Unsubscribing deletes all of a feed's items, so it always asks for confirmation in the palette. */
   function confirmUnfollow(ids: string[]) {
     if (!ids.length) return
-    const name = folders[FEEDS]?.find((f) => f.path === ids[0])?.name ?? t('the feed')
-    askConfirm(setOverlay, ids.length > 1 ? t('Unsubscribe from {n} feeds?', { n: ids.length }) : t('Unsubscribe from {feed}?', { feed: name }), {
-      id: 'unsubscribe',
-      label: ids.length > 1 ? t('Unsubscribe and forget their items') : t('Unsubscribe and forget its items'),
-      group: ids.length > 1 ? '' : name,
+    const name = feedAt(ids[0])?.name ?? t('the feed')
+    setOverlay({
+      name: 'confirm',
+      title: ids.length > 1 ? t('Unsubscribe from {n} feeds?', { n: ids.length }) : t('Unsubscribe from {feed}?', { feed: name }),
+      detail: ids.length > 1 ? t('Their items go with them.') : t('Its items go with it.'),
+      confirm: t('Unsubscribe'),
+      danger: true,
       run: () => unfollow(ids),
     })
   }
@@ -284,7 +291,7 @@ export function feedActions({
   /** Unfollows feeds and deletes their items; a view of one falls back to all feeds, or to the inbox after the last feed. */
   async function unfollow(ids: string[]) {
     if (!ids.length) return
-    const names = ids.map((id) => folders[FEEDS]?.find((f) => f.path === id)?.name ?? t('the feed'))
+    const names = ids.map((id) => feedAt(id)?.name ?? t('the feed'))
     try {
       for (const id of ids) await call('DELETE /api/feeds/:id', { id })
     } catch (e) {

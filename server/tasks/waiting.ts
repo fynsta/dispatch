@@ -1,12 +1,14 @@
 // Queue of task changes waiting for an account's server: stored in order and sent in the background (see queue.ts).
 import * as log from '../log.ts'
-import { hookable, queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
+import { queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
+import { hookable } from '../hookable.ts'
 import { t } from '../text/words.ts'
 import { data, deleteRow, inTransaction, listRow, waiting, type FileRow, type ListRow, type TaskRow, type WaitingRow } from './db.ts'
 import { refresh, setFiles, taskIdFor } from './fetching.ts'
 import { REMINDERS, accountOf, sourceOf, type Source, type SourceFields, type TaskAccount } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
-import type { CalendarAccount } from '../calendar/caldav.ts'
+import { accountName } from '../accounts/names.ts'
+import { findAccount } from '../accounts/accounts.ts'
 
 /** A queued change (see WAITING in db.ts) with its task's `title`. The optional fields let callers read them from any action. */
 export type Action = ({ kind: 'create'; task: string; fields: SourceFields; parent: string|null; mail: { messageId: string; subject: string|null} |null} |
@@ -51,7 +53,10 @@ export function making(source: string, id: string) {
 export const remoteOf = (id: string) => (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id) as Pick<TaskRow, 'remote'> | undefined)?.remote ?? null
 
 /** The account's display name for notices. */
-const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as CalendarAccount | null)?.email ?? t('An account')))
+const ownerOf = (source: string) => {
+  const account = findAccount(source)
+  return source === REMINDERS ? t('Reminders') : account ? accountName(account) : t('An account')
+}
 
 /** Queues a change for the list's account server, after those already queued. */
 export function wait(list: Pick<ListRow, 'id' | 'source'>, action: Action) {
@@ -84,11 +89,29 @@ export const waitsUnreached = (source: string) => lines.isDown(source) && waitin
  */
 export type Entry = { id: number; list: string; action: Action }
 export type Run = { account: TaskAccount | null; renamed: Record<string, string> }
+const entryOf = (row: { seq: number; list: string; action: Action }): Entry => ({ id: row.seq, list: row.list, action: row.action })
+
+/** Drops what waits; a create takes its local task and what waited on it along, an attach its local file. */
+function unqueue({ id, action }: Entry) {
+  inTransaction(() => {
+    waiting.drop(id)
+    if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
+    if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
+  })
+}
+
+/** Fetches the account's lists again, in full when `whole`, as the copy may differ from what the server holds. */
+async function fetchAgain(source: string, whole: boolean, renamed?: Record<string, string>) {
+  if (whole) data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
+  for (const { id } of (data().prepare('SELECT id FROM lists WHERE source = ?').all(source) as Pick<ListRow, 'id'>[])) await refresh(id)
+  told(renamed && Object.keys(renamed).length ? renamed : undefined)
+}
+
 const lines = queue({
   name: 'tasks',
   next(source: string) {
     const next = waiting.first(source)
-    return next && { id: next.seq, list: next.list, action: next.action }
+    return next && entryOf(next)
   },
   lines: waiting.lines,
   drop: waiting.drop,
@@ -99,22 +122,17 @@ const lines = queue({
     const made = await replay(list, run.account, action)
     if (action.kind === 'create' && made) run.renamed[action.task] = made
   },
-  // A refused create removes the local task and its queued changes; a refused attach removes the local file.
-  refuse({ id, action }: Entry) {
-    inTransaction(() => {
-      waiting.drop(id)
-      if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
-      if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
-    })
-  },
+  refuse: unqueue,
   async end(source: string, { refused, stopped, run }: Ran<Entry> & { run: Run | undefined }) {
-    if (stopped || !run) return
-    // After a refusal, refetch lists in full: the local copy may differ from what the server now holds.
-    if (refused.length) data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
-    for (const { id } of (data().prepare('SELECT id FROM lists WHERE source = ?').all(source) as Pick<ListRow, 'id'>[])) await refresh(id)
-    told(Object.keys(run.renamed).length ? run.renamed : undefined)
+    if (!stopped && run) await fetchAgain(source, refused.length > 0, run.renamed)
+  },
+  listed: () => waiting.all().map((row) => ({ line: row.source, entry: entryOf(row) })),
+  async callOff(entry: Entry) {
+    unqueue(entry)
+    await fetchAgain(listRow(entry.list)?.source ?? '', true)
   },
   owner: ownerOf,
+  accountOf: (source: string) => source,
   describe: (action: Action) => what(action),
   notice: (text: string, alert: boolean) => hooks.notice(text, alert),
   words: {

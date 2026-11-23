@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dueCount, dueText, groupsOf, late, listFor, listName, matches, reordered, tasksByMail, tasksOnDay, withOrder } from './tasks'
+import { dueCount, dueText, groupsOf, late, listFor, listName, matches, movableTo, remindTimes, reordered, snoozes, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from '../times'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 import type { Account } from '../../../server/api/accounts.js'
@@ -61,11 +61,10 @@ describe('groupsOf', () => {
 })
 
 describe('a task’s day', () => {
-  it('says when a task is due as a row says it', () => {
+  it('says when a task is due', () => {
     expect(dueText('2026-10-22', now)).toBe('Today')
     const four = new Date(2026, 9, 22, 16)
-    expect(dueText(four.toISOString(), now)).toBe(clock(four))
-    expect(dueText(four.toISOString(), now, { full: true })).toBe(`Today, ${clock(four)}`)
+    expect(dueText(four.toISOString(), now)).toBe(`Today, ${clock(four)}`)
     expect(dueText('2026-10-23', now)).toBe('Tomorrow')
     expect(dueText('2026-10-26', now)).toBe('Monday')
     expect(dueText('2026-10-20', now)).toBe(new Date(2026, 9, 20).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))
@@ -107,6 +106,16 @@ describe('lists and mail', () => {
     const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4', from: null, date: null }
     const found = tasksByMail([task('Done one', { mail, done: '2026-10-21T09:00:00.000Z' }), task('Open one', { mail })])
     expect(found.get('<q4@acme.de>')?.title).toBe('Open one')
+  })
+})
+
+describe('moving tasks to a list', () => {
+  it('takes them into a list shown that takes changes, without a step among them', () => {
+    expect(movableTo([task('Estimate')], work)).toBe(true)
+    expect(movableTo([task('Estimate')], local)).toBe(false)
+    expect(movableTo([task('Estimate')], { ...work, hidden: true })).toBe(false)
+    expect(movableTo([task('Estimate')], { ...work, writable: false })).toBe(false)
+    expect(movableTo([task('Estimate'), task('Demo', { parent: 'Slides' })], work)).toBe(false)
   })
 })
 
@@ -165,6 +174,26 @@ describe('lists on Windows and Linux', () => {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
       vi.resetModules()
     }
+  })
+})
+
+describe('quick choices', () => {
+  const labels = (choices: { label: string }[]) => choices.map((c) => c.label)
+
+  it('offer the weekend from Monday to Thursday, as snoozing does', () => {
+    expect(labels(snoozes(now))).toContain('This weekend')
+    expect(labels(snoozes(new Date(2026, 9, 24, 9)))).toEqual(['Today', 'Tomorrow', 'Next week'])
+  })
+
+  it('remind in the morning snoozing wakes at, and this evening until four', () => {
+    const due = task('Passport', { due: '2026-10-26' })
+    expect(remindTimes(due, now).map((c) => [c.label, c.remind])).toEqual([
+      ['That morning', new Date(2026, 9, 26, 8).toISOString()],
+      ['This evening', new Date(2026, 9, 22, 18).toISOString()],
+      ['Tomorrow morning', new Date(2026, 9, 23, 8).toISOString()],
+      ['No reminder', null],
+    ])
+    expect(labels(remindTimes(due, new Date(2026, 9, 22, 16)))).not.toContain('This evening')
   })
 })
 

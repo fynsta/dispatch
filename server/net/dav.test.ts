@@ -1,5 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
-import { syncedOrByEtags } from './dav.ts'
+import { candidates, sameSite, syncedOrByEtags } from './dav.ts'
+
+describe('sameSite', () => {
+  it('keeps the password from other tenants of a shared host', () => {
+    expect(sameSite('https://caldav.icloud.com/', 'https://p12-caldav.icloud.com/')).toBe(true)
+    expect(sameSite('https://alice.blogspot.com/', 'https://mallory.blogspot.com/')).toBe(false)
+  })
+})
+
+describe('candidates', () => {
+  it('does not go to the website of a domain whose mail is kept elsewhere', () => {
+    expect(candidates('caldav', 'me@mydomain.org', null, 'imap.mailhost.net')).toEqual(['https://imap.mailhost.net/.well-known/caldav'])
+    expect(candidates('carddav', 'me@mydomain.org', null, 'mail.mydomain.org')).toEqual(['https://mydomain.org/.well-known/carddav', 'https://mail.mydomain.org/.well-known/carddav'])
+  })
+
+  it('knows the same providers for calendars as for contacts', () => {
+    for (const email of ['anna@me.com', 'anna@mac.com', 'anna@fastmail.fm', 'anna@posteo.net']) {
+      expect(candidates('caldav', email)[0]).not.toContain('.well-known')
+      expect(candidates('carddav', email)[0]).not.toContain('.well-known')
+    }
+  })
+})
 
 const refused = (status: number) => Object.assign(new Error(`Answered ${status}.`), { status })
 

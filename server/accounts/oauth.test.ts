@@ -293,6 +293,20 @@ describe('accessToken', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('says the provider can’t be reached while offline', async () => {
+    fetch.mockImplementationOnce(async () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })))
+    await expect(accessToken(account())).rejects.toMatchObject({ message: 'Couldn’t reach Google.', unreachable: true })
+  })
+
+  it('asks to sign in again once the provider signed Dispatch out', async () => {
+    reply({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, 400)
+    await expect(accessToken(account())).rejects.toMatchObject({ access: 'google', permission: 'mail' })
+    reply({ error: 'invalid_grant', error_description: 'AADSTS700082: The refresh token has expired due to inactivity.' }, 400)
+    await expect(accessToken(account('microsoft'), 'https://graph.microsoft.com/Calendars.ReadWrite')).rejects.toMatchObject({ access: 'microsoft', permission: 'mail' })
+    reply({ error: 'invalid_grant', error_description: 'AADSTS65001: The user or administrator has not consented.' }, 400)
+    await expect(accessToken(account('microsoft'), 'https://graph.microsoft.com/Calendars.ReadWrite')).rejects.not.toHaveProperty('access')
+  })
+
   it('knows the scopes Google granted from its token', async () => {
     const a = account()
     reply({ access_token: 'one', expires_in: 3600, scope: 'https://mail.google.com/ openid' })
@@ -360,12 +374,6 @@ describe('accessToken', () => {
     reply({ access_token: 'for-b', expires_in: 3600 })
     expect(await accessToken(a)).toBe('for-a')
     expect(await accessToken(b)).toBe('for-b')
-  })
-
-  it('fails with the provider’s reason when the refresh token is refused', async () => {
-    const a = account()
-    reply({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, 400)
-    await expect(accessToken(a)).rejects.toThrow('Token has been expired or revoked.')
   })
 
   it('fails without a stored refresh token', async () => {

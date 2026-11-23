@@ -1,37 +1,41 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
-import { call, CONTACTS, FEEDS } from '../api'
-import { shortName } from '../../../server/accounts/names.ts'
+import { call, CONTACTS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { withRecent } from '../mail/searches'
-import { roleName } from '../mail/folders'
+import { roleName, TOGETHER } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import { msOf } from '../../../server/text/dates.ts'
-import { TOGETHER } from '../mail/Sidebar'
 import type { View } from './view'
 import { listOf, SECTIONS, type Section } from './sections'
 import { useData } from './data'
-import { useList } from './listing'
+import { useList, useLists } from './listing'
+import { idQuery } from '../../../server/text/addresses.ts'
 import { useScreen } from './screen'
-import { useView } from './view'
+import { listKey, useView } from './view'
 import { useCalendar } from './useCalendar'
-import type { Account } from '../../../server/api/accounts.js'
 import type { Summary } from '../../../server/api/mail.js'
 import type { Found } from '../../../server/api/ai.js'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
-/** Navigation: Go to, cycling inboxes, labels, and search (typed, asked in words, or found by Ask) and leaving it. */
-export function useNavigation({ together, calendar, sections, openAlone, besideList, recheckSafety }: {
+/** Blurs the search field, as ↵ does on a typed search, so keys act on the results and / edits the search. */
+const blurSearch = () => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur()
+
+/**
+ * Navigation: Go to, cycling inboxes, labels, search (typed, asked in words, or found by Ask) and leaving it, and opening
+ * a message's conversation on its own.
+ */
+export function useNavigation({ together, calendar, sections, besideList }: {
   together: boolean
   calendar: Pick<ReturnType<typeof useCalendar>, 'showEvent'>
   sections: Section[]
-  openAlone: (message: Summary) => void
   besideList: boolean
-  recheckSafety: () => void
 }) {
   const { settings, saveSettings, notify, accounts, accountOf, folders } = useData()
   const { section, view, setView, show, showSection, search, setSearch, setSearchText } = useView()
   const { setOverlay } = useScreen()
   const { setReading, openThread, keepOpen } = useList()
+  const lists = useLists()
   const inFeeds = view.account === FEEDS
   const inContacts = view.account === CONTACTS
   // Whether AI is turning words typed after ? into a search.
@@ -57,16 +61,6 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
     show({ account: accountId, folder: path })
   }
 
-  /** Dismisses a warning permanently: for one message (by Message-ID) or for all mail from a sender (by address). */
-  function dismissWarning(how: { messageId: string } | { sender: string }) {
-    saveSettings(
-      'sender' in how
-        ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
-        : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] },
-      recheckSafety,
-    )
-  }
-
   /** G plus a key: goes to the section or folder role. When several accounts have one, the palette opens filtered to it. */
   function goTo(role: string) {
     const section = SECTIONS.find((s) => s.shortcut === role)
@@ -75,7 +69,7 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     // Gmail's Done is not a folder but all mail outside the inbox, listed by role.
     const found = candidates.flatMap((id): View[] =>
-      roleSearch(accountOf(id)?.kind, role) ? [{ account: id, role }] : (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })),
+      roleSearch(accountOf(id), role) ? [{ account: id, role }] : (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })),
     )
     // Starred across several accounts, some without a starred folder: show all starred mail together (Gmail's folder
     // plus the others' starred mail wherever it is).
@@ -114,8 +108,7 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
       const { query } = await call('POST /api/ai/query', { text })
       leaveContacts()
       searchFor(query)
-      // Blur the field like ↵ does on a typed search, so keys act on the results and / edits the search.
-      ;(document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur()
+      blurSearch()
     } catch (e) {
       notify((e as Error).message)
     } finally {
@@ -154,8 +147,6 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
     searchTyped(query)
   }
 
-  const short = (a: Account) => shortName(a, accounts ?? [])
-
   /** Tab and ⇧Tab: cycles through the all-accounts inbox and each account's inbox. Returns false when there is nothing to cycle to. */
   function cycleInbox(delta: number): boolean {
     if (view.folder || view.role || search || !accounts || accounts.length < 2) return false
@@ -165,8 +156,33 @@ export function useNavigation({ together, calendar, sections, openAlone, besideL
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
     return true
   }
+
+  /** The inbox a message of `accountId` is listed in: All accounts' inbox, or its own account's when All accounts is off. */
+  const inboxFor = (accountId?: string): View => (accountId && !together ? { account: accountId } : {})
+
+  /** Opens a message's conversation on its own: Mail shows once it is fetched, and closing it goes back to where it was opened from. */
+  function openAlone(message: Summary) {
+    const from = section
+    lists.mail.openAlone(message, () => showSection('mail'), () => showSection(from))
+  }
+
+  /**
+   * Opens the conversation of the message with this Message-ID on its own, in `accountId` when known. If the local mail
+   * copy doesn't have it, a search of all mail finds it, shown over the inbox (or its `split`).
+   */
+  async function openMail(messageId: string, accountId?: string, split?: string) {
+    const message = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
+    if (message) return openAlone(message)
+    const where = { ...inboxFor(accountId), ...(split && { split }) }
+    const query = idQuery(messageId)
+    lists.mail.pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
+    setView(where)
+    searchFor(query)
+    setTimeout(blurSearch)
+  }
+
   return {
-    asking, searching, searchFor, showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped,
-    searchAll, short, cycleInbox,
+    asking, searching, searchFor, showLabel, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped,
+    searchAll, cycleInbox, inboxFor, openAlone, openMail,
   }
 }

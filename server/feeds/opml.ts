@@ -2,7 +2,8 @@
 import { XMLParser } from 'fast-xml-parser'
 import { escapeHtml as escape } from '../text/escape.ts'
 import { t } from '../text/words.ts'
-import { absolute, unfeed, type Parsed } from './rss.ts'
+import type { Parsed } from './rss.ts'
+import { typedWebAddresses } from '../net/hosts.ts'
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', htmlEntities: true, isArray: (name: string) => name === 'outline' })
 
@@ -28,7 +29,7 @@ export function readOpml(text: string) {
       // An outline with an xmlUrl is a feed even when the URL can't be followed: it stays as written so that
       // subscribing reports the error, instead of being mistaken for a folder.
       const given = String(outline['@xmlUrl'] ?? outline['@xmlurl'] ?? '').trim()
-      const url = given ? (absolute(unfeed(given)) ?? given) : null
+      const url = given ? (typedWebAddresses(given)?.[0] ?? given) : null
       if (url && !found.has(url)) found.set(url, { url, title: titleOf(outline), folder })
       const name = url ? null : titleOf(outline) || null
       if (!folder && name && !outline['@type']) folders.add(name)

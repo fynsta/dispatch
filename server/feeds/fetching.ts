@@ -3,12 +3,15 @@ import * as log from '../log.ts'
 import { dueAgain, fetched, fetchInto, leftAlone, rounds } from '../syncing.ts'
 import { get, getImage, type Options } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
-import { iconLinks, readFeed, type Feed as Read, type Item } from './rss.ts'
+import { readFeed, type Feed as Read, type Item } from './rss.ts'
+import { iconLinks } from './pages.ts'
 import { pool, type Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
-import { ALL, FOLDER } from './folders.ts'
+import { FOLDER } from './folders.ts'
+import { spansAll } from './spanning.ts'
 import { data, feedOf, FEEDS, inTransaction, type FeedRow, type ItemRow } from './store.ts'
 import { mayRead } from '../onScreen.ts'
+import { DAY_MS } from '../text/dates.ts'
 
 const READER = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
 const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
@@ -19,10 +22,10 @@ const EVERY = 15 * 60_000
 const KEPT = 60 * 60_000
 // Opening a feed refreshes it unless it was fetched within this time.
 const RECENT = 2 * 60_000
-const LONGEST = 24 * 3600_000
-const ICON_AGAIN = 7 * 24 * 3600_000
+const LONGEST = DAY_MS
+const ICON_AGAIN = 7 * DAY_MS
 // Read items are forgotten after this long, unless starred.
-const KEEP = 30 * 24 * 3600_000
+const KEEP = 30 * DAY_MS
 
 /** Fetches a feed, or a page a feed names, as a feed reader asks for it. */
 export const getFeed = (url: string, options: Options = {}) => get(url, { agent: READER, accept: ACCEPT, ...options })
@@ -171,7 +174,7 @@ export function stop() {
 
 /** The feeds the feeds folder `path` shows: every feed, the feed itself, or those in the folder. */
 export const feedsIn = (path: string) =>
-  (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path))
+  (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => spansAll(path) || f.id === path || (f.folder && FOLDER + f.folder === path))
 
 /**
  * Refreshes the feeds a folder shows when it is opened (one feed or several, four at a time), skipping feeds fetched

@@ -27,7 +27,7 @@ export function watch(account: MailAccount, onNew: (account: MailAccount, arrive
     if (watchers.get(account.id) !== watcher) return
     watcher.client = null
     watcher.timer?.stop()
-    const wait = Math.min(30_000 * 2 ** watcher.failures++, 10 * 60_000)
+    const wait = scheduler.backoff(30_000, watcher.failures++, 10 * 60_000)
     watcher.timer = scheduler.after(wait, start)
     if (error) log.warn('watcher: could not connect', { ...about(account), retry: `${wait / 1000}s`, error })
     else log.info('watcher: connection closed', { ...about(account), retry: `${wait / 1000}s` })

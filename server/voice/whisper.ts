@@ -6,6 +6,7 @@ import { cpus } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as log from '../log.ts'
+import { clamp } from '../numbers.ts'
 import { dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Loop } from '../scheduler.ts'
@@ -135,7 +136,7 @@ export async function serve(name: string): Promise<string> {
   stop()
   if (!has(name)) throw new Error(t('The speech model isn’t downloaded yet.'))
   const port = await freePort()
-  const threads = String(Math.max(1, Math.min(8, cpus().length - 1)))
+  const threads = String(clamp(cpus().length - 1, 1, 8))
   const child = spawn(given, ['-m', pathOf(name), '--host', '127.0.0.1', '--port', String(port), '-t', threads], { stdio: ['ignore', 'ignore', 'pipe'] })
   let stderr = ''
   child.stderr.on('data', (chunk) => (stderr = (stderr + chunk).slice(-2000)))

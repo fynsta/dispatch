@@ -2,8 +2,7 @@
 import { t } from '../text/words.ts'
 import { data, feedOf, inTransaction } from './store.ts'
 
-// Paths of the folders that span every feed, and the prefix of a feed folder's path.
-export const ALL = ['INBOX', 'today', 'unread', 'starred']
+// The prefix of a feed folder's path.
 export const FOLDER = 'folder:'
 
 export const folderNames = () => (data().prepare('SELECT name FROM folders').all() as { name: string }[]).map((f) => f.name)

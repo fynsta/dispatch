@@ -6,6 +6,12 @@ export type Airport = [ name: string, city: string, country: string, timeZone: s
 export const airports = flightData.airports as unknown as Record<string, Airport>
 export const airlines = flightData.airlines as Record<string, string>
 
+/** An airline's IATA code, as a pattern: two letters, or a letter and a digit either way round ("LX", "U2", "4U"). */
+export const AIRLINE = '[A-Z]{2}|[A-Z]\\d|\\d[A-Z]'
+
+/** A flight's number as one word: "QR124". */
+export const flightNumber = (flight: { airline: string; number: string }) => `${flight.airline}${flight.number}`
+
 /** The time zone of the airport with IATA code `code`; null for one not known. */
 export const airportZone = (code: string | null | undefined) => (code && airports[code]?.[3]) || null
 

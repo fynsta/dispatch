@@ -1,16 +1,10 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type FormHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { titled } from '../keys'
+import { Action } from './Action'
 
 /** A sheet's ✕ in its top corner, which Esc presses too. */
-export function CloseButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="icon close" onClick={onClick} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-      <X size={16} />
-    </button>
-  )
-}
+export const CloseButton = ({ onClick }: { onClick: () => void }) => <Action className="close" icon={<X size={16} />} label={t('Close')} keys="Esc" onClick={onClick} />
 
 const FOCUSABLE = 'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'
 

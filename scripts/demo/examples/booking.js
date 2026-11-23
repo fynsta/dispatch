@@ -2,7 +2,7 @@
 // availability in a reply, the page the link opens as Lena sees it, booking a time, the news, the mail to the owner (in
 // Mailpit's list) and the event on the Mac, cancelling, a booking link from the calendar, and an invitation in a message
 // opening its event in the calendar.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, servers, guest, showPage, shot }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, servers, guest, showPage, shot, sent }) => {
   const seen = []
   // Off the Mac, ⌘ is Ctrl, as SYSTEM=windows or linux films it.
   const mac = /Mac/.test(navigator.platform)
@@ -101,7 +101,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
     )
     await say('A link for this message, and the next free times as text', 2800)
     await press(cmdName('↵'), () => keyHere('Enter', cmd))
-    await sleep(6500)
+    await sent()
 
     await say('Lena opens the link')
     let saw = await guest({ go: link })

@@ -1,14 +1,13 @@
 // Recipients as chips: Tab completes and stays in the field, chips are selected with ←, moved with ⌥ and the arrows or
 // by dragging, edited in place with a double-click, and moved to another field from their menu.
-async ({ sleep, $, say, press, keydown, typeIn, click, rightClick, pointAt, field, recipients, act }) => {
+async ({ sleep, $, say, press, keydown, typeIn, click, rightClick, pointAt, field, recipients, act, compose, menuItem }) => {
   const seen = []
   const fields = () => ['To', 'Cc', 'Bcc'].map((f) => `${f}: ${recipients(f)}`).join(' | ')
   const chip = (name) => [...document.querySelectorAll('.composer .recipient')].find((c) => c.querySelector('.recipient-name')?.textContent === name)
   const here = (key, modifiers) => keydown(document.activeElement, key, modifiers)
 
   await say('Recipients as chips', 1600)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(600)
+  await compose()
   await click($('.composer .field .link'))
 
   await say('Tab completes a suggestion and stays in the field')
@@ -60,7 +59,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, rightClick, pointAt, fiel
   await say('Its menu moves it to any field')
   await rightClick(chip('Clara Henning-Rau'))
   await sleep(900)
-  await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith('Move to Bcc')))
+  await click(menuItem('Move to Bcc'))
   seen.push(`after Move to Bcc: ${fields()}`)
   await sleep(800)
 

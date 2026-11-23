@@ -3,7 +3,7 @@ import { settings, updateSettings } from '../settings.ts'
 import { needsAccess } from '../accounts/apis.ts'
 import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
-import { isAddress } from '../text/addresses.ts'
+import { addressKey, isAddress } from '../text/addresses.ts'
 import { mayUse } from '../accounts/oauth.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
@@ -20,7 +20,7 @@ import * as mailImap from './imap.ts'
 /** Adds the shared mailbox `email` through the Microsoft account `parentId` once it opens; adding the same one again replaces it. */
 export async function addShared(parentId: string, email: string, name = '') {
   const parent = getAccount(parentId)
-  email = String(email ?? '').trim().toLowerCase()
+  email = addressKey(email)
   if (parent.kind !== 'microsoft' || parent.via) throw new Error(t('Shared mailboxes are added through a Microsoft account.'))
   if (!isAddress(email)) throw new Error(t('That is no address.'))
   if (email === parent.email) throw new Error(t('{address} is this account’s own mailbox.', { address: email }))

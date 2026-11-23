@@ -1,6 +1,6 @@
 import { inviteKey, saveAnswer } from './answers.ts'
 import * as calendars from './calendars.ts'
-import { draftOf } from './events.ts'
+import { draftOf } from './requested.ts'
 import { counterTo, declineCounterTo, imip, inviteText, replyTo } from './invite.ts'
 import { keyOf } from './proposals.ts'
 import * as reading from './reading.ts'

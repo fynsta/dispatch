@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { GERMAN, language, setLanguage, t, tn } from './words.ts'
+import { GERMAN, language, locale, setLanguage, t, tn } from './words.ts'
 import { systemLanguage } from './i18n.ts'
+import { TABLES } from '../../ui/src/locales/de.ts'
 
 afterEach(() => setLanguage('en'))
 
@@ -14,6 +15,13 @@ describe('words', () => {
     expect(setLanguage('system', ['fr-FR'])).toBe('en')
     expect(language()).toBe('en')
     expect(systemLanguage()).toBe('en')
+  })
+
+  it('writes dates as the window does: in the language picked, else as the system does', () => {
+    setLanguage('en', ['de-DE'])
+    expect(locale()).toBe('en')
+    setLanguage('system', ['de-CH'])
+    expect(locale()).toBeUndefined()
   })
 
   it('gives the German and fills its placeholders', () => {
@@ -39,7 +47,7 @@ describe('words', () => {
   })
 
   // What main.ts, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.ts speaks to the
-  // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts and foldercolors.ts's colours are named by the window alone.
+  // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts, foldercolors.ts's colours and feeds/spanning.ts's folders are named by the window alone.
   const SOURCES = [
     ['main.ts', readFileSync(new URL('../../main.ts', import.meta.url), 'utf8')],
     ...readdirSync(new URL('../../desktop', import.meta.url))
@@ -48,7 +56,7 @@ describe('words', () => {
     // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('..', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
-      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|bookpage|rolldown\.config)\.ts$|^keys\.ts$|^mail\/foldercolors\.ts$|\/data\//.test(file))
+      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|bookpage|rolldown\.config)\.ts$|^keys\.ts$|^mail\/foldercolors\.ts$|^feeds\/spanning\.ts$|\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
@@ -69,6 +77,13 @@ describe('words', () => {
       const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
       expect(holes(german), english).toEqual(holes(english))
     }
+  })
+
+  it('says what the window says for the same text', () => {
+    const differing = Object.entries(TABLES).flatMap(([file, table]) =>
+      Object.entries(table).filter(([english, german]) => english in GERMAN && GERMAN[english] !== german).map(([english, german]) => `${english}: ${GERMAN[english]} ≠ ${german} (${file})`),
+    )
+    expect(differing).toEqual([])
   })
 
   // Windows and Linux have no Dock: the Window menu there, which macOS's German names for it, says its own.

@@ -1,7 +1,8 @@
 import { simpleParser } from 'mailparser'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../text/words.ts'
-import { claimedSender, deceptiveLinks, destinationOf, hintsOf, looksLike, readResults, spamHintsOf, validatedMark } from './phishing.ts'
+import { claimedSender, deceptiveLinks, hintsOf, looksLike, readResults, spamHintsOf, validatedMark } from './phishing.ts'
+import { destinationOf } from './links.ts'
 
 const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
 const microsoft = { kind: 'microsoft', email: 'me@company.com', imap: { host: 'outlook.office365.com' } }
@@ -61,6 +62,16 @@ describe('authentication', () => {
       from: 'PayPal <service@paypal.com>',
     })
     expect(found).toEqual(['Your mail provider could not confirm that this came from paypal.com.'])
+  })
+
+  it('says so in the language Dispatch shows', async () => {
+    setLanguage('de')
+    try {
+      const found = await hints(google(['dkim=none', 'dmarc=fail header.from=paypal.com']), { from: 'PayPal Support <service@paypa1-login.com>' })
+      expect(found).toEqual(['Dein E-Mail-Anbieter konnte nicht bestätigen, dass sie von paypa1-login.com kommt.', 'Diese E-Mail gibt sich als PayPal aus, wurde aber von paypa1-login.com gesendet.'])
+    } finally {
+      setLanguage('en')
+    }
   })
 
   it('says so when SPF fails and no DKIM signature passes', async () => {

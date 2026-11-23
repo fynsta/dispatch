@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { EditorState, Selection } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
-import { Editor, hrefOf, rules, type RichText } from './Editor'
+import { Editor, rules, type RichText } from './Editor'
+import { linkTarget } from '../../../server/mail/markdown.ts'
 import { parseMarkdown, serialize } from './rich'
 
 function Host({ start = '' }: { start?: string }) {
@@ -58,10 +59,11 @@ describe('Editor', () => {
   })
 
   it('takes an address as typed in the link field', () => {
-    expect(hrefOf('example.com/a')).toBe('https://example.com/a')
-    expect(hrefOf('anna@example.com')).toBe('mailto:anna@example.com')
-    expect(hrefOf('https://example.com')).toBe('https://example.com')
-    expect(hrefOf('  ')).toBe('')
+    expect(linkTarget('example.com/a')).toBe('https://example.com/a')
+    expect(linkTarget('example.com:8080/a')).toBe('https://example.com:8080/a')
+    expect(linkTarget('anna@example.com')).toBe('mailto:anna@example.com')
+    expect(linkTarget(' https://example.com ')).toBe('https://example.com')
+    expect(linkTarget('  ')).toBeNull()
   })
 
   it('opens the link field with ⌘K on a Cyrillic layout', () => {

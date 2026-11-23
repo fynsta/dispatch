@@ -1,7 +1,7 @@
 // Group addresses: mail that came to you through a Microsoft 365 group says "to Team" in the list, the person panel
 // says what the group is, ⇧L answers it, and the organisation's distribution lists are suggested in To, marked as what they are. Run with
 // PROVIDERS=1.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
@@ -29,7 +29,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field }) 
   await sleep(900)
 
   await say('The organisation’s lists are suggested as you type', 1800)
-  await press('C', () => keydown(document.body, 'c'))
+  await compose()
   await until('a new message', () => field('To'))
   await sleep(500)
   await typeIn(field('To'), 'all')

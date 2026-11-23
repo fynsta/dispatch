@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
-import { describe as describeTime, parse } from './times'
+import { describe as describeTime } from './times'
+import { parse } from './typedTimes'
 import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
@@ -242,7 +243,24 @@ describe('not losing mail by accident', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Delete for good/ }))
     await toasted('Deleted 1 message for good')
     expect(within(toast()).queryByRole('button', { name: /Undo/ })).toBeNull()
-    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'trash', items: [{ folder: 'Trash' }] })
+    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'trash', forGood: true, items: [{ folder: 'Trash' }] })
+  })
+
+  it('asks before # deletes for good what is in a Trash another user shares', async () => {
+    const server = inbox()
+    const theirs = { path: 'Shared/team@example.com/Papierkorb', name: 'Papierkorb', role: null, parent: 'Shared/team@example.com', shared: { owner: 'team@example.com', inbox: false, role: 'trash' }, rights: 'lrswite' }
+    server.folders.a1 = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }, { path: 'Trash', name: 'Trash', role: 'trash' }, theirs]
+    server.mail.push(mail({ folder: theirs.path, subject: 'Old offer', messageId: '<old@test>', from: shop, seen: true, date: day(3) }))
+    await start(server)
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /Papierkorb/ }))
+    await waitFor(() => expect(subjects()).toEqual(['Old offer']))
+    press('j')
+    press('#')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete 1 message for good?' })
+    expect(server.requests('POST move')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: /Delete for good/ }))
+    await toasted('Deleted 1 message for good')
+    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'trash', forGood: true })
   })
 
   it('asks before # deletes for good what is in Spam, with no Undo', async () => {

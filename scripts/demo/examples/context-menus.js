@@ -1,9 +1,8 @@
 // Right-click menus on things: a conversation in the list (what the keys do, with their keys), an attachment and a link
 // in a message, and a folder; empty space has none.
-async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
+async ({ sleep, $, say, press, keydown, click, pointAt, row, menuItem }) => {
   const seen = []
   const items = () => [...document.querySelectorAll('.context-menu button')].map((b) => `${b.firstChild.textContent}${b.querySelector('kbd') ? ` [${b.querySelector('kbd').textContent}]` : ''}`)
-  const item = (label) => [...document.querySelectorAll('.context-menu button')].find((b) => b.firstChild.textContent === label)
   /** Right-clicks `el`, with the pointer on it. */
   async function rightClick(el) {
     await pointAt(el)
@@ -18,7 +17,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   seen.push(`conversation menu: ${items().join(' | ')}`)
   await sleep(1400)
   await say('Star it from the menu')
-  await click(item('Star'))
+  await click(menuItem('Star'))
   seen.push(`menu after: ${$('.context-menu') ? 'open' : 'closed'}`)
   seen.push(`starred: ${[...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.starred, [data-starred]')).length}`)
 

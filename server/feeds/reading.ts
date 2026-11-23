@@ -1,19 +1,21 @@
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Failure } from '../net/http.ts'
-import { clauses, type Token } from '../query.ts'
+import { clauses, MAIL_ONLY, type Token } from '../query.ts'
 import { contains, dated, ftsQuery } from '../mail/cacheQuery.ts'
 import { writtenIn } from '../text/languages.ts'
-import { iconLinks, withEmbedsLinked } from './rss.ts'
+import { iconLinks, withEmbedsLinked } from './pages.ts'
 import { isAbout, readArticle, showsMedia } from './article.ts'
 import { textFromHtml } from '../text/html.ts'
 import { addDays } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { firstImage, getFeed } from './fetching.ts'
-import { ALL, FOLDER, folderNames } from './folders.ts'
-import { data, ID, inTransaction, list, type ItemRow, type ListedRow } from './store.ts'
+import { FOLDER, folderNames } from './folders.ts'
+import { SPANNING, spansAll } from './spanning.ts'
+import { data, inTransaction, list, type ItemRow, type ListedRow } from './store.ts'
 import type { To } from '../mail/outboxActions.ts'
 import type { Moved } from '../api/mail.js'
+import { FEEDS, listedId } from '../mail/listed.ts'
 
 /*
  * The feeds as one more message source (see mail/sources.ts) with these folders: all feeds (INBOX), Today, Unread,
@@ -36,10 +38,7 @@ export function folders() {
   const feeds = list()
   const named = folderNames().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   return [
-    { path: 'INBOX', name: 'All feeds', role: 'inbox' },
-    { path: 'today', name: 'Today', role: 'today' },
-    { path: 'unread', name: 'Unread', role: 'unread' },
-    { path: 'starred', name: 'Starred', role: 'starred' },
+    ...SPANNING,
     ...named.map((name) => ({ path: FOLDER + name, name, role: 'folder' })),
     ...feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? FOLDER + f.folder : null, url: f.url, error: f.error, icon: f.icon, articles: f.articles })),
   ]
@@ -47,7 +46,7 @@ export function folders() {
 
 /** SQL over `items` selecting the items of all feeds, of a feed folder or of one feed, by path. */
 function ofFeeds(path: string): Where {
-  if (ALL.includes(path)) return { sql: 'forgotten = 0', params: [] }
+  if (spansAll(path)) return { sql: 'forgotten = 0', params: [] }
   if (path.startsWith(FOLDER)) return { sql: 'forgotten = 0 AND feed IN (SELECT id FROM feeds WHERE folder = ?)', params: [path.slice(FOLDER.length)] }
   return { sql: 'forgotten = 0 AND feed = ?', params: [path] }
 }
@@ -97,17 +96,17 @@ export function page(path: string, at?: string | number | null, oldest = false) 
 
 /**
  * Searches one feed (or, for any other folder path, every non-deleted item) with words and the query terms items support:
- * from: (feed or author), subject:, is:unread, is:read, is:starred, before:, after:, older_than:, newer_than:.
+ * from: and with: (feed or author), subject:, is:unread, is:read, is:starred, before:, after:, older_than:, newer_than:.
+ * A term only mail has, as to: or has:attachment, matches no item, as with events.
  */
 export function search(path: string, text: string, now = new Date(), most = FOUND) {
   const where = [ofFeeds(path)]
   for (const group of clauses(text)) {
-    const conditions = group.flatMap((token) => {
+    const conditions = group.map((token) => {
       const c = term(token, now)
-      return c ? [token.negated ? { sql: `NOT (${c.sql})`, params: c.params } : c] : []
+      return token.negated ? { sql: `NOT (${c.sql})`, params: c.params } : c
     })
-    // Unsupported terms are skipped, and so is an OR group containing one: either would match everything.
-    if (conditions.length === group.length) where.push({ sql: conditions.map((c) => `(${c.sql})`).join(' OR '), params: conditions.flatMap((c) => c.params) })
+    where.push({ sql: conditions.map((c) => `(${c.sql})`).join(' OR '), params: conditions.flatMap((c) => c.params) })
   }
   const rows = (data()
       .prepare(`${SELECT} WHERE ${where.map((w) => `(${w.sql})`).join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`)
@@ -115,36 +114,46 @@ export function search(path: string, text: string, now = new Date(), most = FOUN
   return rows.map((row) => summary(row, path))
 }
 
-function term({ key, value, raw }: Token, now: Date): Where | null {
-  if (!value) return null
+const NOTHING: Where = { sql: '0', params: [] }
+
+/** Items with a typed word or "phrase", as mail's cache finds them. */
+function words(raw: string): Where {
+  const typed = raw.replace(/^-/, '')
+  const match = ftsQuery(typed, !typed.startsWith('"'))
+  return match ? { sql: 'uid IN (SELECT rowid FROM item_text WHERE item_text MATCH ?)', params: [match] } : NOTHING
+}
+
+function term({ key, value, raw }: Token, now: Date): Where {
+  if (!key || !value) return words(raw)
   switch (key) {
-    case null: {
-      const match = ftsQuery(value, !raw.replace(/^-/, '').startsWith('"'))
-      return match ? { sql: 'uid IN (SELECT rowid FROM item_text WHERE item_text MATCH ?)', params: [match] } : null
-    }
-    case 'from': {
+    case 'from':
+    case 'with': {
       const each = ['feeds.title', 'author', 'feeds.url'].map((column) => contains(column, value))
       return { sql: `(${each.map((c) => c.sql).join(' OR ')})`, params: each.flatMap((c) => c.params) }
     }
     case 'subject':
       return contains('items.title', value)
+    case 'to':
+      return NOTHING
     case 'is': {
       const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
-      return flag ? { sql: flag, params: [] } : null
+      return flag ? { sql: flag, params: [] } : NOTHING
     }
-    default:
-      return dated({ key, value }, now)
   }
+  return dated({ key, value }, now) ?? (MAIL_ONLY.has(key) ? NOTHING : words(raw))
 }
+
+/** The Message-ID an item goes by, as feeds give none. */
+const messageIdOf = (row: Pick<ListedRow, 'uid'>) => `<${row.uid}@${FEEDS}.dispatch.invalid>`
 
 /** An item as a message list entry: sent by its feed, to nobody, in the folder it was listed in. */
 function summary(row: ListedRow, path: string) {
   return {
-    id: `${ID}:${path}:${row.uid}`,
-    accountId: ID,
+    id: listedId({ accountId: FEEDS, folder: path, uid: row.uid }),
+    accountId: FEEDS,
     folder: path,
     uid: row.uid,
-    messageId: `<${row.uid}@${ID}.dispatch.invalid>`,
+    messageId: messageIdOf(row),
     parents: [],
     threadId: null,
     from: { name: row.feed_title, address: row.feed_url },
@@ -177,7 +186,7 @@ export async function message(uid: number | string, { whole = false } = {}) {
   let fetching = false
   if (articles && row.link && !row.article_checked) {
     const fetched = fetchArticle(row).then(() => true)
-    fetching = !(await (whole ? fetched : Promise.race([fetched, new Promise<boolean>((resolve) => scheduler.after(ARTICLE_WAIT, () => resolve(false)))])))
+    fetching = !(await (whole ? fetched : scheduler.within(fetched, ARTICLE_WAIT)))
     row = find() ?? row
   }
   const shown = (articles && row.article) || row.html
@@ -190,7 +199,7 @@ export async function message(uid: number | string, { whole = false } = {}) {
     to: [],
     cc: [],
     date: row.date,
-    messageId: `<${row.uid}@${ID}.dispatch.invalid>`,
+    messageId: messageIdOf(row),
     references: [],
     html,
     text: row.text,
@@ -263,7 +272,7 @@ export function move(path: string, items: { uid: number; messageId?: string | nu
   if (to.role !== 'trash') throw new Error(t('Feed items can only be marked read or deleted.'))
   const update = data().prepare('UPDATE items SET forgotten = 1 WHERE uid = ?')
   inTransaction(() => items.forEach((item) => update.run(Number(item.uid))))
-  return { accountId: ID, from: 'trash', to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
+  return { accountId: FEEDS, from: 'trash', to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
 }
 
 /** Undoes `move`. */

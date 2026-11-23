@@ -10,6 +10,7 @@ import type { Booked, Flight, Hotel, Summary } from '../api/mail.js'
 import type { Booking, CalendarEvent } from '../api/calendar.js'
 import type { TaskMail } from '../api/tasks.js'
 import * as reading from '../calendar/reading.ts'
+import { day } from '../calendar/ical.ts'
 import { writtenTo } from '../mail/written.ts'
 import { roleOf } from '../mail/folders.ts'
 import { displayName } from '../text/addresses.ts'
@@ -87,7 +88,6 @@ export async function bookingOf(id: string, writtenTo: (() => ReadonlyMap<string
   if (linked) return bookingIn(linked.accountId, linked, by?.kind, by ? await bookedIn(linked.accountId, linked, by.kind) : undefined)
   if (!by) return null
   const start = Date.parse(event.start)
-  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
   const query = `${by.words.join(' OR ')} after:${day(start - 401 * DAY_MS)} before:${day(start + 4 * DAY_MS)}`
   const owner = calendars.accountIdOf(event.calendar)
   const accounts = firstOf(listAccounts(), owner)

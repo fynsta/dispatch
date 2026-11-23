@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerIn, changeEvent, draftOf, endingBefore, guestsOf, newEvent, organizes, ruleOf, splitEvent, untilFor, withoutOccurrence } from './events.ts'
+import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, organizes, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, readEvent } from './ical.ts'
 import { requestFor } from './invite.ts'
 import { expand } from './recur.ts'
@@ -59,7 +59,7 @@ describe('a new event', () => {
       { name: 'Anna', address: 'anna@example.com', status: 'needs-action' },
     ])
     expect(ics).toMatch(/BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Reminder\r\nTRIGGER:-PT15M\r\nEND:VALARM/)
-    expect(guestsOf(ics, uid, me.address)).toEqual([{ name: 'Anna', address: 'anna@example.com' }])
+    expect(guestsOf(ics, uid, new Set([me.address]))).toEqual([{ name: 'Anna', address: 'anna@example.com' }])
   })
 
   it('is in UTC without a zone', () => {
@@ -331,9 +331,10 @@ describe('answering', () => {
     expect(answers(answerIn(apart, standup, anna, 'accepted', { which: 'all' }))).toEqual(['accepted', 'accepted', 'accepted', 'accepted'])
   })
 
-  it('knows who organizes an event', () => {
-    expect(organizes(weekly, 'standup@example.com', 'fynn@example.com')).toBe(true)
-    expect(organizes(weekly, 'standup@example.com', 'anna@example.com')).toBe(false)
+  it('knows who organizes an event, by any of the user’s addresses', () => {
+    expect(organizes(weekly, 'standup@example.com', new Set(['me@work.example', 'fynn@example.com']))).toBe(true)
+    expect(organizes(weekly, 'standup@example.com', new Set(['anna@example.com']))).toBe(false)
+    expect(guestsOf(weekly, 'standup@example.com', new Set(['me@work.example', 'fynn@example.com'])).map((g) => g.address)).not.toContain('fynn@example.com')
   })
 })
 
@@ -348,33 +349,6 @@ describe('mailing guests', () => {
     expect(cancel).toContain('STATUS:CANCELLED')
     expect(cancel).toContain('SEQUENCE:3')
     expect(cancel).not.toContain('RRULE')
-  })
-})
-
-describe('drafts', () => {
-  it('takes what a draft has', () => {
-    expect(draftOf({ summary: 'Lunch', start: '2026-10-23T12:30:00+02:00', end: '2026-10-23T13:30:00+02:00', timeZone: 'Europe/Berlin', guests: [{ address: ' Anna@Example.com ' }, { address: 'nobody' }], reminders: [10], extra: 1 })).toEqual({
-      summary: 'Lunch',
-      allDay: false,
-      start: '2026-10-23T10:30:00.000Z',
-      end: '2026-10-23T11:30:00.000Z',
-      timeZone: 'Europe/Berlin',
-      guests: [{ name: '', address: 'anna@example.com' }],
-      reminders: [10],
-    })
-    expect(draftOf({ start: '2026-11-03', end: '2026-11-04', allDay: true, reminders: [] })).toEqual({ allDay: true, start: '2026-11-03', end: '2026-11-04', reminders: [] })
-    expect(draftOf({ start: '2026-11-11T22:55:00Z', end: '2026-11-12T06:50:00Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' }).endTimeZone).toBe('Asia/Hong_Kong')
-    expect(draftOf({ start: '2026-11-11T22:55:00Z', endTimeZone: 'Mars/Olympus' }).endTimeZone).toBeUndefined()
-    expect(draftOf({ start: '2026-11-03', allDay: true, endTimeZone: 'Asia/Hong_Kong' }).endTimeZone).toBeUndefined()
-    // Five at most, each once, from a day after it starts to four weeks before.
-    expect(draftOf({ reminders: [10, 10, 5, 'x', -2000, 50000, 0, 60, 1440, -540, 30] }).reminders).toEqual([-540, 0, 5, 10, 30])
-    // Files linked to on the web alone.
-    expect(draftOf({ files: [{ name: ' Agenda.pdf ', url: 'https://drive.google.com/file/d/a/view', type: 'application/pdf' }, { name: 'x', url: 'javascript:alert(1)' }, { url: 'https://1drv.ms/x', type: 'bad type' }] }).files).toEqual([
-      { name: 'Agenda.pdf', url: 'https://drive.google.com/file/d/a/view', type: 'application/pdf' },
-      { name: '', url: 'https://1drv.ms/x', type: null },
-    ])
-    expect(() => draftOf({ start: 'soon' })).toThrow('That is not a time')
-    expect(() => draftOf({ start: '2026-11-03T10:00:00Z', end: '2026-11-03T09:00:00Z' })).toThrow('cannot end before')
   })
 })
 
@@ -405,15 +379,6 @@ describe('repeating', () => {
     const zoned = newEvent({ summary: 'Call', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', timeZone: 'America/New_York' }, { uid: 'call@dispatch' }).ics
     const kept = changeEvent(zoned, { ...at, uid: 'call@dispatch' }, { repeat: 'FREQ=WEEKLY;COUNT=2' }).ics
     expect(kept).toContain('DTSTART;TZID=America/New_York:20261022T040000')
-  })
-
-  it('reads a rule from a draft, and refuses what is not one', () => {
-    expect(draftOf({ repeat: 'rrule:count=10;freq=weekly;byday=MO,WE' })).toEqual({ repeat: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10' })
-    expect(draftOf({ repeat: null })).toEqual({ repeat: null })
-    expect(ruleOf('')).toBeNull()
-    for (const bad of ['FREQ=HOURLY', 'FREQ=DAILY;COUNT=2;UNTIL=20261231', 'FREQ=DAILY;X-NAME=1', 'FREQ=DAILY;INTERVAL=0', 'FREQ=DAILY;UNTIL=soon', 'FREQ=DAILY\r\nSUMMARY:x']) {
-      expect(() => ruleOf(bad)).toThrow('not a way an event can repeat')
-    }
   })
 
   it('ends a rule on a day as the event gives times', () => {

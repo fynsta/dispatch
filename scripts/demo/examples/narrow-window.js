@@ -1,6 +1,6 @@
 // The window at its narrowest, as WIDTH=860 HEIGHT=560 films it: the hints under the list give way whole, People
 // drops the addresses it has no room for, and the calendar opens with its first hour's label showing.
-async ({ sleep, $, say, press, keydown }) => {
+async ({ sleep, $, say, press, keydown, compose }) => {
   const seen = []
   const hints = () => {
     const bar = $('.hints').getBoundingClientRect()
@@ -22,7 +22,7 @@ async ({ sleep, $, say, press, keydown }) => {
   const addresses = [...document.querySelectorAll('.list-row.contact .contact-who span')].filter((s) => s.offsetParent !== null)
   seen.push(`people: ${hints()}, ${addresses.length} addresses shown`)
   await press('G', () => keydown(document.body, 'g'))
-  await press('C', () => keydown(document.body, 'c'))
+  await compose()
   await sleep(1200)
   await say('The calendar opens with its first hour’s label whole', 2200)
   const label = $('.hours span:nth-child(8)')

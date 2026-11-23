@@ -15,6 +15,16 @@ export const isAddress = (text: unknown): text is string => typeof text === 'str
 /** What someone is called where they are shown: their name, else their address. */
 export const displayName = (p: { name?: string | null; address?: string | null }): string => p.name || p.address || ''
 
+/** Whether someone is the user: their address, in any case, is one of `addresses` (all the user's accounts' and send-as ones). */
+export function ownBy(addresses: Iterable<string | null | undefined>): (p: { address?: string | null }) => boolean {
+  const mine = new Set([...addresses].flatMap((a) => (a ? [a.toLowerCase()] : [])))
+  return (p) => mine.has(p.address?.toLowerCase() ?? '')
+}
+
+/** The identity (lower-cased `email`) that mail to `people` is answered from: the first of them, in order, that is one of `own`. */
+export const answeringAs = <I extends { email: string }>(people: { address?: string | null }[], own: I[]): I | undefined =>
+  people.map((p) => own.find((identity) => identity.email === p.address?.toLowerCase())).find(Boolean)
+
 type Entry = { name?: string; address?: string; group?: Entry[] }
 
 /**
@@ -28,8 +38,71 @@ export const peopleIn = (field: { value?: Entry[] } | { value?: Entry[] }[] | un
 export const formatPerson = (p: { name?: string; address?: string }): string =>
   p.name ? `${/[,;:@<>"()[\]\\]/.test(p.name) ? `"${p.name.replace(/(["\\])/g, '\\$1')}"` : p.name} <${p.address}>` : (p.address ?? '')
 
+/** An address as given (typed, posted, read from a card), trimmed and lower-cased, as addresses are compared and kept. */
+export const addressKey = (value: unknown): string => String(value ?? '').trim().toLowerCase()
+
 /** The lower-cased address of a recipient entry, either `Name <address>` or a bare address. */
-export const addressIn = (entry: string): string => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
+export const addressIn = (entry: string): string => addressKey(entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry)
+
+/** Splits an entry after an `<address>` that is followed by more text without a comma: "Jonas <j@x.com> Anna <a@x.com>". */
+function afterAddress(entry: string): string[] {
+  let quoted = false
+  for (let i = 0; i < entry.length; i++) {
+    if (entry[i] === '\\' && quoted) i++
+    else if (entry[i] === '"') quoted = !quoted
+    else if (entry[i] === '>' && !quoted && /^\s+[^\s(]/.test(entry.slice(i + 1))) return [entry.slice(0, i + 1), ...afterAddress(entry.slice(i + 1).trim())]
+  }
+  return [entry]
+}
+
+/**
+ * The entries of a To, Cc or Bcc line, split at commas and semicolons outside quotes. A line writes a name with a comma
+ * in quotes ("Weber, Jonas" <…>), as `formatPerson` does.
+ */
+export const entriesIn = (line: string): string[] =>
+  (line.match(/(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
+
+/** The name and address of an entry: `Name <address>`, `"Name" <address>` or a bare address. */
+export function personIn(entry: string) {
+  const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/)
+  return named ? { name: named[1], address: named[2].trim() } : { name: '', address: entry.trim() }
+}
+
+/**
+ * The entries in text typed or pasted into a field, where Outlook's "Weber, Jonas <…>" is one person: written as a
+ * line writes them, the name quoted.
+ */
+export function typedRecipients(text: string) {
+  const found: string[] = []
+  for (const part of entriesIn(text)) {
+    const last = found.at(-1)
+    if (last && !/[@<]/.test(last) && /^[^"<]+</.test(part)) found[found.length - 1] = formatPerson(personIn(`${last}, ${part}`))
+    else found.push(part)
+  }
+  return found
+}
+
+/** Whether an entry is a bare address or a name with an <address>. */
+export const isRecipient = (entry: string): boolean => isAddress(addressIn(entry))
+
+/** The addresses of a To, Cc or Bcc line, in lower case. */
+export const addressesIn = (line: string | null | undefined): string[] => entriesIn(line ?? '').map(addressIn)
+
+/** The people a line names who have a valid address: "Anna <anna@example.com>, ben@example.com". */
+export const peopleOnLine = (line: string | null | undefined): { name: string; address: string }[] =>
+  entriesIn(line ?? '')
+    .filter(isRecipient)
+    .map((entry) => ({ name: personIn(entry).name.trim(), address: addressIn(entry) }))
+
+/** `line` without the entries whose address is in `leave`. */
+export const lineWithout = (line: string | null | undefined, leave: Iterable<string>): string => {
+  const left = new Set(leave)
+  return entriesIn(line ?? '').filter((entry) => !left.has(addressIn(entry))).join(', ')
+}
+
+/** The valid addresses a message goes to, in To, Cc and Bcc. */
+export const addressedTo = (d: { to?: string | null; cc?: string | null; bcc?: string | null }): string[] =>
+  [d.to, d.cc, d.bcc].flatMap((line) => entriesIn(line ?? '')).filter(isRecipient).map(addressIn)
 
 // What follows a comma in a name that isn't a first name: "Acme, Inc.", "King, Jr.", "Steinhauer Melissa, Frau".
 const NOT_FIRST_NAME = /^(?:inc|ltd|llc|plc|corp|co|gmbh|ag|kg|se|sa|bv|nv|ug|e\.?\s?v|jr|sr|i{2,3}|iv|phd|md|esq|frau|herr|mr|mrs|ms|mx|dr|prof)\.?$/i
@@ -59,7 +132,7 @@ const spellings = (word: string) => [fold(word), spelledOut(word)].map((w) => w.
  * which an address such as support@ or one of a company's ("Laura, Direct Ferries") doesn't.
  */
 function namesThem(last: string, first: string, address: string): boolean {
-  const local = fold(address.split('@')[0]).replace(/[^a-z]/g, '')
+  const local = fold(localOf(address)).replace(/[^a-z]/g, '')
   const words = [first.replace(/^(?:dr|prof)\.?\s+/i, '').split(/\s/)[0], ...last.split(/[\s-]/)]
   return words.some((word) => spellings(word).some((spelled) => spelled.length > 2 && local.includes(spelled)))
 }
@@ -84,6 +157,27 @@ export function nameOf(name: string | undefined, address?: string): string {
   return firstNameFirst(text, address)
 }
 
+const TITLE = /^(?:dr|prof|mag|dipl|ing|med|herr|frau|mr|mrs|ms|mx|sir)\.?$|^(?:dr|prof)\.[\p{L}.]*$/iu
+
+// Address local parts that name a role, not a person.
+const ROLES = new Set('info kontakt contact hello hallo hi mail office team support service help sales admin newsletter news billing invoice invoices rechnung post buero büro jobs hr press presse'.split(' '))
+
+/** Whether an address is a role's (info@, support@, a no-reply one) rather than a person's. */
+export const isRoleAddress = (address: string): boolean => ROLES.has(localOf(address).split('+')[0].toLowerCase()) || isRobot(address)
+
+/**
+ * What to call someone: the first word of their name past any title ("Dr. Anna Müller", "Weber, Jonas"), else of their
+ * address, or a role's whole address.
+ */
+export function firstNameOf(p: { name?: string | null; address?: string | null }): string {
+  if (!p.name?.trim() && p.address && isRoleAddress(p.address)) return p.address
+  const name = p.name?.trim() ? firstNameFirst(p.name.trim(), p.address ?? undefined) : localOf(p.address ?? '').split(/[._-]/)[0]
+  const words = name.split(/[\s,]+/).filter(Boolean)
+  while (words.length > 1 && TITLE.test(words[0])) words.shift()
+  const word = words[0] ?? ''
+  return word && word[0].toUpperCase() + word.slice(1)
+}
+
 /** Someone from a mail header with their name as `nameOf` gives it. */
 export function named<P extends { name?: string; address?: string }>(person: P): P {
   const name = nameOf(person.name, person.address)
@@ -96,11 +190,18 @@ export function domainOf(address: string | null | undefined): string {
   return text.slice(text.lastIndexOf('@') + 1).toLowerCase()
 }
 
-/** Whether an address is a no-reply one (noreply@github.com, do-not-reply@shop.example), not worth showing as a person's other address. */
-export const takesNoReplies = (address: string): boolean => /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)/i.test(address)
+/** The part of an address before its last @, as written; text without an @ is taken as one already. */
+export function localOf(address: string): string {
+  const at = address.lastIndexOf('@')
+  return at < 0 ? address : address.slice(0, at)
+}
 
-/** Whether an address is automated (bounces, notifications): never suggested as a recipient. */
-export const isRobot = (address: string): boolean => /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i.test(address)
+/**
+ * Whether nobody reads mail to an address: a no-reply one (noreply@github.com, billing-noreply@shop.example), bounces
+ * and notifications. Never suggested as a recipient or shown as a person's other address, and asked about before sending.
+ */
+export const isRobot = (address: string): boolean =>
+  /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)|^(mailer-daemon|postmaster|bounces?|notifications?)\b/i.test(address)
 
 /** Consumer mail domains, which say nothing about where someone works. */
 const FREE_MAIL = new Set(
@@ -109,16 +210,10 @@ const FREE_MAIL = new Set(
 
 export const isFreeMail = (domain: string): boolean => FREE_MAIL.has(domain.toLowerCase())
 
-/**
- * The organisation an address (or a domain) is at: its domain without subdomains, eu.firma.de and mail.firma.co.uk as
- * firma.de and firma.co.uk; '' at a consumer mail provider, which says nothing about where someone works.
- */
-export function organisationOf(address: string): string {
-  const domain = domainOf(address)
-  if (!domain || isFreeMail(domain)) return ''
-  const labels = domain.split('.')
-  const country = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3
-  return labels.slice(country ? -3 : -2).join('.')
+/** The domain of an address that says where someone works; null at a consumer mail provider or for no address. */
+export function workDomain(address: string): string | null {
+  const domain = address.includes('@') && domainOf(address)
+  return domain && !isFreeMail(domain) ? domain : null
 }
 
 /** A Message-ID (or Content-ID) without its angle brackets. */
@@ -129,6 +224,20 @@ export const bracketed = (messageId: string): string => `<${bareId(messageId)}>`
 
 /** The search, in Gmail's syntax and Dispatch's, for the message with this Message-ID. */
 export const idQuery = (messageId: string): string => `rfc822msgid:${bareId(messageId)}`
+
+/** A Message-ID as an RFC 2392 `mid:` URL (ID without angle brackets, URL-encoded), which tasks and events keep as a link to their mail. */
+export const midOf = (messageId: string): string => `mid:${encodeURIComponent(bareId(messageId))}`
+
+/** The Message-ID, in angle brackets, that a `mid:` URL or Apple Mail's `message:` link names; null for any other URL. */
+export function messageOfLink(url: string | null | undefined): string | null {
+  const link = String(url ?? '').match(/^(?:mid:([^/]+)|message:(?:\/\/)?(.+)$)/i)
+  try {
+    const id = link && bareId(decodeURIComponent(link[1] ?? link[2]))
+    return id ? `<${id}>` : null
+  } catch {
+    return null
+  }
+}
 
 /** A Message-ID at the domain of `email`, with `local` or a new random local part. */
 export const messageIdFor = (email: string, local: string = crypto.randomUUID()): string => `<${local}@${domainOf(email)}>`

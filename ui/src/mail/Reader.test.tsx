@@ -14,6 +14,7 @@ import { frameStyle, keepSizes, opensOutside, readOnly } from './MailFrame'
 import { linkText } from './links'
 import { keyOf } from '../keys'
 import type { Message, Summary } from '../../../server/api/mail.js'
+import { ownBy } from '../../../server/text/addresses.ts'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
 vi.hoisted(() => sessionStorage.setItem('token', 'secret'))
@@ -33,7 +34,7 @@ function open(messages: Summary[], { always = false, imagesFrom = [], own = [], 
   const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn(), onUntranslated: vi.fn() }
   function WithImages() {
     const images = useImages(always, imagesFrom, own, actions.onTrust)
-    return <Reader thread={thread} conversation={thread.messages} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
+    return <Reader thread={thread} conversation={thread.messages} isOwn={ownBy([me.email])} bodies={bodyStore()} images={images} {...actions} {...props} />
   }
   render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })
   return { server, thread, ...actions }
@@ -902,6 +903,7 @@ describe('find', () => {
     const [mark, number] = [doc.getElementById('footnote-anchor-1')!, doc.getElementById('footnote-1')!]
     mark.scrollIntoView = vi.fn()
     number.scrollIntoView = vi.fn()
+    doc.defaultView!.matchMedia = ((query: string) => ({ matches: query === '(prefers-reduced-motion: no-preference)' })) as typeof matchMedia
     const click = (link: Element) => link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     expect(click(mark)).toBe(false)
     expect(number.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })

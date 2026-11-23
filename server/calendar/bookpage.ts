@@ -1,8 +1,8 @@
-import { STAMP } from '../accounts/notice.ts'
+import { CHECK_PATH, icon, PAGE_STYLE, STAMP } from '../pages.ts'
 import type { about, cancelling } from './booking.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 import { say, systemLanguage, type Vars } from '../text/i18n.ts'
-import { allZones, dayIn } from '../text/zones.ts'
+import { allZones, dayIn, zoneText } from '../text/zones.ts'
 
 /*
  * The public booking pages served by a Dispatch server (see booking.ts and AVAILABILITY.md). Rendered fully server-side
@@ -80,47 +80,23 @@ const query = (fields: Record<string, string | number | null | undefined>) => {
   return q.size ? `?${q}` : ''
 }
 
-// Lucide icons, stroked in the current text color.
-const icon = (d: string, size = 18) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
 const GLOBE = icon('<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>', 16)
 const CLOCK = icon('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>')
 const CALENDAR = icon('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>')
 const CALENDAR_X = icon('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18M10 14l4 4M14 14l-4 4"/>', 28)
-const CHECK = icon('<path d="M20 6 9 17l-5-5"/>', 30)
+const CHECK = icon(CHECK_PATH, 30)
 const LEFT = icon('<path d="m15 18-6-6 6-6"/>')
 const RIGHT = icon('<path d="m9 18 6-6-6-6"/>')
 const DOWN = icon('<path d="m6 9 6 6 6-6"/>', 14)
 
 const STYLE = `
 .source-offer { position: fixed; bottom: 10px; right: 16px; font-size: 12px; color: var(--muted); }
-:root {
-  --bg: #f6f8fa; --raised: #ffffff; --line: #e2e7eb; --field: #d3dae0; --chip: #edf1f5;
-  --fg: #192127; --muted: #525e66; --faint: #8a959c; --accent: #245acb; --accent-fg: #ffffff; --tint: #e8effc; --tint-line: #c9d6f2;
-  --ok: #17733f; --ok-tint: #e3f4ea; --danger: #b42318; --danger-fg: #ffffff; --danger-tint: #fdecea;
-  --shadow: 0 24px 64px rgba(25, 33, 39, 0.10), 0 2px 8px rgba(25, 33, 39, 0.05);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1215; --raised: #192025; --line: #283038; --field: #36404a; --chip: #232b32;
-    --fg: #e6ebee; --muted: #a3aeb5; --faint: #6d7880; --accent: #8cadf8; --accent-fg: #0d1520; --tint: #1f2c45; --tint-line: #34497a;
-    --ok: #6fd39a; --ok-tint: #173326; --danger: #ff9b8f; --danger-fg: #2a0c08; --danger-tint: #3a1d1a;
-    --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
-    color-scheme: dark;
-  }
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0; min-height: 100vh; padding: 48px 16px; background: var(--bg); color: var(--fg);
-  font: 14px/1.5 'DM Sans Variable', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  -webkit-font-smoothing: antialiased; display: flex; align-items: center; justify-content: center;
-}
+${PAGE_STYLE}
+body { padding: 48px 16px; display: flex; align-items: center; justify-content: center; }
 main { width: 100%; margin: 0 auto; border-radius: 16px; background: var(--raised); box-shadow: var(--shadow); overflow: hidden; }
-h1, h2 { font-family: 'Manrope Variable', 'Manrope', 'DM Sans Variable', -apple-system, sans-serif; letter-spacing: -0.03em; }
+h1, h2 { letter-spacing: -0.03em; }
 h1 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.15; }
 h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; }
-p { margin: 0; color: var(--muted); }
 a { color: var(--accent); }
 .stamp { width: 44px; height: 44px; flex: none; }
 .stamp svg { width: 100%; height: 100%; display: block; }
@@ -253,7 +229,7 @@ const shell = (lang: string, title: string, body: string, { kind = 'split', zone
 const head = (title: string, line: string, badge: { kind: string; icon: string } | null = null) =>
   `${badge ? `<div class="badge ${badge.kind}">${badge.icon}</div>` : `<div class="stamp">${STAMP}</div>`}<h1>${escape(title)}</h1>${line ? `<p>${escape(line)}</p>` : ''}`
 
-const fmt = (lang: string, zone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang === 'de' ? 'de-CH' : 'en-GB', { timeZone: zone, ...options })
+const fmt = (lang: string, zone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang === 'de' ? 'de' : 'en-GB', { timeZone: zone, ...options })
 const timeText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
 const lengthText = (t: Words, n: number) => (n % 60 ? t('{n} minutes', { n }) : n === 60 ? t('1 hour') : t('{n} hours', { n: n / 60 }))
 const dateText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
@@ -321,7 +297,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
       `<aside><a class="back" href="${escape(back)}">${LEFT}${t('Back')}</a>${who}` +
         pickedBlock(lang, tz, chosen.start, chosen.end, [
           `<div class="line">${CLOCK}<span>${escape(lengthText(t, length))}</span></div>`,
-          `<div class="line">${GLOBE}<span>${escape(tz.replace(/_/g, ' '))}</span></div>`,
+          `<div class="line">${GLOBE}<span>${escape(zoneText(tz))}</span></div>`,
         ]) +
         `${footer}</aside>` +
         `<form class="book" method="post" action="${page}">` +
@@ -346,7 +322,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
   aside +=
     `<div class="field"><div class="label">${t('Time zone')}</div><form class="zone" method="get" action="${page}">${GLOBE}` +
     `<input type="hidden" name="length" value="${escape(length)}"><select name="tz" data-submit aria-label="${t('Time zone')}">` +
-    allZones().map((z) => `<option value="${escape(z)}"${z === tz ? ' selected' : ''}>${escape(z.replace(/_/g, ' '))}</option>`).join('') +
+    [...new Set([tz, ...allZones()])].map((z) => `<option value="${escape(z)}"${z === tz ? ' selected' : ''}>${escape(zoneText(z))}</option>`).join('') +
     `</select><span class="now">${escape(timeText(lang, tz, new Date(now).toISOString()))}</span>${DOWN}<noscript><button class="quiet" type="submit">${t('Change')}</button></noscript></form></div>`
   aside += `${footer}</aside>`
 
@@ -380,7 +356,7 @@ export function bookedPage({ lang, tz, start, end, address, name }: { lang: stri
     lang,
     t('You’re booked.'),
     head(t('You’re booked.'), '', { kind: 'ok', icon: CHECK }) +
-      `<div class="picked"><strong>${escape(dateText(lang, tz, start))}</strong><span>${escape(`${hoursText(lang, tz, start, end)} · ${tz.replace(/_/g, ' ')}`)}</span>` +
+      `<div class="picked"><strong>${escape(dateText(lang, tz, start))}</strong><span>${escape(`${hoursText(lang, tz, start, end)} · ${zoneText(tz)}`)}</span>` +
       `${name ? `<span>${escape(t('with {name}', { name }))}</span>` : ''}</div>` +
       `<p>${t('The invitation is on its way to {address}.', { address: `<strong>${escape(address)}</strong>` })}</p>`,
     { kind: 'small' },

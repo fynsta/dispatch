@@ -6,6 +6,7 @@ import { GMAIL_SETTINGS_SCOPE } from '../accounts/google.ts'
 import * as oauth from '../accounts/oauth.ts'
 import * as folders from './folders.ts'
 import * as mailbox from './mailbox.ts'
+import * as folderPaths from './folderpaths.ts'
 import { autoReply, setAutoReply } from './autoreply.ts'
 import { localRules } from './rules.ts'
 import * as sieve from './sieve.ts'
@@ -192,8 +193,10 @@ describe('sieveScript', () => {
       { id: 'r1', when: { from: 'news@', to: 'team', attachment: true }, then: { folder: 'Work/Projects', read: true, star: true } },
       { id: 'r2', when: { subject: 'Invoice', words: 'paid' }, then: { read: true } },
       { id: 'r3', when: { from: 'spam' }, then: { trash: true } },
+      { id: 'r4', when: { words: 'paid "in March"' }, then: { star: true } },
     ]
     const text = mailbox.sieveScript({ rules }, options)
+    expect(text).toContain('if allof (anyof (header :contains "subject" "paid", body :text :contains "paid"), anyof (header :contains "subject" "in March", body :text :contains "in March")) {')
     expect(text).toContain('require ["imap4flags", "fileinto", "body"];')
     const first = 'allof (header :contains "from" "news@", header :contains ["to", "cc"] "team", header :contains "content-type" "multipart/mixed")'
     expect(text).toContain(`if ${first} {\n  addflag "\\\\Seen \\\\Flagged";\n}`)
@@ -324,7 +327,7 @@ describe('filters', () => {
     routes['POST me/mailFolders/inbox/messageRules'] = {}
     await mailbox.saveFilter(account('microsoft', 'me@company.com'), { when: { to: 'team' }, then: { folder: 'Work', star: true } })
     expect(calls.find((c) => c.key === 'POST me/mailFolders/inbox/messageRules').body).toEqual({
-      displayName: 'Mail to team: move to Work',
+      displayName: 'Mail to team → move to Work',
       isEnabled: true,
       sequence: 4,
       conditions: { recipientContains: ['team'] },
@@ -352,7 +355,7 @@ describe('filters', () => {
     routes['POST me/mailFolders/inbox/messageRules'] = (body) => (sent.push({ ...body, id: 'r1' }), {})
     const { rules } = await mailbox.saveFilter(account('microsoft', 'me@company.com'), { when: { sender: 'anne@company.com' }, then: { trash: true } })
     expect(sent[0].conditions).toEqual({ fromAddresses: [{ emailAddress: { address: 'anne@company.com' } }] })
-    expect(sent[0].displayName).toBe('Mail from anne@company.com: delete')
+    expect(sent[0].displayName).toBe('Mail from anne@company.com only → delete')
     expect(rules).toEqual([{ id: 'r1', when: { sender: 'anne@company.com' }, then: { trash: true } }])
   })
 
@@ -475,26 +478,26 @@ describe('folder colors', () => {
     routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Receipts', type: 'user', color: { backgroundColor: '#16a766' } }, { id: 'INBOX', name: 'INBOX', type: 'system' }] }
     routes['PATCH labels/Label_1'] = {}
     const a = account('google', 'me@gmail.com')
-    expect(await mailbox.folderColors(a)).toEqual({ Receipts: '#16a766' })
-    await mailbox.setFolderColor(a, 'Receipts', '#fad165')
+    expect(await folderPaths.folderColors(a)).toEqual({ Receipts: '#16a766' })
+    await folderPaths.setFolderColor(a, 'Receipts', '#fad165')
     expect(calls.find((c) => c.key === 'PATCH labels/Label_1').body).toEqual({ color: { backgroundColor: '#fad165', textColor: '#000000' } })
-    await expect(mailbox.setFolderColor(a, 'INBOX', '#fad165')).rejects.toThrow('Only labels of your own')
+    await expect(folderPaths.setFolderColor(a, 'INBOX', '#fad165')).rejects.toThrow('Only labels of your own')
   })
 
   it('are taken off a Gmail label with no color at all', async () => {
     routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Receipts', type: 'user', color: { backgroundColor: '#16a766', textColor: '#ffffff' } }] }
     routes['PATCH labels/Label_1'] = {}
-    await mailbox.setFolderColor(account('google', 'me@gmail.com'), 'Receipts', null)
+    await folderPaths.setFolderColor(account('google', 'me@gmail.com'), 'Receipts', null)
     expect(calls.find((c) => c.key === 'PATCH labels/Label_1').body).toEqual({ color: null })
   })
 
   it('are kept in Dispatch for other hosts', async () => {
     const a = account('password', 'me@example.com')
-    await mailbox.setFolderColor(a, 'Receipts', '#4a86e8')
-    expect(await mailbox.folderColors(a)).toEqual({ Receipts: '#4a86e8' })
-    await mailbox.setFolderColor(a, 'Receipts', null)
+    await folderPaths.setFolderColor(a, 'Receipts', '#4a86e8')
+    expect(await folderPaths.folderColors(a)).toEqual({ Receipts: '#4a86e8' })
+    await folderPaths.setFolderColor(a, 'Receipts', null)
     expect(settings().folderColors).toEqual({ [a.id]: {} })
-    await expect(mailbox.setFolderColor(a, 'Receipts', '#123456')).rejects.toThrow('not one of the colors')
+    await expect(folderPaths.setFolderColor(a, 'Receipts', '#123456')).rejects.toThrow('not one of the colors')
   })
 })
 
@@ -502,27 +505,27 @@ describe('folders renamed or deleted', () => {
   it('keep their colors, place, folding and filters until deleted', async () => {
     const a = account('password', 'me@example.com')
     const other = account('password', 'you@example.com')
-    await mailbox.setFolderColor(a, 'Work/Projects', '#4a86e8')
-    await mailbox.setFolderColor(a, 'Receipts', '#16a766')
-    await mailbox.setFolderColor(other, 'Work/Projects', '#fad165')
+    await folderPaths.setFolderColor(a, 'Work/Projects', '#4a86e8')
+    await folderPaths.setFolderColor(a, 'Receipts', '#16a766')
+    await folderPaths.setFolderColor(other, 'Work/Projects', '#fad165')
     const folded = [other.id, `${a.id}:Work`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work']
     updateSettings({ sidebar: { hidden: false, collapsed: folded, folders: { [a.id]: ['Receipts', 'Work', 'Work/Projects'] } } })
     const { rules } = await mailbox.saveFilter(a, { when: { from: 'boss' }, then: { folder: 'Work/Projects' } })
     vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Job/Projects', role: null }])
-    await mailbox.foldersChanged(a, [
+    await folderPaths.foldersChanged(a, [
       { from: 'Work', to: 'Job' },
       { from: 'Work/Projects', to: 'Job/Projects' },
     ])
-    expect(await mailbox.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8', Receipts: '#16a766' })
-    expect(await mailbox.folderColors(other)).toEqual({ 'Work/Projects': '#fad165' })
+    expect(await folderPaths.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8', Receipts: '#16a766' })
+    expect(await folderPaths.folderColors(other)).toEqual({ 'Work/Projects': '#fad165' })
     expect(settings().sidebar).toEqual({
       hidden: false,
       collapsed: [other.id, `${a.id}:Job`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work'],
       folders: { [a.id]: ['Receipts', 'Job', 'Job/Projects'] },
     })
     expect(localRules()[a.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Job/Projects' } }])
-    await mailbox.foldersChanged(a, [{ from: 'Receipts', to: null }])
-    expect(await mailbox.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8' })
+    await folderPaths.foldersChanged(a, [{ from: 'Receipts', to: null }])
+    expect(await folderPaths.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8' })
     expect(settings().sidebar.folders[a.id]).toEqual(['Job', 'Job/Projects'])
     expect(settings().sidebar.collapsed).toEqual([other.id, `${a.id}:Job`, `${other.id}:Work`, 'feeds:folder:Work'])
   })
@@ -531,15 +534,15 @@ describe('folders renamed or deleted', () => {
     const shared = account('microsoft', 'team@company.com', { via: 'me@company.com' })
     const { rules } = await mailbox.saveFilter(shared, { when: { from: 'boss' }, then: { folder: 'Receipts' } })
     vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Bills', role: null }])
-    await mailbox.foldersChanged(shared, [{ from: 'Receipts', to: 'Bills' }])
+    await folderPaths.foldersChanged(shared, [{ from: 'Receipts', to: 'Bills' }])
     expect(localRules()[shared.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Bills' } }])
   })
 
   it('leave Gmail’s label colors to Gmail', async () => {
     const a = account('google', 'me@gmail.com')
     routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Job', type: 'user', color: { backgroundColor: '#16a766' } }] }
-    await mailbox.foldersChanged(a, [{ from: 'Work', to: 'Job' }])
-    expect(await mailbox.folderColors(a)).toEqual({ Job: '#16a766' })
+    await folderPaths.foldersChanged(a, [{ from: 'Work', to: 'Job' }])
+    expect(await folderPaths.folderColors(a)).toEqual({ Job: '#16a766' })
     expect(settings().folderColors).toBeUndefined()
   })
 })

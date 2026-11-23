@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byDayOf, endOf, repeatOf, ruleOfParts, ruleParts, validRule, withEnd, withoutEnd } from './rrule.ts'
+import { byDayOf, clamped, endOf, repeatOf, ruleOfParts, ruleParts, validRule, withEnd, withoutEnd } from './rrule.ts'
 
 describe('a rule', () => {
   it('is read into its parts in capitals', () => {
@@ -32,6 +32,13 @@ describe('a rule', () => {
     expect(repeatOf('FREQ=YEARLY;UNTIL=20261231;BYDAY=4TH;WKST=MO;BYMONTH=11')).toBe('FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;WKST=MO;UNTIL=20261231')
     expect(repeatOf('FREQ=DAILY;INTERVAL=0')).toBeNull()
     expect(repeatOf(null)).toBeNull()
+  })
+
+  it('repeating on a day short months lack, falls on their last day instead', () => {
+    expect(clamped('FREQ=MONTHLY', '2027-01-31')).toBe('FREQ=MONTHLY;BYMONTHDAY=-1')
+    expect(clamped('FREQ=MONTHLY;INTERVAL=2', '2027-01-30')).toBe('FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=28,29,30;BYSETPOS=-1')
+    expect(clamped('FREQ=YEARLY', '2028-02-29')).toBe('FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1')
+    for (const [rule, day] of [['FREQ=MONTHLY', '2027-01-28'], ['FREQ=MONTHLY;BYDAY=-1FR', '2027-01-29'], ['FREQ=MONTHLY;BYMONTHDAY=-1', '2027-01-31'], ['FREQ=YEARLY', '2027-01-31'], ['FREQ=WEEKLY', '2027-01-31']]) expect(clamped(rule, day)).toBe(rule)
   })
 
   it('reads its days with their place in the month', () => {

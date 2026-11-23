@@ -2,7 +2,7 @@ import { settings } from '../settings.ts'
 import { DAY_MS, hereZone, msOf } from '../text/dates.ts'
 import { freeTimes, instantAt, type Busy } from './availability.ts'
 import { dayIn } from '../text/zones.ts'
-import { between } from './calendars.ts'
+import { busyBetween } from './calendars.ts'
 import { calendarRow } from './copy.ts'
 import { kindOf, ownerOf, writerOf } from './sources.ts'
 import type { CalendarAccount } from './caldav.ts'
@@ -15,12 +15,6 @@ import type { FreeBusy } from '../api/calendar.js'
 
 // Days queried from the event's day on: enough to find a common free slot, few enough to ask often.
 const DAYS = 7
-
-/** The user's busy times from `from` to `to` (ms), but for the meeting `uid` itself and what they declined. */
-const busyBesides = (from: number, to: number, uid?: string) =>
-  between(from, to)
-    .filter((o) => o.busy && o.uid !== uid && o.answer !== 'declined')
-    .map((o) => ({ start: o.start, end: o.end, allDay: o.allDay }))
 
 /** Free slots as long as the meeting `start` to `end`, every half hour for `days` days from `now`, within the weekday hours of Settings → Booking. */
 const freeFor = ({ start, end }: { start: string; end: string }, { busy, days, now }: { busy: Busy[]; days: number; now: number }) =>
@@ -36,7 +30,7 @@ export async function freeBusy({ calendar, guests, start, end, uid }: { calendar
   const zone = hereZone()
   const from = (instantAt(dayIn(msOf(start), zone), '00:00', zone, { forward: true }) as number)
   const to = from + DAYS * DAY_MS
-  const you = busyBesides(from, to, uid)
+  const you = busyBetween(from, to, { uid })
   const source = calendarRow(calendar)?.source
   const provider = source ? writerOf(kindOf(source)) : null
   const guestBusy = provider?.busy && guests.length ? await provider.busy((ownerOf(source as string) as CalendarAccount), guests, new Date(from).toISOString(), new Date(to).toISOString()) : {}
@@ -55,7 +49,7 @@ export function timesFor({ start, end, uid }: { start: string; end: string; uid?
   const zone = hereZone()
   const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { timeZone: zone })
   const days: Map<string, { start: string; end: string }> = new Map()
-  for (const time of freeFor({ start, end }, { busy: busyBesides(now - DAY_MS, now + 15 * DAY_MS, uid), days: 14, now })) {
+  for (const time of freeFor({ start, end }, { busy: busyBetween(now - DAY_MS, now + 15 * DAY_MS, { uid }), days: 14, now })) {
     if (msOf(time.start) === msOf(start)) continue
     const day = dayIn(msOf(time.start), zone)
     const best = days.get(day)

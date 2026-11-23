@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarColor, COLORS, hexColor, hueOf, initialsOf, listColor } from './colors.ts'
+import { COLORS, hexColor, hueOf, initialsOf, ownedColor } from './colors.ts'
 
 const home = { id: 'a1' }
 
@@ -12,11 +12,11 @@ describe('colors', () => {
   })
 
   it('colors a calendar or a list its own color, else its account’s', () => {
-    expect(calendarColor({ color: '#123456', source: 'a1' }, [{ id: 'a1', color: 145 }])).toBe('#123456')
-    expect(calendarColor({ color: null, source: 'a1' }, [{ id: 'a1', color: 145 }])).toBe('hsl(145 65% 50%)')
-    expect(calendarColor({ color: null, source: 'a1' }, [{ id: 'a1' }])).toBeNull()
-    expect(listColor({ color: null, source: 'a1' }, [{ id: 'a1', color: 145 }])).toBe('hsl(145 55% 55%)')
-    expect(listColor({ color: null, source: 'local' }, [{ id: 'a1' }])).toBeNull()
+    expect(ownedColor({ color: '#123456', source: 'a1' }, [{ id: 'a1', color: 145 }])).toBe('#123456')
+    expect(ownedColor({ color: null, source: 'a1' }, [{ id: 'a1', color: 145 }])).toBe('#3bce78')
+    expect(ownedColor({ color: null, source: 'a1' }, [{ id: 'a1', color: 0 }])).toBe('#ce3b3b')
+    expect(ownedColor({ color: null, source: 'a1' }, [home])).toMatch(/^#[0-9a-f]{6}$/)
+    expect(ownedColor({ color: null, source: 'local' }, [home])).toBeNull()
   })
 
   it('reads a color as #rrggbb, without the alpha a server may add', () => {

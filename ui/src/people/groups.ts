@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { useAsked } from '../useCalled'
-import { cached } from './suggestions'
+import { cached } from '../cached'
 import { t } from '../i18n'
 import type { GroupAddress } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'

@@ -1,6 +1,6 @@
 // Before a reply goes, the composer asks when it reaches many people or a mailing list, an address looks mistyped, or an
 // outsider joins a thread inside the company. A driver is one async function given window.demo (scripts/demo/helpers.js).
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, compose }) => {
   const seen = []
   const asked = () => $('.ask')?.textContent.replace(/\s+/g, ' ').trim() ?? 'nothing'
   const send = () => keyHere('Enter', { metaKey: true })
@@ -43,8 +43,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await close()
 
   await say('An address that looks mistyped')
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'lena.vogl@test.local, ')
   await typeIn(field('Subject'), 'Friday')
   await typeIn(top(), 'Hi Lena, see you Friday.', 30)

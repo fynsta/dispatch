@@ -390,7 +390,7 @@ describe('feeds', () => {
     const link = await screen.findByRole('link', { name: /Read on blog\.example/ })
     expect(link).toHaveAttribute('href', 'https://blog.example/new')
     expect(link.querySelector('img')?.getAttribute('src')).toContain('/api/feeds/items/')
-    for (const name of ['Done', 'Snooze…', 'Move to folder…', 'Mute', 'Mark as spam', 'Reply', 'Show person'])
+    for (const name of ['Done', 'Snooze…', 'Move to folder…', 'Mute', 'Mark as spam', 'Reply', 'Show person panel'])
       expect(header().queryByRole('button', { name })).toBeNull()
     expect(header().getByRole('button', { name: 'Mark unread' })).toBeInTheDocument()
     expect(screen.queryByText(/^Reply to/)).toBeNull()
@@ -419,6 +419,19 @@ describe('feeds', () => {
     fireEvent.click(inFeeds().getByRole('button', { name: 'Feed settings' }))
     await screen.findByRole('switch', { name: 'Open pages behind Dispatch' })
     expect(screen.queryByText(/Chrome/)).toBeNull()
+  })
+
+  it('opens an item’s page once for ⇧O held down', async () => {
+    const server = withFeed()
+    server.desktop.open = true
+    await start(server)
+    openFeed('A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('O', { shiftKey: true })
+    press('O', { shiftKey: true, repeat: true })
+    press('O', { shiftKey: true, repeat: true })
+    await new Promise((r) => setTimeout(r, 100))
+    expect(server.requests('POST open')).toHaveLength(1)
   })
 
   it('opens an item’s page with ⇧O, behind Dispatch if Settings says so', async () => {
@@ -555,7 +568,7 @@ describe('feeds', () => {
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'unsubscribe from a blog{Enter}')
     expect(server.requests('DELETE feeds/f1')).toHaveLength(0)
-    fireEvent.click(palette().getByText('Unsubscribe and forget its items'))
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Unsubscribe from A Blog?' })).getByRole('button', { name: /^Unsubscribe/ }))
     await toasted('Unsubscribed from A Blog')
     expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
     await waitFor(() => expect(title()).toBe('All feeds'))
@@ -567,9 +580,10 @@ describe('feeds', () => {
     openFeed('A Blog')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
     press('u', { metaKey: true })
-    expect(palette().getByPlaceholderText('Unsubscribe from A Blog?')).toBeInTheDocument()
+    const asked = screen.getByRole('alertdialog', { name: 'Unsubscribe from A Blog?' })
+    expect(asked).toHaveTextContent('Its items go with it.')
     expect(server.requests('DELETE feeds/f1')).toHaveLength(0)
-    fireEvent.click(palette().getByText('Unsubscribe and forget its items'))
+    fireEvent.click(within(asked).getByRole('button', { name: /^Unsubscribe/ }))
     await toasted('Unsubscribed from A Blog')
     expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
   })
@@ -662,7 +676,7 @@ describe('feeds', () => {
     const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent?.startsWith(name))!
 
     fireEvent.contextMenu(row('Reading'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Delete folder'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Delete'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
     expect(screen.getByPlaceholderText('New name for Reading…')).toHaveValue('Reading')
     typeInPalette('New name for Reading…', 'Later')
@@ -672,7 +686,7 @@ describe('feeds', () => {
     await waitFor(() => expect(title()).toBe('Later'))
 
     fireEvent.contextMenu(row('Later'))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete folder' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
     await toasted('Deleted Later; its feeds are in no folder now')
     expect(server.requests('POST feeds/folders/delete')[0].body).toEqual({ name: 'Later' })
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
@@ -814,7 +828,7 @@ describe('feeds', () => {
     fireEvent.contextMenu(row('The Blog'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Unsubscribe…' }))
     expect(server.requests('DELETE feeds/f1')).toHaveLength(0)
-    fireEvent.click(palette().getByText('Unsubscribe and forget its items'))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Unsubscribe/ }))
     await toasted('Unsubscribed from The Blog')
     expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
   })

@@ -53,7 +53,7 @@ export async function saveDraft(account: MailAccount, raw: Buffer, previous?: { 
   // A host without UIDPLUS doesn't report the UID it assigned; the draft is the newest message with its Message-ID.
   if (!uid) {
     const messageId = messageIdIn(raw)
-    if (messageId) ({ uid, uidValidity } = await inMailbox(account, folder, async (client) => ({ uid: await uidOf(client, messageId), uidValidity: opened(client).uidValidity })))
+    if (messageId) ({ uid, uidValidity } = await inMailbox(account, folder, async (client) => ({ uid: await uidOf(account, client, messageId), uidValidity: opened(client).uidValidity })))
   }
   if (uid) await keepDraft(account, folder, uid, uidValidity).catch((error) => log.warn('drafts: could not keep the saved draft in the copy', { ...about(account), error }))
   if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))

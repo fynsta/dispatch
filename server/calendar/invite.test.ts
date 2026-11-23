@@ -147,7 +147,7 @@ describe('imip', () => {
     const anna = { name: 'Schmidt, "Anna"', address: 'anna@example.com' }
     const reply = replyTo(GOOGLE, { name: 'Me', address: 'me@example.com' }, 'tentative')
     expect(imip({ method: 'REPLY', ics: reply, to: [anna], summary: 'Q3 budget review', name: 'Me' })).toEqual({
-      to: `"Schmidt, 'Anna'" <anna@example.com>`,
+      to: '"Schmidt, \\"Anna\\"" <anna@example.com>',
       subject: 'Tentatively accepted: Q3 budget review',
       text: 'Me has tentatively accepted this invitation.',
       icalEvent: { method: 'REPLY', content: reply },

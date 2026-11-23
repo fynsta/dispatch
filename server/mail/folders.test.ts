@@ -13,4 +13,8 @@ describe('an account without a folder', () => {
     setLanguage('de')
     expect(noFolder(account, 'archive').message).toBe('anna@example.com hat keinen Ordner „Erledigt“.')
   })
+
+  it('names the account as the window does, by its label', () => {
+    expect(noFolder({ ...account, label: 'Work' }, 'archive').message).toBe('Work has no Done folder.')
+  })
 })

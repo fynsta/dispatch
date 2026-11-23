@@ -1,14 +1,10 @@
-import { BARE_ADDRESS } from '../../../server/mail/markdown.ts'
+import { BARE_ADDRESS, linkableTexts } from '../../../server/mail/markdown.ts'
 
 const ADDRESS = new RegExp(`(${BARE_ADDRESS})`, 'g')
 
-/** Turns URLs written as plain text in HTML mail into links, except inside links, form fields, scripts and styles. */
+/** Turns URLs written as plain text in HTML mail into links. */
 export function linkText(doc: Document) {
-  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
-  const texts: Text[] = []
-  for (let node = walker.nextNode(); node; node = walker.nextNode())
-    if (/https?:\/\//.test(node.nodeValue!) && !node.parentElement?.closest('a, button, textarea, select, script, style, title, [contenteditable]')) texts.push(node as Text)
-  for (const node of texts) {
+  for (const node of linkableTexts(doc)) {
     const parts = node.nodeValue!.split(ADDRESS)
     node.replaceWith(
       ...parts.map((part, i) => {

@@ -3,7 +3,7 @@ import { bookingIn } from '../calendar/booking.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { list } from '../calendar/copy.ts'
 import { listAccounts } from '../accounts/accounts.ts'
-import { calendarColor } from '../colors.ts'
+import { ownedColor } from '../colors.ts'
 import { addressesOf } from './identities.ts'
 import { inviteChanges } from '../calendar/inviteChanges.ts'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
@@ -66,7 +66,7 @@ function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'u
   const event = id && reading.event(id)
   if (!event || event.cancelled) return null
   const said = new Map(invite.attendees.map((a) => [a.address?.toLowerCase(), a.status]))
-  const color = calendarColor(list().find((c) => c.id === event.calendar), listAccounts())
+  const color = ownedColor(list().find((c) => c.id === event.calendar), listAccounts())
   return {
     event: event.id,
     ...(color && { color }),
@@ -108,7 +108,7 @@ export function meetingAsk(parsed: Pick<Parsed, 'text' | 'from' | 'subject' | 'h
  */
 export async function meetingIn(account: MailAccount, { uid, start, subject, topic, organizer, name, messageId }: Message['meeting'] = {}): Promise<Invite | null> {
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
-  const byMail = providerOf(account).meetingsByMail && messageId
+  const byMail = providerOf(account).exchange && messageId
   const meeting = byMail ? await meetingOf(account, messageId) : null
   if (!meeting) return byMail ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic].filter((t) => t !== undefined), organizer }), topic)
   if (meeting.type === 'meetingRequest') return invited(calendars.invitedIn(account.id, meeting.eventId, meeting.start), meeting.alone)

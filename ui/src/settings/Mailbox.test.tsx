@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AutoReplySheet, describeFilter, FiltersSheet, NewFilterSheet } from './Mailbox'
+import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AutoReplyState, Filters, Folder } from '../../../server/api/mail.js'
 
@@ -82,13 +82,14 @@ describe('AutoReplySheet', () => {
 
   it('offers to sign in again where Google has not allowed it', async () => {
     answers['GET autoreply'] = replyState()
-    answers['PUT autoreply'] = Object.assign(new Error('Google hasn’t allowed Dispatch to change this account’s Gmail settings.'), { access: 'google' })
+    answers['PUT autoreply'] = Object.assign(new Error('Google hasn’t allowed Dispatch to change this account’s Gmail settings.'), { access: 'google', permission: 'settings' })
     answers['POST oauth'] = { state: 's1' }
     answers['GET oauth/s1'] = { status: 'waiting' }
     render(<AutoReplySheet accounts={[gmail]} onSaved={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Save' }))
-    expect(await screen.findByText(/Google hasn’t allowed Dispatch to change this account’s Gmail settings\./)).toBeInTheDocument()
+    // With one account, the error doesn't name it.
+    expect(await screen.findByText('Google hasn’t allowed Dispatch to change this account’s Gmail settings.')).toBeInTheDocument()
     expect(screen.getByText('Signing in to Google again asks for it.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sign in to Google again' }))
     expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'google', email: 'gina@gmail.com', ask: ['settings'] })
@@ -163,15 +164,5 @@ describe('NewFilterSheet', () => {
       { accountId: 'p', rule: { when: { subject: 'Invoice' }, then: { folder: 'Receipts' } } },
       { accountId: 'm', rule: { when: { subject: 'Invoice' }, then: { folder: 'Receipts' } } },
     ])
-  })
-})
-
-describe('describeFilter', () => {
-  it('names the folder as the sidebar does', () => {
-    expect(describeFilter({ when: { to: 'team', attachment: true }, then: { archive: true, star: true } })).toBe('Mail to team, with attachments → archive, star')
-  })
-
-  it('says a block is for that address alone', () => {
-    expect(describeFilter({ when: { sender: 'anne@company.com' }, then: { trash: true } })).toBe('Mail from anne@company.com only → delete')
   })
 })

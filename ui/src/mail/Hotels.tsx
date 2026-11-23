@@ -1,5 +1,5 @@
 import { t, tx } from '../i18n'
-import { at, BookedCard, Between, Changed, ChangedMail, dayIn, dayOf, End, useBooked, type BookedCardProps } from './Booked'
+import { at, BookedCard, bookingCode, Between, Changed, ChangedMail, dayIn, dayOf, detailLine, End, useBooked, type BookedCardProps } from './Booked'
 import { hotelNumbers, stayText } from './bookingText'
 import { daysBetween, nextDay } from '../../../server/text/dates.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
@@ -33,11 +33,11 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
       sub={stay.address}
       cancelled={stay.cancelled || stay.change?.cancelled ? t('Booking cancelled') : undefined}
       told={(stay.change || stay.was) && onOpenMail && <ChangedMail before={stay.was && [stay.was.mail]} since={stay.change && [stay.change]} onOpen={onOpenMail} />}
-      details={[
-        stay.reference && tx('Booking {codes}', { codes: <b key="codes">{stay.reference}</b> }),
+      details={detailLine(
+        bookingCode(stay.reference),
         hotelReference && tx('Hotel confirmation {code}', { code: <b key="code"><Changed was={was} now={hotelReference} /></b> }),
         stay.phone,
-      ].filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))}
+      )}
       address={stay.address}
       event={stay.event}
       draft={() => draftOf(stay)}

@@ -2,10 +2,9 @@
 // which carries only a link, shows the meeting it calls off as Exchange tells of it, with Remove from calendar while it
 // is still there, and when it never was. Run with PROVIDERS=1, against
 // the Microsoft stand-ins in scripts/demo/providers/.
-async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, pointAt, row, button }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent.trim()))
   const events = (selector) => [...document.querySelectorAll(selector)].map((n) => `${n.querySelector('.event-title')?.textContent.trim()}${n.classList.contains('cancelled') ? ' (cancelled)' : ''}`)
 
   await press('G C', () => (key('g'), key('c')))

@@ -1,26 +1,24 @@
-import { jobs } from '../mail/schedule.ts'
-import { findAccount, listAccounts, saveAccountWithSecret } from '../accounts/accounts.ts'
+import { findAccount, listAccounts } from '../accounts/accounts.ts'
+import { takeHanded } from '../accounts/adding.ts'
 import { saveCalendarChoices } from '../calendar/choices.ts'
 import { saveLocalRules } from '../mail/rules.ts'
 import { saveMuted } from '../mail/mute.ts'
 import { saveOauthClients } from '../accounts/oauth.ts'
-import { updateSettings } from '../settings.ts'
 import * as booking from '../calendar/booking.ts'
-import { bookingDefaults, bookingSettings, mainCalendar } from '../calendar/bookingSettings.ts'
+import { bookingShown, changeBooking, renewBookingLink } from '../calendar/bookingSettings.ts'
 import * as link from '../link.ts'
-import * as log from '../log.ts'
 import { forgetAccount } from '../removing.ts'
-import { signedInAgain } from '../forget.ts'
 import * as schedule from '../mail/schedule.ts'
 import { invitationOf } from '../mail/invitations.ts'
 import { woken } from '../mail/woken.ts'
+import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
-import { failsWith, misfit, servers, type Context } from './shared.ts'
+import { failsWith, misfit, type Context } from './shared.ts'
 import type { App } from '../api/link.js'
 import * as writing from '../calendar/writing.ts'
 
 /** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
-export function linkRoutes(app: App, { calendarNews, host, watchAll }: Context) {
+export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
   // The linked Dispatch server, for Settings: link with its address and token, or unlink, which brings its jobs back
   // here; with `anyway`, unlinks even if the server doesn't answer (link.ts).
   app.get('/api/server', (req, res) => res.json(link.status()))
@@ -35,28 +33,9 @@ export function linkRoutes(app: App, { calendarNews, host, watchAll }: Context) 
 
   // Settings → Booking, the user's own link, and the links for a single message, made and kept on the server (booking.ts).
   // `available` is false without a server with a public address, or with calendars off, and then nothing of it shows.
-  app.get('/api/booking', (req, res) => {
-    if (!link.bookable()) return res.json({ available: false })
-    const { settings: own = {}, personal } = bookingSettings()
-    // Each account's main calendar, which a link from its mail books into.
-    const writable = writing.writable()
-    const main = Object.fromEntries(listAccounts().map((account) => [account.id, mainCalendar(account.id, writable)]).filter(([, id]) => id))
-    res.json({ available: true, settings: { ...bookingDefaults(), ...own }, personal, url: `${link.publicAddress()}/book/${personal.id}`, main })
-  })
-  app.put('/api/booking', (req, res) => {
-    const kept = bookingSettings()
-    const { personal, ...own } = req.body ?? {}
-    const open = typeof personal?.open === 'boolean' ? personal.open : kept.personal.open
-    updateSettings({ booking: { settings: { ...kept.settings, ...own }, personal: { ...kept.personal, open } } })
-    res.json({})
-  })
-  // Replaces the user's own link; the old one stops working.
-  app.post('/api/booking/renew', (req, res) => {
-    const kept = bookingSettings()
-    const name = kept.settings?.name || bookingDefaults().name
-    updateSettings({ booking: { ...kept, personal: { id: booking.linkId(name), open: true } } })
-    res.json({})
-  })
+  app.get('/api/booking', (req, res) => res.json(bookingShown()))
+  app.put('/api/booking', (req, res) => (changeBooking(req.body ?? {}), res.json({})))
+  app.post('/api/booking/renew', (req, res) => (renewBookingLink(), res.json({})))
   app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET', '/links')))
   app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST', '/links', req.body)))
   app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE', `/links/${encodeURIComponent(req.params.id)}`)))
@@ -80,27 +59,10 @@ export function linkRoutes(app: App, { calendarNews, host, watchAll }: Context) 
 
   // What a linked Mac hands this server (see link.ts on the Mac): accounts with their passwords or sign-ins, sign-in
   // clients, muted conversations, Dispatch's own filters and jobs, which this server then runs as its own.
-  app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: jobs().length }))
+  app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: schedule.jobs().length }))
   app.put('/api/link/accounts/:id', async (req, res) => {
-    const { account, secret } = req.body
-    // A shared mailbox opens through the account in `via`, which is already here, and has no secret of its own. The IMAP
-    // and SMTP hosts the server reads for every account at start must be present; without them it would fail to start.
-    const hasHost = (server: { host?: unknown; port?: unknown } | undefined) => typeof server?.host === 'string' && server.host !== '' && Number.isInteger(server.port)
-    const fits =
-      /^[\w-]{1,100}$/.test(req.params.id) &&
-      typeof account?.email === 'string' &&
-      account.email !== '' &&
-      typeof account.kind === 'string' &&
-      hasHost(account.imap) &&
-      hasHost(account.smtp) &&
-      (account.via ? typeof account.via === 'string' && Boolean(findAccount(account.via)) && secret === undefined : typeof secret === 'string')
-    if (!fits) return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
-    const known = findAccount(req.params.id)
-    if (known && known.email !== account.email) await forgetAccount(known.id)
-    const saved = saveAccountWithSecret({ ...account, id: req.params.id }, account.via ? undefined : secret)
-    await signedInAgain(saved.id)
+    await takeHanded(req.params.id, req.body.account, req.body.secret)
     watchAll()
-    log.info('link: took an account', servers(saved))
     res.json({})
   })
   app.delete('/api/link/accounts/:id', async (req, res) => {
@@ -119,12 +81,12 @@ export function linkRoutes(app: App, { calendarNews, host, watchAll }: Context) 
     saveLocalRules(req.body.rules ?? {})
     res.json({})
   })
-  app.get('/api/link/jobs', (req, res) => res.json(jobs()))
+  app.get('/api/link/jobs', (req, res) => res.json(schedule.jobs()))
   app.get('/api/link/woken', (req, res) => res.json(woken()))
   app.post('/api/link/jobs',(req, res) => res.json({ taken: schedule.take(Array.isArray(req.body.jobs) ? req.body.jobs : []) }))
   app.delete('/api/link/jobs/:id', (req, res) => {
     const job = schedule.give(req.params.id)
-    if (!job) return res.status(404).json({ error: t('That has gone already, or is being sent.') })
+    if (!job) throw refusal(404, t('That has gone already, or is being sent.'))
     res.json({ job })
   })
   app.put('/api/link/calendars', (req, res) => {
@@ -139,18 +101,16 @@ export function linkRoutes(app: App, { calendarNews, host, watchAll }: Context) 
   })
   app.get('/api/link/booking/links', (req, res) => res.json(booking.openLinks()))
   app.post('/api/link/booking/links', (req, res) => {
-    if (req.body.calendar && !writing.writable().some((calendar) => calendar.id === req.body.calendar)) return res.status(400).json({ error: t('That calendar can’t be booked into from here.') })
+    if (req.body.calendar && !writing.writable().some((calendar) => calendar.id === req.body.calendar)) throw refusal(400, t('That calendar can’t be booked into from here.'))
     res.json(booking.makeLink(req.body))
   })
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))
   app.post('/api/link/booking/cancel/:token', async (req, res) => {
-    try {
-      const untold = ([] as unknown[]).concat(req.body.untold ?? []).map((address) => String(address).toLowerCase())
-      res.json({ gone: (await booking.cancel(req.params.token, Date.now(), { untold, owner: true })).gone })
-    } catch (error) {
-      if (!((error as { refused?: boolean }).refused)) throw error
-      res.status(404).json({ error: t('This booking has been cancelled already, or is over.') })
-    }
+    const untold = ([] as unknown[]).concat(req.body.untold ?? []).map((address) => String(address).toLowerCase())
+    const cancelled = await booking.cancel(req.params.token, Date.now(), { untold, owner: true }).catch((error) => {
+      throw (error as { refused?: boolean }).refused ? refusal(404, t('This booking has been cancelled already, or is over.')) : error
+    })
+    res.json({ gone: cancelled.gone })
   })
   app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length), Date.now(), req.query.calendar ? String(req.query.calendar) : undefined)))
   app.post('/api/link/forget', (req, res) => {

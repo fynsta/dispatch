@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, mail, Refusal } from '../../test/fake-backend'
-import { firstShown } from '../../test/app'
+import { firstShown, runCommand } from '../../test/app'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -241,6 +241,22 @@ describe('a folder another user shares to be read only', () => {
     // Starring needs the right to write flags, which lrs doesn't give.
     expect(within(menu).queryByText('Star')).toBeNull()
     expect(within(menu).getByText('Snooze for me…')).toBeInTheDocument()
+  })
+
+  it('is not offered to rename or delete from ⌘K, as its menu doesn’t', async () => {
+    await startIn()
+    runCommand('Rename folder')
+    expect(toast()).toHaveTextContent('There are no folders of your own yet')
+    runCommand('Delete folder')
+    expect(toast()).toHaveTextContent('There are no folders of your own yet')
+  })
+
+  it('has no row buttons that would move or star its mail', async () => {
+    await startIn()
+    const row = within(firstShown('.list-row')!)
+    expect(row.getByRole('button', { name: 'Done' })).toBeDisabled()
+    expect(row.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    expect(row.getByRole('button', { name: 'Star' })).toBeDisabled()
   })
 
   it('snoozes for the user alone', async () => {
@@ -503,6 +519,15 @@ describe('labels', () => {
     press('z', { repeat: true })
     await new Promise((r) => setTimeout(r, 50))
     expect(server.requests('POST flag')).toHaveLength(3)
+  })
+
+  it('offers to unstar a starred row from its button', async () => {
+    const server = await start()
+    press('j')
+    press('s')
+    await waitFor(() => expect(server.requests('POST flag')).toHaveLength(1))
+    fireEvent.click(within(firstShown('.list-row[data-selected]')!).getByRole('button', { name: 'Unstar' }))
+    await waitFor(() => expect(server.requests('POST flag')[1]?.body).toMatchObject({ flag: 'starred', value: false }))
   })
 
   it('names the key that moves them as it is set, or none', async () => {

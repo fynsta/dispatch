@@ -1,4 +1,5 @@
 import { dayIn, dayOfWall, knownZone, wallMs } from '../text/zones.ts'
+import { weekdayOf } from '../text/dates.ts'
 import { movedRule, parseRule } from './recur.ts'
 import { byDayOf, ruleParts, WEEKDAYS } from './rrule.ts'
 
@@ -14,7 +15,6 @@ const FREQS: Record<string, string> = { daily: 'DAILY', weekly: 'WEEKLY', absolu
 const codeOf = (day: unknown) => WEEKDAYS[DAYS.indexOf(String(day ?? '').toLowerCase())]
 const dayOf = (code: string | undefined) => DAYS[WEEKDAYS.indexOf(code ?? '')]
 const indexOf = (nth: number) => Object.keys(NTH).find((name) => NTH[name] === nth)
-const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
 
 /**
  * An RRULE as a Graph recurrence for a series whose first occurrence is on `startDate` (YYYY-MM-DD) in `zone`: a pattern

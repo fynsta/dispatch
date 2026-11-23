@@ -1,7 +1,7 @@
 // Translates a search query (words, phrases, operators) into SQL over the cache's full-text index and columns.
 import { fold as folded, variants } from '../text/fold.ts'
 import { bracketed } from '../text/addresses.ts'
-import { ago, clauses, day, type Token } from '../query.ts'
+import { ago, clauses, day, isMe, type Token } from '../query.ts'
 
 export type Condition = { sql: string; params: (string | number)[] }
 
@@ -51,7 +51,7 @@ function words(text: string, prefix: boolean): Condition {
  * account's addresses `own` as a whole address.
  */
 function whom(columns: string[], value: string, own: string[]): Condition {
-  const values = value.toLowerCase() === 'me' && own.length ? own.map((address) => `<${address}>`) : [value]
+  const values = isMe(value) && own.length ? own.map((address) => `<${address}>`) : [value]
   const likes = values.flatMap((v) => variants(v).map(like))
   return { sql: `(${columns.flatMap((column) => likes.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => likes) }
 }

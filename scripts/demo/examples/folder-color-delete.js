@@ -1,8 +1,7 @@
 // The folder colors show as dots, and Delete folder asks in a dialog of its own, where ↵ keeps the folder.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
-  const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
   const dots = () => document.querySelectorAll('.palette-item > .dot').length
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const folderNames = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent).join(', ')
@@ -25,7 +24,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button }) => {
   await sleep(500)
   await click([...document.querySelectorAll('.palette-item')].find((i) => /Clients/.test(i.textContent)))
   await sleep(900)
-  seen.push(`colors: ${items().join(', ')}; dots: ${dots()}`)
+  seen.push(`colors: ${paletteItems().join(', ')}; dots: ${dots()}`)
   await say('Each color shows as a dot', 2200)
   await click([...document.querySelectorAll('.palette-item')].find((i) => /Blue/.test(i.textContent)))
   await sleep(1200)

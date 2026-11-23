@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { shown } from '../keys'
+import { clamp } from '../../../server/numbers.ts'
 
 /** Hover time before a tip shows (the browser's own takes about a second). */
 const DELAY = 300
@@ -113,7 +114,7 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
     const { width, height } = el.getBoundingClientRect()
     const below = tip.box.bottom + gap
     const left = tip.box.left + tip.box.width / 2 - width / 2
-    el.style.left = `${Math.max(edge, Math.min(left, innerWidth - width - edge))}px`
+    el.style.left = `${clamp(left, edge, innerWidth - width - edge)}px`
     el.style.top = `${below + height > innerHeight - edge ? tip.box.top - gap - height : below}px`
   }, [tip])
 

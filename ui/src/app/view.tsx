@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
-import { CONTACTS, FEEDS } from '../api'
+import { CONTACTS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { useData } from './data'
 import { usePlace } from './places'
 import { listOf, sectionOf, type ListId } from './sections'
@@ -11,6 +12,9 @@ import { sectionOn, type SectionId } from '../../../server/sections.ts'
  * of an inbox's splits.
  */
 export type View = { account?: string; folder?: string; role?: string; split?: string }
+
+/** Identifies the list a view and search show, so what waits for a list (a message to open) can be tied to it. */
+export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])
 
 const PEOPLE: View = { account: CONTACTS }
 
@@ -107,7 +111,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   }, [settings, section])
 
   const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox')
-  const viewKey = JSON.stringify([view, search])
+  const viewKey = listKey(view, search)
   const latestView = useRef(viewKey)
   latestView.current = viewKey
   const lists = useMemo(() => ({ mail: { view: mail, search: searches.mail }, feeds: { view: feeds, search: searches.feeds } }), [mail, feeds, searches])

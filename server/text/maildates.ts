@@ -23,34 +23,45 @@ export function monthsFor(languages: string[]): Map<string, number> {
   return (cache.get(key) as Map<string, number>)
 }
 
+/**
+ * Whether a slashed date "first/second" puts the month first: a number above 12 can only be the day, and only Americans
+ * put the month first, so outside English the day comes first. Null for an English one that could be either.
+ */
+export function monthComesFirst(first: number, second: number, english: boolean) {
+  if (first > 12 || second > 12) return second > 12
+  return english ? null : false
+}
+
 // How far before a mail's date what it names may fall.
 export const BEFORE = 3 * DAY_MS
 
-export type Day = { iso: string; index: number }
+/** A day a line names, where it starts in the line and how long it is written. */
+export type Day = { iso: string; index: number; length: number }
 
-const TIME = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)(?: ?([ap])\.?m\.?)?/gi
+/** A time of day as mail writes it ('8:05', '4:00 PM', '4:00 p. m.'), with its hours, minutes and a or p captured. */
+export const CLOCK = '([01]?\\d|2[0-3]):([0-5]\\d)(?!\\d)(?:\\s?([AaPp])\\.?\\s?[Mm]\\.?)?'
+const TIME = new RegExp(`(?<![\\d:])${CLOCK}`, 'g')
 const MONTH = '(\\p{L}{3,20})\\.?'
-const DATES: [ RegExp, (m: RegExpMatchArray, languages: string[]) => { y?: number | null; m: number; d: number } | null ][] = [
+const DATES: [ RegExp, (m: RegExpMatchArray, languages: string[], sent: Date) => { y?: number | null; m: number; d: number } | null ][] = [
   // 2026-04-03
   [/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/gu, (m) => ({ y: +m[1], m: +m[2], d: +m[3] })],
   [
     /(?<!\d)(\d{4})\s*(?:年|년|\/)\s*(\d{1,2})\s*(?:月|월|\/)\s*(\d{1,2})(?:日|일)?(?!\d)/gu,
     (m) => ({ y: +m[1], m: +m[2], d: +m[3] }),
   ],
-  // 03.04.2026
-  [/(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/gu, (m) => ({ y: +m[3], m: +m[2], d: +m[1] })],
-  // 19/06/2023, accepted only when day and month are unambiguous: one of the two exceeds 12, or the mail isn't English
-  // (only Americans put the month first)
+  // 03.04.2026, 03.04.26
+  [/(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}(?!\d)|\d{2}(?![\d.]))/gu, (m) => ({ y: fullYear(m[3]), m: +m[2], d: +m[1] })],
+  // 19/06/2023, or in English where either order would do, the one reading that falls after the mail was sent
   [
     /(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/gu,
-    (m, languages) =>
-      +m[1] > 12 && +m[2] <= 12
-        ? { y: +m[3], m: +m[2], d: +m[1] }
-        : +m[2] > 12 && +m[1] <= 12
-          ? { y: +m[3], m: +m[1], d: +m[2] }
-          : [...languages].includes('en')
-            ? null
-            : { y: +m[3], m: +m[2], d: +m[1] },
+    (m, languages, sent) => {
+      const dayFirst = { y: +m[3], m: +m[2], d: +m[1] }
+      const monthFirst = { y: +m[3], m: +m[1], d: +m[2] }
+      const order = monthComesFirst(+m[1], +m[2], languages.includes('en'))
+      if (order !== null) return order ? monthFirst : dayFirst
+      const ahead = [dayFirst, monthFirst].filter((d) => Date.UTC(d.y, d.m - 1, d.d) >= sent.getTime() - BEFORE)
+      return ahead.length === 1 ? ahead[0] : null
+    },
   ],
   // 03APR26, 09Dec2026, 01May
   [
@@ -72,21 +83,22 @@ const DATES: [ RegExp, (m: RegExpMatchArray, languages: string[]) => { y?: numbe
 function named(day: string, month: string, year: string | undefined, languages: string[]) {
   const monthNumber = monthsFor(languages).get(monthKey(month))
   if (!monthNumber) return null
-  const fullYear = year == null ? null : year.length === 2 ? 2000 + +year : +year
-  return { y: fullYear, m: monthNumber, d: +day }
+  return { y: year == null ? null : fullYear(year), m: monthNumber, d: +day }
 }
+
+const fullYear = (year: string) => (year.length === 2 ? 2000 + +year : +year)
 
 /** The dates a line names. A date without a year gets the first year in which it falls no earlier than a few days before `sent`. */
 export function datesIn(line: string, sent: Date, languages: string[]) {
   const found: Day[] = []
   for (const [pattern, read] of DATES) {
     for (const m of line.matchAll(pattern)) {
-      const d = read(m, languages)
+      const d = read(m, languages, sent)
       if (!d || d.m < 1 || d.m > 12 || d.d < 1 || d.d > 31) continue
       const y = d.y ?? yearAfter(d, sent)
       const at = new Date(Date.UTC(y, d.m - 1, d.d))
       if (at.getUTCDate() !== d.d) continue
-      found.push({ iso: at.toISOString().slice(0, 10), index: m.index })
+      found.push({ iso: at.toISOString().slice(0, 10), index: m.index, length: m[0].length })
     }
   }
   return found

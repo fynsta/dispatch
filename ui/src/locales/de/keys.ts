@@ -85,6 +85,8 @@ export default {
   '{key} always does what it does': '{key} hat immer seine feste Funktion',
   '{key} is the Mac’s': '{key} ist für macOS reserviert',
   'Duplicate an event': 'Ereignis duplizieren',
+  'Move an event to another calendar': 'Ereignis in einen anderen Kalender verschieben',
+  'What to do with an event': 'Aktionen für ein Ereignis',
   'Open in the browser: a feed item’s page, or the page a message points to': 'Im Browser öffnen: die Seite eines Feed-Beitrags oder die Seite, auf die eine Nachricht verweist',
   'Save this search': 'Diese Suche speichern',
   '{key} is the system’s': '{key} ist für das System reserviert',

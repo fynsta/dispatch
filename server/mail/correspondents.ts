@@ -1,8 +1,7 @@
 import { folderFor } from './folders.ts'
 import { inMailbox, opened, type MailAccount } from './imap.ts'
-import { isRobot } from '../text/addresses.ts'
 import type { MessageAddressObject } from 'imapflow'
-import { expiring } from '../scheduler.ts'
+import { expiring } from '../expiring.ts'
 
 export type Contact = { name: string; address: string; weight: number }
 const contactCache = expiring<string, Contact[]>(15 * 60_000) // account id → people
@@ -16,7 +15,7 @@ export async function contacts(account: MailAccount) {
   const people: Map<string, Contact> = new Map()
   const count = (person: MessageAddressObject, weight: number) => {
     const address = person.address?.toLowerCase()
-    if (!address || address === account.email || isRobot(address)) return
+    if (!address) return
     const known = people.get(address) ?? { name: '', address, weight: 0 }
     known.name ||= person.name ?? ''
     known.weight += weight

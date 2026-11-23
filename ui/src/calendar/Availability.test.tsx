@@ -41,17 +41,18 @@ describe('Share availability', () => {
     render(<Availability to={['anna@example.com']} accountId="work" onInsert={onInsert} onClose={() => {}} />)
     await settle()
     await settle()
-    const days = screen.getAllByRole('button', { name: /Oct|Nov/ })
+    const days = [...document.querySelectorAll<HTMLButtonElement>('.availability-day')]
+    expect(days.map((d) => d.querySelector('.availability-date')!.textContent).slice(0, 7)).toEqual(['Today', 'Tomorrow', 'Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday'])
     expect(days).toHaveLength(14)
-    expect(days.filter((d) => !(d as HTMLButtonElement).disabled)).toHaveLength(4)
-    fireEvent.click(screen.getByRole('button', { name: /23/ }))
-    expect(screen.getByRole('button', { name: /23/ }).getAttribute('aria-pressed')).toBe('false')
+    expect(days.filter((d) => !d.disabled)).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: /Friday/ }))
+    expect(screen.getByRole('button', { name: /Friday/ }).getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(screen.getByRole('switch', { name: 'Also as text' }))
     fireEvent.click(screen.getByRole('button', { name: /Put in/ }))
     await settle()
     expect(posted).toEqual([{ length: 30, days: ['2026-10-22', '2026-10-26', '2026-10-27'], to: ['anna@example.com'], calendar: 'cal-work' }])
     const [text] = onInsert.mock.calls[0]
-    expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.*–10:30/), expect.stringMatching(/^- Mon.*26.*9:00.*–9:30/), expect.stringMatching(/^- Tue.*27/)])
+    expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.* – 10:30/), expect.stringMatching(/^- Mon.*26.*9:00.* – 9:30/), expect.stringMatching(/^- Tue.*27/)])
   })
 
   it('from the calendar, makes a link for anyone to copy, and offers one’s own', async () => {

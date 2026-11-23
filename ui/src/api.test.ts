@@ -114,11 +114,6 @@ describe('call', () => {
     await expect(api.call('POST /api/tasks/refresh')).resolves.toEqual({})
   })
 
-  it('builds a query without the parameters left out', () => {
-    expect(api.query({ account: 'a', folder: undefined, uid: 7, q: 'a b&c' })).toBe('account=a&uid=7&q=a+b%26c')
-    expect(api.query({})).toBe('')
-  })
-
   it('links attachments without the token', () => {
     expect(api.attachmentUrl(summary, 2)).toBe('/api/attachment?account=a&folder=INBOX&uid=7&index=2')
   })

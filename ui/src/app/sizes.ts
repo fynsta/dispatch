@@ -20,6 +20,8 @@ export const TASK_DETAIL_WIDTH = 320
 export const READER_WIDTH = 640
 export const READER_BESIDE_LIST = 520
 export const READER_BELOW_LIST = 300
+// Minimum width People's list keeps beside the person panel.
+export const PEOPLE_LIST_WIDTH = 312
 // Dragging the person panel to this width or narrower hides it (like I); dragging back before release keeps it.
 export const PERSON_HIDE = 160
 // Dragging the sidebar this narrow hides it (like ⌃⌘S), leaving the rail; the day closes at DAY_HIDE.
@@ -28,4 +30,3 @@ export const DAY_HIDE = 160
 // Dragging the list beside an open conversation this narrow (or low) hides it, like turning the reading pane off.
 export const LIST_HIDE = 160
 export const LIST_HEIGHT_HIDE = 70
-export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))

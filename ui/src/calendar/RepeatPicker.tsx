@@ -1,7 +1,7 @@
 import { Repeat } from 'lucide-react'
 import { Choose, type Option } from '../components/Choose'
 import { t } from '../i18n'
-import { parseTask } from '../times'
+import { repeatOf } from '../typedTimes'
 import { endOf } from '../../../server/calendar/rrule.ts'
 import { repeatChoices, repeatText, sameRule } from './repeat'
 
@@ -19,9 +19,8 @@ export function RepeatPicker({ title, start, rule, onPick, onClose }: { title: s
       label={t('How it repeats')}
       placeholder={t('How does “{title}” repeat? Or type “every 3 days”', { title })}
       options={[now, ...usual.filter((o) => o !== now)]}
-      // "3 days" means every 3 days, in English or German.
       read={(typed) => {
-        const read = parseTask(typed).repeat ?? parseTask(`every ${typed}`).repeat ?? parseTask(`alle ${typed}`).repeat
+        const read = repeatOf(typed)
         return read ? option(read) : null
       }}
       nothing={t('That is not a way to repeat: try “every 3 days” or “every month”.')}

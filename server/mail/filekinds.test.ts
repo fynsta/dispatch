@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { drawable, hasPages, kindOf, lookOf } from './filekinds.ts'
+import { drawable, fileType, hasPages, kindOf, lookOf } from './filekinds.ts'
+
+describe('a file’s type', () => {
+  it('is the one given only when it is a type and nothing more', () => {
+    expect(fileType('application/pdf')).toBe('application/pdf')
+    expect(['', 'text/plain; x', 'text/plain\r\nBcc: a@b', undefined].map(fileType)).toEqual(Array(4).fill('application/octet-stream'))
+  })
+})
 
 describe('a file’s kind', () => {
   it('is its extension, up to four letters', () => {
@@ -39,7 +46,7 @@ describe('a file the system may draw the first page of', () => {
   it('begins as its kind does', () => {
     expect(drawable('deck.pdf', bytes('%PDF-1.7 …'))).toBe(true)
     expect(drawable('Budget.xlsx', bytes('PK\x03\x04…'))).toBe(true)
-    expect(drawable('Old.doc', bytes('\xd0\xcf\x11\xe0…'))).toBe(true)
+    expect(drawable('Old.doc', bytes('\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1…'))).toBe(true)
     expect(drawable('notes.txt', bytes('Hello'))).toBe(true)
   })
 

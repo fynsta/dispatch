@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { getDomain } from 'tldts'
 import { getAccount } from '../accounts/accounts.ts'
+import { loginOf } from '../accounts/names.ts'
 import { getSecret } from '../secrets.ts'
-import { absolute, hrefOf, nameOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, writable, xml, type RequestOptions } from '../net/dav.ts'
-import { hostOf } from '../net/hosts.ts'
+import { absolute, discover, collectionName, request as davRequest, responses, syncCollection, syncedOrByEtags, textOf, writable, xml, type RequestOptions } from '../net/dav.ts'
 import { readCards, readGroups, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
-import { t } from '../text/words.ts'
 import type { AddressBook } from '../api/people.js'
 import { escapeHtml as escape } from '../text/escape.ts'
-import { domainOf } from '../text/addresses.ts'
 
 /*
  * CardDAV client (RFC 6352) for iCloud, Fastmail, Nextcloud, mailbox.org, Posteo and others. Discovers the server from the
@@ -19,13 +16,6 @@ import { domainOf } from '../text/addresses.ts'
 
 // Contacts fetched per addressbook-multiget request.
 const BATCH = 100
-// CardDAV URLs for hosts whose contacts live elsewhere than their mail domain's /.well-known/carddav.
-const KNOWN = [
-  { mail: /(^|\.)mail\.me\.com$|(^|\.)(icloud|me|mac)\.com$/i, url: 'https://contacts.icloud.com/' },
-  { mail: /(^|\.)fastmail\.(com|fm)$/i, url: 'https://carddav.fastmail.com/dav/' },
-  { mail: /(^|\.)mailbox\.org$/i, url: 'https://dav.mailbox.org/carddav/' },
-  { mail: /(^|\.)posteo\.(de|net)$/i, url: 'https://posteo.de:8843/' },
-]
 const CARDDAV = 'urn:ietf:params:xml:ns:carddav'
 
 export type CardDavContact = Card & Kept
@@ -39,7 +29,7 @@ export type DavResponse = { href: string; props: Record<string, any> }
 function signIn(book: AddressBook) {
   if (book.account) {
     const account = getAccount(book.account)
-    return { user: account.username || account.email, password: getSecret(account.id), what: 'contacts', whose: 'the account’s' }
+    return { user: loginOf(account), password: getSecret(account.id), what: 'contacts', whose: 'the account’s' }
   }
   return { user: (book.username as string), password: getSecret(book.id), what: 'contacts' }
 }
@@ -47,60 +37,16 @@ function signIn(book: AddressBook) {
 // The password is sent only to the book's own site, or during discovery to the given `site` (see dav.ts).
 const request: (book: AddressBook, url: string, options?: { site?: string } & RequestOptions) => ReturnType<typeof davRequest> = (book, url, { site, ...options } = {}): ReturnType<typeof davRequest> => davRequest({ ...signIn(book), site: site ?? book.url }, url, options)
 
-/**
- * The URLs to try for a CardDAV server: `given`, else where the host of `email` (or the mail server `host`) keeps
- * contacts. The password is sent to each, so the email domain's website is tried only when the mail server is on that
- * domain too.
- */
-export function candidates(email: string | null | undefined, given: string | null | undefined, host: string | null | undefined) {
-  if (given) return [/^[a-z]+:\/\//i.test(given) ? given : `https://${given}`]
-  const domain = email?.includes('@') && domainOf(email)
-  if (!domain) return []
-  const hosts = ([host, domain].filter(Boolean) as string[])
-  const known = KNOWN.find((k) => hosts.some((h) => k.mail.test(h)))
-  const ownDomain = !host || getDomain(host) === getDomain(domain)
-  return [...new Set([...(known ? [known.url] : []), ...(ownDomain ? [`https://${domain}/.well-known/carddav`] : []), ...(host ? [`https://${host}/.well-known/carddav`] : [])])]
-}
-
-/** The address book home of the server at `url`, found directly or through the current user's principal. */
-async function homeAt(book: AddressBook, url: string): Promise<string> {
-  const ask = (props: string) => xml(`<d:propfind xmlns:d="DAV:" xmlns:c="${CARDDAV}"><d:prop>${props}</d:prop></d:propfind>`)
-  // Addresses the server returns must stay on its site, so the password is never sent beyond it.
-  const within = (address: string) => (sameSite(url, address) ? address : Promise.reject(new Error(t('{host} names a contacts server on another site, so Dispatch did not go there.', { host: hostOf(url) }))))
-  const first = await request(book, url, { site: url, depth: 0, body: ask('<d:current-user-principal/><c:addressbook-home-set/>') })
-  const [here] = responses(first.text, 'contacts')
-  const home = hrefOf(here?.props['addressbook-home-set'])
-  if (home) return within(absolute(home, first.url))
-  const principal = hrefOf(here?.props['current-user-principal'])
-  if (!principal) throw new Error(t('{host} keeps no contacts for this sign-in.', { host: hostOf(url) }))
-  const second = await request(book, absolute(principal, first.url), { site: url, depth: 0, body: ask('<c:addressbook-home-set/>') })
-  const found = hrefOf(responses(second.text, 'contacts')[0]?.props['addressbook-home-set'])
-  if (!found) throw new Error(t('{host} keeps no contacts for this sign-in.', { host: hostOf(url) }))
-  return within(absolute(found, second.url))
-}
-
-/**
- * Finds the server (at `given`, or where the sign-in address's host usually keeps it) and returns its address book home,
- * which becomes the book's `url`. Throws the first failure when no candidate has address books.
- */
-export async function find(book: AddressBook, given: string | null | undefined) {
+/** Finds the server (at `given`, or where the sign-in address's host usually keeps it, see `discover`) and returns its address book home, which becomes the book's `url`. */
+export function find(book: AddressBook, given: string | null | undefined) {
   const account = book.account ? getAccount(book.account) : null
-  const email = account?.email ?? book.username
-  let failure
-  const tried = candidates(email, given, account?.imap?.host)
-  if (!tried.length) throw new Error(t('Give the address of the contacts server: Dispatch can’t tell it from that username.'))
-  for (const url of tried) {
-    try {
-      const home = await homeAt(book, url)
-      if ((await books({ ...book, url: home })).length) return home
-      failure ??= new Error(t('{host} has no address books for this sign-in.', { host: hostOf(url) }))
-    } catch (error) {
-      // A 401 means a wrong password at any candidate, so stop.
-      if ((error as { status?: number }).status === 401) throw error
-      failure ??= error
-    }
-  }
-  throw failure
+  return discover('carddav', {
+    email: account?.email ?? book.username,
+    given,
+    host: account?.imap?.host,
+    ask: (url, options) => request(book, url, options),
+    holds: async (home) => (await books({ ...book, url: home })).length > 0,
+  })
 }
 
 /** The address books in the home; `remote` is a book's URL. */
@@ -109,7 +55,7 @@ export async function books(book: AddressBook): Promise<{ remote: string; name: 
   const { url, text } = await request(book, book.url, { depth: 1, body })
   return responses(text, 'contacts')
     .filter((r: DavResponse) => r.props.resourcetype && 'addressbook' in Object(r.props.resourcetype))
-    .map((r: DavResponse) => ({ remote: absolute(r.href, url), name: nameOf(r.props, r.href, url), writable: writable(r.props) }))
+    .map((r: DavResponse) => ({ remote: absolute(r.href, url), name: collectionName(r.props, r.href, url), writable: writable(r.props) }))
 }
 
 /**

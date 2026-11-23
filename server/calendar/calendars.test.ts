@@ -131,11 +131,15 @@ describe('subscriptions', () => {
     if (process.platform !== 'win32') expect(statSync(join(dir, 'calendars.db')).mode & 0o777).toBe(0o600)
   })
 
+  it('reads a typed address as a feed’s is read', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    await calendars.subscribe(`${base.replace('http://', '')}/team.ics`)
+    expect(calendarChoices().subscriptions).toEqual([expect.objectContaining({ url: `${base}/team.ics` })])
+  })
+
   it('refuses what is not a calendar or is followed already', async () => {
     await expect(calendars.subscribe('webcal://')).rejects.toThrow('That is not a web address.')
-    await expect(calendars.subscribe('ftp://example.com/x.ics')).rejects.toThrow(
-      'Calendars come from https, http and webcal addresses only.',
-    )
+    await expect(calendars.subscribe('ftp://example.com/x.ics')).rejects.toThrow('That is not a web address.')
     pages['/page'] = { body: '<html>Not a calendar</html>' }
     await expect(calendars.subscribe(`${base}/page`)).rejects.toThrow('There is no calendar at 127.0.0.1.')
     pages['/team.ics'] = { body: ics([lunch]) }
@@ -233,8 +237,7 @@ describe('choices', () => {
       color: '#1badf8',
       hidden: false,
     })
-    // A color that is not one is left as it is.
-    expect(calendars.update(id, { color: 'red' })).toMatchObject({ color: '#1badf8' })
+    expect(() => calendars.update(id, { color: 'red' })).toThrow('That is not a color.')
   })
 
   it('refuses a calendar that does not exist', () => {
@@ -300,6 +303,25 @@ describe('occurrences', () => {
     expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR), { uid: 'lunch' }))).toEqual([])
     // Touching is no clash.
     expect(summaries(calendars.clashes(at(soon + 4 * HOUR), at(soon + 5 * HOUR)))).toEqual([])
+  })
+
+  it('counts as busy what booking counts: a busy day, in the calendars Busy in ticks', async () => {
+    const day = new Date(soon + 3 * HOUR)
+    const date = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+    pages['/away.ics'] = { body: ics([['UID:away', `DTSTART;VALUE=DATE:${date(day)}`, `DTEND;VALUE=DATE:${date(new Date(day.getTime() + 24 * HOUR))}`, 'SUMMARY:Away']]) }
+    pages['/team.ics'] = { body: ics([lunch]) }
+    const away = await calendars.subscribe(`${base}/away.ics`)
+    const team = await calendars.subscribe(`${base}/team.ics`)
+    const at = (ms) => new Date(ms).toISOString()
+    try {
+      expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR)))).toEqual(['Away', 'Lunch'])
+      updateSettings({ booking: { settings: { busy: { [away.id]: false, [team.id]: true } } } })
+      expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR)))).toEqual(['Lunch'])
+      calendars.update(team.id, { hidden: true })
+      expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR)))).toEqual(['Lunch'])
+    } finally {
+      updateSettings({ booking: undefined })
+    }
   })
 
   it('reads one occurrence in full, with the link to join it', async () => {
@@ -1122,6 +1144,24 @@ describe('accounts’ calendars', () => {
     expect(await calendars.refreshNow()).toBe(true)
   })
 
+  it('forgets what was kept for a calendar deleted at the account’s host', async () => {
+    saveAccount(account)
+    listed = [
+      { remote: '/cal/work/', name: 'Work' },
+      { remote: '/cal/trip/', name: 'Trip' },
+    ]
+    changes = () => ({ cursor: '1' })
+    await calendars.refreshNow()
+    const id = copy.list().find((c) => c.name === 'Trip').id
+    calendars.update(id, { name: 'Holiday', hidden: true })
+    copy.data().prepare('INSERT INTO waiting (calendar, action) VALUES (?, ?)').run(id, JSON.stringify({ kind: 'remove' }))
+
+    listed = [{ remote: '/cal/work/', name: 'Work' }]
+    await calendars.refreshNow()
+    expect(writing.waitsIn(id)).toBe(false)
+    expect(calendarChoices()).toMatchObject({ names: {}, hidden: [] })
+  })
+
   it('takes in changes and removals since its cursor', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
@@ -1503,5 +1543,15 @@ describe('reminders', () => {
       `${calendars.between(soon - 86_400_000, soon + 86_400_000).find((o) => o.summary === 'Day').start}T09:00:00`,
     ).getTime()
     expect(from('reminded', calendars.due(nine - 1, nine))).toEqual(['Day at nine'])
+  })
+
+  it('come at the time an alarm names, as a task’s do', async () => {
+    saveAccount({ id: 'reminded', kind: 'password', email: 'reminded@example.com', name: 'Reminded', imap: {}, smtp: {} })
+    const named = ['UID:named', `DTSTART:${stamp(at(120))}`, `DTEND:${stamp(at(150))}`, 'SUMMARY:Named', 'BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER;VALUE=DATE-TIME:${stamp(at(45))}`, 'END:VALARM']
+    held = ics([named], [])
+    await calendars.refreshNow()
+    expect(from('reminded', calendars.due(at(44), at(45)))).toEqual(['Named'])
+    expect(from('reminded', calendars.due(at(109), at(110)))).toEqual([])
+    expect(reading.event(calendars.between(at(119), at(121)).find((o) => o.summary === 'Named').id).reminders).toEqual([75])
   })
 })

@@ -6,21 +6,22 @@ import { linkBookedEvents, readBookings } from './bookings/booked.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as writing from './calendar/writing.ts'
-import { contactGroups, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
+import { contactGroups } from './contacts/groups.ts'
+import { mailChanged as groupsLearntAgain } from './contacts/groupAddresses.ts'
 import * as contactLinks from './contacts/links.ts'
 import { keepContactsCurrent } from './contacts/pictures.ts'
 import { onSavedNamesChanged } from './contacts/saved-names.ts'
 import * as peopleWriting from './contacts/writing.ts'
 import * as fetching from './feeds/fetching.ts'
 import { feedsOn } from './feeds/source.ts'
-import { ID as FEEDS } from './feeds/store.ts'
+import { FEEDS } from './mail/listed.ts'
 import * as link from './link.ts'
 import * as log from './log.ts'
 import * as blocking from './mail/block.ts'
 import * as mailFolders from './mail/folders.ts'
 import { handable } from './mail/handedJobs.ts'
 import * as kept from './mail/kept.ts'
-import * as mailbox from './mail/mailbox.ts'
+import { foldersChanged } from './mail/folderpaths.ts'
 import * as outbox from './mail/outbox.ts'
 import { mailGuests, saveDraft, sendNow } from './mail/outgoing.ts'
 import * as schedule from './mail/schedule.ts'
@@ -36,8 +37,9 @@ import * as appleReminders from './tasks/reminders.ts'
 import * as syncing from './tasks/syncing.ts'
 import * as waiting from './tasks/waiting.ts'
 import { t } from './text/words.ts'
-import { nameOf } from './mail/sending.ts'
+import { draftName } from './mail/sending.ts'
 import { reputation } from './trust/reputation.ts'
+import { resumeEvery } from './queue.ts'
 import type { SavedSearch, Settings } from './api/settings.js'
 import type { Broadcast, ServerEvent, Tell } from './events.js'
 
@@ -105,12 +107,17 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
 
   const restart = (changes: Partial<Settings>) => {
-    if ('feeds' in changes) fetchFeeds()
+    // Keeping mail longer fetches the text and HTML of older mail on the next syncs; shorter deletes the older mail.
+    if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
+    if ('keepOriginals' in changes) (sync.trimOriginals(), listAccounts().forEach(sync.everything))
+    if ('spotlight' in changes) spotlight.update()
+    // Feeds' folders and unread counts are listed only while feeds are on.
+    if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
     if ('linkSafety' in changes) fetchReputation()
     if ('calendar' in changes) fetchCalendars()
-    if ('tasks' in changes || 'reminders' in changes) fetchTasks()
-    // Inbox splits are saved searches and are counted separately; the Dock count leaves out the quiet ones.
-    if ('badge' in changes || 'searches' in changes) arrivals.recount()
+    if ('tasks' in changes) fetchTasks()
+    // Inbox splits are saved searches and are counted separately; the Dock count leaves out the quiet ones, and accounts left out of notifications.
+    if ('badge' in changes || 'searches' in changes || 'notifications' in changes) arrivals.recount()
   }
 
   // Expands has:task into the Message-IDs of mail that open tasks came from (finds nothing with Tasks off), and a contact
@@ -159,7 +166,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     // Locally kept drafts that Drafts rejected, or that were open when Dispatch quit, are saved to Drafts once possible.
     kept.start(saveDraft, (saved) => {
       broadcast({ type: 'kept' })
-      const name = nameOf(saved.draft)
+      const name = draftName(saved.draft)
       // A draft left open at quit was still being written; mail held for undo belongs to the schedule and is sent.
       tell({ type: 'notice', text: saved.quit ? t('{name}, still open when Dispatch quit, is in Drafts, not sent.', { name }) : t('{name} is in Drafts now.', { name }) })
     })
@@ -174,7 +181,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
       if (event.type === 'folders' && 'moved' in event) {
         const { moved } = event
         Promise.resolve()
-          .then(() => mailbox.foldersChanged(getAccount(event.accountId), moved))
+          .then(() => foldersChanged(getAccount(event.accountId), moved))
           .catch((error) => log.warn('mailbox: could not follow a folder changed offline', { account: event.accountId, error }))
         return
       }
@@ -188,7 +195,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
       }
       relay(event)
     })
-    reach.onChange((accountId, up) => up && (schedule.resume(accountId), peopleWriting.resume()))
+    reach.onChange((accountId, up) => up && (schedule.resume(accountId), resumeEvery()))
   }
 
   onShown({ changed: broadcast })

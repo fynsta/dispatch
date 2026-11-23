@@ -1,9 +1,10 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { bareId, bracketed } from '../text/addresses.ts'
+import { bracketed, messageOfLink } from '../text/addresses.ts'
 import { repeatOf } from '../calendar/rrule.ts'
 import { settings } from '../settings.ts'
 import { helper } from '../system/helper.ts'
 import { t } from '../text/words.ts'
+import { byLine } from '../text/lines.ts'
 import type { Changes, FoundList, RemindersAccount, SourceFields, SourceTask, TaskAccount } from './sources.ts'
 import type { ListRow } from './db.ts'
 import { DONE_SHOWN } from './due.ts'
@@ -64,17 +65,8 @@ export async function lists(): Promise<FoundList[]> {
   return (await run('lists')).map((l: any) => ({ remote: l.remote, name: l.name || 'Reminders', color: l.color ?? null, writable: l.writable !== false }))
 }
 
-/** Converts a Message-ID to Mail's message:// link and back. messageIdOf also reads mid: URLs (RFC 2392), which CalDAV tasks use. */
+/** A Message-ID as Mail's message:// link, which `messageOfLink` reads back. */
 export const urlOf = (messageId: string) => `message://${encodeURIComponent(bracketed(messageId))}`
-export function messageIdOf(url: string | null | undefined) {
-  const match = String(url ?? '').match(/^(?:message:(?:\/\/)?|mid:)(.+)$/i)
-  if (!match) return null
-  try {
-    return bareId(decodeURIComponent(match[1])) || null
-  } catch {
-    return null
-  }
-}
 
 /** Every reminder in the list that is not done, plus those done in the last month. */
 export async function changes(_account: TaskAccount, list: ListRow): Promise<Changes> {
@@ -92,7 +84,7 @@ export async function changes(_account: TaskAccount, list: ListRow): Promise<Cha
       created: reminder.created ?? new Date().toISOString(),
       remind: reminder.remind ?? null,
       repeat: reminder.repeat ? repeatOf(reminder.repeat) : null,
-      messageId: messageIdOf(reminder.url),
+      messageId: messageOfLink(reminder.url),
     })),
   }
 }
@@ -130,13 +122,7 @@ export function watch(onChange: () => void) {
     return () => {}
   }
   child.on('error', () => {})
-  let buffer = ''
-  child.stdout.on('data', (chunk) => {
-    buffer += chunk
-    const lines = buffer.split('\n')
-    buffer = lines.pop() as string
-    if (lines.some((l) => l.trim() === 'changed')) onChange()
-  })
+  child.stdout.on('data', byLine((line) => line.trim() === 'changed' && onChange()))
   return () => {
     child.stdin.end()
     child.kill()

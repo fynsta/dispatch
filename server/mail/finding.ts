@@ -1,13 +1,16 @@
 import * as cache from './cache.ts'
-import { scope } from '../query.ts'
+import { scope, withinDates } from '../query.ts'
 import { anyOf, forGmail, criteria as toCriteria } from './criteria.ts'
 import { t } from '../text/words.ts'
+import { accountName } from '../accounts/names.ts'
 import { folderFor, knownFolders } from './folders.ts'
 import { imap, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
 import { providerOf } from './providers.ts'
 import { BODY_MOST, summaries } from './messages.ts'
+import { addressesOf } from './identities.ts'
+import { ownBy } from '../text/addresses.ts'
 import type { SearchObject, StatusObject } from 'imapflow'
 
 export type Listed = Awaited<ReturnType<typeof summaries>>[number]
@@ -62,8 +65,8 @@ export function page(account: MailAccount, path: string, end: number | string | 
 
 /**
  * Searches, newest first, in the folders the query's `in:` names, or else in the folder `path` and wherever else mail is
- * kept: All Mail on Gmail (which evaluates the query itself); Inbox, Done and Sent elsewhere, where query.ts turns it
- * into an IMAP SEARCH (`me` is one of `own`, the account's addresses). A message in several folders appears once, from
+ * kept (`searchFolders`): All Mail on Gmail, which evaluates the query itself; elsewhere query.ts turns it into an IMAP
+ * SEARCH (`me` is one of `own`, the account's addresses). A message in several folders appears once, from
  * the first, so what is in the folder being viewed acts from there.
  */
 export async function search(account: MailAccount, path: string, query: string, own: string[] = [], most = PAGE) {
@@ -86,8 +89,9 @@ export async function searchPage(account: MailAccount, path: string, query: stri
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
     if (below && !(folder in below)) continue
     const raw = [forGmail(text), also].filter(Boolean).join(' ')
-    const page = await findIn(account, folder, labels ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, new Date(), own), below?.[folder], most)
-    pages.push({ folder, ...page })
+    const now = new Date()
+    const page = await findIn(account, folder, labels ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, now, own), below?.[folder], most)
+    pages.push({ folder, ...page, messages: labels ? page.messages : page.messages.filter((m) => withinDates(text, new Date(m.date), now)) })
   }
   const newest = (a: Listed, b: Listed) => b.date.localeCompare(a.date) || b.uid - a.uid
   const all = pages.flatMap((p) => p.messages)
@@ -106,19 +110,16 @@ export async function searchPage(account: MailAccount, path: string, query: stri
     const rest = unfetched + run.length - these.length
     if (rest) (next[folder] = these.length ? these[these.length - 1].uid : (below?.[folder] ?? null)), (left += rest)
   }
-  // A message in several folders appears once, from the first.
-  const seen: Set<string> = new Set()
-  const messages = shown.filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId))).sort(newest)
+  const messages = cachePages.oncePerMessage(shown, (m) => m.messageId).sort(newest)
   return { messages, next: left ? `imap:${JSON.stringify(next)}` : null, left }
 }
 
 /**
- * The folders a search covers: those the query's `in:` names, otherwise the folder `path` and, if `wide`, every other
- * folder except Spam and Trash (as the cache can); otherwise All Mail on Gmail, or Inbox, Done and Sent elsewhere.
- * Each is { path, also, outOf }; `also` is extra query text for Gmail, which has no Done folder: Done is the mail of All
- * Mail that is not also in the folder `outOf`.
+ * The folders a search covers: those the query's `in:` names, otherwise the folder `path` and wherever else mail is
+ * kept: All Mail on Gmail, every folder but Spam and Trash elsewhere. Each is { path, also, outOf }; `also` is extra
+ * query text for Gmail, which has no Done folder: Done is the mail of All Mail that is not also in the folder `outOf`.
  */
-export async function searchFolders(account: MailAccount, path: string, query: string, { wide = false } = {}) {
+export async function searchFolders(account: MailAccount, path: string, query: string) {
   const { labels } = providerOf(account)
   const list = await knownFolders(account)
   const { places, without } = scope(query)
@@ -127,13 +128,13 @@ export async function searchFolders(account: MailAccount, path: string, query: s
   // On Gmail, All Mail has everything except Spam and Trash; on other hosts Starred is a view of other folders.
   const kept = list.filter((f) => (labels ? f.role === 'all' : !['starred', 'spam', 'trash'].includes(f.role ?? '')))
   const binned = list.filter((f) => ['spam', 'trash'].includes(f.role ?? ''))
-  const where: { path: string | undefined; also?: string; outOf?: string }[] = (places ?? [null]).flatMap((place) => {
-    if (!place && wide) return [{ path }, ...kept.map((f) => ({ path: f.path }))]
-    if (!place) return [path, ...(labels ? ['all'] : ['inbox', 'archive', 'sent']).map((role) => named(role)?.path)].map((p) => ({ path: p }))
+  type Place = { path: string | undefined; also?: string; outOf?: string }
+  const where = (places ?? [null]).flatMap((place): Place[] => {
+    if (!place) return [{ path }, ...kept.map((f) => ({ path: f.path }))]
     if (labels && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
     if (place === 'anywhere') return [...kept, ...binned].map((f) => ({ path: f.path }))
     const folder = named(place)
-    if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: place }))
+    if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: place }))
     return [{ path: folder.path }]
   })
   const ruledOut = new Set(without.map((place) => named(place)?.path))
@@ -148,11 +149,7 @@ export async function searchFolders(account: MailAccount, path: string, query: s
 export async function conversation(account: MailAccount, path: string, { threadId, ids }: { threadId?: string | null; ids?: string[] }) {
   const found = []
   for (const folder of await conversationFolders(account, path)) found.push(...(await inConversation(account, folder, { threadId, ids })))
-  // A message in several folders (or in the folder and All Mail) appears once, from where it was found first.
-  const seen: Set<string> = new Set()
-  return found
-    .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
+  return cachePages.oncePerMessage(found, (m) => m.messageId).sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
 }
 
 /** The folders searched for a conversation in `path`: that folder, plus All Mail on Gmail or the inbox, Sent, Archive and Drafts elsewhere. */
@@ -232,9 +229,10 @@ export async function unread(account: MailAccount) {
 /** Whether someone has replied to the message with `messageId`, in the inbox or wherever mail goes once done. */
 export async function answeredBySomeone(account: MailAccount, messageId: string) {
   const places = ['INBOX', await folderFor(account, providerOf(account).keptIn('archive'))].filter((p) => p !== undefined)
+  const isOwn = ownBy(addressesOf(account))
   for (const folder of new Set(places)) {
     const found = await inConversation(account, folder, { ids: [messageId] })
-    if (found.some((m) => m.messageId !== messageId && m.parents.includes(messageId) && m.from.address?.toLowerCase() !== account.email)) return true
+    if (found.some((m) => m.messageId !== messageId && m.parents.includes(messageId) && !isOwn(m.from))) return true
   }
   return false
 }

@@ -1,5 +1,6 @@
 import { useState, type HTMLAttributes } from 'react'
-import { dueText, late, listColor, tasksOnDay } from './tasks'
+import { dueText, late, tasksOnDay } from './tasks'
+import { colorOf } from '../calendar/calendar'
 import { timed } from '../../../server/tasks/due.ts'
 import type { TaskActions, TaskData } from './taskActions'
 import { TaskMenu } from './TaskMenu'
@@ -7,6 +8,7 @@ import { listStyle, Tick } from './TaskPage'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task } from '../../../server/api/tasks.js'
 import { dayKey } from '../../../server/text/dates.ts'
+import { clock } from '../times'
 
 /** Tasks drawn on their days in the calendar: the data, the actions that change them, and opening one in Tasks. */
 export type CalendarTasks = { data: TaskData | null; actions: TaskActions; onOpen: (task: Task) => void }
@@ -38,7 +40,7 @@ export function DayTasks({ day, tasks: { data, actions, onOpen }, accounts }: { 
   if (!shown.length) return null
   return (
     <>
-      {menu && <TaskMenu {...menu} lists={data?.lists ?? []} actions={actions} onOpen={() => onOpen(menu.task)} onClose={() => setMenu(null)} />}
+      {menu && <TaskMenu tasks={[menu.task]} x={menu.x} y={menu.y} lists={data?.lists ?? []} actions={actions} onOpen={() => onOpen(menu.task)} onClose={() => setMenu(null)} />}
       {shown.map((task) => (
         <div
           key={task.id}
@@ -46,12 +48,12 @@ export function DayTasks({ day, tasks: { data, actions, onOpen }, accounts }: { 
           data-done={task.done ? '' : undefined}
           draggable={!task.done}
           onDragStart={(e) => (e.stopPropagation(), e.dataTransfer.setData(TASK_DRAGGED, task.id), (e.dataTransfer.effectAllowed = 'move'))}
-          style={listStyle(listColor(data?.lists.find((l) => l.id === task.list), accounts))}
+          style={listStyle(colorOf(data?.lists.find((l) => l.id === task.list), accounts))}
           onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setMenu({ task, x: e.clientX, y: e.clientY }))}
         >
           <Tick task={task} onToggle={() => actions.toggleDone(task)} size="step" />
-          <button className={late(task, now) ? 'day-task-title late' : 'day-task-title'} title={task.due ? `${task.title} · ${dueText(task.due, now, { full: true })}` : task.title} onClick={() => onOpen(task)}>
-            {timed(task) && !late(task, now) && <span className="muted">{dueText(task.due!, now)} </span>}
+          <button className={late(task, now) ? 'day-task-title late' : 'day-task-title'} title={task.due ? `${task.title} · ${dueText(task.due, now)}` : task.title} onClick={() => onOpen(task)}>
+            {timed(task) && !late(task, now) && <span className="muted">{clock(new Date(task.due!))} </span>}
             {task.title}
           </button>
         </div>

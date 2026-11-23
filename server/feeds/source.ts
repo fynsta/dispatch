@@ -3,12 +3,13 @@ import { sectionOn } from '../sections.ts'
 import { addSource, type MessageOptions, type Source } from '../mail/sources.ts'
 import type { Message } from '../api/mail.js'
 import * as store from './store.ts'
+import { FEEDS } from '../mail/listed.ts'
 import * as reading from './reading.ts'
 
 export const feedsOn = () => sectionOn(settings(), 'feeds')
 
 const feedSource: Source = {
-  id: store.ID,
+  id: FEEDS,
   email: 'Feeds',
   kind: 'feeds',
   folders: async () => reading.folders(),

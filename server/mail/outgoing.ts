@@ -162,7 +162,7 @@ export async function sendNow({ accountId, saved, kept: keptAs, remind, ...draft
     const failure = failureOf(error)
     // The server may have taken it before the connection broke: it must not go again.
     if (failure === 'mayHaveGone') throw new Error(t('It may or may not have been sent: the connection broke while it was ({error}). Look in Sent before sending it again.', { error: reason(error) }), { cause: error })
-    if (failure === 'unreachable') return later()
+    if (failure === 'later') return later()
     throw error
   }
   const { messageId, unsaved } = went

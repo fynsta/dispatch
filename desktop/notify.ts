@@ -1,12 +1,14 @@
 import { BrowserWindow, Notification, powerMonitor } from 'electron'
 import { locale, t } from '../server/text/words.ts'
-import { daysBetween } from '../server/text/dates.ts'
+import { dayOf } from '../server/text/dates.ts'
+import { clock, dayText } from '../server/text/days.ts'
+import { timed } from '../server/tasks/due.ts'
 import { iconMaker } from './icons.ts'
 import type { Summary } from '../server/api/mail.js'
 import type { Occurrence } from '../server/api/calendar.js'
 import type { Task } from '../server/api/tasks.js'
 import type { ServerEvent } from '../server/events.js'
-import type { Item } from '../server/api/mail.js'
+import type { Conversation } from '../server/api/mail.js'
 import type { Account } from '../server/api/accounts.js'
 
 const mac = process.platform === 'darwin'
@@ -36,30 +38,24 @@ type Arrived = Summary & { preview?: string; vip?: boolean; split?: string }
 type Reminded = Occurrence & { meeting?: string | null; color?: string | null }
 type RemindedTask = Task & { color?: string | null }
 
-/**
- * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
- * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
- */
-/** "Today", "Tomorrow" or the weekday within a week, else the date. */
-function dayName(day: Date, now: Date) {
-  const days = daysBetween(now, day)
-  if (days === 0) return t('Today')
-  if (days === 1) return t('Tomorrow')
-  return day.toLocaleDateString(locale(), days > 1 && days < 7 ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
-}
+const dayName = (day: Date, now: Date) => dayText(day, now, { t, locale })
 
 /** What an event reminder says of when the event is: its day if all-day, minutes within the hour, else its day and time. */
 export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allDay'>, now = new Date()) {
-  if (allDay) return dayName(new Date(`${start}T00:00`), now)
+  if (allDay) return dayName(dayOf(start), now)
   const startDate = new Date(start)
   const minutes = Math.round((startDate.getTime() - now.getTime()) / 60_000)
-  const time = startDate.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
+  const time = clock(startDate, { locale })
   if (minutes <= 0) return t('Now, {time}', { time })
   if (minutes === 1) return t('In 1 minute, {time}', { time })
   if (minutes <= 60) return t('In {n} minutes, {time}', { n: minutes, time })
   return t('{day}, {time}', { day: dayName(startDate, now), time })
 }
 
+/**
+ * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
+ * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
+ */
 export function notifier({ show, server, open }: { show: (event?: ServerEvent | null) => void; server: () => Record<string, any>; open: (url: string) => void }) {
   // Strong references: a notification that is garbage collected loses its button handlers.
   const notifications: Set<Notification> = new Set()
@@ -107,29 +103,28 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
       const item = items[i]
       // Skip it if the message was read while its icon was being drawn.
       if (item && !coming.delete(keyOf(item))) return
-      const notification = new Notification({
-        ...(item && { id: keyOf(item) }),
-        groupId: group,
-        ...(to && { groupTitle: to }),
-        title,
-        ...(subtitle && { subtitle }),
-        body,
-        ...(icons[i] && { icon: icons[i] }),
-        silent: !sound,
-        ...(sound && tone && { sound: tone }),
-        ...(message && { actions: MAIL_ACTIONS.map(({ text }) => ({ type: ('button' as const), text: text() })), hasReply: true, replyPlaceholder: t('Reply') }),
-      })
-      // Clicking brings Dispatch forward and opens the message, in the inbox split it went to, if any.
-      notification.on('click', () => show(message && { type: 'open', id: message.id, accountId: message.accountId, messageId: message.messageId, ...(message.split && { split: message.split }) }))
-      notification.on('close', () => (notifications.delete(notification), item && mailNotifications.get(keyOf(item)) === notification && mailNotifications.delete(keyOf(item))))
+      const notification = put(
+        {
+          ...(item && { id: keyOf(item) }),
+          groupId: group,
+          ...(to && { groupTitle: to }),
+          title,
+          ...(subtitle && { subtitle }),
+          body,
+          ...(icons[i] && { icon: icons[i] }),
+          ...(message && { actions: MAIL_ACTIONS.map(({ text }) => ({ type: ('button' as const), text: text() })), hasReply: true, replyPlaceholder: t('Reply') }),
+        },
+        { sound, tone },
+        // Clicking brings Dispatch forward and opens the message, in the inbox split it went to, if any.
+        () => show(message && { type: 'open', id: message.id, accountId: message.accountId, messageId: message.messageId, ...(message.split && { split: message.split }) }),
+      )
       if (message && item) {
         const subject = message.subject || t('(no subject)')
-        notification.on('action', ({ actionIndex }) => MAIL_ACTIONS[actionIndex] && mailAction({ ...item, threadId: message.threadId ?? null }, MAIL_ACTIONS[actionIndex], subject))
+        notification.on('close', () => mailNotifications.get(keyOf(item)) === notification && mailNotifications.delete(keyOf(item)))
+        notification.on('action', ({ actionIndex }) => MAIL_ACTIONS[actionIndex] && mailAction({ items: [item], ids: [message.messageId, ...(message.parents ?? [])].filter((id) => id !== null), threadId: message.threadId ?? null }, MAIL_ACTIONS[actionIndex], subject))
         notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
         mailNotifications.set(keyOf(item), notification)
       }
-      notifications.add(notification)
-      notification.show()
     })
   }
 
@@ -142,10 +137,10 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
     notification.close()
   }
 
-  /** Runs Done, Snooze or Delete from a notification without the window; the window then shows the inbox without the message. */
-  async function mailAction(item: Item & { threadId: string | null }, { action, failed }: MailAction, subject: string) {
+  /** Runs Done, Snooze or Delete on a notification's conversation without the window; the window then shows the inbox without it. */
+  async function mailAction(conversation: Conversation, { action, failed }: MailAction, subject: string) {
     try {
-      await server().mailAction(item, action)
+      await server().mailAction(conversation, action)
     } catch (e) {
       alert(failed({ subject, error: (e as Error).message }))
     }
@@ -167,22 +162,20 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
     const when = reminderWhen(occurrence)
     const buttons = [...(occurrence.meeting ? [{ text: t('Join'), run: () => open((occurrence.meeting as string)) }] : []), { text: t('Snooze'), run: () => server().snoozeReminder(occurrence) }]
     const now = !occurrence.allDay && minutes <= 0
-    const notification = new Notification({
-      id: `event/${occurrence.id}`,
-      title: occurrence.summary || t('Untitled event'),
-      body: [when, occurrence.location].filter(Boolean).join(' · '),
-      ...(icon && { icon }),
-      silent: !sound,
-      ...(sound && tone && { sound: tone }),
-      ...(now && { timeoutType: 'never', urgency: 'critical' }),
-      actions: buttons.map(({ text }) => ({ type: 'button', text })),
-    })
     const seen = () => missed.get(occurrence.id)?.notification === notification && missed.delete(occurrence.id)
-    notification.on('click', () => (seen(), show({ type: 'event', id: occurrence.id, start: occurrence.start })))
+    const notification = put(
+      {
+        id: `event/${occurrence.id}`,
+        title: occurrence.summary || t('Untitled event'),
+        body: [when, occurrence.location].filter(Boolean).join(' · '),
+        ...(icon && { icon }),
+        ...(now && { timeoutType: 'never', urgency: 'critical' }),
+        actions: buttons.map(({ text }) => ({ type: 'button', text })),
+      },
+      { sound, tone },
+      () => (seen(), show({ type: 'event', id: occurrence.id, start: occurrence.start })),
+    )
     notification.on('action', ({ actionIndex }) => (seen(), buttons[actionIndex]?.run()))
-    notification.on('close', () => notifications.delete(notification))
-    notifications.add(notification)
-    notification.show()
     if (powerMonitor.getSystemIdleTime() < AWAY) return
     missed.set(occurrence.id, { notification, occurrence, sound: { sound, tone } })
     waiting ??= setInterval(() => {
@@ -201,46 +194,35 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
   /** Reminds of a task, with Done and Tomorrow buttons (mark it done, or move it a day on, without the window); clicking shows it in Tasks. */
   async function remindTask(task: RemindedTask, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
-    const due = task.due && task.due.length > 10 ? new Date(task.due).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : null
+    const due = timed(task) ? clock(new Date(task.due!), { locale }) : null
     const icon = await drawn.task(task)
-    const notification = new Notification({
-      id: `task/${task.id}`,
-      title: task.title || t('Untitled task'),
-      body: [due ? t('Due {time}', { time: due }) : t('Reminder'), task.mail?.subject].filter(Boolean).join(' · '),
-      ...(icon && { icon }),
-      silent: !sound,
-      ...(sound && tone && { sound: tone }),
-      actions: [
-        { type: 'button', text: t('Done') },
-        { type: 'button', text: t('Tomorrow') },
-      ],
-    })
-    notification.on('click', () => show({ type: 'task', id: task.id }))
+    const notification = put(
+      {
+        id: `task/${task.id}`,
+        title: task.title || t('Untitled task'),
+        body: [due ? t('Due {time}', { time: due }) : t('Reminder'), task.mail?.subject].filter(Boolean).join(' · '),
+        ...(icon && { icon }),
+        actions: [
+          { type: 'button', text: t('Done') },
+          { type: 'button', text: t('Tomorrow') },
+        ],
+      },
+      { sound, tone },
+      () => show({ type: 'task', id: task.id }),
+    )
     notification.on('action', ({ actionIndex }) =>
       server()
         .taskAction(task.id, actionIndex === 0 ? 'done' : 'tomorrow')
         .catch((e: Error) => alert(t('“{title}” could not be changed: {error}', { title: task.title, error: e.message }))),
     )
-    notification.on('close', () => notifications.delete(notification))
-    notifications.add(notification)
-    notification.show()
   }
 
   /** The morning digest of tasks due today and overdue; a click shows Tasks' Today. */
-  async function tasksDue(due: RemindedTask[], { sound = true, tone }: Sound = {}) {
+  async function tasksDue(due: RemindedTask[], sound: Sound = {}) {
     if (!Notification.isSupported()) return
     const icon = await drawn.task({})
-    const notification = new Notification({
-      title: due.length === 1 ? t('1 task due today') : t('{n} tasks due today', { n: due.length }),
-      body: listed(due.map((task) => task.title)),
-      ...(icon && { icon }),
-      silent: !sound,
-      ...(sound && tone && { sound: tone }),
-    })
-    notification.on('click', () => show({ type: 'task' }))
-    notification.on('close', () => notifications.delete(notification))
-    notifications.add(notification)
-    notification.show()
+    const title = due.length === 1 ? t('1 task due today') : t('{n} tasks due today', { n: due.length })
+    put({ title, body: listed(due.map((task) => task.title)), ...(icon && { icon }) }, sound, () => show({ type: 'task' }))
   }
 
   /**
@@ -249,11 +231,17 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
    */
   function alert(text: string) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
-    const notification = new Notification({ title: mac ? '' : 'Dispatch', body: text })
-    notification.on('click', () => show())
+    put({ title: mac ? '' : 'Dispatch', body: text }, {}, () => show())
+  }
+
+  /** Shows a notification, silent or with `tone`, that `onClick` answers; it is kept until it closes. */
+  function put(options: Electron.NotificationConstructorOptions, { sound = true, tone }: Sound, onClick: () => void) {
+    const notification = new Notification({ ...options, silent: !sound, ...(sound && tone && { sound: tone }) })
+    notification.on('click', onClick)
     notification.on('close', () => notifications.delete(notification))
     notifications.add(notification)
     notification.show()
+    return notification
   }
 
   return { notify, withdraw, remind, remindTask, tasksDue, alert }

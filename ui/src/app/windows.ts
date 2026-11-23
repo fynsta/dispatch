@@ -1,4 +1,5 @@
-import { call, CONTACTS, FEEDS } from '../api'
+import { call, CONTACTS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import type { View } from './view'

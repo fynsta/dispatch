@@ -1,7 +1,7 @@
 import type { Person } from '../api/mail.js'
 import { nameOf } from '../text/addresses.ts'
 import { LANGUAGES, wordsFor } from '../text/languages.ts'
-import { QUOTES, RULE_LINE, forwardSubject, forwardedStart, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
+import { QUOTES, RULE_LINE, forwardSubject, forwardedStart, isBlank, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
 
 /*
  * Finds the mail a forward passes on, by the header the sender's app writes above it ("Forwarded message", then From,
@@ -31,7 +31,7 @@ export function personIn(value: string): Person {
  * Everyone in a field, split at semicolons outside quotes and brackets as Outlook separates them, or else at commas; a
  * piece without an address is the start of the next one's name, as in Outlook's `Weber, Clara <clara@x>`.
  */
-function peopleIn(value: string): Person[] {
+function peopleListed(value: string): Person[] {
   const pieces = value.match(value.includes(';') ? /(?:"[^"]*"|<[^>]*>|\[[^\]]*\]|[^;])+/g : /(?:"[^"]*"|<[^>]*>|\[[^\]]*\]|[^,])+/g) ?? []
   const people: string[] = []
   let name = ''
@@ -57,7 +57,7 @@ const labelIs = (feature: string, field: Field) => wordsFor(feature, LANGUAGES).
  * The forward header at the top of `lines`: after an optional "Forwarded message" line or rule, labelled fields, one of
  * which says who it was from. `end` is the index of the last field's line.
  */
-export function headerIn(lines: string[]): (ForwardHeader & { end: number }) | null {
+export function quotedHeaderIn(lines: string[]): (ForwardHeader & { end: number }) | null {
   let at = 0
   const blank = () => {
     while (at < lines.length && !lines[at].trim()) at++
@@ -84,8 +84,8 @@ export function headerIn(lines: string[]): (ForwardHeader & { end: number }) | n
     from: personIn(from.value),
     date: date?.value ?? '',
     subject: subject?.value ?? '',
-    to: to ? peopleIn(to.value) : [],
-    cc: cc ? peopleIn(cc.value) : [],
+    to: to ? peopleListed(to.value) : [],
+    cc: cc ? peopleListed(cc.value) : [],
     end: fields.at(-1)!.line,
   }
 }
@@ -99,7 +99,7 @@ const beginsUnmarked = (line: string) =>
  * forwards as a link has a sender and subject too, but no such date.
  */
 function unmarkedHeaderIn(lines: string[]) {
-  const found = headerIn(lines)
+  const found = quotedHeaderIn(lines)
   return found?.date ? found : null
 }
 
@@ -116,7 +116,7 @@ export function forwardInText(
   const forward = forwardSubject(subject)
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at].trim()
-    const found = forwardedStart(line, LANGUAGES) >= 0 ? headerIn(lines.slice(at)) : forward && beginsUnmarked(line) && unmarkedHeaderIn(lines.slice(at))
+    const found = forwardedStart(line, LANGUAGES) >= 0 ? quotedHeaderIn(lines.slice(at)) : forward && beginsUnmarked(line) && unmarkedHeaderIn(lines.slice(at))
     if (!found) continue
     const { end, ...header } = found
     return {
@@ -190,12 +190,7 @@ function unmarkedRange(root: Element, range: Range): Range | null {
 
 /** Removes the blank lines and empty elements that a cut-off header leaves at the top of what follows. */
 export function trimStart(element: Element) {
-  for (let first = element.firstChild; first; first = element.firstChild) {
-    const tag = first as Element
-    const empty = first.nodeType === 3 ? !first.nodeValue?.trim() : first.nodeType !== 1 || tag.localName === 'br' || (!tag.textContent?.trim() && !tag.querySelector('img, table, hr'))
-    if (!empty) return
-    first.remove()
-  }
+  for (let first = element.firstChild; first && isBlank(first); first = element.firstChild) first.remove()
 }
 
 /**
@@ -209,7 +204,7 @@ export function wrapForwards(root: Element, subject: string, card: (header: Forw
   const doc = root.ownerDocument
   const probe = doc.createElement('div')
   probe.append(range.cloneContents())
-  const found = headerIn(linesWithNodes(probe).map((l) => l.text))
+  const found = quotedHeaderIn(linesWithNodes(probe).map((l) => l.text))
   if (!found) return false
   const mail = doc.createElement('div')
   mail.append(range.extractContents())
@@ -218,7 +213,7 @@ export function wrapForwards(root: Element, subject: string, card: (header: Forw
   const lines = linesWithNodes(mail)
   const cut = doc.createRange()
   cut.setStart(mail, 0)
-  cut.setEndAfter(lines[(headerIn(lines.map((l) => l.text)) as { end: number }).end].last as Node)
+  cut.setEndAfter(lines[(quotedHeaderIn(lines.map((l) => l.text)) as { end: number }).end].last as Node)
   cut.deleteContents()
   trimStart(mail)
   const { end, ...header } = found
@@ -228,7 +223,7 @@ export function wrapForwards(root: Element, subject: string, card: (header: Forw
   range.insertNode(element)
   // Remove what the cut left of the element the header started in, e.g. an empty <p> when nothing came before it.
   const before = element.previousSibling as Element | null
-  if (before?.nodeType === 1 && !before.textContent?.trim() && !before.querySelector('img, table, hr')) before.remove()
+  if (before?.nodeType === 1 && isBlank(before)) before.remove()
   wrapForwards(body, header.subject, card, depth + 1)
   return true
 }

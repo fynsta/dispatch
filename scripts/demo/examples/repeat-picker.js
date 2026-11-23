@@ -1,6 +1,6 @@
 // Events and tasks pick how they repeat in one picker: the usual rules from the day it starts, or one typed such as
 // "every 2 weeks". The event editor's repeat row opens it; R opens it for a task.
-async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt }) => {
+async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, button }) => {
   const seen = []
   const body = document.body
   const key = (k, modifiers) => keydown(body, k, modifiers)
@@ -22,7 +22,6 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt }) => {
     await sleep(900)
   }
 
-  const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
   key('g'), key('k')
   await until('Manage task lists', () => button(/Manage task lists/), 15000).catch(() => null)
   const step = async (what, el) => {

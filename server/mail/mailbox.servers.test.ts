@@ -1,13 +1,17 @@
 // Filters and the auto-reply against Dovecot: kept in a Sieve script through ManageSieve and run by Dovecot on delivery,
 // or, for a host without Sieve, kept and run by Dispatch.
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import * as cache from './cache.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { deliver, eventually, raw, seeder, serversReady, SIEVE, testAccount } from '../../test/mail-servers.ts'
 import { settled } from '../contacts/writing.ts'
 import { block, unblock } from './block.ts'
 import * as mailbox from './mailbox.ts'
 import { setAutoReply } from './autoreply.ts'
-import * as rules from './rules.ts'
+import * as filing from './filing.ts'
 import * as sieve from './sieve.ts'
 import * as connections from './connections.ts'
 
@@ -26,6 +30,7 @@ async function inFolder(path) {
 
 beforeAll(async () => {
   await serversReady()
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mailbox-')))
   account = saveAccount({ ...testAccount(), sieve: SIEVE })
   client = await seeder(account)
   await client.mailboxCreate('Receipts')
@@ -34,6 +39,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await client?.logout()
   await connections.forget(account.id)
+  cache.close()
 })
 
 describe('Sieve on Dovecot', () => {
@@ -121,11 +127,11 @@ describe('filters Dispatch runs, for a host without Sieve', () => {
     await mailbox.saveFilter(other, { when: { from: 'shop.example' }, then: { folder: 'Receipts', star: true } })
     await otherClient.append('INBOX', raw({ from: 'orders@shop.example', to: other.email, subject: 'Before' }), [])
     // The first time, they start from what arrives next.
-    expect(await rules.sweep(other)).toBe(0)
+    expect(await filing.sweep(other)).toBe(0)
     await otherClient.append('INBOX', raw({ from: 'orders@shop.example', to: other.email, subject: 'After' }), [])
     await otherClient.append('INBOX', raw({ from: 'ben@example.com', to: other.email, subject: 'Hello' }), [])
-    expect(await rules.sweep(other)).toBe(1)
-    expect(await rules.sweep(other)).toBe(0)
+    expect(await filing.sweep(other)).toBe(1)
+    expect(await filing.sweep(other)).toBe(0)
     const lock = await otherClient.getMailboxLock('Receipts')
     try {
       expect((await otherClient.fetchAll('1:*', { envelope: true, flags: true })).map((m) => [m.envelope.subject, [...m.flags]])).toEqual([['After', ['\\Flagged']]])

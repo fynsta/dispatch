@@ -1,5 +1,5 @@
 import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Plus, Repeat, Star, Trash2, UserRound, X } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type RefObject } from 'react'
 import { taskFileUrl } from '../api'
 import { NotesEditor } from '../compose/NotesEditor'
 import { MailCard } from '../components/MailCard'
@@ -10,13 +10,15 @@ import { size } from '../sizes'
 import { t, tn } from '../i18n'
 import { composingKey, titled, useKey } from '../keys'
 import { useRising } from '../useRising'
-import { canHave, dueText, late, listColor, listName, reordered, starrable, stepsOf } from './tasks'
+import { canHave, dueText, late, listName, reordered, repeatsOf, stepsOf } from './tasks'
 import { timed } from '../../../server/tasks/due.ts'
-import { repeatText } from '../calendar/repeat'
 import type { TaskActions } from './taskActions'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import { carriesFiles } from '../files'
+import { useReorderDrag } from './useReorderDrag'
+import { onTasks, type TaskActionId } from './TaskMenu'
+import { colorOf } from '../calendar/calendar'
 
 /*
  * The selected task's page in the Tasks view: action buttons, title and fields, notes, steps, files and the conversation
@@ -52,23 +54,23 @@ export const DueIcon = ({ due, size }: { due: string | null; size: number }) => 
  * delete, each with its key, then close (one) or clear selection (several). Repeat, remind and conversation apply to a
  * single task only.
  */
-export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClose: () => void }) {
+export function TaskTools({ tasks, lists, actions, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onClose: () => void }) {
   const key = useKey()
-  const one = tasks.length === 1 ? tasks[0] : null
-  const done = tasks.length > 0 && tasks.every((task) => task.done)
+  const on = onTasks(tasks, lists, actions)
+  const button = (id: TaskActionId, icon: ReactElement) => <Action icon={icon} label={on[id].label} keys={key(id)} disabled={!on[id].available} onClick={on[id].run} />
   const starred = tasks.length > 0 && tasks.every((task) => task.important)
   return (
     <div className="task-tools" role="toolbar" aria-label={t('Task')}>
-      <Action icon={<Check size={18} />} label={done ? t('Not done') : t('Done')} keys={key('task-done')} disabled={!tasks.length} onClick={() => actions.toggleDone(tasks)} />
-      <Action icon={<Clock size={18} />} label={t('Another day…')} keys={key('task-due')} disabled={!tasks.length} onClick={() => actions.pickDue(tasks)} />
-      <Action icon={<Star size={18} className={starred ? 'star' : undefined} />} label={starred ? t('Unstar') : t('Star')} keys={key('task-important')} disabled={!starrable(tasks, lists)} onClick={() => actions.star(tasks, !starred)} />
-      <Action icon={<FolderInput size={18} />} label={t('Move to another list…')} keys={key('task-list')} disabled={!tasks.length || tasks.some((task) => task.parent)} onClick={() => onPickList(tasks)} />
-      <Action icon={<Repeat size={18} />} label={t('Repeat…')} keys={key('task-repeat')} disabled={!one || !canHave(one, lists, 'repeat')} onClick={() => one && actions.pickRepeat(one)} />
-      <Action icon={<Bell size={18} />} label={t('Remind…')} keys={key('task-remind')} disabled={!one || !canHave(one, lists, 'reminder')} onClick={() => one && actions.pickRemind(one)} />
-      {one?.mail && <Action icon={<Mail size={18} />} label={t('Open the conversation')} keys={key('task-mail')} onClick={() => onOpenMail(one.mail!)} />}
+      {button('task-done', <Check size={18} />)}
+      {button('task-due', <Clock size={18} />)}
+      {button('task-important', <Star size={18} className={starred ? 'star' : undefined} />)}
+      {button('task-list', <FolderInput size={18} />)}
+      {button('task-repeat', <Repeat size={18} />)}
+      {button('task-remind', <Bell size={18} />)}
+      {on['task-mail'].available && button('task-mail', <Mail size={18} />)}
       <span className="divider" />
-      <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={key('task-delete')} disabled={!tasks.length} onClick={() => actions.remove(tasks)} />
-      <Action icon={<X size={18} />} label={one ? t('Close') : t('Clear')} keys="Esc" className="task-close" onClick={onClose} />
+      {button('task-delete', <Trash2 size={18} />)}
+      <Action icon={<X size={18} />} label={tasks.length === 1 ? t('Close') : t('Clear')} keys="Esc" className="task-close" onClick={onClose} />
     </div>
   )
 }
@@ -116,23 +118,23 @@ export function TaskPage({
       <div className="task-fields">
         <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>
           <DueIcon due={task.due} size={13} />
-          {task.due ? dueText(task.due, now, { full: true }) : <span className="muted">{t('No day')}</span>}
+          {task.due ? dueText(task.due, now) : <span className="muted">{t('No day')}</span>}
         </button>
         <button className="task-field" title={titled(t('Move to another list'), key('task-list'))} disabled={Boolean(task.parent)} onClick={() => onPickList([task])}>
-          <span className="list-tag" style={listStyle(listColor(list, accounts))}>
+          <span className="list-tag" style={listStyle(colorOf(list, accounts))}>
             {listName(list, accounts)}
           </span>
         </button>
         {canHave(task, lists, 'repeat') && (
           <button className="task-field" title={titled(t('How it repeats'), key('task-repeat'))} onClick={() => actions.pickRepeat(task)}>
             <Repeat size={13} />
-            {task.repeat ? repeatText(task.repeat) : <span className="muted">{t('Doesn’t repeat')}</span>}
+            {task.repeat ? repeatsOf(task, task.repeat) : <span className="muted">{t('Doesn’t repeat')}</span>}
           </button>
         )}
         {canHave(task, lists, 'reminder') && (
           <button className="task-field" title={titled(t('When to remind'), key('task-remind'))} onClick={() => actions.pickRemind(task)}>
             <Bell size={13} />
-            {task.remind ? dueText(task.remind, now, { full: true }) : <span className="muted">{t('No reminder')}</span>}
+            {task.remind ? dueText(task.remind, now) : <span className="muted">{t('No reminder')}</span>}
           </button>
         )}
       </div>
@@ -195,7 +197,7 @@ function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: T
   const [adding, setAdding] = useState('')
   const lines = useRef(new Map<string, HTMLInputElement>())
   const foot = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState<{ id: string; over: string | null } | null>(null)
+  const drag = useReorderDrag(actions.order)
 
   const focus = (at: number) => setTimeout(() => (at >= steps.length || at < 0 ? foot.current : lines.current.get(steps[at].id))?.focus())
   const add = async (titles: string[]) => {
@@ -212,25 +214,10 @@ function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: T
         {t('Steps')} {steps.length > 0 && <span className="muted">{steps.filter((s) => s.done).length}/{steps.length}</span>}
       </h3>
       {steps.map((s, at) => {
-        const target = dragging && dragging.id !== s.id ? reordered(steps, dragging.id, { to: s.id }, 'lists') : null
-        const from = steps.findIndex((x) => x.id === dragging?.id)
+        const { over, dragged, grip, target } = drag.row({ key: task.id, tasks: steps }, s, 'lists')
         return (
-          <div
-            key={s.id}
-            className="step"
-            data-done={s.done ? '' : undefined}
-            data-over={dragging?.over === s.id && target ? (from > at ? 'above' : 'below') : undefined}
-            data-dragging={dragging?.id === s.id || undefined}
-            onDragOver={(e) => target && (e.preventDefault(), dragging?.over !== s.id && setDragging((d) => d && { ...d, over: s.id }))}
-            onDrop={(e) => (e.preventDefault(), target && actions.order(target), setDragging(null))}
-          >
-            <span
-              className="step-grip"
-              draggable
-              aria-hidden
-              onDragStart={(e) => (e.dataTransfer.setData('text/plain', s.title), (e.dataTransfer.effectAllowed = 'move'), setDragging({ id: s.id, over: null }))}
-              onDragEnd={() => setDragging(null)}
-            >
+          <div key={s.id} className="step" data-done={s.done ? '' : undefined} data-over={over} data-dragging={dragged || undefined} {...target}>
+            <span className="step-grip" aria-hidden {...grip}>
               <GripVertical size={12} />
             </span>
             <Tick task={s} onToggle={() => actions.toggleDone(s)} size="step" />
@@ -249,9 +236,7 @@ function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: T
                 return true
               }}
             />
-            <button className="icon small" title={t('Delete the step')} aria-label={t('Delete {title}', { title: s.title })} onClick={() => actions.remove(s)}>
-              <X size={12} />
-            </button>
+            <Action className="small" icon={<X size={12} />} label={t('Delete {title}', { title: s.title })} tip={t('Delete the step')} onClick={() => actions.remove(s)} />
           </div>
         )
       })}

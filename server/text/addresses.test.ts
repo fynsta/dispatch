@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, displayName, domainOf, formatPerson, isAddress, isFreeMail, isRobot, messageIdFor, named, nameOf, organisationOf, takesNoReplies } from './addresses.ts'
+import { addressIn, displayName, domainOf, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -32,13 +32,9 @@ describe('what an address says', () => {
   })
 
   it('knows the addresses nobody reads', () => {
-    expect(['noreply@github.com', 'no-reply@shop.example', 'donotreply@bank.example', 'do-not-reply@x.de', 'rubocop@noreply.github.com', 'billing+noreply@x.de'].every(takesNoReplies)).toBe(true)
-    expect(['anna@example.com', 'noreplyanna@example.com', 'replies@example.com'].some(takesNoReplies)).toBe(false)
-  })
-
-  it('knows the addresses that send by themselves', () => {
-    expect(['mailer-daemon@x.de', 'notifications@github.com', 'bounce@list.example', 'noreply@x.de'].every(isRobot)).toBe(true)
-    expect(['anna@example.com', 'rubocop@noreply.github.com'].some(isRobot)).toBe(false)
+    const robots = ['noreply@github.com', 'no-reply@shop.example', 'donotreply@bank.example', 'do-not-reply@x.de', 'rubocop@noreply.github.com', 'billing+noreply@x.de', 'billing-noreply@shop.example']
+    expect([...robots, 'mailer-daemon@x.de', 'postmaster@x.de', 'notifications@github.com', 'bounce@list.example', 'bounces+123@sendgrid.net'].every(isRobot)).toBe(true)
+    expect(['anna@example.com', 'noreplyanna@example.com', 'replies@example.com'].some(isRobot)).toBe(false)
   })
 
   it('knows the providers anyone has an address at', () => {
@@ -46,11 +42,8 @@ describe('what an address says', () => {
     expect(isFreeMail('northwind.test')).toBe(false)
   })
 
-  it('takes a subdomain as its organisation', () => {
-    expect(organisationOf('bo@eu.firma.de')).toBe('firma.de')
-    expect(organisationOf('firma.de')).toBe('firma.de')
-    expect(organisationOf('mail.firma.co.uk')).toBe('firma.co.uk')
-    expect(organisationOf('anna@gmail.com')).toBe('')
+  it('knows the work domain of an address', () => {
+    expect([workDomain('anna@mail.firma.de'), workDomain('anna@gmail.com'), workDomain('Feed')]).toEqual(['mail.firma.de', null, null])
   })
 
   it('makes a Message-ID at the address’s domain', () => {
@@ -106,6 +99,32 @@ describe('the name a header gives someone', () => {
   })
 })
 
+describe('what to call someone', () => {
+  it('is the first word of their name, else of their address', () => {
+    expect(firstNameOf({ name: 'Anna Schmidt', address: 'anna@example.com' })).toBe('Anna')
+    expect(firstNameOf({ address: 'anna.schmidt@example.com' })).toBe('Anna')
+  })
+
+  it('skips titles and takes the given name of “Surname, Given”', () => {
+    expect(firstNameOf({ name: 'Weber, Jonas' })).toBe('Jonas')
+    expect(firstNameOf({ name: 'Dr. Anna Müller' })).toBe('Anna')
+    expect(firstNameOf({ name: 'Prof. Dr. Weber, Jonas' })).toBe('Jonas')
+    expect(firstNameOf({ name: 'Acme, Inc.' })).toBe('Acme')
+    expect(firstNameOf({ name: 'Dr.' })).toBe('Dr.')
+  })
+
+  it('flips “Surname, Given” only where nameOf does', () => {
+    const laura = { name: 'Laura, Direct Ferries', address: 'support@directferries.com' }
+    expect(firstNameOf({ ...laura, name: nameOf(laura.name, laura.address) })).toBe('Laura')
+    expect(firstNameOf({ name: 'Weber, Jonas', address: 'jonas.weber@acme.de' })).toBe('Jonas')
+  })
+
+  it('calls a role’s address by the address', () => {
+    expect(firstNameOf({ address: 'info@acme.com' })).toBe('info@acme.com')
+    expect(firstNameOf({ address: 'billing-noreply@shop.example' })).toBe('billing-noreply@shop.example')
+  })
+})
+
 describe('someone shown and written', () => {
   it('shows a person by name, else address', () => {
     expect(displayName({ name: 'Anna', address: 'anna@example.com' })).toBe('Anna')
@@ -122,5 +141,49 @@ describe('someone shown and written', () => {
   it('quotes a name that has an @, a comma or a quote', () => {
     expect(formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })).toBe('"Support@ACME, Inc" <s@acme.com>')
     expect(formatPerson({ name: 'Anna "Ace" Schmidt', address: 'anna@example.com' })).toBe('"Anna \\"Ace\\" Schmidt" <anna@example.com>')
+  })
+})
+
+describe('a To, Cc or Bcc line', () => {
+  it('splits a line at its commas, but not in quotes', () => {
+    expect(entriesIn('anna@example.com, Ben <ben@example.com>,  ')).toEqual(['anna@example.com', 'Ben <ben@example.com>'])
+    expect(entriesIn('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'anna@example.com'])
+    expect(entriesIn('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
+    expect(entriesIn('"A \\"B, C\\" D" <abcd@example.com>, ben@example.com')).toEqual(['"A \\"B, C\\" D" <abcd@example.com>', 'ben@example.com'])
+    expect(entriesIn('')).toEqual([])
+  })
+
+  it('keeps a written person whose name has an @ or a comma whole', () => {
+    const line = formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })
+    expect(entriesIn(line)).toEqual([line])
+  })
+
+  it('splits after an <address> that more follows', () => {
+    expect(entriesIn('Jonas <jonas@example.com> Anna <anna@example.com>')).toEqual(['Jonas <jonas@example.com>', 'Anna <anna@example.com>'])
+    expect(entriesIn('"A > B" <ab@example.com> <c@example.com>, Dr (work) <d@example.com>')).toEqual(['"A > B" <ab@example.com>', '<c@example.com>', 'Dr (work) <d@example.com>'])
+  })
+
+  it('splits at semicolons too', () => {
+    expect(entriesIn('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
+    expect(entriesIn('"Weber; Jonas" <jonas@example.com>; anna@example.com')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'anna@example.com'])
+  })
+
+  it('keeps a word without an address apart from the next address', () => {
+    expect(entriesIn('zorro, Anna Becker <anna@example.com>')).toEqual(['zorro', 'Anna Becker <anna@example.com>'])
+  })
+
+  it('reads “Weber, Jonas <…>” as one person', () => {
+    expect(typedRecipients('Weber, Jonas <jonas@example.com>, ben@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'ben@example.com'])
+    expect(typedRecipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <Jonas@Example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', '"Weber, Jonas" <Jonas@Example.com>'])
+    expect(typedRecipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
+  })
+
+  it('takes an address alone or after a name', () => {
+    expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isRecipient)).toBe(true)
+    expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isRecipient)).toBe(false)
+  })
+
+  it('takes an address out, keeping names', () => {
+    expect(lineWithout('Anna <anna@firma.de>, ben@x.com', ['ben@x.com'])).toBe('Anna <anna@firma.de>')
   })
 })

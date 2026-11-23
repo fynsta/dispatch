@@ -3,6 +3,7 @@ import fontkit from '@cantoo/fontkit'
 import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
 import { t } from '../text/words.ts'
+import { isCompoundFile, isPdf, isZip } from '../mail/filekinds.ts'
 
 /**
  * Password-protected files: detects them in incoming mail (the provider's virus check can't look inside) and creates
@@ -15,21 +16,20 @@ import { t } from '../text/words.ts'
  */
 
 const ZIP = Buffer.from('PK\x03\x04', 'latin1')
-const CFB = Buffer.from('d0cf11e0a1b11ae1', 'hex')
 
 export type File = { filename: string; contentType: string; content: Buffer }
 
 /** Whether the file is password-protected: an encrypted ZIP, PDF or Office document. */
 export function isLocked(content: Buffer | null | undefined, filename = '') {
   if (!content?.length) return false
-  if (content.subarray(0, 4).equals(ZIP)) {
+  if (isZip(content)) {
     // Bit 0 of an entry's general purpose flags marks it encrypted; checking the first entries is enough.
     for (let at = 0, seen = 0; at !== -1 && seen < 20; at = content.indexOf(ZIP, at + 4), seen++) if (content.readUInt16LE(at + 6) & 1) return true
     return false
   }
-  if (content.subarray(0, 5).toString('latin1') === '%PDF-') return /\/Encrypt\s*\d+\s+\d+\s+R|\/Encrypt\s*<</.test(content.toString('latin1'))
+  if (isPdf(content)) return /\/Encrypt\s*\d+\s+\d+\s+R|\/Encrypt\s*<</.test(content.toString('latin1'))
   // Office stores an encrypted .docx/.xlsx/.pptx as an old-style compound file (CFB); an unencrypted one is a ZIP.
-  return content.subarray(0, 8).equals(CFB) && /\.(docx|xlsx|pptx|docm|xlsm|pptm)$/i.test(filename)
+  return isCompoundFile(content) &&/\.(docx|xlsx|pptx|docm|xlsm|pptm)$/i.test(filename)
 }
 
 /** Whether `text` states a password, as when a protected file's password is sent in the same message. */

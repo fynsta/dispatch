@@ -4,6 +4,7 @@ import { addDays, DAY_MS, dayKey, dayOf, isDay } from '../text/dates.ts'
 import { htmlToMarkdown, htmlToText } from '../text/html.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
+import { accountName } from '../accounts/names.ts'
 import { markdownToHtml } from './markdown.ts'
 import { capabilities, setSieveVacation, sieveVacation, type ReplyCan } from './mailbox.ts'
 import type { Audience, AutoReply, AutoReplyState } from '../api/mail.js'
@@ -27,7 +28,7 @@ export async function autoReply(account: Account): Promise<AutoReplyState> {
 /** Sets the account's auto-reply and returns it as the host now has it. */
 export async function setAutoReply(account: Account, value: Partial<AutoReply> | null | undefined) {
   const can = (await capabilities(account)).autoReply
-  if (!can) throw new Error(t('{account}’s host has no auto-reply Dispatch can set; its website may have one.', { account: account.email }))
+  if (!can) throw new Error(t('{account}’s host has no auto-reply Dispatch can set; its website may have one.', { account: accountName(account) }))
   const reply = cleanReply(value, can)
   await { google: setGmailVacation, microsoft: setGraphReplies, sieve: setSieveVacation }[can.where](account, reply)
   log.info('mailbox: set the auto-reply', { account: account.id, where: can.where, enabled: reply.enabled })

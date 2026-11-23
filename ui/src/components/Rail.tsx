@@ -1,10 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
 import { useState, type DragEvent, type MouseEvent } from 'react'
 import { t } from '../i18n'
-import { titled } from '../keys'
+import { commandHeld, titled } from '../keys'
 import { useRising } from '../useRising'
 import type { Badge } from '../app/sections'
-import { mac } from '../platform'
 import { useReorder, type Spot } from '../order'
 import { useContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
@@ -51,7 +50,7 @@ export function Rail<Id extends string>({
 
   const button = (item: RailItem, section?: Id) => {
     const { id, label, icon: Icon, keys, badge, current, open, inWindow, takes, hide } = item
-    const click = (e: MouseEvent) => ((mac ? e.metaKey : e.ctrlKey) && inWindow ? inWindow() : open())
+    const click = (e: MouseEvent) => (commandHeld(e) && inWindow ? inWindow() : open())
     const menuItems: Command[] = [
       ...(badge?.fix ? [{ id: 'menu:fix', group: '', ...badge.fix }] : []),
       ...(inWindow ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: inWindow }] : []),

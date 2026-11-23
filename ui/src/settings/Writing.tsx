@@ -1,8 +1,10 @@
 import { Paperclip, PenLine, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { call } from '../api'
+import { useSavedOnClose } from './useSavedOnClose'
 import { t, tn, tx } from '../i18n'
 import { DictationSettings } from './Dictation'
+import { Action } from '../components/Action'
 import { Choice, Group, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import type { Settings, Snippet } from '../../../server/api/settings.js'
@@ -11,6 +13,7 @@ import type { VoiceState } from '../../../server/api/voice.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { snippetName } from '../../../server/mail/snippetnames.ts'
 import { filesOf } from '../compose/largest'
+import { subjectOf } from '../mail/threads'
 
 export const writingSection: SectionEntry = {
   id: 'writing',
@@ -47,16 +50,7 @@ type Props = {
  */
 export function WritingSettings({ settings, templates, onSave, onTemplates, onVoice }: Props) {
   const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
-  const latest = useRef(snippets)
-  latest.current = snippets
-
-  useEffect(() => {
-    const before = JSON.stringify(cleaned(settings.snippets ?? []))
-    return () => {
-      const after = cleaned(latest.current)
-      if (JSON.stringify(after) !== before) onSave({ snippets: after })
-    }
-  }, [])
+  useSavedOnClose(snippets, cleaned, (after) => onSave({ snippets: after }))
 
   const edit = (i: number, change: Partial<Snippet>) => setSnippets((list) => list.map((s, j) => (j === i ? { ...s, ...change } : s)))
 
@@ -88,9 +82,7 @@ export function WritingSettings({ settings, templates, onSave, onTemplates, onVo
               <span>;</span>
               <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={t('name')} spellCheck={false} />
             </label>
-            <button className="icon" title={t('Remove')} aria-label={t('Remove snippet')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))}>
-              <Trash2 size={15} />
-            </button>
+            <Action icon={<Trash2 size={15} />} label={t('Remove snippet')} tip={t('Remove')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))} />
             <textarea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
           </div>
         ))}
@@ -136,11 +128,9 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
         <span>;</span>
         <input value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} aria-label={t('Template name')} spellCheck={false} />
       </label>
-      <button className="icon" title={t('Remove')} aria-label={t('Remove template')} onClick={() => change(call('DELETE /api/templates/:id', { id: template.id }))}>
-        <Trash2 size={15} />
-      </button>
+      <Action icon={<Trash2 size={15} />} label={t('Remove template')} tip={t('Remove')} onClick={() => change(call('DELETE /api/templates/:id', { id: template.id }))} />
       <p className="template-summary muted small">
-        {[template.to && t('To {to}', { to: template.to }), template.subject || t('(no subject)')].filter(Boolean).join(' · ')}
+        {[template.to && t('To {to}', { to: template.to }), subjectOf(template.subject)].filter(Boolean).join(' · ')}
         {files.length > 0 && (
           <span className="nowrap">
             {' · '}

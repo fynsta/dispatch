@@ -1,5 +1,6 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeWhole } from '../wholeFile.ts'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cached from '../mail/cacheReading.ts'
@@ -62,7 +63,7 @@ function indexed() {
   }
 }
 
-const save = (state: Map<string, unknown>) => (state.size ? writeFileSync(stateFile(), JSON.stringify(Object.fromEntries(state))) : rmSync(stateFile(), { force: true }))
+const save = (state: Map<string, unknown>) => (state.size ? writeWhole(stateFile(), JSON.stringify(Object.fromEntries(state))) : rmSync(stateFile(), { force: true }))
 
 /** The items Spotlight should hold, by link: the mail kept for `accounts` since `since`, in the helper's format. */
 function itemsOf(accounts: Account[], since = keptSince()) {

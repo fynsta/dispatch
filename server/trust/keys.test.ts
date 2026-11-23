@@ -39,7 +39,7 @@ describe('keys', () => {
     expect(keys).toHaveLength(1)
     expect(missing).toEqual(['ben@example.test', 'carl@example.test', 'dora@example.test'])
     expect(problem).toBe(
-      'Dispatch has no certificate for carl@example.test and dora@example.test: it keeps the one signed mail from them comes with. The certificate for ben@example.test expired on 1 January 2021.',
+      'Dispatch has no certificate for carl@example.test and dora@example.test: it keeps the one signed mail from them comes with. The certificate for ben@example.test expired on January 1, 2021.',
     )
     expect((await encryptionTo(['anna@example.test'])).problem).toBeNull()
   })

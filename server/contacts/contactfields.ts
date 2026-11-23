@@ -1,4 +1,4 @@
-import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details.ts'
+import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, PhoneKind, PlaceKind } from './details.ts'
 
 /*
@@ -121,8 +121,6 @@ export function outlookFields({ phones, places, birthday, websites, notes }: Con
     const p = places.find((o) => o.kind === kind) ?? { street: '', city: '', region: '', postalCode: '', country: '' }
     return { street: p.street, city: p.city, state: p.region, postalCode: p.postalCode, countryOrRegion: p.country }
   }
-  const { year, month, day } = birthday ? birthdayParts(birthday) : { year: null, month: 0, day: 0 }
-  const pad = (n: number) => String(n).padStart(2, '0')
   return {
     mobilePhone: numbersOf('mobile')[0] ?? null,
     homePhones: numbersOf('home'),
@@ -130,7 +128,7 @@ export function outlookFields({ phones, places, birthday, websites, notes }: Con
     homeAddress: place('home'),
     businessAddress: place('work'),
     otherAddress: place('other'),
-    birthday: birthday ? `${year ?? 1604}-${pad(month)}-${pad(day)}T11:59:00Z` : null,
+    birthday: birthday ? `${in1604(birthday)}T11:59:00Z` : null,
     businessHomePage: websites[0] ?? null,
     personalNotes: notes,
   }

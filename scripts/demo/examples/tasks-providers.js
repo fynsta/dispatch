@@ -2,12 +2,11 @@
 // (a consent screen), and a Microsoft account's, which allowed them before; their lists in Tasks, steps from To Do's
 // checklists, a task Gmail made opening its mail with ⇧O, and a task made with T going to the account's own list.
 // Run with PROVIDERS=1.
-async ({ sleep, until, $, say, press, keydown, click, consent }) => {
+async ({ sleep, until, $, say, press, keydown, click, consent, button }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
   const groups = () => [...document.querySelectorAll('.task-group')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())
-  const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
   const task = (re) => [...document.querySelectorAll('.tasks-list .task')].find((t) => re.test(t.textContent))
   const line = () => $('.quick-task input')
 

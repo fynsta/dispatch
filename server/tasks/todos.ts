@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, duration, fileId, first, messageOfMid, midOf, stamp, text, time } from '../calendar/ical.ts'
+import { alarmsIn, block, calendarOf, dateValue, fileId, first, stamp, text, time } from '../calendar/ical.ts'
+import { messageOfLink, midOf } from '../text/addresses.ts'
 import { repeatOf } from '../calendar/rrule.ts'
 import { components, contentLine, contentText, escapeText, unescape, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
@@ -38,24 +39,14 @@ export function readTodo(todo: Component, zones: Component[] = []) {
   const completed = time(first(todo, 'COMPLETED'), zones)
   const priority = Number(text(todo, 'PRIORITY')) || 0
   const parent = todo.lines.find((l) => l.name === 'RELATED-TO' && (l.params.RELTYPE ?? 'PARENT').toUpperCase() === 'PARENT')
-  // The first display or audio alarm: an absolute time, or an offset from the due time.
-  let remind: string | null = null
-  for (const alarm of todo.children.filter((c) => c.name === 'VALARM' && ['DISPLAY', 'AUDIO'].includes(text(c, 'ACTION').toUpperCase()))) {
-    const trigger = first(alarm, 'TRIGGER')
-    if (trigger?.params.VALUE === 'DATE-TIME') remind = time(trigger, zones)?.at ?? null
-    else if (trigger && due) {
-      const offset = duration(trigger.value)
-      if (offset != null) remind = new Date(msOf(due.at) + offset).toISOString()
-    }
-    if (remind) break
-  }
+  const remind = alarmsIn(todo, zones).map((alarm) => ('at' in alarm ? alarm.at : due ? new Date(msOf(due.at) + alarm.offset).toISOString() : null)).find(Boolean) ?? null
   const attachments = todo.lines
     .filter((l) => l.name === 'ATTACH' && (l.params.ENCODING ?? '').toUpperCase() === 'BASE64')
     .map((l) => {
       const name = l.params.FILENAME || l.params['X-FILENAME'] || 'file'
       return { id: fileId(name, l.value), name, type: l.params.FMTTYPE || 'application/octet-stream', content: l.value, size: Math.floor((l.value.length * 3) / 4) }
     })
-  const messageId = messageOfMid(text(todo, 'URL'))
+  const messageId = messageOfLink(text(todo, 'URL'))
   return {
     uid: text(todo, 'UID'),
     title: text(todo, 'SUMMARY'),
@@ -77,7 +68,7 @@ const line = (raw: string) => ({ ...contentLine(raw), raw })
 const write = (calendar: Component) => contentText(block(calendar))
 
 /** A due day or time as a DUE line: a day, or an instant in UTC. */
-const dueLine = (due: string) => (due.length === 10 ? `DUE;VALUE=DATE:${due.replace(/-/g, '')}` : `DUE:${stamp(new Date(due))}`)
+const dueLine = (due: string) => (due.length === 10 ? `DUE;VALUE=DATE:${dateValue(due)}` : `DUE:${stamp(new Date(due))}`)
 
 /** Writes the patch's fields into a VTODO. */
 function apply(todo: Component, patch: Patch, now = new Date()) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { corrected, fixed, MANY_RECIPIENTS, nudgeFor, oneEditApart, typoOf, without, type Answering } from './nudges'
+import { corrected, fixed, MANY_RECIPIENTS, nudgeFor, typoOf, type Answering } from './nudges'
 
 const own = ['fynn@firma.de']
 const none = new Set<string>()
@@ -9,20 +9,6 @@ const contacts = [
   { name: 'Lena', address: 'lena.vogel@firma.de', weight: 12 },
   { name: 'Rare', address: 'rarely@firma.de', weight: 1 },
 ]
-
-describe('oneEditApart', () => {
-  it('finds a letter inserted, left out, changed or swapped', () => {
-    expect(oneEditApart('anna', 'ana')).toBe(true)
-    expect(oneEditApart('anna', 'annna')).toBe(true)
-    expect(oneEditApart('anna', 'anne')).toBe(true)
-    expect(oneEditApart('anna', 'anan')).toBe(true)
-  })
-  it('does not find what is the same or further apart', () => {
-    expect(oneEditApart('anna', 'anna')).toBe(false)
-    expect(oneEditApart('anna', 'anja2')).toBe(false)
-    expect(oneEditApart('anna', 'bob')).toBe(false)
-  })
-})
 
 describe('typoOf', () => {
   it('corrects a common domain slip', () => {
@@ -79,9 +65,8 @@ describe('nudgeFor', () => {
   })
 })
 
-describe('without and corrected', () => {
-  it('take an address out, or change it, keeping names', () => {
-    expect(without('Anna <anna@firma.de>, ben@x.com', ['ben@x.com'])).toBe('Anna <anna@firma.de>')
+describe('corrected', () => {
+  it('changes an address, keeping names', () => {
     expect(corrected('Lena <lena.vogl@firma.de>, ben@x.com', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('Lena <lena.vogel@firma.de>, ben@x.com')
     expect(corrected('lena.vogl@firma.de', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogel@firma.de')
   })

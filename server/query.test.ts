@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, clauses, day, matches, matchesEvent, scope, serversOnly, tokens, withGroups, withTasks } from './query.ts'
+import { bytes, clauses, day, matches, matchesEvent, matchesWords, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -179,6 +179,29 @@ describe('matches', () => {
   })
 })
 
+describe('matchesWords', () => {
+  it('reads a search’s words as mail does, leaving its other terms out', () => {
+    const pay = 'Pay the invoice'
+    expect(['invoice -paid', '"pay the invoice"', 'rent OR invoice', 'inv from:anna'].map((q) => matchesWords(pay, q))).toEqual([true, true, true, true])
+    expect(['invoice -pay', '"invoice pay"', 'voice', 'rent'].map((q) => matchesWords(pay, q))).toEqual([false, false, false, false])
+  })
+})
+
+describe('withinDates', () => {
+  const at = (iso: string) => new Date(iso)
+
+  it('holds an age to the minute, as the cache does', () => {
+    expect(withinDates('budget newer_than:1d', at('2026-10-20T11:00:00Z'), NOW)).toBe(true)
+    expect(withinDates('budget newer_than:1d', at('2026-10-20T09:00:00Z'), NOW)).toBe(false)
+    expect(withinDates('older_than:1d', at('2026-10-20T11:00:00Z'), NOW)).toBe(false)
+  })
+
+  it('leaves every other term to the server', () => {
+    expect(withinDates('-from:anna OR newer_than:1d', at('2026-01-01T00:00:00Z'), NOW)).toBe(true)
+    expect(withinDates('is:unread', at('2026-01-01T00:00:00Z'), NOW)).toBe(true)
+  })
+})
+
 describe('has:task', () => {
   const ids = ['<q4@acme.de>', '<lunch@ben.de>']
 
@@ -247,6 +270,8 @@ describe('matchesEvent', () => {
     ['"quarterly numbers"', ['review']],
     ['"numbers quarterly"', []],
     ['"room moon"', ['review']],
+    // A phrase is whole words, as in mail
+    ['"ly stand"', []],
     ['nothing here', []],
     // Who
     ['from:ben', ['standup']],

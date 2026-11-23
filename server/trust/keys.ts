@@ -1,14 +1,15 @@
-import { execFile } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
-import { promisify } from 'node:util'
 import { readData, writeData } from '../files.ts'
-import { expiring } from '../scheduler.ts'
+import { expiring } from '../expiring.ts'
 import * as log from '../log.ts'
 import { fetchPublic } from '../net/public-only.ts'
 import { followed } from '../net/http.ts'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.ts'
 import { addressesOf, unusable } from './smime.ts'
-import { t } from '../text/words.ts'
+import * as keychain from './keychain.ts'
+import { locale, t } from '../text/words.ts'
+import { joined } from '../text/i18n.ts'
+import { domainOf, localOf } from '../text/addresses.ts'
 import type { Attachment } from 'mailparser'
 
 /**
@@ -85,22 +86,16 @@ function savePgp(address: string, key: string, from: KeyFrom) {
 /** The armored PGP keys kept for `address`, for verifying its signatures. */
 export const keysOf = (address: string) => ([peopleKeys().pgp[address]?.key].filter(Boolean) as string[])
 
-const pems = (text: string) => [...text.matchAll(/-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----/g)].map((m) => Buffer.from(m[1].replace(/\s/g, ''), 'base64'))
-
 // Keychain answers are cached for a minute because the composer asks repeatedly while recipients are typed.
-const keychainCache = expiring<string, Buffer[]>(60_000)
+const keychainCache = expiring<'all', Buffer[]>(60_000)
 
-/** The Keychain's certificates for `address`. Reading certificates needs no permission prompt. */
-async function keychain(address: string): Promise<Buffer[]> {
-  if (process.platform !== 'darwin') return []
-  const cached = keychainCache.get(address)
+/** The Keychain's certificates, which `certificateFor` picks an address's from. Reading certificates needs no permission prompt. */
+async function inKeychain(): Promise<Buffer[]> {
+  if (!keychain.available()) return []
+  const cached = keychainCache.get('all')
   if (cached) return cached
-  const certificates = await promisify(execFile)('/usr/bin/security', ['find-certificate', '-a', '-p', '-e', address]).then(
-    ({ stdout }) => pems(stdout),
-    // `security` exits with 44 when nothing matches.
-    () => [],
-  )
-  keychainCache.set(address, certificates)
+  const certificates = await keychain.certificates().catch(() => [])
+  keychainCache.set('all', certificates)
   return certificates
 }
 
@@ -113,7 +108,7 @@ type Tried = Way & { found: Found[]; missing: Found[] }
 /** The usable certificate for `address` that expires last; else why there is none. */
 export async function certificateFor(address: string): Promise<Reach> {
   const known = (peopleKeys().smime[address] ?? []).map((c) => Buffer.from(c, 'base64'))
-  const all = [...known, ...(await keychain(address))].filter((der) => addressesOf(der).includes(address))
+  const all = [...known, ...(await inKeychain())].filter((der) => addressesOf(der).includes(address))
   if (!all.length) return { problem: null }
   const usable = all.filter((der) => !unusable(der))
   if (!usable.length) return { problem: unusable((all.at(-1) as Buffer)) }
@@ -128,7 +123,7 @@ async function keyFor(address: string): Promise<Reach> {
   return problem ? { problem } : { key: known.key }
 }
 
-const listed = (items: string[]) => (items.length < 2 ? items.join('') : t('{list} and {last}', { list: items.slice(0, -1).join(', '), last: items.at(-1) }))
+const listed = (items: string[]) => joined(items, locale())
 
 /**
  * How mail to `addresses` can be encrypted, with S/MIME and/or PGP depending on what the account has.
@@ -202,7 +197,7 @@ function zbase32(bytes: Buffer) {
 
 /** Web Key Directory URLs that may serve the key for `address`: the advanced method, then the direct one. */
 export function directoryUrls(address: string) {
-  const [local, domain] = [address.slice(0, address.lastIndexOf('@')), address.slice(address.lastIndexOf('@') + 1).toLowerCase()]
+  const [local, domain] = [localOf(address), domainOf(address)]
   const hash = zbase32(createHash('sha1').update(local.toLowerCase()).digest())
   const query = `?l=${encodeURIComponent(local)}`
   return [`https://openpgpkey.${domain}/.well-known/openpgpkey/${domain}/hu/${hash}${query}`, `https://${domain}/.well-known/openpgpkey/hu/${hash}${query}`]

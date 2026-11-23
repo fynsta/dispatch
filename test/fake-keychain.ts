@@ -11,6 +11,7 @@ import { constants, createPrivateKey, createSign, privateDecrypt } from 'node:cr
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import forge from 'node-forge'
+import { answer, refuse, request } from './helper-stand-in.ts'
 
 /** Writes a file the stand-in answers from, with `identities`, each { certificate, key } as DER buffers. */
 export function keychainFile(file, identities = [], { deny = false, others = [] } = {}) {
@@ -21,37 +22,27 @@ export function keychainFile(file, identities = [], { deny = false, others = [] 
 function main() {
   const file = process.env.DISPATCH_FAKE_KEYCHAIN
   const state = JSON.parse(readFileSync(file, 'utf8'))
-  const answer = (value) => (process.stdout.write(JSON.stringify(value)), process.exit(0))
-  const refuse = (error, code = 'failed') => (process.stdout.write(JSON.stringify({ error, code })), process.exit(1))
-  const input = () => {
-    try {
-      const text = readFileSync(0, 'utf8')
-      return text ? JSON.parse(text) : {}
-    } catch {
-      return {}
-    }
-  }
   const command = process.argv[2]
   if (command === 'identities') return answer(state.identities.map((i) => ({ certificate: i.certificate })))
   if (command === 'certificates') return answer([...state.identities.map((i) => i.certificate), ...(state.others ?? [])].map((certificate) => ({ certificate })))
-  const request = input()
-  const identity = state.identities.find((i) => i.certificate === request.certificate) ?? refuse('That certificate isn’t in the Keychain.', 'missing')
+  const asked = request()
+  const identity = state.identities.find((i) => i.certificate === asked.certificate) ?? refuse('That certificate isn’t in the Keychain.', 'missing')
   if (state.deny) refuse('macOS didn’t let Dispatch use this certificate’s key.', 'denied')
   writeFileSync(file, JSON.stringify({ ...state, uses: (state.uses ?? 0) + 1 }, null, 2))
   const key = createPrivateKey({ key: Buffer.from(identity.key, 'base64'), format: 'der', type: 'pkcs8' })
-  const data = Buffer.from(request.data ?? '', 'base64')
+  const data = Buffer.from(asked.data ?? '', 'base64')
   if (command === 'sign') {
-    const [kind, hash] = String(request.algorithm).split('-')
+    const [kind, hash] = String(asked.algorithm).split('-')
     if (!['rsa', 'ecdsa'].includes(kind)) refuse('That kind of signature isn’t supported.')
     return answer({ signature: createSign(hash).update(data).sign({ key, dsaEncoding: 'der' }).toString('base64') })
   }
   if (command === 'decrypt') {
-    if (request.algorithm === 'pkcs1') {
+    if (asked.algorithm === 'pkcs1') {
       // Node refuses PKCS #1 v1.5 decryption where its OpenSSL is old.
       const rsa = forge.pki.privateKeyFromAsn1(forge.asn1.fromDer(forge.util.createBuffer(Buffer.from(identity.key, 'base64').toString('binary'))))
       return answer({ data: Buffer.from(rsa.decrypt(data.toString('binary'), 'RSAES-PKCS1-V1_5'), 'binary').toString('base64') })
     }
-    const oaepHash = { 'oaep-sha1': 'sha1', 'oaep-sha256': 'sha256' }[request.algorithm] ?? refuse('That kind of encryption isn’t supported.')
+    const oaepHash = { 'oaep-sha1': 'sha1', 'oaep-sha256': 'sha256' }[asked.algorithm] ?? refuse('That kind of encryption isn’t supported.')
     return answer({ data: privateDecrypt({ key, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash }, data).toString('base64') })
   }
   refuse('Unknown command.')

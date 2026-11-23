@@ -33,6 +33,9 @@ export function birthdayOf(text: string | null | undefined): string | null {
   return `${year && year !== '1604' ? year : '-'}-${month}-${day}`
 }
 
+/** A birthday as Apple and Outlook write one without a year: in 1604. */
+export const in1604 = (birthday: string) => birthday.replace(/^-/, '1604')
+
 /** Splits a birthday; `year` is null when unknown. */
 export function birthdayParts(birthday: string): { year: number | null; month: number; day: number } {
   const [, year, month, day] = birthday.match(/^(\d{4}|-)-(\d{2})-(\d{2})$/) as RegExpMatchArray
@@ -97,5 +100,3 @@ export function detailsRefusal(details: Partial<ContactDetails> | null | undefin
   return null
 }
 
-/** A web address with https:// added when it has no scheme. */
-export const siteLink = (site: string) => (/^[a-z][a-z0-9+.-]*:/i.test(site) ? site : `https://${site}`)

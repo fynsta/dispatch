@@ -1,7 +1,7 @@
 // Settings → Writing turns the composer's spelling off and on. The underlines and macOS's suggestions on a right-click
 // can't be filmed: in a window that never shows, macOS's spellchecker doesn't run. What the driver returns says
 // whether the subject and the body are checked each time.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, compose }) => {
   const seen = []
   const checking = () => `subject ${field('Subject').spellcheck}, body ${top().spellcheck}`
   const spellingSwitch = () => [...document.querySelectorAll('.switch')].find((s) => /spelling/i.test(s.textContent))?.querySelector('input')
@@ -22,8 +22,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top }) =>
 
   /** A new message, its checking noted, then closed. */
   async function write(text) {
-    await press('C', () => keydown(document.body, 'c'))
-    await sleep(500)
+    await compose()
     await typeIn(field('Subject'), text)
     seen.push(`composer: ${checking()}`)
     await sleep(1600)

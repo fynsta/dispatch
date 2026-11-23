@@ -68,9 +68,9 @@ export function AppOverlays(scope: AppOverlaysScope) {
 /** The running tour, if any. */
 function tourOverlay(scope: AppOverlaysScope) {
   const { folderOps, calendar, tasks } = scope
-  const { settings, desktop, saveSettings } = scope.data
+  const { settings, desktop } = scope.data
   const { openSettings } = scope.screen
-  const { makeDefaultMailApp } = scope.settingsOps
+  const { makeDefaultMailApp, placeReader } = scope.settingsOps
   const { touring, setTouring, live: tourLive } = scope.tour
   const { kb, peopleOn, pane } = scope
   const { calendarOn } = calendar
@@ -102,7 +102,7 @@ function tourOverlay(scope: AppOverlaysScope) {
                 return yoursTour({
                   kb,
                   beside: pane !== 'off',
-                  toggleBeside: () => saveSettings({ appearance: { ...settings.appearance, readingPane: pane === 'off' ? 'right' : 'off' } }),
+                  toggleBeside: () => placeReader(pane === 'off' ? 'right' : 'off'),
                   newFolder: () => folderOps.newFolder(),
                   settings: (section) => leaving(() => openSettings(section))(),
                 })
@@ -167,12 +167,13 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'confirm-bulk' && (
+      {overlay?.name === 'confirm' && (
         <Confirm
           title={overlay.title}
-          detail=""
+          detail={overlay.detail ?? ''}
           confirm={overlay.confirm}
           cancel={t('Cancel')}
+          danger={overlay.danger}
           onConfirm={overlay.run}
           onClose={() => setOverlay(null)}
         />
@@ -311,7 +312,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
             </>
           )}
           {overlay.section === 'tasks' && <SectionHeading title={t('Tasks')} section="tasks" settings={settings} onTurn={turnSection} />}
-          {overlay.section === 'tasks' && tasks.tasksOn && <TaskListSettings accounts={accounts} onChanged={() => (tasks.refreshTasks(), refreshAccounts())} onManageCalendars={() => openSettings('calendars')} />}
+          {overlay.section === 'tasks' && tasks.tasksOn && <TaskListSettings accounts={accounts} onChanged={() => Promise.all([tasks.refreshTasks(), refreshAccounts()])} onManageCalendars={() => openSettings('calendars')} />}
           {overlay.section === 'writing' && (
             <WritingSettings
               settings={settings}
@@ -370,14 +371,14 @@ function settingsOverlay(scope: AppOverlaysScope) {
 /** The composer, the file-drop hint, the toast and the context menus. */
 function writingOverlays(scope: AppOverlaysScope) {
   const { people, booking } = scope
-  const { isDoneless, rowMenu } = scope.triage
+  const { doable, rowMenu } = scope.triage
   const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow, bccRequest, setExposed } = scope.composer
   const { filesOver } = scope.fileDrop
   const { importFolder, importInput, importFiles } = scope.files
   const { settings, desktop, setSettings, identities } = scope.data
   const { openSettings, undoLast } = scope.screen
   const { bookable } = booking
-  const { accounts, kb, isFeed, sendAndDone } = scope
+  const { accounts, kb, sendAndDone } = scope
   return (
     <>
       {filesOver && (
@@ -417,7 +418,7 @@ function writingOverlays(scope: AppOverlaysScope) {
           templates={templates}
           onSaveTemplate={saveTemplate}
           onSend={(draft, saved) => (closed(), send(draft, undefined, saved))}
-          onSendAndDone={composing.thread && !isFeed(composing.thread) && !isDoneless(composing.thread) ? (draft, saved) => sendAndDone(draft, saved, composing.thread!) : undefined}
+          onSendAndDone={composing.thread && doable(composing.thread) ? (draft, saved) => sendAndDone(draft, saved, composing.thread!) : undefined}
           onSendLater={(draft, at, saved) => (closed(), sendLater(draft, at, undefined, saved))}
           onClose={closeComposer}
           onPopOut={desktop.windows ? (draft) => (closed(), openWindow(draft)) : undefined}
@@ -440,5 +441,5 @@ type AppOverlaysScope =Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
   | 'calendar' | 'tasks' | 'people' | 'booking' | 'extensions' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
-  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'isFeed' | 'sendAndDone' | 'sections'
+  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'sendAndDone' | 'sections'
 > & { commands: () => Command[] }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { labelOf, related, siteOf } from './domains.ts'
+import { labelOf, related } from './domains.ts'
+import { siteOf } from '../net/hosts.ts'
 import { popularDomains, sources, topCount } from './data/domain-data.js'
 
 describe('sites and declared relationships', () => {

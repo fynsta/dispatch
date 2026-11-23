@@ -1,12 +1,11 @@
 // Send, Esc and Discard close the composer at once, and saving to Drafts shows nothing.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, compose, sent }) => {
   const seen = []
   const words = () => $('.composer-foot .muted')?.textContent ?? 'no words'
   const open = () => ($('.composer') ? 'composer open' : 'composer closed')
   const toast = () => $('[role=status]')?.textContent ?? 'no toast'
   const write = async (subject, text) => {
-    await press('C', () => keydown(document.body, 'c'))
-    await sleep(500)
+    await compose()
     await typeIn(field('To'), 'anna@test.local')
     await typeIn(field('Subject'), subject)
     await typeIn(top(), text, 32)
@@ -22,7 +21,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await click(button(/^Send/))
   seen.push(`right after Send: ${open()}`)
   await say('It closes at once, with Undo while it goes', 2400)
-  await sleep(6500)
+  await sent()
 
   await say('Esc closes at once too, and saves after', 1600)
   await write('Notes for Monday', 'A few thoughts before the meeting.')

@@ -1,4 +1,5 @@
 import { BrowserWindow, Menu, nativeImage, screen, Tray, type MenuItemConstructorOptions, type Rectangle } from 'electron'
+import { clamp } from '../server/numbers.ts'
 import { t } from '../server/text/words.ts'
 import { pageLook } from './windows.ts'
 import type { ServerEvent } from '../server/events.js'
@@ -35,8 +36,8 @@ export function popoverAt(icon: Rectangle, work: Rectangle, size = POPOVER) {
   const x = Math.round(icon.x + icon.width / 2 - size.width / 2)
   const y = below ? icon.y + icon.height + 4 : icon.y - size.height - 4
   return {
-    x: Math.min(Math.max(x, work.x + 8), work.x + work.width - size.width - 8),
-    y: Math.min(Math.max(y, work.y + 4), work.y + work.height - size.height - 4),
+    x: clamp(x, work.x + 8, work.x + work.width - size.width - 8),
+    y: clamp(y, work.y + 4, work.y + work.height - size.height - 4),
   }
 }
 
@@ -46,7 +47,7 @@ export function unreadDot() {
   const pixels = Buffer.alloc(size * size * 4)
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const cover = Math.max(0, Math.min(1, 7.5 - Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2)))
+      const cover = clamp(7.5 - Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2), 0, 1)
       // BGRA, premultiplied: #e5484d.
       pixels.set([0x4d, 0x48, 0xe5, 255].map((c) => Math.round(c * cover)), (y * size + x) * 4)
     }

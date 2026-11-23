@@ -1,9 +1,8 @@
-import type { RefObject } from 'react'
-import { call, mboxUrl } from '../api'
-import { ACCOUNT_KINDS, accountName } from '../../../server/accounts/names.ts'
-import { holdsFolders, refusal } from '../../../server/mail/foldernames.ts'
+import { call } from '../api'
+import { accountBeside, accountName } from '../../../server/accounts/names.ts'
+import { holdsFolders, mayIn, refusal } from '../../../server/mail/foldernames.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
-import { folderName, mayIn } from '../mail/folders'
+import { folderAt, folderName } from '../mail/folders'
 import type { Trash } from '../mail/FolderDialogs'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
@@ -11,8 +10,20 @@ import { named, type Command } from '../components/Palette'
 import type { View } from './view'
 import type { Data } from './data'
 import { askColor, askName, type Shared } from './shared'
+import type { useMailFiles } from './useMailFiles'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
+
+/** What separates a folder's name from its parent's in an account's folders, as their nested ones show; undefined while none is nested. */
+const delimiterIn = (list: Folder[]) => {
+  const nested = list.find((f) => f.parent && f.path.startsWith(f.parent))
+  return nested?.path.charAt(nested.parent!.length)
+}
+
+/** Whether a folder can be renamed, moved or deleted: one without a role, and a shared one only as far as its sharer's rights allow. */
+const changeable = (f: Folder) => !f.role && mayIn(f, 'change')
+/** Whether a folder can have a color of its own: any without a role. */
+const colorable = (f: Folder) => !f.role
 
 /**
  * Why the server would refuse a folder called `name` in `parent` (a path, null for top level) among the account's
@@ -20,9 +31,8 @@ import type { Folder } from '../../../server/api/mail.js'
  * otherwise unknown (the server decides).
  */
 export function folderRefuses(account: Account, list: Folder[], name: string, parent: string | null, itself?: string) {
-  const nested = list.find((f) => f.parent && f.path.startsWith(f.parent))
-  const delimiter = nested ? nested.path.charAt(nested.parent!.length) : providerOf(account).labels ? '/' : null
-  const refused = refusal({ kind: account.kind, list, delimiter, name, parent, itself })
+  const delimiter = delimiterIn(list) ?? (providerOf(account).labels ? '/' : null)
+  const refused = refusal({ account, list, delimiter, name, parent, itself })
   return refused && t(refused.text, refused.values)
 }
 
@@ -45,9 +55,9 @@ export function folderActions({
   show,
   load,
   importFolder,
-  importInput,
-  download,
-}: Shared & {
+  pickImport,
+  exportFolder,
+}: Shared & Pick<ReturnType<typeof useMailFiles>, 'importFolder' | 'pickImport' | 'exportFolder'> & {
   folders: Record<string, Folder[]>
   refreshFolders: () => Promise<Record<string, Folder[]>>
   makeFolder: Data['makeFolder']
@@ -57,24 +67,13 @@ export function folderActions({
   /** Shows a view; picking a view ends any search. */
   show: (view: View) => void
   load: () => void
-  importFolder: () => { account: string; folder: Folder; name: string } | undefined
-  importInput: RefObject<HTMLInputElement | null>
-  download: (url: string) => void
 }) {
   /** The folders after one was renamed, moved or deleted, and the sidebar's order, which the server changed with them. */
   const foldersChanged = () => Promise.all([refreshFolders(), refreshSettings('sidebar')])
 
-  /** ⌘K → Folder color: palette of every account's own folders, then of the available colors. */
-  function chooseFolderColor() {
-    const commands = (accounts ?? []).flatMap((a) =>
-      (folders[a.id] ?? [])
-        .filter((f) => !f.role)
-        .map((f) => ({ id: `color:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => chooseColorOf(a, f) })),
-    )
-    setOverlay({ name: 'palette', commands, placeholder: t('Color for folder…') })
-  }
-
-  function chooseColorOf(account: Account, folder: Folder) {
+  /** ⌘K → Folder color: picks one of the user's own folders, then one of the colors. */
+  function colorFolder(account?: Account, folder?: Folder) {
+    if (!account || !folder) return chooseOwnFolder(t('Color for folder…'), colorable, colorFolder)
     const set = (color: string | null) =>
       call('POST /api/folders/color', { accountId: account.id, path: folder.path, color })
         .then(refreshFolders)
@@ -82,10 +81,10 @@ export function folderActions({
     askColor(setOverlay, t('Color for {folder}…', { folder: folder.name }), providerOf(account).labels ? t('In Gmail too') : t('In Dispatch'), (c) => set(c && c.color))
   }
 
-  /** Picks one of the user's own folders (any account) for a folder command. */
-  function chooseOwnFolder(placeholder: string, onPick: (account: Account, folder: Folder) => void) {
+  /** Picks one of the user's own folders (any account) that `fits` a folder command, as its menu offers it. */
+  function chooseOwnFolder(placeholder: string, fits: (folder: Folder) => boolean, onPick: (account: Account, folder: Folder) => void) {
     const commands = (accounts ?? []).flatMap((a) =>
-      (folders[a.id] ?? []).filter((f) => !f.role).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
+      (folders[a.id] ?? []).filter(fits).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
     )
     if (!commands.length) return notify(shown(t('There are no folders of your own yet; ⌘K → New folder makes one.')))
     setOverlay({ name: 'palette', commands, placeholder })
@@ -127,7 +126,7 @@ export function folderActions({
 
   /** ⌘K → Rename folder. */
   function renameFolder(account?: Account, folder?: Folder) {
-    if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), (a, f) => renameFolder(a, f))
+    if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), changeable, (a, f) => renameFolder(a, f))
     askName(setOverlay, {
       placeholder: t('New name for {folder}…', { folder: folder.name }),
       group: t('Folder'),
@@ -143,12 +142,12 @@ export function folderActions({
    * account, or out of its parent. Not into itself or its own subfolders.
    */
   function moveFolder(account?: Account, folder?: Folder) {
-    if (!account || !folder) return chooseOwnFolder(t('Move folder…'), (a, f) => moveFolder(a, f))
+    if (!account || !folder) return chooseOwnFolder(t('Move folder…'), changeable, (a, f) => moveFolder(a, f))
     const list = folders[account.id] ?? []
-    // A child's path is its parent's path plus the server's delimiter.
-    const inIt = (f: Folder) => f.path === folder.path || (f.parent && f.path.startsWith(folder.path + f.path.charAt(f.parent.length)))
+    const delimiter = delimiterIn(list)
+    const inIt = (f: Folder) => f.path === folder.path || Boolean(delimiter && f.path.startsWith(folder.path + delimiter))
     const places = list.filter((f) => holdsFolders(account, f) && !inIt(f) && f.path !== folder.parent)
-    const parent = list.find((f) => f.path === folder.parent)
+    const parent = folder.parent ? folderAt(folders, { account: account.id, folder: folder.parent }) : undefined
     const from = parent ? folderName(parent) : (folder.parent ?? '')
     const move = (to: Folder | null) =>
       changeFolder(
@@ -169,7 +168,7 @@ export function folderActions({
 
   /** ⌘K → Delete folder: opens a confirmation that shows how many folders and messages go with it, once counted. */
   function deleteFolder(account?: Account, folder?: Folder) {
-    if (!account || !folder) return chooseOwnFolder(t('Delete folder…'), (a, f) => deleteFolder(a, f))
+    if (!account || !folder) return chooseOwnFolder(t('Delete folder…'), changeable, (a, f) => deleteFolder(a, f))
     setOverlay({ name: 'delete-folder', account, folder })
     call('GET /api/folders/size', { account: account.id, path: folder.path })
       .then((size) => setOverlay((o) => (o?.name === 'delete-folder' && o.folder === folder ? { ...o, size } : o)))
@@ -216,20 +215,18 @@ export function folderActions({
     else notify(deleted ? tn(deleted, 'Deleted {n} message in Trash for good', 'Deleted {n} messages in Trash for good') : t('Trash was already empty'))
   }
 
-  /** Sidebar context menu for a folder, or for the account when `path` is omitted. */
-  /** A folder's or an account's menu; with no account (All accounts), New folder… asks which. */
+  /** A folder's or an account's menu in the sidebar; with no account (All accounts), New folder… asks which. */
   function folderMenu(accountId: string | undefined, path?: string): Command[] {
     if (accountId === undefined) return [{ id: 'menu:new', label: t('New folder…'), group: '', run: () => newFolder() }]
     const account = accountOf(accountId)
     if (!account) return []
-    const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
+    const folder = path ? folderAt(folders, { account: accountId, folder: path }) : undefined
     const canHold = (!folder || holdsFolders(account, folder)) && mayIn(folder, 'create')
-    // A folder shared by another user can only be changed as far as their rights allow.
-    const changes = folder && !folder.role && mayIn(folder, 'change')
+    const changes = folder && changeable(folder)
     return [
       ...(canHold ? [{ id: 'menu:new', label: folder ? t('New folder inside…') : t('New folder…'), group: '', run: () => newFolder(account, folder ?? null) }] : []),
       ...(changes ? [{ id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFolder(account, folder) }, { id: 'menu:move', label: t('Move to…'), group: '', run: () => moveFolder(account, folder) }] : []),
-      ...(folder && !folder.role ? [{ id: 'menu:color', label: t('Color…'), group: '', run: () => chooseColorOf(account, folder) }] : []),
+      ...(folder && colorable(folder) ? [{ id: 'menu:color', label: t('Color…'), group: '', run: () => colorFolder(account, folder) }] : []),
       ...(changes ? [{ id: 'menu:delete', label: t('Delete…'), group: '', danger: true, run: () => deleteFolder(account, folder) }] : []),
       ...(folder ? folderFileCommands(account, folder) : []),
     ]
@@ -241,9 +238,9 @@ export function folderActions({
     const shownHere = importFolder()
     return [
       ...(shownHere?.account === account.id && shownHere.folder.path === folder.path && mayIn(folder, 'insert')
-        ? [{ id: 'menu:import', label: t('Import mail…'), group, keys: k('import-mail'), run: () => importInput.current?.click() }]
+        ? [{ id: 'menu:import', label: t('Import mail…'), group, keys: k('import-mail'), run: pickImport }]
         : []),
-      { id: 'menu:export', label: t('Export as mbox'), group, keys: shownHere?.account === account.id && shownHere.folder.path === folder.path ? k('export-folder') : undefined, run: () => download(mboxUrl({ account: account.id, folder: folder.path, name: folderName(folder) })) },
+      { id: 'menu:export', label: t('Export as mbox'), group, keys: shownHere?.account === account.id && shownHere.folder.path === folder.path ? k('export-folder') : undefined, run: () => exportFolder(account.id, folder) },
       ...(folder.role === 'trash' ? [{ id: 'menu:clear', label: t('Clear Trash…'), group, danger: true, run: () => clearTrash([{ account, folder }]) }] : []),
     ]
   }
@@ -255,14 +252,14 @@ export function folderActions({
       name: 'palette',
       commands: [
         ...(all ? [{ id: 'accounts:all', label: t('All accounts'), group: tn(among.length, '{n} account', '{n} accounts'), run: () => onPick(among) }] : []),
-        ...among.map((a) => ({ id: `accounts:${a.id}`, label: accountName(a), group: a.label ? a.email : ACCOUNT_KINDS[a.kind], run: () => onPick([a]) })),
+        ...among.map((a) => ({ id: `accounts:${a.id}`, label: accountName(a), group: accountBeside(a), run: () => onPick([a]) })),
       ],
       placeholder,
     })
   }
 
   const folderCommands = (): Command[] => [
-    { id: 'folder-color', label: t('Folder color'), group: t('Settings'), run: chooseFolderColor },
+    { id: 'folder-color', label: t('Folder color'), group: t('Folders'), run: () => colorFolder() },
     { id: 'rename-folder', label: t('Rename folder'), group: t('Folders'), run: () => renameFolder() },
     { id: 'move-folder', label: t('Move folder'), group: t('Folders'), run: () => moveFolder() },
     { id: 'delete-folder', label: t('Delete folder'), group: t('Folders'), run: () => deleteFolder() },

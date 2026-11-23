@@ -1,16 +1,22 @@
 import { ShieldCheck } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { call } from '../api'
 import { readFile } from '../files'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
-import { either, t } from '../i18n'
-import { longDay } from '../times'
+import { t } from '../i18n'
+import { dayText } from '../times'
 import { shown } from '../keys'
 import { mac } from '../platform'
-import { Switch } from '../components/Controls'
+import { FilePassword, SigningKey } from './SigningKey'
 import type { Account, Certificate, KeychainIdentity } from '../../../server/api/accounts.js'
-import { phrase } from '../../../server/text/i18n.ts'
+
+/** Who gave a certificate and how long it holds: "from Sectigo, until Wed, 3 Mar 2027". */
+function validity({ issuer, expires }: { issuer?: string | null; expires: string }) {
+  const date = dayText(new Date(expires), new Date(), { inSentence: true })
+  if (new Date(expires) < new Date()) return issuer ? t('from {issuer}, expired {date}', { issuer, date }) : t('expired {date}', { date })
+  return issuer ? t('from {issuer}, until {date}', { issuer, date }) : t('until {date}', { date })
+}
 
 /**
  * Settings for the account's S/MIME certificate: shows it and whether new mail is signed, or adds one (on a Mac from
@@ -20,7 +26,6 @@ import { phrase } from '../../../server/text/i18n.ts'
 export function CertificateSettings({ account, onChanged }: { account: Account; onChanged?: () => void }) {
   const [certificate, setCertificate] = useState<Certificate | null | undefined>(undefined)
   const [chosen, setChosen] = useState<File | null>(null)
-  const [password, setPassword] = useState('')
   const { busy, error, setError, run } = useWork()
   const [identities, setIdentities] = useState<KeychainIdentity[]>([])
   const file = useRef<HTMLInputElement>(null)
@@ -36,17 +41,13 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   )
   useCalled('GET /api/accounts/:id/smime', [{ id: account.id }], [account.id], (c) => setCertificate(c?.addresses ? c : null), { failed: (e) => setError(e.message) })
 
-  const add = (e: FormEvent) => {
-    e.preventDefault()
-    if (!chosen) return
+  const add = (picked: File, password: string) =>
     run(async () => {
-      const { content } = await readFile(chosen)
+      const { content } = await readFile(picked)
       setCertificate(await call('POST /api/accounts/:id/smime', { id: account.id }, { file: content, password }))
       setChosen(null)
-      setPassword('')
       onChanged?.()
     })
-  }
 
   const useFromKeychain = (id: string) =>
     run(async () => {
@@ -62,48 +63,22 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
     <div className="certificate">
       {certificate ? (
         <>
-          <p className="certificate-what">
-            <ShieldCheck size={15} />
-            <span>
-              {certificate.name ?? certificate.addresses[0]} · {certificate.addresses.join(', ')}
-              <span className="muted small">
-                {' '}
-                {new Date(certificate.expires) < new Date()
-                  ? certificate.issuer
-                    ? t('from {issuer}, expired {date}', { issuer: certificate.issuer, date: longDay(certificate.expires) })
-                    : t('expired {date}', { date: longDay(certificate.expires) })
-                  : certificate.issuer
-                    ? t('from {issuer}, until {date}', { issuer: certificate.issuer, date: longDay(certificate.expires) })
-                    : t('until {date}', { date: longDay(certificate.expires) })}
-              </span>
-            </span>
-          </p>
-          {!certificate.addresses.includes(account.email) && (
-            <p className="muted small hint">
-              {t('It isn’t for {email}, so only mail from {addresses} can be signed with it.', { email: account.email, addresses: either(certificate.addresses) })}
-            </p>
-          )}
-          <Switch label={t('Sign new mail with it')} checked={certificate.sign} disabled={busy} onChange={setSigning} />
+          <SigningKey
+            account={account}
+            icon={<ShieldCheck size={15} />}
+            owner={certificate}
+            about={<span className="muted small"> {validity(certificate)}</span>}
+            sign={certificate.sign}
+            busy={busy}
+            onSign={setSigning}
+          />
           <p className="muted small hint">{shown(t('⇧⌘S in the composer switches it for a message.'))}</p>
           <button type="button" className="ghost" disabled={busy} onClick={remove}>
             {t('Remove certificate')}
           </button>
         </>
       ) : chosen ? (
-        <form onSubmit={add}>
-          <label className="stacked">
-            <span>{t('Password for {file}', { file: chosen.name })}</span>
-            <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-          <div className="mailbox-buttons">
-            <button type="submit" className="primary" disabled={busy}>
-              {t('Add certificate')}
-            </button>
-            <button type="button" className="ghost" onClick={() => (setChosen(null), setPassword(''), setError(''))}>
-              {t('Cancel')}
-            </button>
-          </div>
-        </form>
+        <FilePassword label={t('Password for {file}', { file: chosen.name })} add={t('Add certificate')} busy={busy} onAdd={(password) => add(chosen, password)} onCancel={() => (setChosen(null), setError(''))} />
       ) : (
         <>
           <p className="muted small hint">{t('Usually a .p12 file from your school or company.')}</p>
@@ -117,7 +92,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
                     <span>
                       {identity.name ?? identity.addresses[0]}
                       <span className="muted small block">
-                        {identity.addresses.join(', ')} · {identity.issuer ? t('from {issuer}, until {date}', { issuer: identity.issuer, date: longDay(identity.expires) }) : t('until {date}', { date: longDay(identity.expires) })}
+                        {identity.addresses.join(', ')} · {validity(identity)}
                       </span>
                     </span>
                     <button type="button" className="ghost" disabled={busy} onClick={() => useFromKeychain(identity.id)}>

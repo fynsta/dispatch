@@ -402,7 +402,7 @@ describe('flightsOf, from text', () => {
     ])
   })
 
-  it('reads a day with slashes only where it can’t be a month', () => {
+  it('reads a day with slashes only where it can be read one way', () => {
     const html = (day) =>
       cells(
         'Flight:',
@@ -416,7 +416,8 @@ describe('flightsOf, from text', () => {
     expect(flightsOf({ html: html('19/06/2023'), date: '2023-06-17T08:00:00Z' })).toMatchObject([
       { airline: 'OZ', number: '542', from: { code: 'FRA' }, to: { code: 'ICN' }, departs: '2023-06-19T18:30' },
     ])
-    expect(flightsOf({ html: html('06/07/2023'), date: '2023-06-17T08:00:00Z' })).toEqual([])
+    expect(flightsOf({ html: html('06/07/2023'), date: '2023-06-17T08:00:00Z' })).toMatchObject([{ departs: '2023-07-06T18:30' }])
+    expect(flightsOf({ html: html('07/08/2023'), date: '2023-06-17T08:00:00Z' })).toEqual([])
   })
 
   it('reads every flight from the same places beside its number', () => {

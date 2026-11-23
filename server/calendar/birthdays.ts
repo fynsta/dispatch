@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import { everyOwnAddress } from '../mail/identities.ts'
 import { birthdayParts } from '../contacts/details.ts'
-import { savedContacts, unaddressed } from '../contacts/pictures.ts'
+import { savedContacts, unaddressed } from '../contacts/saved.ts'
 import { together } from '../contacts/together.ts'
 import { fold } from '../text/fold.ts'
 import { BIRTHDAY, BIRTHDAY_OF, NO_ALARM } from './events.ts'
-import { escapeText, foldLine } from '../text/contentlines.ts'
+import { clamped } from './rrule.ts'
+import { contentText, escapeText } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -73,7 +74,7 @@ function eventOf(uid: string, { name, birthday, address }: Birthday) {
     `UID:${uid}`,
     'DTSTAMP:20000101T000000Z',
     `DTSTART;VALUE=DATE:${start}`,
-    month === 2 && day === 29 ? 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1' : 'RRULE:FREQ=YEARLY',
+    `RRULE:${clamped('FREQ=YEARLY', `${year ?? 2000}-${pad(month)}-${pad(day)}`)}`,
     `SUMMARY:${escapeText(name)}`,
     'TRANSP:TRANSPARENT',
     `${NO_ALARM}:TRUE`,
@@ -82,5 +83,5 @@ function eventOf(uid: string, { name, birthday, address }: Birthday) {
     'END:VEVENT',
     'END:VCALENDAR',
   ]
-  return lines.map(foldLine).join('\r\n') + '\r\n'
+  return contentText(lines)
 }

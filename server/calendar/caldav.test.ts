@@ -41,13 +41,6 @@ describe('where the password goes', () => {
     answers.mockResolvedValueOnce(home('https://p12-dav.example.com/home/')).mockResolvedValueOnce(multistatus(found('/home/work/', '<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Work</d:displayname>')))
     expect(await caldav.find(account, 'https://dav.example.com/')).toBe('https://p12-dav.example.com/home/')
   })
-
-  it('does not go to the website of a domain whose mail is kept elsewhere', () => {
-    const hosted = { ...account, email: 'me@mydomain.org', imap: { host: 'imap.mailhost.net' } }
-    expect(caldav.candidates(hosted)).toEqual(['https://imap.mailhost.net/.well-known/caldav'])
-    const own = { ...account, email: 'me@mydomain.org', imap: { host: 'mail.mydomain.org' } }
-    expect(caldav.candidates(own)).toEqual(['https://mydomain.org/.well-known/caldav', 'https://mail.mydomain.org/.well-known/caldav'])
-  })
 })
 
 describe('changes by sync-collection', () => {

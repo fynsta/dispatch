@@ -37,6 +37,7 @@ let made
 let events
 let deps
 beforeEach(() => {
+  setLanguage('en')
   standIn(dns, { Resolver: class { resolveMx = ask('mx'); resolve4 = ask('a'); resolve6 = ask('aaaa') } })
   resetData()
   booking.resetLimits()
@@ -115,15 +116,15 @@ describe('booking', () => {
     expect(draft.description).toMatch(/^Looking forward to it\.\n\nTo cancel: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}$/)
     // The note goes to the Mac alone, never into the event the guests are sent.
     expect(JSON.stringify(draft)).not.toContain('About the deck')
-    expect(deps.notice).toHaveBeenCalledWith('Anna Keller booked Thu 22 Oct, 09:00: “About the deck”')
+    expect(deps.notice).toHaveBeenCalledWith('Anna Keller booked Thu, Oct 22, 09:00: “About the deck”')
   })
 
   it('mails its owner what was booked', async () => {
     await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
     const [[calendar, mail]] = deps.mailOwner.mock.calls
     expect(calendar).toBe('cal-work')
-    expect(mail).toMatchObject({ subject: 'Booked: Anna Keller and Fynn, Thu 22 Oct, 09:00', replyTo: 'anna@example.com' })
-    expect(mail.text).toContain('Anna Keller (anna@example.com) booked Thu 22 Oct, 09:00–10:00 (Europe/Zurich).')
+    expect(mail).toMatchObject({ subject: 'Booked: Anna Keller and Fynn, Thu, Oct 22, 09:00', replyTo: 'anna@example.com' })
+    expect(mail.text).toContain('Anna Keller (anna@example.com) booked Thu, Oct 22, 09:00–10:00 (Europe/Zurich).')
     expect(mail.text).toContain('Guests: bo@example.com')
     expect(mail.text).toContain('Note: “About the deck”')
     expect(mail.text).toMatch(/To cancel it: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}/)
@@ -227,6 +228,11 @@ describe('booking', () => {
     expect(picked).toContain('>09:00</a>')
     expect(page({ month: '2026-12' })).toContain('<h2>October 2026</h2>')
     expect(page({ lang: 'de', month: '2026-11' })).toContain('<h2>November 2026</h2>')
+  })
+
+  it('offers the guest’s zone even under a name the list leaves out', () => {
+    const page = linkPage({ lang: 'en', id: 'fynn-abc234', about: { name: 'Fynn', lengths: [60] }, tz: 'Asia/Kolkata', length: 60, times: [] })
+    expect(page).toContain('<option value="Asia/Kolkata" selected>')
   })
 
   it('takes links out of the name', async () => {
@@ -346,11 +352,11 @@ describe('cancelling', () => {
     expect(deps.remove).not.toHaveBeenCalled()
     await booking.cancel(token, NOW)
     expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0', { untold: [] })
-    expect(deps.notice).toHaveBeenLastCalledWith('Anna Keller cancelled Thu 22 Oct, 09:00.')
+    expect(deps.notice).toHaveBeenLastCalledWith('Anna Keller cancelled Thu, Oct 22, 09:00.')
     expect(deps.mailOwner).toHaveBeenLastCalledWith('cal-work', {
-      subject: 'Cancelled: Anna Keller and Fynn, Thu 22 Oct, 09:00',
+      subject: 'Cancelled: Anna Keller and Fynn, Thu, Oct 22, 09:00',
       replyTo: 'anna@example.com',
-      text: 'Anna Keller (anna@example.com) cancelled Thu 22 Oct, 09:00–10:00 (Europe/Zurich). It is gone from your calendar.',
+      text: 'Anna Keller (anna@example.com) cancelled Thu, Oct 22, 09:00–10:00 (Europe/Zurich). It is gone from your calendar.',
     })
     expect(booking.cancelling(token, NOW)).toBeNull()
     await expect(booking.cancel(token, NOW)).rejects.toMatchObject({ refused: 'closed' })

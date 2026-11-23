@@ -3,7 +3,7 @@ import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { listAccounts, saveAccount } from '../accounts/accounts.ts'
 import * as oauth from '../accounts/oauth.ts'
-import { forgetGroupAddresses, groupAddresses, groupMembers, learntGroups, membersAllowed } from './groups.ts'
+import { forgetGroupAddresses, groupAddresses, groupMembers, learntGroups, membersAllowed } from './groupAddresses.ts'
 
 // Whether each Microsoft account may read whom it writes to (People.Read), and what Graph's /me/people has.
 vi.mock('../accounts/oauth.ts', { spy: true })
@@ -13,7 +13,7 @@ let directory
 const fetch = vi.fn(async (url, init) => {
   const asker = init.headers.authorization.replace('Bearer token-', '')
   const { pathname, searchParams } = new URL(url)
-  const ok = (body) => ({ ok: true, status: 200, json: async () => body })
+  const ok = (body) => Response.json(body)
   if (pathname === '/v1.0/groups') {
     const mail = searchParams.get('$filter').match(/^mail eq '(.*)'$/)[1]
     return ok({ value: directory.filter((g) => g.mail === mail).map((g) => ({ id: g.id })) })
@@ -85,7 +85,7 @@ describe('groupAddresses', () => {
     microsoft('me@work.org')
     microsoft('me@other.org')
     people['me@other.org'] = [group('Team', 'team@other.org', 'UnifiedGroup')]
-    fetch.mockImplementationOnce(async () => ({ ok: false, status: 403, json: async () => ({ error: { message: 'Access is denied.' } }) }))
+    fetch.mockImplementationOnce(async () => Response.json({ error: { message: 'Access is denied.' } }, { status: 403 }))
     expect((await groupAddresses()).map((g) => g.address)).toEqual(['team@other.org'])
   })
 

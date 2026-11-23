@@ -1,6 +1,8 @@
-import { call, FEEDS, itemOf } from '../api'
+import { call, itemOf } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { language, t, tn } from '../i18n'
 import { folderName } from '../mail/folders'
+import { accountName } from '../../../server/accounts/names.ts'
 import type { Command, Dispatch } from '../../../extensions/dispatch'
 import type { Asked } from './ExtensionDialogs'
 
@@ -20,7 +22,7 @@ export function extensionApi(id: string, host: Host): { dispatch: Dispatch; unlo
   const dispatch: Dispatch = {
     language,
     commands: { add: host.addCommand },
-    accounts: { list: () => call('GET /api/accounts') },
+    accounts: { list: async () => (await call('GET /api/accounts')).map((a) => ({ ...a, label: accountName(a) })) },
     folders: {
       list: async () => (await call('GET /api/folders')).flatMap((r) => ('folders' in r && r.accountId !== FEEDS ? [{ ...r, folders: r.folders.map((f) => ({ ...f, name: folderName(f) })) }] : [])),
     },

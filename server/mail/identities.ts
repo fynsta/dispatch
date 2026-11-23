@@ -1,14 +1,17 @@
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { gmail } from '../accounts/apis.ts'
-import { isAddress } from '../text/addresses.ts'
+import { answeringAs, isAddress } from '../text/addresses.ts'
 import * as cached from './cacheReading.ts'
 import { htmlToMarkdown } from '../text/html.ts'
 import * as log from '../log.ts'
+import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
+import { accountName } from '../accounts/names.ts'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import type { Identity } from '../api/accounts.js'
 import { markdownToHtml } from './markdown.ts'
+import { providerOf } from './providers.ts'
 
 // An identity is a name and address an account sends from: { name, email, source: 'account' | 'google' | 'manual' }.
 // The account's own comes first. Google accounts add Gmail's "Send mail as" addresses; any account may add addresses typed
@@ -18,7 +21,8 @@ const SEND_AS_TTL = 10 * 60_000
 // A list that failed to load is retried after this, or immediately by anything sending from an address not in it.
 const SEND_AS_RETRY = 30_000
 
-const sendAsLists: Map<string, { list: Identity[]; at: number; failed?: boolean }> = new Map() // account id → the send-as list, when read, and whether the read failed
+// account id → the send-as list, and whether reading it failed; the list as last read stands in until a read succeeds.
+const sendAsLists = expiring<string, { list: Identity[]; failed?: boolean }>(({ failed }) => (failed ? SEND_AS_RETRY : SEND_AS_TTL), { stale: true })
 
 /** The addresses typed in by hand for an account. */
 const typedIn = (accountId: string): { name?: string; email: string }[] => settings().identities?.[accountId] ?? []
@@ -31,46 +35,53 @@ const typedIn = (accountId: string): { name?: string; email: string }[] => setti
 const sharedBy = (account: Pick<Account, 'id'>) =>
   [...new Set((cached.folderList(account.id) ?? []).flatMap((folder) => (folder.shared?.inbox && folder.shared.owner && isAddress(folder.shared.owner) ? [folder.shared.owner.trim().toLowerCase()] : [])))]
 
-/** Every identity of the account, its own first, each address once; with `retry`, a failed read of Gmail's list is retried. */
-export async function identities(account: Account, { retry = false } = {}): Promise<Identity[]> {
-  const all: Identity[] = [
-    { name: account.name, email: account.email, source: 'account' },
-    ...(account.kind === 'google' ? await sendAs(account, { retry }) : []),
-    ...typedIn(account.id).map(({ name, email }) => ({ name: name ?? '', email: email.trim().toLowerCase(), source: 'manual' } as Identity)),
+/** The account's identities with Gmail's send-as list `google`, its own first, each address once and lower-cased. */
+function identitiesWith(account: Pick<Account, 'id' | 'email'> & { name?: string }, google: Identity[]): Identity[] {
+  const listed: Identity[] = [
+    { name: account.name ?? '', email: account.email, source: 'account' },
+    ...google,
+    ...typedIn(account.id).map(({ name, email }) => ({ name: name ?? '', email, source: 'manual' }) as Identity),
     ...sharedBy(account).map((email) => ({ name: '', email, source: 'shared' }) as Identity),
   ]
-  return all.filter((identity, i) => all.findIndex((other) => other.email === identity.email) === i)
+  const all = listed.map((identity) => ({ ...identity, email: identity.email.trim().toLowerCase() }))
+  return all.filter((identity, i) => identity.email && all.findIndex((other) => other.email === identity.email) === i)
+}
+
+/** Every identity of the account, its own first, each address once; with `retry`, a failed read of Gmail's list is retried. */
+export async function identities(account: Account, { retry = false } = {}): Promise<Identity[]> {
+  return identitiesWith(account, providerOf(account).sendAs ? await sendAs(account, { retry }) : [])
 }
 
 /**
- * Every address of the account, lowercased, its own first: those typed in plus Gmail's "Send mail as" addresses as last
- * read. These are the addresses an invitation's ATTENDEE may name it by.
+ * Every address of the account, lowercased, its own first, with Gmail's "Send mail as" addresses as last read: mail
+ * from or to one of them is the user's own, and an invitation's ATTENDEE may name the account by any of them.
  */
-export function addressesOf(account: Pick<Account, 'id' | 'email'>) {
-  const all = [account.email, ...typedIn(account.id).map((identity) => identity.email), ...(sendAsLists.get(account.id)?.list ?? []).map((identity) => identity.email)]
-  return [...new Set(all.filter(Boolean).map((address) => address.trim().toLowerCase()))]
-}
+export const addressesOf = (account: Pick<Account, 'id' | 'email'>) => identitiesWith(account, sendAsLists.last(account.id)?.list ?? []).map((identity) => identity.email)
 
-/** Every identity's address of every account, lowercased: mail from or to one of them is the user's own. */
+/** Every address of every account, as `addressesOf` knows them without asking Gmail. */
+export const ownAddresses = () => listAccounts().flatMap(addressesOf)
+
+/** Every address of every account, once Gmail's send-as lists are read. */
 export async function everyOwnAddress() {
-  return new Set((await Promise.all(listAccounts().map((account) => identities(account)))).flat().map((identity) => identity.email.toLowerCase()))
+  await Promise.all(listAccounts().map((account) => identities(account).catch(() => [])))
+  return new Set(ownAddresses())
 }
 
-/** Which of the account's identities `people` name, else its own: the name and address to answer them from. */
+/**
+ * The identity to answer mail from: the first of `people` (sender, then recipients) that is one of the account's
+ * addresses, else the account's own.
+ */
 export async function addressedAs(account: Account, people: { address?: string | null }[]) {
   const own = await identities(account).catch(() => [])
-  const named = own.find((identity) => people.some((person) => person.address?.toLowerCase() === identity.email.toLowerCase()))
+  const named = answeringAs(people, own)
   return named ? { name: named.name || account.name, address: named.email } : { name: account.name, address: account.email }
 }
-
-/** Every address the user sends from, as `addressesOf` knows them without asking Gmail. */
-export const ownAddresses = () => listAccounts().flatMap(addressesOf)
 
 /** The name and address to send from: the identity with `address`, or the account's own when none is given. */
 export async function sender(account: Account, address?: string) {
   if (!address || address.toLowerCase() === account.email.toLowerCase()) return { name: account.name, address: account.email }
   const identity = (await identities(account, { retry: true })).find((candidate) => candidate.email.toLowerCase() === address.toLowerCase())
-  if (!identity) throw new Error(t('{address} is not an address {account} can send from.', { address, account: account.email }))
+  if (!identity) throw new Error(t('{address} is not an address {account} can send from.', { address, account: accountName(account) }))
   return { name: identity.name, address: identity.email }
 }
 
@@ -82,9 +93,8 @@ export async function sender(account: Account, address?: string) {
  */
 async function sendAs(account: Account, { retry = false } = {}): Promise<Identity[]> {
   const known = sendAsLists.get(account.id)
-  if (known && known.at > Date.now() - (known.failed ? SEND_AS_RETRY : SEND_AS_TTL) && !(retry && known.failed)) return known.list
-  // If the read fails, keep the list as last read rather than returning none.
-  let list = known?.list ?? []
+  if (known && !(retry && known.failed)) return known.list
+  let list = sendAsLists.last(account.id)?.list ?? []
   let failed = false
   try {
     const found: SendAs[] = ((await gmail(account, 'settings/sendAs')).sendAs ?? []).filter((entry: SendAs) => entry.verificationStatus !== 'pending')
@@ -94,7 +104,7 @@ async function sendAs(account: Account, { retry = false } = {}): Promise<Identit
     failed = true
     log.warn('identities: could not read Gmail’s send-as addresses', { account: account.id, error })
   }
-  sendAsLists.set(account.id, { list, at: Date.now(), ...(failed && { failed }) })
+  sendAsLists.set(account.id, { list, ...(failed && { failed }) })
   return list
 }
 
@@ -144,7 +154,7 @@ function adoptSignatures(account: Account, sendAs: SendAs[]) {
  * them). Resolves to the first error Gmail returned, which may mean settings access is missing (apis.ts), or null.
  */
 export async function pushSignatures(account: Account, before: Record<string, string> = {}, after: Record<string, string> = {}) {
-  if (account.kind !== 'google') return null
+  if (!providerOf(account).sendAs) return null
   const own = await sendAs(account)
   const emails = [account.email, ...own.map((identity) => identity.email)].filter((email, index, all) => all.indexOf(email) === index)
   let failed = null
@@ -161,4 +171,16 @@ export async function pushSignatures(account: Account, before: Record<string, st
     }
   }
   return failed
+}
+
+/** Pushes changed signatures to every Gmail account, calling `refused` with a sentence for each one whose signature stays in Dispatch. */
+export function pushSignaturesEverywhere(before: Record<string, string> | undefined, after: Record<string, string>, refused: (text: string) => void) {
+  for (const account of listAccounts()) {
+    pushSignatures(account, before, after).then((result) => {
+      const error = result as (Error & { access?: unknown }) | null
+      if (!error) return
+      const why = error.access ? t('Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.') : error.message
+      refused(t('{account}’s signature is saved in Dispatch, not in Gmail. {why}', { account: accountName(account), why }))
+    })
+  }
 }

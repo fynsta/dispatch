@@ -1,6 +1,8 @@
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
-import { SNOOZED, folders } from './folders.ts'
+import { accountName } from '../accounts/names.ts'
+import { folders, knownFolders } from './folders.ts'
+import { nameParts } from '../text/filenames.ts'
 import { about, opened, withConnection, type MailAccount } from './imap.ts'
 import type { FileMessage } from './mailfiles.ts'
 
@@ -19,15 +21,15 @@ export async function importInto(account: MailAccount, path: string, messages: A
   const counts = { imported: 0, skipped: 0, failed: 0 }
   const into: Map<string, number> = new Map() // folder → number of messages imported
   let archive: string | undefined
+  const target = (await knownFolders(account)).find((f) => f.path === path)
+  const own = Boolean(target && !target.role)
   await withConnection(account, async (client) => {
     const list = await client.list()
     const there = new Set(list.map((f) => f.path))
     const delimiter = list.find((f) => f.path === path)?.delimiter ?? list.find((f) => f.delimiter)?.delimiter ?? '/'
-    const shown = list.find((f) => f.path === path)
-    const own = shown && !shown.specialUse && shown.path.toUpperCase() !== 'INBOX' && !SNOOZED.includes(shown.name)
     // A folder name can't contain the delimiter, which would split it into two folders.
     const clean = (folder: string) => folder.replaceAll(delimiter, ' ').trim() || 'Folder'
-    const stem = clean(String(name ?? '').replace(/\.[^.]*$/, '') || 'Imported mail')
+    const stem = clean(nameParts(String(name ?? '')).stem || 'Imported mail')
     const folderOf = (m: FileMessage) => {
       if (!m.folders) return path
       archive ??= own ? `${path}${delimiter}${stem}` : stem
@@ -78,7 +80,7 @@ export async function importInto(account: MailAccount, path: string, messages: A
         counts.imported++
         onProgress?.(counts.imported)
       } catch (error) {
-        if (!client.usable) throw Object.assign(new Error(t('{n} messages were imported before {account} could no longer be reached.', { n: counts.imported, account: account.email })), counts)
+        if (!client.usable) throw Object.assign(new Error(t('{n} messages were imported before {account} could no longer be reached.', { n: counts.imported, account: accountName(account) })), counts)
         counts.failed++
         log.warn('import: a message was refused', { ...about(account), error })
       }

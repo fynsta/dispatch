@@ -1,6 +1,6 @@
 // Offline: the mail servers go away, and what is done meanwhile shows done at once, waits by the account in the sidebar,
 // and goes, in order, once they are back; mail sent offline goes then too.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, network }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, network, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
@@ -36,8 +36,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   await sleep(600)
 
   await say('A message sent offline waits too')
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'lena@test.local')
   await typeIn(field('Subject'), 'Offsite: the second week')
   await typeIn(top(), 'Hi Lena,\n\nthe second week works best for me.', 32)

@@ -1,6 +1,7 @@
 import { itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
-import { locale } from '../i18n'
+import { conversationsOf } from '../../../server/mail/threading.ts'
+import { locale, t } from '../i18n'
 import type { Person, Summary } from '../../../server/api/mail.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 
@@ -19,12 +20,17 @@ export type Thread = {
   starred: boolean
 }
 
-export const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // Date order, ignoring snooze wake times, so a message that woke from snoozing keeps its place in the conversation.
 export const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 
 /** How many conversations there are, as a question about them says it. */
 export const many = (list: Thread[]) => list.length.toLocaleString(locale())
+
+/** A message's subject as shown, which says when it has none. */
+export const subjectOf = (subject: string | null | undefined) => subject || t('(no subject)')
+
+/** Conversations as a file of them is named: the one's subject, else how many. */
+export const conversationsName = (list: Thread[]) => (list.length === 1 ? subjectOf(list[0].subject) : t('{n} conversations', { n: list.length }))
 
 /** Cache key for a conversation's size: its ID plus how many messages the list has. */
 export const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
@@ -32,7 +38,6 @@ export const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
 export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** User labels on a conversation's messages, as folder paths. */
 export const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
-/** A conversation as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
 /** The newest message that isn't a draft and has a Message-ID, by which other apps and devices find it. */
 export const newestFound = (messages: Summary[]) => messages.findLast((m) => !m.draft && m.messageId)
 
@@ -51,32 +56,12 @@ export function mailOf(thread: Thread): TaskMail | undefined {
   return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, address: message.from?.address ?? null, date: message.date }
 }
 
-export const conversationOf =(t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
+/** A conversation as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
+export const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
 
-/**
- * Groups messages into conversations, newest first: by the provider's thread ID (Gmail's) and by the Message-IDs named
- * in References and In-Reply-To, since Gmail starts a new thread when a reply changes the subject.
- */
+/** Conversations of the messages (`conversationsOf`), newest first. */
 export function threadsOf(messages: Summary[]): Thread[] {
-  const root = new Map<string, string>()
-  const find = (key: string): string => {
-    const up = root.get(key) ?? key
-    if (up === key) return key
-    const top = find(up)
-    root.set(key, top)
-    return top
-  }
-  const join = (a: string, b: string) => {
-    const [x, y] = [find(a), find(b)]
-    if (x !== y) root.set(x, y)
-  }
-  for (const m of messages) {
-    const scope = `${m.accountId}:${m.folder}`
-    if (m.threadId) join(m.id, `${scope}:thread:${m.threadId}`)
-    for (const id of [m.messageId, ...m.parents]) if (id) join(m.id, `${scope}:${id}`)
-  }
-  const groups = Map.groupBy(messages, (m) => find(m.id))
-  return [...groups.values()]
+  return conversationsOf(messages)
     .map((group) => {
       const list = group.toSorted(oldestFirst)
       const first = list[0]

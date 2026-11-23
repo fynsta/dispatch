@@ -1,17 +1,19 @@
 import { calendarChoices } from './choices.ts'
 import * as mscal from './mscal.ts'
-import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, seriesZone } from './events.ts'
-import { calendarOf, first, messageOfMid, personOf, readEvent, text, tzidOf } from './ical.ts'
+import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, isMine, seriesZone } from './events.ts'
+import { calendarOf, first, personOf, readEvent, text, tzidOf } from './ical.ts'
+import { messageOfLink } from '../text/addresses.ts'
 import { knownZone } from '../text/zones.ts'
 import { DAY_MS, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { matchesEvent } from '../query.ts'
 import { notesMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
-import { meetingService } from './meetings.ts'
+import { meetingLinksIn } from './meetings.ts'
 import { splitNotes } from './notes.ts'
-import { alarmsOf, calendarRow, current, data, fromId, isMine, kept, list, MONTH, occurrencesOfResource, ownAnswer, ownReminders, ownersOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
-import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
+import { MONTH } from './span.ts'
+import { alarmsOf, calendarRow, current, data, fromId, kept, list, occurrencesOfResource, ownAnswer, ownersOf, remindersOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { kindOf, SUBSCRIPTION } from './sources.ts'
 import type { CalendarEvent } from '../api/calendar.js'
 
 /*
@@ -130,11 +132,7 @@ export function answerOf(accountId: string, uid: string) {
 export function meetingLink(event: Component) {
   const given = splitNotes(text(event, 'DESCRIPTION')).link
   if (given) return given
-  const links =
-    [text(event, 'URL'), text(event, 'LOCATION'), text(event, 'DESCRIPTION'), text(event, 'X-GOOGLE-CONFERENCE')]
-      .join(' ')
-      .match(/https:\/\/[^\s<>"')\]]+/g) ?? []
-  return links.find(meetingService) ?? null
+  return meetingLinksIn(['URL', 'LOCATION', 'DESCRIPTION', 'X-GOOGLE-CONFERENCE'].map((name) => text(event, name)).join(' '))[0] ?? null
 }
 
 /** An occurrence as the event view shows it; null once it no longer exists. */
@@ -160,8 +158,7 @@ export function event(id: string): CalendarEvent | null {
   const tzid = tzidOf(first(occurrence.event, 'DTSTART'))
   const endTzid = tzidOf(first(occurrence.event, 'DTEND'))
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
-  const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
-  const keptReminders = ownReminders(name.calendar, occurrence.uid)
+  const reminders = remindersOf(name.calendar, occurrence.uid, alarmsOf(occurrence.event, { zones: read.zones, subscribed: source === SUBSCRIPTION }))
   // Parsing succeeds because the start was already read to find the occurrence.
   const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
   return {
@@ -169,12 +166,11 @@ export function event(id: string): CalendarEvent | null {
     description: notesMarkdown(shown.description),
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     // writable: Dispatch can change it. mine: the account's own event rather than an invitation. answer: the owner's RSVP.
-    writable: Boolean(calendar?.writable && source !== SUBSCRIPTION && writerOf(kindOf(source))),
+    writable: Boolean(calendar?.writable),
     kind: (kindOf(source) ?? null) as CalendarEvent['kind'],
     answer: ownAnswer(occurrence.event, ownAddresses) as CalendarEvent['answer'],
     mine: isMine(occurrence.event, ownAddresses),
-    // Reminder offsets in minutes before the start: the event's alarms plus those Dispatch keeps; null when it has none.
-    reminders: alarms || keptReminders.length ? [...(alarms ?? []).map((ms) => Math.round(ms / 60_000)), ...keptReminders] : null,
+    reminders: reminders && reminders.map((ms) => Math.round(ms / 60_000)),
     // A series that repeats in UTC is shown in UTC, so the editor and a rule's end count its days the way the rule does.
     timeZone: knownZone(tzid) ? (tzid as string) : seriesZone(series),
     endTimeZone: knownZone(endTzid) && endTzid !== tzid ? (endTzid as string) : null,
@@ -192,6 +188,6 @@ export function event(id: string): CalendarEvent | null {
     fromGmail: Boolean(first(occurrence.event, FROM_GMAIL)),
     guestsCanModify: Boolean(first(occurrence.event, GUESTS_MODIFY)),
     birthday: text(occurrence.event, BIRTHDAY) ? { born: text(occurrence.event, BIRTHDAY), of: text(occurrence.event, BIRTHDAY_OF) || null } : null,
-    mail: messageOfMid(text(occurrence.event, 'URL')),
+    mail: messageOfLink(text(occurrence.event, 'URL')),
   }
 }

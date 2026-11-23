@@ -22,9 +22,11 @@ function Rows({ ids }: { ids: string[] }) {
 const animate = vi.fn(() => ({ onfinish: null }) as unknown as Animation)
 beforeEach(() => {
   Element.prototype.animate = animate
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: no-preference)' }))
 })
 afterEach(() => {
   delete (Element.prototype as Partial<Element>).animate
+  vi.unstubAllGlobals()
   animate.mockClear()
 })
 

@@ -58,6 +58,10 @@ describe('the names to expect', () => {
   it('are the recipients’ names, and an address read as one', () => {
     expect(namesIn('Anna Weber <anna@example.org>, jonas@example.org', '"Café Rosa" <hi@rosa.de>; Anna Weber <a@b.c>')).toEqual(['Anna Weber', 'Jonas', 'Café Rosa'])
   })
+
+  it('keep a name with a comma whole', () => {
+    expect(namesIn('"Weber, Anna" <anna@weber.de>, ben@example.org')).toEqual(['Anna Weber', 'Ben'])
+  })
 })
 
 describe('names', () => {
@@ -95,7 +99,9 @@ describe('names', () => {
       'On Oct 22, 2026, 4:31 PM, Anna Weber <anna@test.local> wrote:',
       '> Am 21.10.2026 um 09:12 schrieb Grzegorz Nowak <g@nowak.pl>:',
       '>> From: "Siobhan Kelly" <siobhan@example.ie>',
+      '>> Sent: Monday, October 20, 2026 10:02 AM',
       '>> To: Jörg Meier <joerg@example.de>, kathrin.schmidt@example.de',
+      '>> Subject: Plans',
     ].join('\n')
     expect(namesInQuote(quote)).toEqual(['Anna Weber', 'Grzegorz Nowak', 'Siobhan Kelly', 'Jörg Meier', 'Kathrin Schmidt'])
   })

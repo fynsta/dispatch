@@ -1,6 +1,6 @@
 // Six more tours in ⌘K, each of one part of Dispatch, which have you do each thing on your own mail and go on once you
 // have: Triage, Writing, Calendar & Tasks, Search, People and Make it yours.
-async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightClick, drag, body }) => {
+async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightClick, drag, body, menu }) => {
   const seen = []
   const card = () => $('.tour-card h3')?.textContent
   const byText = (selector, text) => [...document.querySelectorAll(selector)].find((el) => el.textContent.includes(text))
@@ -168,7 +168,7 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightCli
   }
   await rightClick($('nav .item.own'))
   await sleep(700)
-  seen.push(`menu: ${[...document.querySelectorAll('.context-menu button')].map((b) => b.textContent).join(' | ')}, card still: ${card()}`)
+  seen.push(`menu: ${menu().join(' | ')}, card still: ${card()}`)
   await click(byText('.context-menu button', 'Color'))
   await until('the palette', () => $('.palette input')).catch(() => null)
   await sleep(900)

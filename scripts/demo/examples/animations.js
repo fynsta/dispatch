@@ -1,8 +1,7 @@
 // Menus and lists that open move: a right-click menu grows out of the pointer and fades when closed, the picked item
 // still lit; an address's suggestions drop out of the field.
-async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field }) => {
+async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field, compose, menuItem }) => {
   const seen = []
-  const item = (label) => [...document.querySelectorAll('.context-menu button')].find((b) => b.firstChild.textContent === label)
   const motion = (el) => el && `${getComputedStyle(el).animationName} from ${getComputedStyle(el).transformOrigin}`
   async function rightClick(el, at) {
     await pointAt(el)
@@ -22,7 +21,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field }) =>
     if (el) ghost = `${getComputedStyle(el).animationName}, lit: ${el.querySelector('.picked')?.firstChild.textContent}`
   })
   watch.observe(document.body, { childList: true })
-  await click(item('Star'))
+  await click(menuItem('Star'))
   watch.disconnect()
   seen.push(`closing: ${ghost}`)
   await sleep(600)
@@ -34,8 +33,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field }) =>
   await sleep(800)
 
   await say('Suggestions drop out of the field', 600)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(900)
+  await compose()
   await typeIn(field('To'), 'an')
   await sleep(150)
   seen.push(`suggestions: ${motion($('.suggestions'))}`)

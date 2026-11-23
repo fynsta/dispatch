@@ -5,13 +5,13 @@ import * as books from './addressbooks.ts'
 import { noDetails } from './details.ts'
 import type { ContactRecord } from './duplicates.ts'
 import { link, linked, linkedWith, contactLinks, syncLinks, unlink } from './links.ts'
-import * as pictures from './pictures.ts'
+import * as saved from './saved.ts'
 import * as providers from './save-contact.ts'
 import { doer, onWrite, reset, settled, waitingOf } from './writing.ts'
 
 // What is written to the providers is save-contact.ts's: here each action is kept, and done once `release` lets it.
 vi.mock('./save-contact.ts', { spy: true })
-vi.mock('./pictures.ts', { spy: true })
+vi.mock('./saved.ts', { spy: true })
 vi.mock('./addressbooks.ts', { spy: true })
 // What the accounts hold now, read again where a copy changed; `records` until a test says otherwise.
 const read = { records: null as unknown[] | null }
@@ -51,9 +51,9 @@ beforeEach(() => {
     mayChange: async () => {},
     contactPicture: async () => ({ type: 'image/jpeg', data: 'AAEC' }),
     lineOf: (place) => `contacts ${place.account ?? place.book}`,
-    nameOf: (place) => place.account ?? place.book,
+    placeName: (place) => place.account ?? place.book,
   })
-  standIn(pictures, { savedRecords: async () => read.records, readSoon: () => {} })
+  standIn(saved, { savedRecords: async () => read.records, readSoon: () => {} })
   standIn(books, { refresh: async () => {} })
   onWrite({ changed: () => {}, notice: (text: string) => notices.push(text) })
   link([gmail, outlook, icloud])
@@ -119,8 +119,8 @@ describe('keeping linked copies in sync', () => {
     // Gmail's new title is seen while what was read of Outlook is minutes old; Outlook has a new number by now.
     const fresh = [anna(gmail, { title: 'Designer' }), anna(outlook, { details: phones('+49 151 9998887') }), anna(icloud)]
     await sync([anna(gmail, { title: 'Designer' }), anna(outlook), anna(icloud)], fresh)
-    expect(pictures.readSoon).toHaveBeenCalledWith('gmail')
-    expect(pictures.readSoon).toHaveBeenCalledWith('outlook')
+    expect(saved.readSoon).toHaveBeenCalledWith('gmail')
+    expect(saved.readSoon).toHaveBeenCalledWith('outlook')
     expect(waitingOf('edit').map((a) => [a.place, a.title, a.details.phones.map((p: { value: string }) => p.value)])).toEqual([
       [gmail, 'Designer', ['+49 151 9998887']],
       [outlook, 'Designer', ['+49 151 9998887']],

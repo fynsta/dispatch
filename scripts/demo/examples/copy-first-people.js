@@ -1,13 +1,12 @@
 // The copy first, the server behind (docs/COPY-FIRST.md), for people: with the mail server away, blocking someone shows at
 // once and her mail goes to Trash; the filter waits for the account, which the sidebar shows offline, and is made once it
 // is back.
-async ({ sleep, until, $, say, press, keydown, click, network }) => {
+async ({ sleep, until, $, say, press, keydown, click, network, menu, menuItem }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
-  const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
-  const choose = (label) => click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith(label)))
+  const choose = (label) => click(menuItem(label))
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
 
   // Every toast that shows, as one may replace another before it is read.

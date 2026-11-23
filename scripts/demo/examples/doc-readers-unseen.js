@@ -1,10 +1,9 @@
 // A linked document whose readers Drive doesn't show (someone else's file) is named in the note beside one not shared
 // with the recipient; sending asks only about the second. Run with PROVIDERS=1 and SHOTS=<folder> for stills.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, field, top, body, paste, shot }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, field, top, body, paste, shot, compose }) => {
   const seen = []
   await say('Two documents for Anna', 1200)
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@northwind.test')
   keyHere('Enter')
   await typeIn(field('Subject'), 'Budget and script')

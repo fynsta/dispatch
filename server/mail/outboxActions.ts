@@ -18,7 +18,7 @@ import type { Folder, Moved as ApiMoved } from '../api/mail.js'
 
 export type Flag = '\\Seen' | '\\Flagged' | '\\Answered' | '$Forwarded' | '$MDNSent'
 
-export type To = { role?: string; path?: string }
+export type To = { role?: string; path?: string; forGood?: boolean }
 
 export type Thread = { threadId?: string | null; ids?: string[] }
 

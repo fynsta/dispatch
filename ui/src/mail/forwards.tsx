@@ -10,9 +10,9 @@ import { displayName } from '../../../server/text/addresses.ts'
 import { Avatar } from '../components/Avatar'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { t } from '../i18n'
-import { stamp } from '../times'
+import { describe } from '../times'
 import { forwardInText, mayForward, wrapForwards, type ForwardHeader } from '../../../server/mail/forwarded.ts'
-import { parseMailto } from '../compose/mailto'
+import { parseMailto } from '../../../server/mail/mailto.ts'
 import { linkify } from './links'
 import { Named, recipientName, senderName } from './Recipients'
 import type { Person } from '../../../server/api/mail.js'
@@ -24,7 +24,7 @@ const toOf = (to: Person[], own: Own) => (to.length ? t('to {name}', { name: to.
 /** The header's date formatted for the UI if it parses; otherwise as the forwarding app wrote it. */
 function shownDate(date: string) {
   const time = Date.parse(date.replace(/\s+at\s+/i, ' '))
-  return Number.isNaN(time) ? date : stamp(new Date(time))
+  return Number.isNaN(time) ? date : describe(new Date(time))
 }
 
 // Lucide's forward icon as raw SVG, since the frame has no React.
@@ -59,7 +59,7 @@ export function markForwards(html: string, subject: string, own: Own): string | 
 }
 
 /** The person a card's sender link in the frame refers to. */
-export const personOf = (link: HTMLAnchorElement): Person => ({ name: link.dataset.name, address: parseMailto(link.href).to })
+export const forwardSenderOf = (link: HTMLAnchorElement): Person => ({ name: link.dataset.name, address: parseMailto(link.href).to })
 
 type Actions = { own: Own; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 

@@ -32,7 +32,6 @@ export default {
   Invitation: 'Einladung',
   Accepted: 'Zugesagt',
   Declined: 'Abgesagt',
-  'Not answered': 'Nicht beantwortet',
   'Passed on': 'Weitergegeben',
   Answer: 'Antwort',
   '{n} other guest': '{n} weiterer Gast',

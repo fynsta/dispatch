@@ -11,6 +11,9 @@ export type NewContactFields = { name: string; address: string; organization: st
 /** Where a new contact can be saved: a Google or Microsoft account's contacts, or a writable CardDAV address book. */
 export type ContactPlace = Account | AddressBook
 
+/** The address books contacts and groups can be written to. */
+export const writableBooks = (books: AddressBook[]) => books.filter((b) => b.kind === 'carddav' && b.writable)
+
 const placeKey = (place: ContactPlace) => ('email' in place ? `account:${place.id}` : `book:${place.id}`)
 
 /**
@@ -39,7 +42,7 @@ export function NewContactSheet({ places, start = '', onSave, onManage, onClose 
   }
 
   return (
-    <Dialog as="form" className="sheet new-contact" label={t('New contact')} onClose={onClose} onSubmit={submit}>
+    <Dialog as="form" className="sheet new-contact" label={t('New contact')} onClose={onClose} onSubmit={submit} noValidate>
       <CloseButton onClick={onClose} />
       <h2>{t('New contact')}</h2>
       <label className="stacked">

@@ -8,6 +8,7 @@ import { startServerProcess } from './desktop/server.ts'
 import { quickLook, removePreviews, thumbnail } from './desktop/previews.ts'
 import { createUpdates } from './server/system/updates.ts'
 import { messageLink } from './server/system/dispatchLinks.ts'
+import { within } from './server/scheduler.ts'
 import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
@@ -345,7 +346,7 @@ app.on('will-quit', (event) => {
   server
     .holding()
     .catch(() => false)
-    .then((holding: boolean) => Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, holding ? 15_000 : 3000))]))
+    .then((holding: boolean) => within(server.close(), holding ? 15_000 : 3000))
     .catch(() => {})
     .finally(() => app.quit())
 })

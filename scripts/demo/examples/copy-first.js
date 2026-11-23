@@ -1,7 +1,7 @@
 // The copy first, the server behind (docs/COPY-FIRST.md): on Gmail, mail marked done leaves the inbox and its count at
 // once, a folder shows as soon as it is made, and a name Gmail would refuse isn't taken as it is typed. Run with
 // PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
@@ -25,7 +25,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn }) => {
   seen.push(`done: count ${before} → ${unread()} after ${Date.now() - started} ms of the page's time; inbox: ${subjects()}`)
   await say('It leaves the inbox and its count at once; Gmail hears of it behind', 2600)
 
-  const rows = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim()).join(' | ')
+  const rows = () => paletteItems().join(' | ')
   await say('⌘K → New folder, with two spaces in its name')
   await command('New folder')
   await typeIn(input(), 'Receipts  2026', 80)

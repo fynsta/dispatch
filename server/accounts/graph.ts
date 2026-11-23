@@ -47,9 +47,9 @@ export const UPLOAD_SCOPE = 'https://graph.microsoft.com/Files.ReadWrite'
 
 /**
  * Whether `error` is Microsoft refusing a token for scopes not granted yet: AADSTS65001 when no one has consented to them,
- * others, such as AADSTS90094, when only an admin can.
+ * 65004 when the user declined, 90094 and 90095 when only an admin can. Other codes, such as an expired sign-in, aren't.
  */
-export const notConsented = (error: unknown) => /AADSTS\d+/.test((error as Error)?.message ?? '')
+export const notConsented = (error: unknown) => /AADSTS(?:65001|65004|90094|90095)\b/.test((error as Error)?.message ?? '')
 
 /** Graph's path for a user other than the signed-in one, by address: `users/<address>`. */
 export const graphUser = (address: string) => `users/${encodeURIComponent(address).replace('%40', '@')}`

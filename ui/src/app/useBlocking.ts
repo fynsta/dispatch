@@ -33,7 +33,7 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
       const moved = gone.length ? call('POST /api/move', { items: gone.map(itemOf), to: 'spam' }) : Promise.resolve({ undo: [] as Moved[] })
       remember({
         run: async () => {
-          await unblockPerson(address, false)
+          await unblock(address)
           const { undo } = await moved
           if (undo.length) await call('POST /api/restore', { moves: undo })
           latestLoad.current('merge')
@@ -50,11 +50,14 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
     }
   }
 
-  async function unblockPerson(address: string, tell = true) {
+  const unblock = async (address: string) => (await call('POST /api/unblock', { address }), await refreshBlocked())
+
+  /** Unblocks someone; Z blocks them again, leaving their mail where it is now. */
+  async function unblockPerson(address: string, name = address) {
     try {
-      await call('POST /api/unblock', { address })
-      await refreshBlocked()
-      if (tell) notify(t('{name} is no longer blocked', { name: address }))
+      await unblock(address)
+      remember({ run: async () => (await call('POST /api/block', { address }), await refreshBlocked(), listAgain(), notify(t('Blocked {name}', { name }))) })
+      notify(t('{name} is no longer blocked', { name }), true)
     } catch (e) {
       notify((e as Error).message)
     }

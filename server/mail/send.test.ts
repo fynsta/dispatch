@@ -594,13 +594,13 @@ describe('send', () => {
       fetch.mockResolvedValueOnce(respond(400, { error: { code: 400, message: 'Invalid To header' } }))
       await expect(send(gmailAccount(), draft())).rejects.toThrow('Invalid To header')
       fetch.mockResolvedValueOnce(new Response('', { status: 503 }))
-      await expect(send(gmailAccount(), draft())).rejects.toThrow('Gmail refused the message (503).')
+      await expect(send(gmailAccount(), draft())).rejects.toMatchObject({ message: 'Gmail answered 503.', status: 503 })
     })
 
-    it('fails as the network does when Gmail can’t be reached', async () => {
+    it('says Gmail can’t be reached as every request does', async () => {
       const offline = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND gmail.googleapis.com'), { code: 'ENOTFOUND' }) })
       fetch.mockRejectedValueOnce(offline)
-      await expect(send(gmailAccount(), draft())).rejects.toBe(offline)
+      await expect(send(gmailAccount(), draft())).rejects.toMatchObject({ message: 'Couldn’t reach Gmail.', unreachable: true, cause: offline })
     })
   })
 
@@ -664,8 +664,8 @@ describe('send', () => {
     const refused = listAccounts().find((a) => a.id === shared.id).sendRefused
     expect(refused).toMatch(/^\d{4}-\d\d-\d\dT/)
     // Another failure says nothing of Send As, and leaves it as it was.
-    sendMime.mockRejectedValueOnce(new Error('Microsoft refused the message (500).'))
-    await expect(send(shared, draft())).rejects.toThrow('(500)')
+    sendMime.mockRejectedValueOnce(new Error('Microsoft answered 500.'))
+    await expect(send(shared, draft())).rejects.toThrow('500')
     expect(listAccounts().find((a) => a.id === shared.id).sendRefused).toBe(refused)
     await send(shared, draft())
     expect(listAccounts().find((a) => a.id === shared.id).sendRefused).toBeUndefined()

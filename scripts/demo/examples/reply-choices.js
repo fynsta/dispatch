@@ -1,6 +1,6 @@
 // Replying to the message chosen in a conversation, quoting only the text selected in it, forwarding the whole
 // conversation, and Send and mark done.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, body, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, body, top, sent }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const sections = () => [...document.querySelectorAll('section.reader-message')]
@@ -16,7 +16,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => r.textContent)
   const send = async () => {
     await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-    await sleep(6500)
+    await sent()
   }
 
   await say('Replying in a conversation', 1600)

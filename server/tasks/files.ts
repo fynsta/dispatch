@@ -2,6 +2,8 @@
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
+import { safeName } from '../text/filenames.ts'
+import { fileType } from '../mail/filekinds.ts'
 import { data, row, waiting, type FileRow } from './db.ts'
 import { task } from './reading.ts'
 import { writerFor } from './sources.ts'
@@ -25,10 +27,10 @@ export async function attach(id: string, given: TaskUpload) {
   if (before.parent) throw new Error(t('A step can’t have files.'))
   const { list, source } = writerFor(before.list)
   if (source && !source.KEEPS.files) throw new Error(t('{list} keeps no files.', { list: list.name }))
-  const content = typeof given.content === 'string' ? given.content : ''
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) throw new Error(t('That file could not be read.'))
-  const name = String(given.filename ?? '').replace(/[\\/\r\n"]/g, '_').trim() || 'file'
-  const type = typeof given.contentType === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(given.contentType) ? given.contentType : 'application/octet-stream'
+  const { content } = given
+  if (typeof content !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(content)) throw new Error(t('That file could not be read.'))
+  const name = safeName(given.filename, 'file')
+  const type = fileType(given.contentType)
   const size = Buffer.from(content, 'base64').length
   const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
   if (size > most) throw new Error(t('{file} is too large for {list}, which takes files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))

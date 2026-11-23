@@ -14,6 +14,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { parseArgs } from 'node:util'
 import { gunzipSync } from 'node:zlib'
 import { parseHTML } from 'linkedom'
+import { escapeRegExp } from '../server/text/patterns.ts'
 
 // Attributes that point elsewhere, track or script; the rest, how the mail sets its text out, stays.
 const DROPPED = /^(?:href|src|srcset|background|action|ping|on\w+|data-[\w-]*|xmlns(?::\w+)?)$/i
@@ -44,7 +45,7 @@ export function anonymizer(seed, names, code = null) {
     if (!seen.has(s)) seen.set(s, make(s))
     return seen.get(s)
   }
-  const replacements = names.map(([from, to]) => [new RegExp(`(?<![\\p{L}\\p{N}])${escape(from)}(?![\\p{L}\\p{N}])`, 'giu'), to])
+  const replacements = names.map(([from, to]) => [new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(from)}(?![\\p{L}\\p{N}])`, 'giu'), to])
   const fake = code && swap(code)
   // The code as the mail may show it, with spaces or hyphens between its characters.
   const shown = code && new RegExp([...code.replace(/[ -]/g, '')].map(escape).join('[ -]?'), 'g')
@@ -74,7 +75,6 @@ export function anonymizer(seed, names, code = null) {
   return { text, code: fake && fake.replace(/[ -]/g, '') }
 }
 
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The HTML with its words swapped by `text`, without its links, scripts and comments. */
 export function cleanHtml(html, text) {

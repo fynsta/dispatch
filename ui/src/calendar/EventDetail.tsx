@@ -1,22 +1,22 @@
-import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Phone, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Cake, Copy, FolderInput, Mail, MapPin, Paperclip, Pencil, Phone, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { splitNotes, type DialIn } from '../../../server/calendar/notes.ts'
 import { NotesEditor } from '../compose/NotesEditor'
 import { browse } from '../browser'
-import { toClipboard } from '../clipboard'
+import { useCopied } from '../clipboard'
 import { turns } from '../../../server/contacts/details.ts'
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
-import { eventStyle, meetingName, whenOf } from './calendar'
+import { eventStyle, meetingName } from './calendar'
 import { msOf } from '../../../server/text/dates.ts'
 import { repeatText } from './repeat'
-import { ANSWERS } from './answers'
+import { ANSWERS, GUEST_ANSWERS } from './answers'
 import { EventFileCards } from './EventFiles'
 import { dayDraft, slotDraft } from './eventDrafts'
-import { clock } from '../times'
+import { clock, dayText, spanText } from '../times'
 import { type EventActions } from './Events'
 import { bookingText } from '../mail/bookingText'
-import { locale, t, tn } from '../i18n'
+import { t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import { MailCard } from '../components/MailCard'
@@ -26,8 +26,7 @@ import { linkify } from '../mail/links'
 import { Action } from '../components/Action'
 import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
-import { phrase } from '../../../server/text/i18n.ts'
-import { movable } from '../../../server/calendar/drafted.ts'
+import { answerable, movable } from '../../../server/calendar/drafted.ts'
 
 /** Renders an event's place: URLs become links, a place naming the meeting service links to the meeting, otherwise it opens in the map app. */
 function placeOf(place: string, meeting: string | null) {
@@ -74,18 +73,41 @@ function DialInFacts({ dialIn }: { dialIn: DialIn }) {
 }
 
 function CopiedOnClick({ label, shown, copies = shown }: { label?: string; shown: string; copies?: string }) {
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopied(copies)
   return (
-    <button className="event-dial-code" title={t('Copy')} onClick={() => void toClipboard(copies).then(setCopied)}>
+    <button className="event-dial-code" title={t('Copy')} onClick={() => void copy(copies)}>
       {label && <span className="muted">{label}</span>} {copied ? t('Copied') : shown}
     </button>
   )
 }
 
-const GUEST_ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
-/** One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows them in People. */
-export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
+type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-duplicate' | 'calendar-delete'
+const ICONS: Record<EventActionId, ReactElement> = {
+  'calendar-edit': <Pencil size={16} />,
+  'calendar-move': <FolderInput size={16} />,
+  'calendar-duplicate': <Copy size={16} />,
+  'calendar-delete': <Trash2 size={16} />,
+}
+
+/**
+ * What may be done to an event, by shortcut ID: its page's buttons and its menu take it from here. Its keys run the same
+ * actions whatever this says, and they say why where they can't.
+ */
+function onEvent(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
+  return {
+    'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
+    'calendar-move': { label: t('Move to calendar…'), available: event.writable && movable(event), run: () => actions.moveTo(event.id) },
+    'calendar-duplicate': { label: t('Duplicate'), available: true, run: () => actions.duplicate(event.id) },
+    'calendar-delete': { label: t('Delete'), available: event.writable && (event.mine || event.cancelled), run: () => actions.remove(event) },
+  }
+}
+
+/**
+ * One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows
+ * them in People. `keyed` shows the calendar's keys, which do other things in the day panel beside the mail.
+ */
+export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, keyed, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; keyed?: boolean; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The booking mail behind the event; Gmail adds flights and stays to the calendar without the mail's details.
@@ -100,7 +122,6 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   }
   useCalled('GET /api/event/booking', [{ id }], [id], setBooking)
   useCalled('GET /api/event', [{ id }], [id, version], (e) => (setEvent(e), setError(null)), { failed: (e) => setError(e.message) })
-  const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   const head = event ?? occurrence
   const at = head ? new Date(msOf(head.start)) : new Date()
   const organizes = (a: { address?: string }) => !!a.address && a.address === event?.organizer?.address
@@ -111,13 +132,11 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   return (
     <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
       <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
-        {actions && event?.writable && (
-          <>
-            <Action icon={<Pencil size={16} />} label={t('Edit')} keys={key('calendar-edit')} onClick={() => actions.edit(event.id)} />
-            <Action icon={<Copy size={16} />} label={t('Duplicate')} keys={key('calendar-duplicate')} onClick={() => actions.duplicate(event.id)} />
-            {(event.mine || event.cancelled) && <Action icon={<Trash2 size={16} />} label={t('Delete')} keys={key('calendar-delete')} onClick={() => actions.remove(event)} />}
-          </>
-        )}
+        {actions &&
+          event &&
+          Object.entries(onEvent(event, actions)).map(
+            ([id, action]) => action.available && <Action key={id} icon={ICONS[id as EventActionId]} label={action.label} keys={keyed ? key(id) : undefined} onClick={action.run} />,
+          )}
         <Action icon={<X size={16} />} label={t('Close')} keys="Esc" className="event-detail-close" onClick={onClose} />
       </div>
       {error && <p className="error">{error}</p>}
@@ -125,9 +144,9 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
         <header className="event-detail-head">
           {event?.cancelled && <p className="event-detail-state">{t('Cancelled')}</p>}
           <h2 className={event?.cancelled ? 'cancelled' : undefined}>{head.summary || t('Untitled event')}</h2>
-          <p className="event-detail-day">{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(at)}</p>
+          <p className="event-detail-day">{dayText(at)}</p>
           <p className="event-detail-time">
-            {whenOf({ start: head.start, end: head.end ?? head.start, allDay: head.allDay }, at)}
+            {spanText(head, { within: true })}
             {head.repeats && (
               <span className="event-detail-repeats">
                 <Repeat size={12} /> {event?.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}
@@ -153,7 +172,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
               <Video size={15} /> {t('Join {meeting}', { meeting: meetingName(event.meeting) })}
             </a>
           )}
-          {actions && invited && (
+          {actions && answerable(event) && (
             <div className="event-going">
               <span>{t('Going?')}</span>
               <div className="segmented" role="group" aria-label={t('Going?')}>
@@ -274,12 +293,12 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   )
 }
 
-/** Right-click menu of an event: open, edit, duplicate, delete, join, and answer (for invitations). Items depend on the loaded event, which says whether it is the user's own. */
+/** Right-click menu of an event, or `.`: open, join, what `onEvent` allows, and answer (for invitations), each with its key where `keyed`. */
 function EventMenu({
   occurrence,
   x,
   y,
-  writable,
+  keyed,
   actions,
   onOpen,
   onClose,
@@ -287,69 +306,36 @@ function EventMenu({
   occurrence: Occurrence
   x: number
   y: number
-  writable: boolean
+  keyed?: boolean
   actions: EventActions
   onOpen: (o: Occurrence) => void
   onClose: () => void
 }) {
+  const key = useKey()
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   useCalled('GET /api/event', [{ id: occurrence.id }], [occurrence.id], setEvent, { failed: onClose })
   if (!event) return null
-  const items = [
-    {
-      id: 'event-open',
-      label: t('Open'),
-      group: 'Event',
-      run: () => onOpen(occurrence),
-    },
-    ...(event.meeting
-      ? [
-          {
-            id: 'event-join',
-            ...named('Join {meeting}', { meeting: meetingName(event.meeting) }),
-            group: 'Event',
-            run: () => browse(event.meeting!),
-          },
-        ]
+  const keys = (id: string) => (keyed ? key(id) : undefined)
+  const on = onEvent(event, actions)
+  const item = (id: EventActionId, more?: Partial<Command>): Command[] => (on[id].available ? [{ id, label: on[id].label, group: 'Event', keys: keys(id), run: on[id].run, ...more }] : [])
+  const items: Command[] = [
+    { id: 'event-open', label: t('Open'), group: 'Event', keys: keys('calendar-open'), run: () => onOpen(occurrence) },
+    ...(event.meeting ? [{ id: 'event-join', ...named('Join {meeting}', { meeting: meetingName(event.meeting) }), group: 'Event', run: () => browse(event.meeting!) }] : []),
+    ...item('calendar-edit'),
+    ...item('calendar-move'),
+    ...item('calendar-duplicate'),
+    ...(answerable(event)
+      ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, going, key: answerKey }) => ({
+          id: `event-${value}`,
+          label: t(going),
+          group: 'Event',
+          keys: keys(answerKey),
+          run: () => actions.answer(event, value),
+        }))
       : []),
-    ...(writable && event.mine
-      ? [
-          {
-            id: 'event-edit',
-            label: t('Edit…'),
-            group: 'Event',
-            run: () => actions.edit(event.id),
-          },
-          ...(movable(event) ? [{ id: 'event-move', label: t('Move to calendar…'), group: 'Event', run: () => actions.moveTo(event) }] : []),
-        ]
-      : []),
-    {
-      id: 'event-duplicate',
-      label: t('Duplicate…'),
-      group: 'Event',
-      run: () => actions.duplicate(event.id),
-    },
-    ...(writable && !event.mine && event.answer && !event.cancelled
-      ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, going }) => ({
-            id: `event-${value}`,
-            label: t(going),
-            group: 'Event',
-            run: () => actions.answer(event, value),
-          }))
-      : []),
-    ...(writable && (event.mine || event.cancelled)
-      ? [
-          {
-            id: 'event-delete',
-            label: t('Delete…'),
-            group: 'Event',
-            danger: true,
-            run: () => actions.remove(event),
-          },
-        ]
-      : []),
+    ...item('calendar-delete', { danger: true }),
   ]
-  return <ContextMenu x={x} y={y} items={items} onClose={onClose} />
+  return <ContextMenu x={x} y={y} items={items} withKeys={keyed} onClose={onClose} />
 }
 
 /** A right-click on empty time (`at`) or on a day with no time (`at` null). */
@@ -359,7 +345,7 @@ export type EmptyMenu = (day: Date, at: Date | null, x: number, y: number) => vo
  * The right-click menus of a calendar's events and of its empty time and days, which offer a new event there; `menus`
  * renders the one open. Empty space has no menu while no calendar can take events.
  */
-export function useEventMenus({ writable, actions, onOpen, onPick }: { writable: Set<string>; actions: EventActions; onOpen: (o: Occurrence) => void; onPick?: (o: Occurrence) => void }) {
+export function useEventMenus({ writable, keyed, actions, onOpen, onPick }: { writable: Set<string>; keyed?: boolean; actions: EventActions; onOpen: (o: Occurrence) => void; onPick?: (o: Occurrence) => void }) {
   const [event, setEvent] = useState<{ occurrence: Occurrence; x: number; y: number } | null>(null)
   const [empty, setEmpty] = useState<{ items: Command[]; x: number; y: number } | null>(null)
   const onMenu = (occurrence: Occurrence, x: number, y: number) => (onPick?.(occurrence), setEvent({ occurrence, x, y }))
@@ -376,7 +362,7 @@ export function useEventMenus({ writable, actions, onOpen, onPick }: { writable:
     : undefined
   const menus = (
     <>
-      {event && <EventMenu {...event} writable={writable.has(event.occurrence.calendar)} actions={actions} onOpen={onOpen} onClose={() => setEvent(null)} />}
+      {event && <EventMenu {...event} keyed={keyed} actions={actions} onOpen={onOpen} onClose={() => setEvent(null)} />}
       {empty && <ContextMenu {...empty} onClose={() => setEmpty(null)} />}
     </>
   )

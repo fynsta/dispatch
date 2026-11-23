@@ -3,6 +3,7 @@
  * posting address, or NO for lists that take no mail (announcements).
  */
 
+import libmime from 'libmime'
 import { headerIn } from '../text/mime.ts'
 import type { MailingList } from '../api/mail.js'
 
@@ -20,7 +21,7 @@ export function listIdOf(headers: string) {
 export function listOf(headers: string): MailingList | null {
   const id = listIdOf(headers)
   if (!id) return null
-  const name = valueIn(headers, 'list-id').replace(/<[^<>]*>\s*$/, '').trim().replace(/^"(.*)"$/, '$1') || id
+  const name = libmime.decodeWords(valueIn(headers, 'list-id').replace(/<[^<>]*>\s*$/, '').trim().replace(/^"(.*)"$/, '$1')) || id
   const post = valueIn(headers, 'list-post').match(/<mailto:([^>?]+)/i)?.[1]
   return { id, name, ...(post && { post: decodeURIComponent(post) }) }
 }

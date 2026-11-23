@@ -1,14 +1,13 @@
 import { getSecret } from '../secrets.ts'
-import { getDomain } from 'tldts'
-import { absolute, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../net/dav.ts'
+import { absolute, discover, request as davRequest, responses, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../net/dav.ts'
 import { hostOf } from '../net/hosts.ts'
 import { hexColor } from '../colors.ts'
 import { t } from '../text/words.ts'
+import { loginOf } from '../accounts/names.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'
 import type { CalendarRow, OccurrenceKey, Resource } from './copy.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
-import { domainOf } from '../text/addresses.ts'
 
 /*
  * Calendars of password accounts on a CalDAV server (RFC 4791), e.g. iCloud, Fastmail, Nextcloud. The server is found
@@ -19,13 +18,6 @@ import { domainOf } from '../text/addresses.ts'
 
 // Events fetched per calendar-multiget request.
 const BATCH = 50
-// CalDAV URLs for hosts whose mail domain has no /.well-known/caldav.
-const KNOWN = [
-  { mail: /(^|\.)mail\.me\.com$|(^|\.)icloud\.com$/i, url: 'https://caldav.icloud.com/' },
-  { mail: /(^|\.)fastmail\.com$/i, url: 'https://caldav.fastmail.com/dav/' },
-  { mail: /(^|\.)mailbox\.org$/i, url: 'https://dav.mailbox.org/caldav/' },
-  { mail: /(^|\.)posteo\.de$/i, url: 'https://posteo.de:8443/' },
-]
 
 /** An account as stored in accounts.json; `calendar.url` is the CalDAV calendar home. */
 export type CalendarAccount = Omit<Account, 'calendar'> & { username?: string; imap?: Server; calendar?: { url: string } | null }
@@ -47,59 +39,17 @@ export const of = (account: CalendarAccount | null | undefined) => account?.kind
  * calendar URL or, while discovering it, to the site named by `site`.
  */
 const request = (account: CalendarAccount, url: string, { site, ...options } = ({} as RequestOptions & { site?: string })) =>
-  davRequest({ user: account.username || account.email, password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event', site: site ?? account.calendar?.url }, url, options)
+  davRequest({ user: loginOf(account), password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event', site: site ?? account.calendar?.url }, url, options)
 
-/**
- * The URLs to try for an account's calendar server: the one given, else the known provider's, the email domain's
- * .well-known/caldav and the mail host's. The password is sent to each, so the domain's website is tried only when the
- * mail server is on that domain too; a domain whose mail is hosted elsewhere (e.g. Fastmail) may have any website.
- */
-export function candidates(account: CalendarAccount, given?: string) {
-  if (given) return [/^[a-z]+:\/\//i.test(given) ? given : `https://${given}`]
-  const domain = domainOf(account.email)
-  const mailHost = account.imap?.host
-  const hosts = ([mailHost, domain].filter(Boolean) as string[])
-  const known = KNOWN.find((k) => hosts.some((h) => k.mail.test(h)))
-  const ownDomain = !mailHost || getDomain(mailHost) === getDomain(domain)
-  return [...new Set([...(known ? [known.url] : []), ...(ownDomain ? [`https://${domain}/.well-known/caldav`] : []), ...(mailHost ? [`https://${mailHost}/.well-known/caldav`] : [])])]
-}
-
-/** The calendar home of the account on the server at `url`, found directly or via its current-user-principal. */
-async function homeAt(account: CalendarAccount, url: string): Promise<string> {
-  const ask = (props: string) => xml(`<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop>${props}</d:prop></d:propfind>`)
-  // Addresses the server returns must stay on its site, so the password is never sent elsewhere.
-  const within = (address: string) => (sameSite(url, address) ? address : Promise.reject(new Error(t('{host} names a calendar server on another site, so Dispatch did not go there.', { host: hostOf(url) }))))
-  const first = await request(account, url, { site: url, depth: 0, body: ask('<d:current-user-principal/><c:calendar-home-set/>') })
-  const [here] = responses(first.text)
-  const home = hrefOf(here?.props['calendar-home-set'])
-  if (home) return within(absolute(home, first.url))
-  const principal = hrefOf(here?.props['current-user-principal'])
-  if (!principal) throw new Error(t('{host} keeps no calendars for this account.', { host: hostOf(url) }))
-  const second = await request(account, absolute(principal, first.url), { site: url, depth: 0, body: ask('<c:calendar-home-set/>') })
-  const found = hrefOf(responses(second.text)[0]?.props['calendar-home-set'])
-  if (!found) throw new Error(t('{host} keeps no calendars for this account.', { host: hostOf(url) }))
-  return within(absolute(found, second.url))
-}
-
-/**
- * Finds the account's calendar server at `given` or the usual places and returns its calendar home, which the account
- * stores as `calendar.url`. When no address works, throws the first failure.
- */
-export async function find(account: CalendarAccount, given?: string) {
-  let failure: unknown
-  for (const url of candidates(account, given)) {
-    try {
-      const home = await homeAt(account, url)
-      if ((await calendars({ ...account, calendar: { url: home } })).length) return home
-      failure ??= new Error(t('{host} has no calendars for this account.', { host: hostOf(url) }))
-    } catch (error) {
-      // A wrong password fails the same way at every address, so stop.
-      if ((error as { status?: number }).status === 401) throw error
-      failure ??= error
-    }
-  }
-  throw failure ?? new Error(t('There is no calendar server for this account.'))
-}
+/** Finds the account's calendar server at `given` or the usual places (see `discover`) and returns its calendar home, which the account stores as `calendar.url`. */
+export const find = (account: CalendarAccount, given?: string) =>
+  discover('caldav', {
+    email: account.email,
+    given,
+    host: account.imap?.host,
+    ask: (url, options) => request(account, url, options),
+    holds: async (home) => (await calendars({ ...account, calendar: { url: home } })).length > 0,
+  })
 
 /** The event calendars in the account's calendar home; CalDAV marks no default, so the first named as servers name theirs is `main`. */
 export async function calendars(account: CalendarAccount) {
@@ -228,11 +178,7 @@ export async function put(account: CalendarAccount, href: string, ics: string, {
 
 /** Deletes the event at `href`, only if it still has `etag`; an already-deleted event is not an error. */
 export async function remove(account: CalendarAccount, href: string, { etag } = ({} as { etag?: string | null })) {
-  try {
-    await request(account, href, { method: 'DELETE', headers: etag ? { 'if-match': etag } : {} })
-  } catch (error) {
-    if ((error as { status?: number }).status !== 404) throw error
-  }
+  await request(account, href, { method: 'DELETE', headers: etag ? { 'if-match': etag } : {} })
 }
 
 const scheduling: Map<string, boolean> = new Map()

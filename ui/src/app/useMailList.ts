@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { call, FEEDS } from '../api'
-import type { View } from './view'
+import { call } from '../api'
+import { listKey, type View } from './view'
 import { hideSplash } from '../splash'
-import { t } from '../i18n'
-import { idsOf, newestFirst, pickedAfter, sizeKey, threadsOf, type Thread } from '../mail/threads'
+import { locale, t } from '../i18n'
+import { idsOf, pickedAfter, sizeKey, threadsOf, type Thread } from '../mail/threads'
+import { EVERY, FEEDS, newestFirst } from '../../../server/mail/listed.ts'
+import { clamp } from '../../../server/numbers.ts'
 import { withOwn } from '../mail/conversations'
 import { useData } from './data'
 import { useAsked } from '../useCalled'
 import type { Cursor, Summary } from '../../../server/api/mail.js'
-
-/** Identifies the list a view and search show, so a message waiting to open can be tied to it. */
-export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])
 
 /**
  * Keeps the user's immediate changes to messages (moved out of the list, flagged) applied to pages loaded meanwhile,
@@ -119,7 +118,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
   // The selection follows its conversation as mail comes and goes; if that conversation left the list, the index stays where it was.
   const lastIndex = useRef(0)
-  const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(0, threads.length - 1))
+  const index = found >= 0 ? found : clamp(lastIndex.current, 0, Math.max(0, threads.length - 1))
   if (found >= 0) lastIndex.current = found
   const aloneOpen = reading && alone?.thread.messages.some((m) => m.id === selectedId) ? alone : null
   const opened = reading && found >= 0 ? threads[found] : (aloneOpen?.thread ?? null)
@@ -381,7 +380,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
       covered.current = new Set(listed.current.map((t) => t.id))
       setEverything(threadsOf(asLeft(found.messages, started)))
       found.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
-      if (found.more) notify(t('Selected the newest {n} of each account', { n: (10000).toLocaleString() }))
+      if (found.more) notify(t('Selected the newest {n} of each account', { n: EVERY.toLocaleString(locale()) }))
     } catch (e) {
       notify((e as Error).message)
     } finally {

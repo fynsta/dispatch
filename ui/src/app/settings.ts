@@ -5,7 +5,7 @@ import { moved } from '../order'
 import { sectionOrder } from './sections'
 import type { SectionId, Switched } from '../../../server/sections.ts'
 import type { AccountChanges } from '../settings/AccountSettings'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Appearance, Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { useData } from './data'
 
@@ -16,8 +16,8 @@ const NOT_YET = {
   linux: phrase('Your desktop kept its mail app: pick Dispatch in its Default Applications'),
 }
 
-/** Settings actions: open at login, updates, default mail app, signatures, identities, account changes. */
-export function useSettingsActions() {
+/** Settings actions: open at login, updates, default mail app, signatures, identities, account changes, trusting senders. */
+export function useSettingsActions({ recheckSafety }: { recheckSafety: () => void }) {
   const { setDesktop, notify, saveSettings, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
   async function openAtLogin(on: boolean) {
     try {
@@ -74,5 +74,19 @@ export function useSettingsActions() {
   function moveSection(from: SectionId, to: SectionId, after: boolean) {
     saveSettings({ sectionOrder: moved(sectionOrder(settings), from, to, after) })
   }
-  return { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection, moveSection }
+
+  /** Where mail opens: in the list's place, or to the right of or below it. */
+  const placeReader = (readingPane: NonNullable<Appearance['readingPane']>) => saveSettings({ appearance: { ...settings.appearance, readingPane } })
+
+  /** Dismisses a warning for good: for one message (by Message-ID) or for all mail from a sender (by address). */
+  function dismissWarning(how: { messageId: string } | { sender: string }) {
+    saveSettings(
+      'sender' in how
+        ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
+        : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] },
+      recheckSafety,
+    )
+  }
+
+  return { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection, moveSection, placeReader, dismissWarning }
 }

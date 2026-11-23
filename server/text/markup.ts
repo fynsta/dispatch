@@ -1,4 +1,5 @@
 import { parseHTML } from 'linkedom'
+import { decodeEntities } from './html.ts'
 
 /*
  * Reads the schema.org items that senders embed in HTML for Gmail, as JSON-LD or microdata: ViewAction (actions.ts),
@@ -23,8 +24,7 @@ export function itemsOf(html: string, type: string) {
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
     // Booking.com's JSON-LD has raw line breaks inside strings, which JSON forbids; Airbnb's is HTML-escaped ("&quot;").
     const text = script.textContent
-    const unescaped = text.replace(/&(quot|amp|lt|gt|apos|#39);/g, (_, e: 'quot' | 'amp' | 'lt' | 'gt' | 'apos' | '#39') => ({ quot: '"', amp: '&', lt: '<', gt: '>', apos: "'", '#39': "'" })[e])
-    for (const json of [text, text.replace(/[\u0000-\u001f]+/g, ' '), unescaped.replace(/[\u0000-\u001f]+/g, ' ')]) {
+    for (const json of [text, text.replace(/[\u0000-\u001f]+/g, ' '), decodeEntities(text).replace(/[\u0000-\u001f]+/g, ' ')]) {
       try {
         visit(JSON.parse(json))
         break
@@ -44,7 +44,7 @@ export function itemsOf(html: string, type: string) {
 export const first = (value: any) => (Array.isArray(value) ? value[0] : value)
 
 /** The name of a thing (a place, a company, a team), which may be given as an item with a `name` or as the name alone. */
-export const nameOf = (thing: any) => (thing && typeof thing === 'object' ? first(thing.name) : thing)
+export const itemName = (thing: any) => (thing && typeof thing === 'object' ? first(thing.name) : thing)
 
 /** A reservation's booking reference. */
 export const referenceOf = (item: Item) => first(item.reservationNumber) || first(item.reservationId)

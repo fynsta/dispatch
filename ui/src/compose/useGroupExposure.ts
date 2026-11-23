@@ -1,8 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useMemo, useState } from 'react'
-import { addressIn } from '../../../server/text/addresses.ts'
+import { addressesIn, addressIn, entriesIn, lineWithout } from '../../../server/text/addresses.ts'
 import { loadGroups } from '../people/suggestions'
-import { recipients } from './drafts'
 import type { ContactGroup } from '../../../server/api/people.js'
 import type { Draft } from '../../../server/api/compose.js'
 
@@ -29,7 +28,7 @@ export function useGroupExposure({ draft, setDraft, showCopies, bccRequest, onEx
   const [exposureSettled, setExposureSettled] = useState(false)
   const exposed = useMemo(() => {
     if (exposureSettled || !contactGroups.length) return undefined
-    const open = new Set([draft.to, draft.cc ?? ''].flatMap(recipients).map(addressIn))
+    const open = new Set([draft.to, draft.cc].flatMap(addressesIn))
     let most: { group: ContactGroup; addresses: Set<string> } | undefined
     for (const group of contactGroups) {
       const addresses = new Set(group.members.map((m) => m.address.toLowerCase()).filter((a) => open.has(a)))
@@ -43,9 +42,8 @@ export function useGroupExposure({ draft, setDraft, showCopies, bccRequest, onEx
   /** Moves the exposed contact group members from To and Cc to Bcc. */
   function moveToBcc() {
     if (!exposed) return
-    const kept = (line = '') => recipients(line).filter((r) => !exposed.addresses.has(addressIn(r)))
-    const moved = [draft.to, draft.cc ?? ''].flatMap(recipients).filter((r) => exposed.addresses.has(addressIn(r)))
-    setDraft((d) => ({ ...d, to: kept(d.to).join(', '), cc: kept(d.cc).join(', '), bcc: [...recipients(d.bcc ?? ''), ...moved].join(', ') }))
+    const moved = [draft.to, draft.cc].flatMap((line) => entriesIn(line ?? '')).filter((r) => exposed.addresses.has(addressIn(r)))
+    setDraft((d) => ({ ...d, to: lineWithout(d.to, exposed.addresses), cc: lineWithout(d.cc, exposed.addresses), bcc: [...entriesIn(d.bcc ?? ''), ...moved].join(', ') }))
     showCopies()
     setExposureSettled(true)
   }

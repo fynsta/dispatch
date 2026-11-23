@@ -8,12 +8,14 @@
 //   DISPATCH_UI        1 to also serve the UI for browsers from dist/ui next to it; otherwise only the routes a linked
 //                      Mac calls and the booking pages answer
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeWhole } from './wholeFile.ts'
 import { fileURLToPath } from 'node:url'
 import { startServer } from './index.ts'
 import { isLoopback } from './net/public-only.ts'
 import { keyOf, sealer } from './sealing.ts'
+import { within } from './scheduler.ts'
 
 // Without the key no secret can be stored or read; fail now rather than at the first account.
 let key
@@ -60,18 +62,13 @@ if (!isLoopback(host) && !process.env.DISPATCH_TRUST_PROXY) {
 // Docker and systemd stop it with SIGTERM; as PID 1, Node would otherwise ignore it until killed. It first logs out of
 // the mail servers (for at most three seconds) because a dropped connection counts against the account's limit for a while.
 for (const signal of ['SIGTERM', 'SIGINT'])
-  process.on(signal, () => Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, 3000))]).finally(() => process.exit(0)))
+  process.on(signal, () => within(server.close(), 3000).finally(() => process.exit(0)))
 
 /** The token stored in `file`, generated on first use. */
 function kept(file: string) {
-  try {
-    // An empty file holds no token; generate one.
-    const found = readFileSync(file, 'utf8').trim()
-    if (found) return found
-    throw new Error('empty')
-  } catch {
-    const made = randomBytes(24).toString('base64url')
-    writeFileSync(file, made, { mode: 0o600 })
-    return made
-  }
+  const found = existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
+  if (found) return found
+  const made = randomBytes(24).toString('base64url')
+  writeWhole(file, made)
+  return made
 }

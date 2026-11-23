@@ -2,15 +2,17 @@ import { join } from 'node:path'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { findAccount } from '../accounts/accounts.ts'
 import { addressesOf } from '../mail/identities.ts'
-import { NO_ALARM } from './events.ts'
-import { addressOf, calendarOf, duration, first, text } from './ical.ts'
-import { DAY_MS, msOf } from '../text/dates.ts'
+import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
+import { mayChange } from './drafted.ts'
+import { addressOf, alarmsIn, calendarOf, first, text, time } from './ical.ts'
+import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { dataDir } from '../platform.ts'
 import { standIns } from '../queue.ts'
 import { lazyStore, openStore } from '../store.ts'
 import { applyChanges, fetched, type Changes, type Kind } from '../syncing.ts'
 import { expand } from './recur.ts'
+import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import type { DatabaseSync } from 'node:sqlite'
@@ -22,7 +24,7 @@ import type { CalendarInfo, Occurrence } from '../api/calendar.js'
  * separately in calendars.json (see choices.ts).
  *
  * Each calendar stores its events as the server gives them, one iCalendar text per resource (a CalDAV file, or a
- * subscription's whole calendar), plus the occurrences they produce from six months back to eighteen months ahead,
+ * subscription's whole calendar), plus the occurrences they produce within the span of span.ts, recomputed once a month,
  * which the views read. Occurrences further out are computed from the resources on demand.
  */
 
@@ -32,8 +34,8 @@ import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 // file may already have. 10: Gmail-made events, without the placeholder note Google gives instead of their content.
 // 11: adds `booked`. 12: drops Google's own birthday events, which the Birthdays calendar covers. 13: adds a stay's
 // times to `booked`. 15: a subscription's `gone` and `due`. 16: the whole booking in `booked`, in place of a stay's times.
-// 17: a calendar's `main`.
-const VERSION = 17
+// 17: a calendar's `main`. 18: an occurrence's `reschedulable`.
+const VERSION = 18
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -57,6 +59,8 @@ const SCHEMA = `
     -- longest of them, to look for those due by. Whether it is the calendar owner's own, which they organize or nobody
     -- does, rather than an invitation, which only its organizer changes.
     alarms TEXT, lead INTEGER, mine INTEGER NOT NULL DEFAULT 1,
+    -- Whether the user may change its time (drafted.ts mayChange).
+    reschedulable INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (calendar, href, uid, key)
   );
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
@@ -73,17 +77,12 @@ export type CalendarRow = { id: string; source: string; remote: string; name: st
 
 export type ResourceRow = { calendar: string; href: string; etag: string | null; ics: string }
 
-export type OccurrenceRow = { calendar: string; href: string; uid: string; key: string; start: string; end: string; all_day: number; start_ms: number; end_ms: number; summary: string; location: string; status: string; busy: number; answer: string | null; repeats: number; alarms: string | null; lead: number | null; mine: number }
+export type OccurrenceRow = { calendar: string; href: string; uid: string; key: string; start: string; end: string; all_day: number; start_ms: number; end_ms: number; summary: string; location: string; status: string; busy: number; answer: string | null; repeats: number; alarms: string | null; lead: number | null; mine: number; reschedulable: number }
 
 export type BookedRow = { uid: string; account: string; message_id: string; kind: string; booking: string }
 
 export type WaitingRow = { seq: number; calendar: string; action: string }
 export type Window = { from: number; to: number }
-
-export const MONTH = 30 * DAY_MS
-// Occurrences are stored from BEHIND ago to AHEAD from now, and recomputed once a month.
-const BEHIND = 6 * MONTH
-const AHEAD = 18 * MONTH
 
 export const CALENDARS: Kind = { area: 'calendars', table: 'calendars', one: 'calendar', many: 'calendars' }
 
@@ -105,7 +104,7 @@ export const UNFOLDED = "replace(replace(ics, char(13, 10, 32), ''), char(13, 10
 
 /**
  * The calendars sorted by name as { id, source, name, color, writable, reminders, hidden, error, checked, url }. `color`
- * is a CSS color set in Dispatch or by the server, else null; `reminders` is how many its provider keeps; `url` is only
+ * is a CSS color set in Dispatch or by the server, else null; `writable` whether Dispatch can change its events; `reminders` is how many its provider keeps; `url` is only
  * for subscriptions.
  */
 export function list(): CalendarInfo[] {
@@ -118,7 +117,7 @@ export function list(): CalendarInfo[] {
       source: c.source,
       name: names[c.id] || c.name,
       color: colors[c.id] ?? c.color ?? null,
-      writable: Boolean(c.writable),
+      writable: Boolean(c.writable) && c.source !== SUBSCRIPTION && Boolean(writerOf(kindOf(c.source))),
       main: Boolean(c.main),
       reminders: writerOf(kindOf(c.source))?.REMINDERS,
       hidden: hidden.includes(c.id),
@@ -167,8 +166,8 @@ export const forgetOwners = (source?: string | undefined) => (source === undefin
 /** Computes a resource's occurrences within `span` and stores them. */
 function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, span: Window) {
   const insert = data().prepare(
-    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, alarms, lead, mine)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, alarms, lead, mine, reschedulable)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const source = (data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar) as Pick<CalendarRow, 'source'> | undefined)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
@@ -192,6 +191,7 @@ function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 
       o.alarms && JSON.stringify(o.alarms),
       o.alarms?.length ? Math.max(...o.alarms) : null,
       o.mine ? 1 : 0,
+      o.reschedulable ? 1 : 0,
     )
   }
 }
@@ -207,6 +207,7 @@ export function occurrencesIn(ics: string, from: number, to: number, ownAddresse
     const status = text(o.event, 'STATUS').toUpperCase()
     const transparent = text(o.event, 'TRANSP').toUpperCase() === 'TRANSPARENT'
     const answer = ownAnswer(o.event, ownAddresses)
+    const mine = isMine(o.event, ownAddresses)
     return {
       uid: o.uid,
       key: o.key,
@@ -221,8 +222,9 @@ export function occurrencesIn(ics: string, from: number, to: number, ownAddresse
       busy: !transparent && status !== 'CANCELLED' && answer !== 'declined',
       answer,
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
-      alarms: alarmsOf(o.event, subscribed),
-      mine: isMine(o.event, ownAddresses),
+      alarms: alarmsOf(o.event, { zones: read.zones, subscribed }),
+      mine,
+      reschedulable: mayChange({ mine, fromGmail: Boolean(first(o.event, FROM_GMAIL)), guestsCanModify: Boolean(first(o.event, GUESTS_MODIFY)) }, 'start'),
     }
   })
 }
@@ -235,11 +237,6 @@ export const sourcesById = (): Record<string, string> =>
 export const occurrencesOfResource = ({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, from: number, to: number, sources: Record<string, string>) =>
   occurrencesIn(ics, from, to, ownersOf(sources[calendar]), sources[calendar] === SUBSCRIPTION).map((o) => ({ ...o, calendar, href }))
 
-/** Whether the calendar owner owns the event (organizes it, or it has no organizer) rather than being invited. */
-export const isMine = (event: Component, ownAddresses: Set<string>) => {
-  const organizer = first(event, 'ORGANIZER')
-  return !organizer || ownAddresses.has(addressOf(organizer))
-}
 
 /** How the calendar owner answered the event ('accepted', 'needs-action', …); null when they aren't invited. */
 export function ownAnswer(event: Component, ownAddresses: Set<string>) {
@@ -248,26 +245,28 @@ export function ownAnswer(event: Component, ownAddresses: Set<string>) {
 }
 
 /**
- * Reminder lead times in ms before the start, one per display or audio VALARM, longest first (negative for an alarm
- * after the start, such as an all-day event's on the day). Returns [] when the event is marked no-alarm, or when a
+ * Reminder lead times in ms before the start, one per display or audio VALARM (alarmsIn) but those counted from the end,
+ * longest first (negative for an alarm after the start, such as an all-day event's on the day); one that names its
+ * time comes as long before the event's own start. Returns [] when the event is marked no-alarm, or when a
  * subscription's event has no alarms (a holiday or timetable feed would remind of every entry); null when an ordinary
  * event has none, so Dispatch's own default applies (see calendars.ts `due`).
  */
-export function alarmsOf(event: Component, subscribed = false): number[] | null {
+export function alarmsOf(event: Component, { zones = [], subscribed = false }: { zones?: Component[]; subscribed?: boolean } = {}): number[] | null {
   if (text(event, NO_ALARM).toUpperCase() === 'TRUE') return []
-  const alarms: number[] = []
-  for (const valarm of event.children.filter((c) => c.name === 'VALARM')) {
-    if (!['DISPLAY', 'AUDIO'].includes(text(valarm, 'ACTION').toUpperCase())) continue
-    const trigger = first(valarm, 'TRIGGER')
-    if (!trigger || trigger.params.VALUE === 'DATE-TIME' || trigger.params.RELATED === 'END') continue
-    const before = duration(trigger.value)
-    if (before != null && !alarms.includes(-before)) alarms.push(-before)
-  }
+  const start = time(first(event, 'DTSTART'), zones)?.at
+  const leads = alarmsIn(event, zones).flatMap((alarm) => ('at' in alarm ? (start ? [msOf(start) - msOf(alarm.at)] : []) : alarm.fromEnd ? [] : [-alarm.offset]))
+  const alarms = [...new Set(leads)]
   return alarms.length ? alarms.sort((a, b) => b - a) : subscribed ? [] : null
 }
 
 /** The reminders (minutes) Dispatch keeps itself for an event, stored in calendars.json: the `ours` part of reminders.ts's `keptBy`. */
 export const ownReminders = (calendar: string, uid: string) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
+
+/** An event's reminders in ms before its start: its `alarms` (see alarmsOf) and those Dispatch keeps; null when it has neither. */
+export function remindersOf(calendar: string, uid: string, alarms: number[] | null) {
+  const ours = ownReminders(calendar, uid).map((minutes) => minutes * 60_000)
+  return alarms || ours.length ? [...(alarms ?? []), ...ours] : null
+}
 
 export function keepReminders(calendar: string, uid: string, minutes: number[]) {
   const all = calendarChoices().reminders ?? {}
@@ -298,7 +297,7 @@ export const current = ids.current
 export const rename = ids.renamed
 
 /** An occurrence as the views show it, from a stored row or one computed from a resource. */
-export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean }): Occurrence => ({
+export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean; reschedulable?: number | boolean }): Occurrence => ({
   id: idOf(o),
   calendar: o.calendar,
   uid: o.uid,
@@ -312,6 +311,7 @@ export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | '
   answer: o.answer ?? null,
   repeats: Boolean(o.repeats),
   mine: Boolean(o.mine ?? true),
+  reschedulable: Boolean(o.reschedulable ?? true),
   ...(o.calendar.startsWith(`${BIRTHDAYS}:`) && { kind: 'birthday' as const }),
 })
 

@@ -137,7 +137,7 @@ export const leftAlone = ({ gone, due }: { gone: number; due: string | null }, n
  * after each failure, but never longer than `longest`.
  */
 export const dueAgain = ({ checked, failures }: { checked: string | null; failures: number }, every: number, longest: number, now = Date.now()) =>
-  !checked || Date.parse(checked) + Math.min(every * 2 ** failures, longest) <= now
+  !checked || Date.parse(checked) + scheduler.backoff(every, failures, longest) <= now
 
 /**
  * `fn`, done at most once every `ms`, counted from when it last resolved: until then, false.

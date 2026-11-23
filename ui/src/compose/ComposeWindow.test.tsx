@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeEvents, FakeServer } from '../../../test/fake-backend'
 import type { RichText } from './Editor'
 import { ComposeWindow } from './ComposeWindow'
-import { parse } from '../times'
+import { parse } from '../typedTimes'
 import type { Draft } from '../../../server/api/compose.js'
 
 const me = account('a1', 'me@example.com', 'Me')

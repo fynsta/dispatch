@@ -2,9 +2,11 @@ import { CalendarDays, Sparkles } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { apiStream } from '../api'
 import { msOf } from '../../../server/text/dates.ts'
+import { displayName } from '../../../server/text/addresses.ts'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tn, tx } from '../i18n'
-import { mediumDay } from '../times'
+import { subjectOf } from '../mail/threads'
+import { dayText, shortDate } from '../times'
 import { Dialog } from '../components/Dialog'
 import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
@@ -189,13 +191,13 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
                   <CalendarDays size={14} aria-label={t('Event')} />
                 </strong>
                 <span className="ask-subject">{s.event.summary || t('Untitled event')}</span>
-                <time className="muted small">{mediumDay(new Date(msOf(s.event.start)))}</time>
+                <time className="muted small">{dayText(new Date(msOf(s.event.start)))}</time>
               </>
             ) : (
               <>
-                <strong>{s.summary.from.name || s.summary.from.address}</strong>
-                <span className="ask-subject">{s.summary.subject || t('(no subject)')}</span>
-                <time className="muted small">{mediumDay(new Date(s.summary.date))}</time>
+                <strong>{displayName(s.summary.from)}</strong>
+                <span className="ask-subject">{subjectOf(s.summary.subject)}</span>
+                <time className="muted small">{shortDate(s.summary.date)}</time>
               </>
             )}
           </button>

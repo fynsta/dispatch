@@ -58,8 +58,11 @@ export type Desktop = { quickLook: boolean; thumbnails?: boolean;mailApp: 'defau
  * ('' is the inbox's own list); and feeds by path. Also each account's Drafts count and the conversations drafts answer.
  */
 export type Unread = {
+  /** What the Dock counts: `loud` summed. */
   total: number
   accounts: Record<string, number>
+  /** Each account's unread inbox mail that notifies: none for an account left out of notifications, none a quiet split takes. */
+  loud: Record<string, number>
   splits: Record<string, Record<string, number>>
   /** Unread mail in each folder another user shares with an account, by account and folder path; folders with none are omitted. */
   shared: Record<string, Record<string, number>>

@@ -43,11 +43,26 @@ export function kindOf(filename: string, contentType: string) {
 
 const begins = (magic: string) => (head: Uint8Array) => [...magic].every((c, i) => head[i] === c.charCodeAt(0))
 
+/** Whether content is a PDF, by how it begins. */
+export const isPdf = begins('%PDF-')
+/** Whether content is a ZIP (as office documents, Outlook for Mac archives and Wallet passes are), by how it begins. */
+export const isZip = begins('PK\x03\x04')
+/** Whether content is an old-style compound file, as .doc, .xls and an encrypted .docx are, by how it begins. */
+export const isCompoundFile = begins('\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1')
+
+/** Whether a file is an iCalendar file, by its type or name. */
+export const isCalendarFile = ({ filename, contentType }: { filename?: string | null; contentType: string }) =>
+  /^(text\/calendar|application\/ics)$/i.test(contentType) || /\.ics$/i.test(filename ?? '')
+
+/** Whether a file is an Apple Wallet pass, by its type or name. */
+export const isPass = ({ filename, contentType }: { filename?: string | null; contentType: string }) =>
+  /^application\/vnd\.apple\.pkpass$/i.test(contentType) || /\.pkpass$/i.test(filename ?? '')
+
 /** The documents with pages to show a picture of, by extension, with how such a file begins. */
 const PAGED: [RegExp, (head: Uint8Array) => boolean][] = [
-  [/^pdf$/, begins('%PDF-')],
-  [/^(docx|xlsx|xlsm|pptx|odt|ods|odp|pages|numbers|key)$/, begins('PK\x03\x04')],
-  [/^(doc|xls|ppt)$/, begins('\xd0\xcf\x11\xe0')],
+  [/^pdf$/, isPdf],
+  [/^(docx|xlsx|xlsm|pptx|odt|ods|odp|pages|numbers|key)$/, isZip],
+  [/^(doc|xls|ppt)$/, isCompoundFile],
   [/^(txt|md|csv|tsv|rtf)$/, (head) => !head.includes(0)],
 ]
 
@@ -64,6 +79,9 @@ export function drawable(filename: string, content: Uint8Array) {
   const extension = extensionOf(filename)
   return PAGED.some(([names, starts]) => names.test(extension) && starts(content.subarray(0, 4096)))
 }
+
+/** A file's type as given, where it is one type and nothing more (no parameters, no line breaks); else application/octet-stream. */
+export const fileType = (given: unknown): string => (typeof given === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(given) ? given : 'application/octet-stream')
 
 const PICTURES = /^image\/(jpeg|png|gif|webp|bmp)$/i
 

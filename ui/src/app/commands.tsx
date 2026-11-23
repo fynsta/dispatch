@@ -1,16 +1,17 @@
 // ⌘K commands: everything the palette lists, depending on what is shown and what can be done to it.
-import { FEEDS } from '../api'
+import { FEEDS } from '../../../server/mail/listed.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { named, type Command } from '../components/Palette'
 import { TOURS } from '../components/Tour'
 import { translatableOf } from '../ai/Translation'
-import { t, tn } from '../i18n'
+import { t } from '../i18n'
 import { toClipboard } from '../clipboard'
-import { folderName, hasRole, roleName } from '../mail/folders'
-import { TOGETHER } from '../mail/Sidebar'
+import { folderName, hasRole, roleName, TOGETHER } from '../mail/folders'
 import { computer } from '../platform'
 import { offer, TASK_VIEWS, type ActionScope } from './actions'
 import { addressed } from './outbox'
+import { subjectOf } from '../mail/threads'
+import { isFeed } from '../mail/threadFacts'
 import { withWords } from './commandWords'
 import { SECTIONS } from './sections'
 import type { AppScope } from './scope'
@@ -32,7 +33,6 @@ type CommandsScope =ActionScope &
     tasks: Pick<AppScope['tasks'], 'doneHidden' | 'commands'>
     people: Pick<AppScope['people'], 'newGroup' | 'findDuplicates' | 'shownPerson' | 'personCommands'>
     list: Pick<AppScope['list'], 'oldestOnTop'>
-    triage: Pick<AppScope['triage'], 'move'>
     looking: Pick<AppScope['looking'], 'setView' | 'show'>
     saved: Pick<AppScope['saved'], 'commands'>
     folderOps: Pick<AppScope['folderOps'], 'commands'>
@@ -109,18 +109,11 @@ function planningCommands(scope: CommandsScope): Command[] {
 
 /** Search, undo, and actions on the selected conversations: Done, star, reply, move, mute and so on. */
 function conversationCommands(scope: CommandsScope): Command[] {
-  const { targets } = scope.list
-  const { move } = scope.triage
-  const { viewRole } = scope.looking
   const { commands: searchCommands } = scope.saved
-  const { mailOnly } = scope
   return [
     ...offer(scope, 'search', 'save-search'),
     ...searchCommands(),
-    ...offer(scope, 'undo', 'select-all', 'done', 'star', 'read', 'delete', 'reply', 'reply-all', 'forward', 'move', 'label', 'snooze'),
-    ...(mailOnly && viewRole === 'snoozed'
-      ? [{ id: 'unsnooze', label: t('Unsnooze'), group: t('Actions'), run: () => move(targets(), 'inbox', tn(targets().length, 'Moved to Inbox', '{n} moved to Inbox')) }]
-      : []),
+    ...offer(scope, 'undo', 'select-all', 'done', 'star', 'read', 'delete', 'reply', 'reply-all', 'forward', 'move', 'label', 'snooze', 'unsnooze'),
     ...offer(scope, 'unsubscribe', 'mute', 'reply-list', 'mute-list'),
     ...offer(scope, 'source', 'spam'),
   ]
@@ -170,7 +163,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { openSettings, setOverlay } = scope.screen
   const { turnSection } = scope.settingsOps
   const { feedOps } = scope
-  const { isFeed, feedOfView, reader } = scope
+  const { feedOfView, reader } = scope
   return [
     // With feeds off, only "Turn on feeds" is listed.
     ...(sectionOn(settings, 'feeds')
@@ -202,9 +195,9 @@ function viewCommands(scope: CommandsScope): Command[] {
 /** Settings, account and filter commands, plus folder commands. */
 function settingsCommands(scope: CommandsScope): Command[] {
   const { folderOps } = scope
-  const { saveSettings, desktop, settings } = scope.data
+  const { desktop } = scope.data
   const { openSettings, setOverlay } = scope.screen
-  const { updateDispatch, makeDefaultMailApp } = scope.settingsOps
+  const { updateDispatch, makeDefaultMailApp, placeReader } = scope.settingsOps
   const { pane } = scope
   return [
     ...offer(scope, 'settings'),
@@ -225,7 +218,7 @@ function settingsCommands(scope: CommandsScope): Command[] {
         id: `reading-pane-${where}`,
         label,
         group: t('Settings'),
-        run: () => saveSettings({ appearance: { ...settings.appearance, readingPane: where } }),
+        run: () => placeReader(where),
       })),
     { id: 'shortcut-settings', label: t('Change keyboard shortcuts'), group: t('Settings'), run: () => openSettings('shortcuts') },
     { id: 'extension-settings', label: t('Extensions'), group: t('Settings'), run: () => openSettings('extensions') },
@@ -280,7 +273,7 @@ function pendingCommands(scope: CommandsScope): Command[] {
     ...waitingCommands(),
     ...keptDrafts.map((d) => ({
       id: `kept:${d.id}`,
-      ...(d.to ? named('Open {subject} to {to}', addressed({ subject: d.subject, to: d.to })) : named('Open {subject}', { subject: d.subject || t('(no subject)') })),
+      ...(d.to ? named('Open {subject} to {to}', addressed({ subject: d.subject, to: d.to })) : named('Open {subject}', { subject: subjectOf(d.subject) })),
       group: computer(d.error ? t('Kept on this Mac, not in Drafts yet: {error}', { error: d.error }) : t('Kept on this Mac, on its way to Drafts')),
       run: () => openKept(d.id),
     })),

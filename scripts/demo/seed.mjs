@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs'
 import { dateHeader, rawMessage } from '../../test/fake-imap.ts'
 import { addDays, dayKey } from '../../server/text/dates.ts'
 import { stamp } from '../../server/calendar/ical.ts'
-import { api, contentOf, dayZero, escape, imapAs, retry, seedSettings, vevent, when } from './seeding.mjs'
+import { api, calendarOf, contentOf, dayZero, DOVECOT, flagsOf, retry, seedSettings, vevent, when } from './seeding.mjs'
+import { imapAs } from '../../test/mail-servers.ts'
+import { escapeText as escape } from '../../server/text/contentlines.ts'
 
 const { DEMO_IMAP, DEMO_SMTP, DEMO_DAV, DEMO_LDAP, DEMO_FEEDS, DEMO_SEED } = process.env
 
@@ -27,7 +29,7 @@ const servers = { imap: { host: 'localhost', port: Number(DEMO_IMAP) }, smtp: { 
 // for their inbox) holding `messages` ({ from, subject, text, minutesAgo, seen }), shared with RFC 4314's `rights` (`lrs`
 // to read it only). Done first, as Dovecot learns what is shared with a user only as a connection begins.
 for (const share of seed.shared ?? []) {
-  const owner = await retry(() => imapAs(share.owner))
+  const owner = await retry(() => imapAs(share.owner, DOVECOT))
   if (share.folder !== 'INBOX') await owner.mailboxCreate(share.folder).catch(() => {})
   for (const m of share.messages ?? []) {
     const sent = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
@@ -158,7 +160,7 @@ for (const task of seed.tasks ?? []) {
 
 // Each mailbox a message goes to, by address: the account's, or with `account` one of the `others`.
 const clients = {}
-const clientOf = async (address) => (clients[address] ??= await imapAs(address))
+const clientOf = async (address) => (clients[address] ??= await imapAs(address, DOVECOT))
 /** A `mime` message's content as rawMessage takes it: its own Content-Type and more, a blank line, and its body. */
 function mimeOf(entity, headers) {
   const blank = entity.search(/\r?\n\r?\n/)
@@ -180,18 +182,14 @@ for (const m of seed.messages ?? []) {
   if (m.id) ids[m.id] = [...thread, id]
   const to = m.account ? seed.others.find((o) => o.email === m.account) : { name, email }
   const fields = { from: m.from, to: m.to ?? `${to.name} <${to.email}>`, cc: m.cc, subject: m.subject, date, messageId: id, ...(m.replyTo && { inReplyTo: thread.at(-1), references: thread.join(' ') }), headers: m.headers ?? [] }
-  // An invite's `method` is REQUEST unless it says, such as COUNTER for a guest proposing another time.
-  const method = m.invite?.method ?? 'REQUEST'
-  const calendar = m.invite ? vevent({ organizer: m.from.match(/<(.*)>/)?.[1], attendees: [{ address: email }], ...m.invite }, zero, method) : m.calendar
   // `{web}` in HTML is the stand-in for the web's images (feeds.mjs).
   const html = m.html?.replaceAll('{web}', `${DEMO_FEEDS}/web`)
-  const content = m.mime ? mimeOf(m.mime, fields.headers) : contentOf({ ...m, html, calendar: calendar && { method, text: calendar } })
-  const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.draft ? ['\\Draft'] : []), ...(m.starred ? ['\\Flagged'] : []), ...(m.answered ? ['\\Answered'] : [])]
+  const content = m.mime ? mimeOf(m.mime, fields.headers) : contentOf({ ...m, html, calendar: calendarOf(m, to, zero) })
   // A folder of the account's own is made the first time mail goes in it.
   const client = await clientOf(m.account ?? email)
   const place = `${m.account ?? email} ${m.folder}`
   if (m.folder && !made.has(place)) (made.add(place), await client.mailboxCreate(m.folder).catch(() => {}))
-  await client.append(m.folder ?? 'INBOX', rawMessage({ ...fields, ...content }), flags, sent)
+  await client.append(m.folder ?? 'INBOX', rawMessage({ ...fields, ...content }), flagsOf(m), sent)
 }
 for (const client of Object.values(clients)) await client.logout()
 // `welcome`: the mail stays on the servers, but Dispatch forgets the account, so the video starts as a first run does and

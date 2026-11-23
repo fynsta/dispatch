@@ -1,7 +1,7 @@
 // A conversation you have answered shows an arrow before who is in it, and one you have forwarded an arrow the other way:
 // one answered in another mail app already does, and one answered or forwarded here gets it once it has gone. The number
 // after who is in it counts your answers in Sent too.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, top, field }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, top, field, sent }) => {
   const seen = []
   const marks = () =>
     [...document.querySelectorAll('.list-row')].map((r) => {
@@ -21,7 +21,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, top, field 
   await sleep(1000)
   await typeIn(top(), 'Sure, I’ll look over it tomorrow.', 36)
   await press('⌘↵', send)
-  await sleep(6500)
+  await sent()
   await press('U', () => keydown(document.body, 'u'))
   await sleep(2500)
   seen.push(`once answered: ${marks()}`)
@@ -37,7 +37,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, top, field 
   await press('↵', () => keyHere('Enter'))
   await sleep(500)
   await press('⌘↵', send)
-  await sleep(6500)
+  await sent()
   await press('U', () => keydown(document.body, 'u'))
   await sleep(2500)
   seen.push(`once forwarded: ${marks()}`)

@@ -1,4 +1,9 @@
 export default {
+  'Pick one task for that.': 'Wähle dafür eine einzelne Aufgabe.',
+  'A step goes with its task.': 'Ein Schritt gehört zu seiner Aufgabe.',
+  'Its list keeps no reminders.': 'Ihre Liste kennt keine Erinnerungen.',
+  'Its list keeps no repeats.': 'Ihre Liste kennt keine Wiederholungen.',
+  'Its list keeps no stars.': 'Ihre Liste kennt keine Sterne.',
   'Done: {title}': 'Erledigt: {title}',
   'Done: {title}, the next one is made': 'Erledigt: {title}, die nächste ist angelegt',
   'Not done: {title}': 'Nicht erledigt: {title}',
@@ -22,6 +27,7 @@ export default {
   'Untitled task': 'Aufgabe ohne Titel',
   '{list} keeps the day alone': '{list} behält nur den Tag',
   '{list} keeps no repeats': '{list} kennt keine Wiederholungen',
+  '{list} keeps no stars': '{list} kennt keine Sterne',
   '{enter} in {list}': '{enter} in {list}',
   '{tab} to open it in Tasks': '{tab} öffnet sie in Aufgaben',
   'Linked to {subject}': 'Verknüpft mit {subject}',

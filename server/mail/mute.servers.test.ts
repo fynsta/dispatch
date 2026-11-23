@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import * as cache from './cache.ts'
 import * as mute from './mute.ts'
+import * as filing from './filing.ts'
 import * as outbox from './outbox.ts'
 import * as connections from './connections.ts'
 import * as finding from './finding.ts'
@@ -49,7 +50,7 @@ describe('mute against Dovecot', () => {
     }
     const reply = await arrived('Re: Reply-all storm', '<storm-2@test.local>', ['<storm@test.local>'])
     const other = await arrived('Something else', '<else@test.local>')
-    expect(await mute.muffle(account, [reply, other])).toEqual([other])
+    expect(await filing.file(account, [reply, other])).toEqual([other])
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
     const done = (await finding.page(account, 'Archive')).messages
     expect(done.map((m) => [m.subject, m.seen]).sort()).toEqual([
@@ -59,7 +60,7 @@ describe('mute against Dovecot', () => {
 
     // An answer to the reply, which names only the reply, is known by the reply's Message-ID, which muting it added.
     await put('Re: Re: Reply-all storm', { id: '<storm-3@test.local>', parents: ['<storm-2@test.local>'] })
-    expect(await mute.sweep(account)).toBe(1)
+    expect(await filing.sweep(account)).toBe(1)
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
   })
 
@@ -79,7 +80,7 @@ describe('mute against Dovecot', () => {
 
     const { uid } = await client.append('INBOX', raw({ to: account.email, subject: 'New thread on the list', headers: list }), [])
     const arrived = { uid, messageId: '<new@test.local>', parents: [], threadId: null, list: 'dev.lists.example.org' }
-    expect(await mute.muffle(account, [arrived])).toEqual([])
+    expect(await filing.file(account, [arrived])).toEqual([])
     const done = (await finding.page(account, 'Archive')).messages.filter((m) => m.list === 'dev.lists.example.org')
     expect(done.map((m) => [m.subject, m.seen]).sort()).toEqual([
       ['Build is red', false],
@@ -89,7 +90,7 @@ describe('mute against Dovecot', () => {
 
     // What came while Dispatch was not running.
     await put('Weekly sync', { headers: list })
-    expect(await mute.sweep(account)).toBe(1)
+    expect(await filing.sweep(account)).toBe(1)
 
     // Unmuting a conversation of it leaves the list muted; unmuting the list doesn't.
     mute.unmute([{ items: [itemOf(thread)], ids: ['<release@test.local>'] }])

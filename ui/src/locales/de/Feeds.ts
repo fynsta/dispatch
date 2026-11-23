@@ -1,8 +1,9 @@
 export default {
   Feeds: 'Feeds',
   'Fetch now': 'Jetzt laden',
-  'Unsubscribe and forget its items': 'Abbestellen und Beiträge vergessen',
-  'Unsubscribe and forget their items': 'Abbestellen und Beiträge vergessen',
+  'Its items go with it.': 'Seine Beiträge werden mit gelöscht.',
+  'Their items go with them.': 'Ihre Beiträge werden mit gelöscht.',
+  'Its events go with it.': 'Seine Ereignisse werden mit gelöscht.',
   'Unsubscribe from {n} feeds?': '{n} Feeds abbestellen?',
   Unsubscribe: 'Abbestellen',
   'Unsubscribe from {feed}': '{feed} abbestellen',

@@ -6,7 +6,7 @@ import * as gcal from './calendar/gcal.ts'
 import * as mscal from './calendar/mscal.ts'
 import { onSignedInAgain } from './forget.ts'
 import * as log from './log.ts'
-import { hookable } from './queue.ts'
+import { hookable } from './hookable.ts'
 import { refusal } from './refusal.ts'
 import { calendarOn, peopleOn, tasksOn } from './settings.ts'
 import * as gtasks from './tasks/gtasks.ts'
@@ -15,6 +15,7 @@ import { t } from './text/words.ts'
 import type { Broadcast } from './events.js'
 import type { MailAccount } from './mail/imap.ts'
 import * as syncing from './tasks/syncing.ts'
+import * as db from './tasks/db.ts'
 
 /*
  * What an account allows besides its mail, shown once allowed: its calendars, a Google or Microsoft account's tasks, an
@@ -61,7 +62,27 @@ export async function showTasks(account: MailAccount, { quietly = false } = {}) 
   return saved
 }
 
-/** Reads an IMAP account's contacts from its host's CardDAV server with the account's login; Google's and Outlook's come with the account (pictures.ts). */
+/** Stops showing an account's calendars, and the tasks an IMAP account's come with, and forgets their copies. */
+export function hideCalendars(id: string) {
+  const { calendar: _, ...account } = getAccount(id)
+  calendars.forget(id)
+  db.forget(id)
+  const saved = saveAccount({ ...account, calendar: null })
+  hooks.changed({ type: 'calendar' })
+  hooks.changed({ type: 'tasks' })
+  return saved
+}
+
+/** Stops showing a Google or Microsoft account's tasks, and forgets their copy. */
+export function hideTasks(id: string) {
+  const { tasks: _, ...account } = getAccount(id)
+  db.forget(id)
+  const saved = saveAccount({ ...account, tasks: false })
+  hooks.changed({ type: 'tasks' })
+  return saved
+}
+
+/** Reads an IMAP account's contacts from its host's CardDAV server with the account's login; Google's and Outlook's come with the account (saved.ts). */
 async function readContacts(account: MailAccount) {
   if (addressBooks.list().some((book) => book.account === account.id)) return
   await addressBooks.add({ kind: 'carddav', account: account.id })

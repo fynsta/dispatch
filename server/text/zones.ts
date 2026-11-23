@@ -58,8 +58,11 @@ let zones: string[] | null = null
 /** Every IANA zone the runtime knows; UTC alone where it can't list them. */
 export const allZones = () => (zones ??= (Intl as { supportedValuesOf?: (key: 'timeZone') => string[] }).supportedValuesOf?.('timeZone') ?? ['UTC'])
 
-/** `zone` if it is UTC or one of `allZones`, else `fallback`. */
-export const zoneOr = (zone: string, fallback: string) => (zone && (zone === 'UTC' || allZones().includes(zone)) ? zone : fallback)
+/** A zone as people read it: "America/New_York" is "America/New York". */
+export const zoneText = (zone: string) => zone.replace(/_/g, ' ')
+
+/** `zone` if the runtime knows it, else `fallback`. */
+export const zoneOr = (zone: string, fallback: string) => (knownZone(zone) ? zone : fallback)
 
 /**
  * The instant (ms) a wall time stands for on the clock in the IANA zone `zone`: given as ms with its digits read as UTC,

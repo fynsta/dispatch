@@ -1,7 +1,7 @@
 // What the copy of mail (cache.ts, which keeps it) answers about its folders and messages. Other areas ask here.
 import { listAccounts } from '../accounts/accounts.ts'
 import { database } from './cacheDb.ts'
-import { summary, withWoke, type MessageRow } from './cachePages.ts'
+import { oncePerMessage, summary, withWoke, type MessageRow } from './cachePages.ts'
 import type { Folder, Summary } from '../api/mail.js'
 
 export const isOpen = () => Boolean(database())
@@ -157,9 +157,7 @@ export function correspondence(accountId: string, skip: string[] = leftOut(accou
   // A message counts as in the inbox if any of its copies is (on Gmail one copy is also in All Mail).
   const inbox = inboxOf(accountId)
   const inInbox = new Set(rows.filter((row) => row.folder === inbox && row.message_id).map((row) => row.message_id))
-  const seen = new Set()
-  return rows
-    .filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id)))
+  return oncePerMessage(rows, (row) => row.message_id)
     .map((row) => ({
       messageId: row.message_id,
       from: JSON.parse(row.sender),

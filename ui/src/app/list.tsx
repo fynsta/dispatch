@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { hueOf } from '../../../server/colors.ts'
+import { shortName } from '../../../server/accounts/names.ts'
 import { t } from '../i18n'
 import { unreadIn } from '../mail/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
@@ -8,10 +9,12 @@ import { Found, type FoundElse } from '../mail/Found'
 import { MessageList } from '../mail/MessageList'
 import { shown } from '../keys'
 import { labelsOn, sizeKey, type Thread } from '../mail/threads'
+import { isFeed } from '../mail/threadFacts'
 import { taskMark } from '../tasks/tasks'
 import type { Trash } from '../mail/FolderDialogs'
 import type { AppScope } from './scope'
-import { listKey } from './useMailList'
+import { listKey } from './view'
+import { onConversations } from './actions'
 import { useEmptied } from '../useEmptied'
 
 /** The message list (replacing the reader, or beside/above it), with an inbox's splits as tabs above it; the tabs stay while a split is empty or loading. */
@@ -20,10 +23,10 @@ export function MailList(scope: AppListScope) {
   const { search, view, viewRole } = scope.looking
   const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders } = scope.data
   const { threads, index, checked, sizes, loading, hasMore, onCheck, loadMore, setSelectedId } = scope.list
-  const { shownLabels, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, markDone, star, remove, flag, openInBrowser } = scope.triage
-  const { searching, showLabel, openEvent, short } = scope.nav
+  const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, flag, openInBrowser, acting } = scope.triage
+  const { searching, showLabel, openEvent } = scope.nav
   const { setOverlay } = scope.screen
-  const { picked, accounts, title, inFeeds, isFeed, feedIcons, openedOut, open, tasks, calendar, people, folderOps, folderOfView, found, hovered, fetchAhead } = scope
+  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, tasks, calendar, people, folderOps, folderOfView, found, hovered, fetchAhead } = scope
   // Outside a search, an account's Trash offers Clear Trash over its list; the All accounts Trash clears all of them.
   const { accountOf } = scope.data
   const accountOfView = accountOf(view.account)
@@ -67,7 +70,7 @@ export function MailList(scope: AppListScope) {
       accountTag={accounts.length > 1 && !view.account ? (id) => {
             // Feed rows still shown while the view changes belong to no account.
             const account = accountOf(id)
-            return account ? { label: short(account), hue: hueOf(account) } : undefined
+            return account ? { label: shortName(account, accounts), hue: hueOf(account) } : undefined
           } : undefined}
       folderLabel={search ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}
       labels={(thread) => shownLabels(thread.accountId, labelsOn(thread.messages).filter((l) => !(thread.folder === view.folder && l === view.folder)))}
@@ -75,7 +78,6 @@ export function MailList(scope: AppListScope) {
       feedIcon={inFeeds ? (thread) => feedIcons.get(thread.latest.feed ?? '') : undefined}
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
       drafted={hasDraft}
-      doneless={isDoneless}
       sent={viewRole === 'sent' && !search}
       answered={hasAnswer}
       forwarded={hasForward}
@@ -135,9 +137,12 @@ export function MailList(scope: AppListScope) {
       onDrag={dragRows}
       onDragEnd={dragEnd}
       onMore={loadMore}
-      onDone={(thread) => markDone([thread])}
-      onStar={(thread) => star([thread])}
-      onDelete={(thread) => remove([thread], t('Deleted'))}
+      quick={(thread) => ({
+        done: onConversations('done', [thread], acting),
+        read: onConversations('read', [thread], acting),
+        delete: onConversations('delete', [thread], acting),
+        star: onConversations('star', [thread], acting),
+      })}
     />
     </>
   )
@@ -146,7 +151,7 @@ export function MailList(scope: AppListScope) {
 /** What the list reads of App's scope, plus what is found besides mail and the row under the pointer. */
 type AppListScope = Pick<
   AppScope,
-  | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds' | 'isFeed'
+  | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
   | 'feedIcons' | 'openedOut' | 'open' | 'tasks' | 'calendar' | 'people' | 'folderOps' | 'folderOfView'
 > & {
   found: FoundElse

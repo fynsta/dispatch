@@ -2,8 +2,8 @@ import { simpleParser, type AddressObject, type ParsedMail } from 'mailparser'
 import MimeNode from 'nodemailer/lib/mime-node'
 import { readData, writeData } from '../files.ts'
 import { settings } from '../settings.ts'
-import { groups, valueOf } from './bounce.ts'
-import { peopleIn } from '../text/addresses.ts'
+import { groups, valueOf } from './reports.ts'
+import { formatPerson, ownBy, peopleIn } from '../text/addresses.ts'
 
 /*
  * Read receipts (Message Disposition Notifications, RFC 8098). A message asks for one with a Disposition-Notification-To
@@ -39,14 +39,12 @@ export function receiptAsked(parsed: ParsedMail, { flags, own = [], careful = fa
   const asked = askedBy(parsed)
   if (how === 'never' || !asked) return null
   if (flags?.has('$MDNSent') || (parsed.messageId && receiptsAnswered()[parsed.messageId])) return null
-  const mine: Set<string | undefined> = new Set(own.map((a) => a.toLowerCase()))
-  if (mine.has(peopleIn(parsed.from)[0]?.address?.toLowerCase())) return null
+  const isOwn = ownBy(own)
+  if (isOwn(peopleIn(parsed.from)[0] ?? {})) return null
   const returnPath = peopleIn(header(parsed, 'return-path'))[0]?.address?.toLowerCase()
-  const toUser = [...peopleIn(parsed.to), ...peopleIn(parsed.cc)].some((p) => mine.has(p.address?.toLowerCase()))
+  const toUser = [...peopleIn(parsed.to), ...peopleIn(parsed.cc)].some(isOwn)
   return { ...asked, auto: how === 'always' && !careful && toUser && returnPath === asked.address }
 }
-
-const quoted = (name: string, address: string) => (name ? `"${name.replace(/(["\\])/g, '\\$1')}" <${address}>` : address)
 
 /**
  * Builds the receipt MIME for a message that asks for one, from `from` (the user's address the message was sent to).
@@ -58,8 +56,8 @@ export async function receiptFor(parsed: ParsedMail, from: { name: string; addre
   const subject = parsed.subject ?? ''
   const node = new MimeNode('multipart/report; report-type=disposition-notification')
   node.setHeader({
-    from: quoted(from.name, from.address),
-    to: quoted(asked.name, asked.address),
+    from: formatPerson(from),
+    to: formatPerson(asked),
     subject: `Read: ${subject}`,
     ...(parsed.messageId && { 'in-reply-to': parsed.messageId, references: [parsed.references, parsed.messageId].flat().filter(Boolean).join(' ') }),
     // RFC 3834: marks machine-sent mail so it isn't answered by auto-replies.

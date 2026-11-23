@@ -1,8 +1,8 @@
-import { byDayOf, endOf, ruleOfParts, ruleParts, WEEKDAYS, withoutEnd } from '../../../server/calendar/rrule.ts'
+import { byDayOf, clamped, endOf, ruleOfParts, ruleParts, WEEKDAYS, withoutEnd } from '../../../server/calendar/rrule.ts'
 import { phrase } from '../../../server/text/i18n.ts'
-import { dayOf } from '../../../server/text/dates.ts'
+import { dayKey, dayOf } from '../../../server/text/dates.ts'
 import { language, listed, locale, t, tn } from '../i18n'
-import { dayName } from './calendar'
+import { dayText, monthName, weekdayName } from '../times'
 
 /*
  * An event's or a task's repetition is an RRULE value ("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10"), said in words here. The
@@ -14,7 +14,7 @@ const WORKDAYS = 'MO,TU,WE,TH,FR'
 
 /** Canonical form of a rule for an event starting `start`: no end, and parts the start already implies are dropped. */
 function plain(rule: string, start: Date) {
-  const { INTERVAL, WKST: _, ...parts } = ruleParts(withoutEnd(rule))
+  const { INTERVAL, WKST: _, ...parts } = ruleParts(clamped(withoutEnd(rule), dayKey(start)))
   if (INTERVAL && INTERVAL !== '1') parts.INTERVAL = INTERVAL
   if (parts.FREQ === 'DAILY' && parts.BYDAY === WORKDAYS && !parts.INTERVAL) parts.FREQ = 'WEEKLY'
   if (parts.FREQ === 'WEEKLY' && parts.BYDAY === WEEKDAYS[start.getDay()]) delete parts.BYDAY
@@ -49,7 +49,7 @@ const NTH: Record<number, string> = {
   [-1]: phrase('last {day}'),
 }
 
-const weekdayName = (code: string) => dayName(WEEKDAYS.indexOf(code))
+const nameOfDay = (code: string) => weekdayName(WEEKDAYS.indexOf(code))
 
 /** A day of the month as an ordinal: "15th", "15." in German, or "last day" for -1. */
 function dayOfMonth(n: number) {
@@ -80,20 +80,20 @@ function howOften(parts: Record<string, string>) {
   const workdays = days.length === 5 && WORKDAYS.split(',').every((d) => days.includes(d))
   const month = /^\d+$/.test(parts.BYMONTH ?? '') ? Number(parts.BYMONTH) : null
   const monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
-  // A task due on the 29th or 30th (or 29 February) repeats on the last of the days from the 28th up to it, which clamps
-  // it in short months (server/tasks/tasks.ts, anchored). That is just a plain "every month" (or year), described as such.
+  // Every month from the 29th or 30th (or every year from 29 February) is kept as the last of the days from the 28th up
+  // to it (`clamped`), which is just a plain "every month" (or year), described as such.
   if (parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)) return every
 
   if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
     return t('{how} on {date}', { how: every, date: new Date(2026, month - 1, monthDays[0]).toLocaleDateString(locale(), { month: 'long', day: 'numeric' }) })
   }
-  const how = freq === 'YEARLY' && month ? t('{how} in {month}', { how: every, month: new Date(2026, month - 1, 1).toLocaleDateString(locale(), { month: 'long' }) }) : every
+  const how = freq === 'YEARLY' && month ? t('{how} in {month}', { how: every, month: monthName(month) }) : every
   if (days.length && !position) {
     if (workdays && n === 1 && (freq === 'DAILY' || freq === 'WEEKLY')) return t('Every weekday')
-    return t('{how} on {days}', { how: freq === 'DAILY' && n === 1 ? t('Every week') : how, days: listed(days.map(weekdayName)) })
+    return t('{how} on {days}', { how: freq === 'DAILY' && n === 1 ? t('Every week') : how, days: listed(days.map(nameOfDay)) })
   }
   if (days.length) {
-    const kind = days.length === 7 ? t('day') : workdays ? t('weekday') : days.length === 1 ? weekdayName(days[0]) : null
+    const kind = days.length === 7 ? t('day') : workdays ? t('weekday') : days.length === 1 ? nameOfDay(days[0]) : null
     return kind && NTH[position] ? t('{how} on the {which}', { how, which: t(NTH[position], { day: kind }) }) : how
   }
   if (monthDays.length) return t('{how} on the {which}', { how, which: listed(monthDays.map(dayOfMonth)) })
@@ -110,7 +110,5 @@ export function repeatText(rule: string, { start, zone, now = new Date() }: { st
   const end = endOf(rule, zone)
   if (!end) return how
   if ('count' in end) return tn(end.count, '{how}, once', '{how}, {n} times', { how })
-  const last = dayOf(end.until)
-  const day = last.toLocaleDateString(locale(), { month: 'short', day: 'numeric', ...(last.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
-  return t('{how}, until {day}', { how, day })
+  return t('{how}, until {day}', { how, day: dayText(dayOf(end.until), now, { inSentence: true }) })
 }

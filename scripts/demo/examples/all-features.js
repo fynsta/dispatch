@@ -6,7 +6,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  const named = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
 
   // The tour: the app's own look (Tour.tsx, styles.css), one overlay that moves from stop to stop within a chapter.
   const CHAPTERS = ['Welcome', 'Reading', 'Buttons', 'Every kind of mail', 'Accounts', 'Writing', 'Search', 'Organizing', 'Layouts', 'People', 'Calendar', 'Tasks', 'Feeds', 'AI', 'Commands', 'Settings']
@@ -522,9 +521,9 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     await until('the tasks', () => document.querySelector('.tasks-view'))
     await sleep(800)
     await until('the tasks listed', () => document.querySelectorAll('.tasks-list .task .task-title').length >= 1, 8000).catch(async () => {
-      await click(named(/^Manage task lists$/))
-      await until('the lists or the offer', () => $('input[aria-label="Show My Tasks"]') || named(/Access its tasks/))
-      if (named(/Access its tasks/)) await click(named(/Access its tasks/))
+      await click(button(/^Manage task lists$/))
+      await until('the lists or the offer', () => $('input[aria-label="Show My Tasks"]') || button(/Access its tasks/))
+      if (button(/Access its tasks/)) await click(button(/Access its tasks/))
       await until('the lists', () => $('input[aria-label="Show My Tasks"]'))
       await sleep(900)
       key('Escape')
@@ -542,8 +541,8 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     seen.push(`task lists: ${texts('.tasks-view h2, .tasks-view h3').join(' | ')}`)
     await spot($('.tasks-view'), 'By list', 'Each list of each account, with what is open and what is done.', 3600)
     await unspot()
-    if (named(/^Manage task lists$/)) {
-      await click(named(/^Manage task lists$/))
+    if (button(/^Manage task lists$/)) {
+      await click(button(/^Manage task lists$/))
       await sleep(900)
       seen.push(`manage lists: ${$('.calendars')?.textContent.replace(/\s+/g, ' ').slice(0, 300)}`)
       const reminders = inSheet(/Show your Reminders/)

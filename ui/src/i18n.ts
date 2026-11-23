@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useSyncExternalStore, type ReactNode } from 'react'
-import { englishOf, say, translated, systemLanguage as supported, type Language, type Table, type Vars } from '../../server/text/i18n.ts'
+import { englishOf, isLanguage, joined, pickedLocale, say, translated, systemLanguage as supported, type Language, type Table, type Vars } from '../../server/text/i18n.ts'
 import { GERMAN } from './locales/de'
 import { store, stored } from './stored'
 export const LANGUAGES: [Language, string][] = [
@@ -15,7 +15,7 @@ const systemLanguage = (): Language =>
 
 const storedLanguage = (): Language | undefined => {
   const kept = stored(STORED)
-  return kept === 'en' || kept === 'de' ? kept : undefined
+  return isLanguage(kept) ? kept : undefined
 }
 
 // Also kept in localStorage, so a window shows the right language from its first frame, before the settings load.
@@ -64,14 +64,13 @@ export const languageName = (tag: string) => nameOf('language', tag)
 /** The name of the country `code`, in the language shown: `DE` is “Germany”, or “Deutschland” in German. */
 export const countryName = (code: string) => nameOf('region', code)
 
-/** The locale tag for dates and numbers: the picked language, or undefined to use the system's formats. */
-export const locale = (): string | undefined => (chosen === 'system' ? undefined : current)
+export const locale = (): string | undefined => pickedLocale(chosen)
 
 /** Items joined as the language lists them: "A, B and C". */
-export const listed = (items: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(items)
+export const listed = (items: string[]) => joined(items, locale())
 
 /** Items of which one is meant: "A, B or C". */
-export const either = (items: string[]) => new Intl.ListFormat(locale(), { type: 'disjunction' }).format(items)
+export const either = (items: string[]) => joined(items, locale(), { either: true })
 
 const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener))
 

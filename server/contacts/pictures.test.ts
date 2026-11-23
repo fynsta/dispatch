@@ -4,7 +4,9 @@ import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
 import * as oauth from '../accounts/oauth.ts'
-import { accountContacts, downloadPictures, forget, googleGroups, labelDeleted, photoOf, pictureOf, profileOf, readContactsAgain, savedContacts, unaddressed } from './pictures.ts'
+import * as publicOnly from '../net/public-only.ts'
+import { downloadPictures, photoOf, pictureOf } from './pictures.ts'
+import { accountContacts, forget, googleGroups, labelDeleted, profileOf, readContactsAgain, savedContacts, unaddressed } from './saved.ts'
 import * as db from './db.ts'
 import { noDetails } from './details.ts'
 import { OUTLOOK_DETAILS } from './contactfields.ts'
@@ -26,6 +28,7 @@ const tokenFor = async (account, scope) => {
   return `${scope === PHOTO_SCOPE ? 'photo' : 'profile'}-token-${account.email}`
 }
 vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('../net/public-only.ts', { spy: true })
 
 // What Google's People API knows, by the address of the account asking: { me, connections, contactGroups, otherContacts }, or a refusal for a path.
 let people
@@ -34,19 +37,19 @@ let requests
 // a user { json }, or a status. A search by address has the path `users where <filter>`.
 let graph
 let graphRequests
-// Google's pictures, served at https://photos/<who> unless `offline`, each the version `versions` gives (1 if none) as its ETag.
+// Google's pictures, served at https://photos/<who> unless `offline`, each the version `versions` gives (1 if none).
 let offline
 let versions = {}
+const jpeg = (text) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(text)])
 const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
   if (host === 'photos') {
     if (offline) throw new TypeError('fetch failed')
-    const moved = { '/moved': 'https://photos/ivy', '/away': 'http://photos/gus' }[pathname]
+    const moved = { '/moved': 'https://photos/ivy', '/away': 'https://10.0.0.1/gus' }[pathname]
     if (moved) return new Response(null, { status: 302, headers: { location: moved } })
     if (pathname === '/huge') return new Response(Buffer.alloc(6_000_000), { headers: { 'content-type': 'image/jpeg' } })
-    const etag = `"${versions[pathname] ?? 1}"`
-    if (new Headers(init?.headers).get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag } })
-    return new Response(Buffer.from(`picture ${pathname} ${etag}`), { headers: { 'content-type': pathname === '/drawing' ? 'image/svg+xml' : 'image/jpeg', etag } })
+    if (pathname === '/drawing') return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } })
+    return new Response(jpeg(`picture ${pathname} "${versions[pathname] ?? 1}"`), { headers: { 'content-type': 'image/jpeg' } })
   }
   if (host === 'graph.microsoft.com') {
     const asker = init.headers.authorization.replace(/^Bearer (?:photo|profile|contacts)-token-/, '')
@@ -64,10 +67,10 @@ const fetch = vi.fn(async (url, init) => {
   requests.push({ asker, path, params: searchParams })
   const known = people[asker] ?? {}
   const refusal = known.refuse?.[path]
-  if (refusal) return { ok: false, status: refusal.status, json: async () => ({ error: refusal.error }) }
+  if (refusal) return Response.json({ error: refusal.error }, { status: refusal.status })
   const body = { 'people/me': known.me ?? {}, 'people/me/connections': known.connections ?? {}, contactGroups: known.contactGroups ?? {}, otherContacts: known.otherContacts ?? {} }[path]
   const page = body[searchParams.get('pageToken') ?? 'first'] ?? body
-  return { ok: true, status: 200, json: async () => page }
+  return Response.json(page)
 })
 
 const urlOf = async (address) => (await photoOf(address))?.url
@@ -85,6 +88,8 @@ beforeEach(() => {
   offline = false
   versions = {}
   standIn(oauth, { accessToken: tokenFor })
+  // The public internet is the stubbed fetch, and the user's network is what `pointsInside` says.
+  standIn(publicOnly, { fetchPublic: async (url, init) => (publicOnly.pointsInside(url) ? Promise.reject(Object.assign(new Error(), { code: 'PRIVATE' })) : fetch(url, init)) })
   vi.stubGlobal('fetch', fetch)
 })
 
@@ -261,27 +266,21 @@ describe('pictures from Google', () => {
   it('downloads a picture once and has it offline after that', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/cleo', 'cleo@example.com')] } }
-    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo "1"') })
+    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: jpeg('picture /cleo "1"') })
     offline = true
-    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo "1"') })
+    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: jpeg('picture /cleo "1"') })
     expect(fetch.mock.calls.filter(([url]) => url === 'https://photos/cleo')).toHaveLength(1)
   })
 
-  it('asks again a week on only whether a picture changed', async () => {
+  it('downloads a picture again a week on', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/clara', 'clara@example.com')] } }
-    const downloads = () => fetch.mock.calls.filter(([url]) => url === 'https://photos/clara')
     await pictureOf('clara@example.com')
-    vi.advanceTimersByTime(8 * 24 * 3600_000)
-    await pictureOf('clara@example.com')
-    await vi.waitFor(() => expect(downloads()).toHaveLength(2))
-    expect(new Headers(downloads()[1][1].headers).get('if-none-match')).toBe('"1"')
-    expect(await pictureOf('clara@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /clara "1"') })
     versions['/clara'] = 2
     vi.advanceTimersByTime(8 * 24 * 3600_000)
     await pictureOf('clara@example.com')
-    await vi.waitFor(async () => expect(await pictureOf('clara@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /clara "2"') }))
+    await vi.waitFor(async () => expect(await pictureOf('clara@example.com')).toEqual({ type: 'image/jpeg', data: jpeg('picture /clara "2"') }))
   })
 
   it('downloads every picture ahead to have them offline, and forgets those no longer linked to', async () => {
@@ -290,7 +289,7 @@ describe('pictures from Google', () => {
     await downloadPictures()
     expect(db.keptKeys('downloaded pictures').sort()).toEqual(['https://photos/eva', 'https://photos/finn'])
     offline = true
-    expect(await pictureOf('finn@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /finn "1"') })
+    expect(await pictureOf('finn@example.com')).toEqual({ type: 'image/jpeg', data: jpeg('picture /finn "1"') })
     offline = false
     people['me@gmail.com'].connections.connections.pop()
     forget(me.id)
@@ -299,23 +298,28 @@ describe('pictures from Google', () => {
     expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('https://photos/'))).toHaveLength(2)
   })
 
-  it('downloads only pictures over https', async () => {
+  it('downloads only pictures, never a drawing', async () => {
     google('me@gmail.com')
-    people['me@gmail.com'] = { connections: { connections: [person('http://photos/gus', 'gus@example.com'), person('https://photos/drawing', 'hana@example.com')] } }
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/drawing', 'hana@example.com')] } }
     await downloadPictures()
-    expect(await pictureOf('gus@example.com')).toBeUndefined()
     expect(await pictureOf('hana@example.com')).toBeUndefined()
-    expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('http://photos/gus')
   })
 
-  it('follows a picture’s redirects only to https', async () => {
+  it('downloads no picture from inside the user’s network', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://192.168.1.10/lea', 'lea@example.com')] } }
+    expect(await pictureOf('lea@example.com')).toBeUndefined()
+    expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('https://192.168.1.10/lea')
+  })
+
+  it('follows a picture’s redirects, but not into the user’s network', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/moved', 'ivy@example.com'), person('https://photos/away', 'jan@example.com'), person('https://photos/huge', 'kai@example.com')] } }
-    expect(await pictureOf('ivy@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /ivy "1"') })
+    expect(await pictureOf('ivy@example.com')).toEqual({ type: 'image/jpeg', data: jpeg('picture /ivy "1"') })
     expect(await pictureOf('jan@example.com')).toBeUndefined()
     expect(await pictureOf('kai@example.com')).toBeUndefined()
     const asked = fetch.mock.calls.filter(([url]) => String(url).includes('//photos/'))
-    expect(asked.map(([url]) => String(url))).not.toContain('http://photos/gus')
+    expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('https://10.0.0.1/gus')
     // Redirects are the downloader's to follow, or fetch would follow them anywhere.
     expect(asked.every(([, init]) => init?.redirect === 'manual')).toBe(true)
   })
@@ -328,7 +332,7 @@ describe('pictures from Google', () => {
     expect(await pictureOf('dora@example.com')).toBeUndefined()
     offline = false
     vi.advanceTimersByTime(11 * 60_000)
-    expect(await pictureOf('dora@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /dora "1"') })
+    expect(await pictureOf('dora@example.com')).toEqual({ type: 'image/jpeg', data: jpeg('picture /dora "1"') })
   })
 })
 

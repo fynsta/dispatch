@@ -6,6 +6,8 @@ import * as log from '../log.ts'
 import { deleteFilter, setBlocked, type Made } from './mailbox.ts'
 import { unreachable } from '../net/reach.ts'
 import { t } from '../text/words.ts'
+import { accountName } from '../accounts/names.ts'
+import { addressKey, isAddress } from '../text/addresses.ts'
 import type { Settings } from '../api/settings.js'
 
 // Blocking a sender: the address goes into settings.blocked, and every account gets filters that move blocked senders'
@@ -24,7 +26,6 @@ export type Old = Blocked[string][number]
 export type Action = Waiting & { kind: 'blocked'; accountId: string; old: Old[] }
 
 const line = (accountId: string) => `blocked ${accountId}`
-const normal = (address: unknown) => String(address ?? '').trim().toLowerCase()
 const blocked = (): Blocked => settings().blocked ?? {}
 const madeFor = (accountId: string): Made[] => settings().blockFilters?.[accountId] ?? []
 const keepMade = (accountId: string, made: Made[]) => updateSettings({ blockFilters: { ...settings().blockFilters, [accountId]: made } })
@@ -41,8 +42,8 @@ onForget((id: string) => {
 
 /** Blocks `address` in every account: immediately in the windows, via filters as each account accepts them. */
 export function block(address: string) {
-  address = normal(address)
-  if (!address.includes('@')) throw new Error(t('That is no address.'))
+  address = addressKey(address)
+  if (!isAddress(address)) throw new Error(t('That is no address.'))
   updateSettings({ blocked: { ...blocked(), [address]: blocked()[address] ?? [] } })
   update()
   told()
@@ -51,7 +52,7 @@ export function block(address: string) {
 
 /** Unblocks `address`: immediately in the windows, then in the filters. */
 export function unblock(address: string) {
-  address = normal(address)
+  address = addressKey(address)
   const { [address]: old = [], ...rest } = blocked()
   updateSettings({ blocked: rest })
   update(old)
@@ -116,5 +117,5 @@ doer('blocked', {
     if (old.length) updateSettings({ blocked: Object.fromEntries(Object.entries(blocked()).map(([address, list]) => [address, list.filter((e) => e.accountId !== account.id)])) })
     log.info('block: filters hold who is blocked', { account: account.id, old: old.length })
   },
-  refused: (action: Action, error: Error) => say(t('{account} would not change its filters for blocked senders: {error}', { account: getAccount(action.accountId).email, error: error.message }), true),
+  refused: (action: Action, error: Error) => say(t('{account} would not change its filters for blocked senders: {error}', { account: accountName(getAccount(action.accountId)), error: error.message }), true),
 })

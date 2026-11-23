@@ -1,5 +1,5 @@
 import { dayOf, daysBetween, hereZone } from '../../server/text/dates.ts'
-import { instantOf, localTimeIn } from '../../server/text/zones.ts'
+import { instantOf, localTimeIn, zoneText } from '../../server/text/zones.ts'
 import { locale, t } from './i18n'
 import { clock } from './times'
 
@@ -15,7 +15,7 @@ export function wallOf(at: Date, zone = hereZone()) {
 export const instantIn = (date: string, time: string, zone = hereZone()) => new Date(instantOf(`${date}T${time}`, zone))
 
 /** City of a zone: "America/New_York" is "New York". */
-export const zoneName = (zone: string) => zone.split('/').pop()!.replace(/_/g, ' ')
+export const zoneName = (zone: string) => zoneText(zone).split('/').pop()!
 
 /** Waking hours (8:00 to 20:00) in minutes; times outside count as early or late. */
 const UP = [8 * 60, 20 * 60]

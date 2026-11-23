@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { htmlToMarkdown, htmlToText, notesMarkdown } from './html.ts'
 import { quoteOf } from '../mail/drafts.ts'
-import { inline, isFormatted, markdownToHtml, messageHtml, plainOf } from '../mail/markdown.ts'
+import { firstLineOf, inline, isFormatted, markdownToHtml, messageHtml, plainOf } from '../mail/markdown.ts'
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {
@@ -22,6 +22,7 @@ describe('inline', () => {
     )
     expect(inline('See https://example.com/a_b_c.')).toBe('See <a href="https://example.com/a_b_c">https://example.com/a_b_c</a>.')
     expect(inline('[write](anna@example.com)')).toBe('<a href="mailto:anna@example.com">write</a>')
+    expect(inline('[docs](example.com:8080/x) [dev](localhost:3000)')).toBe('<a href="https://example.com:8080/x">docs</a> <a href="https://localhost:3000">dev</a>')
   })
 
   it('refuses links that would run code', () => {
@@ -36,6 +37,14 @@ describe('inline', () => {
 
   it('shows images by their cid:', () => {
     expect(inline('![photo.png](cid:abc@dispatch)')).toBe('<img src="cid:abc@dispatch" alt="photo.png" style="max-width:100%">')
+  })
+})
+
+describe('firstLineOf', () => {
+  it('gives the first line as it shows, without its marks', () => {
+    expect(firstLineOf('\n## **Ask** [Anna](https://anna.example) `first`\nthen go')).toBe('Ask Anna first')
+    expect(firstLineOf('- ~~call~~ the *bank*')).toBe('call the bank')
+    expect(firstLineOf('> 2\\*3 is snake_case_name')).toBe('2*3 is snake_case_name')
   })
 })
 
@@ -63,6 +72,7 @@ describe('markdownToHtml', () => {
     const wiki = 'https://en.wikipedia.org/wiki/Rust_(programming_language)'
     expect(markdownToHtml(`see ${wiki} now`)).toBe(`<p>see <a href="${wiki}">${wiki}</a> now</p>`)
     expect(markdownToHtml('(see https://example.com/a)')).toBe('<p>(see <a href="https://example.com/a">https://example.com/a</a>)</p>')
+    expect(markdownToHtml('“https://example.com/a”')).toBe('<p>“<a href="https://example.com/a">https://example.com/a</a>”</p>')
   })
 
   it('makes one link of a link whose words are an address', () => {
@@ -181,5 +191,15 @@ describe('htmlToMarkdown', () => {
   it('keeps a line that only looks like a list a line of text', () => {
     expect(markdownToHtml(htmlToMarkdown('<div>Best</div><div>- Fynn</div><div>1. FC Köln</div><div>&gt; x</div><div># y</div>'))).toBe('<p>Best<br>\n- Fynn<br>\n1. FC Köln<br>\n&gt; x<br>\n# y</p>')
     expect(markdownToHtml(htmlToMarkdown('<ul><li>one</li><li>two</li></ul>'))).toBe('<ul><li>one</li><li>two</li></ul>')
+  })
+
+  it('reads bold and italics written as a style, as pasting does', () => {
+    expect(htmlToMarkdown('<p><span style="font-weight: 700">big</span> <b style="font-weight:normal">plain</b> <span style="color:red; font-style:italic">it</span></p>')).toBe('**big** plain *it*')
+  })
+
+  it('keeps headings, numbered lists, quotes, struck-out text and code, as pasting does', () => {
+    expect(htmlToMarkdown('<h2>Agenda</h2><ol start="3"><li>one</li><li>two</li></ol><blockquote>quoted</blockquote><p><s>gone</s> and <code>a*b</code></p>')).toBe(
+      '## Agenda\n\n3. one\n4. two\n\n> quoted\n\n~~gone~~ and `a*b`',
+    )
   })
 })

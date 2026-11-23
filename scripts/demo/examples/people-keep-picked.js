@@ -1,6 +1,6 @@
 // The one picked in People stays picked when the list moves around them: renamed in A–Z, and blocked then let back with Z,
 // when they go back where their mail puts them. The contacts are a CardDAV address book's (Radicale).
-async ({ sleep, until, $, say, press, keydown, setValue }) => {
+async ({ sleep, until, $, say, press, keydown, setValue, menuItem }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => r.querySelector('strong').textContent)
   const row = (name) => [...document.querySelectorAll('.list-row.contact')].find((r) => r.querySelector('strong')?.textContent === name)
@@ -40,7 +40,7 @@ async ({ sleep, until, $, say, press, keydown, setValue }) => {
   seen.push(`recent: ${rows().join(' | ')}`)
   await key('.')
   await sleep(700)
-  ;[...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === 'Block').click()
+  menuItem('Block').click()
   await until('blocked', () => /^Blocked/.test($('[role=status]')?.textContent ?? ''), 30000)
   await sleep(1500)
   await key('Z')

@@ -2,7 +2,7 @@
 // back. The provider is a stand-in for Anthropic (scripts/demo/ai-stub.mjs) answering with the seed's replies.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, compose, sent }) => {
   const seen = []
   const bar = () => $('.write-bar')
   const line = () => bar()?.querySelector('input')
@@ -50,11 +50,10 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   await say('Nothing goes until you send it')
   await press('⌘↵', send)
   seen.push(`after ⌘↵: ${$('.composer') ? 'composer open' : 'composer closed'}`)
-  await sleep(6500)
+  await sent()
 
   await say('A new message, from a line in German')
-  await press('C', () => keydown(document.body, 'c'))
-  await sleep(500)
+  await compose()
   await typeIn(field('To'), 'anna@test.local')
   await typeIn(field('Subject'), 'Mittagessen?')
   top()
@@ -67,8 +66,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   seen.push(`new message: ${own()}`)
   await sleep(1600)
   await press('⌘↵', send)
-  // Sending waits five seconds, in which Z takes it back.
-  await sleep(6500)
+  await sent()
   await say('')
   return seen
 }
