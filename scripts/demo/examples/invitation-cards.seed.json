@@ -9,6 +9,23 @@
         { "summary": "Standup", "day": 1, "at": "09:30", "minutes": 15 },
         { "summary": "Q4 planning", "day": 1, "at": "10:00", "minutes": 60, "location": "Room 2.01" },
         {
+          "uid": "build-labs-review@test.local",
+          "summary": "Founder Labs review",
+          "day": 3,
+          "at": "14:00",
+          "minutes": 60,
+          "location": "Room 4.12",
+          "organizer": "mila@test.local",
+          "organizerName": "Mila Krause",
+          "attendees": [
+            { "name": "Mila Krause", "address": "mila@test.local", "status": "ACCEPTED" },
+            { "name": "Jonas Weber", "address": "jonas@test.local", "status": "ACCEPTED" },
+            { "name": "Anne Keller", "address": "anne@test.local", "status": "ACCEPTED" },
+            { "name": "Tariq Saleh", "address": "tariq@test.local", "status": "DECLINED" },
+            { "name": "Ines Brandt", "address": "ines@test.local", "status": "NEEDS-ACTION" }
+          ]
+        },
+        {
           "summary": "Mentoring | Mila x Tomas",
           "day": 0,
           "at": "16:30",
@@ -46,7 +63,16 @@
       "from": "Jonas Weber <jonas@test.local>",
       "subject": "Accepted: Founder Labs review",
       "text": "Jonas Weber has accepted this invitation.",
-      "calendar": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Demo//EN\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:build-labs-review@test.local\r\nDTSTAMP:20261023T080000Z\r\nDTSTART:20261027T130000Z\r\nDTEND:20261027T140000Z\r\nSUMMARY:Founder Labs review\r\nORGANIZER;CN=Mila Krause:mailto:mila@test.local\r\nATTENDEE;CN=Jonas Weber;PARTSTAT=ACCEPTED:mailto:jonas@test.local\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+      "invite": {
+        "method": "REPLY",
+        "uid": "build-labs-review@test.local",
+        "summary": "Founder Labs review",
+        "day": 3,
+        "at": "14:00",
+        "minutes": 60,
+        "organizer": "mila@test.local",
+        "attendees": [{ "name": "Jonas Weber", "address": "jonas@test.local", "status": "ACCEPTED" }]
+      },
       "minutesAgo": 30
     },
     {

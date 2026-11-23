@@ -226,6 +226,17 @@
   display: none;
 }
 
+/* An invitation's event, in the person's place. */
+.person-event {
+  padding: 0;
+}
+
+.person-event .event-detail {
+  width: auto;
+  min-height: 100%;
+  border-left: 0;
+}
+
 /* Beside People, the panel gives way to the list only where the list would have too little room left. */
 .squeezed .person.always {
   display: none;

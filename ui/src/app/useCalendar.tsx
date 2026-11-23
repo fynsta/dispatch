@@ -35,6 +35,7 @@ export function useCalendar() {
   const [viewDay, setViewDay] = useState(() => startOfDay(new Date()))
   const [dayShown, setDayShown] = useState<Date | null>(null)
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
+  const [eventRead, setEventRead] = useState<{ threadId: string; id: string; color?: string } | null>(null)
   const calendarOn = sectionOn(settings, 'calendar')
   // Declined events are hidden (like Outlook and Apple Calendar) unless Settings → Calendars shows them.
   const declinedHidden = settings.calendarDeclinedHidden !== false
@@ -86,14 +87,20 @@ export function useCalendar() {
   /** Shows an invitation's day in the calendar, opening its event once it is in one. */
   const showInvite = (invite: Invite) => showEvent(invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start), undefined, undefined, invite.uid)
 
-  /** Records an invitation read in conversation `threadId`: its time is marked in the day panel, which moves to its day. */
+  /**
+   * Records an invitation or a guest's answer read in conversation `threadId`: its event shows in the person panel's
+   * place, and its time is marked in the day panel, which moves to its day.
+   */
   function inviteRead(threadId: string, invite: Message['invite']) {
+    if (invite?.event && !invite.cancelled) setEventRead({ threadId, id: invite.event, color: invite.color })
     if (!invite || invite.allDay || !invite.end || invite.cancelled) return
     setInvited({ threadId, start: invite.start, end: invite.end, summary: invite.summary })
     if (dayShown) setDayShown(startOfDay(new Date(invite.start)))
   }
   /** The invitation read in conversation `threadId`, if any. */
   const invitedIn = (threadId?: string) => (invited && threadId === invited.threadId ? invited : null)
+  /** The event of the invitation or answer read in conversation `threadId`, if any. */
+  const eventIn = (threadId?: string) => (eventRead && threadId === eventRead.threadId ? eventRead : null)
 
   /** Toggles the day panel, at today or at the day of the invitation being read in `threadId`. */
   function toggleDay(threadId?: string) {
@@ -151,6 +158,7 @@ export function useCalendar() {
     dayShown,
     setDayShown,
     invitedIn,
+    eventIn,
     inviteRead,
     dialogs: eventDialogs,
     openCalendar,

@@ -587,13 +587,34 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     expect(reading.answerOf('acc', 'lunch')).toBe('accepted')
     expect(reading.answerOf('other', 'lunch')).toBeNull()
-    expect(inviteOf(account, message).answer).toBe('accepted')
+    expect(inviteOf(account, message)).toMatchObject({ answer: 'accepted', event: calendars.occurrenceOf(copy.list()[0].id, 'lunch').id })
 
     saveAnswer('acc lunch', { answer: 'declined', calendar: reading.answerOf('acc', 'lunch') })
     expect(inviteOf(account, message).answer).toBe('declined')
     answered('TENTATIVE')
     await calendars.refreshNow()
     expect(inviteOf(account, message).answer).toBe('tentative')
+  })
+
+  it('shows a guest’s answer with the event and everyone’s answers', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', color: '#00ff00', writable: true }]
+    const own = [
+      ...lunch,
+      'ORGANIZER:mailto:me@example.com',
+      'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:anna@example.com',
+      'ATTENDEE;PARTSTAT=DECLINED:mailto:bo@example.com',
+    ]
+    changes = () => ({ cursor: 'one', all: [{ href: '/lunch.ics', ics: ics([own], []) }] })
+    await calendars.refreshNow()
+    const reply = ics([[...lunch, 'ORGANIZER:mailto:me@example.com', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:Anna@Example.com']], ['METHOD:REPLY'])
+    const invite = inviteOf(account, { attachments: [{ contentType: 'text/calendar', content: Buffer.from(reply) }] })
+    expect(invite.event).toBe(calendars.occurrenceOf(copy.list()[0].id, 'lunch').id)
+    expect(invite.color).toBe('#00ff00')
+    expect(invite.guests.map((g) => [g.address, g.status])).toEqual([
+      ['anna@example.com', 'accepted'],
+      ['bo@example.com', 'declined'],
+    ])
   })
 
   it('finds an Outlook invitation to one occurrence of a meeting', async () => {

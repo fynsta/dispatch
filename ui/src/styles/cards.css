@@ -150,6 +150,100 @@
   gap: var(--s1);
 }
 
+/* An invitation's tile is its day as a calendar page, the month in its calendar's colour. */
+.note-tile:has(> .invite-day) {
+  background: none;
+}
+
+.invite-day {
+  --calendar: var(--accent);
+  position: relative;
+  display: grid;
+  grid-template-rows: 14px 1fr;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  text-align: center;
+}
+
+.invite-day-month {
+  margin: -1px -1px 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--calendar);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.invite-day-date {
+  align-self: center;
+  color: var(--fg);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* An answer on a tile's or a picture's corner. */
+.invite-mark {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.invite-mark.answer-accepted {
+  background: var(--accent);
+}
+
+.invite-mark.answer-declined {
+  background: var(--danger);
+}
+
+.invite-guests {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s2);
+}
+
+.invite-faces {
+  display: flex;
+  gap: var(--s2);
+}
+
+.invite-face {
+  position: relative;
+  display: flex;
+  border-radius: 50%;
+}
+
+.invite-face .invite-mark {
+  right: -4px;
+  bottom: -4px;
+  width: 13px;
+  height: 13px;
+  font-size: 8px;
+}
+
+/* The guest whose answer this is. */
+.invite-face.answered {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--tone);
+}
+
 .invite-answers .ghost[aria-pressed='true'],
 .new-time-free .ghost[aria-pressed='true'] {
   border-color: var(--accent);

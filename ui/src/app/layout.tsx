@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
 import { FEEDS, focusedWindow } from '../api'
 import { DayPanel } from '../calendar/DayPanel'
+import { EventDetail } from '../calendar/EventDetail'
 import { SearchField } from '../mail/SearchField'
 import { splittable } from '../mail/searches'
 import { Contacts, withAll } from '../people/Contacts'
@@ -518,6 +519,8 @@ function sidePanels(scope: AppLayoutScope) {
   const { personVisible, isOwn, shownPerson } = people
   const { accounts, inContacts, elsewhere } = scope
   const { squeezed, cramped, measured, sash, panelMax, setDragged } = scope.space
+  // An invitation's or a guest's answer's event shows in the person's place until someone is picked.
+  const meeting = calendar.calendarOn && !inContacts && !people.picked ? calendar.eventIn(openThread?.id) : null
   return (
     <>
         {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && (
@@ -538,6 +541,19 @@ function sidePanels(scope: AppLayoutScope) {
             onSearch={() => people.searchWith(people.markedPeople.map((p) => `with:${p.address}`).join(' OR '))}
             onClear={people.clearMarked}
           />
+        ) : personVisible && shownPerson && meeting ? (
+          <div className={['person', 'person-event', people.personOver && 'over'].filter(Boolean).join(' ')}>
+            <EventDetail
+              id={meeting.id}
+              color={meeting.color ?? 'var(--accent)'}
+              version={calendar.calendarVersion}
+              renamed={calendar.renamed}
+              actions={calendar.dialogs.actions}
+              onClose={people.hidePerson}
+              onPerson={(address) => people.clicked({ address })}
+              onOpenMail={tasks.openTaskMail}
+            />
+          </div>
         ) : personVisible && shownPerson && (
           <PersonPanel
             person={shownPerson}

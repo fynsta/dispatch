@@ -1,6 +1,9 @@
 import { answers, inviteKey, isAnswer, type Answer } from '../calendar/answers.ts'
 import { bookingIn } from '../calendar/booking.ts'
 import * as calendars from '../calendar/calendars.ts'
+import { list } from '../calendar/copy.ts'
+import { listAccounts } from '../accounts/accounts.ts'
+import { calendarColor } from '../colors.ts'
 import { addressesOf } from './identities.ts'
 import { inviteChanges } from '../calendar/inviteChanges.ts'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
@@ -50,7 +53,25 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
   const answer = isAnswer(said) ? said : null
   const answered = { ...invite, answer }
   if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, peopleIn(parsed.from)[0]?.address?.toLowerCase()) }
-  return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }) }
+  return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }), ...(['REQUEST', 'REPLY'].includes(invite.method) && inYourCalendar(account, invite)) }
+}
+
+/**
+ * For an invitation, or a guest's answer to the user's own event: the event in the account's calendar while it isn't
+ * called off, its calendar's colour, and for an answer the event's guests as the calendar has them, with this answer.
+ */
+function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'uid' | 'occurrence' | 'attendees'>) {
+  const reply = invite.method === 'REPLY'
+  const id = calendars.inCalendar(account.id, invite.uid, { own: reply, at: invite.occurrence ?? null })
+  const event = id && reading.event(id)
+  if (!event || event.cancelled) return null
+  const said = new Map(invite.attendees.map((a) => [a.address?.toLowerCase(), a.status]))
+  const color = calendarColor(list().find((c) => c.id === event.calendar), listAccounts())
+  return {
+    event: event.id,
+    ...(color && { color }),
+    ...(reply && { guests: event.attendees.map((a) => ({ ...a, status: said.get(a.address?.toLowerCase()) ?? a.status })) }),
+  }
 }
 
 // Outlook's link to the meeting a mail concerns, which it sends instead of an invitation between its own accounts.

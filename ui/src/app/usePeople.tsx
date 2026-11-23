@@ -497,6 +497,8 @@ export function usePeople({
     personOver,
     setPersonOver,
     pick: (address: string) => (setPersonPicked(address.toLowerCase()), setPersonRow(null)),
+    /** Whether someone was picked in the conversation, over the person it shows first. */
+    picked: personPicked !== null,
     /** Reader hooks: `focus` sets the message N and P are on (whose people the panel shows); `clicked` handles a person clicked in the message. */
     focus: (m: Summary) => (setFocusedMessage(m), setPersonPicked(null)),
     clicked: (p: Person) => {

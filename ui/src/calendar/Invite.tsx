@@ -1,9 +1,11 @@
-import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Check, Trash2, X } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Avatar } from '../components/Avatar'
+import { dayOf } from '../../../server/text/dates.ts'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
-import { t, tn } from '../i18n'
+import { locale, t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
 import { clock, describe } from '../times'
@@ -195,7 +197,7 @@ export function InviteCard({
     <Note
       className="invite"
       tone={tone}
-      icon={reply ? <CalendarCheck2 size={18} /> : <CalendarDays size={18} />}
+      icon={<DayTile invite={invite} mark={reply ? invite.attendees[0]?.status : answer} />}
       label={t(label)}
       title={<Title invite={invite} onShow={onShow} />}
       actions={
@@ -233,11 +235,14 @@ export function InviteCard({
       <TimeAndPlace invite={invite} />
       <Clashes clashes={clashes} />
       {reply ? (
-        invite.attendees.map((a) => (
-          <span key={a.address} className="note-line muted">
-            {SAID[a.status] ? t(SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
-          </span>
-        ))
+        <>
+          {invite.attendees.map((a) => (
+            <span key={a.address} className="note-line muted">
+              {SAID[a.status] ? t(SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
+            </span>
+          ))}
+          {invite.guests && invite.guests.length > 1 && <Guests guests={invite.guests} answered={invite.attendees[0]?.address} />}
+        </>
       ) : (
         <span className="note-line muted">
           {[
@@ -280,6 +285,52 @@ function TimeAndPlace({ invite }: { invite: Invite }) {
         </>
       )}
       {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
+    </span>
+  )
+}
+
+const MARKS: Record<string, ReactNode> = { accepted: <Check size={10} strokeWidth={3.5} />, declined: <X size={10} strokeWidth={3.5} />, tentative: '?' }
+
+/** An answer as a small mark in its colour, on a tile's or a picture's corner. */
+const Mark = ({ status }: { status?: string | null }) => (status && MARKS[status] ? <span className={`invite-mark answer-${status}`}>{MARKS[status]}</span> : null)
+
+/** The event's day as a calendar page, in its calendar's colour where it is in one, with the answer's mark. */
+function DayTile({ invite, mark }: { invite: Invite; mark?: string | null }) {
+  const day = invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start)
+  return (
+    <span className="invite-day" style={invite.color ? ({ '--calendar': invite.color } as CSSProperties) : undefined}>
+      <span className="invite-day-month">{day.toLocaleDateString(locale(), { month: 'short' })}</span>
+      <span className="invite-day-date">{day.getDate()}</span>
+      <Mark status={mark} />
+    </span>
+  )
+}
+
+const COUNTS: [string, string][] = [
+  ['accepted', phrase('{n} going')],
+  ['tentative', phrase('{n} maybe')],
+  ['declined', phrase('{n} not going')],
+  ['needs-action', phrase('{n} not answered')],
+]
+
+/** The event's guests, each with their answer, the one who `answered` ringed, and how many gave each answer. */
+function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; answered?: string | null }) {
+  const counts = COUNTS.map(([status, words]) => [guests.filter((g) => g.status === status).length, words] as const).filter(([n]) => n)
+  return (
+    <span className="note-line invite-guests">
+      <span className="invite-faces">
+        {guests.map((g) => (
+          <span
+            key={g.address}
+            className={`invite-face${g.address?.toLowerCase() === answered?.toLowerCase() ? ' answered' : ''}`}
+            title={`${displayName(g)}: ${t(ANSWERED[g.status]?.[0] ?? g.status)}`}
+          >
+            <Avatar small person={{ name: g.name || undefined, address: g.address || undefined }} />
+            <Mark status={g.status} />
+          </span>
+        ))}
+      </span>
+      <span className="muted">{counts.map(([n, words]) => t(words, { n })).join(' · ')}</span>
     </span>
   )
 }

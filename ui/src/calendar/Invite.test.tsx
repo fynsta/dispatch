@@ -244,6 +244,21 @@ describe('InviteCard', () => {
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
   })
 
+  it('shows a guest’s answer among everyone’s, on the event’s day', () => {
+    const ben = { name: 'Ben Okafor', address: 'ben@example.com', status: 'accepted' }
+    show({
+      method: 'REPLY',
+      start: '2026-10-27T12:00:00.000Z',
+      attendees: [ben],
+      color: '#00aa55',
+      guests: [ben, { name: 'Jonas Weber', address: 'jonas@example.com', status: 'declined' }, { name: 'Lea Roth', address: 'lea@example.com', status: 'needs-action' }],
+    })
+    expect(document.querySelector('.invite-day')).toHaveTextContent('27')
+    expect(document.querySelector('.invite-day')).toHaveStyle({ '--calendar': '#00aa55' })
+    screen.getByText('1 going · 1 not going · 1 not answered')
+    expect(document.querySelector('.invite-face.answered')).toHaveAttribute('title', 'Ben Okafor: Accepted')
+  })
+
   it('counts the guests besides its organizer and the user', () => {
     show({ attendees: [...invite().attendees, { name: 'Jonas Weber', address: 'jonas@example.com', status: 'needs-action' }] })
     screen.getByText('From Anna Schmidt · 1 other guest')
