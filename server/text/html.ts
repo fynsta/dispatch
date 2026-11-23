@@ -3,11 +3,23 @@ import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
 import { isBold, isItalic } from '../mail/markdown.ts'
 
+/** HTML read as a browser reads it: unlike linkedom alone, with attribute names in lower case (`srcSet` is `srcset`). */
+export function parseHtml(html: string) {
+  const { document } = parseHTML(html)
+  for (const element of document.querySelectorAll('*'))
+    for (const { name, value } of [...element.attributes])
+      if (name !== name.toLowerCase()) {
+        element.removeAttribute(name)
+        element.setAttribute(name.toLowerCase(), value)
+      }
+  return document
+}
+
 /** A document of an HTML fragment, such as a message's HTML, inside a body of its own. */
-export const documentOf = (html: string) => parseHTML(`<!doctype html><html><body>${html}</body></html>`).document
+export const parseHtmlFragment = (html: string) => parseHtml(`<!doctype html><html><body>${html}</body></html>`)
 
 /** The links of HTML, each its `href` (trimmed) and the element. */
-export const linksIn = (html: string) => [...documentOf(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
+export const linksIn = (html: string) => [...parseHtmlFragment(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
 
 /** Plain-text version of HTML: links with their URLs, images by alt text, quotes prefixed with `>`. */
 export function htmlToText(html: string | null | undefined): string {
@@ -15,7 +27,7 @@ export function htmlToText(html: string | null | undefined): string {
     return convertToText(withBreaks(html))
   } catch (error) {
     // HTML nested thousands of levels deep overflows the converter's stack; fall back to a flat tag-stripping pass.
-    if (error instanceof RangeError) return flatText(html)
+    if (error instanceof RangeError) return stripTags(String(html ?? ''))
     throw error
   }
 }
@@ -27,28 +39,18 @@ const withBreaks = (html: string | null | undefined) =>
     (_, open, text) => `${open}${text.replace(/\r?\n$/, '').replace(/\r?\n/g, '<br>')}</div>`,
   )
 
-/** Text of HTML too deep for `convert`: drops tags, with block elements starting new lines. */
-function flatText(html: string | null | undefined) {
-  return decodeEntities(
-    String(html ?? '')
-      .replace(/<\/?(?:br|p|div|tr|li|h[1-6]|blockquote|table|ul|ol)\b[^<>]*>/gi, '\n')
-      .replace(/<[^<>]*>/g, ''),
-  )
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
-
-/** Plain text of HTML without converting it, for previews and search: blocks on lines of their own, spaces collapsed. */
-export function textFromHtml(html: string) {
+/** Text of HTML without converting it, for previews and search: blocks on lines of their own, spaces collapsed, at most one blank line. */
+export function stripTags(html: string) {
   return decodeEntities(
     html
       .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|blockquote|tr)>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
+      .replace(/<\/?(?:br|p|div|tr|li|h[1-6]|blockquote|table|ul|ol)\b[^<>]*>/gi, '\n')
+      .replace(/<\/?t[dh]\b[^<>]*>/gi, ' ')
+      .replace(/<[^<>]*>/g, ''),
   )
-    .replace(/[ \t ]+/g, ' ')
-    .replace(/ *\n[\s]*/g, '\n')
+    .replace(/[ \t ]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 
@@ -58,15 +60,15 @@ export function decodeEntities(text: string) {
   return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z][a-z\d]*));/gi, (whole, dec, hex, name) => {
     const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null
     if (code !== null) return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole
-    return ENTITIES[name] ?? entity(name) ?? whole
+    return ENTITIES[name] ?? decodedByParser(name) ?? whole
   })
 }
 
-// Resolves entity names beyond ENTITIES (&eacute;, &euro;) with the HTML parser, cached per name.
+// Entity names beyond ENTITIES (&eacute;, &euro;), cached per name.
 const entityCache: Map<string, string | null> = new Map()
-function entity(name: string) {
+function decodedByParser(name: string) {
   if (!entityCache.has(name)) {
-    const resolved = parseHTML(`<p>&${name};</p>`).document.querySelector('p')?.textContent
+    const resolved = parseHtml(`<p>&${name};</p>`).querySelector('p')?.textContent
     entityCache.set(name, resolved && resolved !== `&${name};` ? resolved : null)
   }
   return entityCache.get(name)
@@ -107,7 +109,7 @@ const EMPHASIS = [
 
 /** The HTML with bold and italics as their tags alone: those written as a style get the tag, and a tag styled plain is dropped. */
 function emphasisAsTags(html: string) {
-  const { body } = documentOf(html)
+  const { body } = parseHtmlFragment(html)
   for (const element of [...body.querySelectorAll('*')])
     for (const { tags, shows, property, tag } of EMPHASIS) {
       const shown = shows(element.tagName, styleOf(element, property))
@@ -146,7 +148,7 @@ export function htmlToMarkdown(html: string | null | undefined): string {
     formatters: ({
       markdownLink: (element, walk, builder) => {
         const href = element.attribs.href ?? ''
-        const text = element.children.map(textOf).join('').trim()
+        const text = element.children.map(nodeText).join('').trim()
         if (!/^(?:https?|mailto):/i.test(href) || !text) return walk(element.children, builder)
         // Percent-encode spaces and parentheses, which would end the URL early inside Markdown's (…).
         const kept = href.replace(/[\s()<>]/g, (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
@@ -208,10 +210,10 @@ export function htmlToMarkdown(html: string | null | undefined): string {
  * which notes never show (NotesEditor). Google's iCalendar adds Meet's block as text after notes written as HTML, so
  * that is kept as it is.
  */
-export function notesMarkdown(notes: string) {
+export function notesToMarkdown(notes: string) {
   const at = notes.search(/^-::~/m)
   const [html, text] = at < 0 ? [notes, ''] : [notes.slice(0, at), notes.slice(at)]
-  const { body } = documentOf(html)
+  const { body } = parseHtmlFragment(html)
   // Text with a "<" in it, as "<3" or "<laptop>", reads as markup too; only these elements make it HTML.
   if (!body.querySelector('br, p, div, span, b, i, u, strong, em, a, ul, ol, li, table')) return notes
   for (const picture of body.querySelectorAll('img')) picture.remove()
@@ -226,4 +228,4 @@ const BULLET = '\uE003'
 // Before Markdown the conversion writes itself (# , > , 1. ), so escaping lines that only look like it passes them by.
 const MARKUP = '\uE004'
 
-const textOf: (node: any) => string = (node): string => (node.type === 'text' ? node.data : (node.children ?? []).map(textOf).join(''))
+const nodeText: (node: any) => string = (node): string => (node.type === 'text' ? node.data : (node.children ?? []).map(nodeText).join(''))

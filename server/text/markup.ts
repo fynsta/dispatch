@@ -1,5 +1,4 @@
-import { parseHTML } from 'linkedom'
-import { decodeEntities } from './html.ts'
+import { decodeEntities, parseHtml } from './html.ts'
 
 /*
  * Reads the schema.org items that senders embed in HTML for Gmail, as JSON-LD or microdata: ViewAction (actions.ts),
@@ -13,7 +12,7 @@ export type Item = Record<string, any>
 /** The items in `html` whose @type matches `type` ('FlightReservation', with or without a 'schema.org/' prefix). */
 export function itemsOf(html: string, type: string) {
   const isType = new RegExp(`^(?:https?:\\/\\/)?(?:schema\\.org\\/)?${type}$`, 'i')
-  const { document } = parseHTML(html)
+  const document = parseHtml(html)
   const found: Item[] = []
   const visit = (item: any) => {
     if (Array.isArray(item)) return item.forEach(visit)

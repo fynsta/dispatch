@@ -1,4 +1,4 @@
-import { documentOf, htmlToText } from '../text/html.ts'
+import { parseHtmlFragment, htmlToText } from '../text/html.ts'
 import { forwardSubject, quotedStart, trimQuoteDocument } from './quoting.ts'
 
 /* A message's own text: what it adds, without the earlier messages it quotes. */
@@ -13,7 +13,7 @@ export function ownOf({ html, text, subject = '' }: { html?: string | null | fal
 
 /** Like `own` for HTML: removes the quote while the markup still shows its structure, then converts to text. */
 export function ownHtml(html: string, subject = '', limit = MESSAGE_LIMIT) {
-  const document = documentOf(html)
+  const document = parseHtmlFragment(html)
   trimQuoteDocument(document, subject)
   const text = htmlToText(document.body.innerHTML)
   return forwardSubject(subject) ? bounded(text.trim(), limit) : own(text, limit)

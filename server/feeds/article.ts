@@ -1,7 +1,6 @@
 // The article an item's page holds, and whether it is the item's own.
 import { isProbablyReaderable, Readability } from '@mozilla/readability'
-import { parseHTML } from 'linkedom'
-import { documentOf, textFromHtml } from '../text/html.ts'
+import { parseHtml, parseHtmlFragment, stripTags } from '../text/html.ts'
 import { absolute, srcset } from './pages.ts'
 
 /** `address` made absolute against `base` where it is a web address, else as it is. */
@@ -14,10 +13,9 @@ const resolved = (address: string, base: string | null) => absolute(address, bas
 export function readArticle(page: string, url: string) {
   // A page with too little to read (Daring Fireball's linked posts) has no article; Readability would return the whole page.
   if (!readable(page)) return null
-  const { document } = parseHTML(page)
-  const article = new Readability(document).parse()
+  const article = new Readability(parseHtml(page)).parse()
   if (!article?.content) return null
-  const content = documentOf(article.content)
+  const content = parseHtmlFragment(article.content)
   const absolute = (value: string) => resolved(value, url)
   for (const [selector, name] of [['a[href]', 'href'], ['img[src]', 'src'], ['source[src]', 'src'], ['video[poster]', 'poster']]) {
     for (const element of content.querySelectorAll(selector)) {
@@ -30,12 +28,12 @@ export function readArticle(page: string, url: string) {
     element.setAttribute('srcset', srcset((element.getAttribute('srcset') as string), absolute).map(([address, size]) => address + size).join(', '))
   }
   const html = content.body.innerHTML
-  const text = textFromHtml(html)
+  const text = stripTags(html)
   return text ? { html, text, title: article.title ?? '' } : null
 }
 
 /** Whether a page or HTML fragment has enough text to contain an article, per Readability's isProbablyReaderable. */
-export const readable = (html: string) => isProbablyReaderable(/<body\b/i.test(html) ? parseHTML(html).document : documentOf(html))
+export const readable = (html: string) => isProbablyReaderable(/<body\b/i.test(html) ? parseHtml(html) : parseHtmlFragment(html))
 
 /**
  * Whether an article extracted from a page is the item's own: at least half of the words the feed sent are in the

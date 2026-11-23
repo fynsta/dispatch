@@ -3,7 +3,7 @@ import { readFeed } from './rss.ts'
 import { feedLinks, iconLinks } from './pages.ts'
 import { readArticle } from './article.ts'
 import { readOpml, toOpml } from './opml.ts'
-import { textFromHtml } from '../text/html.ts'
+import { stripTags } from '../text/html.ts'
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -239,6 +239,13 @@ ${ending}]]></content></entry></feed>`
     expect(item.html).toBe(pictures)
     const article = readArticle(`<html><body><article><h1>A</h1><p>${'Words about reasoning. '.repeat(40)}</p>${pictures}<p>${'More words. '.repeat(40)}</p></article></body></html>`, 'https://ex.substack.com/p/a')
     expect(article.html).toContain(`srcset="${substack(424)} 424w, ${substack(848)} 848w, ${substack(1456)} 1456w"`)
+  })
+
+  // Next.js pages write srcSet, whose case linkedom keeps.
+  it('makes a srcSet written in camelCase absolute', () => {
+    const page = `<html><body><article><h1>A</h1><p>${'Words about sports. '.repeat(40)}</p><img alt="" srcSet="/_next/image?url=a.png&amp;w=1080 1x" src="/_next/image?url=a.png&amp;w=3840"><p>${'More words. '.repeat(40)}</p></article></body></html>`
+    const article = readArticle(page, 'https://velvet.example/post')
+    expect(article.html).toContain('srcset="https://velvet.example/_next/image?url=a.png&w=1080 1x"')
   })
 
   it('keeps links to footnotes within the article', () => {
@@ -632,6 +639,7 @@ describe('empty elements', () => {
 
 describe('text of HTML', () => {
   it('keeps the words and the breaks between blocks', () => {
-    expect(textFromHtml('<style>p{}</style><p>One&nbsp;two</p><p>Three<br>four &#8212; &hellip;</p><script>x()</script>')).toBe('One two\nThree\nfour — …')
+    expect(stripTags('<style>p{}</style><p>One&nbsp;two</p><p>Three<br>four &#8212; &hellip;</p><script>x()</script>')).toBe('One two\n\nThree\nfour — …')
+    expect(stripTags('<p>A w<b>or</b>d</p><table><tr><td>one</td><td>two</td></tr></table>')).toBe('A word\n\none two')
   })
 })

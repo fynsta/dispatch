@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToMarkdown, htmlToText, notesMarkdown } from './html.ts'
+import { htmlToMarkdown, htmlToText, notesToMarkdown } from './html.ts'
 import { quoteOf } from '../mail/drafts.ts'
 import { firstLineOf, inline, isFormatted, markdownToHtml, messageHtml, plainOf } from '../mail/markdown.ts'
 
@@ -125,13 +125,13 @@ describe('quoteOf', () => {
   })
 })
 
-describe('notesMarkdown', () => {
+describe('notesToMarkdown', () => {
   it('reads notes written as HTML as Markdown', () => {
-    expect(notesMarkdown('Bring the plans.\n<3 Sam')).toBe('Bring the plans.\n<3 Sam')
-    expect(notesMarkdown('Bring your <laptop>')).toBe('Bring your <laptop>')
-    expect(notesMarkdown('See <a href="https://example.com/a(1)">the plan</a><img alt="x > y" src="https://track.example/p.gif">\nBring ![this](too)')).toBe('See [the plan](https://example.com/a%281%29) Bring ![this](too)')
+    expect(notesToMarkdown('Bring the plans.\n<3 Sam')).toBe('Bring the plans.\n<3 Sam')
+    expect(notesToMarkdown('Bring your <laptop>')).toBe('Bring your <laptop>')
+    expect(notesToMarkdown('See <a href="https://example.com/a(1)">the plan</a><img alt="x > y" src="https://track.example/p.gif">\nBring ![this](too)')).toBe('See [the plan](https://example.com/a%281%29) Bring ![this](too)')
     const meet = '-::~:~::~:~::-\nJoin with Google Meet: https://meet.google.com/abc-defg-hij\nPlease do not edit this section.\n-::~:~::~:~::-'
-    expect(notesMarkdown(`<b>Agenda</b><br><ul><li>Budget</li></ul><img src="https://track.example/p.gif">\n\n${meet}`)).toBe(`**Agenda**\n\n- Budget\n\n${meet}`)
+    expect(notesToMarkdown(`<b>Agenda</b><br><ul><li>Budget</li></ul><img src="https://track.example/p.gif">\n\n${meet}`)).toBe(`**Agenda**\n\n- Budget\n\n${meet}`)
   })
 })
 

@@ -1,5 +1,4 @@
-import { htmlToText } from '../text/html.ts'
-import { parseHTML } from 'linkedom'
+import { htmlToText, parseHtml } from '../text/html.ts'
 import { languagesOf, wordsFor } from '../text/languages.ts'
 
 /*
@@ -49,7 +48,7 @@ export function codeOf({ subject = '', text = '', html = '' }: { subject?: strin
   const codeWords = wordsFor('code', languages)
   if (html && codeWords.test(`${subject}\n${text}\n${html}`)) {
     const head = html.slice(0, READ * 10)
-    const { document } = parseHTML(head)
+    const document = parseHtml(head)
     // A styled code element beats a nearby order or phone number, but the message must still use code words.
     const codes = new Set(
       [...document.querySelectorAll('*')]

@@ -124,6 +124,9 @@ doesn't name it again: "Block", not "Block Anna".
 - Find the cause before changing code, and don't ship a speculative fix. Reproduce the bug first, with a test that fails
   for the reason the user saw (a real keyboard sends `keyCode`, `fireEvent` doesn't: say so in the test), and check that
   it fails again with the fix stashed. If it can't be reproduced, say so and ask, rather than guessing.
+- Fix the cause where it is, not where the bug happened to show. When a shared function or a library's behaviour is
+  wrong, fix it there for every caller. How many callers, files or tests that touches is never a reason to patch one
+  caller around it instead.
 
 ## Testing
 

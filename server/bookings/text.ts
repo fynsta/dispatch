@@ -1,4 +1,4 @@
-import { documentOf } from '../text/html.ts'
+import { parseHtmlFragment } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
 import type { Mail } from './bookings.ts'
 
@@ -36,7 +36,7 @@ function withoutPreviousTrip(lines: string[]) {
 
 /** The body of `html` as it reads: without what isn't read, and with a line break after each cell, paragraph and break. */
 function laidOut(html: string) {
-  const document = documentOf(html)
+  const document = parseHtmlFragment(html)
   for (const element of document.querySelectorAll('style, script, head, title')) element.remove()
   // Struck-through text no longer applies; a changed itinerary shows the old time beside the new.
   for (const element of document.querySelectorAll('del, s, strike, [style*="line-through"]')) element.remove()

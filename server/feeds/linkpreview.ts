@@ -1,7 +1,7 @@
 // What a link in a feed's item leads to, for the card shown while the pointer is on it: its page's title, description
 // and picture. A feed is the same for everyone who follows it, so its links carry no one's key to sign in or unsubscribe;
 // mail's do, and its links are never loaded.
-import { parseHTML } from 'linkedom'
+import { parseHtml } from '../text/html.ts'
 import { get } from '../net/http.ts'
 import { expiring } from '../expiring.ts'
 import { pointsInside } from '../net/public-only.ts'
@@ -30,7 +30,7 @@ function outside(href: string | null | undefined, base: string) {
 
 /** What a page's head says of it, or null when it has no title. */
 function headOf(html: string, url: string): LinkPreview | null {
-  const { document } = parseHTML(html)
+  const document = parseHtml(html)
   const meta = (...names: string[]) => names.map((name) => document.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content')?.trim()).find(Boolean) ?? null
   const title = meta('og:title', 'twitter:title') ?? document.querySelector('title')?.textContent?.trim()
   if (!title) return null

@@ -11,7 +11,7 @@ import { isTime } from '../text/dates.ts'
 import type { Draft, Saved } from '../api/compose.js'
 import { expunge, toldOf, uidOf } from './changes.ts'
 import { SUMMARY } from './finding.ts'
-import { documentOf, htmlToMarkdown } from '../text/html.ts'
+import { parseHtmlFragment, htmlToMarkdown } from '../text/html.ts'
 import { messageIdIn } from '../text/mime.ts'
 import { QUOTE_START, WRITTEN_START } from './markdown.ts'
 import { cutFrom, quoteBeginning, quoteIn } from './quoting.ts'
@@ -157,7 +157,7 @@ export function quoteOf(html: string | false | null | undefined) {
  */
 function draftOfHtml(html: string | false | null | undefined) {
   if (typeof html !== 'string' || html.includes(QUOTE_START) || html.trimStart().startsWith(WRITTEN_START)) return null
-  const document = documentOf(html)
+  const document = parseHtmlFragment(html)
   const quote = quoteIn(document)
   const quoted = (quote ? cutFrom(document, quoteBeginning(quote)) : []).filter((node) => node.nodeType === 1 || node.textContent?.trim())
   return {

@@ -1,6 +1,6 @@
 // What web pages say for feeds: the feeds and icons a page names in its head, its addresses made absolute, and its
 // embeds and srcsets as the reader shows them.
-import { decodeEntities, documentOf } from '../text/html.ts'
+import { decodeEntities, parseHtmlFragment } from '../text/html.ts'
 import { shownHost, webUrl } from '../net/hosts.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 
@@ -53,7 +53,7 @@ function* linkTags(html: string): Generator<(name: string) => string | undefined
  */
 export function withEmbedsLinked(html: string) {
   if (!/<iframe\b/i.test(html)) return html
-  const document = documentOf(html)
+  const document = parseHtmlFragment(html)
   for (const frame of document.querySelectorAll('iframe')) {
     const src = webAddress(frame.getAttribute('src') ?? '')
     if (src) frame.outerHTML = `<p>${embedLink(src, frame.getAttribute('title')?.trim())}</p>`

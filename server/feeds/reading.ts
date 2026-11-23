@@ -6,7 +6,7 @@ import { contains, dated, ftsQuery } from '../mail/cacheQuery.ts'
 import { writtenIn } from '../text/languages.ts'
 import { iconLinks, withEmbedsLinked } from './pages.ts'
 import { isAbout, readArticle, showsMedia } from './article.ts'
-import { textFromHtml } from '../text/html.ts'
+import { stripTags } from '../text/html.ts'
 import { addDays } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { firstImage, getFeed } from './fetching.ts'
@@ -191,7 +191,7 @@ export async function message(uid: number | string, { whole = false } = {}) {
   }
   const shown = (articles && row.article) || row.html
   const html = shown && withEmbedsLinked(shown)
-  const language = writtenIn(html ? textFromHtml(html) : (row.text ?? ''))
+  const language = writtenIn(html ? stripTags(html) : (row.text ?? ''))
   return {
     subject: row.title,
     from: { name: row.author ? `${row.author} (${row.feed_title})` : row.feed_title, address: row.feed_url },

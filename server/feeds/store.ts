@@ -3,7 +3,7 @@ import { dataDir } from '../platform.ts'
 import { lazyStore, openStore } from '../store.ts'
 import type { Kind } from '../syncing.ts'
 import { isAbout, readable, showsMedia } from './article.ts'
-import { textFromHtml } from '../text/html.ts'
+import { stripTags } from '../text/html.ts'
 import { t } from '../text/words.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Feed } from '../api/feeds.js'
@@ -95,9 +95,9 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   (db) => {
     const forget = db.prepare('UPDATE items SET article = NULL, text = ? WHERE uid = ?')
     for (const row of (db.prepare('SELECT uid, title, html, article FROM items WHERE article IS NOT NULL').all() as (Pick<ItemRow, 'uid' | 'title' | 'html'> & { article: string })[])) {
-      const text = textFromHtml(row.html ?? '')
+      const text = stripTags(row.html ?? '')
       // The page's title was not stored, so an item whose feed gave only a title is judged by that title.
-      if (!isAbout({ title: row.title, text: textFromHtml(row.article) }, { title: row.title, text })) forget.run(text, row.uid)
+      if (!isAbout({ title: row.title, text: stripTags(row.article) }, { title: row.title, text })) forget.run(text, row.uid)
     }
   },
   // 5: folders of feeds.
@@ -108,7 +108,7 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   (db) => {
     const forget = db.prepare('UPDATE items SET article = NULL, text = ?, article_checked = NULL WHERE uid = ?')
     for (const row of (db.prepare('SELECT uid, link, html, article FROM items WHERE article IS NOT NULL').all() as (Pick<ItemRow, 'uid' | 'link' | 'html'> & { article: string })[])) {
-      if (!showsMedia({ html: row.article }, row)) forget.run(textFromHtml(row.html ?? ''), row.uid)
+      if (!showsMedia({ html: row.article }, row)) forget.run(stripTags(row.html ?? ''), row.uid)
     }
   },
   // 8: `external`, the page elsewhere a post is about. Clearing etag and last_modified makes each feed be read in full
@@ -125,7 +125,7 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
     db.exec('UPDATE feeds SET etag = NULL, last_modified = NULL')
     const forget = db.prepare('UPDATE items SET article = NULL, text = ?, article_checked = NULL WHERE uid = ?')
     for (const row of (db.prepare('SELECT uid, html, article FROM items WHERE article IS NOT NULL').all() as (Pick<ItemRow, 'uid' | 'html'> & { article: string })[])) {
-      if (/\ssrcset\s*=/i.test(row.article) || !readable(row.article)) forget.run(textFromHtml(row.html ?? ''), row.uid)
+      if (/\ssrcset\s*=/i.test(row.article) || !readable(row.article)) forget.run(stripTags(row.html ?? ''), row.uid)
     }
   },
   // 11: `read_at`, from which a read item is kept for a month; items already read count from now.

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { XMLParser } from 'fast-xml-parser'
-import { decodeEntities, textFromHtml } from '../text/html.ts'
+import { decodeEntities, stripTags } from '../text/html.ts'
 import { shownHost } from '../net/hosts.ts'
 import { absolute, srcset } from './pages.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
@@ -138,7 +138,7 @@ function readRss(channel: Parsed, items: Parsed[], url: string): Feed {
       const guid = [item.guid].flat()[0]
       const permalink = String(guid?.['@isPermaLink'] ?? 'true').toLowerCase() !== 'false' && /^https?:\/\//i.test(textOf(guid).trim()) ? textOf(guid) : ''
       const link = absolute(pageLink(item.link) || permalink, siteUrl ?? url)
-      const summary = textFromHtml(feedText(item['itunes:summary']))
+      const summary = stripTags(feedText(item['itunes:summary']))
       const html = feedText(item['content:encoded']) || feedText(item.description) || feedText(item['dc:description']) || (summary && plainHtml(summary)) || media(item, link)
       const title = clean(feedText(item.title) || feedText(item['dc:title']))
       // Of Dublin Core's dates, prefer when it came out over when it last changed, like pubDate.
@@ -231,7 +231,7 @@ function readJsonFeed(text: string, url: string): Feed | null {
  */
 function entry({ id, title, author, date, link, permalink, external: given, html: content, base, enclosures = [] }: { id?: string | null; title: string; author?: string | null; date: string | null; link: string | null; permalink?: string | null; external?: string | null; html?: string; base?: string; enclosures?: { url: string | null; type?: string }[] }): Item {
   const html = withoutPermalink(linked(absoluteIn(content ?? '', base)), [link, permalink]) + enclosures.map((e) => player(e, content ?? '')).join('')
-  const text = textFromHtml(html)
+  const text = stripTags(html)
   const key = id || createHash('sha256').update(`${title}\n${text}`).digest('hex').slice(0, 32)
   const external = given ?? headline(html, title, link)
   // Keys use the link as it came, from before links were stripped of tracking parameters.
@@ -261,7 +261,7 @@ function headline(html: string, title: string, link: string | null) {
 }
 
 /** A title (some feeds give HTML) as one line of plain text. */
-const clean = (text: unknown) => (text ? textFromHtml(String(text).replace(NOT_A_TAG, '&lt;')).replace(/\s+/g, ' ').trim() : '')
+const clean = (text: unknown) => (text ? stripTags(String(text).replace(NOT_A_TAG, '&lt;')).replace(/\s+/g, ' ').trim() : '')
 // A < that starts no HTML tag, comment or closing tag is a literal character of the title, as in Vec<T> or 5 < 6.
 const TAGS = 'a|abbr|b|big|blockquote|br|cite|code|del|div|dfn|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|s|samp|small|span|strike|strong|sub|sup|table|tbody|td|th|thead|tr|tt|u|ul|var|wbr'
 const NOT_A_TAG = new RegExp(`<(?!/?(?:${TAGS})(?=[\\s/>])|!--|!\\[CDATA\\[)`, 'gi')

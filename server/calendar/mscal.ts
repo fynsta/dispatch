@@ -9,7 +9,7 @@ import * as log from '../log.ts'
 import { hereZone, previousDay } from '../text/dates.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { notesMarkdown } from '../text/html.ts'
+import { notesToMarkdown } from '../text/html.ts'
 import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
 import { alarmLines, attachLine, calendarOf, cn, ianaZone, stamp, text } from './ical.ts'
 import { dayIn, knownZone, wallIn } from '../text/zones.ts'
@@ -272,7 +272,7 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
 function notesOf(event: Json): string {
   const { content, contentType } = event.body ?? {}
   if (!content) return event.bodyPreview ?? ''
-  return (contentType?.toLowerCase() === 'html' ? notesMarkdown(content) : content).replace(/\r\n?/g, '\n').trim()
+  return (contentType?.toLowerCase() === 'html' ? notesToMarkdown(content) : content).replace(/\r\n?/g, '\n').trim()
 }
 
 // --- Repeating

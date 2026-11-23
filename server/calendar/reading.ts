@@ -7,7 +7,7 @@ import { knownZone } from '../text/zones.ts'
 import { DAY_MS, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { matchesEvent } from '../query.ts'
-import { notesMarkdown } from '../text/html.ts'
+import { notesToMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
 import { meetingLinksIn } from './meetings.ts'
 import { splitNotes } from './notes.ts'
@@ -163,7 +163,7 @@ export function event(id: string): CalendarEvent | null {
   const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
   return {
     ...shown,
-    description: notesMarkdown(shown.description),
+    description: notesToMarkdown(shown.description),
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     // writable: Dispatch can change it. mine: the account's own event rather than an invitation. answer: the owner's RSVP.
     writable: Boolean(calendar?.writable),
