@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { trimQuote } from './quotes'
+import { repeats, trimQuote } from './quotes'
+import type { Message } from '../../../server/api/mail.js'
 import { trimTextQuote } from '../../../server/mail/quoting.ts'
 
 /** The text a trimmed message still shows. */
@@ -139,5 +140,16 @@ describe('trimTextQuote', () => {
     expect(trimTextQuote('> Lunch?')).toBeNull()
     expect(trimTextQuote('FYI\n\n> Hi', 'Fwd: Hi')).toBeNull()
     expect(trimTextQuote('Just a note.')).toBeNull()
+  })
+})
+
+describe('repeats', () => {
+  const message = (text: string, address = 'lena@example.org') => ({ text, from: { name: '', address } }) as Message
+
+  it('finds a message its sender sent again with the same text', () => {
+    expect(repeats(message('Liebe Freunde,\n\nbis bald.'), [undefined, message('Liebe Freunde,\r\n\r\n  bis bald. ', 'Lena@Example.org')])).toBe(true)
+    expect(repeats(message('Liebe Freunde, bis bald.'), [message('Liebe Freunde, bis morgen.')])).toBe(false)
+    expect(repeats(message('Thanks!'), [message('Thanks!', 'tom@example.org')])).toBe(false)
+    expect(repeats(message(' '), [message('')])).toBe(false)
   })
 })

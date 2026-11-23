@@ -534,6 +534,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                     </div>
                     <MessageBody
                       summary={m}
+                      earlier={list.slice(0, i)}
                       bodies={bodies}
                       safetyVersion={safetyVersion}
                       images={images}

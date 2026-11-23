@@ -8,7 +8,7 @@ import { nameParts, safeName } from '../../../server/text/filenames.ts'
 type CardFile = { filename: string; contentType: string; size: number; locked?: boolean; pages?: number }
 
 /** A file's size, after how many pages it has where that is known. */
-const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} page', '{n} pages'), size(file.size)].filter(Boolean).join(' · ')
+export const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} page', '{n} pages'), size(file.size)].filter(Boolean).join(' · ')
 
 /**
  * Lets a file be dragged out of the window into the Finder or another app as the file itself. Chromium reads the
@@ -59,8 +59,8 @@ export function FileName({ filename, className }: { filename: string; className:
   )
 }
 
-/** What a file's card shows: `picture` small, or else its kind; its name; and below it `meta`. */
-function FileFace({ file, picture, meta }: { file: CardFile; picture?: string; meta: string }) {
+/** What a file's card shows: `picture` small, or else its kind; its name; and below it `meta`, where there is one. */
+function FileFace({ file, picture, meta }: { file: CardFile; picture?: string; meta?: string }) {
   // Where there turns out to be no picture, as for a kind the system can't draw, the kind shows instead.
   const [failed, setFailed] = useState<string>()
   return (
@@ -68,15 +68,15 @@ function FileFace({ file, picture, meta }: { file: CardFile; picture?: string; m
       {picture && failed !== picture ? <img className="file-card-thumb" src={picture} alt="" draggable={false} onError={() => setFailed(picture)} /> : <FileKind {...file} />}
       <span className="file-card-text">
         <FileName filename={file.filename} className="file-card-name" />
-        <span className="file-card-meta">{meta}</span>
+        {meta && <span className="file-card-meta">{meta}</span>}
       </span>
     </>
   )
 }
 
 /**
- * A file of a message as a card: a picture of it (`preview`, for a file that isn't one) or its kind, its name and size,
- * or `meta` in place of the size. Clicking shows it with `onLook`, and its button saves it; without `onLook` clicking saves it.
+ * A file of a message as a card: a picture of it (`preview`, for a file that isn't one) or its kind, its name, and
+ * `meta` below. Clicking shows it with `onLook`, and its button saves it; without `onLook` clicking saves it.
  */
 export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onContextMenu }: { file: CardFile; href: string; preview?: string; meta?: string; onLook?: () => void; onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void; onContextMenu?: (e: MouseEvent) => void }) {
   return (
@@ -85,11 +85,12 @@ export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onConte
         className="file-card"
         href={href}
         download={file.filename}
-        title={file.locked ? t('Password-protected: nothing has checked what is in it') : undefined}
+        data-locked={file.locked || undefined}
+        title={file.locked ? `${file.filename}\n${t('Password-protected: nothing has checked what is in it')}` : file.filename}
         {...looking(onLook, onKeyDown)}
         onDragStart={dragOut(file, href)}
       >
-        <FileFace file={file} picture={isPicture(file.contentType) ? href : preview} meta={file.locked ? t('Password-protected · {size}', { size: size(file.size) }) : (meta ?? sizeOf(file))} />
+        <FileFace file={file} picture={isPicture(file.contentType) ? href : preview} meta={file.locked ? t('Password-protected') : meta} />
       </a>
       {onLook && (
         <a className="icon file-card-tool" href={href} download={file.filename} tabIndex={-1} draggable={false} title={t('Download')} aria-label={t('Download {file}', { file: file.filename })}>

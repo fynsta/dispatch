@@ -71,7 +71,7 @@ export function MessageFiles({ summary, message, thumbnails, quickLook, onSaveAl
       <div className={all ? 'message-files-row all' : 'message-files-row'} ref={row}>
         {shown.map((f) =>
           pictures ? (
-            <a key={f.index} className="message-photo" href={attachmentUrl(summary, f.index)} download={f.filename} onDragStart={dragOut(f, attachmentUrl(summary, f.index))} onContextMenu={menu(f)} {...looking(look(f), moveAmongFiles)}>
+            <a key={f.index} className="message-photo" title={f.filename} href={attachmentUrl(summary, f.index)} download={f.filename} onDragStart={dragOut(f, attachmentUrl(summary, f.index))} onContextMenu={menu(f)} {...looking(look(f), moveAmongFiles)}>
               <img src={attachmentUrl(summary, f.index)} alt={f.filename} draggable={false} />
             </a>
           ) : (

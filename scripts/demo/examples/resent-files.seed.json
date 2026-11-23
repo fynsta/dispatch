@@ -1,0 +1,28 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    {
+      "id": "camp",
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Spring maths camp 2027",
+      "text": "Dear friends of the maths camp,\n\nthe camp runs from 15 to 19 March 2027, and once again it needs your help: leading a workshop, or marking the selection exam.\n\nThe schedule and a list of possible workshop topics are attached. Please put the times you can help in the schedule and send it back.\n\nBest wishes,\nJonas",
+      "minutesAgo": 50,
+      "seen": true,
+      "attachments": [
+        { "filename": "2027_Maths-Camp_Schedule_and_Workshop_Topics.xlsx", "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text": "schedule" }
+      ]
+    },
+    {
+      "replyTo": "camp",
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Spring maths camp 2027",
+      "text": "Dear friends of the maths camp,\n\nthe camp runs from 15 to 19 March 2027, and once again it needs your help: leading a workshop, or marking the selection exam.\n\nThe schedule and a list of possible workshop topics are attached. Please put the times you can help in the schedule and send it back.\n\nBest wishes,\nJonas",
+      "minutesAgo": 20,
+      "attachments": [
+        { "filename": "2027_Maths-Camp_Schedule_and_Workshop_Topics.xlsx", "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text": "schedule" },
+        { "filename": "Membership_Application_Maths_Olympiad_Association.pdf", "type": "application/pdf", "text": "application" }
+      ]
+    }
+  ]
+}

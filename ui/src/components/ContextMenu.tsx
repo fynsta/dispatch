@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { commandRan } from '../focusBack'
 import { ariaKey, shown } from '../keys'
@@ -8,9 +8,10 @@ import type { Command } from './Palette'
 
 /**
  * Context menu at the pointer: ↑ ↓ move, ↵ picks, Esc or a click outside closes. `withKeys` shows each item's key at its
- * end; otherwise `keys` is only what the palette would show. A separator divides groups.
+ * end; otherwise `keys` is only what the palette would show. A separator divides groups, and `about` what the menu
+ * is about from them, below.
  */
-export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: number; y: number; items: Command[]; withKeys?: boolean; onClose: () => void }) {
+export function ContextMenu({ x, y, items, about, withKeys = false, onClose }: { x: number; y: number; items: Command[]; about?: ReactNode; withKeys?: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const menu = ref.current
@@ -39,7 +40,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
   // If any item is checkable, all reserve room for the tick so names line up.
   const ticks = items.some((item) => item.checked !== undefined)
   const left = Math.min(x, window.innerWidth - 260)
-  const top = Math.max(0, Math.min(y, window.innerHeight - items.length * 32 - 24))
+  const top = Math.max(0, Math.min(y, window.innerHeight - items.length * 32 - (about ? 72 : 0) - 24))
   // Portalled to body so no ancestor's transform or animation displaces it from the pointer.
   return createPortal(
     <div
@@ -77,6 +78,12 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
           </button>
         </Fragment>
       ))}
+      {about && (
+        <>
+          <hr role="separator" />
+          <div className="context-menu-about">{about}</div>
+        </>
+      )}
     </div>,
     document.body,
   )
@@ -85,11 +92,11 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
 /**
  * A right-click menu for what is under the pointer: `open` shows `items` there, and keeps the right-click from opening
  * the menu of what holds it as well; with no items it lets the right-click go on. `openAt` shows them at a point (from
- * a mail frame, or a key). `menu` renders it while open, with each item's key when `withKeys`.
+ * a mail frame, or a key), with `about` below them. `menu` renders it while open, with each item's key when `withKeys`.
  */
 export function useContextMenu({ withKeys = false } = {}) {
-  const [at, setAt] = useState<{ x: number; y: number; items: Command[] } | null>(null)
-  const openAt = (x: number, y: number, items: Command[]) => items.length > 0 && setAt({ x, y, items })
+  const [at, setAt] = useState<{ x: number; y: number; items: Command[]; about?: ReactNode } | null>(null)
+  const openAt = (x: number, y: number, items: Command[], about?: ReactNode) => items.length > 0 && setAt({ x, y, items, about })
   const open = (e: MouseEvent, items: Command[]) => {
     if (!items.length) return
     e.preventDefault()

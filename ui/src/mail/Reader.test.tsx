@@ -461,7 +461,7 @@ describe('a message', () => {
     expect(await screen.findByText('This message is gone; it may have been moved.')).toBeInTheDocument()
   })
 
-  it('links to its attachments with their sizes', async () => {
+  it('links to its attachments by name, in full on hover', async () => {
     const message = mail({ messageId: '<files@test>' })
     open([message], {}, {
       '<files@test>': {
@@ -475,10 +475,9 @@ describe('a message', () => {
     const csv = await screen.findByRole('link', { name: /q3\.csv/ })
     expect(csv).toHaveAttribute('href', `/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=0`)
     expect(csv).toHaveAttribute('download', 'q3.csv')
-    expect(csv).toHaveTextContent('1 KB')
-    expect(screen.getByRole('link', { name: /report\.pdf/ })).toHaveTextContent('20 KB')
+    expect(csv).toHaveAttribute('title', 'q3.csv')
+    expect(csv).toHaveTextContent(/^\S*q3\.csv$/)
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveAttribute('href', expect.stringContaining('index=3'))
-    expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.7 MB')
   })
 
   it('shows attachments with a click or Space, and saves them with its button', async () => {
@@ -502,7 +501,7 @@ describe('a message', () => {
     const card = await screen.findByRole('link', { name: /^Budget\.xlsx/ })
     expect(fireEvent.click(card)).toBe(true)
     fireEvent.contextMenu(card)
-    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Save…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Save…', 'Copy name'])
     expect(open_).not.toHaveBeenCalled()
   })
 
@@ -530,7 +529,9 @@ describe('a message', () => {
     expect(onSaveAll).toHaveBeenCalledWith(message)
   })
 
-  it('opens a menu on a right-click on an attachment, with Quick Look, Save and Save all, and none elsewhere', async () => {
+  it('opens a menu on a right-click on an attachment, saying what it is below, and none elsewhere', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
     const message = mail({ messageId: '<files@test>' })
     const onQuickLook = vi.fn()
     const onSaveAll = vi.fn()
@@ -539,7 +540,7 @@ describe('a message', () => {
         text: 'See attached.',
         attachments: [
           { index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 },
-          { index: 1, filename: 'report.pdf', contentType: 'application/pdf', size: 20_480 },
+          { index: 1, filename: 'report.pdf', contentType: 'application/pdf', size: 20_480, pages: 12 },
         ],
       },
     })
@@ -547,7 +548,11 @@ describe('a message', () => {
     fireEvent.contextMenu(screen.getByText('See attached.'))
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.contextMenu(file)
-    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Quick Look', 'Save…', 'Save all 2 attachments…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Quick Look', 'Save…', 'Save all 2 attachments…', 'Copy name'])
+    expect(screen.getByRole('menu').querySelector('.context-menu-about')).toHaveTextContent('report.pdfPDF · 12 pages · 20 KB')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy name' }))
+    expect(writeText).toHaveBeenCalledWith('report.pdf')
+    fireEvent.contextMenu(file)
     fireEvent.click(screen.getByRole('menuitem', { name: /^Quick Look/ }))
     expect(onQuickLook).toHaveBeenCalledWith(message, 1)
     fireEvent.contextMenu(file)
@@ -628,17 +633,22 @@ describe('a message', () => {
     const files = [{ index: 0, filename: 'invoice.zip', contentType: 'application/zip', size: 512, locked: true }, { index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }]
     open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: files } })
     const locked = await screen.findByRole('link', { name: /invoice\.zip/ })
-    expect(locked).toHaveAttribute('title', 'Password-protected: nothing has checked what is in it')
+    expect(locked).toHaveAttribute('title', 'invoice.zip\nPassword-protected: nothing has checked what is in it')
     expect(locked).toHaveTextContent('Password-protected')
-    expect(screen.getByRole('link', { name: /q3\.csv/ })).not.toHaveAttribute('title')
     expect(screen.getByRole('link', { name: /q3\.csv/ })).not.toHaveTextContent('Password-protected')
   })
 
-  it('says how many pages a PDF has beside its size', async () => {
-    const files = [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 20_480, pages: 12 }, { index: 1, filename: 'memo.pdf', contentType: 'application/pdf', size: 20_480, pages: 1 }]
-    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: files } })
-    expect(await screen.findByRole('link', { name: /deck\.pdf/ })).toHaveTextContent('12 pages · 20 KB')
-    expect(screen.getByRole('link', { name: /memo\.pdf/ })).toHaveTextContent('1 page · 20 KB')
+  it('hides the text of a message its sender sent again, as with more files', async () => {
+    const first = mail({ subject: 'Camp', messageId: '<1@test>', from: anna, date: day(1) })
+    const again = mail({ subject: 'Camp', messageId: '<2@test>', parents: ['<1@test>'], from: anna, date: day(2) })
+    const text = 'Bitte tragt euch in den Zeitplan ein.'
+    open([first, again], {}, { '<1@test>': { text }, '<2@test>': { text, attachments: [{ index: 0, filename: 'Zeitplan.xlsx', contentType: 'application/vnd.ms-excel', size: 512 }] } })
+    const card = await screen.findByRole('link', { name: /^Zeitplan\.xlsx/ })
+    const message = card.closest('.reader-message')!
+    await screen.findByRole('button', { name: 'Show repeated text' })
+    expect(message).not.toHaveTextContent(text)
+    fireEvent.click(screen.getByRole('button', { name: 'Show repeated text' }))
+    expect(message).toHaveTextContent(text)
   })
 
   it('shows a document’s first page where the app can', async () => {

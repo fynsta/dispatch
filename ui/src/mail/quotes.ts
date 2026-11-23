@@ -4,6 +4,16 @@
  */
 
 import { trimQuoteDocument } from '../../../server/mail/quoting.ts'
+import type { Message } from '../../../server/api/mail.js'
+
+const said = (message: Message) => message.text.replace(/\s+/g, ' ').trim()
+const sender = (message: Message) => message.from.address?.toLowerCase()
+
+/** Whether a message says nothing but what its sender said in one of `earlier`, as a message sent again with more files does. */
+export function repeats(message: Message, earlier: (Message | undefined)[]) {
+  const text = said(message)
+  return text !== '' && earlier.some((m) => m && sender(m) === sender(message) && said(m) === text)
+}
 
 /** The HTML without its trailing quote, or null when there is no quote to hide. */
 export function trimQuote(html: string, subject = ''): string | null {

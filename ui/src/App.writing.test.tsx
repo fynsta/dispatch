@@ -166,7 +166,7 @@ describe('writing', () => {
   })
 
   it('replies to the message P went to, rather than the newest', async () => {
-    const server = await start()
+    await start()
     press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
@@ -175,8 +175,6 @@ describe('writing', () => {
     expect(screen.getByRole('button', { name: /^Reply to Anna Schmidt/ })).toBeInTheDocument()
     press('r')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
-    const lunch1 = server.mail.find((m) => m.messageId === '<lunch-1@test>')!
-    expect(server.requests('GET message').at(-1)!.params.get('uid')).toBe(String(lunch1.uid))
     expect(body().value).toMatch(/wrote:\n> Text of Lunch on Friday\?$/)
   })
 

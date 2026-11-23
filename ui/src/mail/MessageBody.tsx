@@ -18,13 +18,14 @@ import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
 import { t, tx } from '../i18n'
 import { titled, useKey } from '../keys'
-import { trimQuote } from './quotes'
+import { repeats, trimQuote } from './quotes'
 import { ForwardedText, markForwards } from './forwards'
 import { linkify } from './links'
 import { hasRemoteContent, siteOfPage, useFramePictures } from './images'
 import { Trackers } from './Trackers'
 import { LinkAddress, LinkTip } from './LinkTip'
 import type { Props } from './Reader'
+import type { Bodies } from './bodies'
 import { linkCommands, pageLink, senderDomain } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
 import { MessageFiles } from './MessageFiles'
@@ -34,6 +35,8 @@ import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import type { Security } from '../../../server/api/trust.js'
 import { trimTextQuote } from '../../../server/mail/quoting.ts'
 import { toClipboard } from '../clipboard'
+import { sizeOf } from '../components/FileCard'
+import { kindOf } from '../../../server/mail/filekinds.ts'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -74,6 +77,7 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
 /** One message's body and attachments; shown immediately if prefetched, otherwise fetched when opened. */
 export function MessageBody({
   summary,
+  earlier,
   bodies,
   safetyVersion,
   images,
@@ -102,6 +106,8 @@ export function MessageBody({
   onShown,
 }: {
   summary: Summary
+  /** The messages above it in the conversation, whose text it may only repeat. */
+  earlier: Summary[]
   dismissed: string[]
   trustedSenders: string[]
   translating: Translating
@@ -125,6 +131,7 @@ export function MessageBody({
   // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
+  const repeated = useRepeated(message, earlier, bodies)
   // Forwarded mail turned into a card; see forwards.tsx.
   const shownHtml = useMemo(() => {
     const visible = (!whole && trimmed) || html
@@ -191,16 +198,28 @@ export function MessageBody({
     return true
   }
 
-  /** File menu: Quick Look, Save…, and Save all when the message has more files. */
+  /** File menu: Quick Look, Save…, Save all when the message has more files, and Copy name; below, its name, kind and size. */
   function fileMenu(a: Message['attachments'][number], x: number, y: number) {
     const group = t('File')
-    openAt(x, y, [
-      ...(quickLook?.shows(a) ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => quickLook.open(summary, a.index) }] : []),
-      { id: 'file-save', label: t('Save…'), group, run: () => download(attachmentUrl(summary, a.index), a.filename) },
-      ...(onSaveAll && (message?.attachments.length ?? 0) > 1
-        ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: message!.attachments.length }), group, keys: key('save-attachments'), run: () => onSaveAll(summary) }]
-        : []),
-    ])
+    const about = (
+      <>
+        <strong>{a.filename}</strong>
+        <span>{[kindOf(a.filename, a.contentType).label, sizeOf(a)].filter(Boolean).join(' · ')}</span>
+      </>
+    )
+    openAt(
+      x,
+      y,
+      [
+        ...(quickLook?.shows(a) ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => quickLook.open(summary, a.index) }] : []),
+        { id: 'file-save', label: t('Save…'), group, run: () => download(attachmentUrl(summary, a.index), a.filename) },
+        ...(onSaveAll && (message?.attachments.length ?? 0) > 1
+          ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: message!.attachments.length }), group, keys: key('save-attachments'), run: () => onSaveAll(summary) }]
+          : []),
+        { id: 'file-copy-name', label: t('Copy name'), group, run: () => void toClipboard(a.filename) },
+      ],
+      about,
+    )
   }
 
   const linkItems = (url: string) => linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open))
@@ -353,7 +372,7 @@ export function MessageBody({
       )}
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
-      {html ? (
+      {repeated && !whole ? null : html ? (
         <div className="mail-frame">
           <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
           <Trackers trackers={trackers} />
@@ -397,16 +416,37 @@ export function MessageBody({
           )}
         </div>
       )}
-      {trimmed && (
-        <button className="trimmed" title={whole ? t('Hide quoted text') : t('Show quoted text')} aria-label={whole ? t('Hide quoted text') : t('Show quoted text')} aria-expanded={whole} onClick={() => setWhole(!whole)}>
-          <Ellipsis size={16} />
-        </button>
-      )}
+      {(trimmed || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
       {menu}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
       {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
       {asking && <LinkAsk {...asking} onClose={() => setAsking(null)} />}
     </>
+  )
+}
+
+/** Whether `message` only repeats one of `earlier`, once their bodies are here. */
+function useRepeated(message: Message | null, earlier: Summary[], bodies: Bodies) {
+  const [repeated, setRepeated] = useState(false)
+  const earlierIds = earlier.map((m) => m.id).join(' ')
+  useEffect(() => {
+    if (!message || !earlier.length) return setRepeated(false)
+    let current = true
+    Promise.all(earlier.map((m) => bodies.get(m).catch(() => undefined))).then((said) => current && setRepeated(repeats(message, said)))
+    return () => {
+      current = false
+    }
+  }, [message, earlierIds])
+  return repeated
+}
+
+/** ••• below a message whose quote or repeated text is hidden, and that hides it again. */
+function WholeText({ repeated, whole, onToggle }: { repeated: boolean; whole: boolean; onToggle: () => void }) {
+  const label = repeated ? (whole ? t('Hide repeated text') : t('Show repeated text')) : whole ? t('Hide quoted text') : t('Show quoted text')
+  return (
+    <button className="trimmed" title={label} aria-label={label} aria-expanded={whole} onClick={onToggle}>
+      <Ellipsis size={16} />
+    </button>
   )
 }
 

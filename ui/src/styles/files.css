@@ -77,15 +77,15 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* A file's kind (FileKind): each tone is mixed toward the text colour, so it darkens on light and lightens on dark. */
+/* A file's kind (FileKind), white on its tone, as Gmail's and the Finder's icons are. */
 .file-kind {
   --tone: #6b7781;
   display: grid;
   flex: none;
   place-items: center;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--tone) 15%, var(--bg));
-  color: color-mix(in oklab, var(--tone) 78%, var(--fg));
+  background: var(--tone);
+  color: #fff;
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -110,6 +110,16 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
+}
+
+/* A card of only a name is a line high. */
+.file-card:not(:has(.file-card-meta)) {
+  padding-block: 4px;
+}
+
+.file-card:not(:has(.file-card-meta)) :is(.file-kind, .file-card-thumb) {
+  width: 26px;
+  height: 26px;
 }
 
 /* A page's top, where its title is, rather than its middle. */
@@ -144,7 +154,7 @@
   text-overflow: ellipsis;
 }
 
-.file-card[title] .file-card-meta {
+.file-card[data-locked] .file-card-meta {
   color: color-mix(in oklab, #b8860b 78%, var(--fg));
 }
 

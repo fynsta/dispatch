@@ -909,6 +909,22 @@
   background: var(--line);
 }
 
+/* What the menu is about, below its commands, as a file's name, kind and size. */
+.context-menu-about {
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+  padding: 4px var(--s3) 6px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.context-menu-about strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+
 .context-menu button:focus {
   background: var(--selected);
   outline: 0;
