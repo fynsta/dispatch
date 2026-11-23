@@ -129,7 +129,8 @@ doesn't name it again: "Block", not "Block Anna".
 
 - `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and what the server sends it (events, routes' answers) and that no modules import each other in a cycle, `npm run test:servers` the tests
   against Dovecot and Mailpit in Docker. The server's tests are written without types; the typecheck checks only that
-  what they import, and what they `vi.mock`, is there (`scripts/test-imports.mjs`).
+  what they import, and what they `vi.mock`, is there, and that they use no name they don't define or import
+  (`scripts/test-imports.mjs`).
 - To have a module's function do something else in a test, spy on the module and stand the function in, rather than
   writing a factory: `vi.mock('../calendar/reading.ts', { spy: true })`, the module imported as usual, and in
   `beforeEach` `standIn(reading, { event: () => state.event })` (`test/stand-in.ts`); the rest of it runs for real
