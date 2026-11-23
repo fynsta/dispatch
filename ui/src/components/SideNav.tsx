@@ -48,7 +48,7 @@ type ItemProps = {
   depth?: number
   /** Color of a lucide icon. */
   color?: string
-  /** Shown between the name and the count, e.g. a fetch-failed marker. */
+  /** Shown last, at the row's end, e.g. a fetch-failed marker. */
   after?: ReactNode
 } & ButtonHTMLAttributes<HTMLButtonElement>
 export function NavItem({ icon: Icon, label, count = 0, current, depth, color, after, className, style, ...rest }: ItemProps) {
@@ -61,8 +61,8 @@ export function NavItem({ icon: Icon, label, count = 0, current, depth, color, a
     >
       {isValidElement(Icon) ? Icon : <Icon size={15} style={color ? { color } : undefined} />}
       <span className="name">{label}</span>
-      {after}
       {count > 0 && <span className="count">{count}</span>}
+      {after}
     </button>
   )
 }
