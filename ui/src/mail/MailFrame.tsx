@@ -254,7 +254,8 @@ export function MailFrame({
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage) return void (e.preventDefault(), onShowImage(image))
       const picture = target?.closest?.('img') as HTMLImageElement | null
-      if (picture && onPicture) (e.preventDefault(), onPicture(picture.currentSrc || picture.src, picture.alt.trim() || t('Image')))
+      // Only one the frame's policy let load: the window's policy would fetch what the frame's kept out.
+      if (picture?.naturalWidth && onPicture) (e.preventDefault(), onPicture(picture.currentSrc || picture.src, picture.alt.trim() || t('Image')))
     }
     // Pinching, which reaches the page as a wheel with Ctrl held, zooms the mail.
     const pinch = (e: WheelEvent) => {

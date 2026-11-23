@@ -1115,13 +1115,16 @@ describe('HTML mail', () => {
     expect(framed(frame())).toContain('<img data-blocked-src="https://images.example.com/a.png">')
   })
 
-  it('shows a picture larger when clicked, unless it is a link', async () => {
+  it('shows a picture larger when clicked, if it loaded and is not a link', async () => {
     const picture = vi.fn()
     const dot = 'data:image/png;base64,iVBORw0KGgo='
     const { message, bodies } = html(`<img src="${dot}" alt="Chart"><a href="https://shop.example/"><img src="${dot}" alt="Shop"></a>`)
     open([message], { quickLook: { shows: () => true, open: vi.fn(), picture } }, bodies)
     await waitFor(() => expect(frame().contentDocument!.images).toHaveLength(2))
     const [chart, shop] = frame().contentDocument!.images
+    fireEvent.click(chart)
+    expect(picture).not.toHaveBeenCalled()
+    for (const img of [chart, shop]) Object.defineProperty(img, 'naturalWidth', { value: 1 })
     fireEvent.click(shop)
     expect(picture).not.toHaveBeenCalled()
     fireEvent.click(chart)
