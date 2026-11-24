@@ -598,6 +598,17 @@ describe('events in search', () => {
     await waitFor(() => expect(detail).toHaveTextContent('Room 4'))
   })
 
+  it('previews an event beside the list as the calendar shows it', async () => {
+    const server = withCalendar()
+    server.settings = { appearance: { readingPane: 'right' } }
+    await start(server)
+    search('planning')
+    fireEvent.click(await screen.findByRole('option', { name: /^Planning/ }))
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(detail).toHaveTextContent('Room 4'))
+    expect(firstShown('.calendar')).toBeNull()
+  })
+
   it('lists every event found among the mail found', async () => {
     const server = withCalendar()
     server.mail.push(mail({ subject: 'Lunch planning', from: anna }))

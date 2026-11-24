@@ -51,6 +51,25 @@
   color: var(--fg);
 }
 
+/* An event or task previewed beside the results (ResultPreview.tsx), filling the reader's place. */
+.result-preview {
+  height: 100%;
+  display: flex;
+  overflow-y: auto;
+}
+
+.result-preview > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.result-preview .event-detail {
+  flex: 1;
+  width: auto;
+  border-left: 0;
+  background: var(--bg);
+}
+
 .result-row .pick {
   color: var(--faint);
 }

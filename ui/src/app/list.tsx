@@ -26,7 +26,7 @@ export function MailList(scope: AppListScope) {
   const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, flag, openInBrowser, acting } = scope.triage
   const { searching, showLabel } = scope.nav
   const { setOverlay } = scope.screen
-  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, tasks, people, folderOps, folderOfView, results, hovered, fetchAhead } = scope
+  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, tasks, people, folderOps, folderOfView, results, besideList, hovered, fetchAhead } = scope
   const { saveSettings } = scope.data
   const { accountOf } = scope.data
   const accountOfView = accountOf(view.account)
@@ -100,7 +100,7 @@ export function MailList(scope: AppListScope) {
         searching
           ? (i) => {
               const slot = results.slots[i] ?? []
-              return slot.length > 0 && slot.map((other) => <ResultRow key={other.id} other={other} selected={other === results.other} lists={tasks.taskData?.lists ?? []} accounts={accounts} onOpen={() => results.open(other)} />)
+              return slot.length > 0 && slot.map((other) => <ResultRow key={other.id} other={other} selected={other === results.other} lists={tasks.taskData?.lists ?? []} accounts={accounts} onOpen={() => (besideList ? results.select(other) : results.open(other))} />)
             }
           : undefined
       }
@@ -154,7 +154,7 @@ export function MailList(scope: AppListScope) {
 type AppListScope = Pick<
   AppScope,
   | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
-  | 'feedIcons' | 'openedOut' | 'open' | 'tasks' | 'people' | 'folderOps' | 'folderOfView' | 'results'
+  | 'feedIcons' | 'openedOut' | 'open' | 'tasks' | 'people' | 'folderOps' | 'folderOfView' | 'results' | 'besideList'
 > & {
   hovered: RefObject<Thread | null>
   fetchAhead: () => void

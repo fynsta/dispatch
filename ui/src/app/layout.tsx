@@ -36,6 +36,7 @@ import { TasksView } from '../tasks/TasksView'
 import { actionOf, onConversations, type ActionScope, type ConversationActionId } from './actions'
 import { sectionBadges } from './badges'
 import { StatusChip } from './StatusChip'
+import { ResultPreview } from '../search/ResultPreview'
 import { listOf, placeOf } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, TASK_DETAIL_WIDTH } from './sizes'
@@ -436,9 +437,11 @@ function listPage(scope: AppLayoutScope) {
   const { dismissWarning } = scope.settingsOps
   const { calendarOn } = calendar
   const { isOwn } = people
-  const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
+  const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail, results, accounts } = scope
   const labels = openThread ? shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages)) : []
-  return openThread && !shownConversation ? (
+  return besideList && results.other ? (
+            <ResultPreview other={results.other} calendar={calendar} tasks={tasks} accounts={accounts} kb={kb} onPerson={people.showPerson} onClose={() => results.select(null)} />
+          ) : openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
             <Reader

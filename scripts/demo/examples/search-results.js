@@ -24,10 +24,20 @@ async ({ sleep, until, $, say, press, keydown, setValue, click, shot }) => {
   seen.push(`results: ${rows().join(' | ')}`)
   await shot('search-results')
 
+  await say('Beside the list, an event or task shows as its own section shows it')
+  await click([...document.querySelectorAll('.result-row')].find((r) => /Offsite planning/.test(r.textContent)))
+  await until('the event beside the list', () => $('.result-preview .event-detail'))
+  await sleep(1200)
+  seen.push(`preview: ${$('.result-preview')?.textContent.slice(0, 60)}`)
+  await shot('search-preview')
+
   await say('J moves through all of them')
-  for (let i = 0; i < 3; i++) await press('J', () => keydown(document.body, 'j'))
-  seen.push(`after J J J: ${selected()}`)
+  for (let i = 0; i < 2; i++) await press('J', () => keydown(document.body, 'j'))
+  await sleep(1000)
+  seen.push(`after J J: ${selected()}, preview: ${$('.result-preview') ? 'shown' : 'none'}`)
+  await press('J', () => keydown(document.body, 'j'))
   await sleep(800)
+  seen.push(`after J: ${selected()}`)
 
   await say('A chip shows one kind')
   await click(chip(/Tasks$/))

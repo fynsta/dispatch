@@ -77,6 +77,19 @@ describe('search and the palette', () => {
       await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
     })
 
+    it('previews a task beside the list as Tasks shows it, without leaving the search', async () => {
+      const server = withLunch()
+      server.settings = { appearance: { readingPane: 'right' } }
+      await start(server)
+      await lunch()
+      fireEvent.click(screen.getByRole('option', { name: /^Book lunch with Anna/ }))
+      expect(await screen.findByDisplayValue('Book lunch with Anna')).toBeInTheDocument()
+      expect(firstShown('.result-preview')).toBeTruthy()
+      expect(subjects()).toContain('Lunch on Friday?')
+      press('o')
+      await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
+    })
+
     it('searches the scope Tab picks in an empty field', async () => {
       await start(withLunch())
       press('/')

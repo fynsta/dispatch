@@ -4,6 +4,7 @@
     "email": "mila@test.local"
   },
   "signature": "Mila",
+  "settings": { "appearance": { "readingPane": "right" } },
   "calendars": [
     {
       "name": "Work",

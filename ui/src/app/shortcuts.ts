@@ -43,7 +43,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'next':
     case 'previous':
       if (lone) return false
-      if (search && !openThread) scope.results.step(id === 'next' ? 1 : -1)
+      if (search && (!openThread || besideList)) scope.results.step(id === 'next' ? 1 : -1)
       else step(id === 'next' ? 1 : -1)
       return true
     case 'select-next':
