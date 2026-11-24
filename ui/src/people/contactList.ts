@@ -24,13 +24,13 @@ export const correspondent = (fields: Pick<Correspondent, 'address' | 'name' | '
   ...fields,
 })
 
-export function memberRows(group: ContactGroup, contacts: Correspondent[], filter: string): ContactRow[] {
+export function memberRows(group: ContactGroup, contacts: Correspondent[]): ContactRow[] {
   const known = new Map(contacts.flatMap((c) => [c.address, ...(c.addresses ?? [])].map((a) => [a, c])))
   const members = group.members.map((m): ContactRow => {
     const c = known.get(m.address)
     return c ? { ...c, address: m.address, addresses: [c.address, ...(c.addresses ?? [])].filter((a) => a !== m.address), inGroup: group.id } : { ...correspondent({ address: m.address, name: m.name, saved: true }), inGroup: group.id }
   })
-  return sortByName(filterContacts(members, filter))
+  return sortByName(members)
 }
 
 export const byNextBirthday = <T extends Correspondent>(contacts: T[], now = new Date()) =>

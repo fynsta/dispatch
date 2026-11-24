@@ -286,7 +286,9 @@ describe('the calendar', () => {
   })
 
   it('shows an event in full', async () => {
-    await start()
+    const server = withCalendar()
+    server.on('GET people', () => [])
+    await start(server)
     go('c')
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
@@ -302,7 +304,7 @@ describe('the calendar', () => {
     expect(within(tools).getAllByRole('button').at(-1)).toHaveAccessibleName('Close')
     fireEvent.click(within(detail).getByRole('button', { name: 'Anna' }))
     await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
-    expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@example.com')
+    await waitFor(() => expect(screen.getByRole('option', { selected: true })).toHaveTextContent('anna@example.com'))
   })
 
   it('lists an event’s organizer first among its guests', async () => {

@@ -109,28 +109,6 @@
   padding-top: var(--s1);
 }
 
-.contacts-search-all {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  width: 100%;
-  margin-top: var(--s2);
-  padding: var(--s2) var(--s3);
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  color: var(--muted);
-  text-align: left;
-}
-
-.contacts-search-all:hover {
-  background: var(--hover);
-  color: var(--fg);
-}
-
-.contacts-search-all kbd {
-  margin-left: auto;
-}
-
 .person .person-event {
   padding-left: calc(var(--s2) + 8px);
 }

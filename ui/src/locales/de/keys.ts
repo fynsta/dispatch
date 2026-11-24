@@ -106,7 +106,6 @@ export default {
   'Star a task': 'Aufgabe mit Stern markieren',
   'Open its conversation': 'Ihre Konversation öffnen',
   'New task here': 'Neue Aufgabe hier',
-  'Search tasks': 'Aufgaben durchsuchen',
   'Close a task': 'Aufgabe schließen',
   'First section': 'Erster Bereich',
   'Second section': 'Zweiter Bereich',

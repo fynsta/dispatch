@@ -295,13 +295,14 @@ function Main() {
     lists: tasks.taskData?.lists,
     peopleOn,
     everyone: people.everyone,
+    directories: people.directories,
   })
   const results = useResults({
     list: lists.mail,
     found,
     search: searchedElsewhere,
     order: settings.searchOrder ?? 'best',
-    onOpen: (o) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address)),
+    onOpen: (o) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address, o.person)),
   })
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
@@ -322,7 +323,6 @@ function Main() {
   const tour = useTour({
     calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,
     contacts: people.contacts?.length ?? null,
-    contactFilter: people.contactFilter,
     search,
     searches: searches.length,
   })

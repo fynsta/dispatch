@@ -719,7 +719,6 @@ export default {
     'Noch niemand hier',
   'People fills up as you write to people. Add an address book to have your contacts here now.':
     'Personen füllt sich, während du Leuten schreibst. Füg ein Adressbuch hinzu, um deine Kontakte gleich hier zu haben.',
-  '{key} searches people by name, address or organisation. Try it now.': '{key} durchsucht Personen nach Name, Adresse oder Organisation. Probier es jetzt.',
   'A conversation opens in place of the list, to its right, or below it. Try another now.': 'Eine Konversation öffnet sich anstelle der Liste, rechts davon oder darunter. Probier jetzt eine andere Art.',
   'Drag this edge to resize the panel; double-click it to reset. Drag it now.': 'Zieh diesen Rand, um die Größe zu ändern; ein Doppelklick setzt sie zurück. Zieh ihn jetzt.',
   'Right-click your folder → Color…, or {key} → Folder color. Color it now.': 'Rechtsklick auf deinen Ordner → Farbe …, oder {key} → Ordnerfarbe. Färb ihn jetzt.',

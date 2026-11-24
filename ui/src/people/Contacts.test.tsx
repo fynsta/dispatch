@@ -11,7 +11,12 @@ import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/ap
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }
 const self = { name: 'Me', address: 'me@example.com' }
-const findField = () => screen.queryByRole('textbox', { name: 'Search people' }) ?? (fireEvent.keyDown(window, { key: '/' }), screen.getByRole('textbox', { name: 'Search people' }))
+function search(text: string) {
+  fireEvent.keyDown(window, { key: '/' })
+  const field = screen.getByRole('combobox', { name: 'Search' })
+  fireEvent.change(field, { target: { value: text } })
+  fireEvent.submit(field.closest('form')!)
+}
 
 const contact = (c: Partial<Correspondent> & { address: string }): Correspondent => ({
   name: '',
@@ -122,21 +127,6 @@ describe('contacts', () => {
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
   })
 
-  it('comes back to its search as Tasks does', async () => {
-    await start()
-    await openContacts()
-    press('/')
-    fireEvent.change(findField(), { target: { value: 'acme' } })
-    expect(rows()).toEqual(['Anna Schmidt'])
-    press('g')
-    press('m')
-    await waitFor(() => expect(rows()).toEqual([]))
-    press('g')
-    press('p')
-    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt']))
-    expect(findField()).toHaveValue('acme')
-  })
-
   it('keeps the one picked when the list changes order', async () => {
     let list = people
     await start({}, [me], (server) => server.on('GET people', () => list))
@@ -150,22 +140,15 @@ describe('contacts', () => {
     expect(shown()).toBe('Ben Okafor')
   })
 
-  it('finds someone by name, address or organisation', async () => {
-    const server = await start()
+  it('opens the window’s search with /, which finds people by name, address or organisation', async () => {
+    await start()
     await openContacts()
     press('/')
-    const field = findField()
-    expect(document.activeElement).toBe(field)
+    const field = screen.getByRole('combobox', { name: 'Search' })
     expect(field.closest('.window-bar')).toBeTruthy()
-    expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
     fireEvent.change(field, { target: { value: 'acme' } })
-    expect(rows()).toEqual(['Anna Schmidt'])
-    fireEvent.change(field, { target: { value: 'nobody' } })
-    expect(screen.getByText('Nobody matches.')).toBeTruthy()
-    fireEvent.change(field, { target: { value: 'gmail' } })
-    fireEvent.keyDown(field, { key: 'Enter' })
-    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:ben@gmail.com'))
-    expect(firstShown('.contacts')).toBeNull()
+    fireEvent.submit(field.closest('form')!)
+    await waitFor(() => expect(screen.getByRole('option', { name: /^Anna Schmidt/ })).toBeInTheDocument())
   })
 
   it('heads the list as Tasks and Calendar do', async () => {
@@ -235,19 +218,6 @@ describe('contacts', () => {
     act(() => emit({ type: 'people' }))
     await waitFor(() => expect(screen.queryByText('1 person is saved more than once')).toBeNull())
   })
-
-  it('searches all mail with ⌘↵', async () => {
-    const server = await start()
-    await openContacts()
-    fireEvent.click(within(document.querySelector('header') as HTMLElement).getByRole('button', { name: /^Search/ }))
-    const field = screen.getByRole('textbox', { name: 'Search people' })
-    fireEvent.change(field, { target: { value: 'hello' } })
-    fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('hello'))
-    expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('hello')
-    expect(firstShown('.contacts')).toBeNull()
-    await waitFor(() => expect([...document.querySelectorAll('.list-row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
-  })
 })
 
 describe('groups', () => {
@@ -264,12 +234,10 @@ describe('groups', () => {
   const family: ContactGroup = { id: 'book-1 fam', place: { book: 'book-1' }, name: 'Family', where: 'iCloud', members: [{ name: 'Ben', address: 'ben@gmail.com' }] }
 
   it('lists a group’s members A to Z', () => {
-    const listed = memberRows(board, people, '')
+    const listed = memberRows(board, people)
     expect(listed.map((r) => r.name)).toEqual(['Anna Schmidt', 'Treasurer'])
     expect(listed[0]).toMatchObject({ organization: 'Acme GmbH', count: 42, inGroup: 'contactGroups/board' })
     expect(listed[1]).toMatchObject({ address: 'treasurer@club.example', saved: true, count: 0 })
-    expect(memberRows(board, people, 'acme').map((r) => r.name)).toEqual(['Anna Schmidt'])
-    expect(memberRows(board, people, 'nobody')).toEqual([])
   })
 
   it('shows a group from the sidebar', async () => {
@@ -560,15 +528,12 @@ describe('a new contact', () => {
   const sheet = () => screen.getByRole('dialog', { name: 'New contact' })
   const fill = (label: string, value: string) => fireEvent.change(within(sheet()).getByLabelText(label), { target: { value } })
 
-  it('starts from what People was filtered by', async () => {
+  it('saves to the account picked, and lists and picks them', async () => {
     const server = await start({}, [me, work, home], (s) => s.on('GET person', ({ params }) => info(people.find((c) => c.address === params.get('address')) ?? contact({ address: params.get('address')!, name: 'Lea Vogel', saved: true }))))
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
-    press('/')
-    fireEvent.change(findField(), { target: { value: 'Lea Vogel' } })
-    expect(screen.getByText('Nobody matches.')).toBeTruthy()
     fireEvent.click(document.querySelector('header button.compose')!)
-    expect(within(sheet()).getByLabelText('Name')).toHaveValue('Lea Vogel')
+    fill('Name', 'Lea Vogel')
     expect([...within(sheet()).getByLabelText('Save to').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['me@work.example', 'me@outlook.com'])
     fill('Address', 'Lea@Vogel.example')
     fill('Organisation', 'Vogel & Co')
@@ -581,17 +546,14 @@ describe('a new contact', () => {
     await waitFor(() => expect(document.querySelector('.list-row.contact[data-selected] strong')?.textContent).toBe('Lea Vogel'))
   })
 
-  it('takes an address typed in the find field', async () => {
+  it('says why the account refused it', async () => {
     const server = await start({}, [work])
     server.on('POST contacts/save', () => {
       throw new Error('lea@vogel.example is among your contacts already.')
     })
     await openContacts()
-    press('/')
-    fireEvent.change(findField(), { target: { value: 'lea@vogel.example' } })
     fireEvent.click(document.querySelector('header button.compose')!)
-    expect(within(sheet()).getByLabelText('Address')).toHaveValue('lea@vogel.example')
-    expect(within(sheet()).getByLabelText('Name')).toHaveValue('')
+    fill('Address', 'lea@vogel.example')
     expect(within(sheet()).queryByLabelText('Save to')).toBeNull()
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
     expect(await within(sheet()).findByRole('alert')).toHaveTextContent('lea@vogel.example is among your contacts already.')
@@ -647,28 +609,29 @@ describe('address books', () => {
           ]
         : [],
     )
-    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
-    await waitFor(() => expect(rows()).toHaveLength(3))
-    press('/')
-    fireEvent.change(findField(), { target: { value: 'kra' } })
-    await waitFor(() => expect(rows()).toEqual(['Lena Kraus']))
+    search('kra')
+    const found = await screen.findByRole('option', { name: /^Lena Kraus/ })
     expect(server.requests('GET directory').at(-1)!.params.get('q')).toBe('kra')
-    expect(document.querySelector('.list-row.contact .place')?.textContent).toBe('Engineer · Example GmbH')
-    expect(document.querySelector('.list-row.contact .date')?.textContent).toBe('Directory')
+    // A click opens them in People, after everyone it lists.
+    fireEvent.click(found)
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet', 'Lena Kraus']))
+    await waitFor(() => expect(document.querySelector('.list-row.contact[data-selected] strong')?.textContent).toBe('Lena Kraus'))
+    const lena = document.querySelector('.list-row.contact[data-selected]')!
+    expect(lena.querySelector('.place')?.textContent).toBe('Engineer · Example GmbH')
+    expect(lena.querySelector('.date')?.textContent).toBe('Directory')
 
-    fireEvent.contextMenu(document.querySelector('.list-row.contact')!, { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(lena, { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(server.requests('POST contacts/save')).toHaveLength(1))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ bookId: 'b2', address: 'lena@example.com', name: 'Lena Kraus', organization: 'Example GmbH' })
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lena Kraus to me@icloud.com'))
-    expect(document.querySelector('.list-row.contact .date')?.textContent).toBe('Saved')
+    expect(document.querySelector('.list-row.contact[data-selected] .date')?.textContent).toBe('Saved')
   })
 
   it('asks the directories nothing without one', async () => {
     const server = await start({}, [me], (server) => server.on('GET address-books', () => [icloud]))
-    await openContacts()
-    press('/')
-    fireEvent.change(findField(), { target: { value: 'kra' } })
+    search('kra')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)?.params.get('q')).toBe('kra'))
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(server.requests('GET directory')).toEqual([])
   })

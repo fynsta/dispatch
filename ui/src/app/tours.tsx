@@ -141,7 +141,6 @@ export type TourName = (typeof TOURS)[number]['name']
 export type Live = {
   calendars: () => number
   contacts: () => number | null
-  contactFilter: () => string
   search: () => string
   searches: () => number
 }
@@ -469,13 +468,6 @@ function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolea
             ready: () => live.contacts() !== null,
             watch: () => () => (live.contacts() ?? 0) > 0,
             action: { label: t('Address books'), run: addressBooks },
-          },
-          {
-            target: '.contacts .list',
-            title: t('Search people'),
-            text: keyed(tx('{key} searches people by name, address or organisation. Try it now.', { key: kb('people-search') })),
-            optional: true,
-            watch: () => () => live.contactFilter().trim() !== '',
           },
         ]
       : []),

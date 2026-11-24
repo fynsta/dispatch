@@ -1,6 +1,5 @@
 import { ChevronDown, ChevronRight, ListChecks, Mail, Paperclip, Plus, Repeat, Star } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
-import { FindButton, FindField } from '../components/FindField'
 import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
@@ -15,9 +14,9 @@ import { clock, fixedDay } from '../times'
 import { timed } from '../../../server/tasks/due.ts'
 import { firstLineOf } from '../../../server/mail/markdown.ts'
 import { commandHeld, labelOf, titled, useKey } from '../keys'
-import { stepOf, stepped, useSelectedInView } from '../listKeys'
+import { stepped, useSelectedInView } from '../listKeys'
 import { DueIcon, listStyle, Picked, TaskPage, TaskTools, Tick } from './TaskPage'
-import { dueDay, dueText, groupsOf, late, listName, matches, reordered, repeatsOf, starrable, stepsOf, WAITING, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueText, groupsOf, late, listName, reordered, repeatsOf, starrable, stepsOf, WAITING, type TaskGroup, type TaskMode } from './tasks'
 import type { TaskActions, TaskData } from './taskActions'
 import { onTasks, TaskMenu } from './TaskMenu'
 import { colorOf } from '../placing'
@@ -157,20 +156,17 @@ export const TasksView = forwardRef<
     onPickList: (tasks: Task[]) => void
     listMenu: (list: TaskList) => Command[]
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
-    onSearchAll?: (text: string) => void
     onPerson?: (address: string) => void
   }
->(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onSearchAll, onPerson }, ref) {
+>(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onPerson }, ref) {
   const key = useKey()
   const [selected, setSelected] = useState<string | null>(null)
   const [marked, setMarked] = useState<Set<string>>(new Set())
-  const [finding, setFinding] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [listAt, setListAt] = useState<{ list: TaskList; x: number; y: number } | null>(null)
   const { dragging, row: dragRow } = useReorderDrag(actions.order)
   const titleField = useRef<HTMLInputElement | null>(null)
-  const findField = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLDivElement | null>(null)
   const ghosts = useRef<HTMLDivElement | null>(null)
   const all = useMemo(() => data?.tasks ?? [], [data])
@@ -178,13 +174,9 @@ export const TasksView = forwardRef<
   const now = new Date()
   const { grouped, settling } = useSettling(all)
 
-  const groups: TaskGroup[] = useMemo(() => {
-    const shown = groupsOf(finding?.trim() ? 'lists' : mode, grouped, lists).filter((g) => finding?.trim() || mode !== 'lists' || !focus || g.key === focus)
-    if (!finding?.trim()) return shown
-    return shown.map((g) => ({ ...g, tasks: g.tasks.filter((t) => matches(t, finding, lists)), done: g.done?.filter((t) => matches(t, finding, lists)) })).filter((g) => g.tasks.length || g.done?.length)
-  }, [mode, grouped, lists, finding, focus])
+  const groups: TaskGroup[] = useMemo(() => groupsOf(mode, grouped, lists).filter((g) => mode !== 'lists' || !focus || g.key === focus), [mode, grouped, lists, focus])
   useRowMotion(list, ghosts, groups)
-  const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(`${g.key}:later`) ? (g.later ?? []) : []), ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
+  const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(`${g.key}:later`) ? (g.later ?? []) : []), ...(unfolded.has(g.key) ? (g.done ?? []) : [])])
   const pickedId = (selected && renamed?.[selected]) || selected
   const at = rows.findIndex((t) => t.id === pickedId)
   const picked = at >= 0 ? rows[at] : null
@@ -217,7 +209,6 @@ export const TasksView = forwardRef<
   function switchTo(next: TaskMode) {
     onMode(next)
     onFocus(null)
-    setFinding(null)
     lastAt.current = 0
     setSelected(null)
     setMarked(new Set())
@@ -247,13 +238,13 @@ export const TasksView = forwardRef<
   useEffect(() => onDragging(draggedTasks), [draggedIds])
 
   function shift(task: Task, by: number) {
-    const group = !finding?.trim() && groups.find((g) => g.tasks.some((t) => t.id === task.id))
+    const group = groups.find((g) => g.tasks.some((t) => t.id === task.id))
     const ids = group && reordered(group.tasks, task.id, { by }, mode)
     if (ids) actions.order(ids)
   }
 
   function dragFor(group: TaskGroup, task: Task): RowDrag {
-    if (finding?.trim() || task.done) return {}
+    if (task.done) return {}
     const { over, dragged, grip, target } = dragRow(group, task, mode)
     return { over, dragged, handlers: { ...grip, ...target } }
   }
@@ -314,13 +305,8 @@ export const TasksView = forwardRef<
         case 'task-new':
           actions.create(mode === 'lists' ? { list: task?.list ?? focus ?? undefined } : {})
           return true
-        case 'task-find':
-          setFinding((f) => f ?? '')
-          setTimeout(() => findField.current?.focus())
-          return true
         case 'task-close':
           if (marked.size) return setMarked(new Set()), true
-          if (finding !== null) return setFinding(null), true
           if (shut || !picked) return false
           setShut(true)
           return true
@@ -350,17 +336,16 @@ export const TasksView = forwardRef<
 
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
   const alone = mode === 'lists' && focus ? lists.find((l) => l.id === focus) : undefined
-  const heading = finding?.trim() ? t('Tasks') : alone ? listName(alone, accounts) : labelOf(`tasks-${mode}`)
+  const heading = alone ? listName(alone, accounts) : labelOf(`tasks-${mode}`)
   const subtitle =
-    finding?.trim() ? tn(groups.reduce((n, g) => n + g.tasks.length + (g.done?.length ?? 0), 0), '{n} found', '{n} found')
-    : mode === 'today' ? fixedDay(now)
+    mode === 'today' ? fixedDay(now)
     : mode === 'upcoming' ? t('from tomorrow')
     : mode === 'anytime' ? t('without a day')
     : alone ? null
     : mode === 'lists' ? tn(lists.length, '{n} list', '{n} lists')
     : null
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)
-  const cleared = useEmptied(`${mode} ${focus} ${finding}`, shownCount, !data) && !finding?.trim()
+  const cleared = useEmptied(`${mode} ${focus}`, shownCount, !data)
   const row = (g: TaskGroup, task: Task, done = false) => (
     <TaskRow
       key={task.id}
@@ -368,7 +353,7 @@ export const TasksView = forwardRef<
       steps={stepsOf(all, task.id)}
       lists={lists}
       accounts={accounts}
-      showList={mode !== 'lists' && !finding}
+      showList={mode !== 'lists'}
       selected={task.id === pickedId}
       marked={marked.has(task.id)}
       onSelect={(how) => pick(task.id, how)}
@@ -383,20 +368,6 @@ export const TasksView = forwardRef<
   return (
     <div className="tasks-view">
       <SectionHead title={heading} subtitle={subtitle} />
-      {finding !== null ? (
-        <FindField
-          text={finding}
-          onText={setFinding}
-          label={t('Search tasks')}
-          placeholder={t('Search tasks by their words')}
-          field={findField}
-          onKeyDown={(e) => (stepOf(e) ? (move(stepOf(e)), true) : e.key === 'Enter' && !commandHeld(e) && Boolean(picked) && (openPicked(), true))}
-          onClose={() => setFinding(null)}
-          onSearchAll={onSearchAll}
-        />
-      ) : (
-        <FindButton label={t('Search tasks')} keys={key('task-find')} onOpen={() => setFinding('')} />
-      )}
       {!data ? (
         <div className="empty">
           <span className="spinner" />
@@ -434,36 +405,34 @@ export const TasksView = forwardRef<
                   </div>
                 )}
                 {g.tasks.map((task) => row(g, task))}
-                {g.later && g.later.length > 0 && !finding?.trim() && (
+                {g.later && g.later.length > 0 && (
                   <button className="task-folded" aria-expanded={unfolded.has(`${g.key}:later`)} onClick={() => fold(`${g.key}:later`)}>
                     {unfolded.has(`${g.key}:later`) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     {tn(g.later.length, '{n} without a day, to plan in', '{n} without a day, to plan in')}
                   </button>
                 )}
                 {unfolded.has(`${g.key}:later`) && g.later?.map((task) => row(g, task, true))}
-                {!g.tasks.length && rows.length > 0 && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
-                {g.done && g.done.length > 0 && !finding?.trim() && (
+                {!g.tasks.length && rows.length > 0 && mode === 'lists' && <div className="task-none muted">{t('Nothing to do here.')}</div>}
+                {g.done && g.done.length > 0 && (
                   <button className="task-folded" aria-expanded={unfolded.has(g.key)} onClick={() => fold(g.key)}>
                     {unfolded.has(g.key) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     {mode === 'today' ? tn(g.done.length, '{n} done today', '{n} done today') : tn(g.done.length, '{n} done', '{n} done')}
                   </button>
                 )}
-                {(unfolded.has(g.key) || finding?.trim()) && g.done?.map((task) => row(g, task, true))}
+                {unfolded.has(g.key) && g.done?.map((task) => row(g, task, true))}
               </div>
             ))}
             {!shownCount && !rows.length && (
               <Empty
-                kind={finding?.trim() ? 'search' : 'tasks'}
+                kind="tasks"
                 emptied={cleared}
                 action={
-                  !finding && (
-                    <button className="ghost" onClick={() => actions.create()}>
-                      <Plus size={14} /> {t('New task')} {key('task-new') && <kbd>{key('task-new')}</kbd>}
-                    </button>
-                  )
+                  <button className="ghost" onClick={() => actions.create()}>
+                    <Plus size={14} /> {t('New task')} {key('task-new') && <kbd>{key('task-new')}</kbd>}
+                  </button>
                 }
               >
-                {finding?.trim() ? t('No task has those words.') : cleared && mode === 'today' ? t('All done for today.') : t(EMPTY[mode])}
+                {cleared && mode === 'today' ? t('All done for today.') : t(EMPTY[mode])}
               </Empty>
             )}
           </div>

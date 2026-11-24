@@ -121,11 +121,6 @@ export function useNavigation({ together, calendar, sections, besideList }: {
     blurSearch()
   }
 
-  function searchAll(query: string) {
-    setSearchText(query)
-    searchTyped(query)
-  }
-
   function cycleInbox(delta: number): boolean {
     if (view.folder || view.role || search || !accounts || accounts.length < 2) return false
     const inboxes: View[] = [...(together ? [{}] : []), ...accounts.map((a) => ({ account: a.id }))]
@@ -155,6 +150,6 @@ export function useNavigation({ together, calendar, sections, besideList }: {
 
   return {
     asking, searching, searchFor, showLabel, goTo, openSearch, openFound, openEvent, closeSearch, submitSearch,
-    searchAll, cycleInbox, inboxFor, openAlone, openMail,
+    cycleInbox, inboxFor, openAlone, openMail,
   }
 }

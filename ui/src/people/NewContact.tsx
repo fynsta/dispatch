@@ -18,15 +18,13 @@ export const placesFor = (accounts: Account[], books: AddressBook[], kept: 'cont
 
 const placeKey = (place: ContactPlace) => ('email' in place ? `account:${place.id}` : `book:${place.id}`)
 
-export function NewContactSheet({ places, start = '', onSave, onManage, onClose }: {
+export function NewContactSheet({ places, onSave, onManage, onClose }: {
   places: ContactPlace[]
-  start?: string
   onSave: (fields: NewContactFields, place: ContactPlace) => Promise<void>
   onManage: () => void
   onClose: () => void
 }) {
-  const typed = start.trim()
-  const [fields, setFields] = useState<NewContactFields>({ name: typed.includes('@') ? '' : typed, address: typed.includes('@') ? typed : '', organization: '' })
+  const [fields, setFields] = useState<NewContactFields>({ name: '', address: '', organization: '' })
   const [where, setWhere] = useState(places[0] ? placeKey(places[0]) : '')
   const { busy, error, setError, run } = useWork()
   const place = places.find((p) => placeKey(p) === where)

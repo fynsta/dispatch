@@ -1,7 +1,5 @@
 export default {
-  'Search people': 'Personen durchsuchen',
   'Search people by name, address or organisation': 'Personen nach Name, Adresse oder Organisation durchsuchen',
-  'Nobody matches.': 'Niemand passt.',
   'The people you write to show here.': 'Hier erscheinen die Personen, denen du schreibst.',
   People: 'Personen',
   '{fromYou} from you, {fromThem} from them': '{fromYou} von dir, {fromThem} von ihnen',
@@ -12,7 +10,6 @@ export default {
   'Actions for {name}': 'Aktionen für {name}',
   '{n} person': '{n} Person',
   '{n} people': '{n} Personen',
-  '{n} found': '{n} gefunden',
   'The contacts saved in your accounts and address books': 'Die Kontakte, die in deinen Accounts und Adressbüchern gespeichert sind',
   'No saved contacts yet.': 'Noch keine gespeicherten Kontakte.',
   'Manage address books': 'Adressbücher verwalten',
@@ -38,7 +35,6 @@ export default {
   'More for {group}': 'Mehr für {group}',
   'No one is in {group} yet.': 'In {group} ist noch niemand.',
   'Nobody waits for your answer.': 'Niemand wartet auf deine Antwort.',
-  'Search all mail for “{text}”': 'Alle Mails nach „{text}“ durchsuchen',
   'Select {name}': '{name} auswählen',
   'Take out of {group}': 'Aus {group} nehmen',
   'Take {name} out of {group}': '{name} aus {group} nehmen',

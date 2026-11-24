@@ -215,11 +215,8 @@ describe('starting', () => {
     expect(await card('People')).toHaveTextContent('G P, or People here')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
     go('p')
-    expect(await card('Search people')).toHaveTextContent('/ searches people by name')
-    expect(screen.queryByRole('dialog', { name: 'No one here yet' })).toBeNull()
-    press('/')
-    fireEvent.change(screen.getByPlaceholderText(/Search people/), { target: { value: 'ann' } })
     await waitFor(() => expect(document.querySelector('.tour')).toBeNull())
+    expect(screen.queryByRole('dialog', { name: 'No one here yet' })).toBeNull()
   })
 
   it('asks for an address book where People has no one yet', async () => {

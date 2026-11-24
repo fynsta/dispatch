@@ -75,8 +75,8 @@ export function usePeople({
   const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, k })
   const groupOrder = settings.sidebar?.order?.peopleGroups
   const groups = useMemo(() => unordered && inOrder(unordered, (g) => g.id, groupOrder), [unordered, groupOrder])
-  const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, addressBooks, showPeople })
-  const { everyone: contacts, shownContacts, contactFilter, contactFinding, findContacts, shownGroup, order, contactAt, pickedContact, marked, setMarked, markedRows, mark, markOn, showContacts } = list
+  const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, showPeople })
+  const { everyone: contacts, shownContacts, shownGroup, order, contactAt, pickedContact, marked, setMarked, markedRows, mark, markOn, showContacts } = list
   const [editing, setEditing] = useState<string | null>(null)
   const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person & { inGroup?: string } } | null>(null)
   const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; group: ContactGroup } | null>(null)
@@ -283,9 +283,7 @@ export function usePeople({
     contactsChanged()
   }
 
-  function newContact() {
-    setOverlay({ name: 'new-contact', start: inContacts ? contactFilter : '' })
-  }
+  const newContact = () => setOverlay({ name: 'new-contact' })
 
   function openPersonMenu(person: (Person & { inGroup?: string }) | undefined, at?: { x: number; y: number }) {
     if (!person?.address) return
@@ -352,10 +350,6 @@ export function usePeople({
       case 'people-menu':
         openPersonMenu(shownPerson)
         return true
-      case 'people-search':
-        list.setContactFinding(true)
-        list.contactField.current?.focus()
-        return true
       case 'people-all':
       case 'people-unanswered':
       case 'people-saved':
@@ -371,7 +365,6 @@ export function usePeople({
       case 'people-close':
         if (marked.size) setMarked(new Set())
         else if (editing) setEditing(null)
-        else if (contactFinding) findContacts(false)
         else return false
         return true
     }
@@ -494,10 +487,8 @@ export function usePeople({
     contacts: list.listed,
     everyone: contacts,
     writeToGroup,
-    contactFilter,
-    contactFinding,
-    findContacts,
-    filterContacts: list.filterContacts,
+    /** Whether a company directory is among the address books, which a search then asks too. */
+    directories: addressBooks.some((b) => b.kind === 'ldap'),
     contactsShown: list.contactsShown,
     order,
     showOrder: (next: 'recent' | 'name') => saveSettings({ peopleOrder: next }),
@@ -507,7 +498,6 @@ export function usePeople({
     showPerson: list.showPerson,
     contactAt,
     pickContact: list.pickContact,
-    contactField: list.contactField,
     marked,
     mark,
     markedPeople: asPeople(markedRows),

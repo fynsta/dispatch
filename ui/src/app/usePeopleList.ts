@@ -1,45 +1,37 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
 import { stepped } from '../listKeys'
-import { byNextBirthday, correspondent, filterContacts, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
+import { byNextBirthday, correspondent, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
 import type { NewContactFields } from '../people/NewContact'
 import { useCalled } from '../useCalled'
-import { useDirectory } from '../people/directory'
 import { useData } from './data'
 import { usePlace } from './places'
 import { clamp } from '../../../server/numbers.ts'
 import { sectionOn } from '../../../server/sections.ts'
 import { workDomain } from '../../../server/text/addresses.ts'
-import type { AddressBook, ContactGroup, Correspondent, DirectoryPerson } from '../../../server/api/people.js'
-
-const fromDirectory = (p: DirectoryPerson) =>
-  correspondent({ address: p.addresses[0], name: p.name, organization: p.organization, title: p.title, saved: false, directory: true })
+import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
 
 export function usePeopleList({
   inContacts,
   elsewhere,
   everyoneWanted,
   groups,
-  addressBooks,
   showPeople,
 }: {
   inContacts: boolean
   elsewhere: boolean
   everyoneWanted: boolean
   groups: ContactGroup[] | null
-  addressBooks: AddressBook[]
   showPeople: () => void
 }) {
   const { accountIds, settings, notify } = useData()
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
-  const [contactFilter, setContactFilter] = useState('')
-  const [contactFinding, setContactFinding] = useState(false)
   const [place, setPlace] = usePlace('people', { shown: 'all', group: null, person: null })
   const { shown: contactsShown, group: groupShown } = place
-  const [directory, setDirectory] = useState<Correspondent[]>([])
+  // Someone shown who isn't among everyone, as a company directory's entry found by a search, listed after them.
+  const [visiting, setVisiting] = useState<Correspondent | null>(null)
   const [contactIndex, setContactIndex] = useState(0)
   const [marked, setMarked] = useState<Set<string>>(new Set())
-  const contactField = useRef<HTMLInputElement>(null)
   const wanted = useRef<string | null>(null)
   const pickWhenListed = useRef<string | null>(null)
   const returnTo = useRef<string | null>(null)
@@ -48,7 +40,7 @@ export function usePeopleList({
 
   useLayoutEffect(() => {
     if (!inContacts || !accountIds) return
-    if (wanted.current !== null) (setContactFilter(wanted.current), setContactFinding(true))
+    if (wanted.current !== null) pickWhenListed.current = wanted.current
     else returnTo.current = place.person
     wanted.current = null
     pickFirst()
@@ -56,12 +48,6 @@ export function usePeopleList({
   useCalled('GET /api/people', (inContacts || everyoneWanted) && accountIds ? [] : null, [inContacts, everyoneWanted, accountIds], setContacts, {
     failed: (e) => (inContacts ? notify(e.message) : setContacts([])),
   })
-
-  const directoryAsked = inContacts && contactFilter.trim().length >= 2 && addressBooks.some((b) => b.kind === 'ldap') ? contactFilter.trim() : null
-  useEffect(() => {
-    if (!directoryAsked) setDirectory([])
-  }, [directoryAsked])
-  useDirectory(directoryAsked, (found) => setDirectory(found.map(fromDirectory)))
 
   function listAgain() {
     if (inContacts)
@@ -73,16 +59,13 @@ export function usePeopleList({
   const order = settings.peopleOrder ?? 'recent'
   const shownGroup = contactsShown === 'groups' ? (groups?.find((g) => g.id === groupShown) ?? null) : null
   const shownContacts = useMemo((): ContactRow[] => {
-    if (contactsShown === 'groups') return shownGroup ? memberRows(shownGroup, contacts ?? [], contactFilter) : []
-    if (contactsShown === 'birthdays') return byNextBirthday(filterContacts(contacts ?? [], contactFilter))
-    const listed = filterContacts(
-      (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered)),
-      contactFilter,
-    )
-    const sorted = order === 'name' && !contactFilter.trim() ? sortByName(listed) : listed
-    const known = new Set(contacts?.flatMap((c) => [c.address, ...(c.addresses ?? [])]))
-    return [...sorted, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
-  }, [contacts, contactFilter, contactsShown, directory, shownGroup, order])
+    if (contactsShown === 'groups') return shownGroup ? memberRows(shownGroup, contacts ?? []) : []
+    if (contactsShown === 'birthdays') return byNextBirthday(contacts ?? [])
+    const listed = (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered))
+    const sorted = order === 'name' ? sortByName(listed) : listed
+    const known = contacts?.some((c) => c.address === visiting?.address || c.addresses?.includes(visiting?.address ?? ''))
+    return [...sorted, ...(contactsShown === 'all' && visiting && !known ? [visiting] : [])]
+  }, [contacts, contactsShown, visiting, shownGroup, order])
   const showContacts = (shown: ContactsShown, group: string | null = null) => (setPlace({ shown, group, person: null }), pickFirst(), setMarked(new Set()))
   useEffect(() => {
     if (contactsShown === 'groups' && groups && !shownGroup) showContacts('all')
@@ -122,17 +105,13 @@ export function usePeopleList({
     setContactIndex(at)
   }
 
-  function showPerson(address: string) {
+  function showPerson(address: string, person?: Correspondent) {
     if (!sectionOn(settings, 'people')) return
     setPlace({ shown: 'all', group: null, person: address })
-    if (inContacts) (setContactFilter(address), setContactFinding(true), pickFirst())
+    setVisiting(person ?? correspondent({ address, name: '', saved: false }))
+    if (inContacts) pickWhenListed.current = address
     else wanted.current = address
     showPeople()
-  }
-
-  function findContacts(open: boolean) {
-    setContactFinding(open)
-    if (!open) (setContactFilter(''), pickFirst())
   }
 
   function listSaved({ name, address, organization }: NewContactFields, added: boolean) {
@@ -141,8 +120,8 @@ export function usePeopleList({
         ? (list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
         : [...(list ?? []), correspondent({ address, name, organization: organization || null, domain: workDomain(address), saved: true })],
     )
-    setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
-    if (added && inContacts) (setContactFilter(''), (pickWhenListed.current = address))
+    setVisiting((v) => (v?.address === address ? { ...v, saved: true } : v))
+    if (added && inContacts) pickWhenListed.current = address
   }
 
   return {
@@ -152,11 +131,6 @@ export function usePeopleList({
     listAgain,
     listSaved,
     pickWhenListed: (address: string) => void (pickWhenListed.current = address),
-    contactFilter,
-    filterContacts: (text: string) => (setContactFilter(text), pickFirst(), setMarked(new Set())),
-    contactFinding,
-    setContactFinding,
-    findContacts,
     contactsShown,
     showContacts,
     shownGroup,
@@ -165,7 +139,6 @@ export function usePeopleList({
     pickContact: setContactIndex,
     steppedTo,
     pickedContact,
-    contactField,
     marked,
     setMarked,
     markedRows,

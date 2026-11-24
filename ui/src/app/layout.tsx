@@ -20,7 +20,7 @@ import { msOf } from '../../../server/text/dates.ts'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
 import { translatableOf } from '../ai/Translation'
-import { SearchButton } from '../components/FindField'
+import { SearchButton } from '../components/SearchButton'
 import { Kept } from '../components/Kept'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
@@ -172,12 +172,10 @@ const sidebarSwitch = (scope: AppLayoutScope) => actionButton(scope, 'sidebar', 
 function searchBox(scope: AppLayoutScope) {
   const { k, settings } = scope.data
   const { view, search, searchText, setSearchText } = scope.looking
-  const { openThread } = scope.list
   const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
   const { asking, submitSearch, closeSearch } = scope.nav
-  const { lone, inFeeds, inContacts, section, results } = scope
+  const { lone, inFeeds, inContacts, results } = scope
   if (lone) return <span />
-  if (section === 'tasks' || (section === 'people' && !openThread)) return <HeadSlot place="search" />
   if (searchText === null) return <SearchButton label={inFeeds ? t('Search feeds') : t('Search')} keys={k('search')} onOpen={actionOf('search', scope).run} />
   return (
     <SearchField
@@ -351,7 +349,6 @@ function mainPane(scope: AppLayoutScope) {
   const { k } = scope.data
   const { openSettings } = scope.screen
   const { openThread } = scope.list
-  const { searchAll } = scope.nav
   const { calendarView } = calendar
   const { taskData, tasksView } = tasks
   const { section, accounts, inContacts } = scope
@@ -385,21 +382,13 @@ function mainPane(scope: AppLayoutScope) {
               onPickList={tasks.chooseTaskList}
               listMenu={tasks.taskListMenu}
               sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)}
-              onSearchAll={searchAll}
               onPerson={people.showPerson}
             />
           ) : inContacts ? (
             <Contacts
               contacts={people.contacts}
-              filter={people.contactFilter}
               shown={people.contactsShown}
               index={people.contactAt}
-              field={people.contactField}
-              finding={people.contactFinding}
-              findKey={k('people-search')}
-              onFinding={people.findContacts}
-              onSearchAll={searchAll}
-              onFilter={people.filterContacts}
               onSelect={people.pickContact}
               onOpen={(c) => people.searchWith(withAll(c))}
               onWriteGroup={people.writeToGroup}

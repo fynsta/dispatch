@@ -150,7 +150,6 @@ export function actInSection(id: string, s: ActionScope): boolean {
 
 const OWN_IN: Record<string, Partial<Record<SectionId, string>>> = {
   'select-all': { tasks: 'task-select-all', people: 'people-select-all' },
-  search: { tasks: 'task-find', people: 'people-search' },
 }
 
 function perform(id: string, s: ActionScope): boolean {

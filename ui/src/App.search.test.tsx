@@ -49,7 +49,7 @@ describe('search and the palette', () => {
       expect(subjects()).toContain('Lunch on Friday?')
       fireEvent.click(screen.getByRole('option', { name: /^Anna Lunchtime/ }))
       await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
-      expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@lunch.example')
+      await waitFor(() => expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Anna Lunchtime'))
     })
 
     it('shows one kind with its chip', async () => {

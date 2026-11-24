@@ -1,18 +1,16 @@
-import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
-import { Fragment, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, SquarePen, UserPlus, X } from 'lucide-react'
+import { Fragment, useRef, type MouseEvent } from 'react'
 import { nextBirthday } from '../../../server/contacts/details.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { daysBetween } from '../../../server/text/dates.ts'
 import { locale, t, tn } from '../i18n'
 import { commandHeld, labelOf, titled, useKey } from '../keys'
-import { Kbd } from '../components/Kbd'
-import { useListKeys } from '../listKeys'
+import { useSelectedInView } from '../listKeys'
 import { dayText, monthText, shortDate } from '../times'
 import { Action } from '../components/Action'
 import { below, menuPlace } from '../components/ContextMenu'
 import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
-import { FindButton, FindField } from '../components/FindField'
 import { SectionHead } from '../components/SectionHead'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
 import type { ContactRow, ContactsShown } from './contactList'
@@ -34,15 +32,8 @@ function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
 
 type Props = {
   contacts: ContactRow[] | null
-  filter: string
   shown: ContactsShown
   index: number
-  field: RefObject<HTMLInputElement | null>
-  finding: boolean
-  findKey?: string
-  onFinding: (open: boolean) => void
-  onSearchAll?: (text: string) => void
-  onFilter: (filter: string) => void
   onSelect: (index: number) => void
   onOpen: (contact: Correspondent) => void
   onWriteGroup: (group: ContactGroup) => void
@@ -59,22 +50,15 @@ type Props = {
   onDuplicates?: () => void
 }
 
-export function Contacts({ contacts, filter, shown, index, field, finding, findKey, onFinding, onSearchAll, onFilter, onSelect, onOpen, onWriteGroup, onMenu, order, onOrder, marked, onMark, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates }: Props) {
+export function Contacts({ contacts, shown, index, onSelect, onOpen, onWriteGroup, onMenu, order, onOrder, marked, onMark, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates }: Props) {
   const key = useKey()
   const list = useRef<HTMLDivElement>(null)
+  useSelectedInView(list, index)
   const picking = marked.size > 0
-  const banded = !filter.trim() && shown !== 'groups'
+  const banded = shown !== 'groups'
   const now = new Date()
   const bandFor = (c: Correspondent) => (shown === 'birthdays' ? birthdayBand(c, now) : bandOf(c, order, now))
 
-  const move = useListKeys({ count: contacts?.length ?? 0, index, onIndex: onSelect, list })
-
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (move(e)) return true
-    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && contacts?.[index]) onOpen(contacts[index])
-    else return false
-    return true
-  }
   const menu = (contact: ContactRow, i: number) => (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
     e.stopPropagation()
@@ -86,7 +70,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
     <div className="contacts">
       <SectionHead
         title={group ? group.name : headingOf(shown)}
-        subtitle={contacts && (filter ? tn(contacts.length, '{n} found', '{n} found') : tn(contacts.length, '{n} person', '{n} people'))}
+        subtitle={contacts && tn(contacts.length, '{n} person', '{n} people')}
       >
         {group && (
           <>
@@ -108,21 +92,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
           </div>
         )}
       </SectionHead>
-      {finding ? (
-        <FindField
-          text={filter}
-          onText={onFilter}
-          label={t('Search people')}
-          placeholder={t('Search people by name, address or organisation')}
-          field={field}
-          onKeyDown={onKey}
-          onClose={() => onFinding(false)}
-          onSearchAll={onSearchAll}
-        />
-      ) : (
-        <FindButton label={t('Search people')} keys={findKey} onOpen={() => onFinding(true)} />
-      )}
-      {duplicates > 0 && onDuplicates && !filter && (shown === 'all' || shown === 'saved') && (
+      {duplicates > 0 && onDuplicates && (shown === 'all' || shown === 'saved') && (
         <div className="list-banner contacts-duplicates">
           <Combine size={13} />
           <span>{tn(duplicates, '{n} person is saved more than once', '{n} people are saved more than once')}</span>
@@ -136,18 +106,16 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
           <span className="spinner" />
         </div>
       ) : !contacts.length ? (
-        <Empty kind={filter ? 'search' : 'people'} className="contacts-empty">
-          {filter
-            ? t('Nobody matches.')
-            : group
-              ? t('No one is in {group} yet.', { group: group.name })
-              : shown === 'unanswered'
-                ? t('Nobody waits for your answer.')
-                : shown === 'saved'
-                  ? t('No saved contacts yet.')
-                  : shown === 'birthdays'
-                    ? t('No saved contact has a birthday yet. Edit contact adds one.')
-                    : t('The people you write to show here.')}
+        <Empty kind="people" className="contacts-empty">
+          {group
+            ? t('No one is in {group} yet.', { group: group.name })
+            : shown === 'unanswered'
+              ? t('Nobody waits for your answer.')
+              : shown === 'saved'
+                ? t('No saved contacts yet.')
+                : shown === 'birthdays'
+                  ? t('No saved contact has a birthday yet. Edit contact adds one.')
+                  : t('The people you write to show here.')}
         </Empty>
       ) : (
         <div className={['list', picking && 'selecting'].filter(Boolean).join(' ')} ref={list} role="listbox" aria-label={group ? group.name : t('People')} aria-multiselectable>
@@ -166,13 +134,6 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
               </Fragment>
             )
           })}
-          {filter.trim() && onSearchAll && (
-            <button className="contacts-search-all" onClick={() => onSearchAll(filter.trim())}>
-              <Search size={15} />
-              <span>{t('Search all mail for “{text}”', { text: filter.trim() })}</span>
-              <Kbd keys="⌘↵" />
-            </button>
-          )}
         </div>
       )}
     </div>

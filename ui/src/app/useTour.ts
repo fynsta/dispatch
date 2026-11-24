@@ -12,7 +12,6 @@ export function useTour(now: Now) {
   const live: Live = {
     calendars: () => latest.current.calendars,
     contacts: () => latest.current.contacts,
-    contactFilter: () => latest.current.contactFilter,
     search: () => latest.current.search,
     searches: () => latest.current.searches,
   }

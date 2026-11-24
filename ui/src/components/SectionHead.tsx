@@ -2,13 +2,13 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { createPortal } from 'react-dom'
 import { usePageShown } from './Kept'
 
-type Place = 'title' | 'actions' | 'controls' | 'search'
+type Place = 'title' | 'actions' | 'controls'
 type Slots = Record<Place, HTMLElement | null> & { set: (place: Place, el: HTMLElement | null) => void }
 
 const Slots = createContext<Slots | null>(null)
 
 export function SectionHeads({ children }: { children: ReactNode }) {
-  const [slots, setSlots] = useState<Record<Place, HTMLElement | null>>({ title: null, actions: null, controls: null, search: null })
+  const [slots, setSlots] = useState<Record<Place, HTMLElement | null>>({ title: null, actions: null, controls: null })
   const set = useCallback((place: Place, el: HTMLElement | null) => setSlots((s) => (s[place] === el ? s : { ...s, [place]: el })), [])
   return <Slots.Provider value={{ ...slots, set }}>{children}</Slots.Provider>
 }
@@ -46,10 +46,4 @@ export function HeadActions({ label, children }: { label: string; children: Reac
     </div>
   )
   return slot ? createPortal(actions, slot) : actions
-}
-
-export function HeadSearch({ children }: { children: ReactNode }) {
-  const slot = useContext(Slots)?.search
-  if (!usePageShown()) return null
-  return slot ? createPortal(children, slot) : <>{children}</>
 }

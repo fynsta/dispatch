@@ -202,28 +202,14 @@ describe('the Tasks view', () => {
     await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ list: 'work' }))
   })
 
-  it('finds tasks by their words with /', async () => {
+  it('finds tasks by their words with the window’s search, which / opens here too', async () => {
     await openTasks()
     press('/')
-    const field = await screen.findByRole('textbox', { name: 'Search tasks' })
+    const field = screen.getByRole('combobox', { name: 'Search' })
     expect(field.closest('.window-bar')).toBeTruthy()
-    expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
     fireEvent.change(field, { target: { value: 'notes' } })
-    await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
-    expect(document.querySelector('.section-head-heading')).toHaveTextContent('Tasks 1 found')
-  })
-
-  it('moves through the tasks from the search field with ↑ and ↓, as People does, and ↵ opens the one picked', async () => {
-    await openTasks()
-    press('/')
-    const field = await screen.findByRole('textbox', { name: 'Search tasks' })
-    fireEvent.keyDown(field, { key: 'ArrowDown' })
-    expect(picked()).toBe('Make the passport appointment')
-    expect(document.activeElement).toBe(field)
-    fireEvent.keyDown(field, { key: 'ArrowUp' })
-    expect(picked()).toBe('Check the cost estimate')
-    fireEvent.keyDown(field, { key: 'Enter' })
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Title' })))
+    fireEvent.submit(field.closest('form')!)
+    await waitFor(() => expect(screen.getByRole('option', { name: /^Read Lea’s notes/ })).toBeInTheDocument())
   })
 
   it('deletes one task for # held down', async () => {
@@ -246,10 +232,12 @@ describe('the Tasks view', () => {
   it('shows whom a task’s mail is from in People, as an event’s guests', async () => {
     const server = withTasks()
     server.tasks[0] = { ...server.tasks[0], mail: { ...server.tasks[0].mail!, address: 'anna@acme.de' } }
+    // People lists no one, so they are listed to be shown.
+    server.on('GET people', () => [])
     await openTasks(server)
     fireEvent.click(screen.getByRole('button', { name: /Anna Weber in People/ }))
     await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
-    expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@acme.de')
+    await waitFor(() => expect(screen.getByRole('option', { selected: true })).toHaveTextContent('anna@acme.de'))
   })
 
   it('lists Tasks’ own commands first in ⌘K', async () => {
@@ -260,7 +248,7 @@ describe('the Tasks view', () => {
     expect(options.findIndex((o) => o.textContent?.startsWith('Compose'))).toBeGreaterThan(options.findIndex((o) => o.textContent?.startsWith('New task')))
   })
 
-  it('runs ⌘K’s Select all and Search on the tasks, with Tasks’ keys, and leaves the mail behind out', async () => {
+  it('runs ⌘K’s Select all on the tasks, with Tasks’ keys, and leaves the mail behind out', async () => {
     await openTasks()
     go('p')
     go('k')
@@ -278,7 +266,7 @@ describe('the Tasks view', () => {
     press('Escape')
     expect(option('Search')?.querySelector('kbd')).toHaveTextContent('/')
     fireEvent.click(option('Search')!)
-    expect(await screen.findByRole('textbox', { name: 'Search tasks' })).toHaveFocus()
+    expect(await screen.findByRole('combobox', { name: 'Search' })).toHaveFocus()
   })
 
   it('lists every view of Tasks in ⌘K, as ⇧⌘1 to ⇧⌘6 show them', async () => {
@@ -288,17 +276,6 @@ describe('the Tasks view', () => {
     expect(views).toEqual(['Tasks: Today', 'Tasks: Upcoming', 'Tasks: Anytime', 'Tasks: Starred', 'Tasks: Done', 'Tasks: All lists'])
     fireEvent.click(screen.getByText('Tasks: Starred', { selector: '.palette *' }))
     await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
-  })
-
-  it('searches all mail for the words of its search with ⌘↵', async () => {
-    const server = await openTasks()
-    press('/')
-    const field = await screen.findByRole('textbox', { name: 'Search tasks' })
-    fireEvent.change(field, { target: { value: 'roadmap' } })
-    fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(firstShown('.tasks-view')).toBeNull())
-    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('roadmap'))
-    expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('roadmap')
   })
 
   it('shows what is done to the task picked over its page, and closes the page with its × or Esc', async () => {
