@@ -6,7 +6,7 @@ import type { EventActions } from './Events'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('opens a Teams meeting from its location instead of looking it up in Maps', async () => {
+it('names the meeting service in place of a location that only says it, and opens the meeting from it', async () => {
   const server = new FakeServer({ accounts: [] }).install()
   const meeting = 'https://teams.microsoft.com/l/meetup-join/example'
   server.on('GET event', () => ({
@@ -15,7 +15,8 @@ it('opens a Teams meeting from its location instead of looking it up in Maps', a
   }))
   render(<EventDetail id="townhall" color="#123456" onClose={() => {}} />)
   await screen.findByText('Townhall Meeting')
-  expect(screen.getByRole('link', { name: 'Microsoft Teams-Besprechung' })).toHaveAttribute('href', meeting)
+  expect(screen.getByRole('link', { name: 'Teams' })).toHaveAttribute('href', meeting)
+  expect(screen.queryByText('Microsoft Teams-Besprechung')).toBeNull()
 })
 
 it('shows what the calendar shows of the event while the rest of it loads', () => {
@@ -46,7 +47,7 @@ it('links other meeting labels and web addresses in locations', async () => {
   server.on('GET event', () => event)
   const view = render(<EventDetail id="call" color="#123456" onClose={() => {}} />)
   await screen.findByText('Call')
-  expect(screen.getByRole('link', { name: 'Zoom Meeting' })).toHaveAttribute('href', event.meeting)
+  expect(screen.getByRole('link', { name: 'Zoom' })).toHaveAttribute('href', event.meeting)
   event.location = 'https://video.example.org/room'
   view.rerender(<EventDetail id="call" color="#123456" version={1} onClose={() => {}} />)
   expect(await screen.findByRole('link', { name: event.location })).toHaveAttribute('href', event.location)

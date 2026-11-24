@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { folderName, sidebarFolders, unfoldedFolders } from './folders'
+import { folderName, namedInReader, sidebarFolders, unfoldedFolders } from './folders'
 import { mayIn } from '../../../server/mail/foldernames.ts'
 import { setLanguage } from '../i18n'
 import type { Folder } from '../../../server/api/mail.js'
@@ -120,5 +120,19 @@ describe('folderName', () => {
     expect([sent, history, syncIssues, own].map(folderName)).toEqual(['Sent', 'Conversation History', 'Sync Issues', 'Projekte'])
     setLanguage('de')
     expect([sent, history, syncIssues, own].map(folderName)).toEqual(['Gesendet', 'Unterhaltungsverlauf', 'Synchronisierungsprobleme', 'Projekte'])
+  })
+})
+
+describe('namedInReader', () => {
+  const inbox = { folder: 'INBOX', role: 'inbox', labels: [] }
+  it('names Trash, Spam and own folders, but not the inbox, Sent or an archive', () => {
+    const named = [['Deleted Items', 'trash'], ['Junk', 'spam'], ['Projects', null], ['Sent', 'sent'], ['Archive', 'archive'], ['INBOX', 'inbox']].filter(([folder, role]) => namedInReader({ folder: folder!, role }, inbox))
+    expect(named.map(([folder]) => folder)).toEqual(['Deleted Items', 'Junk', 'Projects'])
+  })
+
+  it('names no folder the reader shows already, in view or as a label', () => {
+    expect(namedInReader({ folder: 'Deleted Items', role: 'trash' }, { role: 'trash', labels: [] })).toBe(false)
+    expect(namedInReader({ folder: 'Projects', role: null }, { folder: 'Projects', role: null, labels: [] })).toBe(false)
+    expect(namedInReader({ folder: 'Projects', role: null }, { ...inbox, labels: ['Projects'] })).toBe(false)
   })
 })

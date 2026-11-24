@@ -54,6 +54,7 @@ describe('readInvite', () => {
       summary: 'Q3 budget review',
       location: 'Room 4.12, Main building',
       description: "Let's go through the numbers, line by line.\nBring coffee.",
+      meeting: null,
       start: '2026-10-22T08:00:00.000Z',
       end: '2026-10-22T09:00:00.000Z',
       allDay: false,
@@ -66,6 +67,12 @@ describe('readInvite', () => {
       ],
       files: [{ name: 'Q3 numbers', url: 'https://docs.google.com/spreadsheets/d/q3numbers/edit', type: 'application/vnd.google-apps.spreadsheet' }],
     })
+  })
+
+  it('takes as its meeting only a link on a known service, not a Join line its sender wrote', () => {
+    const joining = (description) => readInvite(GOOGLE.replace(/^DESCRIPTION:.*$/m, `DESCRIPTION:${description}`))?.meeting
+    expect(joining('Join: https://login.example-phish.test/teams')).toBeNull()
+    expect(joining('Join: https://login.example-phish.test/teams\\nhttps://teams.microsoft.com/l/meetup-join/19%3ax')).toBe('https://teams.microsoft.com/l/meetup-join/19%3ax')
   })
 
   it('knows a cancellation', () => {

@@ -1,7 +1,7 @@
 async ({ sleep, until, $, say, click, row }) => {
   const seen = []
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()
-  const answer = (re) => document.querySelectorAll('.invite-answers button')[re.source === 'Yes' ? 0 : re.source === 'Maybe' ? 1 : 2]
+  const answer = (re) => document.querySelectorAll('.invite .segmented button')[re.source === 'Yes' ? 0 : re.source === 'Maybe' ? 1 : 2]
   await until('the Team Weekly mail', () => row(/Team Weekly/)).catch(() => null)
   await click(row(/Team Weekly/))
   await until('the card', () => $('.invite')).catch(() => null)

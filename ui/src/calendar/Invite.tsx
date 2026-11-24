@@ -1,4 +1,4 @@
-import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Check, Trash2, X } from 'lucide-react'
+import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Check, Trash2, Video, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from '../components/Avatar'
 import { dayOf } from '../../../server/text/dates.ts'
@@ -7,11 +7,13 @@ import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { locale, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
-import { shown } from '../keys'
 import { clock, dayText, dayWithin, describe, spanText } from '../times'
 import { NewTime } from './NewTime'
-import { ANSWER_TONES, ANSWERS, answerOf, GUEST_ANSWERS } from './answers'
-import { Changed, ChangedMail } from '../mail/Booked'
+import { GoingButtons } from './GoingButtons'
+import { JoinMeeting } from './JoinMeeting'
+import { ANSWER_TONES, answerOf, GUEST_ANSWERS } from './answers'
+import { ToldBy } from '../components/ToldBy'
+import { placeOf } from '../../../server/calendar/meetings.ts'
 import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -103,6 +105,7 @@ export function InviteCard({
   const [answer, setAnswer] = useFollowing(invite.answer)
   const [proposed, setProposed] = useFollowing(invite.proposed)
   const [proposing, setProposing] = useState(false)
+  const [changing, setChanging] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
   const askable = invite.method === 'REQUEST' && !invite.cancelled && !invite.change?.cancelled && invite.organizer && !isOwn(invite.organizer)
@@ -117,6 +120,7 @@ export function InviteCard({
     setError('')
     try {
       await call('POST /api/rsvp', { ...itemOf(summary), answer: to, tell })
+      setChanging(false)
       onAnswered?.()
     } catch (e) {
       setAnswer(previous)
@@ -133,6 +137,7 @@ export function InviteCard({
       setAnswer(done.answer)
       setProposed(time)
       setProposing(false)
+      setChanging(false)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -148,8 +153,8 @@ export function InviteCard({
     )
   const reply = invite.method === 'REPLY'
   const newTime = askable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />
-  const before = invite.was?.mail
-  const otherMail = onOpenMail && (before || invite.change) && <ChangedMail before={before && [before]} since={invite.change && [invite.change]} onOpen={onOpenMail} />
+  const answering = askable && (!answer || changing || proposing)
+  const versions = versionsOf(invite)
   const status = invite.attendees[0]?.status
   const [label, tone]: [string, Tone] = reply ? [GUEST_ANSWERS[status] ?? phrase('Answer'), ANSWER_TONES[status] ?? 'muted'] : [phrase('Invitation'), 'accent']
   return (
@@ -160,38 +165,23 @@ export function InviteCard({
       label={t(label)}
       title={<Title invite={invite} onShow={onShow} />}
       actions={
-        askable && (
-          <div className="invite-answers" role="group" aria-label={t('Going?')}>
-            {ANSWERS.map(({ answer: value, label }) => (
-              <button
-                key={value}
-                className="ghost"
-                aria-pressed={answer === value}
-                disabled={sending !== null}
-                title={shown(t('⌥-click to answer without telling {name}', { name: displayName(invite.organizer!) }))}
-                onClick={(e) => rsvp(value, !e.altKey)}
-              >
-                {t(label)}
-              </button>
-            ))}
+        answering ? (
+          <div className="invite-respond">
+            <GoingButtons answer={answer} organizer={invite.organizer} disabled={sending !== null} onAnswer={rsvp} />
             {timed && (
-              <button className="ghost" aria-expanded={proposing} onClick={() => setProposing(!proposing)}>
-                {t('New time…')}
+              <button className="link" aria-expanded={proposing} onClick={() => setProposing(!proposing)}>
+                {t('Propose a new time…')}
               </button>
             )}
           </div>
+        ) : (
+          !reply && <Answered invite={invite} answer={askable ? answer : null} onChange={() => setChanging(true)} />
         )
       }
-      below={
-        (newTime || otherMail) && (
-          <>
-            {newTime}
-            {otherMail}
-          </>
-        )
-      }
+      below={newTime}
     >
-      <TimeAndPlace invite={invite} />
+      <TimeAndPlace invite={invite} versions={versions} />
+      {onOpenMail && <WasLine invite={invite} versions={versions} onOpen={onOpenMail} />}
       <Clashes clashes={clashes} />
       {reply ? (
         <>
@@ -207,7 +197,7 @@ export function InviteCard({
           {[
             invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
             guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
-            proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : answerOf(answer) && t(answerOf(answer)!.said),
+            proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : !askable && answerOf(answer) && t(answerOf(answer)!.said),
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -218,27 +208,71 @@ export function InviteCard({
   )
 }
 
-function TimeAndPlace({ invite }: { invite: Invite }) {
+function versionsOf(invite: Invite) {
   const later = invite.change && !invite.change.cancelled ? invite.change : null
-  const [before, after] = later ? [invite, later] : invite.was?.mail ? [invite.was, invite] : [null, invite]
-  const [was, now] = [before && { ...before, allDay: invite.allDay }, { ...after, allDay: invite.allDay }]
-  const day = dayWithin(now)
-  const sameDayMove = was && day && dayWithin(was)?.getTime() === day.getTime()
+  const [was, now] = later ? [invite, later] : invite.was?.mail ? [invite.was, invite] : [null, invite]
+  const after = { ...now, allDay: invite.allDay }
+  const before = was && { ...was, allDay: invite.allDay }
+  const day = dayWithin(after)
+  const sameDay = Boolean(before && day && dayWithin(before)?.getTime() === day.getTime())
+  const timeMoved = Boolean(before && spanText(before) !== spanText(after))
+  const placeMoved = before?.location !== undefined && before.location !== after.location
+  return { before, after, day: sameDay ? day : null, timeMoved, placeMoved }
+}
+
+type Versions = ReturnType<typeof versionsOf>
+
+function TimeAndPlace({ invite, versions }: { invite: Invite; versions: Versions }) {
+  const { after, day, timeMoved, placeMoved } = versions
+  const { place, online } = placeOf(after.location, invite.meeting)
+  const marked = (text: string, moved: boolean) => (moved ? <span key="now" className="booked-now">{text}</span> : text)
+  const time = (text: string) => (
+    <span key="time" className="invite-time">
+      {marked(text, timeMoved)}
+    </span>
+  )
   return (
-    <span className="note-line">
-      {sameDayMove ? (
-        tx('{day}, {time}', { day: dayText(day), time: <Changed key="time" was={spanText(was, { within: true })} now={spanText(now, { within: true })} /> })
-      ) : (
-        <Changed was={was ? spanText(was) : undefined} now={spanText(now)} />
-      )}
-      {after.location && (
+    <span className="note-line invite-when">
+      {day ? tx('{day}, {time}', { day: dayText(day), time: time(spanText(after, { within: true })) }) : time(spanText(after))}
+      {place && <> · {marked(place, placeMoved)}</>}
+      {online && (
         <>
           {' · '}
-          <Changed was={before?.location} now={after.location} />
+          <Video size={13} className="invite-online" aria-hidden />
+          {online}
         </>
       )}
       {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
     </span>
+  )
+}
+
+function WasLine({ invite, versions, onOpen }: { invite: Invite; versions: Versions; onOpen: (messageId: string) => void }) {
+  const { before, day, timeMoved, placeMoved } = versions
+  const was = [timeMoved && before && spanText(before, { within: Boolean(day) }), placeMoved && before?.location].filter(Boolean).join(' · ')
+  const lead = (fallback: string) => (was ? tx('Was {before}', { before: <s key="was" className="booked-was">{was}</s> }) : t(fallback))
+  if (invite.change) return <ToldBy lead={invite.change.cancelled ? t('Cancelled since') : lead('Changed since')} mail={invite.change.mail} onOpen={onOpen} />
+  if (invite.was?.mail) return <ToldBy lead={lead('Changed from')} mail={invite.was.mail} earlier onOpen={onOpen} />
+  return null
+}
+
+function Answered({ invite, answer, onChange }: { invite: Invite; answer: Rsvp | null; onChange: () => void }) {
+  const join = invite.meeting && answer !== 'declined' && !invite.change?.cancelled
+  const given = answerOf(answer)
+  if (!join && !given) return null
+  return (
+    <div className="invite-respond">
+      {join && <JoinMeeting url={invite.meeting!} />}
+      {given && (
+        <span className="invite-answered">
+          {t(given.said)}
+          {' · '}
+          <button className="link" onClick={onChange}>
+            {t('Change')}
+          </button>
+        </span>
+      )}
+    </div>
   )
 }
 

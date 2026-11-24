@@ -116,6 +116,8 @@ export type Invite = {
   summary: string
   location: string
   description: string
+  /** The link to join it online, where it has one. */
+  meeting?: string | null
   /** An ISO time, or for an all-day event a YYYY-MM-DD (its end is the day after the last day). */
   start: string
   end: string | null

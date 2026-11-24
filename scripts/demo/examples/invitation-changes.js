@@ -2,7 +2,7 @@ async ({ sleep, until, $, say, click, row, press, keydown }) => {
   const seen = []
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()
   const card = () => $('.invite')
-  const button = (name) => [...card().querySelectorAll('.invite-answers button')].find((b) => b.textContent.trim() === name)
+  const button = (name) => [...card().querySelectorAll('.invite .segmented button')].find((b) => b.textContent.trim() === name)
   const original = /Invitation: Pitch review/
 
   if (!(await until('the original row', () => row(original)).catch(() => null))) return ['no original row', ...[...document.querySelectorAll('.list-row')].map((r) => r.textContent)]
@@ -18,14 +18,14 @@ async ({ sleep, until, $, say, click, row, press, keydown }) => {
   if (!(await until('the update row', () => row(/Updated invitation/)).catch(() => null))) return [...seen, 'no update row']
   seen.push(`original left the inbox: ${!row(original)}`)
   await click(row(/Updated invitation/))
-  await until('the mail before', () => card() && $('.invite .booked-mail')).catch(() => null)
+  await until('the mail before', () => card() && $('.invite .told-by')).catch(() => null)
   await sleep(800)
   seen.push(`update: ${text('.invite')}`)
-  seen.push(`update says yes: ${button('Yes')?.getAttribute('aria-pressed')}`)
+  seen.push(`update says: ${text('.invite-answered')}`)
   await say('The update shows the time it moved from, the answer already given, and the mail before', 3200)
 
-  await click($('.invite .booked-mail .mail-card'))
-  await until('the time since', () => card() && /Changed since/.test(text('.invite'))).catch(() => null)
+  await click($('.invite .told-by .link'))
+  await until('the time since', () => card() && /later mail/.test(text('.invite'))).catch(() => null)
   await sleep(800)
   seen.push(`invitation again: ${text('.invite')}`)
   await say('The first invitation now shows the time since, and the update that moved it', 3200)

@@ -4,6 +4,7 @@ import { components, line, unescape, type Component, type Line } from '../text/c
 import { clockMs, instantOf, knownZone } from '../text/zones.ts'
 import { DAY_MS, day, daysIn } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
+import { meetingLinksIn } from './meetings.ts'
 import type { EventFile } from '../api/calendar.js'
 
 export type Wall = { wall: number; allDay: boolean; instant: (wall: number) => number }
@@ -56,6 +57,7 @@ export function readEvent(event: Component, zones: Component[] = []) {
     summary: text(event, 'SUMMARY'),
     location: text(event, 'LOCATION'),
     description: text(event, 'DESCRIPTION'),
+    meeting: meetingLinksIn(['URL', 'LOCATION', 'DESCRIPTION', 'X-GOOGLE-CONFERENCE'].map((name) => text(event, name)).join(' '))[0] ?? null,
     start: start.at,
     end: endOf(event, zones, start),
     allDay: start.allDay,

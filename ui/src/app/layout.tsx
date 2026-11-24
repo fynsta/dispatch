@@ -27,6 +27,7 @@ import { Keys, titled } from '../keys'
 import { mac } from '../platform'
 import { labelsOn, mailOf } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
+import { namedInReader } from '../mail/folders'
 import { fitting, HeadMore, PickAll } from '../components/Toolbar'
 import { Action } from '../components/Action'
 import { TasksView } from '../tasks/TasksView'
@@ -398,7 +399,8 @@ function mainPane(scope: AppLayoutScope) {
 
 function listPage(scope: AppLayoutScope) {
   const { calendar, tasks, people, feedIcons } = scope
-  const { settings, saveSettings, addToSetting, desktop, bodies } = scope.data
+  const { settings, saveSettings, addToSetting, desktop, bodies, roleOf, folderLabelOf } = scope.data
+  const { view, viewRole } = scope.looking
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen } = scope.triage
@@ -409,6 +411,7 @@ function listPage(scope: AppLayoutScope) {
   const { tasksOn, taskData } = tasks
   const { isOwn } = people
   const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
+  const labels = openThread ? shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages)) : []
   return openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
@@ -426,8 +429,9 @@ function listPage(scope: AppLayoutScope) {
               trustedSenders={settings.trustedSenders ?? []}
               onDismiss={dismissWarning}
               muted={isMuted(openThread)}
-              labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
+              labels={labels}
               onLabel={(path) => showLabel(openThread.accountId, path)}
+              folderOf={isFeed(openThread) ? undefined : (m) => (namedInReader({ folder: m.folder, role: roleOf(m.accountId, m.folder) }, { folder: view.folder, role: viewRole, labels: labels.map((l) => l.name) }) ? folderLabelOf(m.accountId, m.folder) : undefined)}
               ai={settings.ai?.ready === true && !isFeed(openThread)}
               translator={translatableOf(settings)}
               untranslated={settings.untranslated}

@@ -702,7 +702,8 @@ export class FakeServer {
       const copies = this.mail.filter((m) => m.messageId === params.get('messageId') && (!params.get('account') || m.accountId === params.get('account')))
       const inInbox = (m: Summary) => this.foldersOf(m.accountId).some((f) => f.role === 'inbox' && f.path === m.folder)
       const m = copies.find(inInbox) ?? copies[0]
-      return m ?? null
+      const place = m && this.foldersOf(m.accountId).find((f) => f.path === m.folder)
+      return m ? { ...m, ...(place && { place }) } : null
     },
     'GET every': ({ params }) => ({ messages: this.listed(params), errors: this.errors }),
     'GET message': ({ params }) => {

@@ -83,7 +83,7 @@ describe('the hotel stays a message books', () => {
     const cancelled = { messageId: '<cancelled@stays.test>', accountId: 'a1', subject: 'Booking cancelled for Pinecrest Inn', from: 'Stays', date: '2026-10-20T09:00:00.000Z' }
     render(<HotelsCard message={message([{ ...losAngeles, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onAddEvents={() => {}} onOpenMail={open} />)
     expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Cancelled since')
-    fireEvent.click(screen.getByRole('button', { name: /Booking cancelled for Pinecrest Inn/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<cancelled@stays.test>')
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
@@ -97,7 +97,7 @@ describe('the hotel stays a message books', () => {
     expect(stay.querySelector('s')).toHaveTextContent('1688901')
     expect(stay).toHaveTextContent('Changed since')
     expect(stay).not.toHaveTextContent('Booking cancelled')
-    fireEvent.click(screen.getByRole('button', { name: /has been provided/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<numbered@stays.test>')
   })
 

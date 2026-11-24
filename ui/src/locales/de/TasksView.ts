@@ -54,6 +54,7 @@ export default {
   'Open the conversation': 'Konversation öffnen',
   'The conversation it was made from': 'Die Konversation, aus der sie stammt',
   'Opens where it is now': 'Öffnet sich, wo sie jetzt ist',
+  'in {folder}': 'in {folder}',
   'Nothing is due today.': 'Heute ist nichts fällig.',
   'All done for today.': 'Für heute alles erledigt.',
   'Nothing is due from tomorrow on.': 'Ab morgen ist nichts fällig.',

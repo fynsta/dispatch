@@ -98,7 +98,7 @@ describe('the flights a message books', () => {
     expect(first).toHaveTextContent('ZRH3:10 PMDOH10:50 PM 11:30 PM')
     expect(first).toHaveTextContent('QR 124 QR 98')
     expect(screen.getByRole('region')).toHaveTextContent('Changed since')
-    fireEvent.click(screen.getByRole('button', { name: /Your Flight Schedule Has Changed/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<moved@gotogate.test>')
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
   })
@@ -109,7 +109,7 @@ describe('the flights a message books', () => {
     render(<FlightsCard message={message([{ ...doha, arrives: '2026-11-11T23:30', was: { mail: booked, arrives: '2026-11-11T22:50' } }])} summary={mail({ accountId: 'a1' })} version={0} onOpenMail={open} />)
     expect(screen.getByLabelText('Flight QR 124, Zurich to Doha').querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM 11:30 PM')
     expect(screen.getByRole('region')).toHaveTextContent('Changed from')
-    fireEvent.click(screen.getByRole('button', { name: /Your flight to Hong Kong is booked/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'earlier mail ›' }))
     expect(open).toHaveBeenCalledWith('<booked@trips.test>')
   })
 

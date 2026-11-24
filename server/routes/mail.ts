@@ -99,7 +99,9 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
 
   app.get('/api/where', (req, res) => {
     const { messageId, account } = req.query
-    res.json((account ? [account] : cached.accountsWith(messageId)).map((accountId) => cached.whereIs(accountId, messageId)).find(Boolean) ?? null)
+    const found = (account ? [account] : cached.accountsWith(messageId)).map((accountId) => cached.whereIs(accountId, messageId)).find(Boolean)
+    const place = found && cached.folderList(found.accountId)?.find((f) => f.path === found.folder)
+    res.json(found ? { ...found, ...(place && { place }) } : null)
   })
 
   app.get('/api/bookings', async (req, res) => {

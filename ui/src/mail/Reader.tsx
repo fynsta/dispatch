@@ -58,6 +58,7 @@ export type Props = {
   muted?: boolean
   labels?: { name: string; color?: string }[]
   onLabel?: (path: string) => void
+  folderOf?: (message: Summary) => string | undefined
   ai?: boolean
   translator?: Translatable
   untranslated?: string[]
@@ -97,7 +98,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, isOwn: own, bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, isOwn: own, bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, folderOf, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   const { open: openMenu, menu } = useContextMenu({ withKeys: true })
   const key = useKey()
   const [bodiesRead, setBodiesRead] = useState(0)
@@ -350,6 +351,8 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                 <span className="snippet">{answered.snippet}</span>
               </button>
             )
+            const folder = !m.draft && !isQuoted(m) && folderOf?.(m)
+            const folderTag = folder && <span className="tag">{folder}</span>
             const going = m.draft ? sending?.(m) : undefined
             const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
             const quoteTag = isQuoted(m) && (
@@ -427,6 +430,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                           />
                         )}
                       </div>
+                      {folderTag}
                       <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : describe(new Date(m.date))}</time>
                       {!m.draft && !isFeed(thread) && (
                         <span className="message-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
@@ -471,6 +475,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                     {quoteTag}
                     <span className="snippet">{m.draft ? tag : snippetOf(m)}</span>
                     {!!m.files?.length && <FileCount n={m.files.length} className="folded-files" />}
+                    {folderTag}
                     <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : shortDate(m.date)}</time>
                   </button>
                 )}

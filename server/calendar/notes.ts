@@ -1,14 +1,6 @@
-import { meetingLinksIn, meetingService } from './meetings.ts'
+import { meetingLinksIn, meetingService, PHONE } from './meetings.ts'
 
-export type DialIn = {
-  id: string | null
-  passcode: string | null
-  phone: { number: string; dial: string } | null
-  pin: string | null
-  numbers: string | null
-}
-
-export type Notes = { notes: string; link: string | null; block: string | null; dialIn: DialIn | null }
+export type Notes = { notes: string; link: string | null; block: string | null }
 
 export const TEAMS_RULE = /_{10,}/
 
@@ -16,7 +8,6 @@ const JOIN_LINE = /^Join: (https?:\/\/\S+)[ \t]*$/m
 const TEAMS_LINE = new RegExp(`^\\\\?${TEAMS_RULE.source}[ \\t]*$`, 'gm')
 const GOOGLE_LINE = /^-::~[:~]*::-[ \t]*$/gm
 const ZOOM_JOIN = /https:\/\/[\w.-]*zoom\.us\/j\/\d+/i
-const PHONE = /\+\d[\d ().-]{6,}\d(?:,,[\d#*,]+)?/
 const ZOOM_PART = new RegExp(String.raw`zoom|\d{4}|${PHONE.source}`, 'i')
 const BETWEEN_PARTS = /^\s*-*\s*$/
 
@@ -24,12 +15,12 @@ export function splitNotes(description: string): Notes {
   const link = description.match(JOIN_LINE)?.[1] ?? null
   const written = link ? description.replace(JOIN_LINE, '') : description
   const at = blockIn(written)
-  if (!at) return { notes: written.trim(), link, block: null, dialIn: null }
+  if (!at) return { notes: written.trim(), link, block: null }
   const block = written.slice(at.start, at.end)
-  return { notes: `${written.slice(0, at.start).trimEnd()}\n\n${written.slice(at.end).trimStart()}`.trim(), link, block: block.trim(), dialIn: dialInOf(block) }
+  return { notes: `${written.slice(0, at.start).trimEnd()}\n\n${written.slice(at.end).trimStart()}`.trim(), link, block: block.trim() }
 }
 
-export const joinedNotes = ({ notes, link, block }: Omit<Notes, 'dialIn'>) => [link && `Join: ${link}`, notes.trim(), block].filter(Boolean).join('\n\n')
+export const joinedNotes = ({ notes, link, block }: Notes) => [link && `Join: ${link}`, notes.trim(), block].filter(Boolean).join('\n\n')
 
 function blockIn(text: string): { start: number; end: number } | null {
   for (const [line, service] of [
@@ -60,24 +51,4 @@ function zoomBlockIn(text: string): { start: number; end: number } | null {
   }
   const offset = (i: number) => lines.slice(0, i).reduce((sum, line) => sum + line.length + 1, 0)
   return { start: offset(first), end: offset(last) + lines[last].length }
-}
-
-const PIN = /:\s*(\d[\d ]*\d#)/
-const MEETING_ID = /^.*:\s*(\d{3}(?: \d{3,4}){2,3})(?![\d#]).*$/m
-const PASSCODE = /^[^:\n]+:\s*(\S+)\s*$/
-const NUMBERS = /https:\/\/(?:tel\.meet\/|dialin\.teams\.microsoft\.com\/|[\w.-]*zoom\.us\/u\/)[^\s)>\]]*/i
-
-function dialInOf(block: string): DialIn | null {
-  const pin = block.match(PIN)?.[1] ?? null
-  const id = MEETING_ID.exec(block)
-  const passcode = id ? (block.slice(id.index + id[0].length + 1).split('\n')[0].match(PASSCODE)?.[1] ?? null) : null
-  const [, number, tail] = block.match(PHONE)?.[0].match(/^(.*?)(,,.*)?$/) ?? []
-  const dialIn = {
-    id: id?.[1] ?? null,
-    passcode,
-    phone: number ? { number, dial: `${number.replace(/[^\d+]/g, '')}${tail ?? (pin ? `,,${pin.replace(/ /g, '')}` : '')}` } : null,
-    pin,
-    numbers: block.match(NUMBERS)?.[0] ?? null,
-  }
-  return Object.values(dialIn).some(Boolean) ? dialIn : null
 }

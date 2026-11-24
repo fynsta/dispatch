@@ -1,5 +1,6 @@
-import { AlignLeft, Cake, Copy, FolderInput, Mail, MapPin, Paperclip, Pencil, Phone, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
-import { splitNotes, type DialIn } from '../../../server/calendar/notes.ts'
+import { AlignLeft, Cake, Copy, FolderInput, Mail, MapPin, Paperclip, Pencil, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
+import { splitNotes } from '../../../server/calendar/notes.ts'
+import { dialInOf, placeOf, type DialIn } from '../../../server/calendar/meetings.ts'
 import { NotesEditor } from '../compose/NotesEditor'
 import { browse } from '../browser'
 import { useCopied } from '../clipboard'
@@ -13,6 +14,8 @@ import { repeatText } from './repeat'
 import { ANSWERS, GUEST_ANSWERS } from './answers'
 import { answeredBy, COUNTED } from '../../../server/calendar/answerWords.ts'
 import { EventFileCards } from './EventFiles'
+import { GoingButtons } from './GoingButtons'
+import { JoinMeeting } from './JoinMeeting'
 import { dayDraft, notesOf, slotDraft } from './eventDrafts'
 import { clock, dayText, spanText } from '../times'
 import { type EventActions } from './Events'
@@ -21,25 +24,33 @@ import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import { MailCard } from '../components/MailCard'
 import { named, type Command } from '../components/Palette'
-import { labelOf, titled, useKey } from '../keys'
+import { labelOf, useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../components/Action'
 import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 import { answerable, movable } from '../../../server/calendar/drafted.ts'
 
-function placeOf(place: string, meeting: string | null) {
+function Place({ location, meeting }: { location: string; meeting: string | null }) {
+  const { place, online } = placeOf(location, meeting)
   const parts = linkify(place)
-  if (parts.some((part) => typeof part !== 'string')) return parts
-  if (meeting) {
-    const name = meetingName(meeting)
-    if (name !== t('the meeting') && place.toLowerCase().includes(name.toLowerCase()))
-      return <a href={meeting} target="_blank" rel="noreferrer">{place}</a>
-  }
   return (
-    <MapsButton className="event-place" place={place}>
-      {place}
-    </MapsButton>
+    <>
+      {place &&
+        (parts.some((part) => typeof part !== 'string') ? (
+          parts
+        ) : (
+          <MapsButton className="event-place" place={place}>
+            {place}
+          </MapsButton>
+        ))}
+      {place && online && ' · '}
+      {online && meeting && (
+        <a href={meeting} target="_blank" rel="noreferrer">
+          {online}
+        </a>
+      )}
+    </>
   )
 }
 
@@ -115,7 +126,8 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   const organizes = (a: { address?: string }) => !!a.address && a.address === event?.organizer?.address
   const guests = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
   const listed = guests.some(organizes)
-  const { notes, dialIn } = splitNotes(event ? notesOf(event, booking) : '')
+  const { notes, block } = splitNotes(event ? notesOf(event, booking) : '')
+  const dialIn = block && dialInOf(block)
   return (
     <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
       <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
@@ -153,21 +165,11 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
               <Trash2 size={15} /> {t('Remove from calendar')}
             </button>
           )}
-          {event.meeting && !event.cancelled && (
-            <a className="button join" href={event.meeting} target="_blank" rel="noreferrer">
-              <Video size={15} /> {t('Join {meeting}', { meeting: meetingName(event.meeting) })}
-            </a>
-          )}
+          {event.meeting && !event.cancelled && <JoinMeeting url={event.meeting} />}
           {actions && answerable(event) && (
             <div className="event-going">
               <span>{t('Going?')}</span>
-              <div className="segmented" role="group" aria-label={t('Going?')}>
-                {ANSWERS.map(({ answer: value, label, key: shortcut }) => (
-                  <button key={value} aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={(e) => actions.answer(event, value, !e.altKey)}>
-                    {t(label)}
-                  </button>
-                ))}
-              </div>
+              <GoingButtons answer={event.answer === 'needs-action' ? null : event.answer} organizer={event.organizer} keyOf={key} onAnswer={(value, tell) => actions.answer(event, value, tell)} />
             </div>
           )}
           <dl className="event-facts">
@@ -194,7 +196,9 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
                 <dt aria-label={t('Where')}>
                   <MapPin size={15} />
                 </dt>
-                <dd>{placeOf(event.location, event.cancelled ? null : event.meeting)}</dd>
+                <dd>
+                  <Place location={event.location} meeting={event.cancelled ? null : event.meeting} />
+                </dd>
               </div>
             )}
             {event.organizer && !listed && (

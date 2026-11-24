@@ -3,7 +3,7 @@ import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
 import { messageAsked } from '../api'
 import { EventKindIcon } from '../components/EventKindIcon'
-import { MailCard } from '../components/MailCard'
+import { ToldBy } from '../components/ToldBy'
 import { t, tx } from '../i18n'
 import { Confirm } from '../components/Confirm'
 import type { Booked, BookedEvent, Message, Summary } from '../../../server/api/mail.js'
@@ -92,20 +92,13 @@ export type BookedCardProps = {
   onOpenMail?: (messageId: string) => void
 }
 
-const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskMail; onOpen: (messageId: string) => void }) => (
-  <div className="booked-mail">
-    <span>{label}</span>
-    <MailCard mail={mail} onOpen={(m) => onOpen(m.messageId)} />
-  </div>
-)
-
 export const ChangedMail = ({ before = [], since = [], onOpen }: { before?: TaskMail[]; since?: { mail: TaskMail; cancelled?: boolean }[]; onOpen: (messageId: string) => void }) => (
   <>
     {before.map((mail) => (
-      <BookedMail key={mail.messageId} label={t('Changed from')} mail={mail} onOpen={onOpen} />
+      <ToldBy key={mail.messageId} lead={t('Changed from')} mail={mail} earlier onOpen={onOpen} />
     ))}
     {since.map(({ mail, cancelled }) => (
-      <BookedMail key={mail.messageId} label={cancelled ? t('Cancelled since') : t('Changed since')} mail={mail} onOpen={onOpen} />
+      <ToldBy key={mail.messageId} lead={cancelled ? t('Cancelled since') : t('Changed since')} mail={mail} onOpen={onOpen} />
     ))}
   </>
 )

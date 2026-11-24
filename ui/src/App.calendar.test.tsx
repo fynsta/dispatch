@@ -825,7 +825,7 @@ describe('invitations', () => {
     fireEvent.click(within(first).getByRole('button', { name: 'Yes' }))
     await waitFor(() => expect(server.requests('POST rsvp')).toHaveLength(1))
     emit({ type: 'calendar' })
-    await waitFor(() => expect(within(second).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(second.querySelector('.invite-answered')).toHaveTextContent('You said yes · Change'))
     expect(server.requests('POST rsvp')).toHaveLength(1)
   })
 

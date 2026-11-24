@@ -23,6 +23,12 @@ export const folderName = (f: Folder) =>
 
 export const feedName = (f: Folder) => (spansAll(f.path) ? t(f.name) : f.name)
 
+// Gmail's labels are folders whose paths are their names.
+export const namedInReader = (message: { folder: string; role: string | null }, shown: { folder?: string; role: string | null; labels: string[] }) =>
+  message.folder !== shown.folder &&
+  !shown.labels.includes(message.folder) &&
+  (message.role ? ['trash', 'spam'].includes(message.role) && message.role !== shown.role : true)
+
 export const folderAt = (folders: Record<string, Folder[]>, { account, folder }: { account?: string; folder?: string }) =>
   (folders[account ?? ''] ?? []).find((f) => (folder ? f.path === folder : f.role === 'inbox'))
 

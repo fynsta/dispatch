@@ -4,7 +4,7 @@ import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { InviteCard, MessageInvite } from './Invite'
 import { clock, dayText, dayWithin, describe as dayAndTime, spanText } from '../times'
 import type { Invite } from '../../../server/api/calendar.js'
-import type { Message, Person } from '../../../server/api/mail.js'
+import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const isOwn = (p: Person) => p.address === me.email
@@ -40,6 +40,8 @@ function show(fields: Partial<Invite> = {}, onShow?: (invite: Invite) => void) {
   return server
 }
 const pressed = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)
+const answered = () => document.querySelector('.invite-answered')?.textContent
+const told = () => document.querySelector('.told-by')?.textContent
 
 describe('InviteCard', () => {
   it('shows what, when, where and who, and answers the organizer', async () => {
@@ -51,9 +53,8 @@ describe('InviteCard', () => {
     screen.getByText('From Anna Schmidt')
     expect(pressed()).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
-    await waitFor(() => expect(pressed()).toEqual(['Yes']))
+    await waitFor(() => expect(answered()).toBe('You said yes · Change'))
     expect(server.requests('POST rsvp')[0].body).toEqual({ accountId: 'a1', folder: 'INBOX', uid: 7, messageId: '<invitation@example.com>', answer: 'accepted', tell: true })
-    screen.getByText(/You said yes/)
   })
 
   it('shows the answer at once rather than a spinner in its button', async () => {
@@ -61,8 +62,7 @@ describe('InviteCard', () => {
     let refuse: (e: Error) => void = () => {}
     server.on('POST rsvp', () => new Promise((_, reject) => (refuse = reject)))
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
-    expect(pressed()).toEqual(['Yes'])
-    screen.getByText(/You said yes/)
+    expect(answered()).toBe('You said yes · Change')
     refuse(new Error('Not sent.'))
     await screen.findByText('Not sent.')
     expect(pressed()).toEqual([])
@@ -74,7 +74,7 @@ describe('InviteCard', () => {
     const no = screen.getByRole('button', { name: 'No' })
     expect(no.title).toBe('⌥-click to answer without telling Anna Schmidt')
     fireEvent.click(no, { altKey: true })
-    await waitFor(() => expect(pressed()).toEqual(['No']))
+    await waitFor(() => expect(answered()).toBe('You said no · Change'))
     expect(server.requests('POST rsvp')[0].body).toMatchObject({ answer: 'declined', tell: false })
   })
 
@@ -140,7 +140,7 @@ describe('InviteCard', () => {
     await screen.findByText('Team Weekly')
     screen.getByText('Invitation')
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
-    await waitFor(() => expect(pressed()).toEqual(['Yes']))
+    await waitFor(() => expect(answered()).toBe('You said yes · Change'))
     expect(server.requests('POST rsvp')[0].body).toMatchObject({ accountId: 'a1', folder: 'INBOX', uid: 7, answer: 'accepted' })
     rerender(shown(2))
     await waitFor(() => expect(server.requests('GET meeting')).toHaveLength(2))
@@ -164,12 +164,11 @@ describe('InviteCard', () => {
 
     found = { ...found, answer: 'declined' }
     rerender(shown(2))
-    await waitFor(() => expect(pressed()).toEqual(['No']))
-    screen.getByText(/You said no/)
+    await waitFor(() => expect(answered()).toBe('You said no · Change'))
 
     found = { ...found, answer: 'accepted' }
     rerender(shown(3))
-    await waitFor(() => expect(pressed()).toEqual(['Yes']))
+    await waitFor(() => expect(answered()).toBe('You said yes · Change'))
   })
 
   it('says nothing of the calendar for an account whose calendars are not shown', async () => {
@@ -204,9 +203,26 @@ describe('InviteCard', () => {
     expect(screen.queryByRole('button', { name: 'Q3 budget review' })).toBeNull()
   })
 
-  it('shows the answer given before', () => {
+  it('shows the answer given before, and offers the answers again to change it', () => {
     show({ answer: 'tentative' })
+    expect(answered()).toBe('You said maybe · Change')
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
     expect(pressed()).toEqual(['Maybe'])
+    screen.getByRole('button', { name: 'Propose a new time…' })
+  })
+
+  it('offers to join an online meeting once going, named by its service', () => {
+    const meeting = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_x'
+    show({ answer: 'accepted', meeting, location: 'Microsoft Teams Meeting' })
+    expect(screen.getByRole('link', { name: 'Join Teams' })).toHaveAttribute('href', meeting)
+    expect(document.querySelector('.invite-when')?.textContent).toMatch(/ · Teams$/)
+    cleanup()
+    show({ answer: null, meeting })
+    expect(screen.queryByRole('link', { name: 'Join Teams' })).toBeNull()
+    cleanup()
+    show({ answer: 'declined', meeting })
+    expect(screen.queryByRole('link', { name: 'Join Teams' })).toBeNull()
   })
 
   it('says why an answer did not go', async () => {
@@ -264,8 +280,8 @@ describe('an invitation other mail moved', () => {
   const earlier = { messageId: '<invitation@example.com>', accountId: 'a1', subject: 'Invitation: Q3 budget review', from: 'Anna Schmidt', date: '2026-10-01T09:00:00.000Z' }
   const later = { ...earlier, messageId: '<updated@example.com>', subject: 'Updated invitation: Q3 budget review', date: '2026-10-02T09:00:00.000Z' }
   const nine = { start: '2026-10-22T09:00:00.000Z', end: '2026-10-22T10:00:00.000Z' }
-  function shown(fields: Partial<Invite>, onOpenMail = vi.fn()) {
-    new FakeServer({ accounts: [me] }).install()
+  function shown(fields: Partial<Invite>, onOpenMail = vi.fn(), held: Summary[] = []) {
+    new FakeServer({ accounts: [me], mail: held }).install()
     render(<InviteCard invite={invite(fields)} summary={mail({ uid: 7 })} isOwn={isOwn} onOpenMail={onOpenMail} />)
     return onOpenMail
   }
@@ -283,9 +299,9 @@ describe('an invitation other mail moved', () => {
 
   it('opens the mail that moved it', () => {
     const open = shown({ change: { mail: later, ...nine, location: 'Room 4.12' } })
-    fireEvent.click(screen.getByText('Updated invitation: Q3 budget review'))
+    fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<updated@example.com>')
-    expect(screen.getByText('Changed since')).toBeInTheDocument()
+    expect(told()).toBe(`Was ${spanText(invite(), { within: true })} · later mail ›`)
     expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument()
   })
 
@@ -293,13 +309,17 @@ describe('an invitation other mail moved', () => {
     shown({ was: { mail: earlier, start: invite().start, end: invite().end, location: 'Room 2.01' } })
     expect(struck()).toEqual(['Room 2.01'])
     expect(document.querySelector('.invite .booked-now')).toHaveTextContent('Room 4.12')
-    expect(screen.getByText('Changed from')).toBeInTheDocument()
-    expect(screen.getByText('Invitation: Q3 budget review')).toBeInTheDocument()
+    expect(told()).toBe('Was Room 2.01 · earlier mail ›')
+  })
+
+  it('says which folder the mail it changed from is in now', async () => {
+    shown({ was: { mail: earlier, start: invite().start, end: invite().end, location: 'Room 2.01' } }, vi.fn(), [mail({ messageId: earlier.messageId, folder: 'Trash' })])
+    await waitFor(() => expect(told()).toBe('Was Room 2.01 · earlier mail, in Trash ›'))
   })
 
   it('offers no answers once a later mail called it off', () => {
     shown({ change: { mail: later, ...nine, location: '', cancelled: true } })
-    expect(screen.getByText('Cancelled since')).toBeInTheDocument()
+    expect(told()).toBe('Cancelled since · later mail ›')
     expect(struck()).toEqual([])
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
   })
@@ -377,7 +397,7 @@ describe('a new time', () => {
     const monday = { start: '2026-10-26T08:00:00.000Z', end: '2026-10-26T09:00:00.000Z' }
     server.on('GET free-times', () => [friday, monday])
     server.on('POST rsvp/propose', () => ({ answer: 'tentative' }))
-    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a new time…' }))
     expect(Object.fromEntries(server.requests('GET free-times')[0].params)).toEqual({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', uid: 'review@example.com' })
     const startTime = () => screen.getByRole('combobox', { name: 'Start time' }).getAttribute('data-value')
     const day = () => screen.getByRole('button', { name: 'Start date' }).getAttribute('data-value')
@@ -394,13 +414,13 @@ describe('a new time', () => {
     expect(server.requests('POST rsvp/propose')[0].body).toMatchObject({ accountId: 'a1', uid: 7, ...monday, comment: 'Dentist first.' })
     await screen.findByText((text) => text.includes(`You proposed ${spanText(monday, { inSentence: true })}`))
     expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
-    expect(pressed()).toEqual(['Maybe'])
+    expect(answered()).toBe('You said maybe · Change')
   })
 
   it('moves the end with the start, as the editor does', async () => {
     const server = show()
     server.on('GET free-times', () => [])
-    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a new time…' }))
     const start = screen.getByRole('combobox', { name: 'Start time' })
     fireEvent.focus(start)
     fireEvent.change(start, { target: { value: '3pm' } })
@@ -409,7 +429,7 @@ describe('a new time', () => {
     expect(screen.getByRole('combobox', { name: 'End time' }).getAttribute('data-value')).toBe('16:00')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a new time…' }))
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })
     expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
     expect(server.requests('POST rsvp/propose')).toHaveLength(0)
@@ -420,7 +440,7 @@ describe('a new time', () => {
     const server = show({ start: local(20, 22), end: local(21, 1) })
     server.on('GET free-times', () => [])
     server.on('POST rsvp/propose', () => ({ answer: 'tentative' }))
-    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a new time…' }))
     const pick = (name: string, typed: string) => {
       const field = screen.getByRole('combobox', { name })
       fireEvent.focus(field)
@@ -443,7 +463,7 @@ describe('a new time', () => {
 
   it('offers no new time for a repeating meeting', () => {
     show({ repeats: true })
-    expect(screen.queryByRole('button', { name: 'New time…' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Propose a new time…' })).toBeNull()
   })
 
   it('says the organizer kept the time', () => {

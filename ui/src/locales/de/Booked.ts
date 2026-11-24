@@ -11,4 +11,7 @@ export default {
   'Changed from': 'Geändert gegenüber',
   'Changed since': 'Seitdem geändert',
   'Cancelled since': 'Seitdem abgesagt',
+  'earlier mail': 'frühere Mail',
+  'later mail': 'spätere Mail',
+  '{mail}, in {folder}': '{mail}, in {folder}',
 }

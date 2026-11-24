@@ -35,3 +35,12 @@
   grid-column: 2 / -1;
   font-size: var(--text-sm);
 }
+
+.told-by {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.told-by .link {
+  color: var(--accent);
+}

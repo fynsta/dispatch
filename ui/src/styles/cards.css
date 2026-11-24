@@ -130,9 +130,39 @@
   text-decoration: line-through underline;
 }
 
-.invite-answers {
+.invite-respond {
   display: flex;
-  gap: var(--s1);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s2);
+  font-size: var(--text-sm);
+}
+
+@container (max-width: 36em) {
+  .invite-respond {
+    align-items: flex-start;
+  }
+}
+
+.invite-respond .link {
+  color: var(--accent);
+}
+
+.invite-answered {
+  color: var(--muted);
+}
+
+.invite-online {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.invite-time {
+  white-space: nowrap;
+}
+
+.invite-clash {
+  color: var(--danger);
 }
 
 .invite-remove {
@@ -232,16 +262,11 @@
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--tone);
 }
 
-.invite-answers .ghost[aria-pressed='true'],
 .new-time-free .ghost[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--chip);
   color: var(--accent);
   font-weight: 600;
-}
-
-.invite-answers .ghost[aria-expanded='true'] {
-  background: var(--chip);
 }
 
 .note-actions .primary,

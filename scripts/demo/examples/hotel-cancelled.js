@@ -40,7 +40,7 @@ async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, fil
     seen.push(`booked since: ${text(card())}`)
     await pointAt(card())
     await say('And the mail that booked it says so, with the mail that cancelled it', 3000)
-    await click($('.booked-mail .mail-card'))
+    await click($('.told-by .link'))
     await until('the cancelling mail', () => /Booking cancelled for/.test(text($('.reader h1, .reader-subject'))) || /successfully cancelled/.test(document.body.innerText))
     seen.push(`opened: ${text($('.reader h1, .reader-subject'))}`)
     await pointAt(null)

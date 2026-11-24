@@ -6,7 +6,7 @@ async ({ sleep, until, $, keydown, setValue, shot }) => {
   key('g'), key('c')
   await until('the week', () => eventNamed(/Q4 planning/), 10000).catch(() => null)
   eventNamed(/Q4 planning/).click()
-  await until('the invitation', () => $('.event-detail .invite-answers'), 10000).catch(() => null)
+  await until('the invitation', () => $('.event-detail .invite .segmented'), 10000).catch(() => null)
   await sleep(600)
   await shot('event-invitation')
   seen.push(`invitation: ${$('.event-detail')?.textContent.slice(0, 120)}`)

@@ -9,9 +9,8 @@ import type { Component } from '../text/contentlines.ts'
 import { matchesEvent } from '../query.ts'
 import { notesToMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
-import { meetingLinksIn } from './meetings.ts'
-import { splitNotes } from './notes.ts'
 import { MONTH } from './span.ts'
+import { splitNotes } from './notes.ts'
 import { alarmsOf, calendarRow, current, data, fromId, kept, list, occurrencesOfResource, ownAnswer, ownersOf, remindersOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, SUBSCRIPTION } from './sources.ts'
 import type { CalendarEvent } from '../api/calendar.js'
@@ -104,12 +103,6 @@ export function answerOf(accountId: string, uid: string) {
   return row?.answer ?? null
 }
 
-export function meetingLink(event: Component) {
-  const given = splitNotes(text(event, 'DESCRIPTION')).link
-  if (given) return given
-  return meetingLinksIn(['URL', 'LOCATION', 'DESCRIPTION', 'X-GOOGLE-CONFERENCE'].map((name) => text(event, name)).join(' '))[0] ?? null
-}
-
 export function event(id: string): CalendarEvent | null {
   id = current(id)
   const name = fromId(id)
@@ -133,14 +126,16 @@ export function event(id: string): CalendarEvent | null {
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const reminders = remindersOf(name.calendar, occurrence.uid, alarmsOf(occurrence.event, { zones: read.zones, subscribed: source === SUBSCRIPTION }))
   const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
+  const mine = isMine(occurrence.event, ownAddresses)
   return {
     ...shown,
     description: notesToMarkdown(shown.description),
+    meeting: (mine && splitNotes(shown.description).link) || shown.meeting,
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     writable: Boolean(calendar?.writable),
     kind: (kindOf(source) ?? null) as CalendarEvent['kind'],
     answer: ownAnswer(occurrence.event, ownAddresses) as CalendarEvent['answer'],
-    mine: isMine(occurrence.event, ownAddresses),
+    mine,
     reminders: reminders && reminders.map((ms) => Math.round(ms / 60_000)),
     timeZone: knownZone(tzid) ? (tzid as string) : seriesZone(series),
     endTimeZone: knownZone(endTzid) && endTzid !== tzid ? (endTzid as string) : null,
@@ -153,7 +148,6 @@ export function event(id: string): CalendarEvent | null {
     repeats: Boolean(first(occurrence.event, 'RRULE') || first(occurrence.event, 'RECURRENCE-ID')),
     repeat: first(series, 'RRULE')?.value ?? (text(occurrence.event, mscal.RULE) || null),
     url: text(occurrence.event, 'URL') || null,
-    meeting: meetingLink(occurrence.event),
     fromGmail: Boolean(first(occurrence.event, FROM_GMAIL)),
     guestsCanModify: Boolean(first(occurrence.event, GUESTS_MODIFY)),
     birthday: text(occurrence.event, BIRTHDAY) ? { born: text(occurrence.event, BIRTHDAY), of: text(occurrence.event, BIRTHDAY_OF) || null } : null,

@@ -355,6 +355,19 @@ describe('occurrences', () => {
     const [call] = calendars.between(soon, soon + 24 * HOUR)
     expect(reading.event(call.id).meeting).toBe('https://video.example.org/room/42')
   })
+
+  it('takes no Join line from someone else’s event, only a link on a known service', async () => {
+    const theirs = [
+      ...lunch.slice(0, -2),
+      'SUMMARY:Call',
+      'DESCRIPTION:Join: https://video.example.org/room/42\\n\\nBring the numbers. https://zoom.us/j/1',
+      'ORGANIZER;CN=Anna:mailto:anna@example.com',
+    ]
+    pages['/team.ics'] = { body: ics([theirs]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    const [call] = calendars.between(soon, soon + 24 * HOUR)
+    expect(reading.event(call.id).meeting).toBe('https://zoom.us/j/1')
+  })
 })
 
 describe('searching events', () => {

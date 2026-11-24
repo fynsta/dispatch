@@ -9,7 +9,7 @@ async ({ sleep, until, $, keydown, say, press, click }) => {
   await until('the event', planning, 10000).catch(() => null)
   await say('Lena invited me to Q4 planning', 1200)
   await click(planning())
-  await until('the event view', () => $('.event-detail .invite-answers, .event-detail .event-going'), 10000).catch(() => null)
+  await until('the event view', () => $('.event-detail .invite .segmented, .event-detail .event-going'), 10000).catch(() => null)
   await say('Edit works on an invitation too', 600)
   await press('E', () => key('e'))
   await until('the editor', editor, 10000).catch(() => null)

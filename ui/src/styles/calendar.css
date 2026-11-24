@@ -657,13 +657,12 @@
   text-decoration-thickness: 2px;
 }
 
-.event-detail .join {
-  display: flex;
+.meeting-join {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--s2);
-  margin-top: var(--s5);
-  padding: 9px var(--s3);
+  padding: calc(var(--s2) - 1px) var(--s3);
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-fg);
@@ -671,8 +670,14 @@
   text-decoration: none;
 }
 
-.event-detail .join:hover {
+.meeting-join:hover {
   filter: brightness(1.08);
+}
+
+.event-detail .meeting-join {
+  display: flex;
+  margin-top: var(--s5);
+  padding: 9px var(--s3);
 }
 
 .event-detail-mails {
@@ -704,11 +709,11 @@
   font-weight: 600;
 }
 
-.event-going .segmented button {
-  min-width: 52px;
+.going-buttons button {
+  min-width: 56px;
 }
 
-.event-going .segmented button[aria-pressed='true'] {
+.going-buttons button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--accent-fg);
 }
@@ -880,8 +885,4 @@
     box-shadow: var(--shadow);
     animation: slide-in var(--slow) var(--ease-out);
   }
-}
-
-.invite-clash {
-  color: var(--danger);
 }

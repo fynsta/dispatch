@@ -1,7 +1,7 @@
 async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const answerButton = (re) => [...document.querySelectorAll('.invite-answers button')].find((b) => re.test(b.textContent.trim()))
+  const answerButton = (re) => [...document.querySelectorAll('.invite .segmented button')].find((b) => re.test(b.textContent.trim()))
   const card = () => $('.invite')?.textContent.replace(/\s+/g, ' ').trim() ?? 'none'
   await until('the inbox', () => row(/Team Weekly/))
   await say('Outlook forwards an invitation to its own accounts as a link, without the invitation itself', 3200)
@@ -21,7 +21,7 @@ async ({ sleep, until, $, say, press, keydown, click, row }) => {
   await until('the answer', () => /You said yes/.test(card()), 30000)
   await sleep(600)
   seen.push(`answered: ${card()}`)
-  seen.push(`pressed: ${[...document.querySelectorAll('.invite-answers button[aria-pressed="true"]')].map((b) => b.textContent.trim())}`)
+  seen.push(`pressed: ${[...document.querySelectorAll('.invite-answered')].map((b) => b.textContent.trim())}`)
 
   await press('D', () => key('d'))
   await until('the day', () => [...document.querySelectorAll('.day-panel .event, aside .event')].some((e) => /Team Weekly/.test(e.textContent))).catch((e) =>
