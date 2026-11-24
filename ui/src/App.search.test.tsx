@@ -107,6 +107,18 @@ describe('search and the palette', () => {
       expect(screen.getByRole('button', { name: /^1 Tasks$/ })).toHaveAttribute('aria-pressed', 'true')
     })
 
+    it('lists saved and recent searches beside the results, each opening as it was saved', async () => {
+      const server = withLunch()
+      server.settings = { searches: [{ id: 's1', name: 'Lunch to do', query: 'lunch', scope: 'tasks' }], recentSearches: ['numbers'] }
+      await start(server)
+      await lunch()
+      const searches = within(screen.getByRole('navigation', { name: 'Searches' }))
+      expect(searches.getByRole('button', { name: /numbers/ })).toBeInTheDocument()
+      fireEvent.click(searches.getByRole('button', { name: /Lunch to do/ }))
+      await waitFor(() => expect(screen.getByRole('button', { name: /^1 Tasks$/ })).toHaveAttribute('aria-pressed', 'true'))
+      expect(rowNames()).toEqual([expect.stringMatching(/^Book lunch with Anna/)])
+    })
+
     it('orders them as the menu says, and keeps the choice', async () => {
       const server = withLunch()
       await start(server)
@@ -391,7 +403,7 @@ describe('saved searches', () => {
     await toasted('Saved the search Work news')
     expect(server.settings.searches).toEqual([{ id: 's1', name: 'Work news', query: 'news', account: 'a2' }])
     expect(screen.queryByRole('button', { name: 'Save this search' })).toBeNull()
-    expect(within(sidebar()!).queryByText('Work news')).toBeNull()
+    expect(within(sidebar()!).getByRole('button', { name: /Work news/ })).toHaveAttribute('aria-current', 'true')
   })
 
   it('suggests saved searches below the field', async () => {

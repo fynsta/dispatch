@@ -25,10 +25,10 @@ export function useSearches({
 }) {
   const { accounts, accountOf, settings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
   const { setOverlay } = useScreen()
-  const { view, inFeeds, inContacts, setView, show, search, searchText } = useView()
+  const { view, inFeeds, inContacts, setView, show, search, searchText, scope, setScope } = useView()
   const { setReading } = useList()
   const searches = settings.searches ?? []
-  const shownSaved = savedShown(searches, view, search)
+  const shownSaved = savedShown(searches, view, search, scope)
   const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list }, refreshUnread)
 
   const moveSearch = (from: string, to: string, after: boolean) =>
@@ -66,7 +66,7 @@ export function useSearches({
   function saveSearch() {
     const query = (searchText ?? search).trim()
     if (!query) return notify(t('Search for something first, then save it.'))
-    const known = savedShown(searches, view, query)
+    const known = savedShown(searches, view, query, scope)
     if (known) return notify(t('This search is saved as {name}', { name: known.name }))
     askName(setOverlay, {
       initial: query,
@@ -74,7 +74,7 @@ export function useSearches({
       group: t('Searches'),
       label: (name) => named('Save as {name}', { name }),
       onName: (name) => {
-        saveSearches([...searches, savedOf(searches, name, query, view)])
+        saveSearches([...searches, { ...savedOf(searches, name, query, view), ...(scope !== 'all' && { scope }) }])
         searchFor(query)
         notify(t('Saved the search {name}', { name }))
       },
@@ -88,6 +88,7 @@ export function useSearches({
     setReading(false)
     if (saved.split && !accountGone && splitsIn(searches, savedView).includes(saved)) return show({ ...savedView, split: saved.id })
     setView(accountGone ? {} : savedView)
+    setScope(saved.scope ?? 'all')
     searchFor(saved.query)
   }
 

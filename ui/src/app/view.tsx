@@ -4,6 +4,7 @@ import { useData } from './data'
 import { usePlace } from './places'
 import { listOf, PEOPLE, sectionOf, type ListId } from './sections'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
+import type { SearchScope } from '../../../server/api/settings.js'
 
 export type View = { account?: string; folder?: string; role?: string; split?: string }
 
@@ -22,6 +23,8 @@ export type Looking = {
   setSearchText: Dispatch<SetStateAction<string | null>>
   search: string
   setSearch: Dispatch<SetStateAction<string>>
+  scope: SearchScope
+  setScope: Dispatch<SetStateAction<SearchScope>>
   viewRole: string | null
   viewKey: string
   latestView: RefObject<string>
@@ -46,6 +49,10 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const view = section === 'people' ? PEOPLE : { mail, feeds }[list]
   const search = searches[list]
   const searchText = searchTexts[section]
+  const [scope, setScope] = useState<SearchScope>('all')
+  useEffect(() => {
+    if (!searches.mail && searchTexts[section] === null) setScope('all')
+  }, [searches.mail, searchTexts, section])
   const now = useRef({ view, list, section })
   now.current = { view, list, section }
 
@@ -89,8 +96,8 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   latestView.current = viewKey
   const lists = useMemo(() => ({ mail: { view: mail, search: searches.mail }, feeds: { view: feeds, search: searches.feeds } }), [mail, feeds, searches])
   const looking = useMemo(
-    () => ({ section, inFeeds: section === 'feeds', inContacts: section === 'people', showSection, view, setView, show, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
-    [section, view, lists, searchText, search, viewRole, viewKey],
+    () => ({ section, inFeeds: section === 'feeds', inContacts: section === 'people', showSection, view, setView, show, lists, searchText, setSearchText, search, setSearch, scope, setScope, viewRole, viewKey, latestView }),
+    [section, view, lists, searchText, search, scope, viewRole, viewKey],
   )
   return <ViewContext.Provider value={looking}>{children}</ViewContext.Provider>
 }

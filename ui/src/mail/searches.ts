@@ -4,7 +4,7 @@ import { splitsOf } from '../../../server/mail/splits.ts'
 import { sectionOf } from '../app/sections'
 import type { View } from '../app/view'
 import type { Contact } from '../../../server/api/people.js'
-import type { SavedSearch } from '../../../server/api/settings.js'
+import type { SavedSearch, SearchScope } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s.folder, role: s.role })
@@ -21,8 +21,8 @@ export function unreadIn(counts: Record<string, Record<string, number>>, view: V
 
 const sameView = (a: View, b: View) => (a.account ?? '') === (b.account ?? '') && (a.folder ?? '') === (b.folder ?? '') && (a.role ?? '') === (b.role ?? '')
 
-export const savedShown = (searches: SavedSearch[], view: View, search: string): SavedSearch | undefined =>
-  search ? searches.find((s) => s.query === search && sameView(viewOf(s), view)) : undefined
+export const savedShown = (searches: SavedSearch[], view: View, search: string, scope: SearchScope): SavedSearch | undefined =>
+  search ? searches.find((s) => s.query === search && sameView(viewOf(s), view) && (s.scope ?? 'all') === scope) : undefined
 
 export function savedOf(searches: SavedSearch[], name: string, query: string, view: View): SavedSearch {
   let n = searches.length + 1

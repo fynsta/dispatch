@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../useNow'
-import { merged, othersOf, ranked, shows, type Found, type Other, type Scope } from './results'
+import { merged, othersOf, ranked, shows, type Found, type Other } from './results'
 import type { Listing } from '../app/listing'
-import type { SearchOrder } from '../../../server/api/settings.js'
+import { useView } from '../app/view'
+import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
 
 /** A row of the results: a conversation of the mail list, by its place there, or another result. */
 type Item = { thread: number } | { other: Other }
@@ -14,12 +15,9 @@ type Item = { thread: number } | { other: Other }
  */
 export function useResults({ list, found, search, order, onOpen }: { list: Listing; found: Found; search: string; order: SearchOrder; onOpen: (other: Other) => void }) {
   const now = useNow()
-  const [scope, setScope] = useState<Scope>('all')
+  const { scope, setScope } = useView()
   const [otherId, setOtherId] = useState<string | null>(null)
-  useEffect(() => {
-    setOtherId(null)
-    if (!search) setScope('all')
-  }, [search])
+  useEffect(() => setOtherId(null), [search])
 
   const all = useMemo(() => (search ? ranked(othersOf(found), search, order, now) : []), [found, search, order, now])
   const others = useMemo(() => all.filter((o) => shows(scope, o.kind)), [all, scope])
@@ -41,7 +39,7 @@ export function useResults({ list, found, search, order, onOpen }: { list: Listi
     list.setSelectedId(threads[next.thread].latest.id)
   }
 
-  const counts = { all: list.threads.length + all.length, mail: list.threads.length, ...Object.fromEntries((['calendar', 'tasks', 'people'] as const).map((s) => [s, all.filter((o) => shows(s, o.kind)).length])) } as Record<Scope, number>
+  const counts = { all: list.threads.length + all.length, mail: list.threads.length, ...Object.fromEntries((['calendar', 'tasks', 'people'] as const).map((s) => [s, all.filter((o) => shows(s, o.kind)).length])) } as Record<SearchScope, number>
 
   return {
     scope,

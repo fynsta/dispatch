@@ -6,11 +6,13 @@ const lunch = { id: 's1', name: 'Lunch', query: 'lunch' }
 const work = { id: 's2', name: 'From Ben at work', query: 'from:ben', account: 'a2', folder: 'Archive' }
 
 describe('saved searches', () => {
-  it('finds the one shown by what is searched for, and where', () => {
-    expect(savedShown([lunch, work], {}, 'lunch')).toBe(lunch)
-    expect(savedShown([lunch, work], { account: 'a1' }, 'lunch')).toBeUndefined()
-    expect(savedShown([lunch, work], { account: 'a2', folder: 'Archive' }, 'from:ben')).toBe(work)
-    expect(savedShown([lunch, work], {}, '')).toBeUndefined()
+  it('finds the one shown by what is searched for, where, and through what', () => {
+    expect(savedShown([lunch, work], {}, 'lunch', 'all')).toBe(lunch)
+    expect(savedShown([lunch, work], { account: 'a1' }, 'lunch', 'all')).toBeUndefined()
+    expect(savedShown([lunch, work], { account: 'a2', folder: 'Archive' }, 'from:ben', 'all')).toBe(work)
+    expect(savedShown([lunch, work], {}, '', 'all')).toBeUndefined()
+    expect(savedShown([lunch, work], {}, 'lunch', 'tasks')).toBeUndefined()
+    expect(savedShown([{ ...lunch, scope: 'tasks' }], {}, 'lunch', 'tasks')).toEqual({ ...lunch, scope: 'tasks' })
   })
 
   it('keeps the parts of the view a search was saved in, with an ID none has', () => {

@@ -4,7 +4,11 @@
     "email": "mila@test.local"
   },
   "signature": "Mila",
-  "settings": { "appearance": { "readingPane": "right" } },
+  "settings": {
+    "appearance": { "readingPane": "right" },
+    "searches": [{ "id": "s1", "name": "Offsite to do", "query": "offsite", "scope": "tasks" }],
+    "recentSearches": ["from:jonas q3", "invoice", "design review"]
+  },
   "calendars": [
     {
       "name": "Work",

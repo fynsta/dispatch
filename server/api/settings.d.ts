@@ -157,7 +157,10 @@ export type SidebarOrder = Partial<Record<'calendarAccounts' | 'calendars' | 'ta
  * in an inbox may `split` it: the mail it finds leaves the inbox's own list for one of its own, which notifies of new
  * mail and counts in the Dock only with `notify`. See server/mail/splits.ts.
  */
-export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string; split?: boolean; notify?: boolean }
+/** What a search looks through: everything, or one kind. */
+export type SearchScope = 'all' | 'mail' | 'calendar' | 'tasks' | 'people'
+/** `scope`: what it looks through, everything when unset. */
+export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string; split?: boolean; notify?: boolean; scope?: SearchScope }
 /**
  * Which new mail notifies: by default on, with a sound, from everyone, in every account except those in `left`; with
  * `from` 'people', only mail from someone the user has written to.

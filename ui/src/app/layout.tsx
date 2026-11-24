@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Bell, BellOff, CalendarPlus, Check, CircleCheck,
 import type { CSSProperties } from 'react'
 import { t } from '../i18n'
 import { phrase } from '../../../server/text/i18n.ts'
-import type { Scope } from '../search/results'
+import type { SearchScope } from '../../../server/api/settings.js'
 import { CalendarView } from '../calendar/CalendarView'
 import { focusedWindow } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
@@ -159,7 +159,7 @@ function windowBar(scope: AppLayoutScope) {
   )
 }
 
-const PLACEHOLDERS: Record<Scope, string> = {
+const PLACEHOLDERS: Record<SearchScope, string> = {
   all: phrase('Mail, events, tasks and people: from:, is:unread… or ? and words'),
   mail: phrase('Search mail, as in Gmail: from:, is:unread… or ? and words'),
   calendar: phrase('Search events: title:, in:, before:…'),

@@ -5,6 +5,7 @@ import { splitsIn, unreadIn } from '../mail/searches'
 import { Sidebar } from '../mail/Sidebar'
 import { PeopleSidebar } from '../people/PeopleSidebar'
 import { TasksSidebar } from '../tasks/TasksSidebar'
+import { SearchesSidebar } from '../search/SearchesSidebar'
 import { calendarSidebar } from './calendarMenus'
 import type { AppScope } from './scope'
 import type { SidebarOrder } from '../../../server/api/settings.js'
@@ -12,7 +13,7 @@ import type { SidebarOrder } from '../../../server/api/settings.js'
 export type SidebarScope = Pick<
   AppScope,
   | 'folderOps' | 'feedOps' | 'calendar' | 'tasks' | 'people' | 'section' | 'data' | 'screen' | 'looking' | 'triage' | 'saved'
-  | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'side' | 'together'
+  | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'side' | 'together' | 'nav'
 >
 
 export function sectionSidebar(scope: SidebarScope) {
@@ -113,6 +114,20 @@ export function sectionSidebar(scope: SidebarScope) {
         />
       )
     case 'mail':
+      if (scope.looking.search)
+        return (
+          <SearchesSidebar
+            saved={searches.filter((s) => !s.split)}
+            recent={settings.recentSearches ?? []}
+            shown={scope.saved.shownSaved}
+            query={scope.looking.search}
+            collapsed={collapsed}
+            onCollapse={collapse}
+            onSaved={scope.saved.openSaved}
+            onRecent={(query) => scope.nav.searchFor(query)}
+            onManage={() => openSettings('searches')}
+          />
+        )
       return (
         <Sidebar
           accounts={accounts}

@@ -4,24 +4,22 @@ import { displayName } from '../../../server/text/addresses.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import type { Correspondent } from '../../../server/api/people.js'
-import type { SearchOrder } from '../../../server/api/settings.js'
+import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
 import type { Task } from '../../../server/api/tasks.js'
 
 /** What a search finds besides mail. */
 export type Found = { events: Occurrence[]; tasks: Task[]; people: Correspondent[] }
 
-/** What a search looks through: everything, or one kind. */
-export type Scope = 'all' | 'mail' | 'calendar' | 'tasks' | 'people'
-export const SCOPES: Scope[] = ['all', 'mail', 'calendar', 'tasks', 'people']
-export const SCOPE_LABELS: Record<Scope, string> = { all: phrase('All'), mail: phrase('Mail'), calendar: phrase('Events'), tasks: phrase('Tasks'), people: phrase('People') }
+export const SCOPES: SearchScope[] = ['all', 'mail', 'calendar', 'tasks', 'people']
+export const SCOPE_LABELS: Record<SearchScope, string> = { all: phrase('All'), mail: phrase('Mail'), calendar: phrase('Events'), tasks: phrase('Tasks'), people: phrase('People') }
 
 /** The scope `delta` places on from `scope`, round. */
-export const scopeAfter = (scope: Scope, delta: number) => SCOPES[(SCOPES.indexOf(scope) + delta + SCOPES.length) % SCOPES.length]
+export const scopeAfter = (scope: SearchScope, delta: number) => SCOPES[(SCOPES.indexOf(scope) + delta + SCOPES.length) % SCOPES.length]
 
 const SCOPE_OF = { event: 'calendar', task: 'tasks', person: 'people' } as const
 
 /** Whether a result of `kind` shows while searching `scope`. */
-export const shows = (scope: Scope, kind: Other['kind'] | 'mail') => scope === 'all' || scope === (kind === 'mail' ? 'mail' : SCOPE_OF[kind])
+export const shows = (scope: SearchScope, kind: Other['kind'] | 'mail') => scope === 'all' || scope === (kind === 'mail' ? 'mail' : SCOPE_OF[kind])
 
 /** One of them, as a row of the results. */
 export type Other = { kind: 'event'; id: string; event: Occurrence } | { kind: 'task'; id: string; task: Task } | { kind: 'person'; id: string; person: Correspondent }

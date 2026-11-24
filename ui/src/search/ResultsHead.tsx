@@ -2,13 +2,13 @@ import { ChevronDown } from 'lucide-react'
 import { t } from '../i18n'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { phrase } from '../../../server/text/i18n.ts'
-import { SCOPE_LABELS, SCOPES, type Scope } from './results'
-import type { SearchOrder } from '../../../server/api/settings.js'
+import { SCOPE_LABELS, SCOPES } from './results'
+import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
 
 const ORDERS: Record<SearchOrder, string> = { best: phrase('Best match'), newest: phrase('Newest'), oldest: phrase('Oldest') }
 
 /** Over a search's results: a chip for each kind found, with how many, which shows only that kind; and their order. */
-export function ResultsHead({ scope, counts, more, onScope, order, onOrder }: { scope: Scope; counts: Record<Scope, number>; more: boolean; onScope: (scope: Scope) => void; order: SearchOrder; onOrder: (order: SearchOrder) => void }) {
+export function ResultsHead({ scope, counts, more, onScope, order, onOrder }: { scope: SearchScope; counts: Record<SearchScope, number>; more: boolean; onScope: (scope: SearchScope) => void; order: SearchOrder; onOrder: (order: SearchOrder) => void }) {
   const { openAt, menu } = useContextMenu()
   return (
     <div className="results-head" role="toolbar" aria-label={t('Results')}>

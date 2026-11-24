@@ -5,11 +5,11 @@ import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { Action } from '../components/Action'
 import { below, useContextMenu } from '../components/ContextMenu'
-import { SCOPE_LABELS, SCOPES, scopeAfter, type Scope } from '../search/results'
+import { SCOPE_LABELS, SCOPES, scopeAfter } from '../search/results'
 import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 import type { Contact } from '../../../server/api/people.js'
-import type { SavedSearch } from '../../../server/api/settings.js'
+import type { SavedSearch, SearchScope } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
 type Props = {
@@ -28,7 +28,7 @@ type Props = {
   onSplit?: () => void
   onClose: () => void
   /** What the search looks through, shown at the field's start; Tab in the empty field picks the next, ⇧Tab the one before. */
-  scope?: { scope: Scope; onScope: (scope: Scope) => void }
+  scope?: { scope: SearchScope; onScope: (scope: SearchScope) => void }
 }
 
 type Item = { kind: 'complete'; completion: Completion } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
