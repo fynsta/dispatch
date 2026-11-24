@@ -45,11 +45,16 @@ for later.
 No re-exports: a name is imported from the module that defines it, never passed on by another (`export … from`, or
 `export { x }` of an import), and never exported under a second name.
 
-Comments are not wanted unless they say something the code can't: a reason that isn't visible, such as what a server
-does that the code works around. Never write one that restates the code, narrates the change, or says in vaguer words
-what a well-named function or variable would; rename instead. A reason a test already states (in its name or its own
-comment) isn't repeated beside the code. Before committing, read every comment the diff adds and
-cut each that a reader wouldn't miss.
+No comments. A comment is a sign the code isn't saying what it means: rename the variable, name the constant, extract
+the function, until it does. The one exception is a single line above code that works around something outside it,
+which no name could carry: what a mail server, provider, protocol, browser, OS or library does ("Gmail refuses logins
+past the connections an account may have"). Tool directives (`eslint-disable`, `@ts-expect-error`, `@vite-ignore`,
+`@vitest-environment`) and the JSDoc type tags that checked `.js` files need are code, not comments. The field docs in
+the API contracts (`server/api/*.d.ts`, `server/events.d.ts`, `extensions/dispatch.d.ts`) are the other exception.
+
+That rules out doc comments on functions, types, props and fields, file headers and overviews, section labels, "see X"
+pointers, TODOs, and narration in tests: a test's name says what it checks. Before committing, read every comment the
+diff adds and cut each that isn't such an outside fact.
 
 Always try to look for places to improve the app's code, design and user experience. If you see a way to make something better, do it, and say in your report what you did and why.
 
