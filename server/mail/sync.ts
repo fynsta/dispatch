@@ -1,4 +1,4 @@
-import { listAccounts, type Account } from '../accounts/accounts.ts'
+import { findAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
@@ -20,6 +20,7 @@ import * as mailFolders from './folders.ts'
 import * as imap from './imap.ts'
 import * as mailMessages from './messages.ts'
 import { mayRead, whenShownAgain } from '../onScreen.ts'
+import * as reach from '../net/reach.ts'
 import { DAY_MS } from '../text/dates.ts'
 
 /*
@@ -102,7 +103,14 @@ export function start(changed: (accountId: string) => void) {
   const round = () => mayRead('mail') && listAccounts().forEach(everything)
   timer = scheduler.every(EVERY, round)
   whenShownAgain('mail', round)
+  reach.onChange(syncWhenBack)
   listAccounts().forEach(everything)
+}
+
+/** Syncs every folder of an account whose server answers again, as once the network is back. */
+function syncWhenBack(accountId: string, up: boolean) {
+  const account = findAccount(accountId)
+  if (up && account) everything(account)
 }
 
 /** Stops syncing and closes the connections. */

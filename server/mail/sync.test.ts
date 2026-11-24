@@ -21,6 +21,7 @@ import * as mailFolders from './folders.ts'
 import * as imap from './imap.ts'
 import * as finding from './finding.ts'
 import * as mailMessages from './messages.ts'
+import * as reach from '../net/reach.ts'
 
 vi.mock('imapflow', { spy: true })
 
@@ -456,6 +457,16 @@ describe('a message the server fails on', () => {
   })
 })
 
+describe('a server reachable again', () => {
+  it('syncs every folder, not only the inbox', async () => {
+    host = new FakeHost('outlook.example.com', { folders: IMAP_FOLDERS })
+    await sync.everything(account)
+    reach.wentDown(account.id)
+    host.add('Sent', { subject: 'Sent from my phone' })
+    reach.cameBack(account.id)
+    await vi.waitFor(() => expect(cache.count(account.id, 'Sent')).toBe(1))
+  })
+})
 
 describe('stopping', () => {
   afterEach(() => vi.restoreAllMocks())
