@@ -3,9 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl } from '../api'
 import { foreign, SelectionTranslation, TranslateOffer, TranslationNote, useTranslated, type Translating } from '../ai/Translation'
 import { useAppearance, useDarkScheme } from '../appearance'
-import { Ask } from '../components/Confirm'
 import { useContextMenu } from '../components/ContextMenu'
-import { browse } from '../browser'
 import { download } from '../files'
 import { paintsItself } from './dark'
 import { MailFrame } from './MailFrame'
@@ -18,22 +16,21 @@ import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
 import { t, tx } from '../i18n'
 import { titled, useKey } from '../keys'
-import { repeats, trimQuote } from './quotes'
+import { repeats, trimmedOf } from './quotes'
 import { ForwardedText, markForwards } from './forwards'
 import { linkify } from './links'
 import { hasRemoteContent, siteOfPage, useFramePictures } from './images'
 import { Trackers } from './Trackers'
-import { LinkAddress, LinkTip } from './LinkTip'
+import { LinkTip } from './LinkTip'
+import { useLinkWarnings } from './LinkWarnings'
 import type { Props } from './Reader'
 import type { Bodies } from './bodies'
 import { linkCommands, pageLink, senderDomain } from './reading'
 import { shownAddress, shownHost } from '../../../server/net/hosts.ts'
 import { MessageFiles } from './MessageFiles'
 import { Strip } from '../components/Strip'
-import { standingWarnings } from '../../../server/trust/warnings.ts'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import type { Security } from '../../../server/api/trust.js'
-import { trimTextQuote } from '../../../server/mail/quoting.ts'
 import { toClipboard } from '../clipboard'
 import { sizeOf } from '../components/FileCard'
 import { kindOf } from '../../../server/mail/filekinds.ts'
@@ -130,11 +127,7 @@ export function MessageBody({
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
   // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
-  const trimmed = useMemo(() => {
-    if (!message) return null
-    const attached = message.attachments.length > 0
-    return html ? trimQuote(html, message.subject, attached) : trimTextQuote(message.text, message.subject, attached)
-  }, [message, html])
+  const trimmed = useMemo(() => message && trimmedOf(message, html), [message, html])
   const folded = !whole && trimmed !== null
   const repeated = useRepeated(message, earlier, bodies)
   // Forwarded mail turned into a card; see forwards.tsx.
@@ -155,7 +148,6 @@ export function MessageBody({
   // The link under the pointer (its URL shows at the reader's foot), and a clicked link that asks before opening.
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
-  const [asking, setAsking] = useState<{ url: string; reasons: string[]; onOpen?: () => void } | null>(null)
   // Selected text being translated in a note beside it, until the next click or Esc.
   const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null)
   useEffect(() => {
@@ -172,36 +164,8 @@ export function MessageBody({
       window.removeEventListener('keydown', escape, true)
     }
   }, [picked])
-  const [dismissing, setDismissing] = useState(false)
-  // Dismissal hides a message's note. Current URL reputation evidence still guards its links.
-  // Trusting the sender keeps authentication failures and warnings about forwarded messages visible.
   const from = message?.from.address?.toLowerCase() ?? ''
-  const senderTrusted = Boolean(from) && trustedSenders.includes(from)
-  const dismissedHere = Boolean(message?.messageId && dismissed.includes(message.messageId))
-  const { hints, deceptive } = message
-    ? standingWarnings(
-        { messageId: message.messageId, sender: from, hints: message.hints ?? [], whenTrusted: message.whenTrusted ?? [], deceptive: message.deceptive ?? [] },
-        { dismissedWarnings: dismissed, trustedSenders },
-      )
-    : { hints: [], deceptive: [] }
-  // Identity trust and per-message dismissals never erase current URL reputation evidence.
-  const unsafeLinks = (message?.unsafeLinks ?? []).filter((link) => link.expires > Date.now())
-  const shownUnsafeLinks = dismissedHere ? [] : unsafeLinks
-  const reputationReason = (link: NonNullable<Message['unsafeLinks']>[number]) => t('{source} lists {url} as a phishing link.', { source: link.source, url: link.url })
-
-  /**
-   * Asks for confirmation before opening a web link when there is a reason to doubt it: its text shows an address on
-   * another site, or the message itself looks suspicious. Returns whether it asked.
-   */
-  function askFirst(url: string, onOpen?: () => void) {
-    if (!message || !/^https?:/i.test(url)) return false
-    const deceptiveLink = deceptive.find((d) => sameUrl(d.href, url))
-    const listed = unsafeLinks.filter((link) => sameUrl(link.href, url)).map(reputationReason)
-    const reasons = [...listed, ...(deceptiveLink ? [t('The link says {says}, but goes to {goes}.', { says: deceptiveLink.says, goes: deceptiveLink.goes })] : []), ...hints]
-    if (!reasons.length) return false
-    setAsking({ url, reasons, onOpen })
-    return true
-  }
+  const { note, askFirst, asking } = useLinkWarnings(message, { dismissed, trustedSenders, onDismiss })
 
   /** File menu: Quick Look, Save…, Save all when the message has more files, and Copy name; below, its name, kind and size. */
   function fileMenu(a: Message['attachments'][number], x: number, y: number) {
@@ -317,24 +281,7 @@ export function MessageBody({
           <ArrowUpRight size={14} />
         </a>
       )}
-      {hints.length + deceptive.length + shownUnsafeLinks.length > 0 && (
-        <div className="caution" role="note" aria-label={t('Reasons to be careful')}>
-          <ShieldAlert size={15} className="caution-icon" />
-          <div>
-            {[...new Set([...shownUnsafeLinks.map(reputationReason), ...hints, ...deceptive.map((d) => t('A link says {says}, but goes to {goes}.', { says: d.says, goes: d.goes }))])].map((hint) => (
-              <p key={hint}>{hint}</p>
-            ))}
-          </div>
-          {onDismiss && message.messageId && (
-            <button className="link caution-dismiss" onClick={() => setDismissing(true)}>
-              {t('Dismiss')}
-            </button>
-          )}
-        </div>
-      )}
-      {dismissing && onDismiss && message.messageId && (
-        <DismissAsk sender={senderTrusted || unsafeLinks.length ? '' : from} listed={unsafeLinks.length > 0} onMessage={() => onDismiss({ messageId: message.messageId! })} onSender={() => onDismiss({ sender: from })} onClose={() => setDismissing(false)} />
-      )}
+      {note}
       {message.security && <SecurityNote security={message.security} />}
       {message.mark && (
         <Strip className="brand-mark" icon={<BadgeCheck size={15} />}>
@@ -425,7 +372,7 @@ export function MessageBody({
       {menu}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
       {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
-      {asking && <LinkAsk {...asking} onClose={() => setAsking(null)} />}
+      {asking}
     </>
   )
 }
@@ -452,54 +399,5 @@ function WholeText({ repeated, whole, onToggle }: { repeated: boolean; whole: bo
     <button className="trimmed" title={label} aria-label={label} aria-expanded={whole} onClick={onToggle}>
       <Ellipsis size={16} />
     </button>
-  )
-}
-
-/** Whether two links are the same URL after normalization; falls back to string equality if either is unparseable. */
-function sameUrl(a: string, b: string) {
-  try {
-    return new URL(a).href === new URL(b).href
-  } catch {
-    return a === b
-  }
-}
-
-/** Dialog to dismiss a message's warning for good: for this message only, or for all of its sender's mail (`sender` is '' when already trusted). ↵ and Esc keep the warning. */
-function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: string; listed: boolean; onMessage: () => void; onSender: () => void; onClose: () => void }) {
-  return (
-    <Ask
-      className="confirm-alarm"
-      icon={<ShieldAlert size={20} />}
-      title={t('Dismiss this warning for good?')}
-      detail={
-        listed
-          ? t('Hide this note for this message. Listed links will still ask before opening.')
-          : sender
-            ? t('Only if you know who sent it. Trusting {sender} hides the warnings on all their mail.', { sender })
-            : t('Only if you know who sent it. The warning won’t show again, and the message’s links will open without asking.')
-      }
-      answers={[
-        { label: t('This message only'), danger: true, run: onMessage },
-        ...(sender ? [{ label: t('Always trust {sender}', { sender }), danger: true, run: onSender }] : []),
-        { label: t('Keep warning') },
-      ]}
-      onClose={onClose}
-    />
-  )
-}
-
-/** Confirmation before opening a link in a suspicious message: shows where it goes (host large) and why to doubt it. ↵ and Esc don't open; opening needs a click, or Tab then ↵. */
-function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
-  const open = () => (onOpen ? onOpen() : browse(url))
-  return (
-    <Ask className="confirm-alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={[{ label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]} onClose={onClose}>
-      <p className="link-goes">{t('It goes to')}</p>
-      <LinkAddress url={url} className="link-where" />
-      <div className="link-why">
-        {reasons.map((reason) => (
-          <p key={reason}>{reason}</p>
-        ))}
-      </div>
-    </Ask>
   )
 }

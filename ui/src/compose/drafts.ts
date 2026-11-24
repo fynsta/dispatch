@@ -1,7 +1,7 @@
 import { answeringAs, entriesIn, firstNameOf, formatPerson, ownBy, peopleOnLine, personIn } from '../../../server/text/addresses.ts'
 import { signatureBlock, signatureOf } from './signatures'
 import { isFormatted, messageHtml, plainOf, QUOTE_STYLE } from '../../../server/mail/markdown.ts'
-import { forwardSubject, replySubject } from '../../../server/mail/quoting.ts'
+import { forwardSubject, replySubject } from '../../../server/mail/subjects.ts'
 import { t } from '../i18n'
 import { keptTime } from '../times'
 import { plainAsMarkdown } from './rich'

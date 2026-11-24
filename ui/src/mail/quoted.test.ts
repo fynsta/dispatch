@@ -64,6 +64,13 @@ describe('quotedMails', () => {
     expect(text(anna.html)).toBe('Here it is.')
   })
 
+  it('reads the quote of a reply that says nothing but its attachments', () => {
+    const reply = `<div class="gmail_quote"><div class="gmail_attr">On Mon, Nov 3, 2026 at 9:05 AM Clara Weber &lt;clara@example.org&gt; wrote:</div><blockquote class="gmail_quote">Wann?</blockquote></div>`
+    expect(mailsOf(reply)).toEqual([])
+    const [clara] = quotedMails(new DOMParser().parseFromString(reply, 'text/html'), 'Re: Plan', new Date('2026-11-04T09:00:00Z'), true)
+    expect(clara.from.address).toBe('clara@example.org')
+  })
+
   it('reads none out of what is not a plain quote', () => {
     expect(mailsOf(outlook, 'WG: Plan')).toEqual([])
     expect(mailsOf(`<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote><p>Yes!</p><blockquote type="cite">Where?</blockquote>`)).toEqual([])

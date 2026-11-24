@@ -1,7 +1,8 @@
 import type { Person } from '../api/mail.js'
 import { isAddress, nameOf, personIn, typedRecipients } from '../text/addresses.ts'
 import { LANGUAGES, wordsFor } from '../text/languages.ts'
-import { QUOTES, RULE_LINE, forwardSubject, forwardedStart, isBlank, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
+import { QUOTES, RULE_LINE, forwardedStart, isBlank, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
+import { forwardSubject } from './subjects.ts'
 
 /*
  * Finds the mail a forward passes on, by the header the sender's app writes above it ("Forwarded message", then From,

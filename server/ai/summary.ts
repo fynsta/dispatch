@@ -21,10 +21,11 @@ export type Me = { name?: string; email: string }
 export type Read = { from: Person; to?: Person[]; date: string; text: string }
 
 /** A message's own text without quoted earlier messages, from the mail cache or else fetched from the source. */
-export async function textOf(source: { message: (path: string, uid: number) => Promise<{ subject?: string; html?: string | null; text?: string | null }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
+export async function textOf(source: { message: (path: string, uid: number) => Promise<{ subject?: string; html?: string | null; text?: string | null; attachments?: unknown[] }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
   const kept = cache.kept(accountId, folder, Number(uid))
-  if (kept?.html || kept?.body) return ownOf({ html: kept.html, text: kept.body, subject: kept.subject }, limit)
-  return ownOf(await source.message(folder, uid), limit)
+  if (kept?.html || kept?.body) return ownOf({ html: kept.html, text: kept.body, subject: kept.subject, attached: Boolean(kept.files?.length) }, limit)
+  const message = await source.message(folder, uid)
+  return ownOf({ ...message, attached: Boolean(message.attachments?.length) }, limit)
 }
 
 /** The own text of a message the window lists, or its snippet when it can't be read. */

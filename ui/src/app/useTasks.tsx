@@ -17,7 +17,7 @@ import { useView } from './view'
 import { useTaskActions, type TaskData } from '../tasks/taskActions'
 import { usePlace } from './places'
 import { sectionOn } from '../../../server/sections.ts'
-import { bareSubject } from '../../../server/mail/quoting.ts'
+import { bareSubject } from '../../../server/mail/subjects.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 

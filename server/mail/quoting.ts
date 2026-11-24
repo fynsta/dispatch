@@ -1,5 +1,6 @@
-import { LANGUAGES, languagesOf, wordsFor, patternsFor } from '../text/languages.ts'
+import { LANGUAGES, languagesOf, wordsFor } from '../text/languages.ts'
 import { isAddress } from '../text/addresses.ts'
+import { forwardSubject } from './subjects.ts'
 
 // Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
 const QUOTE_CLASSES = ['gmail_quote_container', 'gmail_quote', 'moz-cite-prefix', 'yahoo_quoted']
@@ -146,14 +147,21 @@ const hasContent = (node: Node) =>
 export function quoteStart(document: Document, subject = '', attached = false): ChildNode | null {
   if (forwardSubject(subject)) return null
   const quote = quoteIn(document)
-  return quote ? markedQuoteStart(document, quote, attached) : unmarkedQuoteStart(document, attached)
+  const start = quote ? markedQuoteStart(document, quote) : unmarkedQuoteStart(document)
+  return start && (attached || saysBefore(start, document.body)) ? start : null
+}
+
+function saysBefore(node: Node, root: Element): boolean {
+  for (let at: Node | null = node; at && at !== root; at = at.parentNode)
+    for (let sibling = at.previousSibling; sibling; sibling = sibling.previousSibling) if (hasContent(sibling)) return true
+  return false
 }
 
 /** Where the quote begins in a mail with no quote marker or header block: at the line plain text's rules find. */
-function unmarkedQuoteStart(document: Document, attached: boolean): ChildNode | null {
+function unmarkedQuoteStart(document: Document): ChildNode | null {
   const lines = linesWithNodes(document.body)
   const texts = lines.map((line) => line.text.trim())
-  const at = quoteLineIn(texts, languagesOf({ text: texts.join('\n') }), attached)
+  const at = quoteLineIn(texts, languagesOf({ text: texts.join('\n') }))
   const first = at < 0 ? null : lines[at].first
   return first && outermost(first, document.body)
 }
@@ -187,19 +195,14 @@ export function cutFrom(document: Document, start: ChildNode): ChildNode[] {
   return removed
 }
 
-function markedQuoteStart(document: Document, quote: Element, attached: boolean): Element | null {
+function markedQuoteStart(document: Document, quote: Element): Element | null {
   if (forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return null
   const toEnd = runsToEnd(quote)
   const start = quoteBeginning(quote)
   if (forwardedStart(linesWithNodes(start).map((l) => l.text).join('\n')) >= 0) return null
-  let above = attached
-  for (let node: Node | null = start; node && node !== document.body; node = node.parentNode) {
-    for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
+  for (let node: Node | null = start; node && node !== document.body; node = node.parentNode)
+    for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling)
       if (isElement(sibling) && (sibling.matches(QUOTES) || sibling.querySelector(QUOTES))) return null
-      above ||= hasContent(sibling)
-    }
-  }
-  if (!above) return null
   if (!toEnd)
     for (let node: Node | null = quote; node && node !== document.body; node = node.parentNode) {
       // iPhone Mail puts the attribution and the quoted message in separate sibling blockquotes.
@@ -215,19 +218,6 @@ export function trimQuoteDocument(document: Document, subject = '', attached = f
   if (!start) return false
   cutFrom(document, start)
   return true
-}
-
-/** Whether the subject has a forward prefix (checked in all languages, since a short subject can't be language-detected). */
-export const forwardSubject = (subject: string): boolean => patternsFor('forwardSubject').some((p) => p.test(subject))
-
-/** Whether the subject has a reply prefix, in any language. */
-export const replySubject = (subject: string): boolean => patternsFor('replySubject').some((p) => p.test(subject))
-
-/** The subject without the reply and forward prefixes in front of it, however many. */
-export function bareSubject(subject: string): string {
-  const prefixes = [...patternsFor('replySubject'), ...patternsFor('forwardSubject')]
-  for (let prefix = prefixes.find((p) => p.test(subject)); prefix; prefix = prefixes.find((p) => p.test(subject))) subject = subject.replace(prefix, '')
-  return subject.trim()
 }
 
 export function forwardedStart(text: string, languages: string[] = languagesOf({ text })): number {
@@ -262,15 +252,17 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
 export function trimTextQuote(text: string, subject = '', attached = false): string | null {
   if (forwardSubject(subject)) return null
   const lines = text.replace(/\s+$/, '').split(/\r?\n/)
-  const start = quoteLineIn(lines, languagesOf({ text, subject }), attached)
-  return start < 0 ? null : lines.slice(0, start).join('\n').replace(/\s+$/, '')
+  const start = quoteLineIn(lines, languagesOf({ text, subject }))
+  if (start < 0) return null
+  const kept = lines.slice(0, start).join('\n').replace(/\s+$/, '')
+  return kept || attached ? kept : null
 }
 
 /**
  * The line where the trailing quote of `lines` begins: a quoted header or attribution, or else the lines marked > at the
- * end with the attribution above them. -1 for none, for a forward and all-quote mail, and for replies between quoted lines.
+ * end with the attribution above them. -1 for none, for a forward, and for replies between quoted lines.
  */
-function quoteLineIn(lines: string[], languages: string[], attached: boolean): number {
+function quoteLineIn(lines: string[], languages: string[]): number {
   while (lines.length && !lines.at(-1)!.trim()) lines = lines.slice(0, -1)
   const at = quotedStart(lines.join('\n'), languages)
   let start = at < 0 ? -1 : lines.join('\n').slice(0, at).split('\n').length - 1
@@ -288,7 +280,7 @@ function quoteLineIn(lines: string[], languages: string[], attached: boolean): n
     }
   }
   const kept = lines.slice(0, start).join('\n')
-  if ((!kept.trim() && !attached) || /^\s*>/m.test(kept) || forwardedStart(lines.slice(start, start + 3).join('\n'), languages) >= 0)
+  if (/^\s*>/m.test(kept) || forwardedStart(lines.slice(start, start + 3).join('\n'), languages) >= 0)
     return -1
   return start
 }

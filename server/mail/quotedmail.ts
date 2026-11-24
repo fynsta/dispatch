@@ -117,8 +117,8 @@ function between(quote: Element, after: Line, before: Line | undefined): Element
  * The mails a reply's trailing quote holds, the one it answers first. `reply` is when it was sent, for quotes that
  * leave out the year. None for a forward or a reply written between the quote's lines, as those show whole.
  */
-export function quotedMails(document: Document, subject: string, reply: Date): QuotedMail[] {
-  const start = quoteStart(document, subject)
+export function quotedMails(document: Document, subject: string, reply: Date, attached = false): QuotedMail[] {
+  const start = quoteStart(document, subject, attached)
   if (!start) return []
   const range = document.createRange()
   range.setStartBefore(start)

@@ -23,7 +23,7 @@ const read = new WeakMap<Message, QuotedMail[]>()
 /** The mails a reply's quote holds, read once per body; out of plain text, as plain text. */
 function mailsIn(reply: Summary, message: Message): QuotedMail[] {
   if (!read.has(message)) {
-    const mails = quotedMails(documentOf(message), reply.subject, new Date(reply.date))
+    const mails = quotedMails(documentOf(message), reply.subject, new Date(reply.date), message.attachments.length > 0)
     read.set(message, message.html ? mails : mails.map((mail) => ({ ...mail, html: '', text: unquoted(mail.text) })))
   }
   return read.get(message)!

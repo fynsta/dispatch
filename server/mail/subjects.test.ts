@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bareSubject, replySubject } from './quoting.ts'
+import { bareSubject, replySubject } from './subjects.ts'
 
 describe('subject prefixes', () => {
   it('takes off every reply and forward prefix, in any language', () => {

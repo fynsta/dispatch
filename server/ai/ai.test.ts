@@ -34,6 +34,8 @@ it('keeps summaries’ quote handling in step with the reader', () => {
   expect(
     ownHtml('<p>Merci.</p><p>Le lundi, Anna a écrit :</p><blockquote type="cite">Ancien message.</blockquote>'),
   ).toBe('Merci.')
+  expect(ownHtml('<div class="gmail_quote">On Tue, Anna wrote:<blockquote>Hi</blockquote></div>', '', undefined, true)).toBe('')
+  expect(own('On Tue, Anna wrote:\n> Hi', undefined, true)).toBe('')
   expect(ownHtml('<p>FYI.</p><blockquote type="cite">Original content.</blockquote>', '転送: Lunch')).toContain(
     'Original content.',
   )
