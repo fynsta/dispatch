@@ -465,7 +465,7 @@ function listPage(scope: AppLayoutScope) {
               onOpenLink={openPage}
               onOpenAs={desktop.open && mac ? openPage : undefined}
               opensBehind={settings.feedsBehind === true}
-              onFindMail={(messageId) => openMail(messageId, openThread.accountId)}
+              onOpenMail={(messageId) => openMail(messageId, openThread.accountId)}
               onShowEvent={calendarOn ? (start, id) => calendar.showEvent(new Date(start), id) : undefined}
               onAddEvents={calendarOn ? (drafts) => calendar.dialogs.actions.makeAll(drafts, openThread.accountId) : undefined}
               onSuggested={
