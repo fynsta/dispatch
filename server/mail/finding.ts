@@ -4,7 +4,7 @@ import { anyOf, forGmail, criteria as toCriteria } from './criteria.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { folderFor, knownFolders } from './folders.ts'
-import { imap, inMailbox, opened, pack, type MailAccount } from './imap.ts'
+import { fetchUid, imap, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
 import { oncePerMessage } from './listed.ts'
@@ -210,7 +210,7 @@ export async function listHeaders(account: MailAccount, path: string, uid: numbe
   const kept = cache.kept(account.id, path, Number(uid))?.headers
   if (kept) return kept
   return inMailbox(account, path, async (client) => {
-    const fetched = await client.fetchOne(String(uid), { headers: ['list-unsubscribe', 'list-unsubscribe-post'] }, { uid: true })
+    const fetched = await fetchUid(client, uid, { headers: ['list-unsubscribe', 'list-unsubscribe-post'] })
     if (!fetched) throw new Error(t('This message is gone; it may have been moved.'))
     return fetched.headers?.toString() ?? ''
   })

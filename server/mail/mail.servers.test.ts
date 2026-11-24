@@ -144,6 +144,12 @@ describe('mail against Dovecot', () => {
     expect((await flagsOf('INBOX', uid)).has('\\Seen')).toBe(false)
   })
 
+  it('opens a message that arrived after the inbox was open', async () => {
+    await listed('INBOX')
+    const uid = await put('INBOX', { subject: 'Just arrived' })
+    expect((await mailMessages.message(account, 'INBOX', uid)).subject).toBe('Just arrived')
+  })
+
   it('says when a message is gone', async () => {
     await expect(mailMessages.message(account, 'INBOX', 999_999)).rejects.toThrow('This message is gone; it may have been moved.')
   })

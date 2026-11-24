@@ -19,7 +19,7 @@ import * as reach from '../net/reach.ts'
 import * as smime from '../trust/smime.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
-import { connection, inMailbox, logOut, pack, type MailAccount } from './imap.ts'
+import { connection, fetchUid, inMailbox, logOut, pack, type MailAccount } from './imap.ts'
 import { providerOf } from './providers.ts'
 import { listedId, withFiles } from './listed.ts'
 import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
@@ -362,7 +362,7 @@ export function message(account: MailAccount, path: string, uid: number | string
   }
   return keptFirst(account, path, uid, fromCopy, () =>
     inMailbox(account, path, async (client) => {
-      const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
+      const fetched = await fetchUid(client, uid, { source: true, flags: true })
       if (!fetched || !fetched.source) throw new Error(t('This message is gone; it may have been moved.'))
       // The flags are fetched with it; they record whether a read receipt was sent.
       return parsed(fetched.source, fetched.flags)
@@ -422,7 +422,7 @@ async function keptFirst<T>(account: MailAccount, path: string, uid: number | st
 
 /** A message's flags on the server, without its content. */
 const serverFlags = (account: MailAccount, path: string, uid: number | string) =>
-  inMailbox(account, path, async (client) => (await client.fetchOne(String(uid), { flags: true }, { uid: true }) || null)?.flags)
+  inMailbox(account, path, async (client) => (await fetchUid(client, uid, { flags: true }))?.flags)
 
 /** The message, after storing the sender's public key from an attached .asc file, if any. */
 export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'>>(parsed: P) {
@@ -443,7 +443,7 @@ export async function source(account: MailAccount, path: string, uid: number | s
  */
 export function original(account: MailAccount, path: string, uid: number | string) {
   return keptFirst(account, path, uid, (bytes) => bytes, () =>
-    inMailbox(account, path, async (client) => (await client.fetchOne(String(uid), { source: true }, { uid: true }) || null)?.source ?? null),
+    inMailbox(account, path, async (client) => (await fetchUid(client, uid, { source: true }))?.source ?? null),
   )
 }
 

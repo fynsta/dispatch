@@ -1,4 +1,4 @@
-import { ImapFlow, type ImapFlowOptions, type MailboxObject } from 'imapflow'
+import { ImapFlow, type FetchQueryObject, type ImapFlowOptions, type MailboxObject } from 'imapflow'
 import { accessToken } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import { getSecret } from '../secrets.ts'
@@ -134,6 +134,15 @@ export async function inMailbox<T>(account: MailAccount, path: string, work: (cl
   } finally {
     lock.release()
   }
+}
+
+/**
+ * One message of the open folder by UID, or null where there is none. A connection that had the folder open before the
+ * message arrived doesn't see it until it hears of it, which a NOOP makes it do.
+ */
+export async function fetchUid(client: ImapFlow, uid: number | string, query: FetchQueryObject) {
+  const fetch = async () => (await client.fetchOne(String(uid), query, { uid: true })) || null
+  return (await fetch()) ?? (await client.noop(), await fetch())
 }
 
 /** Expands an IMAP UID set such as 1:3,7 into a list. */
