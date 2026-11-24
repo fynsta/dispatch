@@ -12,14 +12,8 @@ import type { Account, PgpKey } from '../../../server/api/accounts.js'
 
 const dayOn = (iso: string) => dayText(new Date(iso), new Date(), { inSentence: true })
 
-/** Splits a fingerprint into groups of four so two can be compared by eye. */
 const grouped = (fingerprint: string) => fingerprint.match(/.{1,4}/g)?.join(' ') ?? fingerprint
 
-/**
- * Settings for the account's PGP key: shows it, whether new mail is signed and its public key, or creates one for the
- * account's address or imports one with its passphrase. Removing asks first, because mail encrypted to a key made here
- * opens with no other. `onChanged` runs after a key is added or removed, so the composer can update.
- */
 export function PgpSettings({ account, onChanged }: { account: Account; onChanged?: () => void }) {
   const [key, setKey] = useState<PgpKey | null | undefined>(undefined)
   const [chosen, setChosen] = useState<{ name: string; text: string } | null>(null)

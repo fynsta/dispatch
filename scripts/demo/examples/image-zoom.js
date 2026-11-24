@@ -1,9 +1,6 @@
-// A picture in a mail opens larger on a click; a click there zooms it to its own size and pinching zooms between.
-// Pinching the mail itself zooms its text.
 async ({ sleep, $, say, press, keydown, click, row, until }) => {
   const seen = []
   const frameDoc = () => $('iframe.mail')?.contentDocument
-  /** A trackpad pinch as Chromium hands it to the page: wheel events with Ctrl held, `out` for steps of pinching out. */
   async function pinch(el, steps, by = -12) {
     const r = el.getBoundingClientRect()
     for (let i = 0; i < steps; i++) {
@@ -21,7 +18,6 @@ async ({ sleep, $, say, press, keydown, click, row, until }) => {
   seen.push(`viewer: ${$('.file-viewer-name')?.textContent}, save shown: ${Boolean($('.file-viewer-save'))}`)
   await sleep(800)
   await say('A click zooms to its own size, where it was clicked', 1800)
-  // `detail` makes click() send the pointer's position, where a plain el.click() sends none.
   await click(shown, { detail: 1 })
   await sleep(600)
   seen.push(`after a click: ${shown.style.width || 'fitted'}, scrolled to ${$('.file-viewer-picture').scrollLeft},${$('.file-viewer-picture').scrollTop}`)

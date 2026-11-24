@@ -2,7 +2,6 @@ import { browse } from '../browser'
 import { Editor } from './Editor'
 import { t } from '../i18n'
 
-/** A task's or an event's notes, in the composer's formatting without its toolbar: as tall as they are, with links that open on click. */
 export function NotesEditor({ value, onChange, onBlur, readOnly }: { value: string; onChange?: (notes: string) => void; onBlur?: () => void; readOnly?: boolean }) {
   return (
     <div className="notes">
@@ -11,7 +10,7 @@ export function NotesEditor({ value, onChange, onBlur, readOnly }: { value: stri
         onChange={onChange ?? (() => {})}
         tools={false}
         readOnly={readOnly}
-        // An invitation's notes are someone else's: loading a picture of theirs would tell them they were read.
+        // An invitation's notes are someone else's: loading their picture would tell them they were read.
         imageSrc={() => ''}
         label={t('Notes')}
         placeholder={readOnly ? undefined : t('Add notes')}

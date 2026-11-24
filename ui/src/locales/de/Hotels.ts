@@ -1,7 +1,6 @@
 export default {
   'Hotel': 'Hotel',
   '{n} hotels': '{n} Hotels',
-  // Gmail's German title, which the event is found by.
   'Stay at {hotel}': 'Aufenthalt in {hotel}',
   'Check-in': 'Check-in',
   'Check-out': 'Check-out',

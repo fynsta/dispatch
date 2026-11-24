@@ -1,4 +1,3 @@
-// The About window, using the existing app icon and theme, without opening a native window.
 async ({ sleep, until, $, press, keydown, typeIn, click, say, shot }) => {
   await until('the inbox', () => $('.list-row'), 15000)
   await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))

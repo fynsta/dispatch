@@ -11,21 +11,13 @@ import { asPicture, photoAt, type Picture } from './photos.ts'
 import { recordId } from './duplicates.ts'
 import * as log from '../log.ts'
 import { pool } from '../scheduler.ts'
-import { CONTACTS_EVERY, keeper, RETRY } from './kept.ts'
+import { CONTACTS_EVERY, keeper, RETRY_FAILED_READ_AFTER } from './kept.ts'
 import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
 import type { AddressBook } from '../api/people.js'
 import type { People } from './sources.ts'
 import { addSaved, noPeople } from './people.ts'
 
-/*
- * Address books beyond the accounts' own contacts: CardDAV books (iCloud, Fastmail, Nextcloud…), whose people count as
- * saved contacts, and company LDAP directories, searched for recipients, People and the person panel.
- * A CardDAV book is read whole once, then polled every five minutes for changes; directory answers are cached for an hour.
- * Passwords are stored like accounts' passwords.
- */
-
-/** A book as address-books.json stores it; `site` is the host a CardDAV book was discovered from. */
 export type Book = AddressBook & { site?: string | null }
 export type BookContents = Awaited<ReturnType<typeof carddav.contacts>>
 export type Found = NonNullable<Awaited<ReturnType<typeof ldap.lookup>>>
@@ -33,26 +25,18 @@ export type Found = NonNullable<Awaited<ReturnType<typeof ldap.lookup>>>
 export const addressBooks = (): Book[] => readData('address-books.json', [])
 export const saveAddressBooks = (list: Book[]) => writeData('address-books.json', list)
 
-const LOOKUP = 3600_000
+const DIRECTORY_ANSWER_FRESH = 3600_000
 
-// By `${book id}` a CardDAV book's contents, with the sync state for asking only changes; by `${book id} …` a directory's answers.
 const cached = keeper('address books')
-const status: Map<string, { count?: number; writable?: boolean; error?: string; checked: string }> = new Map() // book id → outcome of the last read
+const status: Map<string, { count?: number; writable?: boolean; error?: string; checked: string }> = new Map()
 const ofBook = (id: string) => (key: string) => key.split(' ')[0] === id
 
-/** The address books for Settings, without passwords, with `count`, `writable` or `error` once a book was read. */
 export function list(): AddressBook[] {
   return addressBooks().map(({ id, kind, name, url, username, account, base, added }) => ({ id, kind, name, url, username: username ?? null, account: account ?? null, base: base ?? null, added, ...status.get(id) }))
 }
 
-/** A listed book that must exist: both callers have just added or found it. */
 const shown = (id: string) => list().find((b) => b.id === id) as AddressBook
 
-/**
- * Adds an address book once it answers. CardDAV: at `url` or discovered from the address, signing in with `username` and
- * `password` or as the password account `account`. LDAP: at `url`, under `base` or the one the server names, bound as
- * `username` or anonymously. Adding the same book again replaces it.
- */
 export async function add({ kind, url = '', username = '', password = '', base = '', account = null }: { kind: AddressBook['kind']; url?: string; username?: string; password?: string; base?: string; account?: string | null }) {
   url = String(url).trim()
   username = String(username).trim()
@@ -62,13 +46,10 @@ export async function add({ kind, url = '', username = '', password = '', base =
   if (kind === 'carddav' && !account && !(username && password)) throw new Error(t('Give the username and password the contacts server signs in with.'))
   if (kind === 'ldap') url = ldap.directoryUrl(url)
   const owner = account ? getAccount(account) : null
-  // The same sign-in at one CardDAV host, or the same directory (and base, if given), is the same book. One username may
-  // sign in at several hosts, so a named server counts as another book than one discovered elsewhere.
   const host = kind === 'carddav' && url ? hostOf(typedUrl(url)) : null
   const sameServer = (b: Book) => (kind === 'carddav' ? !host || b.site === host || hostOf(b.url) === host : b.url === url && (!base || b.base === base))
   const existing = addressBooks().find((b) => b.kind === kind && (owner ? b.account === owner.id : !b.account && b.username === (username || null) && sameServer(b)))
   const book: Book = { id: existing?.id ?? `book-${randomUUID()}`, kind, name: '', url: '', username: owner ? null : username || null, account: owner?.id ?? null, base: base || null, added: existing?.added ?? new Date().toISOString(), ...(kind === 'carddav' && { site: host ?? existing?.site ?? null }) }
-  // Tried with the new password before it replaces the stored one.
   const trial = { ...book, id: `${book.id}-trying` }
   if (password) setSecret(trial.id, password)
   try {
@@ -93,7 +74,6 @@ export async function add({ kind, url = '', username = '', password = '', base =
   return shown(book.id)
 }
 
-/** Removes an address book and its password. */
 export function remove(id: string) {
   saveAddressBooks(addressBooks().filter((b) => b.id !== id))
   removeSecret(id)
@@ -101,20 +81,17 @@ export function remove(id: string) {
   status.delete(id)
 }
 
-/** Removes an address book the user took out; an IMAP account's own isn't read automatically again. */
 export function takeOut(id: string) {
   const owner = findAccount(addressBooks().find((book) => book.id === id)?.account)
   remove(id)
   if (owner) saveAccount({ ...owner, contacts: null })
 }
 
-/** Removes the address books that sign in as account `accountId`. */
 export function removeFor(accountId: string) {
   for (const book of addressBooks()) if (book.account === accountId) remove(book.id)
 }
 onForget(removeFor)
 
-/** Re-reads a CardDAV book, or checks that an LDAP directory answers. */
 export async function refresh(id: string) {
   const book = addressBooks().find((b) => b.id === id)
   if (!book) throw new Error(t('That address book is no longer there.'))
@@ -130,15 +107,11 @@ export async function refresh(id: string) {
 
 const forget = (id: string) => cached.expire(ofBook(id))
 
-/**
- * A CardDAV book's address books and people. Re-reads at most every five minutes, asking only for changes (carddav.ts); after a
- * failure it serves the last contents, or none, for ten minutes.
- */
 function contactsOf(book: Book) {
   const failures = `address book ${book.id}`
   return cached.get(book.id, (last?: BookContents) => carddav.contacts(book, last?.read), {
     fresh: CONTACTS_EVERY,
-    retry: RETRY,
+    retry: RETRY_FAILED_READ_AFTER,
     fallback: { books: [], contacts: [], groups: [], read: new Map() } as BookContents,
     found(value) {
       status.set(book.id, { count: new Set(value.contacts.flatMap((c) => c.addresses)).size, writable: value.books.some((b) => b.writable), checked: new Date().toISOString() })
@@ -154,12 +127,10 @@ function contactsOf(book: Book) {
 const cardBooks = () => addressBooks().filter((b) => b.kind === 'carddav')
 const directories = () => addressBooks().filter((b) => b.kind === 'ldap')
 
-/** The raw vCards of each CardDAV book, deduplicated by href, for exporting a book's contacts. */
 export async function cardsOf() {
   return Promise.all(cardBooks().map(async (book) => ({ name: book.name, cards: [...new Map((await contactsOf(book)).contacts.map((c) => [c.href, c.card])).values()] })))
 }
 
-/** The saved contacts of the CardDAV books, as an account's are read; only those in writable books are records. */
 export async function people(): Promise<People> {
   const found = noPeople()
   const readOnly = new Set<string>()
@@ -176,10 +147,6 @@ export async function people(): Promise<People> {
 
 const groupId = (book: Book, group: { uid?: string | null; name?: string }) => `${book.id} ${group.uid ?? group.name}`
 
-/**
- * The groups in CardDAV books. A member referenced by card UID resolves to that card's first address; one referenced by
- * address keeps it. Members without an address are dropped.
- */
 export async function groups() {
   const found: { id: string; name: string; book: string; members: { name: string; address: string }[] }[] = []
   for (const book of cardBooks()) {
@@ -202,10 +169,8 @@ export async function groups() {
   return found
 }
 
-// Every row of a list asks for a picture, so directory queries run a few at a time instead of one connection per row.
 const queued = pool(3)
 
-/** Finds who has `address` in a directory; undefined when nobody does. */
 export async function lookup(address: string) {
   for (const book of directories()) {
     const found = await inDirectory(`${book.id} lookup ${address}`, book, () => ldap.lookup(book, address), undefined)
@@ -213,17 +178,14 @@ export async function lookup(address: string) {
   }
 }
 
-/** What `work` finds in a directory, kept for an hour; after a failure, `fallback` for ten minutes. */
 const inDirectory = <T>(key: string, book: Book, work: () => Promise<T>, fallback: T): Promise<T> =>
-  cached.get(key, () => queued(work), { fresh: LOOKUP, retry: RETRY, fallback, failed: (error) => log.failing(`directory ${book.id}`, 'address books: could not ask a directory', { book: book.id, error }) })
+  cached.get(key, () => queued(work), { fresh: DIRECTORY_ANSWER_FRESH, retry: RETRY_FAILED_READ_AFTER, fallback, failed: (error) => log.failing(`directory ${book.id}`, 'address books: could not ask a directory', { book: book.id, error }) })
 
-/** The directory groups that have an address, across all directories. */
 export async function directoryGroups() {
   const found = await Promise.all(directories().map((book) => inDirectory(`${book.id} groups`, book, () => ldap.groups(book), []).then((list) => list.map((g) => ({ ...g, book: book.id })))))
   return found.flat()
 }
 
-/** The members of the directory group at `address`, from the first directory that has it; null if none does. */
 export async function directoryMembers(address: string) {
   for (const group of await directoryGroups()) {
     if (group.address !== address) continue
@@ -233,7 +195,6 @@ export async function directoryMembers(address: string) {
   return null
 }
 
-/** People in the directories whose name or address contains every word of `text`, one per address. */
 export async function search(text: string) {
   const found = await Promise.all(
     directories().map((book) =>
@@ -248,17 +209,12 @@ export async function search(text: string) {
   return [...people.values()]
 }
 
-/** The CardDAV books a new contact can be saved to: those with a writable address book. */
 export async function writable() {
   const found: { id: string; name: string }[] = []
   for (const book of cardBooks()) if ((await contactsOf(book)).books.some((b) => b.writable)) found.push({ id: book.id, name: book.name })
   return found
 }
 
-/**
- * Runs `work` on the CardDAV book `id`, then invalidates the cached read even if `work` failed, so a card changed
- * elsewhere meanwhile is written against its current ETag.
- */
 async function writeTo<T>(id: string, work: (book: Book) => Promise<T>) {
   const book = cardBooks().find((b) => b.id === id)
   if (!book) throw new Error(t('That address book is no longer there.'))
@@ -269,17 +225,14 @@ async function writeTo<T>(id: string, work: (book: Book) => Promise<T>) {
   }
 }
 
-/** The first writable address book in a CardDAV book. */
 async function writableIn(book: Book) {
   const into = (await contactsOf(book)).books.find((b) => b.writable)
   if (!into) throw new Error(t('{name} has no address book Dispatch may add to.', { name: book.name }))
   return into
 }
 
-/** Creates an empty group in the first writable address book of `id`; returns its group id, as `groups` lists it. */
 export const newGroup = (id: string, name: string) => writeTo(id, async (book) => groupId(book, { uid: await carddav.addGroup(book, (await writableIn(book)).remote, name) }))
 
-/** Adds someone to a group (creating their card first if the group's address book lacks one) or removes an address from it. */
 export const changeGroup = (id: string, group: string, { add, remove }: { add?: { address: string; name?: string }; remove?: string }) =>
   writeTo(id, async (book) => {
     const { contacts, groups: found } = await contactsOf(book)
@@ -297,7 +250,6 @@ export const changeGroup = (id: string, group: string, { add, remove }: { add?: 
     }
   })
 
-/** Renames a group of the book `id` (by its id from `groups`), or deletes it when `rename` is empty. */
 export const changeGroupCard = (id: string, group: string, { rename }: { rename?: string | null }) =>
   writeTo(id, async (book) => {
     const target = (await contactsOf(book)).groups.find((g) => groupId(book, g) === group)
@@ -305,7 +257,6 @@ export const changeGroupCard = (id: string, group: string, { rename }: { rename?
     await (rename ? carddav.rewrite(book, target, withName(target.card, rename)) : carddav.remove(book, target))
   })
 
-/** Rewrites the card at `href`, or else the one with `address`, in the book `id` with `fields` (see `withContact`). */
 export const editContact = (id: string, address: string, fields: Parameters<typeof withContact>[1], href?: string) =>
   writeTo(id, async (book) => {
     const card = (await contactsOf(book)).contacts.find((c) => (href ? c.href === href : c.addresses.includes(address)))
@@ -313,13 +264,11 @@ export const editContact = (id: string, address: string, fields: Parameters<type
     await carddav.rewrite(book, card, withContact(card.card, fields))
   })
 
-/** Adds a card to the book's first writable address book. */
 export const addContact = (id: string, person: Parameters<typeof carddav.add>[2]) =>
   writeTo(id, async (book) => {
     await carddav.add(book, (await writableIn(book)).remote, person)
   })
 
-/** Deletes the card at `href` from the book `id` after moving its group memberships to the card at `into`; a missing card is a no-op. */
 export const deleteContact = (id: string, href: string, into: string) =>
   writeTo(id, async (book) => {
     const { contacts, groups } = await contactsOf(book)
@@ -332,7 +281,6 @@ export const deleteContact = (id: string, href: string, into: string) =>
     await carddav.remove(book, card)
   })
 
-/** The picture on the card at `href` in the book `id`, or null. */
 export async function cardPicture(id: string, href: string): Promise<Picture | null> {
   const book = cardBooks().find((b) => b.id === id)
   const photo = book && (await contactsOf(book)).contacts.find((c) => c.href === href)?.photo

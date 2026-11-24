@@ -18,7 +18,6 @@ vi.mock('./identities.ts', { spy: true })
 vi.mock('./folders.ts', { spy: true })
 vi.mock('./sieve.ts', { spy: true })
 
-// What the APIs answer: by method and path, JSON or a status.
 let routes
 let calls
 const fetch = vi.fn(async (url, init = {}) => {
@@ -215,7 +214,6 @@ describe('sieveScript', () => {
     const at = (part) => text.indexOf(part)
     expect(at('addflag "\\\\Flagged"')).toBeLessThan(at('fileinto "Work"'))
     expect(at('addflag "\\\\Seen"')).toBeLessThan(at('fileinto "Work"'))
-    // One chain, so that mail is filed once; nothing ends the script, so the one active before still runs on all mail.
     expect(text).toContain('fileinto "Work";\n} elsif allof (header :contains "subject" "invoice") {\n  fileinto "Money";\n}')
     expect(text).not.toContain('stop;')
     expect(at('fileinto "Money"')).toBeLessThan(at('include :personal "mine"'))
@@ -267,7 +265,6 @@ describe('filters', () => {
 
   it('keeps a Gmail filter saved unchanged', async () => {
     routes['GET labels'] = labels
-    // As Gmail gives a filter back: its labels in its own order, and no Inbox to leave for mail it trashes.
     routes['GET settings/filters'] = {
       filter: [
         { id: 'f1', criteria: { from: 'shop.com' }, action: { addLabelIds: ['Label_1'], removeLabelIds: ['UNREAD', 'INBOX'] } },
@@ -375,7 +372,6 @@ describe('filters', () => {
 })
 
 describe('the filters blocked senders share', () => {
-  /** Outlook's rules as Graph keeps them, made, changed and deleted through it. */
   function outlook(rules = []) {
     routes['GET me/mailFolders/inbox'] = { id: 'in' }
     routes['GET me/mailFolders/junkemail'] = { id: 'junk' }
@@ -405,7 +401,6 @@ describe('the filters blocked senders share', () => {
       conditions: { fromAddresses: [{ emailAddress: { address: 'spam@a.example' } }, { emailAddress: { address: 'spam@b.example' } }] },
       actions: { moveToFolder: 'junk', markAsRead: true },
     })
-    // Settings lists the user's own filters, not blocking's.
     updateSettings({ blockFilters: { [a.id]: made } })
     expect((await mailbox.filters(a)).rules).toEqual([{ id: 'r1', when: { from: 'news' }, then: { read: true } }])
     expect((await mailbox.filters(a)).foreign).toEqual([])
@@ -451,7 +446,6 @@ describe('the filters blocked senders share', () => {
     expect(kept.map((f) => [f.id, f.senders.length])).toEqual([['f1', 50], ['f2', 1]])
     expect(made[0].criteria.from).toBe(many.slice(0, 50).join(' OR '))
     expect(made[0].action).toEqual({ addLabelIds: ['TRASH'], removeLabelIds: ['INBOX', 'UNREAD'] })
-    // Fifty fit in one again: the first is made anew, the second goes.
     const fewer = await mailbox.setBlocked(a, many.slice(1), kept)
     expect(fewer.map((f) => [f.id, f.senders.length])).toEqual([['f3', 50]])
     expect(made.map((f) => f.id)).toEqual(['f3'])
@@ -468,7 +462,6 @@ describe('the filters blocked senders share', () => {
     expect(matches(localRules()[a.id][0], { from: { address: 'other@b.example' } })).toBe(false)
     const script = (paths) => mailbox.sieveScript({ rules: localRules()[a.id] }, { extensions: ['fileinto', 'imap4flags'], paths })
     expect(script({ trash: 'Trash', spam: 'Junk' })).toContain('if allof (address :all :is "from" ["spam@a.example", "spam@b.example"]) {\n  fileinto "Junk";\n}')
-    // A host with no Spam folder: to Trash.
     expect(script({ trash: 'Trash' })).toContain('fileinto "Trash";')
   })
 })

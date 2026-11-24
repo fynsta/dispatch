@@ -11,21 +11,11 @@ import { sourceOf } from './sources.ts'
 import type { Fields } from './sources.ts'
 import { doer, say, told, wait, waitingOf } from './writing.ts'
 
-// Keep a copy: someone saved in one place whose mail also comes to an account with contacts of its own, which has no
-// contact for them, is offered a copy there. The copy is linked to the contact, so links.ts keeps the two in sync.
-// Keep apart turns the offer down for good for that account.
-
 type CopyAction = Fields & { place: { account: string }; from: Where; address: string }
 
-/** Settings key of the offers turned down, each `${address} ${account id}`. */
 const APART = 'keptApart'
 const apart = (): string[] => settings()[APART] ?? []
 
-/**
- * The accounts among `mailIn` (where mail with them is) that are offered a copy of the saved contact with `address`:
- * those with contacts of their own that hold no contact with any of `addresses`, aren't being copied to, and weren't
- * turned down. None while the contact itself waits to be written, as a copy is linked to it by its id.
- */
 export async function copyPlaces(address: string, addresses: string[], mailIn: string[]): Promise<string[]> {
   const contact = (await savedContacts()).get(address)
   if (!contact?.place?.contact) return []
@@ -42,7 +32,6 @@ const hasContacts = (accountId: string) => {
   return Boolean(account && sourceOf(account))
 }
 
-/** Queues a copy of the saved contact with `address` in the account, linked to it. Throws at once when the account lacks the permission, so it can be requested. */
 export async function keepCopy(address: string, accountId: string) {
   address = addressKey(address)
   const from =(await savedContacts()).get(address)?.place
@@ -56,7 +45,6 @@ export async function keepCopy(address: string, accountId: string) {
   told()
 }
 
-/** Turns down copying the contact with `address` to each of `accounts`; they aren't offered again. */
 export function keepApart(address: string, accounts: string[]) {
   address = addressKey(address)
   updateSettings({ [APART]: [...new Set([...apart(), ...accounts.map((id) => `${address} ${id}`)])] })
@@ -70,7 +58,6 @@ doer<CopyAction>('copy', {
     const source = sourceOf(account)
     if (!source) throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
     const contact = await source.save(account, { address, name: fields.name, organization: fields.organization })
-    // Linked before it is read again, so it is never offered as a duplicate.
     link([from, { account: account.id, contact }])
     await source.edit(account, contact, fields)
     const picture = await contactPicture(from).catch(() => null)

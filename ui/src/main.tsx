@@ -7,7 +7,6 @@ import { ComposeWindow } from './compose/ComposeWindow'
 import { MenuBar } from './menubar/MenuBar'
 import './styles.css'
 
-// Draft windows and the menu bar popover have no splash.
 if (draftWindow || menubarWindow) document.getElementById('splash')?.remove()
 
 await openSession()

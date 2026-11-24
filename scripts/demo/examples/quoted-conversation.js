@@ -1,5 +1,3 @@
-// A reply that brings the user into a conversation they weren't in shows the mails it quotes as messages of their own,
-// and one of them is answered directly.
 async ({ sleep, until, $, say, press, keyHere, click, top, typeIn, sent }) => {
   const seen = []
   const messages = () => [...document.querySelectorAll('.conversation .reader-message')]

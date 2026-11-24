@@ -1,5 +1,3 @@
-// Menus and lists that open move: a right-click menu grows out of the pointer and fades when closed, the picked item
-// still lit; an address's suggestions drop out of the field.
 async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field, compose, menuItem }) => {
   const seen = []
   const motion = (el) => el && `${getComputedStyle(el).animationName} from ${getComputedStyle(el).transformOrigin}`

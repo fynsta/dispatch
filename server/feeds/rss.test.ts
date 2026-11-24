@@ -72,7 +72,6 @@ describe('reading feeds', () => {
         text: 'The whole post & more.',
       },
       {
-        // Without a guid, its link is what it is known by.
         key: 'https://example.com/first',
         title: 'First post',
         author: null,
@@ -101,7 +100,6 @@ describe('reading feeds', () => {
         <link rel="related" href="https://other.example/"/><id>b</id></entry></feed>`
     const [linked, own] = readFeed(atom, 'https://daringfireball.net/feeds/main').items
     expect(linked).toMatchObject({ link: 'https://daringfireball.net/linked/review', external: 'https://www.theverge.com/review' })
-    // A related page on another site is only related: the post is its alternate link, about nothing elsewhere.
     expect(own.link).toBe('https://daringfireball.net/2026/post')
     expect(own.external).toBeUndefined()
 
@@ -124,7 +122,6 @@ ${ending}]]></content></entry></feed>`
     const [starred] = readFeed(df(star), 'https://daringfireball.net/feeds/main').items
     expect(starred.html?.trim()).toBe('<p>Jay Peters, The Verge:</p>\n\n<blockquote><p>Words.</p></blockquote>')
     expect(starred.text).not.toContain('★')
-    // A post about the site's own podcast is the episode's page, and its ★ still the post's.
     const [podcast] = readFeed(df(star, 'https://daringfireball.net/thetalkshow/2026/10/25/ep-456'), 'https://daringfireball.net/feeds/main').items
     expect(podcast.link).toBe('https://daringfireball.net/thetalkshow/2026/10/25/ep-456')
     expect(podcast.text).not.toContain('★')
@@ -148,10 +145,8 @@ ${ending}]]></content></entry></feed>`
       <SPAN><B><A HREF="${story}">No &ldquo;financial payoff&rdquo; from AI outside of tech</A></B></SPAN>&nbsp; &mdash;&nbsp; Despite massive investments, none.</P>`
     const techmeme = (title, link = 'https://www.techmeme.com/261024/p9#a261024p9') =>
       `<?xml version="1.0"?><rss version="2.0"><channel><title>Techmeme</title><link>https://www.techmeme.com/</link><item><title>${title}</title><link>${link}</link><description><![CDATA[${said}]]></description></item></channel></rss>`
-    // Its title's quotes are straight, the headline's curly.
     const [item] = readFeed(techmeme('No &quot;financial payoff&quot; from AI outside of tech (Torsten Slok/Apollo Global Management)'), 'https://www.techmeme.com/feed.xml').items
     expect(item).toMatchObject({ link: 'https://www.techmeme.com/261024/p9#a261024p9', external: story })
-    // A link whose words aren't the title is only a link, and an item that is the article already is about nothing elsewhere.
     expect(readFeed(techmeme('Something else'), 'https://www.techmeme.com/feed.xml').items[0].external).toBeUndefined()
     expect(readFeed(techmeme('No “financial payoff” from AI outside of tech', story), 'https://www.techmeme.com/feed.xml').items[0].external).toBeUndefined()
   })
@@ -166,7 +161,6 @@ ${ending}]]></content></entry></feed>`
     const keys = feed.items.map((i) => i.key)
     expect(keys[0]).toBe('same')
     expect(new Set(keys).size).toBe(3)
-    // The same each time it is read, so that they are not new again.
     expect(readFeed(rss(`<item><title>B</title><link>https://ex.org/b</link><guid>same</guid></item><item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item>`), 'https://ex.org/feed').items[0].key).toBe('same')
     expect(readFeed(rss(`<item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item><item><title>B</title><link>https://ex.org/b</link><guid>same</guid></item>`), 'https://ex.org/feed').items[1].key).toBe(keys[1])
   })
@@ -192,8 +186,6 @@ ${ending}]]></content></entry></feed>`
     expect(plain.html).toBe(`<a href='https://ex.org/about'>Me</a> <img src="https://ex.org/2026/pic.png"> <a href="mailto:me@ex.org">Mail</a>`)
   })
 
-  // Substack's pictures, as its feeds and pages send them: commas inside each address of a srcset, which only the
-  // spaces before the next address separate.
   const substack = (w) => `https://substackcdn.com/image/fetch/$s_!0A8p!,w_${w},c_limit,f_auto/https%3A%2F%2Fs3.amazonaws.com%2Fpic.png`
   const pictures = `<img src="${substack(1456)}" srcset="${substack(424)} 424w, ${substack(848)} 848w,${substack(1456)} 1456w" sizes="auto, 100vw">`
 
@@ -241,7 +233,6 @@ ${ending}]]></content></entry></feed>`
     expect(article.html).toContain(`srcset="${substack(424)} 424w, ${substack(848)} 848w, ${substack(1456)} 1456w"`)
   })
 
-  // Next.js pages write srcSet, whose case linkedom keeps.
   it('makes a srcSet written in camelCase absolute', () => {
     const page = `<html><body><article><h1>A</h1><p>${'Words about sports. '.repeat(40)}</p><img alt="" srcSet="/_next/image?url=a.png&amp;w=1080 1x" src="/_next/image?url=a.png&amp;w=3840"><p>${'More words. '.repeat(40)}</p></article></body></html>`
     const article = readArticle(page, 'https://velvet.example/post')
@@ -304,18 +295,15 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
       ['Di, 03 Mär 2026 08:00:00 +0100', '2026-03-03T07:00:00.000Z'],
       ['mié, 23 dic 2026 16:52:56 +0100', '2026-12-23T15:52:56.000Z'],
       ['vr, 23 mei 2026 16:52:56 +0200', '2026-05-23T14:52:56.000Z'],
-      // A comment after the zone, and offsets as UTC+2 and +01.
       ['Tue, 20 Oct 2026 10:00:00 -0500 (EST)', '2026-10-20T15:00:00.000Z'],
       ['Tue, 20 Oct 2026 10:00:00 UTC+2', '2026-10-20T08:00:00.000Z'],
       ['Tue, 20 Oct 2026 10:00:00 GMT+0530', '2026-10-20T04:30:00.000Z'],
       ['2026-10-20T10:00:00+01', '2026-10-20T09:00:00.000Z'],
-      // Without a zone, as UTC, wherever this Mac is.
       ['2004-07-08 23:56:58', '2004-07-08T23:56:58.000Z'],
       ['2004-07-08 23:56:58.0', '2004-07-08T23:56:58.000Z'],
       ['Sun Jan  4 16:29:06 2004', '2004-01-04T16:29:06.000Z'],
       ['Thu, 01 Jan 2004', '2004-01-01T00:00:00.000Z'],
       ['2026-10-23T16:52:56Z', '2026-10-23T16:52:56.000Z'],
-      // Read as years no feed was written in.
       ['22013', null],
       ['031231', null],
       ['-0312', null],
@@ -398,7 +386,6 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     )
     expect(feed.title).toBe('The Feed')
     expect(feed.items.map((i) => i.title)).toEqual(['Example Atom & more', 'A bold title', 'Old XHTML', 'Naked'])
-    // Markup written into plain text is read as the HTML it is.
     expect(feed.items[3].html).toBe('Example <b>Atom</b>')
   })
 
@@ -585,7 +572,6 @@ describe('OPML', () => {
     expect(readOpml(opml).feeds).toEqual([
       { url: 'https://ars.example/feed', title: 'Ars & more', folder: 'Tech' },
       { url: 'https://two.example/rss', title: 'Only a title', folder: 'Tech' },
-      // A folder in a folder is the outer one's: Dispatch keeps one level of them.
       { url: 'https://three.example/rss', title: 'Three', folder: 'Tech' },
     ])
     expect(readOpml('<opml><body><outline type="rss" text="Loose" xmlUrl="https://loose.example/rss"/></body></opml>').feeds).toEqual([
@@ -620,7 +606,6 @@ describe('OPML', () => {
     expect(opml).toContain('xmlUrl="https://a.example/feed?x=1&amp;y=2" htmlUrl="https://a.example/"')
     expect(opml).toContain('<outline text="News &amp; such" title="News &amp; such">')
     expect(readOpml(opml).feeds).toEqual(feeds.map(({ url, title, folder }) => ({ url, title, folder })))
-    // An empty folder is an outline with nothing in it.
     expect(toOpml(feeds, new Date(), ['Later', 'News & such']).match(/<outline text="[^"]*" title="[^"]*">/g)).toEqual([
       '<outline text="News &amp; such" title="News &amp; such">',
       '<outline text="Later" title="Later">',

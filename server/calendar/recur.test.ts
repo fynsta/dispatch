@@ -6,7 +6,6 @@ const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const calendar = (...events) => calendarOf(crlf(['BEGIN:VCALENDAR', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR']))
 const at = (iso) => Date.parse(iso)
 
-// RFC 5545's examples are in New York; each gives its start and rule, and the occurrences it lists.
 const NY = 'America/New_York'
 const ny = (wall) => time({ name: 'DTSTART', params: { TZID: NY }, value: wall }).at
 const starts = (start, rule, { from = '1997-01-01', to = '2001-01-01', extra = [] } = {}) => {
@@ -26,7 +25,6 @@ describe('occurrencesOf, by RFC 5545’s examples', () => {
 
   it('keeps 9:00 when winter time begins', () => {
     expect(starts('19970902T090000', 'FREQ=WEEKLY;COUNT=10')).toEqual(days('19970902', '19970909', '19970916', '19970923', '19970930', '19971007', '19971014', '19971021', '19971028', '19971104'))
-    // 28 October is after the change: 9:00 is 14:00 UTC there, not 13:00.
     expect(ny('19971028T090000')).toBe('1997-10-28T14:00:00.000Z')
   })
 
@@ -130,7 +128,6 @@ describe('occurrencesOf', () => {
   })
 
   it('ends a series at an UNTIL in UTC on the day it names', () => {
-    // The end of the 22nd in UTC is already the 23rd in Berlin, where the 23rd starts before it.
     const found = window(['UID:x', 'DTSTART;VALUE=DATE:20261020', 'RRULE:FREQ=DAILY;UNTIL=20261022T235959Z'], '2026-10-01', '2026-11-01')
     expect(found.map((o) => o.start)).toEqual(['2026-10-20', '2026-10-21', '2026-10-22'])
   })
@@ -215,7 +212,6 @@ describe('a rule moved with its series', () => {
     expect(moved('FREQ=WEEKLY;BYDAY=MO;COUNT=3', '2026-10-26', '2026-10-27')).toBe('FREQ=WEEKLY;BYDAY=TU;COUNT=3')
     expect(moved('FREQ=WEEKLY;BYDAY=MO,WE,FR', '2026-10-26', '2026-10-25')).toBe('FREQ=WEEKLY;BYDAY=SU,TU,TH')
     expect(moved('FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU', '2026-10-24', '2026-10-25')).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=TU')
-    // Saturday and Sunday every other week, a day later, are still one weekend's Sunday and the Monday after it.
     const { events, zones } = calendar(['UID:x', 'DTSTART:20261025T090000Z', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=TU;COUNT=4'])
     expect(occurrencesOf(events[0], zones, at('2026-10-01'), at('2026-12-01')).map((o) => o.start.slice(0, 10))).toEqual(['2026-10-25', '2026-10-26', '2026-11-08', '2026-11-09'])
   })
@@ -225,7 +221,6 @@ describe('a rule moved with its series', () => {
     expect(moved('FREQ=MONTHLY;BYMONTHDAY=1,15', '2026-10-15', '2026-10-17')).toBe('FREQ=MONTHLY;BYMONTHDAY=3,17')
     expect(moved('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-10-31', '2026-10-30')).toBe('FREQ=MONTHLY;BYMONTHDAY=-2')
     expect(moved('FREQ=MONTHLY;BYDAY=-1FR', '2026-10-30', '2026-10-29')).toBe('FREQ=MONTHLY;BYDAY=-1TH')
-    // The first Monday, a day earlier, is the first Sunday; the last Friday, three days later, the first Monday after it.
     expect(moved('FREQ=MONTHLY;BYDAY=1MO', '2026-10-05', '2026-10-04')).toBe('FREQ=MONTHLY;BYDAY=1SU')
     expect(moved('FREQ=MONTHLY;BYDAY=-1FR', '2026-10-30', '2026-11-02')).toBe('FREQ=MONTHLY;BYDAY=1MO')
     expect(moved('FREQ=YEARLY;BYMONTH=10;BYDAY=-1SA', '2026-10-31', '2026-11-01')).toBe('FREQ=YEARLY;BYMONTH=11;BYDAY=1SU')

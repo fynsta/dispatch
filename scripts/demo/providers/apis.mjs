@@ -1,8 +1,3 @@
-// Google's and Microsoft's sign-in and APIs as the demo backend (backend.mjs) gets them: answered in this process, in place
-// of fetch, so nothing leaves this Mac. Each account has the scopes signing in gives it (the PERMISSIONS asked for at
-// sign-in) and those the seed's `allowed` names; signing in again adds what it asked for, once the driver clicks Allow on
-// the consent screen that `consent()` in helpers.js draws from `pending`. Contacts are the seed's, and Save to contacts adds
-// to them, which `created` lists for run.sh to print.
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { documentOf } from '../../../server/mail/doclinks.ts'
@@ -16,7 +11,6 @@ import { dayAt } from '../seeding.mjs'
 const GOOGLE_READ_CONTACTS = [GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE]
 const GRAPH_READ_CONTACTS = [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE]
 const MAILBOX = MAILBOX_SCOPES.split(' ')
-// What Microsoft asks for with every token, which needs no consent of its own here.
 const BASIC = new Set(PROVIDERS.microsoft.scope.split(' '))
 
 const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -24,7 +18,6 @@ const scopeShort = (status) => answer({ error: { code: status, message: 'Request
 const graphDenied = () => answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
 const driveDenied = () => answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403)
 const notInDemo = () => answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
-/** A mailbox's inbox and archive at `rest` (mailFolders/…), as Graph gives them, with IDs that start with `prefix`. */
 function mailFolders(rest, prefix = '') {
   const folder = (name) => ({ id: `${prefix}${name.toLowerCase()}-id`, displayName: name, childFolderCount: 0 })
   if (rest === 'mailFolders/inbox') return answer(folder('Inbox'))
@@ -34,36 +27,10 @@ function mailFolders(rest, prefix = '') {
 }
 const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' })).toString('base64url'), 'demo'].join('.')
 
-/**
- * The providers for `accounts` ({ kind, name, email } each), with `contacts` (by account address: { saved, other }, each a
- * list of { name, email, organization }, a saved one with the names of the Google `groups` (labels) it is in), `allowed`
- * (by account address: PERMISSIONS ids granted besides sign-in's and calendars, which every account has) and `denied` (by
- * account address: those of these it didn't allow).
- * `taskLists` (by account address: lists as test/fake-tasks.ts takes them, Google's or Microsoft's by the account's kind)
- * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
- * account address: [{ link, name, shared }]) are the documents its Drive or OneDrive has, which their links are named by;
- * `shared` lists who may open one, the addresses or 'anyone', and without it Dispatch isn't told. Files put in a Drive or
- * OneDrive to go as links land in `uploaded`, by account address.
- * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
- * API sends as Gmail would. `meetings` (by Message-ID: { type, subject, day, at, minutes, location }) are what Exchange
- * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'; a
- * request links to the event of the account's `calendars` at its time.
- * `busy` (by address: [{ day, at, minutes }]) is when other people are busy, as Google's freeBusy and Graph's getSchedule
- * tell it; whoever it leaves out, neither shows.
- * `groups` (by account address: [{ name, address, subclass }]) are the groups and distribution lists Graph's /me/people
- * has for a Microsoft account once it allows People.Read; `subclass` is Graph's, 'UnifiedGroup' or 'PublicDistributionList'.
- * `shared` are Microsoft shared mailboxes ({ email, members, send }), whose folders Graph lists and which it sends from for their
- * members once they allow shared mailboxes, as `send` lets them (true, Send As; 'behalf', only on its behalf; false, neither);
- * `outlookMail.sent(from, raw)` files what Graph sends in the Sent Items of the
- * mailbox it went from.
- * Days in the seed count from the midnight `zero`.
- * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
- */
 export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
-      // With `welcome`, nothing is granted until the consent screen allows it, mail too.
       const given = PERMISSIONS[a.kind].filter((p) => (p.atSignIn || p.id === 'calendars') && !denied[a.email]?.includes(p.id)).map((p) => p.id)
       const ids = new Set(welcome ? [] : [...given, ...(allowed[a.email] ?? [])])
       return [a.email, new Set([...(a.kind === 'google' && !welcome ? [GMAIL_SCOPE] : []), ...PERMISSIONS[a.kind].filter((p) => ids.has(p.id)).flatMap((p) => p.scopes)])]
@@ -72,8 +39,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   const book = new Map(accounts.map((a) => [a.email, { saved: [...(contacts[a.email]?.saved ?? [])], other: [...(contacts[a.email]?.other ?? [])] }]))
   const created = []
   const uploaded = []
-  const folders = new Map() // address → Drive's ID of the Dispatch folder Dispatch made
-  const uploading = new Map() // upload address → { email, name, kind }
+  const folders = new Map()
+  const uploading = new Map()
   const pending = []
   const tasks = fakeTasks()
   for (const [thread, messageId] of Object.entries(threads)) tasks.threads.set(thread, messageId)
@@ -81,28 +48,24 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   let signIns = 0
 
   const has = (email, scopes) => scopes.some((s) => granted.get(email)?.has(s))
-  // Tokens say whose they are: `demo:<address>`, whatever they are for.
   const whose = (init) => String(new Headers(init?.headers).get('authorization') ?? '').replace(/^Bearer demo:/, '')
 
   function token(provider, form) {
     if (form.get('grant_type') === 'authorization_code') {
-      // The code is the consent screen's: whose, and what was allowed.
       const [, email, scopes] = form.get('code').split(':')
       for (const s of Buffer.from(scopes, 'base64url').toString().split(' ')) granted.get(email)?.add(s)
       return answer({ access_token: `demo:${email}`, refresh_token: `demo:${email}`, id_token: idToken(email), expires_in: 3600, scope: [...granted.get(email)].join(' ') })
     }
     const email = form.get('refresh_token').replace(/^demo:/, '')
     if (provider === 'microsoft') {
-      // Microsoft gives a token only for what was consented to, as AADSTS65001 says otherwise.
       const wanted = (form.get('scope') ?? '').split(' ').filter((s) => s && !BASIC.has(s))
       if (wanted.some((s) => !granted.get(email)?.has(s)))
+        // Microsoft gives a token only for what was consented to.
         return answer({ error: 'invalid_grant', error_description: 'AADSTS65001: The user or administrator has not consented to use the application with ID demo.' }, 400)
     }
     return answer({ access_token: `demo:${email}`, expires_in: 3600, scope: [...granted.get(email)].join(' ') })
   }
 
-  // A contact's `fields` are what the People API keeps of it besides, as it gives them: phoneNumbers, birthdays and so on;
-  // `emails`, its other addresses. One is named by its `id`, else its `email`, else its name.
   const resourceOf = (c) => `people/${c.id ?? c.email ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   const googlePerson = (c) => ({
     resourceName: resourceOf(c),
@@ -115,11 +78,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     memberships: ['myContacts', ...(c.groups ?? [])].map((g) => ({ contactGroupMembership: { contactGroupResourceName: groupName(g) } })),
   })
   const groupName = (label) => `contactGroups/${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
-  // Labels made in the demo, which no contact is in yet, by account.
   const labelsMade = new Map()
   const labelsOf = (email) => [...new Set([...book.get(email).saved.flatMap((c) => c.groups ?? []), ...(labelsMade.get(email) ?? [])])]
 
-  // Gmail's settings, which keep what is written to them, and the calendars, as the seed gives them.
   const outlook = new Map(accounts.filter((a) => a.kind === 'microsoft').map((a) => [a.email, { rules: [], reply: { status: 'disabled', externalAudience: 'all', internalReplyMessage: '', externalReplyMessage: '' } }]))
   const settings = new Map(accounts.map((a) => [a.email, { vacation: { enableAutoReply: false, ...vacation[a.email] }, filters: [], sendAs: [{ sendAsEmail: a.email, displayName: a.name, isPrimary: true, verificationStatus: 'accepted', signature: signatures[a.email] ? `<div>${signatures[a.email]}</div>` : '' }] }]))
   const at = (day, time, minutes = 0) => new Date(dayAt(zero, day, time).getTime() + minutes * 60_000).toISOString()
@@ -145,8 +106,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     }
   }
 
-  // What Gmail's API is given to send: its metadata, with the conversation's thread ID, then the message as it is. Nothing
-  // goes further than the backend's log and the account's Sent Mail.
   function gmailSend(init, email) {
     const body = Buffer.from(init.body)
     const boundary = new Headers(init.headers).get('content-type').match(/boundary=(\S+)/)[1]
@@ -160,15 +119,10 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return answer({ id: `sent${Date.now()}`, threadId: threadId ?? `thread${Date.now()}`, labelIds: ['SENT'] })
   }
 
-  // Who is busy when, as the seed's `busy` gives it; anyone it leaves out keeps their calendar to themselves.
   const busyOf = (address) => busy[address]?.map((b) => ({ start: at(b.day, b.at), end: at(b.day, b.at, b.minutes) })) ?? null
 
-  // Google's events as changed in the demo, by ID: what a PATCH gave them, as Google keeps it.
   const patched = new Map()
-  // The events made in the demo, { calendar, event } as Google keeps them.
   const made = []
-  // An event's `files` ({ name, url, type }) are the Drive files it links to; `organizer` ({ name, email }) invites the
-  // account to it, and `zone` is the IANA zone its times are given in.
   function calendarApi(url, init, email) {
     const path = url.pathname.replace('/calendar/v3/', '')
     if (path === 'freeBusy' && init?.method === 'POST') {
@@ -204,22 +158,17 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const items = (calendar?.events ?? []).map((e, i) => {
       const id = `${calendar.id.split('@')[0]}-e${i}`
       const attachments = (e.files ?? []).map((f) => ({ fileUrl: f.url, title: f.name, mimeType: f.type }))
-      // `fromGmail`, one Gmail made from a mail, which says only what Google says of those to other apps.
       const gmail = e.fromGmail && { eventType: 'fromGmail', description: 'To see detailed information for automatically created events like this one, use the official Google Calendar app. https://g.co/calendar' }
-      // `birthday`, one Google made of a contact's birthday, a day each year.
       const day = (n) => at(n, '00:00').slice(0, 10)
       const times = e.birthday ? { start: { date: day(e.day) }, end: { date: day(e.day + 1) }, recurrence: ['RRULE:FREQ=YEARLY'], eventType: 'birthday', transparency: 'transparent' } : { start: { dateTime: at(e.day, e.at), timeZone: e.zone }, end: { dateTime: at(e.day, e.at, e.minutes), timeZone: e.zone } }
       const organizer = e.organizer ? { email: e.organizer.email, displayName: e.organizer.name } : { email }
       return { id, status: 'confirmed', summary: e.summary, location: e.location, ...times, updated: new Date().toISOString(), organizer, attachments, ...gmail, ...patched.get(id) }
     })
     items.push(...made.filter((m) => m.calendar === calendarId).map((m) => ({ ...m.event, updated: new Date().toISOString(), ...patched.get(m.event.id) })))
-    // Since its token, the events changed in the demo; at first, those not deleted.
     const since = url.searchParams.get('syncToken')
     return answer({ items: since ? items.filter((e) => patched.has(e.id)) : items.filter((e) => e.status !== 'cancelled'), nextSyncToken: 'events' })
   }
 
-  // The contacts as they were when each sync token was given, by the token: asked with one, only those changed since come,
-  // and those deleted marked so, as the People API does.
   const synced = new Map()
   function connections(email, url) {
     const all = book.get(email).saved.map(googlePerson)
@@ -254,7 +203,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
         ],
       })
     }
-    // Who is in a label, changed by the contacts' names for them, people/<address>.
     const modify = path.match(/^(contactGroups\/[^/]+)\/members:modify$/)
     if (modify && init?.method === 'POST') {
       if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
@@ -276,7 +224,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       created.push({ account: email, provider: 'google', ...contact })
       return answer(googlePerson(contact))
     }
-    // A contact deleted, or given a picture.
     const own = path.match(/^(people\/[^:]+):(deleteContact|updateContactPhoto)$/)
     const which = own && book.get(email).saved.findIndex((c) => resourceOf(c) === own[1])
     if (own && which >= 0 && ['DELETE', 'PATCH'].includes(init?.method)) {
@@ -285,7 +232,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       console.log(`demo-contacts: ${email} ${own[2] === 'deleteContact' ? 'deleted' : `gave a picture (${Buffer.from(JSON.parse(init.body).photoBytes, 'base64').length} bytes) to`} ${contact.name}`)
       return answer({})
     }
-    // A contact read whole, and changed: the fields `updatePersonFields` names, as given.
     const update = path.match(/^(people\/[^:]+)(:updateContact)?$/)
     const contact = update && book.get(email).saved.find((c) => resourceOf(c) === update[1])
     if (contact && !update[2]) return answer(googlePerson(contact))
@@ -304,18 +250,10 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return notInDemo()
   }
 
-  // Events deleted through Graph, by their IDs, which the delta leaves out from then on.
   const deleted = new Set()
-  // Invitations answered through Graph, by their IDs, as Graph's response, which the delta gives again.
   const answered = new Map()
-  // The events made through Graph, as Graph answered them, in the order made, each with its calendar.
   const madeEvents = []
 
-  // A Microsoft account's calendars through Graph, as the seed gives them. An event with `weeks` repeats weekly that many
-  // times, and its occurrences come from the delta as Graph sends them: no more than their times and their series, which
-  // /me/events/<id> gives. One with an `organizer` ({ name, email }) invites the account, which said yes, or as `answer`
-  // says, Graph's response ('notResponded', say), with the `guests` ({ name, email }) invited besides; `cancelled`, the
-  // organizer called it off, and Graph marks it so, its title as Outlook puts it.
   function meetingEvent(email, meeting) {
     const found = calendarsOf(email).flatMap((c, ci) => (c.events ?? []).map((e, ei) => ({ e, id: `AAMk-cal${ci}-e${ei}` }))).find(({ e }) => e.day === meeting.day && e.at === meeting.at)
     return found ? { id: found.id, type: found.e.weeks ? 'seriesMaster' : 'singleInstance' } : null
@@ -341,8 +279,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const views = new Map(mine.map((c) => [c.id, [...viewOf(c), ...madeIn(c.id)]]))
     const deltaLink = (calendar) => `https://graph.microsoft.com/v1.0/me/calendars/delta?calendar=${encodeURIComponent(calendar)}&made=${madeEvents.length}`
     if (path === 'me/calendars') return answer({ value: mine.map((c) => ({ id: c.id, name: c.name, hexColor: c.color, canEdit: true })) })
-    // The delta link, asked again, says which of the calendar's events were deleted since, and gives those answered and
-    // those made since it was given.
     if (path === 'me/calendars/delta') {
       const calendar = url.searchParams.get('calendar')
       const gone = calendar ? [...deleted].filter((id) => id.startsWith(`${calendar}-`)).map((id) => ({ id, '@removed': { reason: 'deleted' } })) : []
@@ -385,7 +321,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
 
   async function graph(url, init, email) {
     const path = url.pathname.replace('/v1.0/', '')
-    // Sending, from the signed-in mailbox or a shared one, as base64 MIME; Exchange files the copy where it went from.
     const sending = path.match(/^(?:me|users\/([^/]+))\/sendMail$/)
     if (sending && init?.method === 'POST') {
       const from = sending[1] ? decodeURIComponent(sending[1]) : email
@@ -394,12 +329,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       if (sending[1]) {
         if (!has(email, [SHARED_SEND_SCOPE])) return graphDenied()
         const mailbox = shared.find((m) => m.email === from)
-        // `send`: true (Send As, the default), 'behalf' (Send on Behalf only) or false (neither).
         if (!mailbox?.members.includes(email) || (mailbox.send ?? true) !== true) return refuse()
       } else {
         if (!has(email, [GRAPH_SEND_SCOPE])) return graphDenied()
-        // From another address, as Exchange does: on that mailbox's behalf, for a member with Send on Behalf, with them as
-        // Sender and the copy in their own Sent Items.
         const said = raw.toString('utf8').match(/^From:.*<([^>]+)>/im)?.[1] ?? raw.toString('utf8').match(/^From:\s*(\S+@\S+)/im)?.[1]
         if (said && said.toLowerCase() !== email) {
           const mailbox = shared.find((m) => m.email === said.toLowerCase())
@@ -411,14 +343,11 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       outlookMail?.sent(from, raw)
       return new Response(null, { status: 202 })
     }
-    // The groups among whom the account writes to, which Graph's /me/people filters for.
     if (path === 'me/people') {
       if (!has(email, [PEOPLE_SCOPE])) return graphDenied()
       const value = (groups[email] ?? []).map((g) => ({ displayName: g.name, scoredEmailAddresses: [{ address: g.address }], personType: { class: 'Group', subclass: g.subclass ?? 'UnifiedGroup' } }))
       return answer({ value })
     }
-    // A group by its address, and who is in it (a group's `members`, { name, address } each), for an account an admin let
-    // read groups' members.
     const all = Object.values(groups).flat()
     if (path === 'groups') {
       if (!has(email, GROUP_MEMBERS_SCOPES)) return graphDenied()
@@ -431,9 +360,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const found = all.find((g) => g.address === decodeURIComponent(ofGroup[1]))
       return answer({ value: (found?.members ?? []).map((m) => ({ displayName: m.name, mail: m.address })) })
     }
-    // A shared mailbox's folders, for its members, as their own are below.
     const other = path.match(/^users\/([^/]+)\/(.*)$/)
-    // A shared mailbox's calendars (the seed's `calendars` by its address), for members who allow them.
     if (other && /^calendars?\b|^events\b/.test(other[2])) {
       const mailbox = shared.find((m) => m.email === decodeURIComponent(other[1]))
       if (!mailbox?.members.includes(email) || !has(email, [SHARED_CALENDAR_SCOPE])) return graphDenied()
@@ -448,8 +375,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const fromCalendar = outlookCalendar(path, url, email, init)
       if (fromCalendar) return fromCalendar
     }
-    // Exchange's meeting messages, found by their Message-ID, as Mail.ReadBasic reads them; a message not about a meeting is
-    // a plain one.
     if (path === 'me/messages' && url.searchParams.get('$filter')) {
       if (!has(email, MAILBOX)) return graphDenied()
       const id = url.searchParams.get('$filter').match(/^internetMessageId eq '(.*)'$/)?.[1]?.replace(/''/g, "'")
@@ -479,17 +404,13 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       created.push({ account: email, provider: 'microsoft', ...contact })
       return answer({ ...body, id: contact.id }, 201)
     }
-    // An Outlook contact as Graph gives it, named once for good: `fields` are Graph's own besides, mobilePhone and so on,
-    // and `named` each address's own name, where one was written.
     const outlookPerson = (c) => ({ id: (c.id ??= `AAMk-${randomUUID().slice(0, 8)}`), displayName: c.name, emailAddresses: [c.email, ...(c.emails ?? [])].filter(Boolean).map((address) => ({ address, name: c.named?.[address] ?? c.name })), companyName: c.organization || null, jobTitle: c.title || null, ...c.fields })
     if (path === 'me/contacts') {
       if (!has(email, GRAPH_READ_CONTACTS)) return graphDenied()
-      // As outlook.ts finds a contact by an address: emailAddresses/any(a:a/address eq '…').
       const address = url.searchParams.get('$filter')?.match(/a\/address eq '(.*)'\)$/)?.[1]?.replace(/''/g, "'").toLowerCase()
       const saved = book.get(email).saved.filter((c) => !address || [c.email, ...(c.emails ?? [])].some((e) => e?.toLowerCase() === address))
       return answer({ value: saved.map(outlookPerson) })
     }
-    // One contact, read, changed, deleted or given a picture.
     const one = path.match(/^me\/contacts\/([^/]+)(\/photo\/\$value)?$/)
     const index = one ? book.get(email).saved.findIndex((c) => outlookPerson(c).id === decodeURIComponent(one[1])) : -1
     if (one && index >= 0) {
@@ -515,9 +436,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       }
       return answer(outlookPerson(contact))
     }
-    // No contact folders but the default one.
     if (path === 'me/contactFolders') return has(email, GRAPH_READ_CONTACTS) ? answer({ value: [] }) : graphDenied()
-    // The mailbox's own folders, inbox rules and automatic replies, which Outlook's filters and auto-reply sheets read and write.
     const own = outlook.get(email)
     if (own) {
       const folders = mailFolders(path.replace(/^me\//, ''))
@@ -531,11 +450,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       if (path === 'me/mailboxSettings/automaticRepliesSetting') return answer(own.reply)
       if (path === 'me/mailboxSettings' && init?.method === 'PATCH') return answer(Object.assign(own, { reply: JSON.parse(init.body).automaticRepliesSetting ?? own.reply }))
     }
-    // Pictures, colleagues and mail folders: none, as before an admin allows them.
     return notInDemo()
   }
 
-  /** A document's name, by Drive's file ID or the link Graph's shares have it by, where the account has it and allowed it. */
   function document(url, email) {
     const google = url.host === 'www.googleapis.com' && url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)
     const shared = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/shares\/u!([^/]+)\/driveItem$/)
@@ -546,13 +463,11 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     )
     const file = files[email]?.[at]
     if (!file) return answer({ error: { code: 404, message: 'File not found.' } }, 404)
-    // Who may open it, as Drive's permissions say, where the seed tells.
     const permissions = file.shared && [{ type: 'user', emailAddress: email }, ...file.shared.map((who) => (who === 'anyone' ? { type: 'anyone' } : { type: 'user', emailAddress: who }))]
     if (google) return answer({ name: file.name, ...(permissions && url.searchParams.get('fields')?.includes('permissions') && { permissions }) })
     return answer({ id: `doc-${at}`, name: file.name, parentReference: { driveId: 'drive' } })
   }
 
-  /** Who may open a OneDrive or SharePoint document, by the item ID its share gave, as Graph's permissions say. */
   function permissionsOf(url, email) {
     const item = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/drives\/drive\/items\/doc-(\d+)\/permissions$/)
     if (!item) return null
@@ -566,11 +481,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     })
   }
 
-  /** Files put in Drive or OneDrive, as Dispatch puts those too large to send, and the links to them. */
   async function uploads(url, init, email) {
     const method = init?.method ?? 'GET'
     const denied = (google) => (google ? scopeShort(403) : driveDenied())
-    // The file itself, to where starting the upload said, which is on the same path.
     if (url.host === 'www.googleapis.com' && method === 'PUT' && uploading.has(String(url))) {
       const { name } = uploading.get(String(url))
       const id = `up${uploaded.length + 1}DispatchDemo`
@@ -625,7 +538,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const fromCalendar = calendarApi(url, init, whose(init))
       if (fromCalendar) return fromCalendar
     }
-    // Tasks, once the account allowed them: Google says its scope is short, Microsoft that access is denied.
     const email = whose(init)
     const forTasks = url.host === 'tasks.googleapis.com' || (url.host === 'graph.microsoft.com' && url.pathname.startsWith('/v1.0/me/todo/'))
     if (forTasks && !has(email, [GOOGLE_TASKS_SCOPE, TASKS_SCOPE])) return url.host === 'tasks.googleapis.com' ? scopeShort(403) : graphDenied()
@@ -635,21 +547,14 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return notInDemo()
   }
 
-  /** Where Dispatch would open the provider's sign-in page in the browser: kept for the consent screen instead. */
   function openExternal(link) {
     const url = new URL(link)
     const provider = url.host === 'accounts.google.com' ? 'google' : 'microsoft'
     const email = url.searchParams.get('login_hint') ?? ''
-    // What the consent screen lists: all asked, mail included, but what the account has already allowed.
     const scopes = (url.searchParams.get('scope') ?? '').split(' ').filter((s) => s && !['openid', 'email', 'profile', 'offline_access'].includes(s) && !granted.get(email)?.has(s))
     pending.push({ id: ++signIns, provider, email, scopes, state: url.searchParams.get('state'), redirect: url.searchParams.get('redirect_uri') })
   }
 
-  /**
-   * A server on `port` for the driver, which the page may ask: GET /pending, the sign-in waiting for consent (or null);
-   * POST /allow?id= allows it and goes back to Dispatch, as the provider's page would; GET /created, the contacts saved;
-   * GET /uploaded, the files put in Drive and OneDrive; POST /contact?…, a contact changed as on a phone.
-   */
   function listen(port) {
     return createServer(async (req, res) => {
       const url = new URL(req.url, 'http://localhost')
@@ -657,7 +562,6 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       if (url.pathname === '/pending') return send(pending[0] ?? null)
       if (url.pathname === '/created') return send(created)
       if (url.pathname === '/uploaded') return send(uploaded)
-      // A contact changed as a phone would change it: the one with `email` in `account`, given a `title` and a `mobile` number.
       if (url.pathname === '/contact' && req.method === 'POST') {
         const q = url.searchParams
         const contact = book.get(q.get('account'))?.saved.find((c) => c.email === q.get('email'))

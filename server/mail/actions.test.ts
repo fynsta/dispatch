@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { actionOf } from './actions.ts'
 
-// As GitHub marks up its notifications.
 const json = (action, type = 'ViewAction') =>
   `<html><body><p>Hi</p><script type="application/ld+json">${JSON.stringify([
     { '@context': 'http://schema.org', '@type': 'EmailMessage', potentialAction: { '@type': type, ...action }, description: 'View this Pull Request on GitHub' },

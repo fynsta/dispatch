@@ -54,7 +54,6 @@ describe('which message booked which event', () => {
       { uid: 'days@google.com', summary: 'Stay at Pinecrest Inn', allDay: false },
     ])
     expect(days.stay).toEqual({ checkIn: '2026-12-10T16:00', checkOut: '2026-12-11T11:00', hotel: 'Pinecrest Inn' })
-    // Days alone say no more than its event; one made timed by the user is theirs.
     expect(krone.stay).toBeUndefined()
     expect(timed.stay).toBeUndefined()
   })

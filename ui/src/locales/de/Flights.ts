@@ -10,6 +10,5 @@ export default {
   'Show in calendar': 'Im Kalender zeigen',
   'Add to calendar': 'Zum Kalender hinzufügen',
   'Flight cancelled': 'Flug annulliert',
-  // Gmail's German title, which the event is found by.
   'Flight to {city} ({number})': 'Flug nach {city} ({number})',
 }

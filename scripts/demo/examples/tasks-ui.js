@@ -1,6 +1,3 @@
-// Tasks, reworked: stars as mail has them, the buttons over a task, notes formatted with links, steps to change and
-// reorder, putting tasks off from their menu, several picked at once, Starred and Done, and Lists' column, where a list
-// is renamed and takes tasks dropped on it; a long list name and subject no longer run into each other on a row.
 async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeIn, setValue, paste, row, act, menu, menuItem }) => {
   const seen = []
   const body = document.body
@@ -8,7 +5,6 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeI
   const taskRow = (re) => [...document.querySelectorAll('.tasks-list .task')].find((t) => re.test(t.querySelector('.task-title')?.textContent))
   const tool = (name) => $(`.task-tools button[aria-label="${name}"]`)
   const listItem = (re) => [...document.querySelectorAll('.task-lists-item')].find((b) => re.test(b.textContent))
-  // A task dragged onto a list, as the mouse drags it.
   const dropOn = act(async (from, to) => {
     await pointAt(from, 500)
     const data = new DataTransfer()
@@ -21,7 +17,6 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeI
     await pointAt(null)
   })
 
-  // A task from a conversation, to show a long list name and subject on one row later.
   await until('the Numbers for the Pitch Night row', () => row(/Numbers for the Pitch Night/), 45000).catch(() => null)
   await click(row(/Numbers for the Pitch Night/))
   await sleep(800)

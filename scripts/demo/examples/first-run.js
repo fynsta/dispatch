@@ -1,6 +1,3 @@
-// A first run: the welcome with the address alone, the service's mark once it is looked up (Google, iCloud with its
-// app-password note, IMAP for the test host), a server that isn't there said in words, and the tour of the first inbox.
-// The seed leaves Dispatch without an account (`welcome`), and `servers` has the test servers' ports to type in.
 async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, servers }) => {
   const seen = []
   const input = (label) => [...document.querySelectorAll('label')].find((l) => l.querySelector('span')?.textContent === label)?.querySelector('input')
@@ -8,7 +5,6 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   const replace = async (el, text) => (setValue(el, ''), await typeIn(el, text))
   const service = () => `${$('.service-icon')?.classList[1]}: ${$('.service-head')?.textContent}`
   const tour = () => $('.tour-card h3')?.textContent ?? 'no tour'
-  // Looks the address up and waits for the next step, which shows whose it is.
   async function lookUp(text) {
     await replace(address(), text)
     await click($('.welcome-field .go'))
@@ -38,7 +34,6 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   await typeIn(input('Your name, as recipients see it'), 'Nora Becker')
   await typeIn(input('Password'), 'pass')
   await click(button(/^Add account$/))
-  // Looking up a host that isn't there takes real seconds; the page's clock runs at the filming speed.
   await until('the error', () => $('.accounts .error'), 60000)
   seen.push(`no server: ${$('.accounts .error').textContent}`)
   await say('A server that isn’t there is said in words, and its settings open', 3000)

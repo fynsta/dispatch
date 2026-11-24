@@ -3,13 +3,8 @@ import { has } from '../../../server/text/fold.ts'
 import { useListKeys } from '../listKeys'
 import { PaletteFrame } from './Palette'
 
-/** One of the answers `Choose` offers; `hint` shows after the label, such as the time "Tomorrow" stands for. */
 export type Option<T> = { label: string; value: T; hint?: string }
 
-/**
- * A picker in the palette's place: `options` filtered by what is typed, with what `read` makes of the typed text listed
- * first. ↑ and ↓ move, ↵ picks, Esc closes. `nothing` is shown when no option matches and the text can't be read.
- */
 export function Choose<T>({
   icon,
   label,

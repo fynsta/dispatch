@@ -1,5 +1,3 @@
-// Snooze for me: in a shared mailbox, H leaves the mail where the team sees it and takes it out of this Mac's list until
-// its time, when it comes back at the top. Run with PROVIDERS=1 SPEED=1, as the backend wakes it in real time.
 async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))

@@ -45,7 +45,6 @@ const REMINDERS: [number, string][] = [
   [1440, phrase('1 day before')],
   [10080, phrase('1 week before')],
 ]
-// Reminder choices for all-day events, in minutes before the day's midnight.
 const DAY_REMINDERS: [number, string][] = [
   [-540, phrase('On the day at 9:00')],
   [900, phrase('The day before at 9:00')],
@@ -53,7 +52,6 @@ const DAY_REMINDERS: [number, string][] = [
   [9540, phrase('A week before at 9:00')],
 ]
 
-/** Full event editor for a new event (`draft`) or an existing one (`event`): title, time and zone, place, guests, reminders, and a Meet or Teams link where the provider can create one. ⌘↵ saves. */
 export function EventEditor({
   event,
   draft,
@@ -65,7 +63,6 @@ export function EventEditor({
 }: {
   event: CalendarEvent | null
   draft: (Partial<EventDraft> & { calendar?: string }) | null
-  /** Whether saving creates the draft as a new event replacing one Gmail made, which Google doesn't let other apps change. */
   replacing?: boolean
   calendars: CalendarInfo[]
   accounts: Account[]
@@ -79,7 +76,6 @@ export function EventEditor({
   const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
   const [fields, setFields] = useState<Fields>(initial)
   const { busy, error, setError, run } = useWork()
-  // A one-day timed event shows its end date only after the user asks for it.
   const [otherDay, setOtherDay] = useState(false)
   const title = useRef<HTMLInputElement>(null)
   useEffect(() => title.current?.focus(), [])
@@ -91,12 +87,10 @@ export function EventEditor({
   const guests = useMemo(() => peopleOnLine(fields.guests), [fields.guests])
   const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
   const maker = provider?.meetings
-  // A Meet/Teams link created by the provider, managed by it: not a "Join:" line in the notes nor part of the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
   const [picking, setPicking] = useState(false)
   const changeRepeat = (changed: Partial<Fields>) => (setFields((f) => ({ ...f, ...changed })), setError(null))
-  // A rule picked with its own end (typed, or kept from elsewhere) sets the end fields from it.
   const pickRepeat = (rule: string | null) => {
     const end = rule && endOf(rule)
     changeRepeat({ repeat: rule ? withoutEnd(rule) : '', ...(end && ('count' in end ? { ends: 'after', count: end.count } : { ends: 'on', until: end.until })) })
@@ -121,14 +115,12 @@ export function EventEditor({
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
     if (keyOf(e) === '⌘↵') save()
-    // The guest suggestion list handles Esc before it gets here.
     else if (e.key === 'Escape') onClose()
     else return
     e.preventDefault()
     e.stopPropagation()
   }
 
-  // Moving the start keeps the event's length (the end follows).
   function setStart(date: string, time: string) {
     const end = wallOf(endKept(instantIn(date, time, fields.zone), instantIn(fields.startDate, fields.startTime, fields.zone), instantIn(fields.endDate, fields.endTime, fields.endZone)), fields.endZone)
     const days = daysBetween(dayOf(fields.startDate), dayOf(fields.endDate))
@@ -146,7 +138,6 @@ export function EventEditor({
 
   const shownAsOneDay = !otherDay && fields.endDate === fields.startDate
 
-  // On an event shown as one day, an end before the start is on the next day.
   function setEndTime(time: string) {
     const overnight = shownAsOneDay && time < fields.startTime
     setFields((f) => ({ ...f, endTime: time, ...(overnight && { endDate: nextDay(f.startDate) }) }))
@@ -161,13 +152,11 @@ export function EventEditor({
       <div className="event-row-field">{control}</div>
     </div>
   )
-  // Reminder options for the event's kind, plus any custom value it already has.
   const choices = fields.allDay ? DAY_REMINDERS : REMINDERS
   const reminderChoices = (minutes: number): [number, string][] =>
     choices.some(([m]) => m === minutes)
       ? choices
       : [...choices, [minutes, minutes < 0 ? tn(-minutes, '{n} minute after it starts', '{n} minutes after it starts') : tn(minutes, '{n} minute before', '{n} minutes before')]]
-  // Toggling all-day switches default reminders to those of the new kind.
   const allDay = (on: boolean) => {
     set('allDay', on)
     if (fields.reminders.join() === defaultReminders(!on).join()) set('reminders', defaultReminders(on))
@@ -353,7 +342,6 @@ export function EventEditor({
   )
 }
 
-/** The editor's repeat row: how it repeats, which `onPick` opens the picker for, and when it stops. */
 function RepeatField({ fields, onChange, onPick }: { fields: Fields; onChange: (changed: Partial<Fields>) => void; onPick: () => void }) {
   return (
     <div className="event-repeat-line">

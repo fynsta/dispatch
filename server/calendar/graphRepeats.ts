@@ -3,9 +3,6 @@ import { weekdayOf } from '../text/dates.ts'
 import { movedRule, parseRule } from './recur.ts'
 import { byDayOf, ruleParts, WEEKDAYS } from './rrule.ts'
 
-/* Graph's recurrence, a pattern and a range, which Outlook's calendars (mscal.ts) and To Do (tasks/mstodo.ts) share, as an RRULE and back. */
-
-/** Graph JSON, untyped. */
 type Json = any
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
@@ -16,11 +13,6 @@ const codeOf = (day: unknown) => WEEKDAYS[DAYS.indexOf(String(day ?? '').toLower
 const dayOf = (code: string | undefined) => DAYS[WEEKDAYS.indexOf(code ?? '')]
 const indexOf = (nth: number) => Object.keys(NTH).find((name) => NTH[name] === nth)
 
-/**
- * An RRULE as a Graph recurrence for a series whose first occurrence is on `startDate` (YYYY-MM-DD) in `zone`: a pattern
- * plus a range that ends on a date, after a count, or never. Rules Graph has no pattern for map to an equivalent: a
- * daily rule with BYDAY becomes weekly, and the last day of a month the last of any weekday.
- */
 export function recurrenceOf(rule: string, startDate: string, zone: string | null | undefined): Json {
   const parts = ruleParts(rule)
   const interval = Number(parts.INTERVAL ?? 1)
@@ -45,7 +37,6 @@ export function recurrenceOf(rule: string, startDate: string, zone: string | nul
   return { pattern, range: { type: 'endDate', startDate, endDate, ...timeZone } }
 }
 
-/** A Graph recurrence as an RRULE, omitting parts its range's first day already implies; null when there is none. */
 export function ruleFrom({ pattern, range }: Json = {}): string | null {
   if (!pattern) return null
   const start: string | undefined = range?.startDate
@@ -65,7 +56,6 @@ export function ruleFrom({ pattern, range }: Json = {}): string | null {
   } as Record<string, string[]>)[pattern.type]
   if (!parts) return null
   if (pattern.interval > 1) parts.splice(1, 0, `INTERVAL=${pattern.interval}`)
-  // The first day of the week matters only for deciding which weeks count, as with every other week.
   const weekStart = codeOf(pattern.firstDayOfWeek)
   if (pattern.type === 'weekly' && pattern.interval > 1 && weekStart) parts.push(`WKST=${weekStart}`)
   if (range?.type === 'numbered' && range.numberOfOccurrences > 0) parts.push(`COUNT=${range.numberOfOccurrences}`)
@@ -73,10 +63,6 @@ export function ruleFrom({ pattern, range }: Json = {}): string | null {
   return parts.join(';')
 }
 
-/**
- * A recurrence pattern for a series whose first occurrence moves from day `from` to day `to` (YYYY-MM-DD): its
- * weekdays, day of month, week of month and month shift with it, as an RRULE's do (see movedRule).
- */
 export function movedPattern(pattern: Json, from: string, to: string): Json {
   const relative = /^relative/.test(pattern.type)
   const byDay = (pattern.daysOfWeek ?? []).filter(codeOf).map((d: string) => `${relative ? (NTH[pattern.index] ?? 1) : ''}${codeOf(d)}`)

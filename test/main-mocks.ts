@@ -1,11 +1,8 @@
-// What main.test.ts stands in for Electron, the server and electron-updater with, recorded so tests can look at them and click them.
 import { vi } from 'vitest'
 import { standIn } from './stand-in.ts'
 
-// Electron as main.ts uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 export const fake = (() => {
   const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), windowsShown: vi.fn(), shell: { openExternal: vi.fn() }, dialog: { showMessageBox: vi.fn(async () => ({ response: 0 })), showErrorBox: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
-  // The mocked module keeps these objects across fresh imports of main.ts, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
     commandLine: { appendSwitch: vi.fn() },
@@ -32,19 +29,15 @@ export const fake = (() => {
     invalidateCurrentActivity: vi.fn(),
     name: 'Dispatch',
   }
-  // The session pages to print render in: what its scheme serves, and which requests it lets through.
   fake.session = {
     fromPartition: vi.fn(() => fake.printing),
     printing: null,
-    // The window's own session, whose page may have the microphone for dictation.
     defaultSession: {
       setPermissionRequestHandler: vi.fn((handler) => (fake.session.asked = handler)),
       setPermissionCheckHandler: vi.fn((handler) => (fake.session.checked = handler)),
-      // What the window's page is answered with, which may be changed on its way.
       webRequest: { onHeadersReceived: vi.fn((handler) => (fake.session.answered = handler)) },
     },
   }
-  // What the system says of the microphone, and answers when asked for it.
   fake.systemPreferences = { getMediaAccessStatus: vi.fn(() => 'not-determined'), askForMediaAccess: vi.fn(async () => true) }
   fake.newPrinting = () =>
     (fake.printing = {
@@ -52,9 +45,9 @@ export const fake = (() => {
       webRequest: { onBeforeRequest: vi.fn((handler) => (fake.printing.filter = handler)) },
       setPermissionRequestHandler: vi.fn(),
     })
-  // Electron throws for an item without a label, role or type, even a hidden one, in a submenu as well; so does this.
   fake.checked = (template) => {
     for (const item of template) {
+      // Electron throws for an item without a label, role or type, even a hidden one.
       if (!item.label && !item.role && !item.type) throw new TypeError('Invalid template for MenuItem: must have at least one of label, role or type')
       if (Array.isArray(item.submenu)) fake.checked(item.submenu)
     }
@@ -90,14 +83,12 @@ vi.mock('electron', () => {
         setWindowOpenHandler: (handler) => (this.openHandler = handler),
         on: (event, handler) => (this.handlers[event] = handler),
         id: fake.windows.length + 1,
-        // What a test does while the page is open, before the PDF is made.
         printToPDF: vi.fn(async () => (await fake.whilePrinting?.(this), Buffer.from('%PDF'))),
         print: vi.fn((options, done) => (this.printed = done)),
         setZoomLevel: vi.fn(),
         setIgnoreMenuShortcuts: vi.fn(),
         reload: vi.fn(),
       }
-      // Its own events, such as close, with a way to stop them as Electron's do.
       this.events = {}
       this.on = (event, handler) => ((this.events[event] = handler), this)
       this.once = this.on
@@ -147,9 +138,7 @@ vi.mock('electron', () => {
       this.handlers.close?.()
     }
   }
-  // How long, in seconds, since the keyboard or the mouse was last used.
   const powerMonitor = { getSystemIdleTime: () => fake.idle }
-  // The tray's icon, which a Linux desktop may not have.
   class Tray {
     constructor(image) {
       if (fake.noTray) throw new Error('no tray')
@@ -169,17 +158,14 @@ vi.mock('electron', () => {
   }
   const image = (from) => ({ from, resize: (size) => ({ from, size }) })
   const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
-  // Where Linux keeps the key secrets are encrypted with: a keyring, or none ('basic_text').
   const safeStorage = { getSelectedStorageBackend: () => fake.keyring, setUsePlainTextEncryption: (on) => (fake.plainText = on) }
   const screen = { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint:() => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) }
   return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, screen, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../desktop/server.ts', { spy: true })
 vi.mock('../desktop/icons.ts', { spy: true })
-/** Has the app's server and its notifications' icons stand in, as main.ts is launched afresh (main-app.ts's `launch`). */
 export async function standInDesktop() {
   standIn(await import('../desktop/server.ts'), { startServerProcess: fake.startServer })
-  // Notifications' icons, which a page of no window draws: each says what it would draw.
   standIn(await import('../desktop/icons.ts'), {
     iconMaker: () => ({
       person: async ({ name, address }) => ({ person: name || address }),
@@ -188,7 +174,7 @@ export async function standInDesktop() {
     }),
   })
 }
-// electron-updater, which looks at the real app's files as it loads.
+// electron-updater looks at the real app's files as it loads.
 vi.mock('electron-updater', () => ({
   default: { autoUpdater: { on: vi.fn(), checkForUpdates: vi.fn(async () => {}), quitAndInstall: vi.fn() } },
 }))

@@ -6,7 +6,6 @@ import { repeatChoices, repeatText, sameRule } from './repeat'
 import { dayKey, onDay } from '../../../server/text/dates.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
-// The tests keep this Mac in Berlin.
 const at = (local: string) => new Date(local).toISOString()
 const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {}): Occurrence => ({
   id: `${start}-${end}`,
@@ -62,12 +61,10 @@ describe('months', () => {
     const october = daysOf('month', day, 1)
     expect(october).toHaveLength(35)
     expect([dayKey(october[0]), dayKey(october.at(-1)!)]).toEqual(['2026-09-28', '2026-11-01'])
-    // February 2027 starts on a Monday and has four whole weeks.
     expect(daysOf('month', new Date(2027, 1, 10), 1)).toHaveLength(28)
     expect(daysOf('month', new Date(2026, 7, 10), 1)).toHaveLength(42)
     expect(dayKey(step('month', new Date(2027, 0, 31), 1))).toBe('2027-02-28')
     expect(dayKey(step('month', day, -1))).toBe('2026-09-22')
-    // Stepping on from a short month goes back to the day the user began on: 31 January, 28 February, 31 March.
     expect(dayKey(step('month', new Date(2027, 1, 28), 1, 31))).toBe('2027-03-31')
     expect(dayKey(step('month', new Date(2027, 2, 31), -1, 31))).toBe('2027-02-28')
     expect(titleOf('month', october)).toBe('October 2026')
@@ -115,7 +112,6 @@ describe('repeating', () => {
 
 describe('repeatText', () => {
   afterEach(() => setLanguage('en'))
-  // Thursday 22 October 2026, 13:00 in Berlin.
   const now = new Date(2026, 9, 22, 13)
   const cases: [string, string, string][] = [
     ['FREQ=DAILY', 'Every day', 'Jeden Tag'],
@@ -128,7 +124,6 @@ describe('repeatText', () => {
     ['FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH', 'Every weekday', 'Jeden Werktag'],
     ['FREQ=MONTHLY;BYMONTHDAY=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
     ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
-    // Every month from the 29th or 30th as `clamped` keeps it, said as it was before.
     ['FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1', 'Every month', 'Jeden Monat'],
     ['FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every 2 months', 'Alle 2 Monate'],
     ['FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every year', 'Jedes Jahr'],
@@ -243,7 +238,6 @@ describe('layoutDay', () => {
   })
 
   it('places events by the clock on the days it changes', () => {
-    // Berlin's day of the change to winter time has 25 hours, that to summer time 23.
     for (const date of ['2026-10-25', '2026-03-29']) {
       const [placed] = layoutDay([occurrence(at(`${date}T10:00`), at(`${date}T11:00`))], new Date(date + 'T00:00'))
       expect([placed.top, placed.height]).toEqual([600, 60])
@@ -251,7 +245,6 @@ describe('layoutDay', () => {
   })
 
   it('draws an event in the hour the clocks show twice as long as it lasts', () => {
-    // 02:30 summer time to 02:30 winter time, on the clock the same minute, is an hour.
     const [placed] = layoutDay([occurrence('2026-10-25T00:30:00.000Z', '2026-10-25T01:30:00.000Z')], new Date('2026-10-25T00:00'))
     expect([placed.top, placed.height]).toEqual([150, 60])
   })
@@ -270,7 +263,6 @@ describe('wall times in a zone', () => {
   it('takes the first time of a wall time the clocks show twice', () => {
     expect(instantIn('2026-10-25', '02:30', 'Europe/Berlin').toISOString()).toBe('2026-10-25T00:30:00.000Z')
     expect(instantIn('2026-11-01', '01:30', 'America/New_York').toISOString()).toBe('2026-11-01T05:30:00.000Z')
-    // One the clocks skip is the hour on, as before.
     expect(instantIn('2026-03-29', '02:30', 'Europe/Berlin').toISOString()).toBe('2026-03-29T01:30:00.000Z')
   })
 })

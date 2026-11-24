@@ -1,5 +1,3 @@
-// All accounts' Done holds Gmail's mail out of the inbox beside the other accounts' Done, though Gmail has no Done folder.
-// Run with PROVIDERS=1, against the Gmail and Microsoft stand-ins in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
@@ -16,7 +14,6 @@ async ({ sleep, until, $, say, press, keydown, click, row }) => {
     await until('the list without it', () => row(/Contract draft/) && !row(subject))
   }
   seen.push(`inbox after E: ${subjects()}`)
-  // Done goes to the servers once its Undo has passed.
   await sleep(6500)
   await say('All accounts’ Done has them both')
   await click(sidebarRow('Done'))

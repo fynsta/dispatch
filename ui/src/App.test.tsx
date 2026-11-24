@@ -66,7 +66,6 @@ describe('starting', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  // The tours of a part of the app, each from ⌘K. Their cards are found by name, as the tour's dialog is named by its title.
   const card = (name: string) => screen.findByRole('dialog', { name })
   const tap = (name: string) => fireEvent.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name }))
   const writable = { id: 'c1', source: 'caldav', name: 'Home', color: '#1badf8', writable: true, hidden: false, error: null, checked: null }
@@ -88,7 +87,6 @@ describe('starting', () => {
     expect(rows()).toHaveLength(3)
     press('h')
     await waitFor(() => expect(document.querySelector('.scrim.high .palette')).not.toBeNull())
-    // The tour looks once a frame, so it sees the sheet before it closes.
     await act(() => new Promise((r) => setTimeout(r, 50)))
     fireEvent.keyDown(document.querySelector('.scrim.high .palette input')!, { key: 'Escape' })
     expect(await card('Quiet a thread')).toHaveTextContent('⇧M mutes a conversation')
@@ -108,14 +106,12 @@ describe('starting', () => {
     expect(document.querySelector('.tour.over')).not.toBeNull()
     fireEvent.change(body(), { target: { value: 'A **bold** word' } })
     expect(await card('Your signature')).toHaveTextContent('Your signature is already below')
-    // A window of its own is left out here, where Dispatch has no windows of its own to open.
     for (const next of ['Send', 'Send later', 'Remind me', 'Files', 'Templates', 'Let it go']) {
       tap('Continue')
       expect(await card(next)).toBeInTheDocument()
     }
     expect(screen.getByRole('dialog', { name: 'Let it go' })).toHaveTextContent('10 of 10')
     fireEvent.click(within(document.querySelector('.composer-foot') as HTMLElement).getByRole('button', { name: 'Discard' }))
-    // What was written goes from Drafts too, so it asks first.
     fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Discard this draft?' })).getByRole('button', { name: /^Discard/ }))
     await waitFor(() => expect(document.querySelector('.composer')).toBeNull())
     await waitFor(() => expect(document.querySelector('.tour')).toBeNull())
@@ -253,12 +249,10 @@ describe('starting', () => {
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ appearance: { readingPane: 'right' } }))
     expect(await card('Sizes')).toHaveTextContent('Drag it now.')
     tap('Continue')
-    // There is a folder of the user's own, Projects, so making one goes on without showing.
     expect(await card('Folder colors')).toHaveTextContent('Right-click your folder → Color…')
     expect(screen.queryByRole('dialog', { name: 'A folder of your own' })).toBeNull()
     const own = document.querySelector('nav .item.own')!
     expect(own).toHaveTextContent('Projects')
-    // Its menu opening is not enough: the step waits for the color.
     fireEvent.contextMenu(own)
     fireEvent.click(within(screen.getByRole('menu')).getByText('Color…'))
     await act(() => new Promise((r) => setTimeout(r, 50)))
@@ -307,7 +301,6 @@ describe('starting', () => {
     expect(title()).toBe('Inbox')
     expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale'])
     expect(rows()[1].querySelector('.number')).toHaveTextContent('2')
-    // Then with the answer from Sent, which the inbox doesn't list.
     await waitFor(() => expect(rows()[1].querySelector('.number')).toHaveTextContent('3'))
     expect(server.requests('POST sizes')[0].body.conversations[1]).toMatchObject({ accountId: 'a1', folder: 'INBOX', ids: expect.arrayContaining(['<lunch-1@test>', '<lunch-3@test>']) })
     expect(rows()[0]).toHaveClass('unread')
@@ -338,7 +331,6 @@ describe('starting', () => {
     expect(screen.getByText('Inbox is empty.')).toBeInTheDocument()
     let answer = (_: unknown) => {}
     server.on('GET messages', () => new Promise((resolve) => (answer = resolve)))
-    // Chromium paints between a render and its effects, so what any render showed counts, not only where it settles.
     const shown: string[] = []
     const watch = new MutationObserver((changes) => changes.forEach((c) => shown.push(c.target.textContent ?? '', ...[...c.addedNodes].map((n) => n.textContent ?? ''))))
     watch.observe(document.body, { childList: true, subtree: true, characterData: true })
@@ -400,7 +392,6 @@ describe('moving around', () => {
       threadId: null,
       ids: ['<lunch-1@test>', '<lunch-3@test>', '<lunch-2@test>'],
     })
-    // The reply from Sent sits between the two messages, folded, as mine.
     await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     expect(document.querySelectorAll('.conversation .reader-message')[1]).toHaveTextContent('Me')
     await screen.findByText('Text of Re: Lunch on Friday?')
@@ -529,7 +520,6 @@ describe('moving around', () => {
     await start(server)
     const edge = () => screen.getByRole('separator', { name: 'Resize the list' })
     const hiding = () => document.querySelector('.beside')!.classList.contains('list-hiding')
-    // With nothing open, there is nothing to give the place to.
     fireEvent.pointerDown(edge(), { button: 0, clientX: 600 })
     fireEvent.pointerMove(edge(), { clientX: 300 })
     expect(hiding()).toBe(false)
@@ -557,7 +547,6 @@ describe('moving around', () => {
     expect(edge).toHaveClass('hovered')
     fireEvent.pointerDown(edge, { button: 0, clientX: 232 })
     fireEvent.pointerMove(edge, { clientX: 300 })
-    // The pointer leaves the edge as it drags, and the edge stays lit until it is let go.
     fireEvent.pointerLeave(edge)
     expect(edge).toHaveClass('dragged')
     expect(width()).toBe('300px')
@@ -565,7 +554,6 @@ describe('moving around', () => {
     expect(width()).toBe('400px')
     fireEvent.pointerMove(edge, { clientX: 292 })
     fireEvent.pointerUp(edge)
-    // Let go, the edge is under the pointer still, having moved with it: it stays plain until the pointer leaves it.
     expect(edge).not.toHaveClass('dragged')
     expect(edge).not.toHaveClass('hovered')
     fireEvent.pointerEnter(edge)
@@ -604,7 +592,6 @@ describe('moving around', () => {
     fireEvent.pointerUp(edge)
     expect(screen.queryByRole('navigation', { name: 'Accounts' })).toBeNull()
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: true } })
-    // Shown again, it has the size it had.
     fireEvent.click(screen.getByRole('button', { name: /Show sidebar/ }))
     expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--sidebar-width')).toBe('232px')
   })
@@ -649,7 +636,6 @@ describe('moving around', () => {
     await act(() => vi.advanceTimersByTimeAsync(3000))
     expect(server.requests('POST flag')[0].body).toMatchObject({ flag: 'seen', value: true })
 
-    // Left before three seconds, it stays unread.
     press('j')
     await act(() => vi.advanceTimersByTimeAsync(1000))
     press('Escape')
@@ -700,7 +686,6 @@ describe('moving around', () => {
 })
 
 describe('the toolbar', () => {
-  /** Opens the conversation about lunch, the second in the list. */
   async function readLunch() {
     press('j')
     press('Enter')
@@ -837,12 +822,10 @@ describe('news from the server', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument())
     press('u')
     await waitFor(() => expect(reading()).toBeNull())
-    // Gmail puts the flight in the calendar; the window keeps the body it read before.
     server.bodies.set('<numbers@test>', { flights: [{ ...flight, event: { id: 'qr124', start: flight.span.start, end: flight.span.end, summary: 'Flight to Doha (QR 124)' } }] })
     emit({ type: 'calendar' })
     press('o')
     await waitFor(() => expect(reading()).toBeTruthy())
-    // What shows first, not what a second look finds a moment later.
     await waitFor(() => expect(document.querySelector('.flight-stubs')).toBeTruthy())
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument()
@@ -890,10 +873,8 @@ describe('news from the server', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
   })
 
-  // What main.ts tells of a notification clicked: the message, and the split of the inbox it went to, if any.
   const clicked = (m: Summary, split?: string) => emit({ type: 'open', id: m.id, accountId: m.accountId, messageId: m.messageId, ...(split && { split }) })
   const opened = (subject: string) => waitFor(() => expect(screen.getByRole('heading', { name: subject })).toBeInTheDocument())
-  /** The inbox with Ben's mail split off, which tells of new mail. */
   function splitInbox() {
     const server = inbox()
     server.settings.searches = [{ id: 's1', name: 'Ben', query: 'from:ben', split: true, notify: true }]
@@ -921,7 +902,6 @@ describe('news from the server', () => {
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale']))
     clicked(server.mail.find((m) => m.messageId === '<numbers@test>')!, 's1')
     await opened('Quarterly numbers')
-    // Leaving it goes back to the list as it was.
     press('Escape')
     press('Escape')
     await waitFor(() => expect(title()).toBe('Inbox'))
@@ -940,7 +920,6 @@ describe('news from the server', () => {
     const server = inbox()
     server.settings.listOrder = 'oldest'
     server.pageSize = 2
-    // Not `start`, which waits for the list to have all it will load.
     server.install()
     render(<App />)
     await waitFor(() => expect(subjects()).toEqual(['Autumn sale', 'Lunch on Friday?']))
@@ -951,13 +930,11 @@ describe('news from the server', () => {
   it('forgets a notification’s message it could not find', async () => {
     const server = await start()
     const late = mail({ subject: 'Late news', from: ben, date: day(20) })
-    // Clicked before the server has it, it is not found; the user goes on to Sent.
     const asked = server.requests('GET messages').length
     clicked(late)
     await waitFor(() => expect(server.requests('GET messages').length).toBeGreaterThan(asked))
     go('t')
     await waitFor(() => expect(title()).toBe('Sent'))
-    // It comes later, and the inbox shows it, but it doesn't pop open there.
     server.mail.push(late)
     go('i')
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.result?.messages.map((m: Summary) => m.subject)).toContain('Late news'))
@@ -1130,7 +1107,6 @@ describe('settings', () => {
     pick('Reminder sound', 'Rise')
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { sound: true, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
     expect(played.map((src) => src.split('/').pop())).toEqual(['dispatch-chime.wav', 'dispatch-rise.wav'])
-    // Quiet mail leaves reminders' sound as it is, and keeps the tone for when a sound is picked again.
     pick('Sound', 'None')
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Reminder sound' }).selectedOptions[0].text).toBe('Rise')
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { sound: false, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
@@ -1374,7 +1350,6 @@ describe('AI', () => {
     expect(await screen.findByRole('dialog', { name: 'Ask your mail' })).toBeInTheDocument()
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
-    // With no mail open, Sum it up has nothing to point at, and goes after a moment without showing.
     expect(await screen.findByRole('dialog', { name: 'Write with AI' }, { timeout: 3000 })).toBeInTheDocument()
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
@@ -1455,7 +1430,6 @@ describe('AI', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: '2' }))
     expect(screen.queryByRole('dialog', { name: 'Ask your mail' })).toBeNull()
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    // The event's details come after its panel.
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(detail).toHaveTextContent('Dr. Weber'))
   })
@@ -1487,7 +1461,6 @@ describe('AI', () => {
     expect(reading()).not.toBeNull()
   })
 
-  // Translates each text it is sent from `words`, and leaves the rest as it is.
   const translating = (words: Record<string, string>) => (call: Call) => lines(...(call.body.texts as string[]).map((text, index) => ({ index, text: words[text] ?? text })))
   const said = 'Text of Re: Lunch on Friday?'
 
@@ -1509,7 +1482,6 @@ describe('AI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
     expect(screen.queryByText('Does 1pm work for you?')).toBeNull()
     expect(screen.getByText(said)).toBeInTheDocument()
-    // Shown again, it is the translation made, without asking again.
     runCommand('Translate this conversation')
     expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
     expect(asked()).toHaveLength(1)
@@ -1557,7 +1529,6 @@ describe('AI', () => {
     fireEvent.submit(field.closest('form')!)
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('from:Ben newer_than:1w'))
     expect(server.requests('POST ai/query')[0].body).toEqual({ text: 'from Ben in the past week' })
-    // Done, as after a search typed: nothing completes over what it found.
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search' })).not.toHaveFocus())
   })
 })
@@ -1591,9 +1562,7 @@ describe('sidebar', () => {
     expect(all).toHaveAttribute('aria-current')
     await waitFor(() => expect(all).toHaveTextContent('Inbox3'))
     expect(folderItems('All accounts').map((item) => item.textContent)).toEqual(['Inbox3', 'Drafts', 'Sent', 'Snoozed', 'Done', 'Spam', 'Trash'])
-    // Nothing is being dragged, so no row is lit as where it would go.
     expect(sidebar()!.querySelector('.drop-into')).toBeNull()
-    // The feeds come last, to subscribe to one from.
     expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
     expect(folderItems('me@example.com').map((item) => item.textContent)).toEqual(['Inbox2', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash', 'Projects'])
     expect(folderItems('me@work.org')[0]).toHaveTextContent('Inbox1')
@@ -1618,13 +1587,11 @@ describe('sidebar', () => {
     press('j')
     press('Enter')
     await waitFor(() => expect(reading()).toBeInTheDocument())
-    // fireEvent's keyDown says whether the default went ahead, as the browser's focus moving would.
     expect(press('Tab')).toBe(true)
     expect(press('Tab', { shiftKey: true })).toBe(true)
     expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current')
   })
 
-  // A real keyboard sends keyCode with the key, which fireEvent leaves out unless given.
   it('leaves Tab to move the focus where there are no inboxes to go through', async () => {
     await start(twoAccounts())
     openFolder('All accounts', 'Sent')
@@ -1641,7 +1608,6 @@ describe('sidebar', () => {
     await waitFor(() => expect(reading()).toBeInTheDocument())
     const button = reading()!.querySelector<HTMLElement>('.avatar-button')!
     button.focus()
-    // A real keyboard sends keyCode, which fireEvent leaves out unless given; jsdom takes any focus as the keyboard's.
     expect(fireEvent.keyDown(button, { key: 'Enter', keyCode: 13 })).toBe(true)
     expect(fireEvent.keyDown(button, { key: ' ', keyCode: 32 })).toBe(true)
     expect(fireEvent.keyDown(button, { key: 'Tab', keyCode: 9 })).toBe(true)
@@ -1790,12 +1756,10 @@ describe('sidebar', () => {
     const heads = () => [...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)
     const home = within(sidebar()!).getByRole('button', { name: /me@example\.com/, expanded: true })
     home.focus()
-    // A real keyboard sends ⌥↓ as ArrowDown with altKey, as fireEvent does here.
     fireEvent.keyDown(home, { key: 'ArrowDown', altKey: true })
     expect(heads()).toEqual(['me@work.org', 'me@example.com'])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
     await waitFor(() => expect(home).toHaveFocus())
-    // At the end of its siblings it stays.
     fireEvent.keyDown(home, { key: 'ArrowDown', altKey: true })
     expect(heads()).toEqual(['me@work.org', 'me@example.com'])
 
@@ -1837,7 +1801,6 @@ describe('sidebar', () => {
     expect(named('me@work.org', 'Sent')).not.toHaveClass('drop-before')
     dragTo('dragover', named('me@example.com', 'Snoozed'), 1)
     expect(named('me@example.com', 'Snoozed')).toHaveClass('drop-after')
-    // On to where it doesn't go, the line goes rather than stay where it last went.
     dragTo('dragover', named('me@work.org', 'Sent'), 0)
     expect(named('me@example.com', 'Snoozed')).not.toHaveClass('drop-after')
     dragTo('dragover', named('me@example.com', 'Snoozed'), 1)

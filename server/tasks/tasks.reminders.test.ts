@@ -14,14 +14,12 @@ const syncing = await import('./syncing.ts')
 const reminders = await import('./reminders.ts')
 const { messageOfLink } = await import('../text/addresses.ts')
 
-// Reminders as test/fake-reminders.ts answers in the helper's place, from a file each test writes.
 let file
 const state = () => JSON.parse(readFileSync(file, 'utf8'))
 const stored = (title) => state().lists.flatMap((l) => l.reminders).find((r) => r.title === title)
 const own = () => reading.lists().filter((l) => l.source === tasksSources.REMINDERS)
 const named = (title) => reading.all().find((t) => t.title === title)
 
-// Reminders done over a month ago aren't read.
 const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString()
 const LISTS = [
   {
@@ -76,7 +74,6 @@ describe('Apple’s Reminders', () => {
     await syncing.showReminders(true)
     expect(named('Water the plants')).toMatchObject({ notes: 'The big one too', due: '2026-10-23', important: true, remind: '2026-10-23T07:00:00.000Z', repeat: 'FREQ=WEEKLY', mail: null })
     expect(named('Call the dentist')).toMatchObject({ due: '2026-10-24T13:30:00.000Z', remind: null })
-    // Apple's Mail links as message:, CalDAV's tasks as mid:; both open the conversation here.
     expect(named('Answer Anna').mail).toMatchObject({ messageId: '<q4@acme.de>' })
     expect(named('Send the invoice')).toMatchObject({ done: YESTERDAY, mail: { messageId: '<inv@acme.de>' } })
   })
@@ -106,7 +103,6 @@ describe('Apple’s Reminders', () => {
 
   it('keeps the whole rule of a reminder ticked off: its days and when it ends', async () => {
     const lists = structuredClone(LISTS)
-    // Due today, as ten occurrences from a fixed day run out within weeks.
     Object.assign(lists[0].reminders[0], { due: new Date().toLocaleDateString('sv'), repeat: 'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10' })
     remindersFile(file, { lists })
     await syncing.showReminders(true)
@@ -162,7 +158,6 @@ describe('Apple’s Reminders', () => {
     const changed = vi.fn()
     syncing.start(changed)
     await syncing.showReminders(true)
-    // Another device adds one through iCloud; Reminders says so.
     const now = state()
     now.lists[1].reminders.push({ remote: 'R9', title: 'Book the train', notes: '', due: null, important: false, done: null, created: new Date().toISOString(), remind: null, repeat: null, url: null })
     writeFileSync(file, JSON.stringify(now))

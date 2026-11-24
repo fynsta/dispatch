@@ -1,5 +1,3 @@
-// A task's menu: a right-click on a task, in Tasks or in the calendar, lists what can be done with it, each with its key;
-// `.` opens it for the task picked, and the buttons over a task have Delete too.
 async ({ sleep, until, $, say, press, keydown, click, row, pointAt, menu, menuItem }) => {
   const seen = []
   const body = document.body

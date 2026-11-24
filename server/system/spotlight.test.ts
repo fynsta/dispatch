@@ -7,7 +7,6 @@ import { updateSettings } from '../settings.ts'
 import * as cache from '../mail/cache.ts'
 import * as spotlight from './spotlight.ts'
 
-// The stand-in for dispatch-spotlight keeps what it is given in a file of the test's own.
 const store = () => JSON.parse(readFileSync(process.env.DISPATCH_FAKE_SPOTLIGHT, 'utf8')).items
 const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString()
 let made = 0
@@ -71,7 +70,6 @@ describe('mail in Spotlight', () => {
     cache.put(account.id, 'Drafts', [record({ uid: 3, subject: 'Half written', draft: true })])
     cache.put(account.id, 'Junk', [record({ uid: 4, subject: 'You won' })])
     cache.put(account.id, 'Trash', [record({ uid: 5, subject: 'Thrown away' })])
-    // Older than Settings → Advanced keeps.
     cache.put(account.id, 'INBOX', [record({ uid: 6, subject: 'Long ago', date: ago(400) })])
 
     expect(await spotlight.update()).toEqual({ added: 2, removed: 0 })

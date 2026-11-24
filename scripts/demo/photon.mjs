@@ -1,9 +1,3 @@
-// Photon for a demo, for scripts/demo/run.sh: the seed's `places` answered as Photon answers a search, so that no video
-// asks the real service (server/calendar/places.ts reads its address from DISPATCH_PHOTON).
-//
-//   node scripts/demo/photon.mjs <port> <seed.json>
-//
-// A place is { name, street, housenumber, city, country }; one whose name or town holds what was asked for is found.
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { hasWords } from '../../server/text/fold.ts'

@@ -15,13 +15,8 @@ import { useWork } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 
 type Fields = { label: string; name: string; color: number; signature: string }
-/** Changed account fields, and the new signature if it changed. */
 export type AccountChanges = { account: Partial<Pick<Account, 'label' | 'name' | 'color'>>; signature?: string }
 
-/**
- * A Microsoft account's shared mailboxes (each an account of its own, opened through this one) and a field to add one
- * by address. If Microsoft hasn't granted the shared-mailbox permission yet, offers to sign in again, then adds it.
- */
 function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Account; accounts: Account[]; onChanged: () => void; onOpen?: (id: string) => void }) {
   const [address, setAddress] = useState('')
   const { busy: adding, failure, setError, run } = useWork(onChanged)
@@ -79,11 +74,6 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
   )
 }
 
-/**
- * Settings page for one account: display name and color, sender name, signature, the permissions Google or Microsoft
- * granted it, its certificate and PGP key, and for a Microsoft account its shared mailboxes. Saved when the page unmounts; `onSave` receives only
- * what changed.
- */
 export function AccountSettings({
   account,
   accounts,
@@ -99,14 +89,10 @@ export function AccountSettings({
   accounts: Account[]
   signature: string
   onSave: (changes: AccountChanges) => void
-  /** Opens the account's auto-reply or filters, which are kept with its mail. */
   onMailbox?: (sheet: 'autoreply' | 'filters') => void
   onRemove: () => void
-  /** Called after the account list changed, such as a shared mailbox being added. */
   onChanged?: () => void
-  /** Opens another account's settings, such as a shared mailbox from its parent account. */
   onOpen?: (id: string) => void
-  /** Runs when a certificate or key is added or removed, or signing is switched on or off. */
   onCertificate?: () => void
 }) {
   const through = account.via ? accounts.find((a) => a.id === account.via) : undefined
@@ -192,7 +178,6 @@ export function AccountSettings({
               {t('Filters…')}
             </button>
           </div>
-          {/* Microsoft allows only its own apps to change these in a shared mailbox. */}
           {account.via && (
             <>
               <Hint>{t('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')}</Hint>

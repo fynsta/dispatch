@@ -5,14 +5,8 @@ import { languagesOf } from '../../../server/text/languages.ts'
 import { peopleQuoted } from '../../../server/mail/quotedmail.ts'
 import type { VoiceLanguage } from '../../../server/api/voice.js'
 
-/**
- * Dictation text handling, separate from capturing audio: spoken commands (English and German), language detection,
- * and inserting a phrase into the text with the right spacing and a capital at the start of a sentence.
- */
-
 export type Command = 'line' | 'paragraph' | 'bullet' | 'quote' | 'delete' | 'stop'
 
-/** The spoken commands. A command only counts when said alone between pauses; inside a sentence the words are written. */
 const COMMANDS: Record<Command, string[]> = {
   line: ['new line', 'next line', 'neue zeile', 'nächste zeile'],
   paragraph: ['new paragraph', 'next paragraph', 'neuer absatz', 'nächster absatz', 'neuer abschnitt'],
@@ -24,7 +18,6 @@ const COMMANDS: Record<Command, string[]> = {
 
 const BY_WORDS = new Map(Object.entries(COMMANDS).flatMap(([command, phrases]) => phrases.map((words) => [words, command as Command])))
 
-/** The command a phrase says when spoken alone, or undefined for words to write. */
 export function commandOf(phrase: string): Command | undefined {
   const words = phrase
     .toLowerCase()
@@ -34,17 +27,10 @@ export function commandOf(phrase: string): Command | undefined {
   return BY_WORDS.get(words)
 }
 
-/** The language dictation hears that a text is in; undefined when there is too little to tell. */
 export const languageOf = (text: string) => languagesOf({ text }).find((l): l is VoiceLanguage => l === 'de' || l === 'en')
 
-/** Whether a sentence starts after `before`: at the start of the text or a line, or after . ? ! or …. */
 const startsSentence = (before: string) => !before.trim() || /(?:[.!?…]["”»)]?\s*|\n\s*)$/.test(before)
 
-/**
- * Formats a phrase for insertion after `before`: a leading space unless it starts a line, follows whitespace or itself
- * starts with punctuation, and a capital where a sentence starts. Engines capitalise every phrase as if it were its own
- * sentence, so mid-sentence the first letter is left as it came (German nouns keep their capitals).
- */
 export function fitted(before: string, phrase: string): string {
   const text = phrase.trim()
   if (!text) return ''
@@ -53,10 +39,6 @@ export function fitted(before: string, phrase: string): string {
   return space + first
 }
 
-/**
- * The edit a command makes after `before`: how many trailing spaces to remove (the one after the last phrase) and
- * what to insert: a line break, an empty line, or the start of a bullet or quote on its own line.
- */
 export function commandEdit(before: string, command: 'line' | 'paragraph' | 'bullet' | 'quote'): { remove: number; insert: string } {
   const remove = before.length - before.replace(/[ \t]+$/, '').length
   const kept = before.slice(0, before.length - remove)
@@ -66,10 +48,6 @@ export function commandEdit(before: string, command: 'line' | 'paragraph' | 'bul
   return { remove, insert: `${atLineStart ? '' : '\n'}${command === 'bullet' ? '- ' : '> '}` }
 }
 
-/**
- * Names from recipient lines, as words the recogniser should expect: "Anna Weber <anna@example.org>" gives Anna Weber,
- * and a bare address such as "jonas.mueller@…" gives Jonas Mueller when its local part reads as a name.
- */
 export function namesIn(...lists: string[]): string[] {
   const names: string[] = []
   for (const list of lists)
@@ -87,17 +65,14 @@ export function namesIn(...lists: string[]): string[] {
   return [...new Set(names)]
 }
 
-/** The plain text of a quoted message's HTML, with a newline at each line break or block end. */
 export function textOfHtml(html: string): string {
   if (!html) return ''
   const broken = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|blockquote|h\d)>/gi, '\n')
   return new DOMParser().parseFromString(broken, 'text/html').body.textContent ?? ''
 }
 
-/** Names found in a quoted conversation's attribution lines ("On …, Anna Weber <anna@…> wrote:") and headers. */
 export const namesInQuote = (text: string): string[] => namesIn(...peopleQuoted(text).map(formatPerson))
 
-// Common words that must never be corrected to a name, even when they sound like one.
 const COMMON = new Set(
   [
     'und der die das ist nicht ich du sie wir ihr es ein eine einen mit für auf den dem des zu von im sind war hallo danke bitte gerne viele grüße liebe lieber sehr geehrte noch auch aber wenn dass wie was wann morgen heute schon mal doch',
@@ -106,10 +81,6 @@ const COMMON = new Set(
   ].flatMap((words) => words.split(' ')),
 )
 
-/**
- * A rough phonetic key, for English and German alike, so spellings that sound alike (Fynn/Finn, Meier/Meyer,
- * Kathrin/Catherine, Schmidt/Smith) get the same key: the first sound, then the consonants with repeats collapsed.
- */
 function soundOf(word: string): string {
   let w = fold(word).replace(/[^a-z]/g, '')
   for (const [from, to] of [
@@ -137,12 +108,6 @@ function soundOf(word: string): string {
   return (first + w.replace(/[aeiou]/g, '')).replace(/(.)\1+/g, '$1')
 }
 
-/**
- * Corrects the spelling of words in `text` that sound like one of `names` (or a first or last name part of one):
- * "Hi Finn" becomes Fynn, "ask Grazeggers" or "Greg Eggers" becomes Grzegorz. Only capitalised words are considered
- * (recognisers capitalise names), never common words, and a sound shared by two names is left alone. A name that is
- * also a lowercase word (Starke, Weber) gets its capital back beside another part of it or after a title (`capitalised`).
- */
 export function withNames(text: string, names: string[]): string {
   const known = new Map<string, string | null>()
   for (const name of names)
@@ -163,7 +128,6 @@ export function withNames(text: string, names: string[]): string {
     const close = [...known.entries()].filter(([k, n]) => n && oneEditApart(k, key))
     return close.length === 1 ? close[0][1]! : undefined
   }
-  // First try a name heard as two words ("Greg Eggers"), then each word alone.
   const paired = text.replace(/(\p{Lu}\p{Ll}+) (\p{Lu}\p{Ll}+)/gu, (both, a: string, b: string) => {
     if (match(a) || match(b) || spelled.has(a.toLowerCase()) || spelled.has(b.toLowerCase())) return both
     const name = match(a + b.toLowerCase())
@@ -178,10 +142,6 @@ export function withNames(text: string, names: string[]): string {
   return capitalised(spoken, names)
 }
 
-/**
- * Restores the capital of a name heard as a lowercase word ("Fynn starke", "Frau weber"), but only beside another part
- * of the same name or after a title; alone it is as likely an ordinary word ("eine starke Leistung").
- */
 function capitalised(text: string, names: string[]): string {
   const owners = new Map<string, { part: string; name: number }[]>()
   names.forEach((name, i) => {

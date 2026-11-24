@@ -1,5 +1,3 @@
-// Blocking someone from the menu of what can be done with them, which sends what they sent to Trash and Z takes back;
-// and Settings → Calendar and People, which turns either off and lists who is blocked.
 async ({ sleep, until, $, say, press, keydown, keyHere, click, menu, menuItem }) => {
   const seen = []
   const choose = (label) => click(menuItem(label))

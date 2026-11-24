@@ -1,6 +1,3 @@
-// Folders of feeds, made and used from the sidebar as in NetNewsWire: a right-click on Feeds makes one, which stays empty
-// until a feed goes in; a feed's menu moves it there, and dragging does too; a folder's menu renames and deletes it.
-// The seed's feeds are served on this Mac by feeds.mjs.
 async ({ sleep, until, $, say, press, keyHere, typeIn, click, pointAt, menu, menuItem, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
@@ -11,7 +8,6 @@ async ({ sleep, until, $, say, press, keyHere, typeIn, click, pointAt, menu, men
       .join(' | ')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const enter = () => press('↵', () => keyHere('Enter'))
-  /** Right-clicks `el`, with the pointer on it, and picks `choice` from its menu. */
   async function menu(el, choice, name) {
     await pointAt(el)
     const r = el.getBoundingClientRect()

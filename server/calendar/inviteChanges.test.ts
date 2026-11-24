@@ -7,7 +7,6 @@ import * as cache from '../mail/cache.ts'
 import { inviteChanges, inviteChangesFor } from './inviteChanges.ts'
 
 const at = { five: '2026-11-10T16:00:00.000Z', half: '2026-11-10T16:30:00.000Z', six: '2026-11-10T17:00:00.000Z', halfSix: '2026-11-10T17:30:00.000Z' }
-// A mail about the meeting as invitesBesides gives it.
 const said = (id: string, sent: string, sequence: number, { start = at.five, end = at.half, location = 'Room 4', cancelled = false } = {}) => ({
   mail: { messageId: id, accountId: 'a1', subject: id, from: 'Markus Walter', date: sent },
   address: 'markus@example.com',

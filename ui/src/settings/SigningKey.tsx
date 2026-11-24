@@ -3,10 +3,6 @@ import { Switch } from '../components/Controls'
 import { either, t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 
-/**
- * A certificate or PGP key of an account: `icon`, whose it is and its addresses, `about` it, a hint when it isn't for the
- * account's own address, and the switch that signs new mail with it.
- */
 export function SigningKey({ account, icon, owner, about, sign, busy, onSign }: {
   account: Account
   icon: ReactNode
@@ -33,7 +29,6 @@ export function SigningKey({ account, icon, owner, about, sign, busy, onSign }: 
   )
 }
 
-/** The password a picked file opens with, asked for under `label`; the button says `add`, and Cancel puts the file back. */
 export function FilePassword({ label, add, busy, onAdd, onCancel }: { label: string; add: string; busy: boolean; onAdd: (password: string) => void; onCancel: () => void }) {
   const [password, setPassword] = useState('')
   return (

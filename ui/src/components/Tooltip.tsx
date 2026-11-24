@@ -3,18 +3,11 @@ import { untitled } from '../keys'
 import { Kbd } from './Kbd'
 import { clamp } from '../../../server/numbers.ts'
 
-/** Hover time before a tip shows (the browser's own takes about a second). */
 const DELAY = 300
-/** Within this time after a tip closes, the next control's tip shows at once. */
 const WARM = 400
 
 type Tip = { text: string; keys?: string; box: DOMRect }
 
-/**
- * Replaces the browser's slow `title` tooltip with a fast one; a title of "Done  E" (two spaces) shows "Done" and the
- * key. The hovered element's title is removed while the tip is up and restored when the pointer leaves.
- * `onClicked` hears of a click with the pointer on a control that has a key.
- */
 export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string) => void }) {
   const [tip, setTip] = useState<Tip | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -27,7 +20,7 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
     let shown = false
     let closed = 0
     let timer = 0
-    // React can set the title again while it is removed (e.g. a star button turning into unstar).
+    // React can set the title again while it is removed (a star button turning into unstar)
     const watch = new MutationObserver(() => {
       borrow()
       if (shown) show()
@@ -78,8 +71,6 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
       if (current && !current.contains(e.relatedTarget as Node | null)) leave()
     }
 
-    // Heard before the control does, as some stop clicks there, and told after it has acted. A click from the keyboard
-    // has no detail. A line under the key, as a rail section's count, isn't part of it.
     function onClick(e: MouseEvent) {
       const [text, keys] = untitled(title)
       if (e.detail && keys && current?.contains(e.target as Node)) setTimeout(() => clicked.current?.(text, keys.split('\n')[0]))
@@ -106,7 +97,6 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
     }
   }, [])
 
-  // Below the control, centred; above it when there is no room below; always inside the window.
   useLayoutEffect(() => {
     const el = ref.current
     if (!tip || !el) return

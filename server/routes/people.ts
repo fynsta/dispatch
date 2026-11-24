@@ -17,19 +17,15 @@ import { refusal } from '../refusal.ts'
 import type { App } from '../api/people.js'
 import { inert, type Context } from './shared.ts'
 
-/** Routes for people: contacts, pictures, the person panel, groups, blocking, address books and directories. */
 export function peopleRoutes(app: App, { broadcast }: Context) {
   app.get('/api/contacts', async (req, res) => res.json(await suggestions()))
 
-  // The picture for `address`; without one the UI shows initials.
   app.get('/api/picture', async (req, res) => {
     const picture = await pictureOf(String(req.query.address ?? ''))
-    // A miss is cached too, so a list of people with no pictures doesn't ask again for each.
     if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
     inert(res).set('cache-control', 'private, max-age=3600').type(picture.type).send(picture.data)
   })
 
-  // Who someone is and how they relate to you, for the person panel (person.ts).
   app.get('/api/people/zones', (req, res) => res.json(whereabouts(String(req.query.people ?? '').split(',').filter((address) => address.includes('@')))))
 
   app.get('/api/person', async (req, res) => {
@@ -38,17 +34,12 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     res.json(await personOf(address))
   })
 
-  // Blocking sends someone's mail to Spam in every account through the filter all blocked senders share (block.ts). Both
-  // routes answer at once; the filters are updated in the background (contacts/writing.ts), which notifies every window
-  // like saving and groups do.
   app.post('/api/block', (req, res) => res.json(block(String(req.body.address ?? ''))))
 
   app.post('/api/unblock', (req, res) => res.json(unblock(String(req.body.address ?? ''))))
 
-  // Everyone you have mail with plus saved contacts, for the People view (person.ts).
   app.get('/api/people', async (req, res) => res.json(await contactsOf()))
 
-  // Marks that their message needs no answer (no-answer.ts).
   app.post('/api/no-answer', (req, res) => {
     const { accountId, messageId, value } = req.body
     getAccount(accountId)
@@ -57,35 +48,27 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     res.json({})
   })
 
-  // Contact groups (Google labels, CardDAV groups) for writing to everyone at once (groups.ts).
   app.get('/api/groups', async (req, res) => res.json(await contactGroups()))
 
-  // Addresses the mail server expands to many (Microsoft groups, distribution lists, directory groups) and their members
-  // where a directory lists them (groupAddresses.ts).
   app.get('/api/group-addresses', async (req, res) => res.json(await groupAddresses()))
-  // Creating a contact group and changing its members (groups.ts).
   app.post('/api/groups', (req, res) => res.json({ id: newGroup(req.body.place, req.body.name) }))
   app.post('/api/groups/members', (req, res) => (changeGroup(req.body.place, req.body.id, { add: req.body.add, remove: req.body.remove }), res.json({ changed: true })))
   app.patch('/api/groups', (req, res) => (changeLabel(req.body.place, req.body.id, req.body.name), res.json({ changed: true })))
   app.delete('/api/groups', (req, res) => (changeLabel(req.body.place, req.body.id, null), res.json({ changed: true })))
   app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
 
-  // Save to contacts: adds someone to a Google or Microsoft account's contacts or a CardDAV address book (save-contact.ts).
   app.post('/api/contacts/save', async (req, res) => {
     const { accountId, bookId, address, name, organization } = req.body
     await saveContact(bookId ? { book: String(bookId) } : getAccount(String(accountId)), { address, name, organization })
     res.json({ saved: true })
   })
 
-  // Edit contact and Add to contact…: changes a saved contact's name, organisation, title, addresses and details where it is stored.
   app.patch('/api/contacts', async (req, res) => {
     const { address, name, organization, title, addresses, labels, details } = req.body
     await editContact(address, { name, organization, title, addresses, labels, details })
     res.json({ changed: true })
   })
 
-  // Merges duplicate contacts (probably the same person) into one per account or address book, kept in sync with each
-  // other; Undo cancels it for a few seconds. Duplicates can also be marked as different people (merge.ts).
   app.get('/api/contacts/duplicates', async (req, res) => res.json(await duplicates()))
   app.post('/api/contacts/duplicates/apart', (req, res) => (differentPeople(String(req.body.id ?? '')), res.json({})))
   app.post('/api/contacts/merge', async (req, res) => res.json(await mergeContacts(String(req.body.keep ?? ''), [req.body.merge].flat().map(String))))
@@ -94,16 +77,10 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   app.post('/api/contacts/keep-apart', (req, res) => (keepApart(req.body.address, [req.body.accountIds].flat().map(String)), res.json({})))
   app.post('/api/contacts/merge/undo', (req, res) => (undoMerge(String(req.body.id ?? '')), res.json({ undone: true })))
 
-  // Address books (CardDAV, LDAP) beside the accounts' contacts: add, re-read, remove (addressbooks.ts). Their contents
-  // appear in People, the person panel and suggestions like the accounts' contacts.
   app.get('/api/address-books', (req, res) => res.json(addressBooks.list()))
 
-  // The contacts that come with Google and Microsoft accounts, as listed in the same settings sheet: counts, errors, or
-  // that the account hasn't allowed them; plus re-reading an account's.
   app.get('/api/account-contacts', async (req, res) => res.json(await accountContacts()))
 
-  // Each of these notifies every window to reload address books, People and the person panel; a re-read may have changed
-  // a linked contact copy, which is synced to the others now (links.ts).
   const changed = () => (broadcast({ type: 'address-books' }), void syncLinks().catch(() => {}))
 
   app.post('/api/account-contacts/:id/refresh', async (req, res) => (res.json(await readContactsAgain(getAccount(req.params.id))), changed()))
@@ -122,7 +99,6 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     changed()
   })
 
-  // People in the LDAP directories whose name or address contains every typed word, for suggestions and People's filter.
   app.get('/api/directory', async (req, res) => {
     const text = String(req.query.q ?? '').trim()
     res.json(text.length < 2 ? [] : await addressBooks.search(text))

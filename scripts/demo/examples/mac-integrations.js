@@ -1,7 +1,3 @@
-// Dispatch on the Mac: what Shortcuts' actions read, asked as the actions ask it, before and after a message is read
-// here; and Settings → General putting the mail kept on this Mac into Spotlight, which finds it by its words, and taking
-// it out again. Spotlight is the stand-in (test/fake-spotlight.ts), and Handoff needs a second device, so neither shows
-// itself: the captions say what each holds.
 async ({ sleep, $, say, press, keydown, click, pointAt, row, shortcut, spotlight }) => {
   const seen = []
   const subjects = (found) => found.map((m) => m.subject).join(', ')

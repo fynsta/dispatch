@@ -1,6 +1,3 @@
-// A Google account's booking that came a few minutes ago asks before Add to calendar, as Gmail usually puts it in the
-// calendar itself a little after the mail comes: where it has made events in the account's calendars, as the seed's
-// table last week, which says "Events from Gmail" is on.
 async ({ sleep, until, $, say, click, row, button, shot }) => {
   const seen = []
   try {

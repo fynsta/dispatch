@@ -1,5 +1,3 @@
-// Six more tours in ⌘K, each of one part of Dispatch, which have you do each thing on your own mail and go on once you
-// have: Triage, Writing, Calendar & Tasks, Search, People and Make it yours.
 async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightClick, drag, body, menu }) => {
   const seen = []
   const card = () => $('.tour-card h3')?.textContent
@@ -7,13 +5,11 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightCli
   const note = () => seen.push(`${card()}: ${$('.tour-card p')?.textContent}`)
   const key = (k, modifiers) => () => keydown(document.body, k, modifiers)
   const keys = (...ks) => () => ks.forEach((k) => keydown(document.body, k))
-  // Waits for the card the tour goes on to, notes it and lets it be read.
   const then = async (title, hold = 1800) => {
     await until(`the card “${title}”`, () => card() === title).catch(() => null)
     note()
     await sleep(hold)
   }
-  // Continue, or Finish.
   const next = async (hold = 1600) => {
     const was = $('.tour-card .muted')?.textContent
     await click($('.tour-card button.primary'))
@@ -62,7 +58,6 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightCli
   await then('Write as it shows')
   await typeIn(body(), 'Try a word', 60)
   await sleep(400)
-  // What ⌘B makes of the word selected: the Markdown the composer holds.
   await press('⌘B', () => setValue(body(), body().value.replace('Try a word', 'Try a **word**')))
   await then('Your signature', 2200)
   for (let i = 0; i < 7; i++) await next()
@@ -137,7 +132,6 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightCli
   await until('the People card', () => card() === 'Find someone' || card() === 'No one here yet').catch(() => null)
   note()
   await sleep(1800)
-  // With no one in People yet, Continue ends the tour; Find someone has no one to find.
   if (card() === 'No one here yet') await next()
   else {
     await press('/', key('/'))
@@ -155,7 +149,6 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, rightCli
   await click(byText('.tour-card button', 'To the right of the list'))
   await then('Sizes')
   await drag($('.sash'), 70)
-  // The test account has only the folders the server keeps, which take no color: the tour has one made first.
   await until('the folder card', () => card() === 'A folder of your own' || card() === 'Folder colors').catch(() => null)
   note()
   await sleep(2000)

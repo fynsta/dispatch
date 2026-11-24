@@ -2,14 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { appointmentsOf, restaurantsOf, ticketsOf } from './reservations.ts'
 
-/*
- * Mail that books a table (test/restaurants/), a ticket (test/tickets/) or an appointment (test/appointments/), as
- * OpenTable, Resy, TheFork, Ticketmaster, Eventim, DICE, Doctolib and a shop send it, with what each reader finds in it
- * (<name>.json): their layouts, labels and markup as they send them, with made-up people, places and numbers. A
- * cancellation, a presale's advert and a reminder to book book none; nor does the other kinds' mail, or any flight's,
- * stay's or train's.
- */
-
 const read = (folder) => {
   const dir = new URL(`../../test/${folder}/`, import.meta.url)
   return readdirSync(dir)

@@ -2,10 +2,6 @@ import type { ReactNode } from 'react'
 
 export type Tone = 'accent' | 'danger' | 'muted'
 
-/**
- * A card above a message, also the head of an event: tile, kind label, title, `children` (each a `note-line`),
- * `actions` at the right (under the text when narrow) and `below` for what it expands.
- */
 export function Note({
   className,
   tone,
@@ -27,7 +23,6 @@ export function Note({
   actions?: ReactNode
   below?: ReactNode
   role?: string
-  /** Accessible name, for when label and title don't say it. */
   name?: string
 }) {
   return (

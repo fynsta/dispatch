@@ -1,5 +1,3 @@
-// Dialogs by keyboard: a task's due and repeat pickers, and the question which occurrences of a repeating event to
-// delete, each worked with keys alone. Tab stays inside each dialog, which takes the focus as it opens.
 async ({ sleep, until, $, say, press, keydown, typeIn }) => {
   const seen = []
   const body = document.body

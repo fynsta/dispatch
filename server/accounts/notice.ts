@@ -2,12 +2,6 @@ import { language } from '../text/words.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 import { CHECK_PATH, icon, PAGE_STYLE, STAMP } from '../pages.ts'
 
-/*
- * The page the browser shows when Google or Microsoft redirects back after sign-in: whether it worked, what the provider
- * left out, and a prompt to return to Dispatch.
- */
-
-// The same marks the account settings use for allowed and not allowed.
 const CHECK = icon(CHECK_PATH)
 const CROSS = icon('<path d="M18 6 6 18M6 6l12 12"/>')
 
@@ -37,7 +31,6 @@ li svg { flex: none; width: 14px; height: 14px; color: var(--danger); }
 footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 `
 
-/** Renders the page: `title`, a line of `text` below it, the `list` of what the provider left out (if any) and a `footer`. `failed` marks a sign-in that didn't work. */
 export const notice = ({ title, text = '', list = [], footer = '', failed = false }: { title: string; text?: string; list?: string[]; footer?: string; failed?: boolean }) =>
   `<!doctype html><html lang="${language()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dispatch</title><style>${STYLE}</style>` +
   `<body><main class="${failed ? 'failed' : ''}"><div class="stamp">${STAMP}<span class="badge">${failed ? CROSS : CHECK}</span></div>` +

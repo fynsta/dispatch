@@ -5,10 +5,6 @@ import { useScreen } from './screen'
 import type { useCompose } from './useCompose'
 import type { useMailFiles } from './useMailFiles'
 
-/**
- * Files dragged over the window: dropping starts a message with them, or imports them when they are mail files (into
- * the folder shown). `filesOver` says which, for the overlay across the window.
- */
 export function useFileDrop({
   writingAccount,
   files: { importFolder, importFiles },

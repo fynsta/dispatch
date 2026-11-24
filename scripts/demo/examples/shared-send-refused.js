@@ -1,5 +1,3 @@
-// A shared mailbox you may read but not send from: Exchange refuses the first reply, and the composer asks before the
-// next. Nothing says what a member may send as beforehand, so a refusal is what Dispatch remembers. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click, top }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
@@ -9,7 +7,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click,
     return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
   }
   const reply = async (text) => {
-    // In the list, the conversation is opened first; open already, R answers it.
     const row = [...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('40 chairs'))
     if (row) (await click(row), await sleep(800))
     await press('R', () => keydown(document.body, 'r'))
@@ -43,7 +40,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click,
 
   await say('Nothing says beforehand whether you may send from it', 1800)
   await reply('Hello Tom,\n\nthe quote follows tomorrow.')
-  // The message comes back into the composer, with why it didn't go.
   await until('the message back', () => $('.composer .error'), 20000)
   await sleep(600)
   seen.push(`after the first reply: ${$('.composer .error').textContent}`)

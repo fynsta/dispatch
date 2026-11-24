@@ -8,7 +8,6 @@ const parse = (text) => parseResponse(Buffer.from(text))
 describe('available', () => {
   afterEach(() => reach.reset())
 
-  /** A port on this Mac that nothing listens on, as a host without ManageSieve, or one out of reach, has. */
   const closed = () =>
     new Promise((resolve) => {
       const server = createServer().listen(0, '127.0.0.1', () => {
@@ -19,7 +18,6 @@ describe('available', () => {
 
   it('takes a closed port to mean no Sieve, but not while the account is down', async () => {
     const account = { id: 'a1', kind: 'password', imap: { host: '127.0.0.1' }, sieve: { host: '127.0.0.1', port: await closed() } }
-    // Blocking someone then would make a filter of Dispatch's own, never the host's.
     reach.wentDown('a1')
     await expect(available(account)).rejects.toMatchObject({ code: 'ECONNREFUSED' })
     reach.cameBack('a1')

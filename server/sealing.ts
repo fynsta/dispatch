@@ -1,11 +1,8 @@
-// Seals secrets on a standalone server (plain Node, standalone.ts) with a key given to the server; on the Mac the
-// Keychain's key does this.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { t } from './text/words.ts'
 import type { Secrets } from './platform.ts'
 
-/** The 32-byte base64 key from DISPATCH_KEY_FILE (e.g. a Docker secret) or DISPATCH_KEY. It lives apart from the data, so a copy of the data alone doesn't open the accounts. */
 export function keyOf(env = process.env) {
   const text = env.DISPATCH_KEY_FILE ? readFileSync(env.DISPATCH_KEY_FILE, 'utf8') : env.DISPATCH_KEY
   if (!text?.trim()) throw new Error('No key to seal passwords with: set DISPATCH_KEY or DISPATCH_KEY_FILE to 32 random bytes in base64, as `openssl rand -base64 32` makes.')
@@ -14,10 +11,8 @@ export function keyOf(env = process.env) {
   return bytes
 }
 
-// AES-256-GCM. Layout: version byte, IV, auth tag, ciphertext; the tag makes a tampered secret fail to open.
 const VERSION = 1
 
-/** The platform's `secrets` (platform.ts), sealing with `key`. */
 export const sealer = (key: Buffer): Secrets => ({
   encryptString(text) {
     const iv = randomBytes(12)

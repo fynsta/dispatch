@@ -10,7 +10,6 @@ type Route = (body: unknown) => Reply | Promise<Reply>
 let routes: Record<string, Route>
 let requests: { method: string; path: string; body: unknown }[]
 
-/** A server that answers `METHOD /api/path` from `routes` and remembers what was asked. */
 function serve(next: Record<string, Route>) {
   routes = next
   requests = []
@@ -43,7 +42,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Lets the answers to requests made so far come in. */
 const settle = () => act(async () => {})
 
 describe('adding the first account', () => {
@@ -148,7 +146,6 @@ describe('adding the first account', () => {
       },
     })
     expect(onChanged).toHaveBeenCalledOnce()
-    // Until the list of accounts has it, there is nothing to show.
     expect(document.querySelector('.empty-small .spinner')).not.toBeNull()
     rerender(<Accounts accounts={[{ id: '9', kind: 'password', name: 'Me Myself', email: 'me@example.com' }]} onChanged={onChanged} />)
     expect(screen.getByRole('heading', { name: 'me@example.com' })).toBeInTheDocument()
@@ -362,7 +359,6 @@ describe('the account list', () => {
     expect(requests).toEqual([{ method: 'DELETE', path: '/api/accounts/1', body: {} }])
     expect(onChanged).toHaveBeenCalledOnce()
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
-    // What was typed goes with the account.
     expect(onSave).not.toHaveBeenCalled()
   })
 

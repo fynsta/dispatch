@@ -1,5 +1,3 @@
-// A message sent again with one more file: its repeated text folds behind •••, its files show by name, the full name on
-// hover, and a right-click says what the file is below its commands.
 async ({ sleep, until, $, click, rightClick, pointAt, row, shot }) => {
   const seen = []
   await until('the inbox', () => row(/maths camp/), 10000)

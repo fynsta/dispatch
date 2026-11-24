@@ -27,10 +27,8 @@ const summary = (id: string, over: Partial<Summary> = {}): Summary => ({
 })
 const body = (html: string): Message => ({ subject: 'Re: Plan', from: {}, replyTo: [], to: [], cc: [], date: '', references: [], html, text: '', attachments: [], unsubscribe: false })
 
-// Outlook: each quoted mail under a ruled header, the older one's inside the newer one's.
 const outlook = `<div class="WordSection1"><p>Passt, ich bin dabei.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Von:</b> Tom Berger &lt;tom@example.org&gt;<br><b>Gesendet:</b> Montag, 3. November 2026 14:20<br><b>An:</b> Clara Weber &lt;clara@example.org&gt;<br><b>Cc:</b> Ben Okafor &lt;ben@example.org&gt;; Mila Krause &lt;mila@example.org&gt;<br><b>Betreff:</b> AW: Plan</p></div><p>Dann Donnerstag um zehn?</p><div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Von:</b> Clara Weber &lt;clara@example.org&gt;<br><b>Gesendet:</b> Montag, 3. November 2026 09:05<br><b>An:</b> Tom Berger &lt;tom@example.org&gt;<br><b>Betreff:</b> Plan</p></div><p>Wann passt es euch?</p></div>`
 
-// Gmail: attribution lines, each older mail in a blockquote inside the newer one's.
 const gmail = `<div dir="ltr">Super, bis dann.</div><br><div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">Am Mo., 3. Nov. 2026 um 14:20 Uhr schrieb Tom Berger &lt;<a href="mailto:tom@example.org">tom@example.org</a>&gt;:<br></div><blockquote class="gmail_quote" style="margin:0 0 0 .8ex;border-left:1px #ccc solid;padding-left:1ex"><div dir="ltr">Dann Donnerstag um zehn?</div><br><div class="gmail_quote"><div dir="ltr" class="gmail_attr">On Mon, Nov 3, 2026 at 9:05 AM "Weber, Clara" &lt;clara@example.org&gt; wrote:<br></div><blockquote class="gmail_quote"><div dir="ltr">Wann passt es euch?</div></blockquote></div></blockquote></div>`
 
 describe('quotedMails', () => {
@@ -54,7 +52,6 @@ describe('quotedMails', () => {
     expect(new Date(clara.sent!).getHours()).toBe(9)
     const [unquoted] = mailsOf(`<div>Ja.</div><div class="gmail_quote"><div class="gmail_attr">On Fri, 27 Feb 2026 at 14:59, Weber, Clara &lt;clara@example.org&gt; wrote:</div><blockquote class="gmail_quote">Hallo</blockquote></div>`)
     expect(unquoted).toMatchObject({ from: { name: 'Clara Weber' }, date: 'On Fri, 27 Feb 2026 at 14:59' })
-    // Not indented as a quote, as it is shown as a message of its own.
     expect(new DOMParser().parseFromString(tom.html, 'text/html').querySelector('blockquote')).toBeNull()
   })
 
@@ -79,7 +76,6 @@ describe('quotedMails', () => {
 })
 
 describe('withQuoted', () => {
-  // The user was added in Mila's reply, and has neither Clara's question nor Tom's answer.
   const reply = summary('mila', {
     from: { name: 'Mila Krause', address: 'mila@example.org' },
     parents: ['<clara@example.org>', '<tom@example.org>'],

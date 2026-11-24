@@ -1,4 +1,3 @@
-// What main.test.ts runs on: main.ts started afresh on the stand-ins of test/main-mocks.ts, a message and its notification's buttons.
 import { fake, standInDesktop } from './main-mocks.ts'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -21,10 +20,6 @@ export const buttons = { actions: ['Done', 'Snooze', 'Delete'].map((text) => ({ 
 
 export const platform = Object.getOwnPropertyDescriptor(process, 'platform')
 
-/**
- * Starts main.ts afresh, as on a Mac unless `system` says another, with `argv` as its arguments; `before` runs once it
- * has registered its handlers, before the app is ready.
- */
 export async function launch({ headless = false, token, before, system = 'darwin', argv = [] } = {}) {
   vi.resetModules()
   await standInDesktop()
@@ -45,7 +40,6 @@ export async function launch({ headless = false, token, before, system = 'darwin
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-// A data folder of its own for each test, where main.ts writes as on a Mac (shortcuts.json).
 let data
 beforeEach(() => {
   data = fake.appData = mkdtempSync(join(tmpdir(), 'dispatch-main-'))
@@ -55,7 +49,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // Quick Look's files go.
   fake.appHandlers['will-quit']?.({ preventDefault() {} })
   delete process.env.DISPATCH_HEADLESS
   delete process.env.DISPATCH_TOKEN

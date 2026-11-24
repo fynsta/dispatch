@@ -7,21 +7,15 @@ import type { Hotel } from '../../../server/api/mail.js'
 
 const nightsOf = (stay: Hotel) => daysBetween(dayOf(stay.checkIn), dayOf(stay.checkOut))
 
-/** A stay's calendar event. The title matches Gmail's, which is how an existing event is found again. */
 const draftOf = (stay: Hotel): Partial<EventDraft> => ({
   summary: t('Stay at {hotel}', { hotel: stay.name }),
   location: stay.address ?? '',
   description: stayText(stay),
-  // All day through the check-out day, like Gmail's events.
   start: stay.checkIn.slice(0, 10),
   end: nextDay(stay.checkOut.slice(0, 10)),
   allDay: true,
 })
 
-/**
- * One stay: hotel and address, check-in and check-out around the night count, the booking's and the hotel's numbers;
- * links the mail that changed or cancelled it since, and the mail it changed from.
- */
 function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay: Hotel; gmailAdds?: string } & Pick<BookedCardProps, 'onShowEvent' | 'onAddEvents' | 'onOpenMail'>) {
   const nights = nightsOf(stay)
   const [was, hotelReference] = hotelNumbers(stay)
@@ -52,7 +46,6 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
   )
 }
 
-/** A card above the message for each hotel stay it books or cancels, with Show in calendar for stays already added. */
 export function HotelsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: BookedCardProps) {
   const hotels = useBooked('hotels', message, summary, version)
   if (!hotels.length) return null

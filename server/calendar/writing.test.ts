@@ -22,20 +22,14 @@ const lunch = ['UID:lunch', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR
 const summaries = () => calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => o.summary)
 
 const account = { id: 'queue', kind: 'password', email: 'me@example.com', name: 'Me', imap: {}, smtp: {} }
-// The calendar's server: what it keeps, what it was asked, and a gate that holds its answers until opened; `refuse` and
-// `away` make it refuse or not answer.
 let stored
 let asked
 let gate
 let refuse
 let away
-// `cursored` has fetches give only what changed since the last one's cursor, as Google's and Microsoft's do (here
-// nothing), and `unfetched` has them fail.
 let cursored
 let unfetched
-// `work` gives the account a second calendar, for moving events into.
 let work
-// `slow`, when set, holds a fetch's answer until it is opened, and says when the fetch has begun.
 let slow
 const answer = async (what) => {
   asked.push(what)
@@ -120,7 +114,6 @@ describe('a change to an event', () => {
     expect(told).toEqual([{ type: 'calendar' }])
     expect(asked).toEqual([['update', '/cal/home/lunch.ics', '"' + ics(lunch).length + '"', 'Brunch']])
     expect(stored['/cal/home/lunch.ics']).toContain('SUMMARY:Lunch')
-    // A fetch meanwhile leaves the copy as it is, not as the server had it.
     expect(await calendars.refreshNow()).toBe(false)
     expect(summaries()).toEqual(['Brunch'])
     gate.open()
@@ -155,7 +148,6 @@ describe('a change to an event', () => {
     const { id, done } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString(), guests: [{ name: '', address: 'bo@example.com' }] })
     expect(summaries()).toEqual(['Lunch', 'Dentist'])
     expect(reading.event(id)).toMatchObject({ summary: 'Dentist', writable: true })
-    // Changed before its server has made it, the change is to the event made.
     await writing.change(id, { summary: 'Dentist, later' })
     expect(summaries()).toEqual(['Lunch', 'Dentist, later'])
     gate.open()
@@ -166,7 +158,6 @@ describe('a change to an event', () => {
     const made = calendars.between(soon - HOUR, soon + 24 * HOUR).find((o) => o.uid === uid)
     expect(made).toMatchObject({ summary: 'Dentist, later' })
     expect(told.find((e) => e.renamed)).toEqual({ type: 'calendar', renamed: { [id]: made.id } })
-    // Asked for by the stand-in's ID still, as by a window that asked before it heard, it is the event made.
     expect(reading.event(id)).toMatchObject({ id: made.id, summary: 'Dentist, later' })
     await writing.change(id, { summary: 'Dentist, at last' })
     await writing.settled()
@@ -216,7 +207,6 @@ describe('a change to an event', () => {
   })
 
   describe('an Outlook series, an occurrence each', () => {
-    // Graph's IDs run past an iCalendar line's 75 characters, so the series each occurrence names is folded.
     const series = `AAMkAGI2TG93AAA${'x'.repeat(120)}=`
     const occurrence = (n, ...more) => [
       'UID:standup',
@@ -415,7 +405,6 @@ describe('a change its server can’t be reached for', () => {
     await writing.settled()
     expect(notices).toEqual([{ text: 'me@example.com can’t be reached. Dispatch makes your changes to its calendar once it can.', alert: undefined }])
     expect(asked).toHaveLength(1)
-    // Quit and started again: what waits is still there, and so is the copy as it was changed.
     copy.close()
     copy.open(dir)
     expect(summaries()).toEqual(['Dinner'])

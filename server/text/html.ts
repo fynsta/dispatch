@@ -1,9 +1,7 @@
-// HTML read as a document, as plain text and as Markdown: mail's, feeds', events' and websites' alike.
 import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
 import { isBold, isItalic } from './emphasis.ts'
 
-/** HTML read as a browser reads it: unlike linkedom alone, with attribute names in lower case (`srcSet` is `srcset`). */
 export function parseHtml(html: string) {
   const { document } = parseHTML(html)
   for (const element of document.querySelectorAll('*'))
@@ -15,31 +13,26 @@ export function parseHtml(html: string) {
   return document
 }
 
-/** A document of an HTML fragment, such as a message's HTML, inside a body of its own. */
 export const parseHtmlFragment = (html: string) => parseHtml(`<!doctype html><html><body>${html}</body></html>`)
 
-/** The links of HTML, each its `href` (trimmed) and the element. */
 export const linksIn = (html: string) => [...parseHtmlFragment(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
 
-/** Plain-text version of HTML: links with their URLs, images by alt text, quotes prefixed with `>`. */
 export function htmlToText(html: string | null | undefined): string {
   try {
     return convertToText(withBreaks(html))
   } catch (error) {
-    // HTML nested thousands of levels deep overflows the converter's stack; fall back to a flat tag-stripping pass.
+    // HTML nested thousands of levels deep overflows the converter's stack.
     if (error instanceof RangeError) return stripTags(String(html ?? ''))
     throw error
   }
 }
 
-/** Turns newlines inside the pre-wrap divs that hold quoted plain text (`asHtml`) into <br> so the text conversion keeps the lines. */
 const withBreaks = (html: string | null | undefined) =>
   String(html ?? '').replace(
     /(<div style="white-space:pre-wrap">)([\s\S]*?)<\/div>/g,
     (_, open, text) => `${open}${text.replace(/\r?\n$/, '').replace(/\r?\n/g, '<br>')}</div>`,
   )
 
-/** Text of HTML without converting it, for previews and search: blocks on lines of their own, spaces collapsed, at most one blank line. */
 export function stripTags(html: string) {
   return decodeEntities(
     html
@@ -64,7 +57,6 @@ export function decodeEntities(text: string) {
   })
 }
 
-// Entity names beyond ENTITIES (&eacute;, &euro;), cached per name.
 const entityCache: Map<string, string | null> = new Map()
 function decodedByParser(name: string) {
   if (!entityCache.has(name)) {
@@ -74,7 +66,6 @@ function decodedByParser(name: string) {
   return entityCache.get(name)
 }
 
-/** Signature of an html-to-text formatter (the library ships without types): element, node walker, text builder, options. */
 export type Formatter = (element: any, walk: (nodes: any[], builder: any) => void, builder: any, options: any) => void
 
 const convertToText = (html: string) =>
@@ -92,9 +83,7 @@ const convertToText = (html: string) =>
       image: (element, walk, builder) =>
         builder.addInline(element.attribs.alt ? `[${element.attribs.alt}]` : '[image]'),
     } as Record<string, Formatter>),
-    // The signature delimiter is `-- ` (with trailing space), which the conversion trims; restored below.
   })
-    // Convert no-break spaces (used for kept indentation) to plain spaces.
     .replace(/ /g, ' ')
     .replace(/^--$/gm, '-- ')
 
@@ -107,7 +96,6 @@ const EMPHASIS = [
   { tags: /^(i|em)$/i, shows: isItalic, property: 'font-style', tag: 'i' },
 ]
 
-/** The HTML with bold and italics as their tags alone: those written as a style get the tag, and a tag styled plain is dropped. */
 function emphasisAsTags(html: string) {
   const { body } = parseHtmlFragment(html)
   for (const element of [...body.querySelectorAll('*')])
@@ -126,10 +114,6 @@ function emphasisAsTags(html: string) {
   return body.innerHTML
 }
 
-/**
- * HTML from elsewhere (e.g. Gmail signatures, other apps' drafts) as composer Markdown, keeping what the composer writes:
- * bold, italics, struck-out text, code, links, web images, headings, lists and quotes; the rest becomes plain text.
- */
 export function htmlToMarkdown(html: string | null | undefined): string {
   const converted: string = convert(emphasisAsTags(html ?? ''), {
     wordwrap: false,
@@ -150,7 +134,6 @@ export function htmlToMarkdown(html: string | null | undefined): string {
         const href = element.attribs.href ?? ''
         const text = element.children.map(nodeText).join('').trim()
         if (!/^(?:https?|mailto):/i.test(href) || !text) return walk(element.children, builder)
-        // Percent-encode spaces and parentheses, which would end the URL early inside Markdown's (…).
         const kept = href.replace(/[\s()<>]/g, (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
         builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${kept})`)
       },
@@ -158,7 +141,6 @@ export function htmlToMarkdown(html: string | null | undefined): string {
         if (/^https?:/i.test(element.attribs.src ?? ''))
           builder.addInline(`![${element.attribs.alt ?? ''}](${element.attribs.src})`)
       },
-      // Emitted as placeholder characters so whitespace just inside a mark can be moved outside it afterwards ("**this **" wouldn't render bold).
       markdownMark: (element, walk, builder, { mark }) => {
         builder.addInline(`${OPEN}${mark}${SHUT}`, { noWordTransform: true })
         walk(element.children, builder)
@@ -194,9 +176,7 @@ export function htmlToMarkdown(html: string | null | undefined): string {
         new RegExp(`${OPEN}(\\*+|~~|\`)${SHUT}(\\s*)([\\s\\S]*?)(\\s*)${CLOSE}\\1${SHUT}`, 'g'),
         (_, mark, lead, inside, trail) => (inside ? `${lead}${mark}${inside}${mark}${trail}` : `${lead}${trail}`),
       )
-      // Unpaired marks are restored as written.
       .replace(new RegExp(`[${OPEN}${CLOSE}](\\*+|~~|\`)${SHUT}`, 'g'), '$1')
-      // Escape lines that start like a list, quote or heading so they stay plain text, as they were in the HTML.
       .replace(/^( {0,3})(?=>|#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
       .replace(/^( *\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
       .replaceAll(BULLET, '- ')
@@ -205,27 +185,19 @@ export function htmlToMarkdown(html: string | null | undefined): string {
   )
 }
 
-/**
- * Notes that may be HTML, such as an event's from Google or Outlook, as composer Markdown, without their pictures,
- * which notes never show (NotesEditor). Google's iCalendar adds Meet's block as text after notes written as HTML, so
- * that is kept as it is.
- */
 export function notesToMarkdown(notes: string) {
   const at = notes.search(/^-::~/m)
   const [html, text] = at < 0 ? [notes, ''] : [notes.slice(0, at), notes.slice(at)]
   const { body } = parseHtmlFragment(html)
-  // Text with a "<" in it, as "<3" or "<laptop>", reads as markup too; only these elements make it HTML.
   if (!body.querySelector('br, p, div, span, b, i, u, strong, em, a, ul, ol, li, table')) return notes
   for (const picture of body.querySelectorAll('img')) picture.remove()
   return [htmlToMarkdown(body.innerHTML), text].filter(Boolean).join('\n\n')
 }
 
-// Private-use placeholder characters handed to html-to-text; real mail doesn't contain them.
 const OPEN = '\uE000'
 const CLOSE = '\uE001'
 const SHUT = '\uE002'
 const BULLET = '\uE003'
-// Before Markdown the conversion writes itself (# , > , 1. ), so escaping lines that only look like it passes them by.
 const MARKUP = '\uE004'
 
 const nodeText: (node: any) => string = (node): string => (node.type === 'text' ? node.data : (node.children ?? []).map(nodeText).join(''))

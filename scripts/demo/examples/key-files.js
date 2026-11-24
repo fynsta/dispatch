@@ -1,18 +1,9 @@
-// PGP keys that travel with mail: Mila adds her PGP key (a test one, mila-pgp.asc), opens Ben's mail, which has his public key
-// attached as a .asc file, and Lena's, encrypted to Mila, Max and Carla, which says in Autocrypt-Gossip headers inside
-// what keys Max and Carla have; then a message to Ben, Max and Carla can be encrypted, though none of them ever wrote to
-// Mila, and carries Mila's own public key as a file, which the composer's Key button attaches.
-// The keys in key-files.seed.json are test ones.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, fileOf, compose, sent }) => {
   const seen = []
   const note = () => [...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()).join(' / ') || 'nothing'
-  // The composer's buttons are icons, named by their labels.
   const lock = () => $('.composer button[aria-label=Encrypted], .composer button[aria-label="Not encrypted"]')?.getAttribute('aria-label')
   const unencryptable = () => $('.composer .unencryptable')?.textContent.trim() ?? 'nothing'
   const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
-  // The reader shows in place of the list; Esc goes back to it.
   const open = async (re) => {
     if (!row(re)) await press('Esc', () => keydown(document.body, 'Escape'))
     await until('the mail', () => row(re), 5000).catch(() => null)
@@ -31,7 +22,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   const pgpKey = $('input[aria-label="Key file"]').closest('.certificate')
   pgpKey.scrollIntoView({ block: 'center', behavior: 'smooth' })
   await sleep(700)
-  // In place of the file picker: the secret key, as another app exports it.
   const input = $('input[aria-label="Key file"]')
   const file = await fileOf('scripts/demo/examples/mila-pgp.asc', 'mila.asc')
   input.click = () => {

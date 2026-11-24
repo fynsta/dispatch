@@ -1,10 +1,7 @@
-// ⌘A picks every conversation of the inbox, also those below the pages loaded, so that ⇧U marks all of it read. In a
-// search, the bar's box picks all it finds, and E marks them done.
 async ({ sleep, until, $, say, press, keydown, typeIn, click }) => {
   const seen = []
   const rows = () => document.querySelectorAll('.list-row').length
   const picked = () => $('.picked')?.textContent ?? 'none'
-  // Until all have come, the bar says it is selecting them.
   const gathered = async () => {
     await until('the selection', () => !/Selecting/.test(picked()), 10000).catch(() => null)
   }

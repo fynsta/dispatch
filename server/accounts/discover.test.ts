@@ -156,7 +156,6 @@ describe('passwordNote', () => {
 
 describe('loginError', () => {
   const account = { email: 'me@example.com', username: '', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } }
-  // The errors ImapFlow and Nodemailer give, as they gave them against Dovecot and Mailpit.
   const said = (fields) => Object.assign(new Error(fields.message ?? ''), fields)
 
   it('says a refused password in words', () => {

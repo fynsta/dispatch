@@ -1,5 +1,3 @@
-// Tasks from a CalDAV list that repeat on some days (Monday, Wednesday and Friday; every weekday), as Reminders and
-// other apps make them: yesterday's ticked off, the next is due on the next day the rule picks, and keeps the rule.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const body = document.body

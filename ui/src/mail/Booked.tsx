@@ -10,7 +10,6 @@ import type { Booked, BookedEvent, Message, Summary } from '../../../server/api/
 import type { EventDraft } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 
-/** The bookings of one kind in a message; refetched when the calendars change (`version`) while one has no event yet, since Gmail adds events shortly after the mail arrives. */
 export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {
   const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
   useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
@@ -19,13 +18,10 @@ export function useBooked<K extends keyof Booked>(kind: K, message: Message, sum
   return booked
 }
 
-/** Details joined with " · ", skipping empty ones. */
 export const detailLine = (...details: (ReactNode | false | undefined | '')[]) => details.filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))
 
-/** "Booking ABC123", the code in bold; nothing without one. */
 export const bookingCode = (reference?: string) => reference && tx('Booking {codes}', { codes: <b key="codes">{reference}</b> })
 
-/** One end of a booking's span (or its single time): a small label over the day or time, with a line beneath. */
 export function End({ label, main, sub, out }: { label?: string; main: string; sub?: string; out?: boolean }) {
   return (
     <span className={out ? 'booked-end booked-out' : 'booked-end'}>
@@ -37,22 +33,14 @@ export function End({ label, main, sub, out }: { label?: string; main: string; s
 }
 
 type Actions = {
-  /** The place, for Directions. */
   address?: string
-  /** Its existing calendar event, for Show in calendar; without one, Add to calendar creates it from `draft`. */
   event?: BookedEvent
   draft?: () => Partial<EventDraft>
-  /** Until when Gmail may still add it to the calendar itself (Message's gmailAdds). */
   gmailAdds?: string
   onShowEvent?: (start: string, id: string) => void
   onAddEvents?: (drafts: Partial<EventDraft>[]) => void
 }
 
-/**
- * A booking card: `title` and `sub` at the top, `children` in a row below (its days or times and what lies between),
- * `told` for the mail that changed it, and a foot with `details` (such as the booking number), Directions, and Show in
- * calendar (if the event exists) or Add to calendar. A cancelled booking shows the `cancelled` text and no Add to calendar.
- */
 export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvents }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
   const adds = !event && !cancelled && draft && onAddEvents
   return (
@@ -72,7 +60,6 @@ export function BookedCard({ kind, label, title, sub, details, children, told, c
   )
 }
 
-/** A booking card's foot: `details` (such as the booking number), Directions, and Show in calendar or Add to calendar; nothing when it has none of these. */
 export function BookedFoot({ details, address, event, gmailAdds, onShowEvent, onAdd }: Pick<Actions, 'address' | 'event' | 'gmailAdds' | 'onShowEvent'> & { details?: ReactNode; onAdd?: () => void }) {
   const shown = event && onShowEvent ? event : null
   if (!details && !address && !shown && !onAdd) return null
@@ -96,7 +83,6 @@ export function BookedFoot({ details, address, event, gmailAdds, onShowEvent, on
   )
 }
 
-/** What a card of the bookings in a message is given. */
 export type BookedCardProps = {
   message: Message
   summary: Summary
@@ -106,7 +92,6 @@ export type BookedCardProps = {
   onOpenMail?: (messageId: string) => void
 }
 
-/** A link to the mail that changed a booking or meeting (`label`, e.g. "Cancelled since"); clicking opens that mail. */
 const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskMail; onOpen: (messageId: string) => void }) => (
   <div className="booked-mail">
     <span>{label}</span>
@@ -114,7 +99,6 @@ const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskMail; on
   </div>
 )
 
-/** Links to the earlier mail a booking or meeting changed from (`before`), and the later mail that changed or cancelled it (`since`). */
 export const ChangedMail = ({ before = [], since = [], onOpen }: { before?: TaskMail[]; since?: { mail: TaskMail; cancelled?: boolean }[]; onOpen: (messageId: string) => void }) => (
   <>
     {before.map((mail) => (
@@ -126,10 +110,6 @@ export const ChangedMail = ({ before = [], since = [], onOpen }: { before?: Task
   </>
 )
 
-/**
- * A value other mail changed: `was` struck through, unless it is empty, then `now` marked; only `now` where nothing
- * changed (`was` undefined or the same).
- */
 export function Changed({ was, now }: { was?: string; now: string }) {
   if (was === undefined || was === now) return <>{now}</>
   return (
@@ -139,10 +119,8 @@ export function Changed({ was, now }: { was?: string; now: string }) {
   )
 }
 
-/** The text on the line between a booking's two ends: "1 night", "3 h 16". */
 export const Between = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>
 
-/** Add to calendar; asks for confirmation while Gmail may still add the event itself (`gmailAdds`), since it could be duplicated. */
 export function AddToCalendar({ gmailAdds, onAdd }: { gmailAdds?: string; onAdd: () => void }) {
   const [asking, setAsking] = useState(false)
   return (

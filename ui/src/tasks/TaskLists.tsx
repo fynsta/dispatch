@@ -24,20 +24,12 @@ export const tasksSection: SectionEntry = {
   find: [{ label: phrase('Tasks'), also: 'reminders lists turn off' }],
 }
 
-/**
- * Settings list of task lists: local lists (created, renamed, recolored and deleted from Tasks and ⌘K like folders),
- * IMAP accounts' lists (found with their calendars), Google and Microsoft lists (on request; asks the account to
- * sign in again first if access isn't granted), and on a Mac Apple's Reminders (on request; macOS asks for permission
- * the first time). Each list can be shown or hidden in the views; all can be refetched.
- */
 export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { accounts: Account[]; onChanged: () => Promise<unknown>; onManageCalendars: () => void }) {
   const [lists, setLists] = useState<TaskList[] | null>(null)
   const [reminders, setReminders] = useState({ here: false, shown: false })
 
   const { busy, working, failure, setError, run } = useWork(() => reload().then(onChanged))
-  // Google or Microsoft account that must sign in again (to grant task access) before its tasks show.
   const needsAccess = failure?.error.access ? failure.key : null
-  // macOS refused access to Reminders, which only System Settings can undo.
   const refused = Boolean(failure?.error.privacy)
   const error = needsAccess || refused ? null : (failure?.error.message ?? null)
   const reload = (): Promise<unknown> =>

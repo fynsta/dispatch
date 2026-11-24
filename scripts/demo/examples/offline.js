@@ -1,5 +1,3 @@
-// Offline: the mail servers go away, and what is done meanwhile shows done at once, waits by the account in the sidebar,
-// and goes, in order, once they are back; mail sent offline goes then too.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, network, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
@@ -41,7 +39,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   await typeIn(field('Subject'), 'Offsite: the second week')
   await typeIn(top(), 'Hi Lena,\n\nthe second week works best for me.', 32)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
-  // Sending waits five seconds for Undo.
   await until('the not-sent toast', () => /Not sent yet/.test(toast()), 12000)
   seen.push(`sent offline: ${toast()}`)
   await sleep(2200)

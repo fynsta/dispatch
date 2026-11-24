@@ -1,10 +1,5 @@
 import type { ReactNode } from 'react'
 
-/**
- * The suggestions under a field as it is typed in: `index` is the one ↵ would take, the pointer moves it, and a click
- * picks one without taking focus from the field. The field handles its keys itself. With `id`, the list and each
- * option are named for the field's `aria-controls` and `aria-activedescendant`.
- */
 export function Suggestions<T>({
   items,
   index,

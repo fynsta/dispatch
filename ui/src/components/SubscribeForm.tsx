@@ -4,18 +4,10 @@ import { useWork } from '../useWork'
 import { PaletteFrame } from './Palette'
 import { shownAddress } from '../../../server/net/hosts.ts'
 
-/** Something `find` offers to subscribe to: its address, its title and, muted beside it, `note`. */
 export type Choice = { url: string; title: string; note?: string }
 
-// How long typing pauses before `find` looks at what was typed.
 const PAUSE = 400
 
-/**
- * The palette-style form that subscribes to something by its address: the field, then what is happening, the error, or
- * `hint`. `subscribe` is given the trimmed address; its error is shown under the field. With `find`, what is typed or
- * pasted is looked at once typing pauses (or on ↵): the only thing it offers is subscribed to straight away, and more
- * are listed for ↵ to subscribe to the one picked.
- */
 export function SubscribeForm({
   icon,
   label,
@@ -43,19 +35,16 @@ export function SubscribeForm({
   const address = url.trim()
   const choices = found?.for === address ? found.choices : null
   const move = useListKeys({ count: choices?.length ?? 0, index, onIndex: setIndex, list })
-  // What was typed last, so an answer about older text is dropped.
   const latest = useRef(address)
   latest.current = address
   const offering = useRef<{ for: string; done: Promise<void> } | null>(null)
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  /** Lists what `find` offers for `text`, or subscribes to it when it offers just one; once however often it is asked. */
   function offer(text: string) {
     clearTimeout(pause.current)
     if (offering.current?.for !== text) {
       const done = listOrSubscribe(text)
       offering.current = { for: text, done }
-      // A failed lookup is asked again next time.
       done.catch(() => offering.current?.done === done && (offering.current = null))
     }
     return offering.current.done
@@ -75,7 +64,6 @@ export function SubscribeForm({
     return () => clearTimeout(pause.current)
   }, [address])
 
-  /** Runs `work`, showing its error unless the address has changed since. */
   function attempt(work: () => Promise<unknown>) {
     return run(() => work().catch((e) => {
       if (latest.current === address) throw e

@@ -17,7 +17,6 @@ import { listKey } from './view'
 import { onConversations } from './actions'
 import { useEmptied } from '../useEmptied'
 
-/** The message list (replacing the reader, or beside/above it), with an inbox's splits as tabs above it; the tabs stay while a split is empty or loading. */
 export function MailList(scope: AppListScope) {
   const { splits, splitsShown, splitShown, inboxView, showSplit, splitOff, moveSearch, doneWithAll } = scope.saved
   const { search, view, viewRole } = scope.looking
@@ -27,7 +26,6 @@ export function MailList(scope: AppListScope) {
   const { searching, showLabel, openEvent } = scope.nav
   const { setOverlay } = scope.screen
   const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, tasks, calendar, people, folderOps, folderOfView, found, hovered, fetchAhead } = scope
-  // Outside a search, an account's Trash offers Clear Trash over its list; the All accounts Trash clears all of them.
   const { accountOf } = scope.data
   const accountOfView = accountOf(view.account)
   const trashesOfView: Trash[] = search
@@ -38,7 +36,6 @@ export function MailList(scope: AppListScope) {
         ? [{ account: accountOfView, folder: folderOfView }]
         : []
 
-  /** Opens the row, or for a feed item opens its page in the browser (and marks it read) when Settings → Feeds says so. */
   function clickRow(i: number) {
     const thread = threads[i]
     if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
@@ -68,7 +65,6 @@ export function MailList(scope: AppListScope) {
       selecting={picked > 0}
       isOwn={isOwn}
       accountTag={accounts.length > 1 && !view.account ? (id) => {
-            // Feed rows still shown while the view changes belong to no account.
             const account = accountOf(id)
             return account ? { label: shortName(account, accounts), hue: hueOf(account) } : undefined
           } : undefined}
@@ -148,7 +144,6 @@ export function MailList(scope: AppListScope) {
   )
 }
 
-/** What the list reads of App's scope, plus what is found besides mail and the row under the pointer. */
 type AppListScope = Pick<
   AppScope,
   | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
@@ -156,6 +151,5 @@ type AppListScope = Pick<
 > & {
   found: FoundElse
   hovered: RefObject<Thread | null>
-  /** Fetches what is likely to open next. */
   fetchAhead: () => void
 }

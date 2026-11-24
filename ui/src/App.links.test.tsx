@@ -5,8 +5,6 @@ import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
-// What the Mac app hands the window, links and commands from the menu bar, and windows of their own in the app.
-
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -70,7 +68,6 @@ describe('from the Mac app', () => {
     expect(recipientsIn('To')).toBe('anna@example.com')
     expect(field('Subject')).toHaveValue('Plans')
     expect(body()).toHaveValue('Hi\n\n-- \nThe team')
-    // Only the composer opens: what is sent is still the user's to send.
     expect(server.requests('POST send')).toHaveLength(0)
   })
 
@@ -315,7 +312,6 @@ describe('from the Mac app', () => {
     fireEvent.click(palette().getByText('Export mail and backup'))
     expect(await screen.findByRole('heading', { name: 'Export mail' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Mail' })).toBeInTheDocument()
-    // Back is Advanced, where its choices don't show, only the way to them.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByRole('heading', { name: 'Advanced' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Mail' })).toBeNull()
@@ -443,7 +439,6 @@ describe('new windows, in the app', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in a new window' }))
     fireEvent.click(railItem(/^Calendar/), { metaKey: true })
     await waitFor(() => expect(server.mainWindows.slice(2)).toEqual(['dispatch://tasks', 'dispatch://calendar']))
-    // A ⌘-click opens it there, and leaves this window where it was.
     expect(firstShown('.calendar')).toBeNull()
   })
 
@@ -499,7 +494,6 @@ describe('a message’s link', () => {
     await waitFor(() => expect(reading()?.textContent).toContain('The old contract'))
     expect(server.requests('GET messages').filter((r) => r.params.get('folder') === 'Archive')).toEqual([])
     expect(searched(server)).toEqual([])
-    // J and K have no list to move through.
     expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull()
     press('j')
     expect(reading()?.textContent).toContain('The old contract')

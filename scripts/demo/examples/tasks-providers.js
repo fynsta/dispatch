@@ -1,7 +1,3 @@
-// Tasks from Google Tasks and Microsoft To Do: Manage task lists shows a Gmail account's tasks once Google allows them
-// (a consent screen), and a Microsoft account's, which allowed them before; their lists in Tasks, steps from To Do's
-// checklists, a task Gmail made opening its mail with ⇧O, and a task made with T going to the account's own list.
-// Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, click, consent, button }) => {
   const seen = []
   const body = document.body

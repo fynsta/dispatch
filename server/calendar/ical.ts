@@ -1,8 +1,3 @@
-/*
- * iCalendar (RFC 5545) as carried by invitations, subscriptions and CalDAV servers: components and lines, times in any
- * zone they may be given in, and events as Dispatch reads them. Written back out by invite.ts and calendars.ts.
- */
-
 import { windowsZones } from './data/windows-zones.js'
 import { byDayOf, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
 import { components, line, unescape, type Component, type Line } from '../text/contentlines.ts'
@@ -11,22 +6,17 @@ import { DAY_MS, day, daysIn } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
 import type { EventFile } from '../api/calendar.js'
 
-/** A wall time (its digits read as UTC, in ms); `instant` converts a wall time to the real instant in this time's zone (see wallTime). */
 export type Wall = { wall: number; allDay: boolean; instant: (wall: number) => number }
 
 export const first = (component: Component, name: string) => component.lines.find((l) => l.name === name)
 export const text = (component: Component, name: string) => unescape(first(component, name)?.value).trim()
 
-/** The address an ORGANIZER or ATTENDEE line names, in lowercase. */
 export const addressOf = (line: Pick<Line, 'value'>) => mailtoAddress(line.value)
 
-/** The person an ORGANIZER or ATTENDEE line names; a name that is only an address counts as none. */
 export const personOf = (line: Line) => ({ name: line.params.CN && !line.params.CN.includes('@') ? line.params.CN : '', address: addressOf(line) })
 
-/** The zone a line's TZID names, without the slash some producers put before it. */
 export const tzidOf = (line: Pick<Line, 'params'> | null | undefined) => line?.params.TZID?.replace(/^\//, '')
 
-/** The VCALENDAR in an iCalendar text with its events, tasks and time zones; null when there is none. */
 export function calendarOf(ics: string) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
   if (!calendar) return null
@@ -38,7 +28,6 @@ export function calendarOf(ics: string) {
   }
 }
 
-/** The fallback name of a linked file: the last part of its URL path, else the host. */
 const nameOfLink = (url: string) => {
   try {
     const { pathname, hostname } = new URL(url)
@@ -48,10 +37,8 @@ const nameOfLink = (url: string) => {
   }
 }
 
-/** Whether a line is an ATTACH linking to a file on the web (Drive, OneDrive) rather than embedding it. */
 export const linksFile = (l: Line) => l.name === 'ATTACH' && /^https?:\/\//i.test(l.value)
 
-/** The files an event links to as [{ name, url, type }]. */
 const filesOf = (event: Component): EventFile[] =>
   event.lines
     .filter(linksFile)
@@ -59,7 +46,6 @@ const filesOf = (event: Component): EventFile[] =>
 
 export const attachLine = ({ name, url, type }: { name?: string | null; url: string; type?: string | null }) => `ATTACH;FILENAME="${(name || nameOfLink(url)).replace(/"/g, "'")}"${type ? `;FMTTYPE=${type}` : ''}:${url}`
 
-/** Reads a VEVENT; null when it has no readable start. */
 export function readEvent(event: Component, zones: Component[] = []) {
   const start = time(first(event, 'DTSTART'), zones)
   if (!start) return null
@@ -81,7 +67,6 @@ export function readEvent(event: Component, zones: Component[] = []) {
   }
 }
 
-/** An event's end from DTEND, or start plus DURATION; null when it has neither. */
 function endOf(event: Component, zones: Component[], start: { at: string; allDay: boolean }) {
   const end = time(first(event, 'DTEND'), zones)
   if (end) return end.at
@@ -91,7 +76,6 @@ function endOf(event: Component, zones: Component[], start: { at: string; allDay
   return new Date(Date.parse(start.at) + length).toISOString()
 }
 
-/** Parses a DURATION such as P1D, PT1H30M or P2W into ms; null if invalid. */
 export function duration(value: string | null | undefined) {
   const match = value?.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/)
   if (!value || !match || value.endsWith('P') || value.endsWith('T')) return null
@@ -99,19 +83,10 @@ export function duration(value: string | null | undefined) {
   return (sign === '-' ? -1 : 1) * ((((+w * 7 + +d) * 24 + +h) * 60 + +m) * 60 + +s) * 1000
 }
 
-/** A DATE value: the day of a YYYY-MM-DD (or an ISO time's), or of a wall time read as UTC, as '20260403'. */
 export const dateValue = (at: string | number) => (typeof at === 'number' ? day(at) : at.slice(0, 10)).replace(/-/g, '')
 
-/** A wall time read as UTC as a DATE-TIME value without a zone: '20260403T104000'. */
 export const wallValue = (wall: number) => stamp(new Date(wall)).slice(0, 15)
 
-/**
- * Reads a DTSTART, DTEND or similar line as { wall, allDay, instant }: `wall` is the digits as a wall time read as UTC
- * (ms), `allDay` whether it is a date only, and `instant(wall)` converts a wall time in the line's zone to a real
- * instant, so repeats keep their time of day across daylight saving changes. The time may be UTC, in a named zone, in a
- * zone the calendar itself defines (Outlook, with names like "W. Europe Standard Time") or floating, meaning local time.
- * `value` reads one entry of a list, as in EXDATE.
- */
 export function wallTime(line: Omit<Line, 'raw'> | null | undefined, zones: Component[] = [], value: string | undefined = line?.value): Wall | null {
   const match = value?.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
   if (!line || !match) return null
@@ -120,32 +95,23 @@ export function wallTime(line: Omit<Line, 'raw'> | null | undefined, zones: Comp
   const wall = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)
   if (utc) return { wall, allDay: false, instant: (w) => w }
   const tzid = tzidOf(line)
-  // An IANA zone name is resolved from the system database; a zone the calendar defines itself uses its own rules.
   if (tzid && knownZone(tzid)) return { wall, allDay: false, instant: (w) => instantOf(w, tzid) }
   const zone = tzid && zones.find((z) => text(z, 'TZID') === line.params.TZID)
   if (zone && definedOffset(zone, wall) != null) return { wall, allDay: false, instant: (w) => w - (definedOffset(zone, w) ?? 0) }
-  // Without a readable zone, the time is local.
   return { wall, allDay: false, instant: localInstant }
 }
 
-/** The instant (ms) of a wall time in the local time zone. */
 export function localInstant(wall: number) {
   const date = new Date(wall)
   return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()).getTime()
 }
 
-/** Reads a DTSTART or DTEND as { at, allDay }: `at` is YYYY-MM-DD for a date-only value, else an ISO instant. */
 export function time(line: Omit<Line, 'raw'> | null | undefined, zones: Component[] = []) {
   const read = wallTime(line, zones)
   if (!read) return null
   return read.allDay ? { at: day(read.wall), allDay: true } : { at: new Date(read.instant(read.wall)).toISOString(), allDay: false }
 }
 
-/**
- * When an event's or a task's display and audio alarms come, in order: `at`, an instant, for one that names its time;
- * else `offset`, ms from the start of an event or the due time of a task (negative for before), and whether it counts
- * `fromEnd`, the end of an event.
- */
 export function alarmsIn(component: Component, zones: Component[] = []) {
   return component.children
     .filter((c) => c.name === 'VALARM' && ['DISPLAY', 'AUDIO'].includes(text(c, 'ACTION').toUpperCase()))
@@ -160,13 +126,11 @@ export function alarmsIn(component: Component, zones: Component[] = []) {
     })
 }
 
-/** The offset a VTIMEZONE gives a wall time: that of the STANDARD or DAYLIGHT part that began most recently before it. */
 function definedOffset(zone: Component, wall: number): number | undefined {
   const year = new Date(wall).getUTCFullYear()
   let latest: { onset: number; to: number } | null = null
   for (const part of zone.children.filter((c) => c.name === 'STANDARD' || c.name === 'DAYLIGHT')) {
     const to = offsetOf(text(part, 'TZOFFSETTO'))
-    // Onsets are wall times too, so they compare directly, except within the hour a change skips or repeats.
     for (const onset of [year - 1, year].map((y) => onsetIn(part, y)).filter((o) => o != null)) {
       if (onset <= wall && (!latest || onset > latest.onset)) latest = { onset, to }
     }
@@ -179,10 +143,6 @@ const offsetOf = (value: string) => {
   return match ? (match[1] === '-' ? -1 : 1) * ((+match[2] * 60 + +match[3]) * 60 + +(match[4] ?? 0)) * 1000 : 0
 }
 
-/**
- * When a STANDARD or DAYLIGHT part begins in `year`, as a wall time read as UTC, from its yearly RRULE. Without a rule it
- * applies from its DTSTART on, so a zone with a single such part (Outlook's India or Tokyo, from 1601) is a fixed offset.
- */
 function onsetIn(part: Component, year: number): number | null {
   const start = first(part, 'DTSTART')?.value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/)
   if (!start) return null
@@ -203,26 +163,21 @@ function onsetIn(part: Component, year: number): number | null {
     }
   }
   const onset = Date.UTC(year, month, date, h, mi, s)
-  // A rule whose UTC UNTIL has passed yields no later onset, since zones list their old rules next to the current ones.
   const until = rule.UNTIL && wallTime({ name: 'UNTIL', params: {}, value: rule.UNTIL })
   return until && onset - offsetOf(text(part, 'TZOFFSETFROM')) > until.instant(until.wall) ? null : onset
 }
 
-/** Replaces a component's `name` line with `raw` where it stood, or adds it at the end; a null `raw` removes it. */
 export function setLine(component: Component, name: string, raw: string | null) {
   const at = component.lines.findIndex((l) => l.name === name)
   component.lines = component.lines.filter((l) => l.name !== name)
   if (raw != null) component.lines.splice(at < 0 ? component.lines.length : at, 0, line(raw))
 }
 
-/** A display VALARM firing `minutes` before the start, or after it when negative. */
 export const alarmLines = (minutes: number) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:${minutes > 0 ? '-' : ''}PT${Math.abs(Math.round(minutes))}M`, 'END:VALARM']
 export const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 
-/** A `;CN="…"` parameter for a person's name, or an empty string without one. */
 export const cn = (name: string | null | undefined) => (name ?`;CN="${name.replace(/"/g, "'")}"` : '')
 
-/** The IANA zone for a TZID, which may be an IANA name ("Europe/Berlin") or a Windows name ("W. Europe Standard Time"); null if unknown. */
 export const ianaZone = (name: string | null | undefined) => (!name ? null : knownZone(name) ? name : ((windowsZones as Record<string, string>)[name] ?? null))
 
 const offsetText = (ms: number) => {
@@ -230,10 +185,6 @@ const offsetText = (ms: number) => {
   return `${ms < 0 ? '-' : '+'}${String(Math.floor(minutes / 60)).padStart(2, '0')}${String(minutes % 60).padStart(2, '0')}`
 }
 
-/**
- * Builds a VTIMEZONE for an IANA zone around an instant, for servers that want one beside a zoned time: the offset
- * changes the system knows in that year and the next, each as a part without its own rule (unless it recurs yearly).
- */
 export function zoneBlock(zone: string, around: number | string | Date) {
   const year = new Date(around).getUTCFullYear()
   const offset = (ms: number) => clockMs(ms, zone) - ms
@@ -244,7 +195,6 @@ export function zoneBlock(zone: string, around: number | string | Date) {
   for (let at = from; at < to; at += DAY_MS) {
     const next = offset(at + DAY_MS)
     if (next === before) continue
-    // Binary-search the minute of the change within the day.
     let low = at
     let high = at + DAY_MS
     while (high - low > 60_000) {
@@ -257,15 +207,11 @@ export function zoneBlock(zone: string, around: number | string | Date) {
   }
   const lines = ['BEGIN:VTIMEZONE', `TZID:${zone}`]
   if (!parts.length) lines.push('BEGIN:STANDARD', 'DTSTART:19700101T000000', `TZOFFSETFROM:${offsetText(before)}`, `TZOFFSETTO:${offsetText(before)}`, 'END:STANDARD')
-  // Changes that recur the same way in the second year (the last Sunday of March, the first of November) become yearly
-  // rules, so a client reading the zone from here instead of by name gets them in every year.
   const half = parts.length / 2
   const rules = Number.isInteger(half) && half > 0 ? parts.slice(0, half).map((part, i) => yearlyRule(part, parts[i + half])) : []
   const yearly = rules.length > 0 && rules.every(Boolean)
   for (const [i, part] of (yearly ? parts.slice(0, half) : parts).entries()) {
     const kind = part.to > part.from ? 'DAYLIGHT' : 'STANDARD'
-    // A part begins at the wall time it changes from. A yearly rule starts in 1970, as time zones usually do, so it
-    // also holds in earlier years.
     const begins = wallValue(part.at + part.from)
     lines.push(`BEGIN:${kind}`, `DTSTART:${yearly ? `1970${begins.slice(4)}` : begins}`, ...(yearly ? [`RRULE:${rules[i]}`] : []), `TZOFFSETFROM:${offsetText(part.from)}`, `TZOFFSETTO:${offsetText(part.to)}`, `END:${kind}`)
   }
@@ -275,7 +221,6 @@ export function zoneBlock(zone: string, around: number | string | Date) {
 
 export type ZoneChange = { at: number; from: number; to: number }
 
-/** The yearly RRULE an offset change repeats by, when next year's change falls on the same weekday of the same month at the same hour; else null. */
 function yearlyRule(part: ZoneChange, next: ZoneChange) {
   if (next.from !== part.from || next.to !== part.to) return null
   const [thisYear, nextYear] = [new Date(part.at + part.from), new Date(next.at + next.from)]

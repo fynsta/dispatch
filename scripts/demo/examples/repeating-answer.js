@@ -1,5 +1,3 @@
-// Answering a repeating invitation in the calendar: Y asks whether for this occurrence or all of them. T says yes to one;
-// then N with A says no to all of them, that one too. Mailpit holds the answers Lena was sent.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)

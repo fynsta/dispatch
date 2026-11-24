@@ -1,6 +1,3 @@
-// What a saved contact holds besides: Anna's numbers, address, birthday, website and note in the person panel; Edit
-// contact adds a number and a birthday to Jonas, written to Google; People by birthday; and the Birthdays calendar, one
-// for every account, Grandma's without an address too, and Google's own birthday events left out. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'

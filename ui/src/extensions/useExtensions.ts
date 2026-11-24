@@ -11,10 +11,6 @@ import { extensionShortcut, type Keymap } from '../../../server/keys.ts'
 type Loaded = { commands: Added[]; unloaders: (() => void)[] }
 const unload = ({ unloaders }: Loaded) => unloaders.forEach((fn) => fn())
 
-/**
- * The extensions: which there are, loading the main.js of those turned on and unloading those turned off, their
- * commands for the palette, and what one has asked the window to show.
- */
 export function useExtensions({ settings, saveSettings, notify, remember, keymap }: Pick<Shared, 'settings' | 'saveSettings' | 'notify' | 'remember'> & { keymap: Keymap }) {
   const [extensions, setExtensions] = useState<Extension[]>([])
   const [asked, setAsked] = useState<Asked | null>(null)
@@ -72,7 +68,6 @@ export function useExtensions({ settings, saveSettings, notify, remember, keymap
       }
     }),
   )
-  /** Runs the command a key was given to; false when its extension isn't on. */
   function run(id: string) {
     const command = commands.find((c) => c.id === id)
     command?.run()

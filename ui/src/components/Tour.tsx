@@ -4,25 +4,13 @@ import { clamp } from '../../../server/numbers.ts'
 import { inField, titled } from '../keys'
 
 export type TourStep = {
-  /** CSS selector of the element to point at (first match). Without one, the card is centred. */
   target?: string
   title: string
   text: ReactNode
-  /** Skipped when nothing matches `target` shortly after the step starts, e.g. list steps in an empty inbox. */
   optional?: boolean
-  /**
-   * Called when the step starts; returns a check for whether the user has done what the step asks (a key press, a
-   * click on the target), which advances the step. Without it, only Continue advances.
-   */
   watch?: () => () => boolean
-  /** An extra button beside Continue. */
   action?: { label: string; run: () => void }
-  /** Renders above the sheets covering the window (e.g. the composer), for steps that point into them. */
   over?: boolean
-  /**
-   * Whether the data the step is about has loaded (e.g. the people list). The step stays hidden until it has, for at
-   * most READY_WAIT, so a step that advances once data exists doesn't flash up while loading.
-   */
   ready?: () => boolean
 }
 
@@ -30,7 +18,6 @@ type Box = { left: number; top: number; width: number; height: number }
 
 const PAD = 6
 const OPTIONAL_WAIT = 1500
-// How long a step waits for `ready`; the data may never arrive.
 const READY_WAIT = 3000
 const GAP = 14
 const sameBox = (a: Box | null, b: Box | null | undefined) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
@@ -42,7 +29,6 @@ function boxOf(selector?: string): Box | null {
   return r.width || r.height ? { left: r.left - PAD, top: r.top - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD } : null
 }
 
-/** Card position: below the target, else above it, else inside its bottom edge; always on screen. */
 function placeCard(box: Box | null, card: { width: number; height: number }) {
   const w = window.innerWidth
   const h = window.innerHeight
@@ -53,10 +39,6 @@ function placeCard(box: Box | null, card: { width: number; height: number }) {
   return { left, top: Math.max(16, box.top + box.height - card.height - GAP) }
 }
 
-/**
- * A guided tour. Each step dims the window around its target, moves a pointer onto it and shows a card. A step with
- * `watch` advances once the user has done what it asks; the window stays usable meanwhile. Skip ends the tour.
- */
 export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => void }) {
   const [at, setAt] = useState(0)
   const [box, setBox] = useState<Box | null>(null)
@@ -68,8 +50,6 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
 
   const next = () => (last ? onClose() : setAt((i) => i + 1))
 
-  // Tracks the target's box as the window changes and advances once the step is done. The check runs before the step
-  // shows, so a step that is already done is skipped without flashing up.
   useLayoutEffect(() => {
     if (!step) return
     const done = step.watch?.()
@@ -77,12 +57,10 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
     let since = began
     let frame = 0
     let held: boolean | undefined
-    // undefined until the first measurement, so a step without a target clears the previous step's box.
     let seen: Box | null | undefined
     const follow = () => {
       const unready = step.ready ? !step.ready() && Date.now() - began < READY_WAIT : false
       if (unready) since = Date.now()
-      // An optional step stays hidden while its target is missing; after OPTIONAL_WAIT without it, the step is skipped.
       const absent = !unready && step.optional && !!step.target && !document.querySelector(step.target)
       if (unready || absent) {
         if (!held) setWaiting((held = true))
@@ -98,11 +76,8 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
     }
     follow()
     return () => cancelAnimationFrame(frame)
-    // Restarts per step only; a new `steps` array for the same step keeps the running watch.
   }, [at])
 
-  // Esc ends the tour when nothing else takes it: a sheet or the composer over the window closes first, and the window's
-  // own use of it (back from a conversation) goes before, which it marks by preventing the default.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape' || document.querySelector('.scrim, .composer') || inField(e.target)) return
@@ -119,7 +94,6 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
 
   if (!step || waiting) return null
   const place = placeCard(box, cardSize)
-  // The pointer rests slightly below the middle of the target.
   const pointer = box ? { left: box.left + box.width / 2, top: box.top + Math.min(box.height / 2 + 4, box.height - 8) } : null
 
   return (

@@ -1,6 +1,3 @@
-// A Gmail account sends through Gmail's API, over HTTPS: a reply goes into its conversation, and Gmail files the copy in
-// Sent, where it shows in the conversation. Run with PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/,
-// whose log in backend.log (KEEP=1) says what Gmail's API was given.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, top }) => {
   const seen = []
   const messages = () => [...document.querySelectorAll('.conversation .reader-message')].map((m) => `${m.querySelector('strong')?.textContent}:${m.classList.contains('is-sending') ? 'sending' : 'message'}`).join(', ')

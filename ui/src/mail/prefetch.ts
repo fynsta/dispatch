@@ -1,7 +1,3 @@
-/**
- * Fetches queued items one at a time. The function it returns queues a new order, replacing what is queued and not yet
- * started, and leaves out what is `held` already and repeats.
- */
 export function queued<T extends { id: string }>(fetch: (item: T) => Promise<unknown>, held: (item: T) => boolean) {
   let waiting: T[] = []
   let busy = false
@@ -23,7 +19,6 @@ export function queued<T extends { id: string }>(fetch: (item: T) => Promise<unk
   }
 }
 
-/** `map`'s value for `key`, moved to the end, so the least recently used come first. */
 export function touched<K, V>(map: Map<K, V>, key: K): V | undefined {
   const value = map.get(key)
   if (value === undefined) return undefined

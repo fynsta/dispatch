@@ -7,13 +7,11 @@ import { matchesEvent, scope } from '../query.ts'
 import { tidied, understood } from './said.ts'
 import * as cachePages from '../mail/cachePages.ts'
 
-// A Wednesday at noon in Berlin, where the tests keep this Mac: this week began on Monday the 19th.
 const NOW = new Date('2026-10-21T10:00:00Z')
 const read = (text) => understood(text, NOW).query
 
 describe('reading what was said', () => {
   it.each([
-    // Who
     ['from Anna', 'from:Anna'],
     ['mail from anna', 'from:anna'],
     ['von Anna', 'from:Anna'],
@@ -34,7 +32,6 @@ describe('reading what was said', () => {
     ['zwischen Anna und Ben', 'with:Anna with:Ben'],
     ['between me and Ben', 'with:Ben'],
     ['cc Dana', 'cc:Dana'],
-    // What is one's own
     ['mail from me', 'in:sent'],
     ['von mir', 'in:sent'],
     ['mails I sent to Ben', 'in:sent to:Ben'],
@@ -43,9 +40,7 @@ describe('reading what was said', () => {
     ['sent to ben', 'in:sent to:ben'],
     ['ich habe an Ben geschickt', 'in:sent to:Ben'],
     ['gesendete Rechnungen', 'in:sent Rechnung'],
-    // Nothing in it but what says nothing: searched for as typed.
     ['mail to me', 'mail to me'],
-    // Days
     ['today', 'after:2026-10-21 before:2026-10-22'],
     ['heute morgen', 'after:2026-10-21 before:2026-10-22'],
     ['this morning', 'after:2026-10-21 before:2026-10-22'],
@@ -58,7 +53,6 @@ describe('reading what was said', () => {
     ['tomorrow', 'after:2026-10-22 before:2026-10-23'],
     ['morgen', 'after:2026-10-22 before:2026-10-23'],
     ['übermorgen', 'after:2026-10-23 before:2026-10-24'],
-    // Weekdays: alone the last one, today if it is today; last before today, this from today, next after it.
     ['Monday', 'after:2026-10-19 before:2026-10-20'],
     ['on Wednesday', 'after:2026-10-21 before:2026-10-22'],
     ['am Freitag', 'after:2026-10-16 before:2026-10-17'],
@@ -68,7 +62,6 @@ describe('reading what was said', () => {
     ['next Friday', 'after:2026-10-23 before:2026-10-24'],
     ['next Wednesday', 'after:2026-10-28 before:2026-10-29'],
     ['nächsten Montag', 'after:2026-10-26 before:2026-10-27'],
-    // Weeks, months, years, from Monday and the first
     ['this week', 'after:2026-10-19 before:2026-10-26'],
     ['diese Woche', 'after:2026-10-19 before:2026-10-26'],
     ['last week', 'after:2026-10-12 before:2026-10-19'],
@@ -84,7 +77,6 @@ describe('reading what was said', () => {
     ['this year', 'after:2026-01-01 before:2027-01-01'],
     ['last year', 'after:2025-01-01 before:2026-01-01'],
     ['letztes Jahr', 'after:2025-01-01 before:2026-01-01'],
-    // A span back from now, or ahead of it
     ['the last 3 days', 'newer_than:3d'],
     ['past two weeks', 'newer_than:2w'],
     ['in den letzten 3 Tagen', 'newer_than:3d'],
@@ -94,7 +86,6 @@ describe('reading what was said', () => {
     ['the next two weeks', 'after:2026-10-21 before:2026-11-05'],
     ['upcoming', 'after:2026-10-21'],
     ['anstehende Termine', 'after:2026-10-21'],
-    // Ago: that day, week, month or year
     ['3 days ago', 'after:2026-10-18 before:2026-10-19'],
     ['2 weeks ago', 'after:2026-10-05 before:2026-10-12'],
     ['a month ago', 'after:2026-09-01 before:2026-10-01'],
@@ -104,7 +95,6 @@ describe('reading what was said', () => {
     ['more than 6 months ago', 'older_than:6m'],
     ['over 2 years ago', 'older_than:2y'],
     ['älter als 3 Wochen', 'older_than:3w'],
-    // Months: the last one begun, but for next; with a year or a day
     ['in March', 'after:2026-03-01 before:2026-04-01'],
     ['im März', 'after:2026-03-01 before:2026-04-01'],
     ['in maerz', 'after:2026-03-01 before:2026-04-01'],
@@ -125,7 +115,6 @@ describe('reading what was said', () => {
     ['2024', 'after:2024-01-01 before:2025-01-01'],
     ['on 2026-10-01', 'after:2026-10-01 before:2026-10-02'],
     ['am 1.10.2026', 'after:2026-10-01 before:2026-10-02'],
-    // Since, after, before, until
     ['since Monday', 'after:2026-10-19'],
     ['seit Montag', 'after:2026-10-19'],
     ['since March', 'after:2026-03-01'],
@@ -139,7 +128,6 @@ describe('reading what was said', () => {
     ['vor Montag', 'before:2026-10-19'],
     ['until Friday', 'before:2026-10-17'],
     ['bis Ende', 'bis Ende'],
-    // Unread, starred, newsletters, attachments
     ['unread', 'is:unread'],
     ['ungelesene', 'is:unread'],
     ["mail I haven't read", 'is:unread'],
@@ -162,7 +150,6 @@ describe('reading what was said', () => {
     ['without attachments', '-has:attachment'],
     ['ohne Anhang', '-has:attachment'],
     ['with a task', 'has:task'],
-    // Folders
     ['in the inbox', 'in:inbox'],
     ['im Posteingang', 'in:inbox'],
     ['archived', 'in:archive'],
@@ -172,13 +159,11 @@ describe('reading what was said', () => {
     ['drafts', 'in:drafts'],
     ['everywhere', 'in:anywhere'],
     ['draft contract', 'draft contract'],
-    // Subject
     ['subject budget', 'subject:budget'],
     ['with subject Q3', 'subject:Q3'],
     ['subject: budget review', 'subject:budget review'],
     ['subject "budget review"', 'subject:"budget review"'],
     ['Betreff Rechnung', 'subject:Rechnung'],
-    // What isn't read stays: words, plurals as the word they come from, and Dispatch's own terms as typed
     ['invoices', 'invoice'],
     ['receipts', 'receipt'],
     ['companies', 'compan'],
@@ -217,36 +202,28 @@ describe('reading what was said', () => {
     ['find all unread mails from Ben in the inbox please', 'is:unread from:Ben in:inbox'],
     ['zeig mir alle ungelesenen Nachrichten von Ben aus dem Posteingang', 'is:unread from:Ben in:inbox'],
     ['Anna lunch Friday', 'Anna lunch after:2026-10-16 before:2026-10-17'],
-    // An OR and a minus mean what they do in any search, before words and terms this reading doesn't know.
     ['invoice OR rechnung OR faktura', 'invoice OR rechnung OR faktura'],
     ['from:anna OR from:ben', 'from:anna OR from:ben'],
     ['OR invoice OR OR', 'invoice'],
     ['invoice -draft -label:work', 'invoice -draft -label:work'],
-    // A month's name is a person's first name before a surname.
     ['mails from Jan Müller', 'from:"Jan Müller"'],
     ['from April Smith last week', 'from:"April Smith" after:2026-10-12 before:2026-10-19'],
     ['von Mai Müller', 'from:"Mai Müller"'],
     ['mails from May', 'after:2026-05-01 before:2026-06-01'],
-    // A date after von, vom or from is the day, not a sender.
     ['Rechnung vom 3.10.2026', 'Rechnung after:2026-10-03 before:2026-10-04'],
     ['von 2026-10-01', 'after:2026-10-01 before:2026-10-02'],
-    // A day without its year is the last one that fell on it.
     ['Mails vom 3.3.', 'after:2026-03-03 before:2026-03-04'],
     ['mails am 12.10.', 'after:2026-10-12 before:2026-10-13'],
     ['Rechnung vom 30.11.', 'Rechnung after:2025-11-30 before:2025-12-01'],
-    // A month of a year said apart is that month, not the year and a month of this one.
     ['mails last year in march', 'after:2025-03-01 before:2025-04-01'],
     ['Mails letztes Jahr im März', 'after:2025-03-01 before:2025-04-01'],
-    // Not, nicht, ohne and except turn who around.
     ['not from anna', '-from:anna'],
     ['nicht von Anna', '-from:Anna'],
     ['mails except from Ben', '-from:Ben'],
     ['unread mails not to Ben', 'is:unread -to:Ben'],
-    // German's "aus" is no word to search for, and "letztem" is "last".
     ['Mails von Anna aus 2024', 'from:Anna after:2024-01-01 before:2025-01-01'],
     ['Mails aus dem Archiv', 'in:archive'],
     ['Mails seit letztem Montag', 'after:2026-10-19'],
-    // To someone after from someone is still to them.
     ['from anna to bob', 'from:anna to:bob'],
     ['mails from Anna to Ben', 'from:Anna to:Ben'],
   ])('%s → %s', (said, query) => {
@@ -277,7 +254,6 @@ describe('what a model writes, in Dispatch’s words', () => {
     ['on:2026-10-01', 'after:2026-10-01 before:2026-10-02'],
     ['on:someday', 'on:someday'],
     ['from:anna is:unread', 'from:anna is:unread'],
-    // Every alternative keeps its OR, and phrases are not cut at their spaces.
     ['invoice OR rechnung OR faktura', 'invoice OR rechnung OR faktura'],
     ['from:a OR from:b OR from:c', 'from:a OR from:b OR from:c'],
     ['filename:pdf OR filename:doc', 'has:attachment OR has:attachment'],
@@ -288,7 +264,6 @@ describe('what a model writes, in Dispatch’s words', () => {
   })
 })
 
-// What a phrase finds, end to end: read as a search, then searched for in the copy of mail on this Mac and in the events.
 describe('what a phrase finds', () => {
   const people = {
     me: { name: 'Me', address: 'me@example.com' },
@@ -337,7 +312,6 @@ describe('what a phrase finds', () => {
   })
   afterAll(() => cache.close())
 
-  /** The subjects of the mail a phrase finds, in the folders its in: names or else everywhere. */
   const mailFound = (said) => {
     const { places, text } = scope(read(said))
     const folders = places ? places.map((p) => ({ path: p === 'sent' ? 'Sent' : 'INBOX' })) : [{ path: 'INBOX' }, { path: 'Sent' }]

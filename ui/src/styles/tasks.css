@@ -1,9 +1,3 @@
-/* Tasks: the view, rows, lists, a task's page, the line that makes one, tasks on their days. */
-
-/* Tasks (TASKS.md, design/tasks.html): the view in the list's and the reader's place, a head as the calendar's, the
-   tasks in groups on the left and the one picked on its page on the right; and the mark and strip on the mail side. */
-
-/* Clipped sideways: where the list takes all the room, the sash's grip at its edge would make the view scroll. */
 .tasks-body {
   flex: 1;
   min-height: 0;
@@ -11,7 +5,6 @@
   overflow-x: clip;
 }
 
-/* Its width, or the room there is in a narrower window, where it would push the view past its edge. */
 .tasks-list {
   position: relative;
   flex: 0 1 auto;
@@ -28,7 +21,6 @@
   overflow: auto;
 }
 
-/* The ring a task is ticked in, filled once done. */
 .tick {
   flex: none;
   width: 16px;
@@ -130,7 +122,6 @@
   background: var(--selected);
 }
 
-/* A task's star, at the end of its title's line: shown once starred, and on hover to star it. */
 .task-row-star {
   grid-column: 3;
   grid-row: 1;
@@ -166,7 +157,6 @@
   color: var(--muted);
 }
 
-/* Where a task dragged goes: above the task it is over when it comes from below, under it when from above. */
 .task[data-over='above'] {
   box-shadow: inset 0 2px 0 var(--accent);
 }
@@ -224,7 +214,6 @@
   gap: 4px;
 }
 
-/* The list's name and the subject give way, cut short, where the line has no room for them. */
 .task-about > .list-tag,
 .task-about > .from {
   flex: 0 1 auto;
@@ -253,7 +242,6 @@
   color: var(--accent);
 }
 
-/* A list: its name after a square in its color, as an account's tag. */
 .list-tag {
   display: inline-flex;
   align-items: center;
@@ -283,7 +271,6 @@
   color: var(--fg);
 }
 
-/* The task picked, on a page as a message is. */
 .task-page {
   max-width: 720px;
   margin: 0 auto;
@@ -423,7 +410,6 @@
   opacity: 0.5;
 }
 
-/* What a step is dragged by, left of its ring, on hover. */
 .step-grip {
   position: absolute;
   left: -18px;
@@ -480,7 +466,6 @@
   font: inherit;
 }
 
-/* Whom it is from, in People, below the card. */
 .task-person {
   margin-top: var(--s2);
 }
@@ -491,7 +476,6 @@
   color: var(--faint);
 }
 
-/* In the list of mail, a conversation with an open task; above it, reading, the task. */
 .list-row .has-task {
   color: var(--accent);
 }
@@ -534,7 +518,6 @@
   font-size: var(--text-sm);
 }
 
-/* The line that makes a task: the conversation it is linked to, under what it read. */
 .quick-task-mail {
   font-size: var(--text-sm);
   color: var(--muted);
@@ -545,7 +528,6 @@
   flex: 1;
 }
 
-/* A day's tasks in the calendar and the day beside the mail: each a ring and its title, in its list's color. */
 .day-task {
   display: flex;
   align-items: center;

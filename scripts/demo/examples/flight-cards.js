@@ -1,11 +1,8 @@
-// Mail that books flights shows them in a card above it: from the markup a booking carries, from the text of a boarding
-// pass without any, and from the event Gmail put in the calendar for a ticket whose text says little more than the number.
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
   const seen = []
   const card = () => $('.flight-stubs')
   const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stub-change, .flight-stubs .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
   const back = () => press('U', () => keydown(document.body, 'u'))
-  // Days ahead as the mail writes them, by this Mac's clock, as the seed's events are.
   const ahead = (days) => {
     const d = new Date(Date.now() + days * 86_400_000)
     const pad = (n) => String(n).padStart(2, '0')

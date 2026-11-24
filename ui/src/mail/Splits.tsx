@@ -24,18 +24,15 @@ const QUIET = {
   linux: phrase('Quiet: no notifications, and not in the launcher'),
 }
 
-/** What a split's bell does on this system: whether its new mail is told of and counted in the unread badge. */
 export const splitBell = (notify: boolean) => t(notify ? NOTIFIED[system] : QUIET[system])
 
 type SheetProps = {
-  /** The inbox to split and the initial search text. */
   inbox: View
   query: string
   onSplit: (split: { name: string; query: string; notify: boolean }) => void
   onClose: () => void
 }
 
-/** Dialog to split off a search: name and query, a preview of the inbox mail it would take, and whether its new mail notifies and counts in the Dock (off unless asked). */
 export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps) {
   const [name, setName] = useState('')
   const [words, setWords] = useState(start)
@@ -43,7 +40,6 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
   const [found, setFound] = useState<Thread[] | null>(null)
   const typed = words.trim()
 
-  // Previews the matching inbox mail once typing pauses.
   useEffect(() => setFound(null), [typed, inbox.account])
   useCalled('GET /api/messages', typed ? [{ account: inbox.account, q: `${typed} in:inbox` }] : null, [typed, inbox.account], (page) => setFound(threadsOf(page.messages)), {
     delay: 300,
@@ -100,22 +96,14 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
 
 type TabsProps = {
   splits: SavedSearch[]
-  /** The selected split's ID, or undefined for the inbox's own list. */
   current?: string
-  /** Unread count of a split ('' is the inbox's own list); undefined until counted. */
   unread: (split: string) => number | undefined
-  /** The shortcut of the nth tab, counting from 1 (the inbox's own list). */
   keyOf: (n: number) => string | undefined
   onPick: (split?: string) => void
-  /** A split was dragged before or after another. */
   onMove: (from: string, to: string, after: boolean) => void
   onAdd: () => void
 }
 
-/**
- * Tabs above an inbox's list (see server/mail/splits.ts): Inbox (what no split finds), then each splitting saved search
- * in order with its unread count, dragged into another order, and + to add another.
- */
 export function SplitTabs({ splits, current, unread, keyOf, onPick, onMove, onAdd }: TabsProps) {
   const reorder = useReorder((from, to, after) => onMove(from.key, to.key, after))
   const tab = (split: SavedSearch | undefined, n: number) => {
@@ -146,7 +134,6 @@ export function SplitTabs({ splits, current, unread, keyOf, onPick, onMove, onAd
   )
 }
 
-/** Banner above a split's list: its query, Done with all, and Edit (opens Settings → Searches). */
 export function SplitBanner({ split, onDone, onEdit }: { split: SavedSearch; onDone: () => void; onEdit: () => void }) {
   return (
     <div className="list-banner split-banner">

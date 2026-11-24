@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react'
 
-/**
- * Small diagrams for Settings → Appearance, one per choice: where mail opens, how a conversation's messages are laid
- * out, and how the list shows conversations. Drawn in the app's colours, light and dark (`.schematic` in styles.css),
- * with the accent marking what the choice affects.
- */
-
 const W = 112
 const H = 72
 
@@ -18,7 +12,6 @@ function Frame({ children }: { children: ReactNode }) {
   )
 }
 
-/** Placeholder text lines starting at `x`, `y`; the first is `width` wide, later ones 70% of it. */
 const Text = ({ x, y, width, lines = 2, accent = false }: { x: number; y: number; width: number; lines?: number; accent?: boolean }) => (
   <>
     {Array.from({ length: lines }, (_, i) => (
@@ -35,7 +28,6 @@ const Rows = ({ x, y, width, rows }: { x: number; y: number; width: number; rows
   </>
 )
 
-/** Where a conversation opens: replacing the list (`off`), to its right, or below it. */
 export function OpenMail({ where }: { where: 'off' | 'right' | 'below' }) {
   return (
     <Frame>
@@ -69,7 +61,6 @@ export function OpenMail({ where }: { where: 'off' | 'right' | 'below' }) {
   )
 }
 
-/** One message at `x`, `y`: sender dot and name line over a text line; `branch` uses the accent. */
 const Message = ({ x, y, width, branch = false }: { x: number; y: number; width: number; branch?: boolean }) => (
   <>
     <circle className={branch ? 'accent' : 'ink'} cx={x + 3} cy={y + 2} r="3" />
@@ -78,9 +69,7 @@ const Message = ({ x, y, width, branch = false }: { x: number; y: number; width:
   </>
 )
 
-/** A branched conversation laid out by time (with a marker over a reply to an earlier message), as a tree, or in lanes. */
 export function ConversationLayout({ layout }: { layout: 'time' | 'tree' | 'lanes' }) {
-  // Four messages: the first, a reply to it, a reply to that, and a second reply to the first (the branch).
   const ys = [8, 22, 36, 54]
   return (
     <Frame>
@@ -118,7 +107,6 @@ export function ConversationLayout({ layout }: { layout: 'time' | 'tree' | 'lane
   )
 }
 
-/** Conversations in the list: one row each (with the newest of each branch under it), or each with its messages below. */
 export function Listing({ listing }: { listing: 'row' | 'messages' }) {
   return (
     <Frame>

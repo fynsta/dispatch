@@ -1,5 +1,3 @@
-// Folders other users share: under Shared in the sidebar, another's inbox by whose it is; Done takes their mail to their
-// Done folder, and a folder shared to be read only keeps its mail where it is.
 async ({ sleep, until, $, say, press, keydown, click, pointAt }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)

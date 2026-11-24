@@ -11,10 +11,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
 
-/**
- * Contact groups (Google labels and CardDAV groups, see GROUPS.md): the list shown in People, plus creating, renaming
- * and deleting groups and adding or removing members.
- */
 export function useGroups({
   accounts,
   addressBooks,
@@ -26,13 +22,10 @@ export function useGroups({
   addressBooks: AddressBook[]
   notify: (text: string) => void
   setOverlay: (overlay: Overlay) => void
-  /** A shortcut's first key. */
   k: (id: string) => string | undefined
 }) {
-  // Null until /api/groups answers.
   const [groups, setGroups] = useState<ContactGroup[] | null>(null)
 
-  /** Call after groups changed: refetches them for address suggestions and People's Groups. */
   const groupsChanged = useCallback(() => {
     forgetGroups()
     call('GET /api/groups')
@@ -40,14 +33,12 @@ export function useGroups({
       .catch(() => setGroups((known) => known ?? []))
   }, [])
 
-  /** Places a group can live: Google accounts (as labels) and writable CardDAV books. */
   const groupPlaces = () => placesFor(accounts ?? [], addressBooks, 'groups')
   const placeOf = (place: ContactPlace) => ('email' in place ? { account: place.id } : { book: place.id })
   const placeName = (place: ContactPlace) => ('email' in place ? place.email : place.name)
   const who = (people: Person[]) => (people.length === 1 ? displayName(people[0]) : tn(people.length, '{n} person', '{n} people'))
   const taken = (name: string, known = groups ?? [], renaming?: ContactGroup) => known.some((g) => g.id !== renaming?.id && sameName(g.name, name))
 
-  /** Asks where to keep a new group when there is a choice, then calls `then` with the place. */
   function choosePlace(then: (place: ContactPlace) => void) {
     const places = groupPlaces()
     if (!places.length) return notify(t('Groups are kept in Google accounts and CardDAV address books, and you have neither.'))
@@ -55,7 +46,6 @@ export function useGroups({
     setOverlay({ name: 'palette', commands: places.map((p) => ({ id: `group-place ${p.id}`, label: placeName(p), group: t('Keep the new group in'), run: () => then(p) })), placeholder: t('Keep the new group in…') })
   }
 
-  /** ⌘K → New group: asks for the place, then the name; `people` become its first members. */
   function newGroup(people: Person[] = []) {
     choosePlace((place) =>
       askName(setOverlay, {
@@ -79,7 +69,6 @@ export function useGroups({
     groupsChanged()
   }
 
-  /** Add to group…: lists groups that don't yet hold all of `people`, plus a new group by the typed name. */
   async function addToGroup(people: Person[]) {
     const known = await loadGroups()
     const hasAll = (g: ContactGroup) => people.every((p) => g.members.some((m) => m.address === p.address?.toLowerCase()))
@@ -113,7 +102,6 @@ export function useGroups({
     groupsChanged()
   }
 
-  /** Adds people to a group: known people not yet in it, or a typed address. */
   function addPeople(group: ContactGroup, known: Person[]) {
     const inIt = new Set(group.members.map((m) => m.address))
     setOverlay({
@@ -124,7 +112,6 @@ export function useGroups({
     })
   }
 
-  /** Rename group: asks for the new name in the palette. */
   function renameGroup(group: ContactGroup) {
     askName(setOverlay, {
       placeholder: t('New name for {group}…', { group: group.name }),
@@ -139,7 +126,6 @@ export function useGroups({
     })
   }
 
-  /** Delete group, after confirming; its members stay contacts. */
   function deleteGroup(group: ContactGroup) {
     setOverlay({
       name: 'confirm',
@@ -153,7 +139,6 @@ export function useGroups({
     })
   }
 
-  /** A group's menu commands; `shown` is true when People shows the group alone, which is where its keys work. */
   function groupCommands(group: ContactGroup, known: Person[], write: () => void, shown: boolean): Command[] {
     const area = group.name
     const key = (id: string) => (shown ? k(id) : undefined)

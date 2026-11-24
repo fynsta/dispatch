@@ -4,10 +4,6 @@ import { t } from '../i18n'
 import { composerKey, composingKey } from '../keys'
 import { Action } from './Action'
 
-/**
- * ⌘F's bar, in the reader and the composer: what to find, which match of how many, and the way between them. ↵ and ⌘G
- * go to the next match, ⇧↵ and ⇧⌘G to the previous one; Esc closes it. Keys it doesn't take fall through.
- */
 export function FindBar({
   field,
   label = t('Find'),
@@ -32,16 +28,13 @@ export function FindBar({
   matchCase: boolean
   count: number
   at: number
-  /** Said in place of where the match is, as how many were replaced. */
   status?: string
   className?: string
   onQuery: (query: string) => void
   onMatchCase: (matchCase: boolean) => void
   onGo: (step: 1 | -1) => void
   onClose: () => void
-  /** More buttons, before Close. */
   actions?: ReactNode
-  /** A row below the field, as the composer's Replace. */
   children?: ReactNode
 }) {
   function onKey(e: KeyboardEvent<HTMLInputElement>) {

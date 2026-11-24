@@ -1,6 +1,3 @@
-// A feed's item, read below the list, offers no person panel: there is nobody to show, where a message shows its sender.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

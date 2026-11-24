@@ -8,22 +8,17 @@ import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
 import type { Unsubscribed } from '../api/mail.js'
 
-/** The unsubscribe methods in a message's List-Unsubscribe headers: https URL, mailto, and RFC 8058 one-click support. */
 export function offers(headers: string) {
   const uris = [...(headerIn(headers, 'list-unsubscribe') ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1].trim())
   return {
     url: uris.find((u) => /^https?:\/\//i.test(u)),
     mailto: uris.find((u) => /^mailto:/i.test(u)),
-    // RFC 8058: a POST to the https link completes the unsubscribe.
     oneClick: /^List-Unsubscribe=One-Click/i.test(headerIn(headers, 'list-unsubscribe-post') ?? ''),
   }
 }
 
-/** Unsubscribes using the best method offered: one-click POST, else mailto, else returns the page URL to open. */
 export async function unsubscribe(account: MailAccount, headers: string): Promise<Unsubscribed> {
   const { url, mailto, oneClick } = offers(headers)
-  // A failed one-click falls back to mailto, then to opening the same link as a page, unless the link pointed into the
-  // local network: then it is never followed.
   let refused: (Error & { code?: string }) | null = null
   if (url && oneClick && /^https:/i.test(url)) {
     refused = await post(url).then(
@@ -43,10 +38,8 @@ export async function unsubscribe(account: MailAccount, headers: string): Promis
   return { how: 'none' }
 }
 
-// The link comes from the mail, so it may only reach the public internet, never this machine or its local network.
 const intoOwnNetwork = () => Object.assign(new Error(t('Its unsubscribe link points into your own network, so Dispatch did not follow it.')), { code: 'PRIVATE' })
 
-/** The one-click POST. Follows no redirects; any status below 400 counts as confirmation. */
 function post(url: string) {
   const body = 'List-Unsubscribe=One-Click'
   if (pointsInside(url)) return Promise.reject(intoOwnNetwork())

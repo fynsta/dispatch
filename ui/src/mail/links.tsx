@@ -2,7 +2,6 @@ import { linkableTexts, URL_PATTERN } from '../../../server/text/links.ts'
 
 const ADDRESS = new RegExp(`(${URL_PATTERN})`, 'g')
 
-/** Turns URLs written as plain text in HTML mail into links. */
 export function linkText(doc: Document) {
   for (const node of linkableTexts(doc)) {
     const parts = node.nodeValue!.split(ADDRESS)
@@ -18,7 +17,6 @@ export function linkText(doc: Document) {
   }
 }
 
-/** Splits text into strings and `<a>` elements for each URL; the links open in the browser. */
 export function linkify(text: string) {
   return text.split(ADDRESS).map((part, i) =>
     i % 2 ? (

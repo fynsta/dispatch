@@ -7,37 +7,15 @@ import { t } from '../text/words.ts'
 import { msOf } from '../text/dates.ts'
 import type { Fields } from './tasks.ts'
 
-/*
- * Tasks as iCalendar VTODOs, for CalDAV task lists (see tasks.ts): reads them, creates new ones and changes existing
- * ones, preserving properties Dispatch doesn't know, as events.ts does for events.
- *
- * Files are inline ATTACH lines, added by `attach` ({ name, type, content as base64 }) and removed by `detach` (a file ID).
- * Fields: { title, notes, due, remind, repeat, important, done, parent, messageId }.
- * - `due`: a day (YYYY-MM-DD), an ISO instant or null.
- * - `remind`: an instant, written as an alarm at that time, or null.
- * - `repeat`: an RRULE (see repeatOf in ical.ts) or null.
- * - `done`: whether the task is done.
- * - `parent`: the UID of the task this is a step of, or null.
- * - `messageId`: the source mail's Message-ID, written as an RFC 2392 `mid:` URL.
- */
+const PRIORITY_HIGH = 1
 
-// PRIORITY 1, which Apple's Reminders and Thunderbird show as high. A task that stops being important loses any PRIORITY 1 to 4.
-const IMPORTANT = 1
-
-/** A stable ID for a file in an ATTACH line, from its name and content. */
 export const fileId = (name: string, base64: string) => createHash('sha1').update(`${name}\n${base64}`).digest('hex').slice(0, 16)
 
 const isInlineFile = (l: Line) => l.name === 'ATTACH' && (l.params.ENCODING ?? '').toUpperCase() === 'BASE64'
 const inlineFileName = (l: Line) => l.params.FILENAME || l.params['X-FILENAME'] || 'file'
 
-/** Changes to a VTODO: task fields plus a file to add (`attach`) or a file ID to remove (`detach`). */
 export type Patch = Fields & { messageId?: string | null; attach?: { name: string; type: string; content: string }; detach?: string | null }
 
-/**
- * Reads a VTODO: title and notes; `due` (a YYYY-MM-DD day or an instant); `done` time or null; `remind` instant or null;
- * `repeat` (see repeatOf); `important` (PRIORITY 1 to 4, which covers Apple's and Thunderbird's high and medium);
- * `parent` (UID of the task it is a step of); and `messageId`, the Message-ID of the mail it came from (its `mid:` URL).
- */
 export function readTodo(todo: Component, zones: Component[] = []) {
   const due = time(first(todo, 'DUE'), zones)
   const status = text(todo, 'STATUS').toUpperCase()
@@ -67,22 +45,19 @@ export function readTodo(todo: Component, zones: Component[] = []) {
   }
 }
 
-/** A due day or time as a DUE line: a day, or an instant in UTC. */
 const dueLine = (due: string) => (due.length === 10 ? `DUE;VALUE=DATE:${dateValue(due)}` : `DUE:${stamp(new Date(due))}`)
 
-/** Writes the patch's fields into a VTODO. */
 function apply(todo: Component, patch: Patch, now = new Date()) {
   const set = (name: string, raw: string | null) => setLine(todo, name, raw)
   if (typeof patch.title === 'string') set('SUMMARY', `SUMMARY:${escapeText(patch.title.trim())}`)
   if (typeof patch.notes === 'string') set('DESCRIPTION', patch.notes.trim() ? `DESCRIPTION:${escapeText(patch.notes.trim())}` : null)
   if ('due' in patch) {
     set('DUE', patch.due ? dueLine(patch.due) : null)
-    // An old DTSTART after the new due day would be invalid, so it is removed. A task with an RRULE needs one, so it is set to the new day.
     if (patch.due && (first(todo, 'DTSTART') || first(todo, 'RRULE'))) set('DTSTART', first(todo, 'RRULE') ? dueLine(patch.due).replace(/^DUE/, 'DTSTART') : null)
   }
   if (typeof patch.important === 'boolean') {
     const priority = Number(text(todo, 'PRIORITY')) || 0
-    if (patch.important) set('PRIORITY', `PRIORITY:${IMPORTANT}`)
+    if (patch.important) set('PRIORITY', `PRIORITY:${PRIORITY_HIGH}`)
     else if (priority >= 1 && priority <= 4) set('PRIORITY', null)
   }
   if (typeof patch.done === 'boolean') {
@@ -97,11 +72,10 @@ function apply(todo: Component, patch: Patch, now = new Date()) {
   if ('messageId' in patch) set('URL', patch.messageId ? `URL:${midOf(patch.messageId)}` : null)
   if ('repeat' in patch) {
     set('RRULE', patch.repeat ? `RRULE:${patch.repeat}` : null)
-    // An RRULE needs a DTSTART; Apple's Reminders and others use the due day.
     const due = first(todo, 'DUE')
+    // An RRULE needs a DTSTART; Apple's Reminders and others use the due day.
     set('DTSTART', patch.repeat && due ? due.raw.replace(/^DUE/, 'DTSTART') : null)
   }
-  // Adds an inline ATTACH, or removes one by its ID (see fileId); other ATTACH lines are untouched.
   if (patch.attach) {
     const { name, type, content } = patch.attach
     const param = (value: string) => String(value).replace(/["\r\n]/g, '')
@@ -118,14 +92,12 @@ function apply(todo: Component, patch: Patch, now = new Date()) {
   set('LAST-MODIFIED', `LAST-MODIFIED:${stamp(now)}`)
 }
 
-/** A new task as its own calendar resource: { uid, ics }. */
 export function newTodo(fields: Patch, { uid = `${randomUUID()}@dispatch`, now = new Date() } = {}) {
   const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'BEGIN:VTODO', `UID:${uid}`, `CREATED:${stamp(now)}`, 'END:VTODO', 'END:VCALENDAR'].join('\r\n'))
   apply(calendar.children[0], { title: '', notes: '', done: false, ...fields }, now)
   return { uid, ics: written(calendar) }
 }
 
-/** The resource's ICS with task `uid` changed by `patch`; throws if the task is no longer in it. */
 export function changeTodo(ics: string, uid: string, patch: Patch, { now = new Date() } = {}) {
   const read = calendarOf(ics)
   const todo = read?.todos.find((t) => text(t, 'UID') === uid)

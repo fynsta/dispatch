@@ -6,21 +6,8 @@ import * as ai from './ai.ts'
 import { textOf, user, type Me } from './summary.ts'
 import type { WriteRequest } from '../api/ai.js'
 
-/*
- * Write with AI (⌘J in the composer): writes a new message or reply from an instruction, rewrites the draft or its
- * selection as instructed, or, with `tidy`, cleans up dictated text (the selection). The model gets the instruction, the
- * recipients and subject, the draft text (without the signature, which the UI leaves out) and, for a reply or forward, the
- * quoted original as text.
- */
+const QUOTE_MAX_CHARS = 60_000
 
-// A long conversation's quote is cut at this many characters, keeping the top where the newest messages are.
-const QUOTE_LIMIT = 60_000
-
-/**
- * The prompt for `draft`, written from its account. Refuses where AI may not read the account, or where the mail the
- * draft answers or forwards is only in accounts left out of AI. With no quote in the draft (plain-text mail with no
- * signature to detect it by), the model gets that mail from the local copy, through an account AI may read.
- */
 export async function writingFor(draft: Partial<WriteRequest>) {
   const account = getAccount(String(draft.accountId))
   ai.allow(account.id)
@@ -39,15 +26,10 @@ export async function writingFor(draft: Partial<WriteRequest>) {
   return writing({ ...draft, original }, { name: account.name, email: draft.from || account.email }, ai.state().style)
 }
 
-/**
- * Prompt for `draft` (instruction, text, selected, quote, replying, to, cc, subject, tidy, names) from `me`. `quote` is the
- * HTML quoted by a reply, or by a forward when `replying` is false; `original` is the same as plain text.
- */
 export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }: Partial<WriteRequest>, me: Me, style = '') {
   const request = instruction.trim()
-  // A plain-text original is quoted in the draft with a leading > per line; the UI sends it separately as `original`.
   const mail = quote ? htmlToText(quote).trim() : String(plain).replace(/^[ \t]*>[ \t]?/gm, '').trim()
-  const original = mail && `<mail>\n${mail.length > QUOTE_LIMIT ? `${mail.slice(0, QUOTE_LIMIT)}\n[…the rest of the conversation is left out]` : mail}\n</mail>`
+  const original = mail && `<mail>\n${mail.length > QUOTE_MAX_CHARS ? `${mail.slice(0, QUOTE_MAX_CHARS)}\n[…the rest of the conversation is left out]` : mail}\n</mail>`
   const heading = [to && `To: ${to}`, cc && `Cc: ${cc}`, subject && `Subject: ${subject}`].filter(Boolean).join('\n')
   const ask = request ? `<instruction>\n${request}\n</instruction>` : ''
 

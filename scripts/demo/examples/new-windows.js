@@ -1,5 +1,3 @@
-// More windows: ⇧⌘O opens the conversation picked in a window of its own, and Calendar, right-clicked in the sidebar,
-// opens in another, beside the mail.
 async ({ sleep, until, $, say, press, keydown, click, rightClick, row, nextWindow, showWindow, inWindow }) => {
   const seen = []
   const subject = (doc) => doc.querySelector('.reader h1, .reader .subject')?.textContent?.trim()
@@ -18,7 +16,6 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick, row, nextWindo
   await say('Just the conversation, while the inbox stays put', 2400)
 
   await say('Calendar, Tasks, People and folders open in one too')
-  // The window of the conversation goes behind, as clicking the main window would put it.
   one.frameElement.parentElement.style.zIndex = -1
   await rightClick([...document.querySelectorAll('.sidebar-foot .item')].find((b) => /Calendar/.test(b.textContent)))
   seen.push(`menu: ${[...document.querySelectorAll('.context-menu [role=menuitem]')].map((i) => i.textContent.trim()).join(' | ')}`)

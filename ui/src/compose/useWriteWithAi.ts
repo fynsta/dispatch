@@ -9,23 +9,18 @@ import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.js'
 import type { WriteRequest } from '../../../server/api/ai.js'
 
-/** A Write with AI request: the mode and the text range `start`–`end` that the result replaces. */
 export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
 
 type Scope = {
   ai: boolean
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
-  /** The sender's signature block, below which the user's own text ends. */
   signature: string
   body: React.RefObject<RichText | null>
-  /** Caret position to apply once the text has changed. */
   caret: React.RefObject<[number, number] | null>
-  /** Names that tidying should spell correctly. */
   names: () => string[]
 }
 
-/** Write with AI (⌘J): the instruction bar, and streaming the generated text into the draft. */
 export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names }: Scope) {
   const [writing, setWriting] = useState<Writing | null>(null)
   const [running, setRunning] = useState(false)
@@ -35,10 +30,8 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
 
   useEffect(() => () => stopper.current?.abort(), [])
 
-  /** The quoted original of a plain-text reply or forward, which sits below the signature; sent to the AI separately. */
   const quotedBelow = (text: string) => text.slice(ownEnd(text, signature) + signature.length).trim()
 
-  /** ⌘J: rewrites the selection, else the whole text, else writes a new message or reply. */
   function openWriting() {
     if (!ai || writing) return
     const end = ownEnd(draft.text, signature)
@@ -48,7 +41,6 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     setWriting({ mode: draft.text.slice(0, end).trim() ? 'rewrite' : draft.inReplyTo ? 'reply' : 'new', start: 0, end })
   }
 
-  /** Streams AI's text for `instruction` into the draft; with `tidy`, cleans up dictated text instead. */
   async function write(instruction: string, given: Writing | null = writing, tidy = false) {
     if (!given) return
     const { mode, start, end } = given
@@ -63,7 +55,6 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     try {
       const { accountId, from, to, cc, subject, quote, inReplyTo, forwarding } = draft
       const original = quote || !(inReplyTo || forwarding || draft.forward) ? '' : quotedBelow(before)
-      // accountId lets the server withhold mail of accounts excluded from AI from the model.
       const asked: WriteRequest = { accountId, from, to, cc, subject, quote, ...(original && { original }), ...(inReplyTo && { inReplyTo }), ...(forwarding && { forwarding }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: names() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('POST /api/ai/write', asked, stop.signal, (text) => {
         if (!text) return
@@ -75,13 +66,11 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
       if (failed) setWriteError((e as Error).message)
     }
     setRunning(false)
-    // Nothing usable came back: restore the text and report it.
     if (!stop.signal.aborted && !failed && !written.trim()) {
       if (written) setDraft((d) => ({ ...d, text: before }))
       return setWriteError(t('The model wrote nothing. Try again.'))
     }
     if (written) unwrite.took(before, placed(written))
-    // After a failure the bar stays open with the error; text already streamed stays in the draft.
     if (stop.signal.aborted || failed || !written) return
     const caretAt = start + (mode === 'selection' ? written : written.trim()).length
     caret.current = [caretAt, caretAt]
@@ -89,7 +78,6 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     body.current?.focus()
   }
 
-  /** Esc: stops generation, keeps the text so far and closes the bar. */
   function closeWriting() {
     stopper.current?.abort()
     setRunning(false)
@@ -98,7 +86,6 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     body.current?.focus()
   }
 
-  /** Has AI tidy up the text in `given`'s range, such as just dictated text. */
   function tidyUp(given: Writing) {
     setWriteError(null)
     setWriting(given)

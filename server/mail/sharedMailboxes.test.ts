@@ -9,7 +9,6 @@ import * as mail from './imap.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { addShared, sharedOf } from './sharedMailboxes.ts'
 
-// Whether the account may open shared mailboxes, and how the IMAP login of one goes: by its address, opening or refused.
 vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('./imap.ts', { spy: true })
 

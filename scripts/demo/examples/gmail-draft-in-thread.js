@@ -1,5 +1,3 @@
-// On Gmail a draft in a conversation is found in All Mail, where Gmail marks it by its label rather than the \Draft flag:
-// it shows as a draft all the same, boxed, with Edit draft and Send.
 async ({ sleep, say, click, row, $ }) => {
   const seen = []
   await say('A Gmail conversation with a reply still in Drafts', 1800)

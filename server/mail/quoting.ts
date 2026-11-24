@@ -2,14 +2,12 @@ import { LANGUAGES, languagesOf, wordsFor } from '../text/languages.ts'
 import { isAddress } from '../text/addresses.ts'
 import { forwardSubject } from './subjects.ts'
 
-// Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
 const QUOTE_CLASSES = ['gmail_quote_container', 'gmail_quote', 'moz-cite-prefix', 'yahoo_quoted']
 const QUOTE_IDS = ['appendonsend', 'divRplyFwdMsg']
 const TO_THE_END = QUOTE_IDS.map((id) => `#${id}`).join(', ')
 export const QUOTES = [...QUOTE_CLASSES.map((name) => `.${name}`), TO_THE_END, 'blockquote[type="cite"]'].join(', ')
 const LONGEST_ATTRIBUTION = 300
 
-/** A line apps draw above the header of a mail they quote or forward: "---------- Forwarded message ---------" or a rule of underscores. */
 export const RULE_LINE = /^-{3,}.*-{3,}$|^_{10,}$/
 const FIELD = /^[^:：\n]{1,30}[:：]\s*\S/
 const LABEL = /^[^:：\n]{1,30}[:：]/
@@ -17,10 +15,6 @@ const BLOCK = /^(?:address|article|aside|blockquote|center|dd|div|dl|dt|figure|f
 const NOT_SHOWN = /^(?:script|style|head|title)$/
 const HEADER_LINES = 4
 
-/**
- * Whether a mail's header begins at `lines[i]`: four labelled lines with an address in the first and a date in the
- * next, in any language; or From above Sent, or Sent above From as web.de writes it, in `languages`.
- */
 export function headerAt(lines: string[], i: number, languages: string[] = LANGUAGES): boolean {
   const [line, next = ''] = [lines[i].trim(), lines[i + 1]?.trim()]
   const fields = lines.slice(i, i + HEADER_LINES).map((field) => field.trim())
@@ -32,15 +26,10 @@ export function headerAt(lines: string[], i: number, languages: string[] = LANGU
 
 export type Line = { text: string; first: Node | null; last: Node | null }
 
-/**
- * An element's rendered text split into lines, each with its first and last node, so a header can be cut out at its
- * lines; with `most`, read no further than that many lines with text, since a quote's element may hold all the mail before it.
- */
 export function linesWithNodes(root: Element, most = Infinity): Line[] {
   const lines: Line[] = []
   let line: Line = { text: '', first: null, last: null }
   let shown = 0
-  // A line ends at a block edge if it has text, and at a <br> even when empty, since blank lines end a header.
   const end = (always = false) => {
     const blank = !line.text.trim()
     if (!always && blank) return
@@ -74,14 +63,12 @@ export function linesWithNodes(root: Element, most = Infinity): Line[] {
   return lines
 }
 
-/** The text of the first `most` lines with text an element shows. */
 const linesOf = (element: Element, most: number) =>
   linesWithNodes(element, most)
     .map((l) => l.text.trim())
     .filter(Boolean)
     .slice(0, most)
 
-/** The outermost element below `root` that `node` begins, so a range starting there cuts none in two. */
 export function outermost(node: Node, root: Element): ChildNode {
   const textBefore = (n: Node) => {
     for (let sibling = n.previousSibling; sibling; sibling = sibling.previousSibling) if (sibling.textContent?.trim()) return true
@@ -91,21 +78,15 @@ export function outermost(node: Node, root: Element): ChildNode {
   return node as ChildNode
 }
 
-/** Whether a line is Outlook's "-----Original Message-----", which a plain-text reply puts above the header it quotes. */
 const isOriginalLine = (line: string, languages: string[]) => {
   const words = line.match(wordsFor('original', languages))
   return Boolean(words) && (/^-{3,}/.test(line) || words![0] === line)
 }
 
-/**
- * Whether an element begins with the header of a mail it quotes, as replies from Outlook, Outlook for iPhone and web.de
- * begin their quote, with no marker to say so.
- */
 function headerBlock(element: Element): boolean {
   return LABEL.test(linesOf(element, 1)[0] ?? '') && headerAt(linesOf(element, HEADER_LINES), 0, LANGUAGES)
 }
 
-/** Whether a quote runs to the end of the mail: a marker that does, or a header with no marker around it. */
 export const runsToEnd = (quote: Element): boolean => quote.matches(TO_THE_END) || headerBlock(quote)
 
 const isAttribution = (element: Element): boolean => {
@@ -118,7 +99,6 @@ const isAttribution = (element: Element): boolean => {
   )
 }
 
-/** The first quote in document order, by its marker or by the header it begins with, in a document or element. */
 export function quoteIn(root: Document | Element): Element | null {
   return (
     [...((root as Document).body ?? root).querySelectorAll(`${QUOTES}, div, p, blockquote`)].find(
@@ -129,7 +109,6 @@ export function quoteIn(root: Document | Element): Element | null {
 
 const isElement = (node: Node): node is Element => node.nodeType === 1
 
-/** Whether a node shows nothing: blank text, a line break or rule, or an element without text, picture or table. */
 export function isBlank(node: Node): boolean {
   if (node.nodeType === 3) return !node.nodeValue?.trim()
   if (!isElement(node)) return true
@@ -139,11 +118,6 @@ export function isBlank(node: Node): boolean {
 const hasContent = (node: Node) =>
   Boolean(node.textContent?.trim()) || (isElement(node) && Boolean(node.matches('img') || node.querySelector('img')))
 
-/**
- * Where a trailing HTML quote begins: everything from this node to the end of the mail is the quote. It is found by its
- * marker or header, or else by the rules plain text has, read off the lines the mail shows. Null for a forward, a mail
- * that is all quote and has no attachments of its own (`attached`), and a reply written between or below the quote's lines.
- */
 export function quoteStart(document: Document, subject = '', attached = false): ChildNode | null {
   if (forwardSubject(subject)) return null
   const quote = quoteIn(document)
@@ -157,7 +131,6 @@ function saysBefore(node: Node, root: Element): boolean {
   return false
 }
 
-/** Where the quote begins in a mail with no quote marker or header block: at the line plain text's rules find. */
 function unmarkedQuoteStart(document: Document): ChildNode | null {
   const lines = linesWithNodes(document.body)
   const texts = lines.map((line) => line.text.trim())
@@ -166,10 +139,6 @@ function unmarkedQuoteStart(document: Document): ChildNode | null {
   return first && outermost(first, document.body)
 }
 
-/**
- * Where a quote found by its marker or header begins: at the attribution above it ("On Monday, Anna wrote:"), or above
- * one that runs to the end at Outlook's rule or "Original Message" line; else at the quote itself.
- */
 export function quoteBeginning(quote: Element): Element {
   const before = quote.previousElementSibling
   if (!before) return quote
@@ -177,7 +146,6 @@ export function quoteBeginning(quote: Element): Element {
   return belongs ? before : quote
 }
 
-/** Removes `start` and everything after it to the end of the document; returns what it removed, in order. */
 export function cutFrom(document: Document, start: ChildNode): ChildNode[] {
   const removed: ChildNode[] = []
   for (
@@ -212,7 +180,6 @@ function markedQuoteStart(document: Document, quote: Element): Element | null {
   return start
 }
 
-/** Removes a trailing HTML quote in place; works with both the browser's and the server's DOM. */
 export function trimQuoteDocument(document: Document, subject = '', attached = false): boolean {
   const start = quoteStart(document, subject, attached)
   if (!start) return false
@@ -232,7 +199,6 @@ export function forwardedStart(text: string, languages: string[] = languagesOf({
   return -1
 }
 
-/** Character offset where the quoted earlier mail begins, or -1; a forward's contents don't count as quote. */
 export function quotedStart(text: string, languages: string[] = languagesOf({ text })): number {
   const lines = text.split('\n')
   const forwarded = forwardedStart(text, languages)
@@ -248,7 +214,6 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
   return -1
 }
 
-/** Plain text without its trailing quote; null for forwards, all-quote mail and replies interleaved with quoted lines. */
 export function trimTextQuote(text: string, subject = '', attached = false): string | null {
   if (forwardSubject(subject)) return null
   const lines = text.replace(/\s+$/, '').split(/\r?\n/)
@@ -258,10 +223,6 @@ export function trimTextQuote(text: string, subject = '', attached = false): str
   return kept || attached ? kept : null
 }
 
-/**
- * The line where the trailing quote of `lines` begins: a quoted header or attribution, or else the lines marked > at the
- * end with the attribution above them. -1 for none, for a forward, and for replies between quoted lines.
- */
 function quoteLineIn(lines: string[], languages: string[]): number {
   while (lines.length && !lines.at(-1)!.trim()) lines = lines.slice(0, -1)
   const at = quotedStart(lines.join('\n'), languages)

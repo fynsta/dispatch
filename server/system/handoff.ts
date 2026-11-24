@@ -4,16 +4,8 @@ import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import type { MailAccount } from '../mail/imap.ts'
 
-/*
- * Handoff (macOS): offers the open conversation to the user's other devices (main.ts). Another Mac with Dispatch opens it
- * by Message-ID and account; other devices get the message's webmail page: a Gmail search by Message-ID, or Outlook's
- * webLink from Graph (needs Mail.ReadBasic, requested at sign-in, see graph.js). Other hosts have no per-message page,
- * so their mail is handed off to Dispatch only.
- */
+const kept = expiring<string, string | null>(Infinity, { most: 500 })
 
-const kept = expiring<string, string | null>(Infinity, { most: 500 }) // `${account id} ${Message-ID}` → Outlook's link, or null
-
-/** The webmail page for the message; null when the account's host has none. */
 export async function webpageOf(account: MailAccount, messageId: string | null | undefined): Promise<string | null> {
   if (!messageId) return null
   const bare = bareId(messageId)
@@ -26,7 +18,6 @@ export async function webpageOf(account: MailAccount, messageId: string | null |
   try {
     link = (await graphMessages(account, bare, { select: 'webLink' }))[0]?.webLink ?? null
   } catch (error) {
-    // Failures aren't cached; Graph may succeed next time.
     log.warn('handoff: Outlook could not say where the message is', { account: account.id, error })
     return null
   }
@@ -34,5 +25,4 @@ export async function webpageOf(account: MailAccount, messageId: string | null |
   return link
 }
 
-/** The activity payload another Mac's Dispatch opens (the fields of a dispatch: link). */
 export const activityOf = (account: MailAccount, messageId: string) => ({ messageId, account: account.email })

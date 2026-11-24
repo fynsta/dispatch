@@ -1,4 +1,3 @@
-// Tasks done stay off their days in the calendar, a ticked one going at once, until Settings → Calendars shows them.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const body = document.body

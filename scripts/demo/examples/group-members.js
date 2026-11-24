@@ -1,5 +1,3 @@
-// Who is in a Microsoft group: its person panel offers to sign in again for it, which an organisation's admin approves,
-// and then lists who is in it and that you are. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, click, consent }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)

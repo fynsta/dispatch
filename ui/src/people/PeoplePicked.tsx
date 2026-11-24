@@ -6,10 +6,8 @@ import { useKey } from '../keys'
 import { Kbd } from '../components/Kbd'
 import type { Person } from '../../../server/api/mail.js'
 
-// People listed by name; any more are only counted.
 const LISTED = 12
 
-/** People panel while several people are selected: lists them and offers actions for all at once. */
 export function PeoplePicked({ people, onWrite, onAddToGroup, onNewGroup, onSearch, onClear }: {
   people: Person[]
   onWrite: () => void

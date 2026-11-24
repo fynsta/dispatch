@@ -7,7 +7,6 @@ import { useReorder, type Spot } from '../order'
 import { useContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 
-/** Rail badge: `count` of items needing attention, red with `alert`; `trouble`, an icon for what is wrong (an account offline), with `fix` in the section's right-click menu; `label` is the tooltip and VoiceOver text. */
 export type Badge = { count?: number; alert?: boolean; trouble?: LucideIcon; fix?: { label: string; run: () => void }; label: string }
 
 type RailItem<Id extends string = string> = {
@@ -18,18 +17,11 @@ type RailItem<Id extends string = string> = {
   badge?: Badge
   current: boolean
   open: () => void
-  /** Opens the section in a new window (⌘-click and context menu); absent when it can't be. */
   inWindow?: () => void
-  /** Drop target, e.g. a conversation dropped on Tasks makes a task. */
   takes?: { fits: () => boolean; onDrop: () => void }
-  /** Takes the section off the rail, as its switch in Settings does; absent for one that is always there. */
   hide?: () => void
 }
 
-/**
- * The section rail along the window's left edge, with Settings at the bottom. Sections are dragged into another order
- * (`onMove`).
- */
 export function Rail<Id extends string>({
   items,
   settings,
@@ -37,13 +29,11 @@ export function Rail<Id extends string>({
 }: {
   items: RailItem<Id>[]
   settings: Omit<RailItem, 'id' | 'icon' | 'label'> & { icon: LucideIcon }
-  /** Moves section `from` to just before, or with `after` just after, section `to`. */
   onMove: (from: Id, to: Id, after: boolean) => void
 }) {
   const { open: openMenu, menu } = useContextMenu()
   const [over, setOver] = useState<string | null>(null)
   const reorder = useReorder<Spot & { id: Id }>((from, to, after) => onMove(from.id, to.id, after))
-  /** What a section's button does with something else dragged over it, such as a conversation over Tasks. */
   const take = (id: string, takes: NonNullable<RailItem['takes']>) => ({
     onDragOver: (e: DragEvent) => takes.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setOver(id)),
     onDragLeave: () => setOver(null),
@@ -95,7 +85,6 @@ export function Rail<Id extends string>({
   )
 }
 
-/** A section's count, which bumps as it goes up. */
 function RailBadge({ count, alert }: { count: number; alert?: boolean }) {
   const { rising, settled } = useRising(count)
   if (!count) return null

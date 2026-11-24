@@ -12,7 +12,6 @@ vi.mock('../contacts/saved.ts', { spy: true })
 const born = (birthday: string) => ({ ...noDetails(), birthday })
 
 beforeEach(() => {
-  // Anna is two contacts, saved in Google and in a CardDAV book; Ben has no birthday; Grandma no address.
   vi.mocked(contacts.savedContacts).mockResolvedValue(
     new Map([
       ['anna@acme.example', { name: 'Anna Weber', addresses: ['anna@home.example'], saved: true, details: born('1990-05-17') }],
@@ -23,7 +22,6 @@ beforeEach(() => {
   )
   vi.mocked(contacts.unaddressed).mockResolvedValue([
     { name: 'Grandma', details: born('1940-03-02') },
-    // The same Anna, in Outlook without her address.
     { name: 'Anna Weber', details: born('--05-17') },
   ])
 })
@@ -59,7 +57,6 @@ describe('the Birthdays calendar', () => {
     expect(text(calendarOf(all[0].ics).events[0], BIRTHDAY_OF)).toBe('anna@acme.example')
     expect(shape({ calendar: 'birthdays:abc', ...occurrencesIn(all[0].ics, from, to)[0] }).kind).toBe('birthday')
     expect(shape({ calendar: 'a1:abc', ...occurrencesIn(all[0].ics, from, to)[0] }).kind).toBeUndefined()
-    // The same birthdays, the same cursor.
     expect((await changes()).cursor).toBe(cursor)
   })
 })

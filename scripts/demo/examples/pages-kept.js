@@ -1,5 +1,3 @@
-// Each section keeps its pages: going back from a conversation finds the list scrolled where it was, and the calendar
-// comes back at the week it was left at.
 async ({ sleep, $, say, press, keydown, click, wheel, pointAt }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)

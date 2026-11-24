@@ -1,5 +1,3 @@
-// A conversation with a reply waiting in Drafts says Draft in the inbox; R carries on with that reply; a draft deleted
-// goes for good, not to Trash, and Z brings it back.
 async ({ sleep, $, say, press, keydown, keyHere, click, button, row }) => {
   const seen = []
   const marked = () => [...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.sender .draft-tag')).map((r) => r.querySelector('.subject').textContent)

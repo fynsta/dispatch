@@ -49,7 +49,6 @@ import { useKeyHints } from './keyHints'
 import { toClipboard } from '../clipboard'
 import { sectionOn } from '../../../server/sections.ts'
 
-/** Everything drawn over the window: tours, palette, sheets, settings, composer, drop hint, toast and menus. */
 export function AppOverlays(scope: AppOverlaysScope) {
   const hintKey = useKeyHints()
   return (
@@ -64,7 +63,6 @@ export function AppOverlays(scope: AppOverlaysScope) {
   )
 }
 
-/** The running tour, if any. */
 function tourOverlay(scope: AppOverlaysScope) {
   const { folderOps, calendar, tasks } = scope
   const { settings, desktop } = scope.data
@@ -74,7 +72,6 @@ function tourOverlay(scope: AppOverlaysScope) {
   const { kb, peopleOn, pane } = scope
   const { calendarOn } = calendar
   const { tasksOn } = tasks
-  // A step button that opens Settings or a sheet ends the tour, which would otherwise wait behind it.
   const leaving = (go: () => void) => () => (setTouring(null), go())
   return (
     <>
@@ -90,7 +87,6 @@ function tourOverlay(scope: AppOverlaysScope) {
             tasks: tasksOn,
             people: peopleOn,
             live: tourLive,
-            // Setting up what a tour needs to show (a calendar, an address book) keeps it running; it waits for it.
             addCalendar: () => openSettings('calendars'),
             addressBooks: () => openSettings('address-books'),
             reminders: leaving(() => openSettings('tasks')),
@@ -107,7 +103,6 @@ function tourOverlay(scope: AppOverlaysScope) {
   )
 }
 
-/** The palette and the dialogs and sheets that ask or tell one thing. */
 function sheetOverlays(scope: AppOverlaysScope) {
   const { folderOps, feedOps, tasks, people, calendar, booking, commands } = scope
   const { confirmed, move } = scope.triage
@@ -120,7 +115,6 @@ function sheetOverlays(scope: AppOverlaysScope) {
   return (
     <>
       {overlay?.name === 'palette' && (
-        // Keyed by placeholder so a command that opens another palette (e.g. a folder list) starts fresh, without the previous text.
         <Palette
           key={overlay.placeholder ?? ''}
           commands={overlay.commands ?? commands()}
@@ -242,7 +236,6 @@ function sheetOverlays(scope: AppOverlaysScope) {
   )
 }
 
-/** The Settings window and its sections. */
 function settingsOverlay(scope: AppOverlaysScope) {
   const { tasks, people, calendar, booking } = scope
   const { templates, refreshTemplates, setTemplates } = scope.composer
@@ -273,7 +266,6 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
               onChanged={refreshAccounts}
-              // Signed and encrypted mail is read differently with or without a certificate, so drop the cached bodies.
               onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
             />
           )}
@@ -358,7 +350,6 @@ function settingsOverlay(scope: AppOverlaysScope) {
   )
 }
 
-/** The composer, the file-drop hint, the toast and the context menus. */
 function writingOverlays(scope: AppOverlaysScope) {
   const { people, booking } = scope
   const { doable, rowMenu } = scope.triage
@@ -415,7 +406,6 @@ function writingOverlays(scope: AppOverlaysScope) {
   )
 }
 
-/** What the overlays read of App's scope, plus the palette's commands, built when the palette shows. */
 type AppOverlaysScope =Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'

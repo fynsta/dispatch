@@ -7,7 +7,6 @@ describe('birthdays', () => {
     expect(birthdayOf('19900517')).toBe('1990-05-17')
     expect(birthdayOf('--0517')).toBe('--05-17')
     expect(birthdayOf('--05-17')).toBe('--05-17')
-    // The year Apple and Outlook write for one they don't know.
     expect(birthdayOf('1604-02-29')).toBe('--02-29')
     expect(birthdayOf('1990-05-17T11:59:00Z')).toBe('1990-05-17')
     expect(birthdayOf('1991-02-29')).toBeNull()

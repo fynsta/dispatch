@@ -7,8 +7,6 @@ import { parse } from './typedTimes'
 import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
-// Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, printed, imported and exported.
-
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -21,7 +19,6 @@ describe('triage', () => {
     expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale'])
     expect(selected()).toBe('Lunch on Friday?')
     const items = server.requests('POST move')[0].body.items
-    // With the conversation, whose messages the list has not loaded the server takes too.
     expect(server.requests('POST move')[0].body).toEqual({ items, conversations: [{ items, ids: ['<numbers@test>'], threadId: null }], to: 'archive' })
     expect(items).toEqual([expect.objectContaining({ accountId: 'a1', folder: 'INBOX', messageId: '<numbers@test>' })])
     await toasted('Marked done')
@@ -69,7 +66,6 @@ describe('triage', () => {
     fireEvent.contextMenu(rows()[1])
     expect(screen.queryByRole('menuitem', { name: /^Open/ })).toBeNull()
     fireEvent.click(screen.getByRole('menuitem', { name: /^Delete/ }))
-    // Quarterly numbers and Lunch on Friday?, whose conversation has two messages in Inbox.
     expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(expect.arrayContaining(['<numbers@test>', '<lunch-1@test>']))
     await toasted('2 deleted')
     expect(subjects()).toEqual(['Autumn sale'])
@@ -302,18 +298,15 @@ describe('not losing mail by accident', () => {
   })
 
   it('lets a moment pass before a key acts on a moved selection', async () => {
-    // The page's clock held still, so that a busy machine can't let the moment pass by itself.
     let now = Date.now()
     vi.spyOn(Date, 'now').mockImplementation(() => now)
     const server = await start()
     press('j')
     await waitFor(() => expect(selected()).toBe('Lunch on Friday?'))
-    // Moved away on another device.
     server.mail = server.mail.filter((m) => !m.subject.includes('Lunch'))
     emit({ type: 'mail', accountId: 'a1' })
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Autumn sale']))
     expect(selected()).toBe('Autumn sale')
-    // The row shows selected a render before the effect that marks the moment has run, which a person's key never beats.
     await act(async () => {})
     press('e')
     expect(server.requests('POST move')).toHaveLength(0)
@@ -353,7 +346,6 @@ describe('picking several', () => {
     expect(document.querySelector('.empty-art')).toHaveClass('emptied')
   })
 
-  /** The inbox with 45 more unread notices, Notice 1 the oldest, paged 20 at a time, as the server pages it. */
   function longInbox() {
     const server = inbox()
     server.pageSize = 20
@@ -368,7 +360,6 @@ describe('picking several', () => {
     await waitFor(() => expect(picked()).toBe(48))
     expect(rows().length).toBeLessThan(48)
     press('U', { shiftKey: true })
-    // Everything is picked, so it asks first, with how many; nothing is sent before the answer.
     const dialog = await screen.findByRole('alertdialog', { name: 'Mark 48 conversations read?' })
     expect(server.requests('POST flag')).toHaveLength(0)
     fireEvent.click(within(dialog).getByRole('button', { name: /^Mark read/ }))
@@ -524,7 +515,6 @@ describe('snoozing', () => {
 describe('mailing lists', () => {
   const talk = { id: 'talk.shop.example', name: 'Shop Talk', post: 'talk@shop.example' }
 
-  /** Reads the newsletter, which came through Shop Talk. */
   async function readSale(server: FakeServer, list: Partial<typeof talk> | null = talk) {
     if (list) server.bodies.set('<sale@test>', { list: list as typeof talk })
     await start(server)
@@ -664,7 +654,6 @@ describe('unsubscribing', () => {
     press('u', { metaKey: true })
     await toasted('Unsubscribed from 2 and marked them done; 1 could not be unsubscribed from')
     expect(server.requests('POST unsubscribe')).toHaveLength(3)
-    // The conversation's newest message from someone else stands for it.
     expect(server.requests('POST unsubscribe').map((c) => c.body.messageId)).toEqual(['<numbers@test>', '<lunch-3@test>', '<sale@test>'])
     expect(subjects()).toEqual(['Quarterly numbers'])
   })
@@ -775,7 +764,6 @@ describe('import and export', () => {
     await waitFor(() => expect(saved).toEqual([{ download: 'Re Lunch on Friday?.eml', href: 'blob:eml' }]))
     expect(server.requests('GET eml')[0].params.get('uid')).toBe(String(last.uid))
     runCommand('Save conversation as mbox')
-    // Handed to the server first, as more than an address can name may be chosen, then fetched by the ID they had.
     await waitFor(() => expect(clicked).toHaveLength(1))
     const [{ body: chosen }] = server.requests('POST mbox')
     expect(chosen.items.map((i: { folder: string }) => i.folder).sort()).toEqual(['INBOX', 'INBOX', 'Sent'])
@@ -942,7 +930,6 @@ describe('folders', () => {
       return paletteItems()
     }
     expect(typed('Receipts  2026')).toEqual(['Gmail takes no two spaces in a row in a label’s name.'])
-    // ↵ takes nothing, and the palette stays for the name to be put right.
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(server.requests('POST folders')).toEqual([])
     expect(typed('x'.repeat(226))).toEqual(['Gmail takes labels of up to 225 characters.'])
@@ -960,7 +947,6 @@ describe('folders', () => {
     const field = screen.getByPlaceholderText('New name for Projects…')
     fireEvent.change(field, { target: { value: 'projects' } })
     expect(paletteItems()).toEqual(['Rename Projects to projects'])
-    // Two spaces in a row are another host's to take.
     fireEvent.change(field, { target: { value: 'Old  projects' } })
     expect(paletteItems()).toEqual(['Rename Projects to Old  projects'])
     expect(server.requests('POST folders/rename')).toEqual([])
@@ -1076,14 +1062,12 @@ describe('folders', () => {
     await start(server)
     fireEvent.click(folderItems('All accounts').find((item) => item.textContent === 'Trash')!)
     await waitFor(() => expect(rows()).toHaveLength(3))
-    // Once counted, its button has focus as soon as it can be pressed, so that ↵ pressed then deletes.
     const focused = focusedAsShown(() => screen.queryByRole('button', { name: /Delete 3 messages for good/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear Trash of all accounts' }))
     expect(await focused).toBe(true)
     const dialog = () => within(screen.getByRole('alertdialog'))
     await waitFor(() => expect(dialog().getByText('Everything in each account’s Trash is deleted for good: 2 in me@example.com, 1 in me@work.org.')).toBeInTheDocument())
     expect(dialog().getByText('All 3 messages go at once, from every account, and can’t be brought back.')).toHaveClass('warning')
-    // ↵ deletes, as in every dialog; Esc keeps them.
     expect(dialog().getByRole('button', { name: /Delete 3 messages for good/ })).toHaveFocus()
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
     expect(server.requests('POST folders/empty')).toHaveLength(0)
@@ -1106,7 +1090,6 @@ describe('folders', () => {
     await toasted('Moved to the new folder Receipts')
     expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Receipts', parent: null })
     expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Receipts' })
-    // A name a folder has already is that folder.
     press('v')
     typeInPalette('Move to folder…', 'projects')
     expect(paletteItems()).toEqual(['Projects'])
@@ -1127,7 +1110,6 @@ describe('folders', () => {
     const row = (subject: string) => screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.list-row')!
     const carrying = () => ({ dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' } })
     fireEvent.dragStart(row('Home news'), carrying())
-    // Not into another account's folder, nor the one it is in.
     dragTo('dragover', named('me@work.org', 'Sent'), 0)
     expect(named('me@work.org', 'Sent')).not.toHaveClass('drop-into')
     dragTo('dragover', named('me@example.com', 'Inbox'), 0)
@@ -1139,13 +1121,11 @@ describe('folders', () => {
     await toasted('Moved to Projects')
     expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Projects' })
     expect(screen.queryByText('Home news', { selector: '.subject' })).toBeNull()
-    // Dragging one of those picked takes them all.
     fireEvent.click(row('Home again'), { metaKey: true })
     fireEvent.click(row('Work news'), { metaKey: true })
     const dragged = carrying()
     fireEvent.dragStart(row('Home again'), dragged)
     expect(dragged.dataTransfer.setDragImage).toHaveBeenCalled()
-    // Of two accounts, no one folder takes them.
     dragTo('dragover', named('me@example.com', 'Projects'), 0)
     expect(named('me@example.com', 'Projects')).not.toHaveClass('drop-into')
     fireEvent.dragEnd(row('Home again'))
@@ -1197,7 +1177,6 @@ describe('folders', () => {
     expect(screen.queryByRole('status')).toBeNull()
     await waitFor(() => expect(subjects()).toEqual(['Autumn sale', 'Boarding pass']))
     expect(server.requests('GET messages').at(-1)!.params.get('role')).toBe('starred')
-    // ⌘K finds it among the account's folders too.
     go('i')
     await waitFor(() => expect(title()).toBe('Inbox'))
     command('Starred')
@@ -1217,7 +1196,6 @@ describe('folders', () => {
       mail({ folder: 'Archive', subject: 'Dovecot star', from: anna, starred: true, seen: true, date: day(8) }),
     )
     await start(server)
-    // All accounts' inbox, which the list starts with.
     expect(server.requests('GET messages')[0].params.get('account')).toBeNull()
     go('s')
     await waitFor(() => expect(subjects()).toEqual(['Gmail star', 'Dovecot star']))
@@ -1287,7 +1265,6 @@ describe('folders', () => {
     go('t')
     await waitFor(() => expect(title()).toBe('Sent'))
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a1')
-    // Tab goes from account to account, with no inbox of them all between.
     go('i')
     await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current'))
     press('Tab')

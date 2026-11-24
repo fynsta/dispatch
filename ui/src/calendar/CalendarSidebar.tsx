@@ -17,14 +17,8 @@ import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { SidebarOrder } from '../../../server/api/settings.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
-/** Key of the subscriptions group in `collapsed`; account groups use the account ID. */
 const SUBSCRIPTIONS = 'calendar:subscriptions'
 
-/**
- * Calendar sidebar: a month picker, then calendars by account, subscriptions and task lists (drawn round, as calendars
- * of their tasks), each toggled by a click and dragged among those beside it, as the accounts are; right-click opens the
- * menu of what is under it. The foot has booking links and calendar settings.
- */
 export function CalendarSidebar({
   calendars,
   accounts,
@@ -43,23 +37,18 @@ export function CalendarSidebar({
   tasksHidden = [],
   onTasksShown,
 }: {
-  /** Calendars and task lists come in the order dragged into; accounts in Mail's unless `accountOrder` says otherwise. */
   calendars: CalendarInfo[]
   accounts: Account[]
   accountOrder?: string[]
-  /** Saves the order accounts, calendars or task lists were dragged into. */
   onOrder: (name: keyof SidebarOrder, keys: string[]) => void
-  /** Task lists (while Tasks are on) and the IDs of those hidden from the calendar. */
   taskLists?: TaskList[]
   tasksHidden?: string[]
   onTasksShown: (list: TaskList, shown: boolean) => void
   collapsed: string[]
   onCollapse: (id: string) => void
-  /** The day the calendar shows, which the month marks, and showing one picked there. */
   day: Date
   onDay: (day: Date) => void
   onShown: (calendar: CalendarInfo, shown: boolean) => void
-  /** The right-click menu of a calendar, a task list, an account's or the subscriptions' head, or the space around them. */
   menu: (spot: CalendarSpot) => Command[]
   onBookingLink?: () => void
   onManage: () => void
@@ -103,7 +92,6 @@ export function CalendarSidebar({
       />
     )
   }
-  /** A group of calendars and task lists; an account's is dragged among the accounts by its head. */
   const group = (id: string, name: string, list: CalendarInfo[], spot: CalendarSpot, badge?: ReactNode, lists: TaskList[] = [], account?: Named<'calendarAccounts'>) => {
     if (!list.length && !lists.length) return null
     const { head, ...headed } = (account && reorder.headed(account)) || {}
@@ -140,7 +128,6 @@ export function CalendarSidebar({
         group(a.id, accountName(a), calendars.filter((c) => c.source === a.id), { account: a.id }, <AccountBadge account={a} />, shownLists.filter((l) => l.source === a.id), spotIn('calendarAccounts', '', a.id)),
       )}
       {group(SUBSCRIPTIONS, t('Subscriptions'), calendars.filter((c) => c.source === 'subscription'), { subscriptions: true })}
-      {/* Birthdays from every account's contacts, in their own section. */}
       {calendars
         .filter((c) => c.source === 'birthdays')
         .map((c) => (

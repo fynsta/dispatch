@@ -4,7 +4,6 @@ import { clock, describe as describeTime, fixedDay, remindChoices, sendChoices, 
 import { parse, parseEvent, parseTask } from './typedTimes'
 import { setWeekStart } from './weekStart'
 
-// Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
 const now = new Date(2026, 9, 21, 10, 15)
 const at = (month: number, day: number, hour: number, minute = 0, year = 2026) => new Date(year, month - 1, day, hour, minute)
 const read = (text: string) => parse(text, now)?.getTime() ?? null
@@ -85,12 +84,10 @@ describe('parse', () => {
   it('reads slashed dates month first only in American English', () => {
     expect(navigator.language).toBe('en-US')
     expect(read('11/3')).toBe(at(11, 3, 8).getTime())
-    // A first number above 12 can only be the day.
     expect(read('15/12')).toBe(at(12, 15, 8).getTime())
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
     expect(read('11/3')).toBe(at(3, 11, 8, 0, 2027).getTime())
     expect(read('3/11/2026')).toBe(at(11, 3, 8).getTime())
-    // A second number above 12 can only be the day, as in mail.
     expect(read('2/13/2027')).toBe(at(2, 13, 8, 0, 2027).getTime())
   })
 
@@ -403,7 +400,6 @@ describe('parseTask', () => {
 })
 
 describe('quick entry, ahead of now', () => {
-  // Saturday 24 October 2026, 10:00.
   const saturday = new Date(2026, 9, 24, 10)
   const start = (text: string) => parseEvent(text, saturday).start?.getTime() ?? null
   const due = (text: string) => parseTask(text, saturday).due?.getTime() ?? null
@@ -497,7 +493,6 @@ describe('quick entry, words that only look like times', () => {
     expect(parseEvent('Sunrise hike 6am', now)).toMatchObject({ summary: 'Sunrise hike', start: at(10, 22, 6) })
     expect(parseEvent('Friends dinner 7pm', now)).toMatchObject({ summary: 'Friends dinner', start: at(10, 21, 19) })
     expect(parseTask('Call Friedrich tomorrow', now)).toMatchObject({ title: 'Call Friedrich', due: at(10, 22, 0) })
-    // The names and abbreviations people do type.
     expect(parseTask('Run tues', now).due).toEqual(at(10, 27, 0))
     expect(parseTask('Run thurs', now).due).toEqual(at(10, 22, 0))
     expect(parseTask('Run weds', now).due).toEqual(at(10, 28, 0))
@@ -510,7 +505,6 @@ describe('quick entry, words that only look like times', () => {
     expect(parseTask('Pay Junior 12', now)).toMatchObject({ title: 'Pay Junior 12', due: null })
     expect(parseTask('Maik 4 anrufen', now)).toMatchObject({ title: 'Maik 4 anrufen', due: null })
     expect(parseTask('Decide 3 options', now)).toMatchObject({ title: 'Decide 3 options', due: null })
-    // The names and abbreviations people do type, in English and German.
     expect(parseTask('Pay rent 1 Sept.', now).due).toEqual(at(9, 1, 0, 0, 2027))
     expect(parseTask('Pay rent 1 September', now).due).toEqual(at(9, 1, 0, 0, 2027))
     expect(parseTask('Rent jan. 4', now).due).toEqual(at(1, 4, 0, 0, 2027))
@@ -546,7 +540,6 @@ describe('a part of the day with an hour', () => {
     expect(parseTask('Call Anna tonight at 8', now).due).toEqual(at(10, 21, 20))
     expect(parseTask('Call Anna tonight at 8:30', now).due).toEqual(at(10, 21, 20, 30))
     expect(parseEvent('Dinner tomorrow evening at 8', now)).toMatchObject({ summary: 'Dinner', start: at(10, 22, 20) })
-    // am, pm and a 24-hour clock say it already.
     expect(parseTask('Call Anna tonight at 8pm', now).due).toEqual(at(10, 21, 20))
     expect(parseTask('Call Anna this evening at 20:00', now).due).toEqual(at(10, 21, 20))
     expect(parseTask('Call Anna tomorrow morning at 9', now).due).toEqual(at(10, 22, 9))

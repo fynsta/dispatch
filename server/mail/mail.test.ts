@@ -54,7 +54,6 @@ function gmailAccount() {
 }
 
 const day = (n, hour = 10) => new Date(Date.UTC(2026, 9, n, hour))
-// Lets the work that timers and events started run to its end.
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
 let host
@@ -363,12 +362,11 @@ describe('flags', () => {
 })
 
 describe('mail the connection has not been told of', () => {
-  // Gmail answers OK to an action on a UID past what the selected session knows, and does nothing; it tells of new mail at a NOOP, not always.
   const items = (messages) => messages.map((m) => ({ uid: m.uid, messageId: m.envelope.messageId }))
   const arrive = async (account, path) => {
     gmail.add(path, {})
-    await finding.page(account, path, 1) // the shared connection selects the folder, knowing the one message
-    return gmail.add(path, { messageId: '<new@x>' }) // arrives through another connection, after
+    await finding.page(account, path, 1)
+    return gmail.add(path, { messageId: '<new@x>' })
   }
 
   it('flags mail that has just arrived', async () => {
@@ -554,7 +552,6 @@ describe('restore', () => {
       return search.apply(this, args)
     })
     try {
-      // Asked again, the server would have nothing left to move: the next sync of the inbox brings them.
       expect(await changes.restore(account, undo)).toEqual([{ was: 1, uid: null }])
       expect(host.messages('INBOX').map((m) => m.envelope.messageId)).toEqual(['<1@x>'])
     } finally {
@@ -592,7 +589,6 @@ describe('restore', () => {
     expect(gmail.messages('Projects')).toHaveLength(1)
   })
 
-  /** A starred Gmail message in the inbox, labelled Work: in All Mail, INBOX, Work and Starred. */
   function starredAtWork() {
     gmail.addFolder({ path: 'Work' })
     const [message] = gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>', labels: ['\\Inbox', 'Work'], flags: ['\\Flagged'] }])
@@ -650,7 +646,6 @@ describe('restore', () => {
 })
 
 describe('labels', () => {
-  /** A Gmail conversation of two messages, in the inbox and All Mail, the first also labelled Work. */
   function conversation() {
     gmail.addFolder({ path: 'Work' })
     gmail.addFolder({ path: 'Travel' })
@@ -771,7 +766,6 @@ describe('sent mail and drafts', () => {
   it('takes out a copy an earlier save left', async () => {
     const account = imapAccount()
     const draft = (body) => Buffer.from(rawMessage({ messageId: '<draft.k1@example.com>', subject: 'Draft', body }))
-    // The connection dropped after the server took it: the composer never heard where it was.
     host.add('Drafts', { messageId: '<draft.k1@example.com>', subject: 'Draft', body: 'First' })
     const other = host.add('Drafts', { subject: 'Another draft' })
     expect(await drafts.saveDraft(account, draft('Second'), null)).toMatchObject({ uid: 3 })
@@ -781,8 +775,6 @@ describe('sent mail and drafts', () => {
   it('leaves another draft be that has the earlier version’s UID', async () => {
     const account = imapAccount()
     const first = await drafts.saveDraft(account, raw, null)
-    // The server made Drafts anew (another UIDVALIDITY), and its UIDs start again: UID 1 is now another draft. It hangs up
-    // on the connection that had the old one open.
     Object.assign(host.box('Drafts'), { messages: [], nextUid: 1, uidValidity: 2n })
     host.clients.forEach((client) => client.drop())
     const other = host.add('Drafts', { subject: 'Another draft' })
@@ -928,7 +920,6 @@ describe('watch', () => {
     await settle()
     host.add('INBOX', [{ subject: 'First' }, { subject: 'Read elsewhere', flags: ['\\Seen'] }])
     host.add('INBOX', { subject: 'Second' })
-    // What arrived by the time the first is fetched comes with it.
     await vi.waitFor(() => expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['First', 'Read elsewhere', 'Second']))
     expect(onNew.mock.calls.every(([a]) => a.id === account.id)).toBe(true)
     expect(onNew.mock.calls[0][1][0]).toMatchObject({ folder: 'INBOX', uid: 2, seen: false })
@@ -940,7 +931,6 @@ describe('watch', () => {
     const onNew = vi.fn()
     mailWatch.watch(account, onNew)
     await settle()
-    // EXISTS 3 is heard, then EXPUNGE 1 before the new mail is fetched: it is message 2 now, though still UID 3.
     host.add('INBOX', { subject: 'New mail' })
     host.messages('INBOX').shift()
     watcherOf(host)[0].mailbox.exists--
@@ -953,7 +943,6 @@ describe('watch', () => {
     const onNew = vi.fn()
     mailWatch.watch(account, onNew)
     await settle()
-    // A message moved back to the inbox is marked unread at once: the server's answer holds that FETCH as a row of its own.
     host.flagRows = true
     host.add('INBOX', { subject: 'Woken' })
     await vi.waitFor(() => expect(onNew).toHaveBeenCalled())
@@ -1005,7 +994,6 @@ describe('watch', () => {
     await vi.advanceTimersByTimeAsync(0)
     await vi.advanceTimersByTimeAsync(30_000)
     expect(watcherOf(host)).toHaveLength(2)
-    // The second failed too: the third comes after a minute, not half of one.
     await vi.advanceTimersByTimeAsync(30_000)
     expect(watcherOf(host)).toHaveLength(2)
     await vi.advanceTimersByTimeAsync(30_000)
@@ -1023,7 +1011,6 @@ describe('watch', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(1))
     expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down', 'Read meanwhile'], true]])
-    // Heard once: what comes next is announced as it is.
     host.add('INBOX', { subject: 'Next' })
     await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(2))
     expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down', 'Read meanwhile'], true], [['Next'], undefined]])
@@ -1060,7 +1047,6 @@ describe('watch', () => {
     cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
     try {
       cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1' })
-      // Muted, it leaves the inbox at once.
       mailWatch.watch(account, async (a, messages) => messages.filter((m) => m.subject !== 'Muted'))
       await settle()
       host.add('INBOX', [
@@ -1089,7 +1075,6 @@ describe('watch', () => {
       cache.put(account.id, 'INBOX', [{ ...fields, uid: 1, messageId: '<newer@x>', subject: 'Newer', date: day(20).toISOString(), seen: true }])
       mailWatch.watch(account, async (a, messages) => messages)
       await settle()
-      // As Outlook moves it back at the time it was snoozed until.
       host.add('INBOX', [{ subject: 'Updates', messageId: '<updates@notion.so>', date: day(1) }])
       await vi.waitFor(() => expect(cache.kept(account.id, 'INBOX', 2)).toBeTruthy())
       expect(cachePages.pageAfter(account.id, 'INBOX', null, 50).messages.map((m) => m.subject)).toEqual(['Updates', 'Newer'])
@@ -1120,7 +1105,6 @@ describe('watch', () => {
     host.down = false
     await vi.advanceTimersByTimeAsync(600_000)
     expect(watcherOf(host).at(-1).usable).toBe(true)
-    // Once connected, the next drop waits 30 seconds again.
     watcherOf(host).at(-1).drop()
     await vi.advanceTimersByTimeAsync(30_000)
     expect(host.connections).toHaveLength(10)
@@ -1229,7 +1213,6 @@ describe('folders', () => {
     cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
     try {
       await mailFolders.folders(account)
-      // As Dispatch starts again: the copy is kept, what was listed in this run is not.
       await mailConnections.forget(account.id)
       const listed = host.called('list').length
       expect(await mailFolders.folderFor(account, 'archive')).toBe('Archive')
@@ -1266,7 +1249,6 @@ describe('folders', () => {
   })
 
   it('keeps Gmail’s Important from being changed', async () => {
-    // As ImapFlow lists them: it knows no \Important, so that flag gives no special use. Some accounts' [Gmail] isn't \Noselect.
     gmail = new FakeHost('imap.gmail.com', {
       folders: [...GMAIL_FOLDERS.filter((f) => f.path !== '[Gmail]'), { path: '[Gmail]', flags: ['\\HasChildren'] }, { path: '[Gmail]/Wichtig', flags: ['\\HasNoChildren', '\\Important'] }],
     })
@@ -1325,7 +1307,6 @@ describe('whose a folder is', () => {
   it('asks what the user may do in a shared folder by its name', async () => {
     host.namespaces = client.namespaces
     host.addFolder({ path: 'Shared/anna/Entwürfe' })
-    // An IMAP4rev1 host knows the folder as Shared/anna/Entw&APw-rfe (RFC 3501's modified UTF-7).
     host.rights = { 'Shared/anna/Entw&APw-rfe': 'lrs' }
     const folders = await mailFolders.folders(imapAccount())
     expect(folders.find((f) => f.path === 'Shared/anna/Entwürfe').rights).toBe('lrs')
@@ -1333,7 +1314,6 @@ describe('whose a folder is', () => {
 })
 
 describe('Outlook’s folders', () => {
-  // Outlook's IMAP lists the mailbox's calendars, contacts and notes beside its mail; Graph lists only the mail folders.
   const OUTLOOK = [
     ...IMAP_FOLDERS,
     { path: 'INBOX/Newsletters' },
@@ -1448,7 +1428,6 @@ describe('Exchange’s own folders', () => {
       ['Erneut erinnern aktiviert', 'scheduled', 'snoozed'],
       ['Synchronisierungsprobleme', 'syncissues', null],
       ['Konflikte', 'conflicts', null],
-      // The user's own, which only share a name.
       ['Konflikte', undefined, null],
       ['Kalender', undefined, null],
     ])
@@ -1509,13 +1488,10 @@ describe('folders of the user’s own', () => {
     expect(() => mailFolders.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('no two spaces')
     expect(mailFolders.newFolder(gmail, tree, 'x'.repeat(225)).path).toHaveLength(225)
     expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
-    // Nested, the label is its whole path.
     expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')
-    // Gmail also refuses a label of more than 255 bytes in UTF-8, as 128 umlauts are.
     expect(mailFolders.newFolder(gmail, tree, 'ä'.repeat(127)).path).toHaveLength(127)
     expect(() => mailFolders.newFolder(gmail, tree, 'ä'.repeat(128))).toThrow('up to 225 characters')
     expect(() => mailFolders.newFolder(gmail, tree, '😀'.repeat(64))).toThrow('up to 225 characters')
-    // Other hosts take what Gmail would not.
     expect(mailFolders.newFolder(imapAccount(), tree, 'Two  words').path).toBe('Two  words')
   })
 
@@ -1790,7 +1766,6 @@ describe('message', () => {
       const parsed = await mailMessages.message(account, 'INBOX', 1)
       expect(parsed.text.trim()).toBe('Hello both.')
       expect(peopleKeys().pgp['ben@example.com']).toMatchObject({ key: (await pgp.readPublicKey(ben.publicKey)).key, from: 'gossip' })
-      // Not the account's own, which it has.
       expect(Object.keys(peopleKeys().pgp)).toEqual(['ben@example.com'])
     })
   })
@@ -1849,7 +1824,6 @@ describe('the images HTML shows from its own parts', () => {
       html,
     )
     expect(found.map((f) => [f.cid, f.part])).toEqual([['logo', '2'], ['photo one', '3']])
-    // Past 2 MB a message's images stop.
     const many = Array.from({ length: 6 }, (_, i) => ({ id: `<i${i}>`, size: 400 * 1024 }))
     const all = many.map((m) => `cid:${m.id.slice(1, -1)}`).join(' ')
     expect(mailMessages.imageParts(related(...many), all)).toHaveLength(5)
@@ -1864,7 +1838,6 @@ describe('Show original', () => {
 })
 
 describe('reading a message', () => {
-  // A GET reads it, which an image in mail can ask for with the window's cookie; the window marks it read with POST /api/flag.
   it('leaves it unread', async () => {
     host.add('INBOX', [{ subject: 'One' }])
     expect(await mailMessages.message(imapAccount(), 'INBOX', 1)).toMatchObject({ subject: 'One' })

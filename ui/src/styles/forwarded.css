@@ -1,5 +1,3 @@
-/* The mail a forward passes on, in plain text (forwards.tsx); HTML mail's is in its frame, styled by frameStyle. */
-
 .forwarded-card {
   margin-top: var(--s4);
   border: 1px solid var(--line);

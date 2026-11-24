@@ -9,7 +9,6 @@ import { certificateFor, directoryUrls, encryptionTo, keysOf, learn, learnGossip
 import { generate } from './pgp.ts'
 import { readIdentity } from './smime.ts'
 
-// The names of the tests' addresses (example.test) lead nowhere in DNS, so the tests answer them from a stand-in for fetch; an address by number is still judged as it is.
 vi.mock('../net/public-only.ts', { spy: true })
 
 beforeEach(() => {
@@ -137,7 +136,6 @@ describe('PGP keys', () => {
     })
     expect(await lookUpKeys(['anna@192.168.0.1', 'anna@example.test'])).toEqual([])
     expect(asked.map((url) => new URL(url).hostname)).not.toContain('192.168.0.1')
-    // keys.openpgp.org is on the internet, whatever the address it is asked about.
     expect(asked).toContain('https://keys.openpgp.org/vks/v1/by-email/anna%40192.168.0.1')
   })
 })

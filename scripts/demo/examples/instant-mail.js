@@ -1,7 +1,5 @@
-// Moving between conversations shows each mail at once, at its height.
 async ({ sleep, $, say, click, row }) => {
   const seen = []
-  // Each frame as it is first painted: what text it holds and how tall it is then.
   const first = new Map()
   ;(function watch() {
     for (const frame of document.querySelectorAll('iframe.mail')) {

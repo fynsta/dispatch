@@ -7,22 +7,14 @@ import { freshName, writeFresh } from '../freshFile.ts'
 import { safeName } from '../text/filenames.ts'
 import type { MailAccount } from './imap.ts'
 
-/** Creates a new folder "Dispatch export <day>" in `into`, numbered if it exists, so exports never mix or overwrite. */
 const freshFolder = async (into: string, day: string) => join(into, await freshName(`Dispatch export ${day}`, (name) => mkdir(join(into, name))))
 
-/** Writes each of `texts` into `folder` as `<name>.<ext>`, numbering duplicate names. */
 async function writeAll(folder: string, ext: string, texts: { name: string; text: string }[]) {
   if (!texts.length) return
   await mkdir(folder, { recursive: true })
   for (const { name, text } of texts) await writeFresh(folder, `${safeName(name, 'Untitled')}.${ext}`, text)
 }
 
-/**
- * Exports the data that lives on servers rather than on the user's disk into a new folder in `into`: each account's mail
- * (see exportMail), address books as .vcf with `contacts`, calendars as .ics with `calendars`.
- * `onFolder(account, path)` is called before each folder is read, `onMessages(total)` after each message is written.
- * Resolves to the counts written and the folders that failed.
- */
 export async function backup({ into, day, accounts, format, include, reading, signal, onFolder, onMessages }: { into: string; day: string; accounts: MailAccount[]; format: Format; include: { mail: boolean; contacts: boolean; calendars: boolean }; reading: Reading; signal?: AbortSignal; onFolder?: (account: MailAccount, path: string) => void; onMessages?: (total: number) => void }) {
   const folder = await freshFolder(into, day)
   const result = { folder, messages: 0, folders: 0, contacts: 0, calendars: 0, failed: [] as { account: string; folder: string; error: string }[] }
@@ -35,7 +27,6 @@ export async function backup({ into, day, accounts, format, include, reading, si
       result.folders += done.folders
       result.failed.push(...done.failed.map((f) => ({ account: account.email, ...f })))
     } catch (error) {
-      // Unreachable account: no folder list, so record the account itself as failed.
       result.failed.push({ account: account.email, folder: '', error: (error as Error).message })
     }
   }

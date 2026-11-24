@@ -17,20 +17,10 @@ import type { MailAccount } from './mail/imap.ts'
 import * as syncing from './tasks/syncing.ts'
 import * as db from './tasks/db.ts'
 
-/*
- * What an account allows besides its mail, shown once allowed: its calendars, a Google or Microsoft account's tasks, an
- * IMAP account's contacts from its host's CardDAV server. The windows are told through `changed`, which startServer sets
- * with `onShown`.
- */
-
 const shown = hookable<{ changed: Broadcast }>({ changed: () => {} })
 const hooks = shown.hooks
 export const onShown = shown.onWrite
 
-/**
- * Shows an account's calendars: from the provider for Google and Microsoft (once allowed), from the host's CalDAV
- * server at `url` (or its usual location) for IMAP. With `quietly`, does nothing if the setting was changed while it asked.
- */
 export async function showCalendars(account: MailAccount, url?: string, { quietly = false } = {}) {
   const home = account.kind === 'google' ? await gcal.checkAccess(account) : account.kind === 'microsoft' ? await mscal.checkAccess(account) : await caldav.find(account, url)
   const current = getAccount(account.id)
@@ -39,15 +29,10 @@ export async function showCalendars(account: MailAccount, url?: string, { quietl
   log.info('calendars: shown for an account', { account: account.id })
   await calendars.refreshNow(account.id, { list: true })
   hooks.changed({ type: 'calendar' })
-  // The same CalDAV server may hold the account's tasks.
   if (isOn('tasks')) await syncing.refreshNow(account.id).then((changed) => changed && hooks.changed({ type: 'tasks' }))
   return saved
 }
 
-/**
- * Shows a Google or Microsoft account's tasks once allowed; an IMAP account's come with its calendars. With `quietly`,
- * does nothing if the setting was changed while it asked.
- */
 export async function showTasks(account: MailAccount, { quietly = false } = {}) {
   if (account.via) throw refusal(400, t('A shared mailbox has no tasks of its own in Dispatch.'))
   if (account.kind === 'google') await gtasks.checkAccess(account)
@@ -62,7 +47,6 @@ export async function showTasks(account: MailAccount, { quietly = false } = {}) 
   return saved
 }
 
-/** Stops showing an account's calendars, and the tasks an IMAP account's come with, and forgets their copies. */
 export function hideCalendars(id: string) {
   const { calendar: _, ...account } = getAccount(id)
   calendars.forget(id)
@@ -73,7 +57,6 @@ export function hideCalendars(id: string) {
   return saved
 }
 
-/** Stops showing a Google or Microsoft account's tasks, and forgets their copy. */
 export function hideTasks(id: string) {
   const { tasks: _, ...account } = getAccount(id)
   db.forget(id)
@@ -82,7 +65,6 @@ export function hideTasks(id: string) {
   return saved
 }
 
-/** Reads an IMAP account's contacts from its host's CardDAV server with the account's login; Google's and Outlook's come with the account (saved.ts). */
 async function readContacts(account: MailAccount) {
   if (addressBooks.list().some((book) => book.account === account.id)) return
   await addressBooks.add({ kind: 'carddav', account: account.id })
@@ -90,15 +72,9 @@ async function readContacts(account: MailAccount) {
   hooks.changed({ type: 'address-books' })
 }
 
-// Accounts shown what they allow since Dispatch started; one signed in again may allow more.
 const tried: Set<string> = new Set()
 onSignedInAgain((accountId) => tried.delete(accountId))
 
-/**
- * Once per run, shows what an account allows besides mail. Skipped when already shown or stopped (`calendar` or
- * `contacts` null, `tasks` false). An IMAP account whose host has none isn't tried again; Google and Microsoft accounts
- * are tried again at the next start or sign-in because they may have allowed it since.
- */
 export function showWhatIsAllowed(account: MailAccount) {
   if (tried.has(account.id)) return
   tried.add(account.id)

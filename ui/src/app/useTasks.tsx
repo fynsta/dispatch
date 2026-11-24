@@ -21,17 +21,11 @@ import { bareSubject } from '../../../server/mail/subjects.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 
-/**
- * Tasks state: Tasks shown in place of the list (like the calendar), all lists and tasks (refetched when the server
- * reports a change), the actions that change them (from Tasks, the reader and the palette), and the local task lists
- * (created, renamed, colored and deleted like folders).
- */
 export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
   const { setOverlay, openSettings, remember } = useScreen()
   const { section, showSection } = useView()
   const tasksOpen = section === 'tasks'
-  // The Tasks mode, the single list shown in Lists mode (picked in the sidebar), and the tasks being dragged onto a list.
   const [place, setPlace] = usePlace('tasks', { mode: 'today', list: null })
   const { mode: taskMode, list: taskFocus } = place
   const setTaskMode = (mode: TaskMode) => setPlace((p) => ({ ...p, mode }))
@@ -44,14 +38,11 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const tasksOn = sectionOn(settings, 'tasks')
   const all = accounts ?? []
 
-  // Maps a placeholder task ID to the real ID once the server created the task (server/tasks/waiting.ts), so the selected task can follow.
   const [renamed, setRenamed] = useState<Record<string, string>>({})
-  // Set together with the tasks, so the selected task is never looked up before it exists.
   const refreshTasks = (moved?: Record<string, string>) =>
     call('GET /api/tasks')
       .then((data) => (setTaskData(data), moved && setRenamed(moved)))
       .catch(() => {})
-  // A list kept from before that is gone shows all lists.
   useEffect(() => {
     if (taskFocus && taskData && !taskData.lists.some((l) => l.id === taskFocus)) setTaskFocus(null)
   }, [taskFocus, taskData])
@@ -62,7 +53,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   function openTasks() {
     if (tasksOn) showSection('tasks')
   }
-  // What a reminder, link or the palette asks Tasks to show; applied once Tasks are open and loaded.
   const [toShow, setToShow] = useState<{ show: (view: TasksHandle) => void } | null>(null)
   useEffect(() => {
     if (!toShow || !tasksOpen || !taskData || !tasksView.current) return
@@ -74,12 +64,10 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     openTasks()
     setToShow({ show })
   }
-  /** Opens Tasks in a mode, on a single list, or on a task. */
   const showMode = (mode: TaskMode) => showing((view) => view.setMode(mode))
   const showList = (id: string | null) => showing((view) => view.showList(id))
   const showTask = (id: string) => showing((view) => view.show(id))
 
-  // Task actions for Tasks, the reader and the palette; Tab in the new-task line opens the task in Tasks.
   const taskDialogs = useTaskActions({
     data: taskData,
     setData: (change) => setTaskData((d) => (d ? change(d) : d)),
@@ -89,9 +77,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     remember: (run) => remember({ run }),
     onShow: showTask,
   })
-  // Moving a task and opening its conversation need app state, so every task menu gets them from here.
   const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: (tasks) => chooseTaskList(tasks), openMail: (mail) => openTaskMail(mail) }
-  // Tasks shown on their days in the calendar and day panel, minus lists unticked in its sidebar and (unless Settings shows them) done tasks.
   const hiddenLists = settings.calendarTasksHidden ?? []
   const doneHidden = settings.calendarDoneHidden !== false
   const calendarData = useMemo(
@@ -99,15 +85,11 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     [taskData, hiddenLists.join(), doneHidden],
   )
   const calendarTasks = tasksOn ? { data: calendarData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
-  // Open tasks made from mail, by Message-ID, so a conversation can show its task.
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
   const taskOf = (thread: Thread): Task | undefined => thread.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
 
-  // ——— Task lists: renamed and colored as calendars are; on this Mac also created and deleted like folders. ———
-
   const ownLists = () => (taskData?.lists ?? []).filter((l) => l.source === 'local')
 
-  /** Picks which of `lists` a list command applies to; skipped when there is only one. */
   function chooseList(lists: TaskList[], placeholder: string, onPick: (list: TaskList) => void) {
     if (lists.length === 1) return onPick(lists[0])
     setOverlay({ name: 'palette', commands: lists.map((l) => ({ id: `list:${l.id}`, label: listName(l, all), group: t('Lists'), swatch: colorOf(l, all), run: () => onPick(l) })), placeholder })
@@ -123,23 +105,19 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     }
   }
 
-  /** ⌘K → Rename task list, or Rename… on a list in Tasks: asks for the new name in the palette. */
   function renameTaskList(list?: TaskList) {
     if (!list) return chooseList(taskData?.lists ?? [], t('Rename task list…'), renameTaskList)
     askRename(setOverlay, listName(list, all), t('Tasks'), (name, done) => changeTaskList(list, { name }, done))
   }
 
-  /** Hides a list and its tasks, or shows it again (sidebar menu). */
   const hideTaskList = (list: TaskList, hidden: boolean) =>
     changeTaskList(list, { hidden }, hidden ? t('Hid {list}', { list: listName(list, all) }) : t('Showing {list}', { list: listName(list, all) }))
 
-  /** ⌘K → Task list color, or Color… on a list in Tasks: the folder colors, or none for the accent color. */
   function colorTaskList(list?: TaskList) {
     if (!list) return chooseList(taskData?.lists ?? [], t('Color for which list…'), colorTaskList)
     askListColor(setOverlay, listName(list, all), (color, done) => changeTaskList(list, { color }, done))
   }
 
-  /** ⌘K → Delete task list, or Delete… on a list in Tasks. Asks first; the last local list can't be deleted. */
   function deleteTaskList(list?: TaskList) {
     if (!list) return chooseList(ownLists(), t('Delete task list…'), deleteTaskList)
     if (ownLists().length < 2) return notify(computer(t('The last list on this Mac can’t be deleted.')))
@@ -156,10 +134,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     }
   }
 
-  /** The tasks of a list, not counting steps. */
   const tasksIn = (list: TaskList) => (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.parent).length
 
-  /** A list's context menu in Tasks: new task, new list, rename, color, hide, and for local lists delete. */
   function taskListMenu(list: TaskList): Command[] {
     const [adding, changing] = listCommands(list)
     return [
@@ -171,7 +147,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     ]
   }
 
-  /** What a list's menus share, wherever the list is shown: a new task in it, rename and color. */
   function listCommands(list: TaskList): [Command[], Command[]] {
     return [
       list.writable ? [{ id: 'menu:task', label: t('New task in it…'), group: '', run: () => taskActions.create({ list: list.id }) }] : [],
@@ -182,7 +157,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     ]
   }
 
-  /** ⌘K → New task list: asks for a name, creates the list on this Mac and shows it in Lists, where C adds a task to it. */
   function newTaskList() {
     askName(setOverlay, {
       placeholder: computer(t('Name of the new list on this Mac…')),
@@ -201,10 +175,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     })
   }
 
-  /** Opens a task's conversation, found by Message-ID among all mail, so U goes back to it. */
   const openTaskMail = (mail: TaskMail) => openMail(mail.messageId, mail.accountId ?? undefined)
 
-  /** T: new task from a conversation, linked to its newest message; ⌘↵ also marks the conversation Done with `markDone`. */
   function taskFrom(thread: Thread | undefined, markDone: (list: Thread[]) => void) {
     if (!tasksOn || !thread || isFeed(thread)) return false
     const mail = mailOf(thread)
@@ -213,7 +185,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     return true
   }
 
-  /** V in Tasks: palette to move tasks to another list. */
   function chooseTaskList(tasks: Task[]) {
     const lists = (taskData?.lists ?? []).filter((l) => movableTo(tasks, l))
     if (!lists.length) return notify(t('There is no other list to move it to.'))
@@ -229,7 +200,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     if (moved.some(Boolean)) notify(t('Moved to {list}', { list: listName(list, all) }))
   }
 
-  /** Handles a dispatch: link to Tasks: opens a mode, or creates a task in the named list if it exists. */
   function openLink(link: Extract<AppLink, { action: 'tasks' | 'task' }>) {
     if (link.action === 'tasks') {
       setOverlay(null)
@@ -243,10 +213,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     return taskActions.create({ text: link.title, due: link.due, notes: link.notes, list: list?.id })
   }
 
-  /**
-   * Palette commands without a shortcut (those with one are in `actions.ts`): list management, and `suggest`, which
-   * asks AI for tasks in the open conversation.
-   */
   const taskCommands = (suggest?: () => void): Command[] => [
     ...(suggest ? [{ id: 'ai-tasks', label: t('Suggest tasks from this conversation'), group: t('Tasks'), run: suggest }] : []),
     { id: 'task-lists', label: t('Manage task lists'), group: t('Tasks'), run: () => openSettings('tasks') },

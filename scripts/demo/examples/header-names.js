@@ -1,6 +1,3 @@
-// A reply from Outlook whose header names people as its address book had them ("Weber, Clara", "An: 'Mila Krause'",
-// an address in quotes) shows them as a person would write them, the user as "me" and a saved contact by the name saved;
-// the earlier mail Outlook quotes below its Cc line folds away.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const lines = () => [...document.querySelectorAll('.reader-message .recipients-line')].map((l) => l.textContent.replace(/\s+/g, ' ').trim())

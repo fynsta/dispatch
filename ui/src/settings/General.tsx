@@ -7,9 +7,7 @@ import type { Settings } from '../../../server/api/settings.js'
 import type { Updates } from '../../../server/api/desktop.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** Where each system shows the unread badge. */
 const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
-/** Label of the switch for the unread-mail popover from the menu bar icon (the tray off the Mac). */
 const MENU_BAR_PLACE = { mac: phrase('Show unread mail in the menu bar'), windows: phrase('Open unread mail from the tray'), linux: phrase('Open unread mail from the tray') }
 
 export const generalSection: SectionEntry = {
@@ -27,10 +25,6 @@ export const generalSection: SectionEntry = {
   ],
 }
 
-/**
- * Settings about Dispatch on this computer: its language, mail links, opening at login, mail in Spotlight, the menu bar,
- * the unread badge and updates. Saved on each change.
- */
 export function GeneralSettings({
   settings,
   mailApp,
@@ -45,17 +39,11 @@ export function GeneralSettings({
   onSave,
 }: {
   settings: Settings
-  /** Whether Dispatch handles mail links on this computer; null outside the app. */
   mailApp: 'default' | 'other' | null
-  /** Whether Dispatch opens at login; null outside the app. */
   login: boolean | null
-  /** The self-update state; null where updating isn't available (outside the app, and on a Mac for now). */
   updates: Updates | null
-  /** Whether a keyring holds the key that passwords are encrypted with; Linux may have none. */
   keyring?: boolean
-  /** Whether mail can be indexed in Spotlight: in the app, on a Mac. */
   spotlight?: boolean
-  /** Whether the app has a menu bar icon or tray that can list unread mail: in the app. */
   menuBar?: boolean
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
@@ -133,7 +121,6 @@ export function GeneralSettings({
   )
 }
 
-/** The status line shown under the version. */
 function updateStatus(updates: Updates): string {
   if (updates.status === 'checking') return t('Looking for a new version…')
   if (updates.status === 'downloading') return t('Downloading {version}… {percent}%', { version: updates.next ?? '', percent: updates.percent ?? 0 })

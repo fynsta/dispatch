@@ -1,11 +1,8 @@
-// ⌘K finds Done, Star, Mark read and Delete for the conversation under the cursor, each with its key, by the words
-// they'd be looked for by: "archive" finds Done, "flag" Star.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, row, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
-  /** Opens ⌘K, types `text`, notes what it offers, and runs the first with ↵. */
   async function run(text) {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
     await sleep(400)

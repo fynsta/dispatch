@@ -12,7 +12,6 @@ import { GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_WRITE_SCOPE } from './google.ts
 const MICROSOFT_SCOPE = 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All'
 const SETTINGS = 'https://www.googleapis.com/auth/gmail.settings.basic'
 const CONTACTS = 'https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly'
-// What Google grants with everything ticked; Microsoft says nothing of its other resources' scopes.
 const GRANTED = `openid https://www.googleapis.com/auth/userinfo.email https://mail.google.com/ ${SETTINGS} ${CONTACTS}`
 const idToken = (claims) => `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`
 
@@ -182,7 +181,6 @@ describe('finishSignIn', () => {
     reply({ scope: GRANTED, id_token: idToken({ preferred_username: 'Me@Outlook.com' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
     await finishSignIn({ state, code: 'c' })
     expect(fetch.mock.calls[0][0]).toBe('https://login.microsoftonline.com/common/oauth2/v2.0/token')
-    // Microsoft's public client has no secret; its token requests name the scope.
     expect(requests[0].body).not.toHaveProperty('client_secret')
     expect(requests[0].body.scope).toBe(MICROSOFT_SCOPE)
     expect(listAccounts()[0]).toMatchObject({ kind: 'microsoft', name: '', email: 'me@outlook.com', smtp: { host: 'smtp-mail.outlook.com', port: 587 } })
@@ -323,7 +321,6 @@ describe('accessToken', () => {
     expect(requests[0].body).toMatchObject({ refresh_token: 'refresh-1', scope: 'https://graph.microsoft.com/Mail.Send.Shared' })
     expect(getSecret(parent.id)).toBe('refresh-2')
     expect(() => getSecret(shared.id)).toThrow('No password or sign-in')
-    // The parent's token for that scope is the same one.
     expect(await accessToken(parent, 'https://graph.microsoft.com/Mail.Send.Shared')).toBe('theirs')
     expect(fetch).toHaveBeenCalledTimes(1)
   })
@@ -472,7 +469,6 @@ describe('permissions', () => {
       { id: 'files', what: 'Show the names of OneDrive and SharePoint files you link to', scopes: ['https://graph.microsoft.com/Files.Read.All'], admin: false, granted: false },
       { id: 'uploads', what: 'Send files too large for mail as links to your OneDrive', scopes: ['https://graph.microsoft.com/Files.ReadWrite'], admin: false, granted: false },
     ])
-    // A personal account has no admin to ask, and may allow its contacts, calendars, tasks and files itself.
     expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'report', 'contacts', 'calendars', 'save-contacts', 'tasks', 'files', 'uploads'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')

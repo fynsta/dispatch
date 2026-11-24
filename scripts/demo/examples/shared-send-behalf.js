@@ -1,5 +1,3 @@
-// A shared mailbox whose member may send only on its behalf: Exchange refuses Send As, Dispatch sends on its behalf, says
-// so once, and the copy in the member's own Sent says by whom. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click, top }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))

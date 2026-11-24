@@ -13,7 +13,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
 
-/** Converts a parsed line to a draft: one hour (or all day) from its start, plus its repeat rule. */
 function draftOf(line: EventLine): Partial<EventDraft> {
   if (!line.start || !line.end) return { summary: line.summary, location: line.location }
   return {
@@ -26,7 +25,6 @@ function draftOf(line: EventLine): Partial<EventDraft> {
   }
 }
 
-/** Quick entry of a new event as one line, parsed while typing; ↵ creates it, Tab opens the editor with it. */
 export function QuickEvent({
   calendars,
   accounts,

@@ -1,10 +1,6 @@
-// What a list shows when it is empty, a small drawing over a line: another folder only says so, a search that finds
-// nothing says that, an inbox cleared by hand says all is done, and People says who is to come. Returns the words
-// and the drawing on screen at each step.
 async ({ sleep, $, say, press, keydown, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  // Opens a folder, holding the caption over it while its list arrives; returns what the list says.
   const folder = async (name, caption = name, hold = 1600) => {
     ;[...document.querySelectorAll('.sidebar .item')].find((e) => new RegExp(`^${name}`).test(e.textContent.trim()))?.click()
     await say(caption, hold)

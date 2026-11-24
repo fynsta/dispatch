@@ -1,5 +1,3 @@
-// The queue every copy-first area does its changes through (queue.js), with what waits kept in memory and a server
-// that answers as each test has it.
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TRIES, callOffAnywhere, queue, resumeEvery, standIn, standIns, standsIn, waitingEverywhere, waitingTable } from './queue.ts'
@@ -9,7 +7,6 @@ import { reset as resetReach, wentDown } from './net/reach.ts'
 const unreachable = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
 const busy = () => Object.assign(new Error('Too many simultaneous connections'), { serverResponseCode: 'UNAVAILABLE' })
 
-/** A queue over an array, whose server does `server(action)`; what it heard and did is kept. */
 function make({ server = async () => 'ok', ...more } = {}) {
   let waiting = []
   let seq = 0

@@ -1,5 +1,3 @@
-// Footnotes in a feed's item, as Substack's feeds carry them: small raised numbers in the text, the notes at the end each
-// beside its number and ending in ↩; a click on a number goes to its note, and ↩ back. Then the menu of the item's title, a link to its page.
 async ({ sleep, until, $, say, click, pointAt, menu }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

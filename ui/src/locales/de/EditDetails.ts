@@ -1,4 +1,3 @@
-// With the words of server/contacts/details.ts, whose rules Edit contact checks as the server does.
 export default {
   'Phone numbers': 'Telefonnummern',
   Kind: 'Art',

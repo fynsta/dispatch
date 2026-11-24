@@ -13,7 +13,6 @@ describe('templates', () => {
     expect(saved).toEqual({ id: saved.id, name: 'prices', accountId: 'a1', to: 'Anna <anna@x.com>', cc: '', bcc: '', subject: 'Prices', text: 'Hi {first_name},\n\nattached.', attachments: [{ filename: 'price-list.pdf', contentType: 'application/pdf', size: 5 }] })
     expect(templates.list()).toEqual([saved])
     expect(templates.get(saved.id).attachments).toEqual([pdf])
-    // What a draft carries of the message it answers, and where it is saved, are not the template's.
     expect(dataFile('templates.json')[0]).not.toHaveProperty('quote')
     expect(dataFile('templates.json')[0]).not.toHaveProperty('saved')
   })

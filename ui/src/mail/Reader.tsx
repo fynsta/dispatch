@@ -38,122 +38,68 @@ import type { VoiceState } from '../../../server/api/voice.js'
 
 const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 
-/** The app's handle on the reader: forwards shortcuts, reports the focused message, and says what to print. */
 export type ReaderControl = {
-  /** Runs a reading shortcut by ID (see keys.ts); returns whether the reader handled it. */
   act: (id: string) => boolean
   focused: () => Summary | undefined
-  /** Opens and scrolls to one of the conversation's messages by ID (used when a message listed below its row is clicked). */
   show: (id: string) => void
-  /**
-   * The message R, A and F answer when it isn't the newest: the one with chosen text (quoting only that text), else
-   * the one N, P or a click went to.
-   */
   answering: () => Answering | undefined
-  /** The messages to print: all but drafts (folded or not), or only the focused one. */
   printable: (one?: boolean) => { messages: Summary[] }
 }
 
-/** A conversation to read; actions on it live in the app's toolbar. */
 export type Props = {
   thread: Thread
-  /** The whole conversation, oldest first; where it can't be looked up, the thread's own messages. */
   conversation: Summary[]
-  /** Whether a person is the user, shown as "Me" and not taken as an invitation's guest. */
   isOwn: (p: Person) => boolean
-  /** Source of message bodies; those fetched ahead are available immediately. */
   bodies: Bodies
   images: Images
-  /** Messages whose warning notes were dismissed; listed links still ask before opening. */
   dismissed?: string[]
-  /** Senders trusted from a warning; their mail shows only the warnings listed in `whenTrusted`. */
   trustedSenders?: string[]
-  /** Dismisses a warning for good: for one message, or for all of its sender's mail. */
   onDismiss?: (how: { messageId: string } | { sender: string }) => void
   muted?: boolean
-  /** On Gmail: the conversation's labels, each with its color if it has one. */
   labels?: { name: string; color?: string }[]
-  /** A label was clicked; shows its list. */
   onLabel?: (path: string) => void
-  /** Whether ⌘J asks AI about the conversation (Settings → AI is on and ready). */
   ai?: boolean
-  /** What translates mail, for ⌘K → Translate this conversation and the offer, also for feed items; nothing can when left out. */
   translator?: Translatable
-  /** The languages whose mail isn't offered translated; `onUntranslated` adds one. */
   untranslated?: string[]
   onUntranslated: (language: string) => void
-  /** The languages whose mail shows translated as it opens; `onAlwaysTranslated` adds one. */
   alwaysTranslated?: string[]
   onAlwaysTranslated?: (language: string) => void
-  /** Dictation settings, for ⌘D in the bar that asks about the conversation. */
   voice?: VoiceState
   control?: RefObject<ReaderControl | null>
   onLoaded: (summary: Summary, message: Message) => void
-  /** Reply or forward the newest message, or `to`, a message chosen in the conversation. */
   onReply: (kind: ReplyKind, to?: Answering) => void
-  /** A draft in the conversation: Edit opens it in the composer, Send sends it as is. */
   onDraft?: (draft: Summary, send: boolean) => void
-  /** Whether a draft is on its way out: 'sending' (Undo can still recall it) or 'waiting' for its server. */
   sending?: (draft: Summary) => 'sending' | 'waiting' | 'sent' | undefined
-  /** Deletes a draft for good rather than moving it to Trash. */
   onDiscard?: (draft: Summary) => void
-  /** Shows an attachment without saving it. */
   quickLook?: QuickLook
-  /** Whether the app draws pictures of documents' first pages for their cards. */
   thumbnails?: boolean
-  /** Save all was clicked under a message with several attachments; saves them into one folder. */
   onSaveAll?: (summary: Summary) => void
-  /** Reports which message N and P are on; the person panel shows its people. */
   onFocused?: (summary: Summary) => void
-  /** Someone's picture was clicked; shows them in the person panel. */
   onPerson?: (person: Person) => void
-  /** Someone's picture or name was right-clicked; opens their menu at the pointer. */
   onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
-  /** Unsubscribe was clicked beside a sender whose message came through a list. */
   onUnsubscribe?: () => void
-  /** Each feed's icon version (null without an icon), so its items show the site's icon as their sender. */
   feedIcons?: ReadonlyMap<string, string | null | undefined>
-  /** A feed item's sender was clicked; shows its feed. */
   onFeed?: (feed: string) => void
-  /** Opens a feed item's page (like ⇧O); without it the link opens like any other. */
   onOpenLink?: (url: string) => void
-  /**
-   * Opens a link from its right-click menu in the browser behind Dispatch or in front, where the browser can be kept
-   * behind; the menu offers the way a plain click doesn't (`opensBehind` says which that is).
-   */
   onOpenAs?: (url: string, behind: boolean) => void
-  /** Whether a click opens a page behind Dispatch (Settings → Feeds). */
   opensBehind?: boolean
-  /** An invitation's title was clicked; shows its day in the calendar. Without it the title is plain text. */
   onShowInvite?: (invite: Invite) => void
-  /** Reports an invitation to an Exchange meeting found for a message that carries none (`onLoaded` reports the ones it carries). */
   onInvite?: (invite: Invite) => void
-  /** Remove from calendar was clicked on a cancelled invitation whose event still exists. */
   onRemoveInvite?: (invite: Invite) => void
-  /** The user answered Yes, Maybe or No on an invitation. */
   onAnsweredInvite?: () => void
-  /** Changes when the calendars do, so an invitation can recheck whether its event still exists. */
   calendarVersion?: number
   safetyVersion?: number
-  /** Find message was clicked on a bounce: searches all mail for the original by its Message-ID. */
   onFindMail?: (messageId: string) => void
-  /** Show in calendar was clicked on a bounce: shows the event whose invitation bounced. */
   onShowEvent?: (start: string, id: string) => void
-  /** Add to calendar was clicked on a booking card: makes the events of those of its bookings that have none. */
   onAddEvents?: (drafts: Partial<EventDraft>[]) => void
-  /** The message to open at (clicked below the conversation's row); otherwise the first unread, or the newest. */
   startAt?: string
-  /** Content under the subject, such as the task made from the conversation. */
   strip?: ReactNode
-  /** Creates a task the AI suggested, immediately (`make`) or via the editing bar (`edit`); offered by ⌘J. */
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
 export function Reader({ thread, conversation, isOwn: own, bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
-  // The right-click menu of a feed item's title link.
   const { open: openMenu, menu } = useContextMenu({ withKeys: true })
   const key = useKey()
-  // With the messages that replies quote and the conversation lacks, read from those replies once their bodies load.
   const [bodiesRead, setBodiesRead] = useState(0)
   const byTime = useMemo(() => withQuoted(conversation, bodies.ready), [conversation, bodiesRead])
   useEffect(() => {
@@ -163,7 +109,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     return () => void (on = false)
   }, [conversation])
   const newest = conversation.at(-1)!
-  // Settings → Appearance sets the layout: by time, as a tree, or by time in lanes; N and P follow the displayed order.
   const layout = useAppearance().conversation ?? 'time'
   const { list, answers, depths, lanes } = useMemo(() => {
     const tree = layout === 'tree' ? asTree(byTime) : null
@@ -174,26 +119,19 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
       lanes: layout === 'lanes' ? lanesOf(byTime) : new Map<string, number>(),
     }
   }, [byTime, layout])
-  // Unread messages and the newest start open; the others show as one-line rows that a click opens.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
   const [toggled, setToggled] = useState(new Map<string, boolean>())
   const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m.id === start.current || m === newest)
-  // N and P move between messages, starting at the first unread one, else the newest. When the conversation is opened
-  // from a message in the folder, that message stays focused even if a later reply exists.
   const [focusId, setFocusId] = useState(() => startAt ?? (thread.messages.find((m) => !m.seen) ?? thread.latest).id)
   const start = useRef(focusId)
-  // Whether N, P or a click chose a message; R then answers it instead of the newest.
   const [picked, setPicked] = useState(false)
   const found = list.findIndex((m) => m.id === focusId)
   const focused = found >= 0 ? found : list.indexOf(newest)
   const root = useRef<HTMLDivElement>(null)
   const scroller = () => root.current?.parentElement
   const scrollTo = useRef<string | null>(null)
-  // ⌘J: AI's answer about the conversation, shown at the top.
   const [asking, setAsking] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
-  // Whether the conversation shows translated, and from which language where known; `off` once Show original is chosen,
-  // so mail in a language always translated stays as written.
   const [translatedThread, setTranslatedThread] = useState<{ id: string; from?: string; off?: boolean } | null>(null)
   const translated = translatedThread?.id === thread.id && !translatedThread.off ? translatedThread : null
   const translate = (from?: string) => setTranslatedThread({ id: thread.id, from })
@@ -210,11 +148,8 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     if (own(summary.from) || !foreign(language, translator) || !alwaysTranslated.some((one) => sameLanguage(one, language))) return
     setTranslatedThread((was) => (was?.id === thread.id ? was : { id: thread.id, from: language }))
   }
-  // IDs of messages that came through a list; they offer Unsubscribe beside the sender once loaded.
   const [listed, setListed] = useState(new Set<string>())
-  // Names of the mailing lists messages came through, by message ID, shown after the sender.
   const [lists, setLists] = useState(new Map<string, string>())
-  // Who actually sent a message on behalf of its From person, by message ID, shown after the sender (who in a team replied).
   const [byWhom, setByWhom] = useState(new Map<string, Person>())
   const loaded: Props['onLoaded'] = (summary, message) => {
     if (isQuoted(summary)) return
@@ -228,7 +163,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
   }
   const toggle = (m: Summary) => (setToggled((was) => new Map(was).set(m.id, !isOpen(m))), setFocusId(m.id), setPicked(true))
 
-  /** Opens a message and scrolls to it (used by the "in reply to" row). */
   function show(m: Summary) {
     setFocusId(m.id)
     setToggled((was) => new Map(was).set(m.id, true))
@@ -240,9 +174,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     setPicked(true)
   }
 
-  // Recipient lines unfolded to show everyone, keyed as `${message id} ${field}`.
   const [unfolded, setUnfolded] = useState(new Set<string>())
-  /** Unfolds the message's lines for these fields, or folds them if any is unfolded. */
   function unfold(m: Summary, fields: Field[]) {
     setUnfolded((was) => {
       const keys = fields.map((field) => `${m.id} ${field}`)
@@ -253,7 +185,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     })
   }
 
-  /** O: opens every message; if all are open, folds all but the focused one. */
   function openAll() {
     const all = list.every(isOpen)
     setToggled(new Map(list.map((m, i) => [m.id, !all || i === focused])))
@@ -269,12 +200,10 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
       else if (id === 'recipients' && list[focused]) unfold(list[focused], FIELDS)
       else if (id === 'files') return firstFileOf(list[focused])
       else if (id === 'find') find.open()
-      // Esc closes find before it leaves the conversation.
       else if (id === 'close-find' && find.shown) find.close()
       else if (id === 'ai' && ai) setAsking((open) => !open)
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
       else if (id === 'translate' && translator.translates()) translate()
-      // Space scrolls a page down, ⇧Space a page up.
       else if (id === 'page-down' || id === 'page-up') scroller()?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * scroller()!.clientHeight, behavior: 'smooth' })
       else return false
       return true
@@ -288,14 +217,12 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     printable: (one) => ({ messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft) }),
   }
 
-  /** Puts the keyboard on the first file of message `m`; false when it has none. */
   function firstFileOf(m: Summary | undefined) {
     const file = m && conversationBox.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(m.id)}"] :is(.file-card, .message-photo)`)
     file?.focus()
     return Boolean(file)
   }
 
-  /** The selected text and the message it is in: from a message's iframe (focused while its text is selected) or, for plain text, from the page. */
   function chosenText(): Answering | undefined {
     const active = document.activeElement
     const frame = active instanceof HTMLIFrameElement && root.current?.contains(active) ? active : null
@@ -308,7 +235,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     return message && { message, part: text }
   }
 
-  /** Replies to or forwards one message, quoting the text selected in it if any. */
   function replyTo(kind: ReplyKind, m: Summary) {
     const chosen = chosenText()
     setFocusId(m.id)
@@ -321,14 +247,11 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     if (focusedMessage) onFocused?.(focusedMessage)
   }, [focusedMessage?.id])
 
-  // The pane scrolls the list and the conversation read before too, and would keep their place.
   useLayoutEffect(() => {
     const pane = scroller()
     if (pane) pane.scrollTop = 0
   }, [])
 
-  // Once the whole conversation has loaded, the message it opens at is scrolled to the top if the messages before it push
-  // it below the pane's upper half; only then, so that a later change to the conversation leaves the reader where it is.
   const placed = useRef(false)
   useLayoutEffect(() => {
     if (!conversation || placed.current) return
@@ -346,9 +269,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
   }, [focusId, toggled])
 
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || newestFromOthers(conversation, own) || newest
-  // AI reads the messages from the server, which holds no quoted ones; their replies' quotes carry them.
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
-  // Translated, the subject and the one-line rows of others' messages show in the reading language too.
   const others = list.filter((m) => !m.draft && !own(m.from))
   const heading = useTranslated({ accountId: thread.latest.accountId, texts: translated ? [thread.subject, ...others.map((m) => m.snippet ?? '')] : null, from: translated?.from, by: translator.by })
   const snippetOf = (m: Summary) => (others.includes(m) ? heading.translations?.[others.indexOf(m) + 1] : undefined) ?? m.snippet
@@ -356,8 +277,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
   const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />
   const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !own(m.from) ? () => onPerson(m.from) : undefined)
   const feedTitle = (m: Summary) => t('Show {feed}', { feed: displayName(m.from) })
-  // Screen-reader label for a message: sender and date.
-  // By its headers, a quoted message the user sent or was sent was deleted here (or its headers lie); otherwise it came before they were on the conversation.
   const quotedWhy = (m: QuotedSummary) =>
     own(m.from) || [...m.to, ...m.quoted.cc].some(own) ? t('Sent to or by you, but no longer in your mailbox.') : t('Sent before you were on the conversation.')
   const heard = (m: Summary) => t('From {name}, {date}', { name: senderName(m.from, own), date: describe(new Date(m.date), new Date(), { inSentence: true }) })
@@ -366,7 +285,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     <div className="reader" ref={root}>
       <article className="reader-page">
         <h1
-          // A double-click beside the title selects the title; Chromium would otherwise select the gap to the message below.
+          // Chromium would otherwise select the gap to the message below.
           onDoubleClick={(e) => {
             const selection = getSelection()
             const range = selection?.rangeCount ? selection.getRangeAt(0) : null
@@ -374,7 +293,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
             range.selectNodeContents(e.currentTarget.firstChild!)
           }}
         >
-          {/* A feed item's title links to its page. */}
           {thread.latest.link ? (
             <a className="title-link" {...pageLink(thread.latest.link, key('browser'), onOpenLink, (e) => openMenu(e, linkCommands(thread.latest.link!, onOpenLink, onOpenAs, opensBehind)))}>
               {subjectOf(subject)}
@@ -417,16 +335,13 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
         )}
         <div className="conversation" ref={conversationBox}>
           {list.map((m, i) => {
-            // The N/P focus marker only shows when there is more than one message to move between.
             const marks = {
               'data-id': m.id,
               'data-focused': (list.length > 1 && i === focused) || undefined,
               'aria-current': (list.length > 1 && i === focused) || undefined,
-              // Depth in the tree, or the lane.
               ...(depths.get(m.id) && { 'data-depth': true, style: { '--depth': Math.min(depths.get(m.id)!, 4) } as CSSProperties }),
               ...(lanes.has(m.id) && { 'data-lane': lanes.get(m.id)! % 4, style: { '--lane': Math.min(lanes.get(m.id)!, 3) } as CSSProperties }),
             }
-            // In the time layout, a message that answers a different message than the one before it says which; clicking jumps there.
             const answered = answers.get(m.id)
             const jump = layout === 'time' && i > 0 && answered && answered !== list[i - 1] && (
               <button className="in-reply-to" onClick={() => show(answered)}>
@@ -513,7 +428,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                         )}
                       </div>
                       <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : describe(new Date(m.date))}</time>
-                      {/* The buttons preserve the text selection, which the reply quotes. */}
                       {!m.draft && !isFeed(thread) && (
                         <span className="message-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
                           <Action className="small" icon={<Reply size={15} />} label={t('Reply to this message')} keys={key('reply')} onClick={() => replyTo('reply', m)} />
@@ -564,11 +478,9 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
             )
           })}
         </div>
-        {/* N and P move between messages while focus stays on the page, so the new message is announced from here. */}
         <div className="visually-hidden announce" aria-live="polite" aria-atomic="true">
           {list.length > 1 && focusedMessage ? t('Message {n} of {count}, {who}', { n: focused + 1, count: list.length, who: heard(focusedMessage) }) : ''}
         </div>
-        {/* Feed items aren't account mail and have nobody to reply to. */}
         {!isFeed(thread) && (
           <button className="reply-hint" onClick={() => (picked && answered === focusedMessage ? onReply('reply', { message: answered }) : onReply('reply'))}>
             {t('Reply to {name} …', { name: own(answered.from) ? displayName(answered.to[0] ?? {}) : displayName(answered.from) })} {key('reply') && <kbd>{key('reply')}</kbd>}
@@ -580,7 +492,6 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
   )
 }
 
-/** A shield beside the sender's address when the message's signature is valid; the tooltip names the signer. */
 export function SignedMark({ summary, bodies, version }: { summary: Summary; bodies: Bodies; version?: Props['safetyVersion'] }) {
   const [signed, setSigned] = useState(() => bodies.ready(summary)?.security?.signed)
   useAsked(() => bodies.get(summary), [summary.id, version], (m) => setSigned(m.security?.signed))

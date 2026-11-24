@@ -5,14 +5,10 @@ import * as oauth from '../accounts/oauth.ts'
 import { PIECE, upload } from './cloudfiles.ts'
 import { UPLOAD_SCOPE } from '../accounts/graph.ts'
 
-// Google grants drive.file to the accounts in `allowed`; Microsoft gives a token for Files.ReadWrite to those in it, and
-// refuses the rest, as before they allow it.
 vi.mock('../accounts/oauth.ts', { spy: true })
 
 let allowed
-// What Drive and Graph were asked: method, address, and the body as JSON or its length.
 let asked
-// How they answer: by `METHOD address-start`, the first that matches.
 let answers
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 const fetch = vi.fn(async (url, init = {}) => {
@@ -100,7 +96,6 @@ describe('Drive', () => {
 describe('OneDrive', () => {
   const oneDriveAnswers = (link = () => json({ link: { webUrl: 'https://1drv.ms/v/s!Pitch' } })) => [
     [`POST ${GRAPH}me/drive/root:/Dispatch/`, () => json({ uploadUrl: 'https://upload.onedrive.test/session' })],
-    // The last piece answers with the file.
     ['PUT https://upload.onedrive.test/session', (init) => (/-(\d+)\/(\d+)$/.exec(init.headers['content-range']).slice(1).reduce((end, total) => +end + 1 === +total) ? json({ id: 'i1' }, 201) : json({ nextExpectedRanges: [] }, 202))],
     [`POST ${GRAPH}me/drive/items/i1/createLink`, link],
   ]
@@ -113,7 +108,6 @@ describe('OneDrive', () => {
     expect(asked[0]).toMatchObject({ url: `${GRAPH}me/drive/root:/Dispatch/Q3%20Pitch.mov:/createUploadSession`, body: { item: { '@microsoft.graph.conflictBehavior': 'rename' } } })
     const pieces = asked.filter((a) => a.method === 'PUT')
     expect(pieces.map((p) => p.body)).toEqual([PIECE, PIECE, 5])
-    // The upload's address carries what it may; the token isn't sent there.
     expect(pieces.every((p) => p.auth === undefined)).toBe(true)
     expect(asked.at(-1).body).toEqual({ type: 'view', scope: 'anonymous' })
   })

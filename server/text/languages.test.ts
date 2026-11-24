@@ -51,7 +51,6 @@ describe('the mail’s languages', () => {
   })
 
   it('tells no language when another is nearly as likely', () => {
-    // English whose letter patterns are about as French ("information", "requirements"): franc puts French first, just.
     expect(writtenIn('Important information\nRemember to check the latest travel requirements before you fly.\nGet ready for your trip\nOnly five days left until your trip.')).toBeUndefined()
     expect(writtenIn('Important information regarding your reservation. Please consult the conditions and the documentation before departure.')).toBe('en')
     expect(writtenIn('Ihre Bestellung wurde versandt und kommt am Donnerstag an. Verfolgen Sie Ihr Paket in der App oder auf der Website.')).toBe('de')

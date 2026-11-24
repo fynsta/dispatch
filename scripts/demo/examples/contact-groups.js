@@ -1,6 +1,3 @@
-// Contact groups: a Google account's labels are suggested in the recipients field, and picking one puts in all its
-// members; People's sidebar lists them under Groups, ⇧⌘4 goes from one to the next, and Write to all writes to all of
-// one. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, sent }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)

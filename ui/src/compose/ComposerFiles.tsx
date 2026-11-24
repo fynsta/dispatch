@@ -11,12 +11,10 @@ import type { Draft } from '../../../server/api/compose.js'
 type Props = {
   draft: Draft
   files: ReturnType<typeof useComposerFiles>
-  /** The account it is sent from, which may be asked to allow uploads. */
   account: Account | undefined
   fromAddress: string
 }
 
-/** The message's files as cards with how much of the limit they take, and what to do when they are too large to send. */
 export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
   const { arriving, uploading, cloud, removeFile, openFileMenu, total, limit, tooLarge, serverSaid, canShare, overLimit, shareAsLinks, unshared, fileMenu } = files
   const offerLinks = canShare && !uploading.length && overLimit().length > 0

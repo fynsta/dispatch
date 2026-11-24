@@ -42,7 +42,6 @@ function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }
   return <img className="page-icon" src={feedPageIconUrl(uid)} alt="" onError={() => setFailed(true)} />
 }
 
-/** Notes on a message's security: a quiet "Encrypted" line when it was encrypted, and a caution for a failed signature or a message that couldn't be decrypted. */
 export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
   const problems = [
     signed && !signed.ok && t('The signature doesn’t hold. {problem}', { problem: signed.problem ?? '' }),
@@ -71,7 +70,6 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
   )
 }
 
-/** One message's body and attachments; shown immediately if prefetched, otherwise fetched when opened. */
 export function MessageBody({
   summary,
   earlier,
@@ -103,13 +101,11 @@ export function MessageBody({
   onShown,
 }: {
   summary: Summary
-  /** The messages above it in the conversation, whose text it may only repeat. */
   earlier: Summary[]
   dismissed: string[]
   trustedSenders: string[]
   translating: Translating
   isOwn: (p: Person) => boolean
-  /** The frame's mail has loaded, so find can search it. */
   onShown?: () => void
 } & Pick<
   Props,
@@ -121,39 +117,30 @@ export function MessageBody({
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
   const dark = useDarkScheme()
-  // In the dark scheme, HTML mail is shown with dark colors, or as sent (original) when the user chose that or Settings do.
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
-  // The trackers (never loaded), the HTML without them, and the images shown one at a time; see images.ts.
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
-  // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && trimmedOf(message, html), [message, html])
   const folded = !whole && trimmed !== null
   const repeated = useRepeated(message, earlier, bodies)
-  // Forwarded mail turned into a card; see forwards.tsx.
   const shownHtml = useMemo(() => {
     const visible = folded ? trimmed : html
     return visible && (markForwards(visible, message?.subject ?? '', isOwn) ?? visible)
   }, [html, trimmed, folded])
-  // What the message shows, in the pieces it is translated in: the frame's (inPlace.ts), or a plain text's paragraphs.
   const plainShown = (folded ? trimmed : message?.text) || ''
   const paragraphs = useMemo(() => plainShown.split(/\n{2,}/), [plainShown])
   const coloured = useMemo(() => dark && !!shownHtml && paintsItself(shownHtml), [dark, shownHtml])
   const asSent = coloured && original
   const [framed, setFramed] = useState<string[] | null>(null)
-  // Others' messages, unless they are known to be in the reading language or one nothing here translates.
   const translatedHere = translating.shown && (!message?.language || foreign(message.language, translating))
   const translated = useTranslated({ accountId: summary.accountId, texts: translatedHere ? (html ? framed : paragraphs) : null, from: message?.language, by: translating.by })
   const { openAt, menu } = useContextMenu({ withKeys: true })
-  // The link under the pointer (its URL shows at the reader's foot), and a clicked link that asks before opening.
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
-  // Selected text being translated in a note beside it, until the next click or Esc.
   const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null)
   useEffect(() => {
     if (!picked) return
     const close = () => setPicked(null)
-    // Caught before the app's keys, so Esc closes the note and not the conversation too.
     const escape = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close())
     window.addEventListener('pointerdown', close)
     window.addEventListener('blur', close)
@@ -167,7 +154,6 @@ export function MessageBody({
   const from = message?.from.address?.toLowerCase() ?? ''
   const { note, askFirst, asking } = useLinkWarnings(message, { dismissed, trustedSenders, onDismiss })
 
-  /** File menu: Quick Look, Save…, Save all when the message has more files, and Copy name; below, its name, kind and size. */
   function fileMenu(a: Message['attachments'][number], x: number, y: number) {
     const group = t('File')
     const about = (
@@ -194,7 +180,6 @@ export function MessageBody({
   const linkItems = (url: string) => linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open))
   const linkMenu = (url: string, x: number, y: number) => openAt(x, y, linkItems(url))
 
-  /** Menu for selected text: copy it, or translate it into the reading language when something translates. */
   function selectionMenu(text: string, x: number, y: number) {
     const group = t('Selection')
     openAt(x, y, [
@@ -203,7 +188,6 @@ export function MessageBody({
     ])
   }
 
-  /** Menu for a blocked image: show just it, copy its URL, plus the commands of the link it sits in, if any. */
   function imageMenu(src: string, x: number, y: number, link?: string) {
     const group = t('Image')
     openAt(x, y, [
@@ -213,12 +197,9 @@ export function MessageBody({
     ])
   }
 
-  // An invitation is read again when the calendars change, as it may have been answered since, on another of the
-  // meeting's mails or in the calendar.
   const answerVersion = message?.invite ? calendarVersion : null
   useEffect(() => {
     let current = true
-    // Shows what the feed sent while its article is fetched, then the article.
     const show = (m: Message): void => {
       if (!current) return
       setMessage(m)
@@ -244,8 +225,6 @@ export function MessageBody({
   const trusted = images.shows(summary, message)
   const asked = images.asks(summary, message)
   const domain = senderDomain(asked)
-  // A post about an external page links there with a full-width card (the page is what the post is about); the post's
-  // title links to the post.
   const page = message.external ?? message.link
   const externalAddress = message.external ? shownAddress(message.external) : ''
   const linkTo = (url: string) => pageLink(url, key('browser'), onOpenLink, (e) => (e.preventDefault(), linkMenu(url, e.clientX, e.clientY)))
@@ -377,7 +356,6 @@ export function MessageBody({
   )
 }
 
-/** Whether `message` only repeats one of `earlier`, once their bodies are here. */
 function useRepeated(message: Message | null, earlier: Summary[], bodies: Bodies) {
   const [repeated, setRepeated] = useState(false)
   const earlierIds = earlier.map((m) => m.id).join(' ')
@@ -392,7 +370,6 @@ function useRepeated(message: Message | null, earlier: Summary[], bodies: Bodies
   return repeated
 }
 
-/** ••• below a message whose quote or repeated text is hidden, and that hides it again. */
 function WholeText({ repeated, whole, onToggle }: { repeated: boolean; whole: boolean; onToggle: () => void }) {
   const label = repeated ? (whole ? t('Hide repeated text') : t('Show repeated text')) : whole ? t('Hide quoted text') : t('Show quoted text')
   return (

@@ -1,6 +1,3 @@
-// The contacts Google and Outlook accounts come with, listed first in ⌘K → Address books: Google's, allowed at sign-in, with
-// how many addresses; Outlook's not allowed yet, so Allow signs in to Microsoft again for them, and they are read. Run
-// with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, consent }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.address-books .source-row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())

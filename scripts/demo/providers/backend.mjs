@@ -1,14 +1,3 @@
-// A headless Dispatch backend with Google and Microsoft accounts, for scripts/demo/run.sh with PROVIDERS=1 (or GMAIL=1):
-// the server as it runs, but its IMAP hosts in memory (see hooks.mjs), seeded from DEMO_SEED, and Google's and Microsoft's
-// sign-in and APIs answered here (apis.mjs), so nothing leaves this Mac. The seed is the usual one, with `kind` ('google',
-// the default, or 'microsoft') on the account and each of `others`, `labels` ({ name, color }) and, per message, its
-// `labels`, `thread` (an ID) and `messageId` besides; `contacts`, `allowed` and `taskLists` by account address, as
-// apis.mjs takes them, and `calendars` and `vacation` likewise. A contact with `photo: true` gets a portrait, drawn here
-// and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS. `settings`, `ai`, `voice` and `feeds`
-// are as seed.mjs takes them (seeding.mjs), set through the server's own routes once it runs. `groups` are the groups a Microsoft account
-// writes to, by its address, as apis.mjs takes them. `shared` are Microsoft shared mailboxes,
-// { email, name, members, send }: a mailbox of its own on Outlook's host, which only its `members` (addresses of the seed's
-// Microsoft accounts) open, and send from unless `send` is false, and which a message's `account` may name; the driver adds them, as Dispatch has none at first.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -23,12 +12,10 @@ const labels = seed.labels ?? []
 const accounts = [seed.account, ...(seed.others ?? [])].map((a) => ({ kind: 'google', ...a }))
 const sharedMailboxes = seed.shared ?? []
 
-// `taskLists` give tasks a `day` for a due day, as the other seeds' times are.
 const dated = (t) => ({ ...t, ...(t.day != null && { due: dueOf(seed, t.day) }), ...(t.steps && { steps: t.steps.map(dated) }) })
 const taskLists = Object.fromEntries(Object.entries(seed.taskLists ?? {}).map(([email, lists]) => [email, lists.map((l) => ({ ...l, tasks: (l.tasks ?? []).map(dated) }))]))
 const threads = Object.fromEntries((seed.messages ?? []).filter((m) => m.thread && m.messageId).map((m) => [m.thread, m.messageId]))
 const staticDir = fileURLToPath(new URL('../../../dist/ui', import.meta.url))
-// A head and shoulders on a colour for a contact with `photo`, served by the backend with the UI.
 const LOOKS = [
   { bg: ['#fde68a', '#f59e0b'], skin: '#f1c9a5', hair: '#3b2a20', shirt: '#2563eb', long: true },
   { bg: ['#bfdbfe', '#3b82f6'], skin: '#c68b62', hair: '#1f1a17', shirt: '#0f766e', long: false },
@@ -51,14 +38,11 @@ const photographed = Object.fromEntries(
 )
 const fake = providers({ accounts, zero: dayZero(seed), calendars: seed.calendars, busy: seed.busy, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, denied: seed.denied, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
   threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
-  // As Gmail files what it sends: in All Mail, labelled Sent, and in the conversation it was sent into.
   sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
 }, groups: seed.groups, shared: sharedMailboxes, outlookMail: {
-  // As Exchange files what Graph sends: in the Sent Items of the mailbox it went from.
   sent: (from, source) => (sharedHosts[from] ?? hostsOf.microsoft)?.add('Sent', { source, flags: ['\\Seen'], internalDate: new Date() }),
 }, realFetch: globalThis.fetch })
 globalThis.fetch = (input, init) => {
-  // A public-list stand-in, so safety demos never need a provider account or live malicious URLs.
   if (seed.phishingUrls && new URL(input).hostname === 'data.phishtank.com') {
     return Promise.resolve(new Response(gzipSync(JSON.stringify(seed.phishingUrls.map((url) => ({ url, verified: 'yes', online: 'yes' })))),
       { headers: { 'last-modified': new Date().toUTCString() } }))
@@ -67,18 +51,10 @@ globalThis.fetch = (input, init) => {
 }
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 
-// Each account's mail, on a host of its kind in memory: a message goes to the first account unless it names another by
-// `account` (its address). Gmail's is in All Mail, and in the inbox and the folder of each label it has, as Gmail shows
-// it, and in Starred when starred. A message has `from`, `subject`, `text` (and `html`), `minutesAgo`, `seen`, `starred`, `thread`, `messageId`,
-// `inReplyTo`, `labels`, `headers`, `attachments` ({ filename, type, text }), `invite` (an invitation, as seed.mjs takes it), `meeting` (what Exchange says of it, with its `messageId`: see `meetings` in apis.mjs),
-// `draft` and `sent` (the account's own, in Drafts or Sent), `important` (in Gmail's Important).
 const hostsOf = {
-  // Gmail marks Important \Important, which ImapFlow gives no special use.
   google: new FakeHost('imap.gmail.com', { folders: [...GMAIL_FOLDERS, { path: '[Gmail]/Important', flags: ['\\HasNoChildren', '\\Important'] }, ...labels.map((l) => ({ path: l.name }))] }),
   microsoft: accounts.some((a) => a.kind === 'microsoft') ? new FakeHost('outlook.office365.com', { folders: IMAP_FOLDERS }) : null,
 }
-// Outlook opens a mailbox for whoever signs in as its own address, and a shared mailbox for its members; any other
-// address, no mailbox at all.
 const tokenOwner = (auth) => String(auth?.accessToken ?? '').replace(/^demo:/, '')
 if (hostsOf.microsoft) hostsOf.microsoft.checkLogin = (auth) => (accounts.some((a) => a.kind === 'microsoft' && a.email === auth?.user) ? null : 'AUTHENTICATE failed.')
 const sharedHosts = Object.fromEntries(
@@ -106,12 +82,10 @@ for (const m of seed.messages ?? []) {
     continue
   }
   const own = m.draft ? ['\\Draft'] : m.sent ? ['\\Sent'] : ['\\Inbox']
-  // As Gmail does, a draft has its label but no \\Draft flag.
   const all = host.add('[Gmail]/All Mail', { source, flags: flags.filter((f) => f !== '\\Draft'), labels: [...own, ...(m.important ? ['\\Important'] : []), ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
   for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? []), ...(m.starred ? ['[Gmail]/Starred'] : []), ...(m.important ? ['[Gmail]/Important'] : [])]) host.put(path, all)
 }
 
-// The tests' platform (test/platform.ts): a throwaway data folder, given to the server before the accounts are saved there.
 const { platform, userData } = await import('../../../test/platform.ts')
 const { setPlatform } = await import('../../../server/platform.ts')
 setPlatform(platform)
@@ -119,9 +93,7 @@ const { saveAccount } = await import('../../../server/accounts/accounts.ts')
 const { setSecret } = await import('../../../server/secrets.ts')
 const { updateSettings } = await import('../../../server/settings.ts')
 const { googleServers, microsoftServers } = await import('../../../server/accounts/discover.ts')
-// Client registrations, which signing in needs; the tokens are the demo's whatever they say.
 writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'demo', clientSecret: 'demo' }, microsoft: { clientId: 'demo' } }))
-// With `welcome`, Dispatch has no account yet: the driver signs in, and the consent screen allows what it asks for.
 const saved = (seed.welcome ? [] : accounts).map((a) => {
   const account = saveAccount({ ...(a.kind === 'google' ? googleServers() : microsoftServers(a.email)), kind: a.kind, name: a.name, email: a.email, username: a.email })
   setSecret(account.id, `demo:${a.email}`)
@@ -130,7 +102,6 @@ const saved = (seed.welcome ? [] : accounts).map((a) => {
 if (seed.signature && saved.length) updateSettings({ signatures: { [saved[0].id]: seed.signature } })
 
 const { startServer } = await import('../../../server/index.ts')
-// It keeps a copy of mail, as the app does: the person panel and search count from it.
 const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal, keepCache: true })
 console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
 

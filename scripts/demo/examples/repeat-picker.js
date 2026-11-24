@@ -1,5 +1,3 @@
-// Events and tasks pick how they repeat in one picker: the usual rules from the day it starts, or one typed such as
-// "every 2 weeks". The event editor's repeat row opens it; R opens it for a task.
 async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, button }) => {
   const seen = []
   const body = document.body

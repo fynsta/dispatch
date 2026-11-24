@@ -1,6 +1,5 @@
 import { decodedUri } from '../net/hosts.ts'
 
-/** The fields a mailto: link fills in (RFC 6068). */
 export type MailLink = { to: string; cc: string; bcc: string; subject: string; body: string }
 
 export function parseMailto(url: string): MailLink {

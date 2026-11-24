@@ -1,5 +1,3 @@
-// An account's calendars show by themselves where it allows them; one that doesn't yet offers Access its calendars,
-// which signs in again for them. Run with PROVIDERS=1, against the Microsoft stand-ins in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, click, pointAt, palette }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

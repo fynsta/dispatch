@@ -1,5 +1,3 @@
-// A reply written with R and sent at once shows in its conversation straight away, outlined as sending while Undo can
-// call it back, then as the message sent.
 async ({ sleep, say, press, keydown, keyHere, typeIn, click, row, top }) => {
   const seen = []
   const states = () =>

@@ -7,7 +7,6 @@ import { addDays, dayKey, hereZone, msOf, nextDay } from '../../../server/text/d
 import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
 import { defaultReminders } from '../../../server/calendar/reminders.ts'
 
-/** The editor's form state: dates and times as typed, on the wall clock in `zone`. */
 export type Fields = {
   calendar: string
   summary: string
@@ -23,14 +22,10 @@ export type Fields = {
   guests: string
   reminders: number[]
   meeting: boolean
-  /** Meeting link, stored as a "Join:" line at the top of the notes, which the event view's Join button reads. */
   link: string
-  /** The block a meeting service added to the notes for joining, put back after them unchanged. */
   block: string | null
-  /** RRULE without its end: '' for none, KEPT for a rule the editor can't show (left unchanged). */
   repeat: string
   ends: 'never' | 'on' | 'after'
-  /** Last repeat day, or repeat count, depending on `ends`. */
   until: string
   count: number
   files: EventFile[]
@@ -49,7 +44,6 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
   const rule = event ? event.repeat : (draft?.repeat ?? null)
   const ending = rule ? endOf(rule, event?.timeZone ?? draft?.timeZone) : null
   const end = source?.end ? new Date(msOf(source.end)) : allDay ? addDays(start, 1) : new Date(start.getTime() + 3600_000)
-  // An all-day end is the day after the last day; the editor shows the last day.
   const [from, to] = allDay
     ? [
         { date: dayKey(start), time: '09:00' },
@@ -84,14 +78,12 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
   }
 }
 
-/** The RRULE including its end; null for no repeat, undefined to leave the existing rule unchanged. */
 function ruleFrom(fields: Fields) {
   if (fields.repeat === KEPT) return undefined
   if (!fields.repeat) return null
   return withEnd(fields.repeat, fields.ends === 'on' ? { until: fields.until } : fields.ends === 'after' ? { count: Math.max(1, Math.round(fields.count) || 1) } : null)
 }
 
-/** Converts the fields to a draft: instants for timed events, days for all-day ones. */
 export function draftFrom(fields: Fields): EventDraft {
   const start = fields.allDay ? fields.startDate : instantIn(fields.startDate, fields.startTime, fields.zone).toISOString()
   const endDay = fields.endDate < fields.startDate ? fields.startDate : fields.endDate
@@ -113,7 +105,6 @@ export function draftFrom(fields: Fields): EventDraft {
   }
 }
 
-/** The fields that differ between two drafts, so an update sends only those. */
 export function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
   const patch: Partial<EventDraft> = {}
   for (const field of ['summary', 'location', 'description'] as const) if (before[field] !== after[field]) patch[field] = after[field]
@@ -134,7 +125,6 @@ export function changes(before: EventDraft, after: EventDraft): Partial<EventDra
   return patch
 }
 
-/** Where a span from `from` to `to` ends once its start moves to `start`: it keeps its length. */
 export const endKept = (start: Date, from: Date, to: Date) => new Date(start.getTime() + Math.max(0, to.getTime() - from.getTime()))
 
 export function rezoned(fields: Fields, zone: string, endZone: string): Fields {

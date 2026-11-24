@@ -7,10 +7,8 @@ import type { SidebarScope } from './sidebars'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
-/** What was right-clicked in the calendar sidebar; nothing for the space around the calendars. */
 export type CalendarSpot = { calendar: CalendarInfo } | { list: TaskList } | { account: string } | { subscriptions: true } | Record<string, never>
 
-/** The calendar sidebar's right-click menus, and showing a task list's tasks in the calendar. */
 export function calendarSidebar({ calendar, tasks, data, screen }: Pick<SidebarScope, 'calendar' | 'tasks' | 'data' | 'screen'>) {
   const { settings, saveSettings, notify } = data
   const { setOverlay, openSettings } = screen
@@ -33,7 +31,6 @@ export function calendarSidebar({ calendar, tasks, data, screen }: Pick<SidebarS
         .catch((e) => notify((e as Error).message)),
   })
 
-  /** Show only this, or Show all once it is the only calendar or task list shown; nothing when there is nothing else. */
   const only = (id: string): Command[] => {
     if (calendars.length + lists.length < 2) return []
     const alone = calendars.every((c) => c.id === id || c.hidden) && lists.every((l) => l.id === id || listsHidden.includes(l.id))
@@ -90,7 +87,6 @@ export function calendarSidebar({ calendar, tasks, data, screen }: Pick<SidebarS
 
   const subscribe: Command = { id: 'menu:subscribe', label: t('Subscribe to a calendar…'), group: '', run: () => setOverlay({ name: 'subscribe-calendar' }) }
 
-  /** An account's or the subscriptions' calendars, shown or hidden together. */
   const groupMenu = (among: CalendarInfo[]): Command[] =>
     among.length
       ? [

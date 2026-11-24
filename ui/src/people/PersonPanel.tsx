@@ -25,14 +25,11 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 import type { PersonFile, PersonInfo, Whereabouts } from '../../../server/api/people.js'
 
-/** A keyboard-navigable row of the panel: a conversation or a file. */
 export type PersonRow = { kind: 'conversation'; summary: Summary } | { kind: 'file'; file: PersonFile }
 
-// Max conversations listed, and max other participants shown as avatars above the name.
 const CONVERSATIONS = 5
 const PEOPLE = 6
 
-/** The conversations and files the panel lists, excluding the open conversation (the reader shows it). */
 export function rowsOf(info: PersonInfo | null, open: { threadId: string | null; ids: string[] }): PersonRow[] {
   if (!info || info.bulk) return []
   const isOpen = (c: PersonInfo['conversations'][number]) => (c.threadId && c.threadId === open.threadId) || c.ids.some((id) => open.ids.includes(id))
@@ -47,45 +44,32 @@ export function rowsOf(info: PersonInfo | null, open: { threadId: string | null;
 }
 
 type Props = {
-  /** The person as named in the open message, until /api/person answers. */
   person: Person
-  /** All participants in the conversation, including the person shown. */
   people: Person[]
   info: PersonInfo | null
   rows: PersonRow[]
   accounts: Account[]
   isOwn: (p: Person) => boolean
-  /** Keyboard-selected row while focus is in the panel; null while it is in the conversation. */
   selected: number | null
-  /** Drawn over the conversation, when the window is too narrow for both. */
   over: boolean
-  /** Shown at any window width, beside Contacts. */
   always?: boolean
   onPerson: (p: Person) => void
   onWrite: () => void
   onSearch: (query: string) => void
   onOpen: (row: PersonRow) => void
   onCopy: (address: string) => void
-  /** An account granted extra access (such as a group's members); reloads the panel's data. */
   onAllowed?: () => void
   quickLook?: { shows: (file: PersonFile) => boolean; open: (file: PersonFile) => void }
-  /** Click on the picture or name, right-click, or …: opens the person menu at `at`. */
   onMenu?: (at: { x: number; y: number }) => void
-  /** Hides the panel beside the mail. */
   onClose?: () => void
-  /** Writes to one of their other addresses (not the one shown). */
   onWriteTo?: (address: string) => void
-  /** Marks their message that awaits your answer as done. */
   onDone?: (message: Summary) => void
-  /** Edit contact, for saved contacts; `editor` replaces the panel's content while editing. */
   onEdit?: () => void
   editor?: ReactNode
-  /** Extra People content: `children` above the conversations (meetings), `after` below the files (groups, where saved). */
   children?: ReactNode
   after?: ReactNode
 }
 
-/** Panel beside the reader about the other person in the conversation and your history with them; see PERSON.md. */
 export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, quickLook, onMenu, onClose, onAllowed, onWriteTo, onDone, onEdit, editor, children, after }: Props) {
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
@@ -94,7 +78,6 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const heading = labelled(name, info?.labels[address])
   const group = info?.group ?? null
   const work = [info?.title, info?.organization ?? info?.department].filter(Boolean).join(' · ')
-  // A group address has no workplace and no time zone, and neither does bulk mail.
   const place = group ? '' : work || info?.domain
   const { picked } = useZones()
   const where = info && !info.bulk && !group ? placed(picked, info.address, info.whereabouts) : null
@@ -103,7 +86,6 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const shown = people.slice(0, PEOPLE)
   const allMail = withAll({ address, addresses: info?.addresses })
   const marks = (row: PersonRow) => ({ 'data-selected': (selected !== null && rows[selected] === row) || undefined })
-  // A click opens the menu below the clicked element, a right-click at the pointer.
   const menu = (e: MouseEvent<HTMLElement>) => {
     if (!onMenu) return
     e.preventDefault()
@@ -142,7 +124,6 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         )}
         {onClose && !always && <Action icon={<X size={16} />} label={t('Hide person panel')} keys={key('person-panel')} onClick={onClose} />}
       </div>
-      {/* In People, the selected person's actions go in the window head. */}
       {always && (
         <HeadActions label={name}>
           {!info?.bulk && <Action icon={<SquarePen size={18} />} label={t('Write to {name}', { name: firstName })} onClick={onWrite} />}
@@ -225,7 +206,6 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <dt aria-label={t('Their addresses')}>
                 <AtSign size={15} />
               </dt>
-              {/* Their addresses, last used first; a click writes to it. */}
               <dd className="person-lines">
                 {info.used.map((u) => (
                   <button key={u.address} title={t('Write to {address}', { address: u.address })} disabled={!onWriteTo} onClick={() => onWriteTo?.(u.address)}>
@@ -360,7 +340,6 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   )
 }
 
-/** The person's local time when it differs from yours, in their picked zone or Dispatch's guess (`info.whereabouts`). Ticks with the clock; the tooltip gives the reason, and clicking picks their zone. */
 function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
   const { pick } = useZones()
   const [now, setNow] = useState(() => new Date())
@@ -392,7 +371,6 @@ function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
 }
 
 
-/** Message count with someone and since when, or "this month" for mail that began this month; says "so far" while syncing. */
 function counted(count: number, from: string, syncing: boolean) {
   const start = new Date(from)
   const now = new Date()
@@ -405,5 +383,4 @@ function counted(count: number, from: string, syncing: boolean) {
   return count === 1 ? tx('{n} message since {since}', parts) : tx('{n} messages since {since}', parts)
 }
 
-/** Joins a date with non-breaking spaces so "Oct 19" doesn't wrap. */
 const together = (date: string) => date.replace(/ /g, '\u00a0')

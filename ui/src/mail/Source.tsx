@@ -9,7 +9,6 @@ import { useCopied } from '../clipboard'
 import { LongText } from './LongText'
 import type { Summary } from '../../../server/api/mail.js'
 
-/** "Show original": the raw message with headers. */
 export function Source({ summary, onClose }: { summary: Summary; onClose: () => void }) {
   const [text, setText] = useState<string | null>(null)
   const [error, setError] = useState('')

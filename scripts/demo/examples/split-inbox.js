@@ -1,5 +1,3 @@
-// A split inbox: saved searches that take their mail out of the inbox into tabs of their own, ⌘1 to ⌘9 between them,
-// splitting off a search with what it would take shown first, Done with all, and the splits in the sidebar instead.
 async ({ sleep, $, say, press, keydown, typeIn, click, button }) => {
   const seen = []
   const tabs = () => [...document.querySelectorAll('.splits [role=tab]')].map((t) => `${t.getAttribute('aria-selected') === 'true' ? '*' : ''}${t.textContent}`).join(' | ')

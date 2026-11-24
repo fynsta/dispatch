@@ -11,7 +11,6 @@ type Scope = {
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
 }
 
-/** The From select: it lists every account's identities, and picking one sets both the account and the from address. */
 export function senderChoices({ accounts, identities, signatures, setDraft }: Scope) {
   const senders = accounts.flatMap((a) => (identities[a.id]?.length ? identities[a.id] : [{ name: a.name, email: a.email }]).map((i) => ({ account: a, ...i })))
   const senderKey = (accountId: string, email?: string) => (email && email !== accounts.find((a) => a.id === accountId)?.email ? `${accountId} ${email}` : accountId)

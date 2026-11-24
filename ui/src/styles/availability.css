@@ -1,4 +1,3 @@
-/* Share availability: two weeks a day to a row, busy times dark over the free ones, light, within the hours. */
 .sheet.availability {
   width: min(620px, 94vw);
 }
@@ -17,7 +16,6 @@
   color: var(--muted);
 }
 
-/* The calendar to book into, a field as Settings' are. */
 .availability-calendar select {
   height: 32px;
   padding: 0 var(--s3);

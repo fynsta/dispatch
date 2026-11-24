@@ -1,6 +1,3 @@
-// The composer formats as it is written: Markdown typed turns into what it formats, the toolbar and ⌘B, ⌘I, ⌘K do the
-// rest, Markdown and formatted text paste as what they show, and a Google Docs link pasted alone shows the document's name.
-// Run with PROVIDERS=1, for the Google account whose Drive the stand-in answers.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act, compose }) => {
   const seen = []
   const tools = (name) => $(`.rich-tools button[aria-label="${name}"]`)

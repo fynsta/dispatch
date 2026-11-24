@@ -1,5 +1,3 @@
-// A message to more people than fit on a line: each of To and Cc shows the names that fit and counts the rest, which
-// unfolds that line alone; ⇧R unfolds them all.
 async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const line = (field) => [...document.querySelectorAll('.recipients-line')].find((e) => e.textContent.startsWith(`${field} `))

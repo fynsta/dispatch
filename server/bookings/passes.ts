@@ -6,11 +6,6 @@ import { airportZone } from './airports.ts'
 import { isPass } from '../mail/filekinds.ts'
 import type { Found } from './flights.ts'
 
-/*
- * Reads flights from attached Apple Wallet passes: from the pass's `semantics` if it has them, else from its
- * boarding pass barcode (IATA BCBP).
- */
-
 const MOST = 8
 const LARGEST = 2_000_000
 
@@ -25,7 +20,7 @@ async function passJson(content: Uint8Array) {
   try {
     const entry = (await zip.getEntries()).find((e) => e.filename === 'pass.json')
     if (!entry || entry.directory === true || entry.uncompressedSize > LARGEST) return null
-    // Some airlines start it with a byte-order mark, which JSON.parse rejects.
+    // Some airlines start the file with a byte-order mark, which JSON.parse rejects.
     return JSON.parse((await entry.getData(new TextWriter())).replace(/^\uFEFF/, ''))
   } finally {
     await zip.close()
@@ -62,7 +57,6 @@ function fromSemantics(semantics: any) {
   }
 }
 
-/** A time in UTC is converted to the airport's clock; any other is taken as the airport's own. */
 function local(value: unknown, code: string) {
   const text = String(value ?? '')
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return null
@@ -71,7 +65,6 @@ function local(value: unknown, code: string) {
   return knownZone(zone) ? localTimeIn(Date.parse(text), zone) : null
 }
 
-/** Reads "M1MORGAN/ALEX        EABC123 ZRHDOHQR 0096 123Y012A0045 100": fixed-width legs, each followed by a field whose size it states. */
 export function fromBcbp(message: string, sent: Date | string | number) {
   const header = /^M([1-4])/.exec(message)
   if (!header) return []
@@ -98,7 +91,6 @@ export function fromBcbp(message: string, sent: Date | string | number) {
   return legs
 }
 
-/** The barcode gives only the day of the year, so take the first year that puts it no earlier than just before `sent`. */
 function dayOfYear(n: number, sent: Date | string | number) {
   const from = new Date(sent).getTime() - BEFORE
   for (let y = new Date(sent).getUTCFullYear() - 1; ; y++) {

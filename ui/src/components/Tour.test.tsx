@@ -6,7 +6,6 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('Tour', () => {
   it('lets go of the last step’s box at a step that points at nothing', async () => {
-    // jsdom lays nothing out, so the button gets a place of its own.
     document.body.innerHTML = '<button id="here">Here</button>'
     vi.spyOn(document.getElementById('here')!, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 50, width: 40, height: 20, right: 140, bottom: 70, x: 100, y: 50, toJSON: () => ({}) })
     render(
@@ -47,12 +46,10 @@ describe('Tour', () => {
     const onClose = vi.fn()
     render(<Tour steps={[{ title: 'First', text: 'A step' }, { title: 'Second', text: 'Another' }]} onClose={onClose} />)
     await screen.findByRole('dialog', { name: 'First' })
-    // Going back from a conversation, as the window's keys do, takes Esc for itself.
     window.addEventListener('keydown', (e) => e.preventDefault(), { once: true })
     fireEvent.keyDown(window, { key: 'Escape' })
     await new Promise((r) => setTimeout(r, 10))
     expect(onClose).not.toHaveBeenCalled()
-    // A sheet over the window, such as a picker the step asked for, closes first.
     const sheet = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'scrim' }))
     fireEvent.keyDown(window, { key: 'Escape' })
     await new Promise((r) => setTimeout(r, 10))

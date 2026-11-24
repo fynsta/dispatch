@@ -8,10 +8,6 @@ import { useScreen } from './screen'
 import { toClipboard } from '../clipboard'
 import type { BookingLink, BookingState } from '../../../server/api/link.js'
 
-/**
- * Booking state and commands; nothing shows until Dispatch has a server people book through (see AVAILABILITY.md).
- * `bookable` is the state while booking is available; `shareRequest` counts ⌘K → Share availability for the composer.
- */
 export function useBooking() {
   const { notify } = useData()
   const { setOverlay, openSettings } = useScreen()
@@ -31,7 +27,6 @@ export function useBooking() {
     void toClipboard(url, t('Copied your booking link'))
   }
 
-  /** ⌘K → Booking links: lists the open links made from messages (recipients, expiry) so each can be closed. */
   async function showBookingLinks() {
     let links: BookingLink[]
     try {
@@ -56,7 +51,6 @@ export function useBooking() {
     })
   }
 
-  /** ⌘K booking commands while booking is available; Share availability only while composing. */
   const bookingCommands = (composing: boolean): Command[] =>
     bookable
       ? [

@@ -1,5 +1,3 @@
-// The copy first, the server behind (docs/COPY-FIRST.md), for tasks: a list on the account's CalDAV server, its tasks
-// ticked off and made at once, online; then with the server away, which Tasks says, and done once it is back.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, network }) => {
   const seen = []
   const body = document.body
@@ -9,7 +7,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, network }) => {
   const line = () => $('.quick-task input')
   const palette = () => $('.palette input')
   const toast = () => $('.toast')?.textContent ?? ''
-  // Every toast that shows, as one may replace another before it is read.
   const toasts = new Set()
   new MutationObserver(() => toast() && toasts.add(toast())).observe(document.body, { subtree: true, childList: true, characterData: true })
   const make = async (title) => {

@@ -12,7 +12,6 @@ import * as speech from './speech.ts'
 import * as voice from './voice.ts'
 import * as whisper from './whisper.ts'
 
-/** Speech as tests make it: a tone `seconds` long, loud as a voice; and a quiet room, barely there. */
 const said = (seconds) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => Math.round(8000 * Math.sin((2 * Math.PI * 220 * i) / RATE)))
 const quiet = (seconds) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => (i % 7) - 3)
 const joined = (...parts) => {
@@ -22,7 +21,6 @@ const joined = (...parts) => {
   return out
 }
 const bytes = (samples) => Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)
-/** Pushes `samples` as the page does, a quarter second at a time. */
 const feed = (into, samples) => {
   for (let at = 0; at < samples.length; at += RATE / 4) into(bytes(samples.subarray(at, at + RATE / 4)))
 }
@@ -190,7 +188,6 @@ describe('Settings → Writing → Dictation', () => {
   })
 })
 
-/** Dictates `samples`, as the page would, and gives every line the page was sent. */
 async function dictate(samples, request = { language: 'de' }) {
   const lines = []
   const { session, engine, language } = voice.listen(request, (line) => lines.push(line))
@@ -204,7 +201,6 @@ describe('dictating through a speech provider', () => {
 
   it('sends each phrase as it ends', async () => {
     let n = 0
-    // The first answer comes back last.
     stub.transcribe = async () => {
       const mine = ++n
       if (mine === 1) await new Promise((resolve) => setTimeout(resolve, 80))
@@ -302,7 +298,6 @@ describe('Whisper’s models', () => {
   })
 })
 
-// A stand-in for the helper, which says what Apple's recognition would: a script that hears stdin and answers in lines.
 describe.skipIf(process.platform === 'win32')('Apple’s recognition, through the helper', () => {
   const fake = join(userData, '..', `fake-speech-${process.pid}`)
   beforeAll(() => {

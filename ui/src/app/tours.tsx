@@ -6,21 +6,12 @@ import { COMPOSING, EDITING } from '../../../server/keys.ts'
 import type { TourStep } from '../components/Tour'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** Renders a shortcut's current key for tour text. */
 type Kb = (id: string) => ReactNode
-/** Renders a key that isn't a configurable shortcut (e.g. in the composer). */
 const key = (keys: string) => <Kbd key={keys} keys={keys} />
-/** Wraps a text's pieces in keyed fragments, since the same key can appear twice. */
 const keyed = (pieces: ReactNode[]) => <>{pieces.map((piece, i) => <Fragment key={i}>{piece}</Fragment>)}</>
-/** Selector for a rail section (or Settings), matched by its translated name. */
 const railItem = (name: string) => `.section-rail-item[title^="${name}"]`
 
-/**
- * The window tour, started with the first account's inbox: list, conversation, toolbar and hints, using the current
- * keys. The last step offers to make Dispatch the default mail app where it isn't.
- */
 function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): TourStep[] {
-  // Index of the selected row; -1 until the list has loaded and selected one.
   const selectedAt = () => [...document.querySelectorAll('.list .list-row')].findIndex((row) => row.hasAttribute('data-selected'))
   return [
     {
@@ -52,7 +43,6 @@ function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): 
       watch: () => () => !document.querySelector('.reader'),
     },
     {
-      // Toolbar buttons are matched by their translated aria-labels.
       target: `header button[aria-label="${t('Done')}"]`,
       title: t('Done with it'),
       text: keyed(tx('{done} moves a conversation to Done, and {undo} undoes it.', { done: kb('done'), undo: kb('undo') })),
@@ -74,11 +64,6 @@ function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): 
   ]
 }
 
-/**
- * The AI tour: asking all mail a question, a mail's summary, writing and search, and where AI is set up. With AI ready,
- * steps that ask for a key advance once it is pressed; otherwise the steps describe what AI would do, and the summary
- * step offers to set it up once a mail is open.
- */
 function aiTour({ kb, aiReady, setUpAi: run }: { kb: Kb; aiReady: boolean; setUpAi: () => void }): TourStep[] {
   const setUpAi = { label: t('Set up AI'), run }
   return [
@@ -95,7 +80,6 @@ function aiTour({ kb, aiReady, setUpAi: run }: { kb: Kb; aiReady: boolean; setUp
       optional: true,
       watch: () => () => Boolean(document.querySelector('.reader')),
     },
-    // Points at the subject; the whole conversation can be taller than the window.
     aiReady
       ? {
           target: '.reader h1',
@@ -141,7 +125,6 @@ function aiTour({ kb, aiReady, setUpAi: run }: { kb: Kb; aiReady: boolean; setUp
   ]
 }
 
-/** What any tour's steps are made from: the window as it is now, and what their buttons do. */
 type TourArgs = Parameters<typeof windowTour>[0] &
   Parameters<typeof aiTour>[0] &
   Parameters<typeof planningTour>[0] &
@@ -149,7 +132,6 @@ type TourArgs = Parameters<typeof windowTour>[0] &
   Parameters<typeof peopleTour>[0] &
   Parameters<typeof yoursTour>[0]
 
-/** Every tour, each started from ⌘K as its label says, with the words besides that find it there. */
 export const TOURS = [
   { name: 'window', label: phrase('Tour: General'), steps: windowTour, words: 'window' },
   { name: 'triage', label: phrase('Tour: Triage'), steps: triageTour, words: 'pick select archive snooze mute undo bulk' },
@@ -162,23 +144,16 @@ export const TOURS = [
 ] as const satisfies readonly { name: string; label: string; steps: (args: TourArgs) => TourStep[]; words: string }[]
 export type TourName = (typeof TOURS)[number]['name']
 
-/** Accessors for app state that steps read while they are watched, so they see current values rather than those at creation. */
 export type Live = {
-  /** Number of calendars events can be created in. */
   calendars: () => number
-  /** Number of people People lists; null until loaded. */
   contacts: () => number | null
-  /** People's current filter. */
   contactFilter: () => string
-  /** The current search; '' for none. */
   search: () => string
-  /** Number of saved searches. */
   searches: () => number
 }
 
 const rows = () => [...document.querySelectorAll('.list .list-row')]
 const checked = () => document.querySelectorAll('.list .list-row[data-checked]').length
-/** Watch that is done once `selector` has appeared and disappeared again (a sheet opened and closed, whatever was picked). */
 const openedAndClosed = (selector: string) => () => {
   let opened = false
   return () => {
@@ -187,14 +162,8 @@ const openedAndClosed = (selector: string) => () => {
   }
 }
 
-// Conversation count before the triage tour marked some done (Undo brings them back). Kept outside the steps, which
-// are rebuilt as the window changes.
 let before = 0
 
-/**
- * The inbox triage tour: select two conversations, mark them done and undo, snooze one, mute, and select the whole
- * list. Each step advances once it is done.
- */
 function triageTour({ kb }: { kb: Kb }): TourStep[] {
   return [
     {
@@ -242,10 +211,6 @@ function triageTour({ kb }: { kb: Kb }): TourStep[] {
   ]
 }
 
-/**
- * The writing tour, starting from opening the composer: formatting, Send and its neighbours, the signature, the
- * separate window, and discarding the practice message. Its composer steps render above the composer.
- */
 function writingTour({ kb }: { kb: Kb }): TourStep[] {
   const inComposer = (selector: string) => `.composer:not(.windowed) ${selector}`
   return [
@@ -323,11 +288,6 @@ function writingTour({ kb }: { kb: Kb }): TourStep[] {
   ]
 }
 
-/**
- * The calendar and tasks tour: opening each, adding a calendar if none can hold events yet, creating an event and a
- * task from one line, the day panel, and (on a Mac) Apple's Reminders. Steps that ask for something advance once it
- * is done; sections turned off in Settings → Sections are skipped.
- */
 function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { kb: Kb; calendar: boolean; tasks: boolean; live: Live; addCalendar: () => void; reminders: () => void }): TourStep[] {
   const view = () => document.querySelector('header .segmented [aria-pressed="true"]')?.textContent
   return [
@@ -340,7 +300,6 @@ function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { k
             optional: true,
             watch: () => () => Boolean(document.querySelector('.calendar')),
           },
-          // Skipped immediately when a calendar for events already exists.
           {
             target: `nav[aria-label="${t('Calendar')}"] .sidebar-foot`,
             title: t('Add a calendar'),
@@ -425,10 +384,6 @@ function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { k
   ]
 }
 
-/**
- * The search tour: typing Gmail-style search words with a person the field suggests, searching, saving the search,
- * asking in plain words, and splitting the inbox by a saved search. Steps advance once what they ask is done.
- */
 function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady: boolean; live: Live; setUpAi: () => void; searches: () => void }): TourStep[] {
   const field = () => document.querySelector<HTMLInputElement>('header .search-field input')
   return [
@@ -453,7 +408,6 @@ function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady:
       optional: true,
       watch: () => () => live.search() !== '',
     },
-    // Shows the results, or the empty result, which can be saved too.
     {
       target: '.panes',
       title: t('Keep a search'),
@@ -482,10 +436,6 @@ function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady:
   ]
 }
 
-/**
- * The people tour: the person panel beside a conversation, actions on a person, People, adding an address book if
- * People is empty, and finding someone. Steps advance once what they ask is done.
- */
 function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolean; live: Live; addressBooks: () => void }): TourStep[] {
   return [
     {
@@ -517,7 +467,6 @@ function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolea
             optional: true,
             watch: () => () => Boolean(document.querySelector('.contacts')),
           },
-          // Skipped immediately when People has someone; `ready` waits briefly for the list to load.
           {
             target: 'header .section-head-title',
             title: t('No one here yet'),
@@ -527,7 +476,6 @@ function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolea
             watch: () => () => (live.contacts() ?? 0) > 0,
             action: { label: t('Address books'), run: addressBooks },
           },
-          // Skipped while People is empty.
           {
             target: '.contacts .list',
             title: t('Search people'),
@@ -540,13 +488,8 @@ function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolea
   ]
 }
 
-/** Colors of the user's own folders in the sidebar, read from their icons. */
 const folderColors = () => [...document.querySelectorAll<SVGElement>('nav .item.own svg')].map((icon) => icon.style.color).join()
 
-/**
- * The "make it yours" tour: where mail opens, panel sizes, a folder's color (creating a folder first if there is none),
- * shortcuts and appearance.
- */
 function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { kb: Kb; beside: boolean; toggleBeside: () => void; newFolder: () => void; settings: (section: 'shortcuts' | 'appearance') => void }): TourStep[] {
   const sash = () => document.querySelector('.sash')?.getBoundingClientRect().left
   return [
@@ -570,7 +513,6 @@ function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { kb: Kb; 
         return () => sash() !== was
       },
     },
-    // Only the user's own folders take a color, not Inbox, Sent and other server-defined ones; skipped when one exists.
     {
       target: 'nav section',
       title: t('A folder of your own'),
@@ -584,7 +526,6 @@ function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { kb: Kb; 
       title: t('Folder colors'),
       text: keyed(tx('Right-click your folder → Color…, or {key} → Folder color. Color it now.', { key: kb('palette') })),
       optional: true,
-      // Advances once a folder's color changes, not when its menu opens.
       watch: () => {
         const was = folderColors()
         return () => folderColors() !== was

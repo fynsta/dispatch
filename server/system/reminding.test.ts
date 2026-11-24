@@ -20,7 +20,6 @@ vi.mock('../tasks/tasks.ts', { spy: true })
 
 afterEach(() => (scheduler.stopAll(), vi.useRealTimers()))
 
-// The settings, and an event and a task coming due at each look, stand in for what the accounts, calendars and task lists keep.
 function remind(settings) {
   vi.useFakeTimers()
   standIn(shown, { settings: () => settings, isOn: () => true })
@@ -66,7 +65,6 @@ describe('reminders', () => {
 })
 
 describe('a task reminder’s Tomorrow', () => {
-  // Sunday 22 November 2026, 00:10 in Berlin, still 21 November in UTC.
   const answer = async (due: string) => {
     vi.useFakeTimers({ now: new Date(2026, 10, 22, 0, 10) })
     vi.mocked(tasks.change).mockClear()

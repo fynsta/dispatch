@@ -1,8 +1,3 @@
-// Google Tasks and Microsoft To Do as the tests and the demo (scripts/demo/providers/apis.mjs) have them: in memory, each
-// account's lists and tasks, answered as the APIs answer what gtasks.js and mstodo.js ask. `answer(url, init, email)` gives
-// a Response for one of their requests, or null for any other; `email` is whose token it carries. Gmail's threads, which a
-// task Gmail made links to, give the Message-ID of their last message from `threads` (by thread ID).
-
 const json = (body, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const notFound = () => json({ error: { code: 'ErrorItemNotFound', message: 'Not found.' } }, 404)
 
@@ -17,11 +12,6 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     return book.get(email)
   }
 
-  /**
-   * Adds a list to an account's Google Tasks: { title, tasks: [{ title, notes, due (YYYY-MM-DD), done, steps: [task], thread,
-   * subject, assigned }] }, `thread` a Gmail thread a task links to, as one made with Add to Tasks; `assigned` where one
-   * assigned to the account came from ('DOCUMENT' or 'SPACE'), listed only when asked for. Returns the list's ID.
-   */
   function addGoogle(email, { title, tasks = [] }) {
     const account = of(google, email)
     const list = { id: id('gl'), title, etag: id('e') }
@@ -47,11 +37,6 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     return list.id
   }
 
-  /**
-   * Adds a list to an account's To Do: { name, flagged, tasks: [{ title, notes, due, done, important, steps: [{ title,
-   * done }], messageId, subject, recurrence }] }, `recurrence` as Graph gives it; `flagged` makes it Flagged email.
-   * Returns the list's ID.
-   */
   function addMicrosoft(email, { name, flagged = false, tasks = [] }) {
     const account = of(microsoft, email)
     const list = { id: id('ml'), displayName: name, isOwner: true, wellknownListName: flagged ? 'flaggedEmails' : 'none' }
@@ -89,7 +74,6 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     if (!list) return notFound()
     const task = match[2] && list.find((t) => t.id === match[2] && !t.deleted)
     const touch = (t) => (t.updated = now().toISOString())
-    // Google gives a list a new etag when a task in it is added, moved, ticked off or deleted, not when one is edited.
     const stir = () => (account.lists.find((l) => l.id === match[1]).etag = id('e'))
     if (!match[2] && method === 'GET') {
       const since = url.searchParams.get('updatedMin')
@@ -106,7 +90,6 @@ export function fakeTasks({ now = () => new Date() } = {}) {
       return json(made)
     }
     if (!task) return notFound()
-    // Google leaves `updated` as it was when a task moves.
     if (match[3]) {
       if (url.searchParams.get('parent')) task.parent = url.searchParams.get('parent')
       else delete task.parent
@@ -210,7 +193,6 @@ export function fakeTasks({ now = () => new Date() } = {}) {
       const finished = body.status === 'completed' && task.status !== 'completed'
       Object.assign(task, body)
       if (body.status === 'completed') task.completedDateTime = { dateTime: now().toISOString().replace('Z', '0000'), timeZone: 'UTC' }
-      // To Do makes the next of a repeating task itself, due as far on as the pattern says, and the one done repeats no more.
       if (finished && task.recurrence?.pattern) {
         const { type, interval = 1 } = task.recurrence.pattern
         const due = new Date(`${(task.dueDateTime?.dateTime ?? now().toISOString()).slice(0, 10)}T00:00:00Z`)
@@ -235,7 +217,6 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     return json(task)
   }
 
-  /** A Response for a request of gtasks.js or mstodo.js, or the Gmail thread it asks for; null for anything else. */
   function answer(url, init, email) {
     if (url.host === 'tasks.googleapis.com') return answerGoogle(url, init, email)
     if (url.host === 'gmail.googleapis.com' && url.pathname.includes('/threads/')) return answerGmail(url)

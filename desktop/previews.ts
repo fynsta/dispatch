@@ -5,12 +5,9 @@ import { basename, dirname, join } from 'node:path'
 import { safeName } from '../server/text/filenames.ts'
 import { drawable } from '../server/mail/filekinds.ts'
 
-// Quick Look and thumbnails need a file, so an attachment is written into a temporary folder that is removed when
-// Dispatch quits.
 let previews: string | undefined
 function previewFile(filename: string, content: Buffer) {
   previews ??= mkdtempSync(join(tmpdir(), 'dispatch-quicklook-'))
-  // One folder per file keeps the original file name, which Quick Look shows and uses to determine the file type.
   const folder = mkdtempSync(join(previews, 'file-'))
   const path = join(folder, safeName(basename(filename)))
   writeFileSync(path, content)
@@ -22,10 +19,6 @@ export function quickLook(filename: string, content: Buffer) {
   ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
 }
 
-/**
- * A small picture of a document's first page, as the Finder shows it; null where the system has none for its kind. Only
- * a file that is a document by its name and its first bytes is handed to the system, as the sender chose both.
- */
 export async function thumbnail(filename: string, content: Buffer) {
   if (!drawable(safeName(basename(filename)), content)) return null
   const path = previewFile(filename, content)

@@ -16,10 +16,8 @@ import { useTasks } from './useTasks'
 import type { Draft } from '../../../server/api/compose.js'
 import { accountOfListed } from '../../../server/mail/listed.ts'
 
-/** An event from /api/events, with `Draft` as the window's own draft type. */
 export type ServerEvent = Event<Draft>
 
-/** Handles server events. Links, replies and commands from the Mac app are queued until accounts, settings and folders have loaded. */
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
@@ -30,7 +28,6 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const { viewRole, search, show } = useView()
   const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
-  // Events from the Mac app wait until there are accounts to write from, with their signatures and folders.
   const waiting = useRef<ServerEvent[]>([])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
@@ -40,14 +37,11 @@ export function useServerEvents(scope: UseServerEventsScope) {
   }
   const mailChanged = () => {
     refreshUnread()
-    // New mail may reveal a group it came through.
     askGroupAddressesAgain()
     conversations.forget()
-    // Reloads the open conversation, e.g. to pick up a reply now in Sent or a re-saved draft.
     if (reading) setConversationAsked((n) => n + 1)
     if (!search) load('merge')
   }
-  // After the event stream dropped (sleep, server restart) events were missed, so refresh everything.
   const catchUp = useRef(() => {})
   catchUp.current = () => {
     refreshAccounts()
@@ -72,7 +66,6 @@ export function useServerEvents(scope: UseServerEventsScope) {
       case 'command':
         return runCommand(event.id)
       case 'send':
-        // If the send is undone or fails, the draft reopens in a window of its own.
         if (event.at) sendLater(event.draft, new Date(event.at), openWindow)
         else send(event.draft, openWindow)
         return
@@ -89,8 +82,6 @@ export function useServerEvents(scope: UseServerEventsScope) {
       case 'mail':
         return mailChanged()
       case 'open': {
-        // A notification was clicked: find its message by ID (like a dispatch: link does) in its account's inbox or the
-        // split it went to, whatever list is shown and in whatever order.
         setOverlay(null)
         lists.mail.setReading(false)
         const accountId = event.accountId ?? accountOfListed(event.id)
@@ -114,7 +105,6 @@ export function useServerEvents(scope: UseServerEventsScope) {
         else tasks.showMode('today')
         return
       case 'event':
-        // A reminder was clicked: show its event in the calendar.
         return calendar.showEvent(new Date(event.start), event.id)
       case 'scheduled':
         return refreshScheduled()
@@ -155,7 +145,6 @@ export function useServerEvents(scope: UseServerEventsScope) {
   }, [ready])
 }
 
-/** Links, replies, commands and sends from the Mac app, which wait until the window can act on them. */
 const fromTheMac = (event: ServerEvent) => event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send'
 
 type UseServerEventsScope = {

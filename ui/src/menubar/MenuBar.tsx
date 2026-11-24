@@ -10,16 +10,9 @@ import { clamp } from '../../../server/numbers.ts'
 import type { MenuBarMail as Mail } from '../../../server/api/desktop.js'
 import type { Settings } from '../../../server/api/settings.js'
 
-/** Reload interval in milliseconds while the popover is open, to pick up mail that arrived or was read elsewhere. */
 const AGAIN = 20_000
-/** Delay in milliseconds before reloading after a message is marked done, so the mail copy has caught up. */
 const CAUGHT_UP = 1500
 
-/**
- * The menu bar icon's popover: the unread count and the newest unread conversations with sender, subject and
- * preview. J/K move (the keys Settings → Shortcuts gives Next and Previous), E marks done, O or ↵ opens in the window,
- * R starts a reply that ↵ sends, and Esc closes.
- */
 export function MenuBar() {
   const [data, setData] = useState<{ unread: number; mail: Mail[] } | null>(null)
   const [settings, setSettings] = useState<Settings>({})
@@ -39,7 +32,6 @@ export function MenuBar() {
   useEffect(() => {
     call('GET /api/settings').then(setSettings, () => {})
     load()
-    // Reload when the popover is shown again by the icon.
     window.addEventListener('focus', load)
     const timer = setInterval(() => document.hasFocus() && load(), AGAIN)
     return () => (window.removeEventListener('focus', load), clearInterval(timer))
@@ -61,9 +53,7 @@ export function MenuBar() {
 
   async function done(m: Mail) {
     try {
-      // Archives the whole conversation, not just its newest message, like Done in the main window.
       await call('POST /api/move', { items: [itemOf(m)], conversations: [conversationOf({ messages: [m] })], to: 'archive' })
-      // Remove it from the list immediately; the reload after CAUGHT_UP brings in the next newest and the true count.
       setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
       setSelected((i) => clamp(i, 0, Math.max(mail.length - 2, 0)))
       setTimeout(load, CAUGHT_UP)
@@ -81,7 +71,6 @@ export function MenuBar() {
     }
   }
 
-  // The main window's keys for Next, Previous, Done, Open and Reply (Settings → Shortcuts).
   const keys = keymapOf(settings.keys)
   const hint = (id: string) => shown(keys[id]?.[0] ?? '')
 

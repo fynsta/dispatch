@@ -16,16 +16,15 @@ import * as handedJobs from './mail/handedJobs.ts'
 import { mainCalendar } from './calendar/bookingSettings.ts'
 import * as scheduler from './scheduler.ts'
 
-// A Dispatch server as link.ts sees it: what it was handed, and what it answers.
 let server
 let url
 const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], woken: [], forgot: [] }
 let down = false
-let listening = 0 // the streams of its news open
-const streams = new Set() // and their responses, to send news on
+let listening = 0
+const streams = new Set()
 let jobsAsked = 0
-const refuse = new Set() // account IDs the server refuses
-let pages = true // whether its booking pages answer
+const refuse = new Set()
+let pages = true
 
 beforeAll(async () => {
   const app = express()
@@ -75,7 +74,6 @@ afterEach(async () => {
   await link.unlink({ anyway: true })
 })
 
-// soon() hands over half a second on; this waits until a hand-over has ended, however long it took.
 let ticks = 0
 const events = []
 const told = (event) => (events.push(event), event.type === 'server' && ticks++)
@@ -143,7 +141,6 @@ describe('a server that sends the request on elsewhere', () => {
     other.use((req, res) => (seen.push(req.get('x-dispatch-token')), res.set('content-type', 'text/event-stream').flushHeaders()))
     const elsewhere = other.listen(0, '127.0.0.1')
     await once(elsewhere, 'listening')
-    // The server sends its news stream on elsewhere.
     held.eventsTo = `http://127.0.0.1:${elsewhere.address().port}/steal`
     try {
       await link.link(url, 'tok')
@@ -320,7 +317,6 @@ describe('linked', () => {
     expect(held.booking.personal).toEqual({ id: expect.stringMatching(/^me-[2-9a-z]{6}$/), open: true })
     expect(held.booking.settings).toMatchObject({ name: 'Me', title: '{name} and Me', lengths: [30, 60], zone: expect.any(String) })
     expect(await link.booking('GET /api/link/booking/links')).toEqual([{ id: 'o-abcdef' }])
-    // Booking turned off with the calendars hands over nothing to book with.
     updateSettings({ calendar: false })
     await handedOver()
     expect(held.booking).toEqual({ settings: null })
@@ -349,7 +345,6 @@ describe('the public address', () => {
   })
 
   it('is the address linked to when people outside reach its booking pages', async () => {
-    // As a demo's server on this Mac stands for one people reach (link.ts `publicProblem`).
     process.env.DISPATCH_LOCAL_BOOKING = '1'
     await link.link(url, 'tok')
     expect(settings().server).toEqual({ url, public: url })

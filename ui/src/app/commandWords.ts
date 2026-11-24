@@ -1,9 +1,5 @@
 import type { Command } from '../components/Palette'
 
-/**
- * Extra search words (English and German) for ⌘K commands, by command ID in `app/commands.tsx` and `app/actions.ts`, for words the command's
- * name lacks. Synonym groups in `WORDS` in `meaning.ts` already apply; these are only the command-specific ones.
- */
 const ALSO: Record<string, string> = {
   compose: 'new message email mail neue nachricht',
   'compose-window': 'new message popup',
@@ -77,5 +73,4 @@ const ALSO: Record<string, string> = {
   'saved-searches': 'smart folders bookmarks',
 }
 
-/** Adds the `ALSO` search words to commands that have none of their own. */
 export const withWords = (commands: Command[]): Command[] => commands.map((c) => (ALSO[c.id] && !c.also ? { ...c, also: ALSO[c.id] } : c))

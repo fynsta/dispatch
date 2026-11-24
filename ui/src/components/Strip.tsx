@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-/** A one-line note above a message: an icon, its text, `actions` (link buttons) at the right and `below` for what it expands. */
 export function Strip({
   className,
   icon,

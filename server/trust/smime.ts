@@ -17,20 +17,8 @@ import { computer } from '../text/system.ts'
 import { refusal } from '../refusal.ts'
 import { locale, t } from '../text/words.ts'
 
-/**
- * S/MIME: verifies signed mail, decrypts mail encrypted to a certificate the user imported, signs outgoing mail with it
- * and encrypts outgoing mail to its recipients.
- *
- * An identity is a certificate with its private key, as a .p12 file holds them: { certificates: [DER, leaf first],
- * key: PKCS#8 DER }; or a certificate whose key stays in the macOS Keychain, { certificates, key: null, keychain: true },
- * which signs and decrypts through keychain.ts. Whether a signer's certificate is trusted is decided by macOS (as in
- * Apple Mail), and the authorities of the user's own certificates are trusted too, since colleagues' certificates mostly
- * come from the same one.
- */
-
 pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto }))
 
-/** Signs through the Keychain when the key is a `{ algorithm, certificate }` stand-in for a Keychain key; otherwise uses the default engine. */
 class KeychainEngine extends pkijs.CryptoEngine {
   async signWithPrivateKey(data: BufferSource, key: CryptoKey & { certificate?: Buffer }, parameters: pkijs.CryptoEngineSignWithPrivateKeyParams) {
     if (!key.certificate) return super.signWithPrivateKey(data, key, parameters)
@@ -65,7 +53,6 @@ const HASHES: Record<string, string | undefined> = { '1.3.14.3.2.26': 'sha1', '2
 
 const arrayBuffer = (buffer: Buffer) => (buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer)
 
-/** The email addresses a certificate is for, from its subject alternative names and its subject's emailAddress. */
 export function addressesOf(der: Buffer) {
   const cert = new X509Certificate(der)
   const fromNames = [...(cert.subjectAltName ?? '').matchAll(/email:([^,\s]+)/gi)].map((m) => m[1])
@@ -79,11 +66,6 @@ const pem = (der: Buffer) => `-----BEGIN CERTIFICATE-----\n${(der.toString('base
 
 const trustedBefore: Map<string, boolean> = new Map()
 
-/**
- * Whether the system trusts the certificate `chain` (DER, leaf first) for mail at time `at`, against the system's
- * authorities or else the user's own certificates (`anchors`). On macOS this asks `security verify-cert`; elsewhere
- * `trustedByRoots`. Makes no network requests.
- */
 async function trusts(chain: Buffer[], at: Date, anchors: Buffer[] = []): Promise<boolean> {
   if (process.platform !== 'darwin') return trustedByRoots(chain, at, anchors)
   const key = `${chain.map((c) => createHash('sha256').update(c).digest('hex')).join()} ${at.toISOString().slice(0, 10)} ${anchors.length}`
@@ -111,7 +93,6 @@ async function trusts(chain: Buffer[], at: Date, anchors: Buffer[] = []): Promis
 const certificate = (der: Buffer) => pkijs.Certificate.fromBER(arrayBuffer(der))
 const derOf = (pem: string) => Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ''), 'base64')
 
-/** The system's trusted authorities (Windows/Linux) plus Node's bundled ones, read once and cached. */
 let roots: pkijs.Certificate[] | undefined
 function rootsHere() {
   if (roots) return roots
@@ -135,24 +116,16 @@ function rootsHere() {
 const EMAIL_PROTECTION = '1.3.6.1.5.5.7.3.4'
 const ANY_USE = '2.5.29.37.0'
 
-/** Whether the certificate may protect mail: it has no extended key usage, or one that allows email. */
 const forMail = (cert: X509Certificate) => !cert.keyUsage || cert.keyUsage.includes(EMAIL_PROTECTION) || cert.keyUsage.includes(ANY_USE)
 
-/** Why the certificate isn't valid at `at`, phrased to follow "The certificate"; null when it is. */
 const outOfDate = (cert: X509Certificate, at: Date) =>
   at > new Date(cert.validTo) ? t('expired on {day}', { day: day(new Date(cert.validTo)) }) : at < new Date(cert.validFrom) ? t('isn’t valid yet') : null
 
-/**
- * Whether `chain` (DER, leaf first) validates, with all signatures and dates good at time `at`, up to one of `trusted`
- * (DER; defaults to the system's authorities) or the user's own `anchors`, and the leaf allows email protection when
- * it has an extended key usage.
- */
 export async function trustedByRoots(chain: Buffer[], at: Date, anchors: Buffer[] = [], trusted?: Buffer[]) {
   if (!forMail(new X509Certificate(chain[0]))) return false
   try {
     const engine = new pkijs.CertificateChainValidationEngine({
       trustedCerts: [...(trusted?.map(certificate) ?? rootsHere()), ...anchors.map(certificate)],
-      // The engine treats the last certificate as the leaf, so reverse the leaf-first chain.
       certs: chain.map(certificate).reverse(),
       checkDate: at,
     })
@@ -166,10 +139,6 @@ const day = (date: Date) => date.toLocaleDateString(locale(), { day: 'numeric', 
 
 type Checked = { result: NonNullable<Security['signed']>; content?: Buffer; leaf?: Buffer }
 
-/**
- * Verifies the CMS signature `der` over `content` (or over its embedded content when `content` is null) for mail from
- * `from`. Returns { result: { address, name, ok, problem? }, content (the signed content), leaf (the signer's certificate, when it verified) }.
- */
 async function checkSignature(der: Buffer, content: Buffer | null, from: string | undefined, anchors: Buffer[]): Promise<Checked> {
   let signed
   try {
@@ -184,7 +153,6 @@ async function checkSignature(der: Buffer, content: Buffer | null, from: string 
   try {
     verified = await signed.verify({ signer: 0, data: content ? arrayBuffer(content) : undefined, extendedMode: true, checkChain: false })
   } catch (failure) {
-    // pkijs throws a SignedDataVerifyError, which still carries the verification details.
     verified = (failure as pkijs.SignedDataVerifyError | undefined)
   }
   const signer = verified?.signerCertificate
@@ -209,10 +177,8 @@ function signingTime(signerInfo: pkijs.SignerInfo | undefined): Date | null {
   return attribute?.values[0]?.toDate?.() ?? null
 }
 
-/** An OCTET STRING as either asn1js copy represents it (pkijs bundles its own next to Dispatch's). */
 type OctetString = { idBlock: { isConstructed: boolean }; valueBlock: { value?: unknown[]; valueHexView: Uint8Array } }
 
-/** The bytes of an OCTET STRING, joining the pieces when BER splits it into a constructed value. */
 function octets(value: OctetString | undefined): Buffer {
   if (!value) return Buffer.alloc(0)
   if (value.idBlock.isConstructed) return Buffer.concat((value.valueBlock.value as OctetString[]).map((piece) => octets(piece)))
@@ -226,10 +192,8 @@ const isOurs = (recipient: pkijs.KeyTransRecipientInfo, cert: pkijs.Certificate)
   return Boolean(keyId) && octets(asn1js.fromBER((keyId as pkijs.Extension).extnValue.valueBlock.valueHexView).result as OctetString).equals(octets(id))
 }
 
-/** Certificates with their PKCS#8 private key (as in a .p12 file), or `key: null` when the key stays in the Keychain. */
 export type Identity = { certificates: Buffer[]; key: Buffer | null }
 
-/** Decrypts the CMS EnvelopedData `der` with whichever of `keys` it was encrypted for; returns the content, or `problem`. */
 async function decrypt(der: Buffer, keys: Identity[]): Promise<{ content?: Buffer; problem?: string }> {
   const info = pkijs.ContentInfo.fromBER(arrayBuffer(der))
   if (info.contentType === OID.authEnvelopedData) return { problem: t('It is encrypted in a way Dispatch can’t open yet.') }
@@ -242,7 +206,6 @@ async function decrypt(der: Buffer, keys: Identity[]): Promise<{ content?: Buffe
     const algorithm = recipient.keyEncryptionAlgorithm.algorithmId
     let secret: Buffer
     if (!key) {
-      // The Keychain unwraps the content key with its private key.
       let scheme: string
       if (algorithm === OID.rsaEncryption) scheme = 'pkcs1'
       else if (algorithm === OID.rsaesOaep) {
@@ -273,12 +236,6 @@ async function decrypt(der: Buffer, keys: Identity[]): Promise<{ content?: Buffe
   return { problem: keys.length ? t('It was encrypted for a certificate that isn’t in Dispatch.') : t('It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Accounts.') }
 }
 
-/**
- * Opens the S/MIME layers of the message `source`: verifies a signature and decrypts with `keys` (the user's identities).
- * Returns `source` (the message as it reads inside, with the outer headers), `security` (null for mail neither signed
- * nor encrypted, else { signed?: { address, name, ok, problem? }, encrypted?: { ok, problem? } }) and `signer`
- * (the DER certificate of a verified signature, which mail to that signer can be encrypted with).
- */
 export async function open(source: Buffer, { keys = [], anchors = [] }: { keys?: Identity[]; anchors?: Buffer[] } = {}) {
   let raw = source
   const security: Security = {}
@@ -325,12 +282,7 @@ export async function open(source: Buffer, { keys = [], anchors = [] }: { keys?:
   return { source: raw, security: Object.keys(security).length ? security : null, signer }
 }
 
-/**
- * Signs the MailComposer message `raw` with `identity`: the content goes unchanged into the first part of a
- * multipart/signed with the signature second; the other headers stay outside.
- */
 export async function sign(raw: Buffer | string, { certificates, key }: Identity) {
-  // MailComposer ends some lines with bare LF, which servers convert to CRLF; contentOf normalizes to CRLF first so the signature survives.
   const { outer: headers, content } = contentOf(raw)
   const leaf = pkijs.Certificate.fromBER(arrayBuffer(certificates[0]))
   const attribute = (type: string, value: asn1js.BaseBlock) => new pkijs.Attribute({ type, values: [value] })
@@ -357,7 +309,6 @@ export async function sign(raw: Buffer | string, { certificates, key }: Identity
   const algorithm = publicKey.asymmetricKeyType === 'ec'
     ? { name: 'ECDSA', namedCurve: CURVES[publicKey.asymmetricKeyDetails!.namedCurve!] }
     : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }
-  // A Keychain key never leaves the Keychain; a stand-in object makes `keychainEngine` sign through keychain.ts.
   const privateKey = key ? await crypto.subtle.importKey('pkcs8', arrayBuffer(key), algorithm, false, ['sign']) : { algorithm: { ...algorithm, ...(algorithm.hash && { hash: { name: algorithm.hash } }) }, certificate: certificates[0] }
   await signed.sign((privateKey as CryptoKey), 0, 'SHA-256', arrayBuffer(content), key ? undefined : keychainEngine)
   const der = Buffer.from(new pkijs.ContentInfo({ contentType: OID.signedData, content: signed.toSchema(true) }).toSchema().toBER())
@@ -385,10 +336,6 @@ export async function sign(raw: Buffer | string, { certificates, key }: Identity
   ])
 }
 
-/**
- * Why mail can't be encrypted to the certificate `der`, phrased to follow "The certificate"; null when it can. It must be
- * valid at `at`, allow email, and have an RSA key (the only kind Dispatch encrypts to).
- */
 export function unusable(der: Buffer, at = new Date()) {
   let cert: X509Certificate
   try {
@@ -402,11 +349,6 @@ export function unusable(der: Buffer, at = new Date()) {
   return forMail(cert) ? null : t('isn’t for mail')
 }
 
-/**
- * Encrypts the message `raw` (from MailComposer, or already signed by `sign`) to the DER certificates in `recipients`.
- * The content goes unchanged into an enveloped-data part (AES-256, with the content key RSA-wrapped for each recipient);
- * the other headers, including the subject, stay outside.
- */
 export function encrypt(raw: Buffer | string, recipients: Buffer[]) {
   const { outer, content } = contentOf(raw)
   const envelope = forge.pkcs7.createEnvelopedData()
@@ -429,7 +371,6 @@ export function encrypt(raw: Buffer | string, recipients: Buffer[]) {
   )
 }
 
-/** Reads the .p12 file `p12` with `password`: its DER certificates (the one matching the key first), its PKCS#8 DER key, and `describe` of the certificate. */
 export function readIdentity(p12: Buffer, password?: string | null) {
   let pfx: ReturnType<typeof forge.pkcs12.pkcs12FromAsn1>
   try {
@@ -450,7 +391,6 @@ export function readIdentity(p12: Buffer, password?: string | null) {
   return { certificates: [leaf, ...certs.filter((c) => !c.equals(leaf))], key, ...describe(leaf) }
 }
 
-/** The certificate's addresses, subject name, issuer and expiry. */
 export function describe(der: Buffer) {
   const cert = new X509Certificate(der)
   return {
@@ -461,7 +401,6 @@ export function describe(der: Buffer) {
   }
 }
 
-/** The certificates from `others` (DER) that chain from `leaf` up to a self-signed authority, nearest issuer first, as a .p12 file orders them. */
 export function chainFrom(leaf: Buffer, others: Buffer[]) {
   const chain: Buffer[] = []
   let current = new X509Certificate(leaf)
@@ -476,7 +415,6 @@ export function chainFrom(leaf: Buffer, others: Buffer[]) {
   return chain
 }
 
-/** Why a Keychain identity with certificate `der` can't sign or decrypt mail, phrased as a sentence; null when it can. */
 export function keychainProblem(der: Buffer, at = new Date()) {
   let cert: X509Certificate
   try {
@@ -490,12 +428,10 @@ export function keychainProblem(der: Buffer, at = new Date()) {
 
 const keychainId = (der: Buffer) => createHash('sha256').update(der).digest('hex')
 
-/** The Keychain's identities that can sign and open mail, each with the ID `keychainIdentity` finds it by. */
 export async function keychainIdentities() {
   return (await keychain.identities()).flatMap((der: Buffer) => (keychainProblem(der) ? [] : [{ id: keychainId(der), ...describe(der) }]))
 }
 
-/** The Keychain identity with ID `id`, with its certificate chain, as an account keeps it. */
 export async function keychainIdentity(id: string) {
   const [found, others] = await Promise.all([keychain.identities(), keychain.certificates()])
   const leaf = found.find((der: Buffer) => keychainId(der) === id)

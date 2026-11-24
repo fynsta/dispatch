@@ -2,10 +2,6 @@ import { phrase } from '../../../server/text/i18n.ts'
 import type { Rsvp } from '../../../server/api/calendar.js'
 import type { Tone } from '../components/Note'
 
-/**
- * The answers to an invitation: on its buttons, the shortcut that gives each, which names it in an event's menu (its
- * `-quietly` form tells no one), and what the invitation's card (`said`) and the toast after answering (`saidTo`) say.
- */
 export const ANSWERS: { answer: Rsvp; label: string; key: string; said: string; saidTo: string }[] = [
   { answer: 'accepted', label: phrase('Yes'), key: 'calendar-yes', said: phrase('You said yes'), saidTo: phrase('You said yes to {event}') },
   { answer: 'tentative', label: phrase('Maybe'), key: 'calendar-maybe', said: phrase('You said maybe'), saidTo: phrase('You said maybe to {event}') },
@@ -14,7 +10,6 @@ export const ANSWERS: { answer: Rsvp; label: string; key: string; said: string; 
 
 export const answerOf = (answer: string | null | undefined) => ANSWERS.find((a) => a.answer === answer)
 
-/** What a guest answered, as a reply's card and the guest list of an event say it. */
 export const GUEST_ANSWERS: Record<string, string> = {
   accepted: phrase('Accepted'),
   tentative: phrase('Maybe'),
@@ -23,5 +18,4 @@ export const GUEST_ANSWERS: Record<string, string> = {
   delegated: phrase('Passed on'),
 }
 
-/** The colour of a reply's card by its answer. */
 export const ANSWER_TONES: Record<string, Tone> = { accepted: 'accent', declined: 'danger' }

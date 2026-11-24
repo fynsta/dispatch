@@ -1,6 +1,3 @@
-// Comfortable and compact rows, then mail opening to the right of the list, with the list kept beside it.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const seen = []
   const radio = (text) => [...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === text)

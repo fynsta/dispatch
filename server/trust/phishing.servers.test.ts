@@ -19,10 +19,8 @@ afterAll(async () => {
   await client.logout()
 })
 
-/** Puts a message in the inbox, as delivered, and reads its hints as the reader would. */
 async function delivered(message, context = {}) {
   const { uid } = await client.append('INBOX', message)
-  // Dispatch's connection may have the inbox open already, and sees the new message once it asks.
   await changes.refresh(account, 'INBOX')
   return hintsOf(await messages.message(account, 'INBOX', uid), { account, ...context })
 }
@@ -33,7 +31,6 @@ describe('phishing hints, read from Dovecot', () => {
       from: '"PayPal Support" <service@paypa1.com>',
       to: account.email,
       subject: 'Your account is limited',
-      // As a filter on this host writes its verdict on delivery, above every Received header.
       headers: ['Reply-To: help@random.ru', 'Received: from mx.random.ru by localhost'],
     }).replace(/^/, 'Authentication-Results: localhost; spf=fail smtp.mailfrom=paypa1.com; dkim=none; dmarc=fail header.from=paypa1.com\r\n')
     expect(await delivered(message)).toEqual([

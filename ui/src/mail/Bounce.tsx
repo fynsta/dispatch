@@ -9,20 +9,13 @@ import { YourMessage } from './Receipt'
 import type { Bounce } from '../../../server/api/mail.js'
 import { domainOf } from '../../../server/text/addresses.ts'
 import { notDelivered, WHY } from '../../../server/mail/reportWords.ts'
-// Reasons that suggest a typo, which is worth mentioning only for an address the user typed (not one given when booking).
 const TYPO = new Set(['address', 'domain'])
 
-/** Why delivery to one address failed, in words, and whether it is still being retried. */
 function reasonFor({ address, action, reason }: Bounce['recipients'][number], typed: boolean) {
   const why = reason && WHY[reason] ? t(WHY[reason], { domain: domainOf(address) }) : action === 'delayed' ? '' : t('It couldn’t be delivered.')
   return [why, typed && reason && TYPO.has(reason) && t('Check the address for typos.'), action === 'delayed' && t('It is still being tried.')].filter(Boolean).join(' ')
 }
 
-/**
- * The event whose invitation bounced, as the calendars have it now: starts with what came with the message, then
- * asks again, since the message may have been read before the calendar had the event (e.g. a booking's invitation
- * that bounces immediately).
- */
 function useInvitation(bounce: Bounce, at?: string) {
   const [invitation, setInvitation] = useState(bounce.invitation)
   const asked = JSON.stringify({ recipients: bounce.recipients.map((r) => ({ address: r.address })), original: { uid: bounce.original?.uid ?? null }, at })
@@ -32,20 +25,11 @@ function useInvitation(bounce: Bounce, at?: string) {
 
 type Props = {
   bounce: Bounce
-  /** When it came back; the nearest event after that time is taken as the invitation's. */
   at?: string
-  /** Called by Find message with the original message's Message-ID. */
   onFind?: (messageId: string) => void
-  /** Called by Show in calendar with the event the invitation was for. */
   onShowEvent?: (start: string, id: string) => void
 }
 
-/**
- * A bounce card shown above the delivery report: who it couldn't go to and why, what their server said, and what
- * the original was. For the user's own message it offers Find message; for a calendar invitation it names the
- * event and offers Show in calendar; for one sent by a booking through their link (which they never wrote) it says
- * so and can cancel the booking.
- */
 export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
   const [cancelling, setCancelling] = useState(false)
   const [cancelled, setCancelled] = useState(false)

@@ -12,10 +12,6 @@ const made = (folder: string) => (mkdirSync(folder, { recursive: true }), folder
 
 let shown = 0
 
-/**
- * With DISPATCH_NOTIFY=page, a demo's notifications show in the filmed page rather than on the screen: each is told to
- * it by `broadcast` with what the system's would show, and told again `gone` when it is taken back.
- */
 export const pageNotifications = process.env.DISPATCH_NOTIFY === 'page'
   ? (broadcast: Broadcast) => (options: Electron.NotificationConstructorOptions) => {
       const id = String(++shown)
@@ -37,11 +33,6 @@ export const pageNotifications = process.env.DISPATCH_NOTIFY === 'page'
     }
   : null
 
-/**
- * What a demo's headless backend (scripts/demo/run.sh) does where no dialog or window may show: with DISPATCH_PRINT_TO,
- * printing writes a PDF into it and Save all saves into its Downloads without asking; with DISPATCH_WINDOWS=page, draft
- * windows open and close inside the filmed page, told by `broadcast`.
- */
 export function demoAbilities(broadcast: Broadcast): Abilities {
   const saved = process.env.DISPATCH_PRINT_TO
   return {

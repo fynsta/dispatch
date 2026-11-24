@@ -3,18 +3,15 @@ import { t, tn } from '../i18n'
 import { AskBar } from './AskBar'
 import type { Nudge } from './nudges'
 
-/** The shortcut for a nudge's fix while the nudge is shown. */
 export const nudgeKey = (nudge: Nudge) => (nudge.about === 'typo' ? 'U' : 'R')
 
 type Props = {
   nudge: Nudge
   then: 'send' | 'later'
-  /** Absent when the nudge has no fix to offer. */
   onFix?: () => void
   onAnyway: () => void
 }
 
-/** Asks before sending a message that reaches more people than intended, or a likely wrong recipient. */
 export function NudgeAsk({ nudge, then, onFix, onAnyway }: Props) {
   const [Icon, fix, text] =
     nudge.about === 'many'

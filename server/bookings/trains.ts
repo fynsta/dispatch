@@ -6,62 +6,34 @@ import { wall } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Journey } from '../api/mail.js'
 
-/*
- * Reads the train journeys a message books, for display in a card like Gmail's. They come from the schema.org markup
- * that rail operators and agencies embed in HTML (TrainReservation), else from the text laid out as Deutsche Bahn, ÖBB,
- * SBB and Trenitalia lay out a ticket. A stop is a station with the time the train leaves it ("ab 10:13", "dep 10:13",
- * "Partenza: Milano Centrale 08:00") or arrives ("an 13:29"), on its own line or with the station on the line above,
- * and the platform beside it. A journey is a departure stop, the arrival stop after it and the train named between them
- * ("ICE 599"). A journey counts only with stations, a day and a departure time, and from text also a train, so other
- * mail never yields one.
- *
- * Times are the station's local clock: '2026-11-13T10:13'.
- */
-
-// A train name as an operator writes it on a ticket: its kind and number, not inside a longer word or number.
 const TRAIN =
   /(?<![\p{L}\p{N}])(ICE|ICN|IC|ECE|EC|EN|NJ|RJX|RJ|IRE|IR|RE|RB|TGV|FR|FA|FB|ES|EST|WB|FLX|Frecciarossa|Frecciargento|Frecciabianca|Italo|Intercity|InterCity|EuroCity|Railjet|Nightjet|Eurostar|Thalys) ?(\d{1,5})(?![\p{L}\p{N}])/u
-// A platform in a table cell of its own after the time: "7", "18a".
 const BARE_PLATFORM = /^\d{1,2}[a-z]?$/i
-// How many lines above a stop its station and date may sit, since a table gives each its own cell.
-const ABOVE = 3
+const STOP_LINES_ABOVE = 3
 const TRAIN_TRIP = { number: 'trainNumber', name: 'trainName', company: 'trainCompany', departure: 'departureStation', arrival: 'arrivalStation' }
 
-/** A journey as read from text. */
 export type Leg = { line: string | null; from: { name: string; platform?: string }; to: { name: string; platform?: string }; departs: string; arrives?: string; coach?: string; seat?: string; reference: string }
 
-/** The journeys the mail books (`booked`) and cancels (`cancelled`), from its html, text and subject (see bookingsIn). */
 const journeysIn = (mail: Mail) =>
   connected(bookingsIn<Found, Journey>(mail, {
     type: 'TrainReservation',
     marked: (item) => reservation(item, TRAIN_TRIP),
     fromText: (lines, languages, sent) => fromText(lines, sent, languages),
     clean,
-    // Fields the markup lacks may come from the text's leg with the same departure time and station.
     fill: (marked, read) => {
       const textLeg = read.find((r) => r.departs === wall(marked.departs ?? '') && sameName(r.from?.name, marked.from?.name))
       return textLeg ? completedBy(marked, textLeg) : marked
     },
   }))
 
-/** The journeys the mail books; [] when none. */
 export const trainsOf = (mail: Mail): Journey[] => journeysIn(mail).booked
 
-/** The journeys the mail cancels; [] when none. */
 export const cancelledTrainsIn = (mail: Mail): Journey[] => journeysIn(mail).cancelled
 
-/**
- * The journeys a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
- * Gmail adds them there titled "Train to München Hbf". `eventsFor(from, to)` returns the trains' events starting between
- * `from` and `to`, each with the station named in its title (see inCalendar.bookedEvents).
- */
 export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Journey> = () => []) {
   return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesJourney)
 }
 
-// --- Text
-
-/** The legs the mail's lines book, in order. */
 function fromText(lines: readonly string[], sent: Date, languages: string[]): Leg[] {
   const departs = wordsFor('trainDeparts', languages)
   const arrives = wordsFor('trainArrives', languages)
@@ -76,11 +48,9 @@ function fromText(lines: readonly string[], sent: Date, languages: string[]): Le
     const to = stops[k + 1]
     if (!from.leaves || !to || to.leaves) return
     const before = legs.at(-1)?.end ?? -1
-    // The train named between the two stops, else just above the departure, as Trenitalia writes it ("Train: Frecciarossa 9521").
-    const train = trainIn(lines.slice(from.i, to.i + 1), languages) ?? trainIn(lines.slice(Math.max(before + 1, from.i - ABOVE), from.i), languages)
-    const near = lines.slice(Math.max(before + 1, from.i - ABOVE), to.i + 3).join('\n')
+    const train = trainIn(lines.slice(from.i, to.i + 1), languages) ?? trainIn(lines.slice(Math.max(before + 1, from.i - STOP_LINES_ABOVE), from.i), languages)
+    const near = lines.slice(Math.max(before + 1, from.i - STOP_LINES_ABOVE), to.i + 3).join('\n')
     const whole = lines.join('\n')
-    // In a ticket with a single journey, a seat or coach anywhere in the text belongs to it.
     const seated = (feature: string) => near.match(wordsFor(feature, languages))?.[1] ?? (stops.length === 2 ? whole.match(wordsFor(feature, languages))?.[1] : undefined)
     const day = from.day ?? dayAround(lines, from.i, sent, languages)
     if (!day || !from.time) return
@@ -100,14 +70,8 @@ function fromText(lines: readonly string[], sent: Date, languages: string[]): Le
   return legs.map(({ end, ...leg }) => leg)
 }
 
-/**
- * The stop on line `i` whose time is introduced by `marker`: "ab 10:13", "Zürich HB ab 10:02 Gleis 31", "Departure:
- * Milano Centrale 08:00". Its station is on the same line or, when the line holds only the time, on a line just above
- * (skipping a date line).
- */
 function stopOn(lines: readonly string[], i: number, marker: RegExp, sent: Date, languages: string[]) {
   const line = lines[i]
-  // A colon is required, since "ab 13.11.2026" is a date.
   const timed = line.match(new RegExp(`(?:${marker.source})\\s*:?\\s*(?:um |ore |at )?(${CLOCK})`, 'iu'))
   const label = timed ? null : line.match(new RegExp(`^(?:${marker.source})\\s*:\\s*`, 'iu'))
   if (!timed && !(label && timesOn(line).length)) return null
@@ -117,11 +81,10 @@ function stopOn(lines: readonly string[], i: number, marker: RegExp, sent: Date,
   let station = rest(line, [timed?.[0], label?.[0], line.match(wordsFor('platform', languages))?.[0]], day)
   let dayAbove: Day | null = null
   if (!station) {
-    for (let k = i - 1; k >= Math.max(0, i - ABOVE) && !station; k--) {
+    for (let k = i - 1; k >= Math.max(0, i - STOP_LINES_ABOVE) && !station; k--) {
       const found = datesIn(lines[k], sent, languages)[0]
       if (found) dayAbove ??= found
       if (timesOn(lines[k]).length || TRAIN.test(lines[k])) break
-      // A date cell such as "Fri, 20.11.26" is not a station even though it contains a word.
       if (!found) station = rest(lines[k], [])
     }
   }
@@ -131,7 +94,6 @@ function stopOn(lines: readonly string[], i: number, marker: RegExp, sent: Date,
   return { i, station, time, day: day?.iso ?? dayAbove?.iso, platform }
 }
 
-/** What remains of a line once times, labels and the date are removed: a station name, or '' when too little is left. */
 function rest(line: string, taken: (string | undefined)[], day?: Day | null) {
   let text = line
   if (day) text = text.slice(0, day.index) + text.slice(day.index + day.length)
@@ -144,10 +106,6 @@ function rest(line: string, taken: (string | undefined)[], day?: Day | null) {
   return (text.match(/\p{L}/gu)?.length ?? 0) >= 3 && text.length <= 60 && !/\d{1,2}[:.]\d{2}/.test(text) ? text : ''
 }
 
-/**
- * Stops written without a word marking them, as Trip.com writes them: the time alone on its line and the station on the
- * next, a departure and an arrival with the train labelled between them ("Train number: G907").
- */
 function unmarkedStops(lines: readonly string[], languages: string[]) {
   const alone = new RegExp(`^${CLOCK}$`, 'iu')
   const stops = lines.flatMap((line, i) => {
@@ -160,7 +118,6 @@ function unmarkedStops(lines: readonly string[], languages: string[]) {
   })
 }
 
-/** The train named in the lines ("ICE 599"), or labelled there by its number; null when none. */
 function trainIn(lines: readonly string[], languages: string[]) {
   for (const line of lines) {
     const match = line.match(TRAIN)
@@ -169,13 +126,11 @@ function trainIn(lines: readonly string[], languages: string[]) {
   return labelledTrainIn(lines, languages)
 }
 
-/** The train the lines label by its number, whatever kind it is: "Train number: G907"; null when none. */
 function labelledTrainIn(lines: readonly string[], languages: string[]) {
   const labels = patternsFor('trainNumber', languages)
   return lines.flatMap((line) => labels.map((label) => line.match(label)?.[1])).find(Boolean) ?? null
 }
 
-/** The date for a stop that names none: the nearest one above it (as "Hinfahrt am 13.11.2026" heads a journey), else below. */
 function dayAround(lines: readonly string[], i: number, sent: Date, languages: string[]) {
   for (let k = i; k >= Math.max(0, i - 16); k--) {
     const day = !wordsFor('issued', languages).test(lines[k]) && datesIn(lines[k], sent, languages)[0]

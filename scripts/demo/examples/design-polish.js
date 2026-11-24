@@ -1,5 +1,3 @@
-// The list's rows, a message's date without this year, the person panel's ×, a task's × on its page, and the list on
-// this Mac as one row in Tasks and Calendar.
 async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

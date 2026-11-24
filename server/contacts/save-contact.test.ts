@@ -11,24 +11,18 @@ import { editContact, saveContact } from './save-contact.ts'
 import { onWrite, reset, resume, settled, waitingOf } from './writing.ts'
 import { callOffAnywhere, waitingEverywhere } from '../queue.ts'
 
-// How many times the windows were told, and the notices said.
 let told
 let notices
 
-/** Saves someone, and waits for the account to have done it. */
 const save = async (account, person) => (await saveContact(account, person), await settled())
 
-// Google grants the accounts in `googleAllowed` the contacts scope; Microsoft gives a token for Contacts.ReadWrite to
-// those in `microsoftAllowed`, and refuses the rest as before they allow it.
 vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('./saved.ts', { spy: true })
 
 let googleAllowed
 let microsoftAllowed
-// What Google's People API and Graph were sent, and what they answer: a status and body by host, else a contact made.
 let requests
 let answers
-// The Google account's contacts, as its connections list them, a page at a time.
 let connections
 const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)

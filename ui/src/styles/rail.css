@@ -1,5 +1,3 @@
-/* The rail (Rail.tsx): the window's sections down its left, each an icon over its name with what is unread or due on
-   it, and Settings at the foot. In the Mac app the window's buttons sit at its top. */
 .section-rail {
   flex: none;
   width: 76px;
@@ -13,7 +11,6 @@
   -webkit-app-region: drag;
 }
 
-/* The window's buttons sit in a band of their own across the top, as high as the sidebar's top strip. */
 .electron > .section-rail {
   padding-top: 56px;
   border-image: linear-gradient(transparent 56px, var(--line) 56px) 1;
@@ -60,7 +57,6 @@
   background: var(--selected);
 }
 
-/* Dragging a section into another place: a line shows where it goes, and it fades where it was, as in the sidebar. */
 .section-rail-item.dragged {
   opacity: 0.4;
 }
@@ -91,7 +87,6 @@
   white-space: nowrap;
 }
 
-/* A section's badge: how many want looking at, red where some are late. */
 .section-rail-badge {
   position: absolute;
   top: 2px;
@@ -118,7 +113,6 @@
   color: var(--bg);
 }
 
-/* What is wrong in a section, such as an account offline, at the foot of its icon. */
 .section-rail-trouble {
   position: absolute;
   top: 22px;

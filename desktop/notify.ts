@@ -18,7 +18,6 @@ const mac = process.platform === 'darwin'
 export type Failure = { subject: string; error: string }
 export type MailAction = { text: () => string; action: string; failed: (words: Failure) => string }
 
-// Buttons of a mail notification, in order, with the action each applies to its message (see the server's `mailAction`).
 const MAIL_ACTIONS: MailAction[] = [
   { text: () => t('Done'), action: 'done', failed: (words) => t('“{subject}” could not be marked done: {error}', words) },
   { text: () => t('Snooze'), action: 'snooze', failed: (words) => t('“{subject}” could not be snoozed: {error}', words) },
@@ -27,21 +26,16 @@ const MAIL_ACTIONS: MailAction[] = [
 
 const keyOf = (item: { accountId: string; uid: number }) => `${item.accountId}/${item.uid}`
 
-// The first three names, plus how many more there are.
 const listed = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? t(' and {n} more', { n: names.length - 3 }) : '')
 
-// Idle time in seconds after which nobody counts as present, such as a Mac that woke with its lid shut.
 const AWAY = 120
 
 type Sound = { sound?: boolean; tone?: string }
-/** A newly arrived message as the server reports it, with what to show of it (`glanceOf`) and whether the sender is a VIP. */
 type Arrived = Summary & Partial<Glance> & { vip?: boolean; split?: string }
 type Button = { text: string; run: () => void }
-/** An event about to start, with its calendar's color and the link to join it online, if any. */
 type Reminded = Occurrence & { meeting?: string | null; color?: string | null }
 type RemindedTask = Task & { color?: string | null }
 
-/** What an event reminder says of when the event is: minutes within the hour, else its `startText`. */
 export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allDay'>, now = new Date()) {
   const minutes = Math.round((Date.parse(start) - now.getTime()) / 60_000)
   if (allDay || minutes > 60) return startText({ start, allDay }, now)
@@ -51,10 +45,6 @@ export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allD
   return t('In {n} minutes, {time}', { n: minutes, time })
 }
 
-/**
- * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
- * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
- */
 export function notifier({
   show,
   server,
@@ -64,28 +54,15 @@ export function notifier({
   show: (event?: ServerEvent | null) => void
   server: () => Record<string, any>
   open: (url: string) => void
-  /** Makes each notification in a demo's page instead (`pageNotifications`). */
   inPage?: ((options: Electron.NotificationConstructorOptions) => Notification) | null
 }) {
-  // Strong references: a notification that is garbage collected loses its button handlers.
   const notifications: Set<Notification> = new Set()
-  // The notification shown for each message, keyed by account and UID, withdrawn once the message is read.
   const mailNotifications: Map<string, Notification> = new Map()
-  // Messages whose notification is waiting for its icon (same key); reading one removes it.
   const coming: Set<string> = new Set()
   const drawn = iconMaker((address) => server().pictureOf(address))
-  // Reminders that fired while nobody was at the computer, keyed by occurrence; `waiting` is the loop that waits for someone to return.
   const missed: Map<string, { notification: Notification; occurrence: Reminded; sound: Sound }> = new Map()
   let waiting: NodeJS.Timeout | null = null
 
-  /**
-   * Notifies of new messages while Dispatch is in the background: one notification per message, or a single one naming
-   * the senders when more than three arrive. A message's notification shows the sender's picture or initials, the
-   * subject and a preview (on macOS the subject is the subtitle), the account when there are several, and the buttons
-   * Done, Snooze, Delete and Reply. Reply writes a reply in the window and sends it like the composer does, after the
-   * delay in which Z undoes it. Notifications of one conversation stack. A notification goes once the message is read or
-   * leaves the inbox (`withdraw`). `sound: false` makes it silent; `tone` picks the sound (Settings → Notifications).
-   */
   async function notify(account: Account, messages: Arrived[], { sound = true, tone, accounts = 1 }: Sound & { accounts?: number } = {}) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
     const to = accounts > 1 ? accountName(account) : null
@@ -111,7 +88,6 @@ export function notifier({
     const icons = await Promise.all(shown.map(({ message }) => (message?.from.name || message?.from.address) && drawn.person(message.from)))
     shown.forEach(({ title, subtitle, body, message, group }, i) => {
       const item = items[i]
-      // Skip it if the message was read while its icon was being drawn.
       if (item && !coming.delete(keyOf(item))) return
       const own = message ? ownButtons(message) : []
       const notification = put(
@@ -126,7 +102,6 @@ export function notifier({
           ...(message && { actions: [...own.map(({ text }) => text), ...MAIL_ACTIONS.map(({ text }) => text())].map((text) => ({ type: 'button' as const, text })), hasReply: true, replyPlaceholder: t('Reply') }),
         },
         { sound, tone },
-        // Clicking brings Dispatch forward and opens the message, in the inbox split it went to, if any.
         () => show(message && { type: 'open', id: message.id, accountId: message.accountId, messageId: message.messageId, ...(message.split && { split: message.split }) }),
       )
       if (message && item) {
@@ -144,14 +119,12 @@ export function notifier({
     })
   }
 
-  /** The buttons a message's notification has before Done, Snooze and Delete: Copy code, or Find message for the user's own message a bounce or receipt is about. */
   function ownButtons({ code, original, accountId }: Arrived): Button[] {
     if (code) return [{ text: t('Copy code'), run: () => clipboard.writeText(code) }]
     if (original) return [{ text: t('Find message'), run: () => show({ type: 'open', id: '', accountId, messageId: original }) }]
     return []
   }
 
-  /** Withdraws a message's notification once it is read (here or elsewhere) or leaves the inbox. */
   function withdraw(accountId: string, uid: number) {
     coming.delete(keyOf({ accountId, uid }))
     const notification = mailNotifications.get(keyOf({ accountId, uid }))
@@ -160,7 +133,6 @@ export function notifier({
     notification.close()
   }
 
-  /** Runs Done, Snooze or Delete on a notification's conversation without the window; the window then shows the inbox without it. */
   async function mailAction(conversation: Conversation, { action, failed }: MailAction, subject: string) {
     try {
       await server().mailAction(conversation, action)
@@ -169,13 +141,6 @@ export function notifier({
     }
   }
 
-  /**
-   * Reminds of an event about to start, even when the window is in front. An online meeting gets a Join button that
-   * opens its link; every reminder has Snooze (remind again in five minutes), and clicking shows the event in the
-   * calendar. A reminder that fired while nobody was at the computer (such as a Mac that woke with its lid shut) is
-   * shown again once someone returns, if the event hasn't ended. An event starting now stays until dismissed where the
-   * system allows it (Windows and Linux; on macOS it depends on the user's alert or banner choice).
-   */
   async function remind(occurrence: Reminded, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
     missed.get(occurrence.id)?.notification.close()
@@ -214,7 +179,6 @@ export function notifier({
     }, 10_000)
   }
 
-  /** Reminds of a task, with Done and Tomorrow buttons (mark it done, or move it a day on, without the window); clicking shows it in Tasks. */
   async function remindTask(task: RemindedTask, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
     const due = timed(task) ? clock(new Date(task.due!), { locale }) : null
@@ -240,7 +204,6 @@ export function notifier({
     )
   }
 
-  /** The morning digest of tasks due today and overdue; a click shows Tasks' Today. */
   async function tasksDue(due: RemindedTask[], sound: Sound = {}) {
     if (!Notification.isSupported()) return
     const icon = await drawn.task({})
@@ -248,16 +211,12 @@ export function notifier({
     put({ title, body: listed(due.map((task) => task.title)), ...(icon && { icon }) }, sound, () => show({ type: 'task' }))
   }
 
-  /**
-   * Urgent news that can't wait for the window, such as mail that was not sent; when the window is focused the UI
-   * shows it itself. macOS already heads every notification with the app name, so the title is empty there.
-   */
   function alert(text: string) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+    // macOS already heads every notification with the app name.
     put({ title: mac ? '' : 'Dispatch', body: text }, {}, () => show())
   }
 
-  /** Shows a notification, silent or with `tone`, that `onClick` answers; it is kept until it closes. */
   function put(options: Electron.NotificationConstructorOptions, { sound = true, tone }: Sound, onClick: () => void) {
     const notification = inPage ? inPage(options) : new Notification({ ...options, silent: !sound, ...(sound && tone && { sound: tone }) })
     notification.on('click', onClick)

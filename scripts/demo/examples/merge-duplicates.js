@@ -1,6 +1,3 @@
-// Merge duplicate contacts: Anna and Jonas are each saved twice in a CardDAV address book (Radicale). ⌘K finds them; the
-// sheet keeps the fullest, shows what the merge leaves, and ↵ merges. Z takes Jonas's merge back while it waits, and it
-// is merged again; once done, Radicale holds one card for each. Mara and the reception share a number but are two people.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, pointAt }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent}${r.querySelector('.contact-more-addresses')?.textContent ?? ''}`)

@@ -1,13 +1,5 @@
-// Which messages are one conversation, for both sides: the window's list, the menu bar and the person panel.
-
 type Threaded = { id: string; accountId: string; folder: string; threadId: string | null; messageId: string | null; parents: string[] }
 
-/**
- * Groups messages into conversations, each in the order given, the groups in the order their first message comes: by
- * the provider's thread ID (Gmail's) and by the Message-IDs named in References and In-Reply-To, since Gmail starts a
- * new thread when a reply changes the subject. Messages are joined only within the same `scope`: by default one
- * account's folder.
- */
 export function conversationsOf<M extends Threaded>(messages: M[], scope = (m: M) => `${m.accountId}:${m.folder}`): M[][] {
   const root = new Map<string, string>()
   const find = (key: string): string => {

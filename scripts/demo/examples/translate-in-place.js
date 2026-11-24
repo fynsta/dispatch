@@ -1,7 +1,3 @@
-// Translate in place: a German booking mail is translated where its text stands, keeping its table and link, faded until
-// the translation arrives, with the subject and the earlier message's row translated too. Pointing at a paragraph shows
-// what it said; a selection right-clicked is translated on its own; Always for German translates such mail as it opens.
-// Apple's translation is a stand-in (test/fake-translate.ts) answering from the seed.
 async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const mail = () => $('iframe.mail')?.contentDocument

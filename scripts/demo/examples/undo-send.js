@@ -1,5 +1,3 @@
-// Undo send: Z takes a message back in its five seconds, and once sent again it goes once, held by Dispatch's server
-// rather than the window, so that it would go though Dispatch quit meanwhile.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, top }) => {
   const seen = []
   const toast = () => $('.toast')?.textContent?.trim() ?? 'no toast'

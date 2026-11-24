@@ -4,12 +4,6 @@ import * as log from './log.ts'
 import { dataDir } from './platform.ts'
 import { writeWhole } from './wholeFile.ts'
 
-/*
- * Reads and writes the JSON files in the app data folder (accounts.json, settings.json, …). A parsed file is cached until
- * `writeData` replaces it or the file changes on disk (detected by inode, size and mtime). Cached values are frozen
- * because every caller shares them: modify a copy and write that.
- */
-
 const file = (name: string) => join(dataDir(), name)
 
 const parsed: Map<string, { stamp: string; value: any }> = new Map()
@@ -24,11 +18,6 @@ function frozen<T>(value: T): T {
   return value
 }
 
-/**
- * Returns the parsed file, or `fallback` when it doesn't exist. A file that fails to parse is renamed to
- * `<name>.broken-<time>` so the next write doesn't destroy the only copy. Any other read failure throws, because
- * returning an empty store would let a later write overwrite real data.
- */
 export function readData(name: string, fallback: any): any {
   const path = file(name)
   let stats
@@ -53,7 +42,6 @@ export function readData(name: string, fallback: any): any {
       renameSync(path, file(aside))
       log.warn('files: a file did not read, and is kept aside', { file: name, kept: aside })
     } catch (error) {
-      // Failing is better than starting empty: the next write would overwrite the unreadable file.
       log.error('files: a file did not read, nor could it be kept aside', { file: name, error })
       throw error
     }
@@ -61,7 +49,6 @@ export function readData(name: string, fallback: any): any {
   }
 }
 
-/** Writes the data file `name` atomically (see writeWhole). */
 export function writeData(name: string, value: unknown) {
   const path = file(name)
   const text = JSON.stringify(value, null, 2)

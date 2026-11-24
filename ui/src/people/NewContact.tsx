@@ -9,10 +9,8 @@ import { providerOf } from '../../../server/mail/providers.ts'
 
 export type NewContactFields = { name: string; address: string; organization: string }
 
-/** Where a new contact can be saved: a Google or Microsoft account's contacts, or a writable CardDAV address book. */
 export type ContactPlace = Account | AddressBook
 
-/** Where contacts, or groups, can be kept: the accounts whose provider keeps them, then the address books that can be written to. */
 export const placesFor = (accounts: Account[], books: AddressBook[], kept: 'contacts' | 'groups'): ContactPlace[] => [
   ...accounts.filter((a) => providerOf(a)[kept]),
   ...books.filter((b) => b.kind === 'carddav' && b.writable),
@@ -20,14 +18,9 @@ export const placesFor = (accounts: Account[], books: AddressBook[], kept: 'cont
 
 const placeKey = (place: ContactPlace) => ('email' in place ? `account:${place.id}` : `book:${place.id}`)
 
-/**
- * Sheet to create a contact from a typed name, address and organisation, saved to the chosen place the same way as Save
- * to contacts (server/contacts/save-contact.ts). `start` prefills it from People's find field, as a name or an address.
- */
 export function NewContactSheet({ places, start = '', onSave, onManage, onClose }: {
   places: ContactPlace[]
   start?: string
-  /** Saves the contact; throws on failure and the sheet shows the message. */
   onSave: (fields: NewContactFields, place: ContactPlace) => Promise<void>
   onManage: () => void
   onClose: () => void

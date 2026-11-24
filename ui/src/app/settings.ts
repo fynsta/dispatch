@@ -9,14 +9,12 @@ import type { Appearance, Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { useData } from './data'
 
-/** Notice shown when asking to become the default mail app didn't finish: the system prompts, or the user must pick Dispatch. */
 const NOT_YET = {
   mac: phrase('macOS asks whether mail links should open in Dispatch'),
   windows: phrase('Pick Dispatch for MAILTO in Windows’ Default apps, which just opened'),
   linux: phrase('Your desktop kept its mail app: pick Dispatch in its Default Applications'),
 }
 
-/** Settings actions: open at login, updates, default mail app, signatures, identities, account changes, trusting senders. */
 export function useSettingsActions({ recheckSafety }: { recheckSafety: () => void }) {
   const { setDesktop, notify, saveSettings, addToSetting, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
   async function openAtLogin(on: boolean) {
@@ -28,7 +26,6 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     }
   }
 
-  /** Checks for an update, or restarts into the downloaded one (Settings → General, ⌘K). Progress arrives as an 'update' event. */
   async function updateDispatch(action: 'check' | 'install') {
     try {
       const { updates } = await call('POST /api/desktop/updates', { action })
@@ -51,14 +48,12 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
 
   const saveIdentities = (changes: Pick<Settings, 'identities' | 'signatures'>) => saveSettings(changes, refreshIdentities)
 
-  /** Saves an account's changes (applied to the UI at once) and its signature. */
   async function saveAccount(id: string, { account, signature }: AccountChanges) {
     if (signature !== undefined) saveSettings({ signatures: { ...settings.signatures, [id]: signature } })
     if (!Object.keys(account).length) return
     setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
     try {
       await call('PATCH /api/accounts/:id', { id }, account)
-      // The account's own identity carries its sender name.
       if (account.name !== undefined) refreshIdentities()
     } catch (e) {
       notify((e as Error).message)
@@ -70,15 +65,12 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     saveSettings({ [id]: on })
   }
 
-  /** Moves a section in the rail to just before, or with `after` just after, another. */
   function moveSection(from: SectionId, to: SectionId, after: boolean) {
     saveSettings({ sectionOrder: moved(sectionOrder(settings), from, to, after) })
   }
 
-  /** Where mail opens: in the list's place, or to the right of or below it. */
   const placeReader = (readingPane: NonNullable<Appearance['readingPane']>) => saveSettings({ appearance: { ...settings.appearance, readingPane } })
 
-  /** Dismisses a warning for good: for one message (by Message-ID) or for all mail from a sender (by address). */
   function dismissWarning(how: { messageId: string } | { sender: string }) {
     if ('sender' in how) addToSetting('trustedSenders', how.sender, recheckSafety)
     else addToSetting('dismissedWarnings', how.messageId, recheckSafety)

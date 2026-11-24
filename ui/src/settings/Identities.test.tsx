@@ -16,7 +16,6 @@ const found: Record<string, Identity[]> = {
   ],
 }
 
-/** The section as Settings shows it: there until Settings closes or goes to another section. */
 function setup(settings: Settings = {}) {
   const onSave = vi.fn()
   const view = render(<IdentitySettings accounts={accounts} identities={found} settings={settings} onSave={onSave} />)

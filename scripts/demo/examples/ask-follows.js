@@ -1,6 +1,3 @@
-// Ask your mail (⌘J from the list) searching again for what the mail it read points to: the booking found for the flight
-// gives only a code, and the seat is in mail that names only that code. The provider is a stand-in for Anthropic
-// (scripts/demo/ai-stub.mjs) answering with the seed's replies.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn }) => {
   const seen = []
   const searched = () => [...document.querySelectorAll('.ask-mail .palette-item.small')].map((p) => p.textContent).join('')

@@ -18,20 +18,9 @@ import { openStore } from '../store.ts'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Folder, Person } from '../api/mail.js'
 
-/*
- * The local mail cache, cache/mail.db in the app data folder (see CACHE.md). Per account, folder and UID it holds what
- * the list shows of a message, its plain text where recent, its HTML where newer still, and a full-text index of the
- * text. sync.ts fills it from the servers and changes.ts changes it whenever it changes the servers; until `open` nothing is
- * stored, and the outbox, which keeps what waits beside it, can do nothing.
- */
-
-// A cache of a different version is dropped and re-synced rather than migrated; everything comes back from the servers.
-// Bump this whenever what is stored, or how it is derived, changes.
 const VERSION = 26
-// Additive changes, keyed by the version each produces, applied in place so everything needn't be synced again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
-  // Forwards with stored text get their original sender immediately; the rest get it when fetched again.
   17: (db: DatabaseSync) => {
     db.exec('ALTER TABLE messages ADD COLUMN origin TEXT')
     const set = db.prepare('UPDATE messages SET origin = ? WHERE rowid = ?')
@@ -43,7 +32,6 @@ const ADDED = {
   },
   18: (db: DatabaseSync) => db.exec(FLIGHTS),
   19: (db: DatabaseSync) => db.exec(STAYS),
-  // Previously cached mail is examined as sync fetches its structure (see wantingMeetings).
   20: 'ALTER TABLE messages ADD COLUMN meeting INTEGER',
   21: 'ALTER TABLE messages ADD COLUMN list TEXT',
   22: (db: DatabaseSync) => db.exec(INVITES),
@@ -56,26 +44,15 @@ const ADDED = {
       set.run(...columns, row.rowid)
     }
   },
-  // Kept text is fetched again with its headers (see wantingBodies).
   25: 'ALTER TABLE messages ADD COLUMN headers BLOB',
   26: (db: DatabaseSync) => db.exec(TRANSLATIONS),
 }
-// What texts were translated into (see routes/ai.ts), as JSON, by account and a hash of the texts, their languages and translator.
 const TRANSLATIONS = 'CREATE TABLE IF NOT EXISTS translations (account TEXT NOT NULL, key TEXT NOT NULL, texts TEXT NOT NULL, PRIMARY KEY (account, key))'
-// What the outbox keeps to do at the servers (outbox.ts), in the order it was done, by account; `action` is JSON. It is
-// the user's own, so it stays when the rest is dropped and fetched again.
 const WAITING = 'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, action TEXT NOT NULL)'
-// Flight data per message (parsed by flights.ts, stored by cacheBookings.ts): flights booked and cancelled, booking
-// codes and flights named, as JSON.
 const FLIGHTS = 'CREATE TABLE IF NOT EXISTS flights (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, codes TEXT NOT NULL, named TEXT NOT NULL, PRIMARY KEY (account, message_id))'
-// Stay data per message (parsed by hotels.ts, stored by cacheBookings.ts): stays booked and cancelled, as JSON.
 const STAYS = 'CREATE TABLE IF NOT EXISTS stays (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
-// What each invitation or cancellation says of its meeting (stored by cacheBookings.ts): the meeting (UID and
-// occurrence), its version (SEQUENCE), time and place, and whether it is called off, as JSON.
 const INVITES =
   'CREATE TABLE IF NOT EXISTS invites (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, meeting TEXT NOT NULL, sequence TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, location TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
-// The full-text index and the triggers that keep it in sync with `messages`. Indexed text and queries are both folded
-// (see fold.ts), so ß finds ss and ø finds o, which the tokenizer's own accent folding doesn't do.
 const TEXT_INDEX = `
   CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
   CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
@@ -172,18 +149,15 @@ export type Image = { cid: string; type: string; data: Uint8Array }
 
 let db: DatabaseSync | null = null
 
-/** Opens the cache in `dir` (default: the app data folder), creating it on first use. */
 export function open(dir = join(dataDir(), 'cache')) {
   if (db) return
   db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, keep: ['waiting'], fold: true })
   setDatabase(db)
   openSources(dir)
   sweep()
-  // Everything here can be re-fetched from the servers, so it is excluded from Time Machine backups.
   if (process.platform === 'darwin') execFile('tmutil', ['addexclusion', dir], () => {})
 }
 
-/** Closes the cache; nothing is stored until it is opened again. */
 export function close() {
   db?.close()
   db = null
@@ -191,7 +165,6 @@ export function close() {
   closeSources()
 }
 
-/** Records how far a folder has synced; `uidnext` and `flagsChecked` keep their old values unless given. */
 export function saveFolder(accountId: string, path: string, { uidvalidity = null, modseq = null, complete = false, uidnext = null, flagsChecked = null }: { uidvalidity?: string | null; modseq?: string | null; complete?: boolean; uidnext?: number | null; flagsChecked?: string | null }) {
   db?.prepare(
     `INSERT INTO folders (account, path, uidvalidity, modseq, complete, synced, uidnext, flags_checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -200,7 +173,6 @@ export function saveFolder(accountId: string, path: string, { uidvalidity = null
   ).run(accountId, path, uidvalidity, modseq, complete ? 1 : 0, new Date().toISOString(), uidnext, flagsChecked)
 }
 
-/** Drops a folder's cached data, e.g. when its UIDVALIDITY changed and its UIDs now refer to other messages. */
 export function dropFolder(accountId: string, path: string) {
   if (!db) return
   inTransaction((db) => {
@@ -209,7 +181,6 @@ export function dropFolder(accountId: string, path: string) {
   })
 }
 
-/** Moves a folder's cached data, and that of its subfolders, to its new path (IMAP renames them all); anything previously stored under the new paths is discarded. */
 export function renameFolder(accountId: string, from: string, to: string, delimiter: string) {
   if (!db) return
   const under = (column: string) => `(${column} = ? OR substr(${column}, 1, ?) = ?)`
@@ -223,10 +194,8 @@ export function renameFolder(accountId: string, from: string, to: string, delimi
   })
 }
 
-/** IDs of the accounts the cache has folders or mail for. */
 export const keptAccounts: () => string[] = (): string[] => (db?.prepare('SELECT account FROM folders UNION SELECT account FROM messages').all() as { account: string }[] | undefined)?.map((r) => r.account) ?? []
 
-/** Removes everything cached for an account. */
 export function forget(accountId: string) {
   if (!db) return
   inTransaction((db) => {
@@ -241,14 +210,12 @@ export function forget(accountId: string) {
   })
 }
 
-/** The stored summary of a conversation by account and `key`, or null. */
 export const summaryOf: (accountId: string, key: string) => string | null = (accountId, key): string | null => (db?.prepare('SELECT text FROM summaries WHERE account = ? AND key = ?').get(accountId, key) as { text: string } | undefined)?.text ?? null
 
 export function saveSummary(accountId: string, key: string, text: string) {
   db?.prepare('INSERT OR REPLACE INTO summaries (account, key, text, made) VALUES (?, ?, ?, ?)').run(accountId, key, text, new Date().toISOString())
 }
 
-/** The stored translation of texts by account and `key`, or null. */
 export function translationOf(accountId: string, key: string): string[] | null {
   const row = db?.prepare('SELECT texts FROM translations WHERE account = ? AND key = ?').get(accountId, key) as { texts: string } | undefined
   return row ? JSON.parse(row.texts) : null
@@ -258,31 +225,26 @@ export function saveTranslation(accountId: string, key: string, texts: string[])
   db?.prepare('INSERT OR REPLACE INTO translations (account, key, texts) VALUES (?, ?, ?)').run(accountId, key, JSON.stringify(texts))
 }
 
-/** The hierarchy delimiter between a folder and its parent as the server last reported it, or null. */
 export function folderDelimiter(accountId: string): string | null {
   return (db?.prepare('SELECT delimiter FROM lists WHERE account = ?').get(accountId) as { delimiter: string | null } | undefined)?.delimiter ?? null
 }
 
-/** Stores an account's folder list; `delimiter` keeps its old value unless given. */
 export function saveFolderList(accountId: string, list: Folder[], delimiter: string | null = null) {
   db?.prepare(
     'INSERT INTO lists (account, folders, delimiter) VALUES (?, ?, ?) ON CONFLICT (account) DO UPDATE SET folders = excluded.folders, delimiter = coalesce(excluded.delimiter, delimiter)',
   ).run(accountId, JSON.stringify(list), delimiter)
 }
 
-/** The UIDs cached for a folder. */
 export function uids(accountId: string, path: string) {
   if (!db) return []
   return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ?').all(accountId, path))
 }
 
-/** The columns that hold who a message is from and to: sender, recipients, from_text, to_text, cc_text, bcc_text, people. */
 function peopleColumns(m: { from?: Person; to?: Person[]; cc?: Person[]; bcc?: Person[] }) {
   const fields = [recipientsText([m.from ?? {}]), recipientsText(m.to), recipientsText(m.cc), recipientsText(m.bcc)]
   return [JSON.stringify(m.from ?? {}), JSON.stringify(m.to ?? []), ...fields, fields.filter(Boolean).join(', ')]
 }
 
-/** A message summary as messages.ts produces it for storing: list fields plus Cc, Bcc, Reply-To, an attachment flag and whatever else was fetched. */
 type Summarised = {
 uid: number; messageId?: string|null; threadId?: string|null; parents?: string[]; from: Person; to?: Person[]
 cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: string; seen?: boolean; starred?: boolean
@@ -291,10 +253,6 @@ body?: string|null; files?: File[]|null; labels?: string[]|null; zone?: string|n
 origin?: Person|null; meeting?: boolean; list?: string
 }
 
-/**
- * Records as woken now the messages just come into the inbox that the copy still has in the account's Snoozed folder:
- * another app woke them, as Outlook does with what was snoozed there.
- */
 export function wokenElsewhere(accountId: string, messageIds: (string | null)[]) {
   const snoozed = keptFolderFor(accountId, 'snoozed')
   if (!snoozed) return
@@ -303,11 +261,6 @@ export function wokenElsewhere(accountId: string, messageIds: (string | null)[])
   if (back.length) addWoken(...back.map((messageId) => ({ accountId, folder: 'INBOX', messageId, at })))
 }
 
-/**
- * Stores a folder's messages as messages.ts summarises them (with cc, bcc and attachment flag), and with `body` their plain
- * text. An already stored message is updated; its plain text is kept unless given, and so is its preview once its HTML is
- * stored, since that may have produced a better one (see putHtml).
- */
 export function put(accountId: string, path: string, records: Summarised[]) {
   if (!db || !records.length) return
   const upsert = db.prepare(
@@ -362,11 +315,9 @@ export function put(accountId: string, path: string, records: Summarised[]) {
   })
 }
 
-/** The UIDs of up to `limit` of a folder's messages since `since` that lack what `missing` says, newest first. */
 const lacking = (missing: string) => (accountId: string, path: string, since: string, limit: number) =>
   db ? uidsOf(db.prepare(`SELECT uid FROM messages WHERE account = ? AND folder = ? AND ${missing} AND date >= ? ORDER BY date DESC LIMIT ?`).all(accountId, path, since, limit)) : []
 
-/** Stores a column of messages by UID, as `stored` gives each value, in their Gmail copies too. */
 const putting =
   <V>(column: string, stored: (value: V) => SQLInputValue) =>
   (accountId: string, path: string, values: Map<number, V>) => {
@@ -379,13 +330,10 @@ const putting =
   }
 
 export const wantingBodies = lacking('(body IS NULL OR headers IS NULL)')
-/** Stores messages' headers as they came. */
 export const putHeaders = putting('headers', (lines: string) => gzipSync(lines))
-/** Stores messages' plain text; a message with none gets ''. */
 export const putBodies = putting('body', (body: string) => body)
 export const wantingHtml = lacking('html IS NULL')
 
-/** Deletes the text, HTML and images of messages older than `since` and marks them as not to be fetched again. List fields and the action link stay. */
 export function dropOld(since: string) {
   if (!db) return
   inTransaction((db) => {
@@ -394,7 +342,6 @@ export function dropOld(since: string) {
   })
 }
 
-/** Stores HTML for messages (`html` maps UID to HTML) and the action link each points to; a message with none gets ''. */
 export function putHtml(accountId: string, path: string, html: Map<number, string>) {
   if (!db || !html.size) return
   const sender = db.prepare('SELECT sender, subject, snippet FROM messages WHERE account = ? AND folder = ? AND uid = ?')
@@ -408,10 +355,6 @@ export function putHtml(accountId: string, path: string, html: Map<number, strin
   })
 }
 
-/**
- * The newest messages since `since` that have stored HTML but haven't yet been checked for images, as { uid, html }, up
- * to `limit`. Images are found via the HTML, so a message is checked only once its HTML is here.
- */
 export function wantingImages(accountId: string, path: string, since: string, limit: number) {
   if (!db) return []
   const rows = db
@@ -420,10 +363,8 @@ export function wantingImages(accountId: string, path: string, since: string, li
   return (rows as { uid: number, html: Uint8Array }[]).map((r) => ({ uid: r.uid, html: gunzipSync(r.html).toString('utf8') }))
 }
 
-/** Total bytes of all stored images, for enforcing the size limit. */
 export const imageBytes = () => counted(db?.prepare('SELECT coalesce(sum(length(data)), 0) AS n FROM images').get())
 
-/** Stores images for messages (`images` maps UID to [{ cid, type, data }]), replacing earlier ones; a message with none counts as checked. */
 export function putImages(accountId: string, path: string, images: Map<number, Image[]>) {
   if (!db || !images.size) return
   const find = db.prepare('SELECT rowid FROM messages WHERE account = ? AND folder = ? AND uid = ?')
@@ -444,7 +385,6 @@ export function putImages(accountId: string, path: string, images: Map<number, I
 
 export const wantingSources = lacking('source IS NULL')
 
-/** Stores raw message sources (`sources` maps UID to bytes, or null for one not to be stored, which won't be requested again). */
 export function putSources(accountId: string, path: string, sources: Map<number, Buffer | null>) {
   if (!db || !sources.size) return
   const set = db.prepare('UPDATE messages SET source = ?, source_bytes = ? WHERE account = ? AND folder = ? AND uid = ?')
@@ -459,35 +399,28 @@ export function putSources(accountId: string, path: string, sources: Map<number,
 
 const sourceOf: (accountId: string, path: string, uid: number) => string | null | undefined = (accountId, path, uid): string | null | undefined => (db?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as { source: string | null } | undefined)?.source
 
-/** Whether the cache has the message's raw source. */
 export const hasSource: (accountId: string, path: string, uid: number) => boolean = (accountId, path, uid): boolean => Boolean(sourceOf(accountId, path, uid))
 
-/** The stored raw source of a message; null if not stored. */
 export function keptSource(accountId: string, path: string, uid: number) {
   const name = sourceOf(accountId, path, uid)
   return name ? readSource(name) : null
 }
 
-/** Total bytes of stored raw sources, for enforcing the size limit; a file shared by several rows counts once. */
 export const sourceBytes = () => counted(db?.prepare("SELECT coalesce(sum(source_bytes), 0) AS n FROM (SELECT DISTINCT source, source_bytes FROM messages WHERE source <> '')").get())
 
-/** Deletes stored raw sources of mail older than `since` and marks them as not to be fetched again. */
 export function dropOldSources(since: string) {
   if (!db) return
   db.prepare('UPDATE messages SET source = NULL, source_bytes = NULL WHERE date < ? AND source IS NOT NULL').run(since)
   sweep()
 }
 
-/** Deletes source files no message references any more (e.g. after it left the folder); returns how many. */
 export function sweep() {
   if (!db) return 0
   return sweepSources(new Set((db.prepare("SELECT DISTINCT source FROM messages WHERE source <> ''").all() as { source: string }[]).map((r) => r.source)))
 }
 
-/** The stored images of a message by Content-ID, while the cache is open. */
 const imagesOf: (rowid: number) => Map<string, Image> = (rowid): Map<string, Image> => new Map((db!.prepare('SELECT cid, type, data FROM images WHERE message = ?').all(rowid) as Image[]).map((r) => [r.cid, r]))
 
-/** Replaces `cid:` references in a message's HTML with stored images as data: URIs, matching what mailparser does for a freshly fetched message. */
 function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data'>>) {
   if (!images.size) return html
   return html.replace(/cid:([^"'\s)>]+)/gi, (all, cid) => {
@@ -496,28 +429,22 @@ function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data
   })
 }
 
-/** Reads the stored `action` column, which holds the action link derived from a message's HTML and its sender. */
 const actionText: (html: string, sender: string) => string = (html, sender): string => {
   const action = actionOf(html, JSON.parse(sender)?.address)
   return action ? JSON.stringify(action) : ''
 }
 
-/** Messages with attachments whose names aren't stored yet, of any date. */
 export const wantingFiles = (accountId: string, path: string, limit: number) => lacking('attachment = 1 AND files IS NULL')(accountId, path, '', limit)
 export const putFiles = putting('files', (list: File[]) => JSON.stringify(list))
 export const wantingZones = lacking('zone IS NULL')
-/** Stores senders' UTC offsets, "+0200", or '' where the Date header gives none. */
 export const putZones = putting('zone', (zone: string) => zone)
-/** Messages, of any date, cached before whether they concern a meeting was stored. */
 export const wantingMeetings = (accountId: string, path: string, limit: number) => lacking('meeting IS NULL')(accountId, path, '', limit)
 export const putMeetings = putting('meeting', (meeting: boolean) => (meeting ? 1 : 0))
 
-/** The IMAP flags a message's summary carries as booleans, by the field (and the cache's column) of each. */
 export const FLAG_FIELDS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft', '\\Answered': 'answered', $Forwarded: 'forwarded' } as const
 
 export type FlagField = (typeof FLAG_FIELDS)[keyof typeof FLAG_FIELDS]
 
-/** Sets or clears a flag on messages, mirroring the server; returns how many changed. */
 export function setFlag(accountId: string, path: string, uids: number[], flag: string, value: boolean) {
   const column = (FLAG_FIELDS as Record<string, FlagField>)[flag]
   if (!db || !column || !uids.length) return 0
@@ -525,7 +452,6 @@ export function setFlag(accountId: string, path: string, uids: number[], flag: s
   return inTransaction(() => uids.reduce((sum, uid) => sum + Number(set.run(value ? 1 : 0, accountId, path, uid, value ? 1 : 0).changes), 0))
 }
 
-/** Updates flags from the server's FETCH FLAGS (`flags` maps UID to a Set of flags); returns how many changed. */
 export function putFlags(accountId: string, path: string, flags: Map<number, Set<string>>) {
   if (!db || !flags.size) return 0
   const columns = Object.values(FLAG_FIELDS)
@@ -542,7 +468,6 @@ export function putFlags(accountId: string, path: string, flags: Map<number, Set
   })
 }
 
-/** Updates Gmail labels from the server's FETCH X-GM-LABELS (`labels` maps UID to the user's labels); returns how many changed. */
 export function putLabels(accountId: string, path: string, labels: Map<number, string[]>) {
   if (!db || !labels.size) return 0
   const set = db.prepare('UPDATE messages SET labels = ? WHERE account = ? AND folder = ? AND uid = ? AND labels IS NOT ?')
@@ -553,10 +478,6 @@ export function putLabels(accountId: string, path: string, labels: Map<number, s
   })
 }
 
-/**
- * Adds and removes labels on conversations ({ threadId, ids } each) in every folder the cache has their messages in, as
- * mail.label does on Gmail. Removing a label takes the messages out of that label's folder.
- */
 export function label(accountId: string, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
   if (!db || !conversations.length) return
   const rows = db.prepare(
@@ -580,7 +501,6 @@ export function label(accountId: string, conversations: { threadId?: string | nu
   })
 }
 
-/** Removes messages the server no longer has in the folder. */
 export function remove(accountId: string, path: string, uids: number[]) {
   if (!db || !uids.length) return
   const drop = db.prepare('DELETE FROM messages WHERE account = ? AND folder = ? AND uid = ?')
@@ -590,10 +510,6 @@ export function remove(accountId: string, path: string, uids: number[]) {
 const COLUMNS =
   'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, headers, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin, meeting, list'
 
-/**
- * Copies messages from folder `from` into folder `to` under the UIDs given by `pairs` ([{ from, to }]); with `keep`
- * false they leave `from` (a move). A pair without a `to` UID only leaves; the next sync of `to` brings it in.
- */
 export function copy(accountId: string, from: string, to: string, pairs: { from: number; to?: number | null }[], { keep = false } = {}) {
   if (!db || !pairs.length) return
   const find = db.prepare('SELECT rowid FROM messages WHERE account = ? AND folder = ? AND uid = ?')
@@ -615,13 +531,11 @@ export function copy(accountId: string, from: string, to: string, pairs: { from:
   })
 }
 
-/** A cached message for reading without the server: list fields, Cc, and plain text and HTML where stored, with the inline images from its own parts. */
 export function kept(accountId: string, path: string, uid: number) {
   const row = (db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as (MessageRow & { rowid: number }) | undefined)
   return row ? { ...summary(row), cc: recipientsOf(row.cc_text).map(fromMail), replyTo: row.reply_to ? JSON.parse(row.reply_to) : [], body: row.body, headers: row.headers && gunzipSync(row.headers).toString('utf8'), html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
 }
 
-/** How many messages the cache has for a folder. */
 export function count(accountId: string, path: string) {
   if (!db) return 0
   return counted(db.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ?').get(accountId, path))

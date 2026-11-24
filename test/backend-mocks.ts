@@ -1,5 +1,3 @@
-// What server/index*.test.ts stand in for the backend's modules with: imported before anything that imports those,
-// so the server they start uses these.
 import { vi } from 'vitest'
 import * as discover from '../server/accounts/discover.ts'
 import * as identities from '../server/mail/identities.ts'
@@ -37,12 +35,10 @@ export const mocks = (() => {
       forget: fn(async () => {}),
       verify: fn(async () => {}),
       folders,
-      // With nothing kept, what the server lists.
       shownFolders: fn((account) => folders(account)),
       onFoldersChanged: fn(),
       page: fn(async () => ({ messages: [], next: null })),
       search,
-      // A page of the server's search, as `search` finds it.
       searchPage: fn(async (account, path, query, at, own, most) => ({ messages: await search(account, path, query, own, most), next: null, left: 0 })),
       message: fn(),
       conversation: fn(async () => []),
@@ -66,8 +62,6 @@ export const mocks = (() => {
       folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
       emptyFolder: fn(async () => 0),
       deleteFolder: fn(),
-      // What outbox.js changes the copy and the folder list by, before the server: as folders.ts says it for folders of
-      // the user's own, with no Gmail and no folders shared.
       destinationFor: fn(async (account, path, role) => ({ archive: 'Archive', trash: 'Trash', inbox: 'INBOX', spam: 'Spam' })[role]),
       noFolder: fn((account, role) => new Error(`${account.email} has no ${role} folder.`)),
       uidFor: fn(async () => null),
@@ -96,7 +90,6 @@ export const mocks = (() => {
       forget: fn(),
       list: fn(() => ({ snoozed: [], sends: [] })),
       snooze: fn(async () => []),
-      // Nothing is snoozed for the user alone unless a test says so.
       snoozedHere: fn(() => () => false),
       sendLater: fn(() => 'job-1'),
       unschedule: fn(() => null),
@@ -120,13 +113,10 @@ export const mocks = (() => {
     identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn(), addressesOf: fn((account) => [account.email]) },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onRead: fn(), onAlert: fn() },
-    // Whether an account allows its calendars, tasks and contacts, which no test may ask a real server.
     calendarAccess: { find: fn(), google: fn(), microsoft: fn(), googleTasks: fn(), microsoftTasks: fn(), contacts: fn() },
   }
 })()
 
-// The modules mocked here register what they do for an account removed or signed in again (forget.ts): their
-// stand-ins are registered as they would be.
 for (const forget of [mocks.mail.forget, mocks.saved.forget]) (onForget((id) => forget(id)), onSignedInAgain((id) => forget(id)))
 onSignedInAgain((id) => mocks.identities.forget(id))
 
@@ -157,12 +147,6 @@ vi.mock('../server/contacts/addressbooks.ts', { spy: true })
 const some = <T extends object, K extends keyof T>(from: T, names: K[]) => Object.fromEntries(names.map((name) => [name, from[name]])) as Pick<T, K>
 const addBook = (await vi.importActual<typeof addressbooks>('../server/contacts/addressbooks.ts')).add
 
-/**
- * Has the backend's modules do what `mocks` say: the IMAP side of every mail module is `mocks.mail`, and only looking
- * an address up, the schedule's running (its jobs as they are kept stay), sign-in, pictures, identities, unsubscribing
- * and asking a server whether an account allows calendars, tasks and contacts are stood in; the rest runs for real.
- * Again after every vi.resetAllMocks, which puts each spy back to the real thing.
- */
 export function standInMocks() {
   standIn(imap, some(mocks.mail, ['verify', 'connection']))
   standIn(messages, some(mocks.mail, ['message', 'source', 'sources', 'original']))
@@ -193,7 +177,6 @@ export function standInMocks() {
   standIn(mscal, { checkAccess: mocks.calendarAccess.microsoft })
   standIn(gtasks, { checkAccess: mocks.calendarAccess.googleTasks })
   standIn(mstodo, { checkAccess: mocks.calendarAccess.microsoftTasks })
-  // An address book for an account; one with its own sign-in is added for real.
   standIn(addressbooks, { add: (book) => (book.account && !book.url ? mocks.calendarAccess.contacts(book) : addBook(book)) })
 }
 standInMocks()

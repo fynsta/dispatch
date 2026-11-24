@@ -1,4 +1,3 @@
-// An item read in All feeds: its feed's name and icon above it show that feed.
 async ({ sleep, until, $, say, press, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

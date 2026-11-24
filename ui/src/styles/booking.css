@@ -1,4 +1,3 @@
-/* Settings → Booking: the link as a field with its buttons, the week a card of a row a day, days off a card of their own. */
 .booking-link {
   display: flex;
   align-items: center;

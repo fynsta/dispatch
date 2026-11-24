@@ -1,6 +1,3 @@
-// Dictation's ear in the page (voice.ts): the microphone, at whatever rate the system gives it, as 16 kHz mono 16-bit PCM
-// in tenths of a second, each with how loud it was, from 0 to 1, for the dot in the strip to follow.
-
 const RATE = 16000
 const PIECE = 1600
 
@@ -17,7 +14,6 @@ class Pcm extends AudioWorkletProcessor {
   process(inputs) {
     const channel = inputs[0]?.[0]
     if (!channel) return true
-    // Linear interpolation between the samples around each 16 kHz instant: enough for speech.
     while (this.at < channel.length - 1) {
       const i = Math.floor(this.at)
       const value = channel[i] + (channel[i + 1] - channel[i]) * (this.at - i)

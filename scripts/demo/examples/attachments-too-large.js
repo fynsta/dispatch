@@ -1,12 +1,9 @@
-// The composer shows what the attached files come to, says so once that is more than the account can send, and asks
-// before sending them. What it returns is printed, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, compose, sent }) => {
   const seen = []
   const asked = () => $('.ask')?.getAttribute('aria-label') ?? 'nothing'
   const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim()).join(', ')
   const total = () => `${$('.files-total')?.textContent ?? 'none'}${$('.files-total.over') ? ' (red)' : ''}`
   const send = () => keyHere('Enter', { metaKey: true })
-  // Files of a size, as the file picker would give them; pickFiles' are a line long.
   const attach = (...made) => {
     const input = $('.composer input[type=file]')
     const list = new DataTransfer()
@@ -25,14 +22,12 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await sleep(1200)
   seen.push(`with the agenda: ${files()}, total ${total()}`)
   attach(['workshop.mov', 45_000_000, 'video/quicktime'])
-  // Reading 45 MB takes the page a moment.
   await until('the warning', () => $('.too-large'), 10000).catch(() => null)
   seen.push(`with the recording: ${files()}, total ${total()}`)
   seen.push(`says: ${$('.too-large')?.textContent ?? 'nothing'}`)
   const accounts = await (await fetch('/api/accounts', { headers: { 'x-dispatch-token': sessionStorage.getItem('token') ?? '' } })).json()
   const id = (accounts.accounts ?? accounts)[0]?.id
   seen.push(`the server takes: ${JSON.stringify(await (await fetch(`/api/accounts/${id}/largest`, { headers: { 'x-dispatch-token': sessionStorage.getItem('token') ?? '' } })).json())}`)
-  // Drafts takes it two seconds after the change, files and all.
   await until('the draft saved', () => /Saved/.test($('.composer-foot .muted')?.textContent ?? ''), 10000).catch(() => null)
   seen.push(`saving: ${$('.composer-foot .muted')?.textContent ?? 'nothing'}`)
   await say('What they come to shows after them, in red once it’s more than the server takes', 3200)

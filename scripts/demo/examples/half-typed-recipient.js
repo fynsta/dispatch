@@ -1,5 +1,3 @@
-// A word typed into To without an address stays a chip of its own, marked, when a named address follows it, and sending
-// says it isn't an address; "Weber, Jonas <…>" pasted from Outlook is still one person.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, recipients, paste, compose }) => {
   const seen = []
   const chips = () => [...document.querySelectorAll('.composer .recipient')].map((c) => `${c.querySelector('.recipient-name').textContent}${c.classList.contains('invalid') || c.getAttribute('aria-invalid') === 'true' ? ' (marked)' : ''}`).join(' | ')

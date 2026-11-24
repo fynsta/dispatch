@@ -1,9 +1,6 @@
-// Right-click menus on things: a conversation in the list (what the keys do, with their keys), an attachment and a link
-// in a message, and a folder; empty space has none.
 async ({ sleep, $, say, press, keydown, click, pointAt, row, menuItem }) => {
   const seen = []
   const items = () => [...document.querySelectorAll('.context-menu button')].map((b) => `${b.firstChild.textContent}${b.querySelector('kbd') ? ` [${b.querySelector('kbd').textContent}]` : ''}`)
-  /** Right-clicks `el`, with the pointer on it. */
   async function rightClick(el) {
     await pointAt(el)
     const r = el.getBoundingClientRect()

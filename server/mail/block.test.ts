@@ -10,9 +10,6 @@ import * as mailbox from './mailbox.ts'
 
 vi.mock('./mailbox.ts', { spy: true })
 
-// Each account's host keeps its filters: here a list per account, the shared filter for blocked senders as { id, senders }
-// and others as { id }, as mailbox.setBlocked keeps one filter where the host takes them all.
-// `refuse` hosts won't take the filter; `away` hosts can't be reached; `held` holds every host's answer until let go.
 const hosts = { rules: {}, refuse: new Set(), failDelete: new Set(), away: new Set(), held: null, made: 0 }
 const unreachable = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
 const filters = {
@@ -67,7 +64,6 @@ afterEach(async () => {
   resetData()
 })
 
-/** Blocks or unblocks, and waits for every host to have done it. */
 const done = async (result) => (await settled(), result)
 
 describe('blocking someone', () => {
@@ -134,7 +130,6 @@ describe('blocking someone', () => {
     expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['spam@pushy.example'] }])
     expect(notices).toEqual(['me@home.example can’t be reached. Dispatch makes your change once it can.'])
     expect(waiting.all()).toHaveLength(1)
-    // As at the next start, or a minute later.
     hosts.away.clear()
     const { resume } = await import('../contacts/writing.ts')
     resume()
@@ -225,7 +220,6 @@ describe('blocks made before blocked senders shared a filter', () => {
     expect(hosts.rules[work.id]).toEqual([{ id: 'mine' }, { id: 'b1', senders: ['a@pushy.example', 'b@pushy.example'] }])
     expect(hosts.rules[home.id]).toEqual([{ id: 'b2', senders: ['a@pushy.example', 'b@pushy.example'] }])
     expect(settings().blocked).toEqual({ 'a@pushy.example': [], 'b@pushy.example': [] })
-    // Once done, the next start has nothing to do.
     check()
     expect(waiting.all()).toEqual([])
   })

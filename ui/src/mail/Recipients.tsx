@@ -11,15 +11,12 @@ import { phrase } from '../../../server/text/i18n.ts'
 export type Field = 'to' | 'cc' | 'bcc'
 export const FIELDS: Field[] = ['to', 'cc', 'bcc']
 
-/** Someone as a line of who a message went to names them: the user as "me". */
 export const recipientName = (person: Person, own: (p: Person) => boolean) => (own(person) ? t('me') : displayName(person))
 
-/** Someone as a message's sender or a row names them: the user as "Me". */
 export const senderName = (person: Person, own: (p: Person) => boolean) => (own(person) ? t('Me') : displayName(person))
 
 type PersonActions = { own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 
-/** A name in a message header: clicking opens the person panel, right-click their menu. */
 export function Named({ person, onPerson, onMenu, title, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: { x: number; y: number }) => void; title?: string; children: ReactNode }) {
   if (!onPerson || !person.address) return <>{children}</>
   return (
@@ -41,7 +38,6 @@ export function Named({ person, onPerson, onMenu, title, children }: { person: P
   )
 }
 
-/** A message's To, Cc and Bcc, one line each; Cc and Bcc appear once the full header has loaded. `unfolded` says which lines show everyone; `onToggle` folds or unfolds one. */
 export function Recipients({ summary, bodies, version, unfolded, onToggle, ...actions }: PersonActions & { summary: Summary; bodies: Bodies; version?: unknown; unfolded: (field: Field) => boolean; onToggle: (field: Field) => void }) {
   const [copied, setCopied] = useState(() => {
     const m = bodies.ready(summary)
@@ -58,25 +54,20 @@ export function Recipients({ summary, bodies, version, unfolded, onToggle, ...ac
 }
 
 const LABELS: Record<Field, string> = { to: phrase('to {people}'), cc: phrase('cc {people}'), bcc: phrase('bcc {people}') }
-// Width in px reserved for the "+n" count until it is measured, and the gap between names.
-const COUNT_WIDTH = 32
+const COUNT_WIDTH_UNMEASURED = 32
 const SPACE = 4
 
-/** One field's people on one line: as many whole names as fit, then a "+n" count that unfolds the line to show everyone (and folds it again). */
 function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonMenu }: PersonActions & { field: Field; people: Person[]; open: boolean; onToggle: () => void }) {
   const line = useRef<HTMLDivElement>(null)
   const names = useRef<HTMLSpanElement>(null)
   const count = useRef<HTMLButtonElement>(null)
-  // How many names fit when folded and their total width; all names and no width when everything fits.
   const [fit, setFit] = useState<{ shown: number; width?: number }>({ shown: people.length })
   const [over, setOver] = useState(false)
 
-  // Each name keeps its width whether folded or wrapped, so the measurement is the same either way.
   useMeasured(
     line,
     (box) => {
       const list = names.current
-      // Not laid out (for instance while hidden): nothing to fit.
       if (!list || !box.clientWidth) return
       const persons = [...list.querySelectorAll<HTMLElement>('.recipients-person')]
       const room = box.clientWidth - list.offsetLeft
@@ -84,7 +75,7 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
       const widths = persons.reduce((sum, p) => sum + p.offsetWidth, 0) + (persons.length - 1) * SPACE
       const overflows = widths > room + 1
       setOver(overflows)
-      const left = room - (count.current?.offsetWidth || COUNT_WIDTH) - SPACE
+      const left = room - (count.current?.offsetWidth || COUNT_WIDTH_UNMEASURED) - SPACE
       const next = overflows ? Math.max(1, ends.filter((end) => end <= left).length) : people.length
       const width = overflows ? ends[next - 1] : undefined
       setFit((was) => (was.shown === next && was.width === width ? was : { shown: next, width }))
@@ -110,7 +101,6 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
             {i < people.length - 1 && <span className={folded && i === fit.shown - 1 ? 'recipients-comma' : undefined}>,</span>}
           </span>
         )
-        // When unfolded, the "Fewer" button stays on the last name's line.
         return (
           <span key={`${p.address}${i}`}>
             {i > 0 && ' '}

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { attachedFor, flightsIn, flightsOf, spanned } from './flights.ts'
 
-// Mail laid out as airlines and agencies lay theirs out, with their names and codes changed.
 const cells = (...rows) =>
   `<table>${rows
     .map(
@@ -14,11 +13,9 @@ const cells = (...rows) =>
     .join('')}</table>`
 const sent = '2026-10-14T10:00:00Z'
 
-// As Booking.com sends it: JSON-LD with line breaks inside its strings, and the clock at each airport.
 const bookingJson = `<script type="application/ld+json">[{"@context":"http://schema.org","@type":"FlightReservation","reservationNumber":"","underName":{"@type":"Person","name":"Ada
 Lovelace"},"reservationFor":{"@type":"Flight","flightNumber":"124","airline":{"@type":"Airline","name":"Qatar Airways","iataCode":"QR"},"departureAirport":{"@type":"Airport","name":"Zurich Airport","iataCode":"ZRH"},"departureTime":"2026-11-11T15:10:00","arrivalAirport":{"@type":"Airport","name":"Hamad International Airport","iataCode":"DOH"},"arrivalTime":"2026-11-11T22:50:00"}}]</script><p>Your flight is booked.</p>`
 
-// As SWISS sends a boarding pass: microdata without its times, which the pass itself shows.
 const swissPass = `<div itemscope itemtype="http://schema.org/FlightReservation">
   <meta itemprop="reservationNumber" content="WBNMTD">
   <div itemprop="reservationFor" itemscope itemtype="http://schema.org/Flight">
@@ -34,7 +31,6 @@ const swissPass = `<div itemscope itemtype="http://schema.org/FlightReservation"
 describe('flightsOf, from markup', () => {
   it('reads a FlightReservation in JSON-LD', () => {
     expect(flightsOf({ html: bookingJson, from: 'noreply@booking.com', date: sent })).toEqual([
-      // Five hours and forty minutes, from Zurich's clock, an hour ahead of UTC, to Doha's, three ahead.
       {
         airline: 'QR',
         number: '124',
@@ -135,14 +131,12 @@ describe('flightsOf, from text', () => {
         arrives,
       ]),
     ).toEqual([
-      // A landing before the leaving is on a day the line doesn't say.
       ['UA415', 'TPE', 'SFO', '2026-12-03T11:10', undefined],
       ['UA1457', 'SFO', 'LAX', '2026-12-03T08:45', '2026-12-03T10:21'],
     ])
   })
 
   it('reads details around each number', () => {
-    // A changed time is listed after the one it replaces, which only the day's line leaves out.
     const flight = (from, to, day, at, number, departs, arrives) => [
       `${from[0]} nach ${to[0]}`,
       `${day} at ${at}`,
@@ -228,7 +222,6 @@ describe('flightsOf, from text', () => {
   })
 
   it('reads nothing without both airports and a day', () => {
-    // An airline's notice, with its flight and where to, but not when.
     expect(
       flightsOf({
         html: cells('We would like to inform you that flight AZ1767 to Palermo PMO is nearly full.'),
@@ -252,7 +245,6 @@ describe('flightsOf, from text', () => {
   })
 
   it('takes no fare’s terms for airports', () => {
-    // NVA and NVB, not valid after and before, are also airports' codes.
     const html = cells('TP350', '16:35', '09Dec2026', 'NVB', 'NVA', '10Dec2026')
     expect(flightsOf({ html, date: sent })).toEqual([])
   })
@@ -314,7 +306,6 @@ describe('flightsOf, from text', () => {
     expect(
       flightsOf({ html: html('TOKYO TOKYO INTL HANEDA', 'Seoul Incheon International'), date: '2025-03-18T08:00:00Z' }),
     ).toMatchObject([{ from: { code: 'HND' }, to: { code: 'ICN' } }])
-    // London and Paris have several airports, so the flight is from one city to the other; a country in brackets names none.
     expect(flightsOf({ html: html('London', 'Paris'), date: '2025-03-18T08:00:00Z' })).toMatchObject([
       { from: { name: 'London' }, to: { name: 'Paris' }, departs: '2025-05-01T13:45' },
     ])
@@ -421,7 +412,6 @@ describe('flightsOf, from text', () => {
   })
 
   it('reads every flight from the same places beside its number', () => {
-    // ITA's: each flight's day and airports before its number, so that read after it, each would take the next one's.
     const html = cells(
       '03 APR 2026',
       'Zurich (ZRH) Rome (FCO)',
@@ -445,7 +435,6 @@ describe('flightsOf, from text', () => {
       ['AZ1767', 'FCO', 'PMO', '2026-04-03'],
       ['AZ1730', 'CTA', 'FCO', '2026-04-12'],
     ])
-    // A forwarded ticket's: airports before, day and times after, with the tonnes of CO2 no flight of Continental's.
     const ticket = cells(
       'Tons CO2',
       'Frankfurt T2',
@@ -493,7 +482,6 @@ describe('flightsOf, from text', () => {
 })
 
 describe('flightsIn', () => {
-  // Gmail's events, as inCalendar.flightEvents gives them.
   const event = (number, summary, start, location) => ({
     number,
     event: { id: `id-${number}`, start, end: start, summary, location, allDay: false },
@@ -560,7 +548,6 @@ describe('flightsIn', () => {
     const inFull = (made) => (handed.push(...made), made.map((f) => ({ ...f, arrives: '2026-11-11T23:30' })))
     expect(flightsIn({ html, date: sent }, eventsFor, inFull)).toMatchObject([{ number: '124', arrives: '2026-11-11T23:30', event: { id: 'id-QR124' } }])
     expect(handed).toMatchObject([{ number: '124' }])
-    // A flight the mail reads itself is not handed over.
     flightsIn({ html: bookingJson, date: sent }, eventsFor, inFull)
     expect(handed).toHaveLength(1)
   })
@@ -569,7 +556,6 @@ describe('flightsIn', () => {
     const html = cells('Tuesday, 8 December 2026', '00:35', 'SFO', '11:40', 'LIS', 'Flight Nr. 350', 'Flight Nr. 350 - SFO to LIS')
     const mail = { html, subject: 'Flight Cancel confirmation email', sender: 'TAP Air Portugal Flight Info', date: '2026-11-03T18:40:22Z' }
     expect(flightsIn(mail, eventsFor)).toMatchObject([{ airline: 'TP', number: '350', departs: '2026-12-08T00:35', cancelled: true }])
-    // From anyone but the airline, a number without its code is no flight.
     expect(flightsIn({ ...mail, sender: 'Lena Marquardt' }, eventsFor)).toEqual([])
   })
 
@@ -601,7 +587,6 @@ describe('spanned', () => {
   })
 })
 
-// The event the Lufthansa Group attaches for each flight, as an .ics file.
 const attached = (summary, start, end, method = 'PUBLISH') => ({ method, summary, description: 'Flight number: AZ 604', start, end, allDay: false })
 const sanFrancisco = attached('Your flight from SFO to FCO', '2026-12-10T23:05:00Z', '2026-12-11T11:15:00Z')
 

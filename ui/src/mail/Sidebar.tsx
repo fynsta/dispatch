@@ -17,7 +17,6 @@ import type { Folder } from '../../../server/api/mail.js'
 import { foldKey, GMAIL_OWN, mayIn } from '../../../server/mail/foldernames.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
-/** All accounts' key in the list of collapsed accounts. */
 export const ALL_ACCOUNTS = 'all-accounts'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -33,10 +32,8 @@ const ICONS: Record<string, LucideIcon> = {
   trash: Trash2,
   history: MessagesSquare,
 }
-// Placeholder shown until an account's folders are loaded.
-const INBOX_ONLY: Folder[] = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }]
+const FOLDERS_BEFORE_LOADED: Folder[] = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }]
 
-/** What is dragged: an account among accounts, a folder (of `account`) among those beside it, or a split among its inbox's. */
 type Dragged = Spot & { account?: string }
 const ACCOUNTS = 'accounts'
 const folderSpot = (account: string, path: string, parent: string | null | undefined): Dragged => ({ group: `folders ${account} ${parent ?? ''}`, key: path, account })
@@ -46,50 +43,31 @@ type Props = {
   accounts: Account[]
   folders: Record<string, Folder[]>
   unread: Record<string, number>
-  /** Draft count per account ID, shown beside Drafts. */
   drafts?: Record<string, number>
-  /** Unread count per shared folder (account ID, then folder path), shown beside the folder. */
   sharedUnread?: Record<string, Record<string, number>>
-  /** IDs of accounts whose servers can't be reached (`offline`) and of accounts with queued offline actions (`waiting`). */
   offline: string[]
   waiting: string[]
-  /** Lists the account's queued actions, to cancel them or retry. */
   onOffline: (accountId: string) => void
   view: View
-  /** Whether All accounts shows above the accounts: with several accounts, unless Settings → Appearance hides it. */
   together: boolean
-  /** What is folded: accounts by ID, and folders by `foldKey`. */
   collapsed: string[]
-  /** User-defined folder order (folder paths) per account ID. */
   folderOrder: Record<string, string[]>
   onView: (view: View) => void
-  /** Folds or unfolds an account or a folder, by its key in `collapsed`. */
   onCollapse: (key: string) => void
   onOrderAccounts: (ids: string[]) => void
   onOrderFolders: (accountId: string, paths: string[]) => void
-  /** A split was dragged before or after another of its inbox. */
   onMoveSplit: (from: string, to: string, after: boolean) => void
   onSettings: (accountId: string) => void
-  /** Commands for the right-click menu of an account's folder (or of the account when there is no path). */
   folderMenu?: (accountId: string | undefined, path?: string) => Command[]
   onAdd: () => void
-  /** Opens the accounts' settings, from the sidebar's foot. */
   onManage: () => void
   onHide: () => void
-  /** Drop support for conversations dragged from the list: whether a folder accepts them, and the drop handler. */
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
-  /** In the app: returns the action that opens a row in a new window (right-click menu or ⌘-click); undefined for rows that can't. */
   newWindow?: (to: View) => (() => void) | undefined
-  /** The splits to list under an inbox (when Settings → Searches shows them in the sidebar), with their unread counts. */
   splits?: (inbox: View) => { id: string; name: string; unread?: number }[]
-  /** Unread count of an inbox's own list once splits take theirs out of it; undefined for an inbox with no splits. */
   inboxUnread?: (inbox: View) => number | undefined
 }
 
-/**
- * The mail sidebar, laid out like Outlook's: All accounts (inboxes and other folders together), then each account
- * with its folders, both in user-dragged order; the foot has Add account and Manage accounts.
- */
 export function Sidebar({
   accounts,
   folders,
@@ -120,12 +98,11 @@ export function Sidebar({
 }: Props) {
   const key = useKey()
   const { open, menu } = useContextMenu()
-  /** Opens a row's right-click menu: `folderMenu`'s commands for the account or folder (for every account with none) plus Open in a new window. */
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
     const opening = to && newWindow?.(to)
     open(e, [...(folderMenu?.(accountId, path) ?? []), ...(opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : [])])
   }
-  const listed = (a: Account) => sidebarFolders(folders[a.id] ?? INBOX_ONLY, folderOrder[a.id])
+  const listed = (a: Account) => sidebarFolders(folders[a.id] ?? FOLDERS_BEFORE_LOADED, folderOrder[a.id])
   const reorder = useReorder<Dragged>((from, to, after) => {
     const account = accounts.find((a) => a.id === from.account)
     if (from.group === ACCOUNTS) onOrderAccounts(moved(accounts.map((a) => a.id), from.key, to.key, after))
@@ -136,7 +113,6 @@ export function Sidebar({
     onDragOver: (e: DragEvent<HTMLElement>) => (setInto(null), reorder.nowhere.onDragOver(e)),
     onDragLeave: (e: DragEvent<HTMLElement>) => (reorder.nowhere.onDragLeave(e), !e.currentTarget.contains(e.relatedTarget as Node | null) && setInto(null)),
   }
-  // The folder that dragged conversations would be dropped into, highlighted.
   const [into, setInto] = useState<View | null>(null)
   const takes = (to: View) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
@@ -155,19 +131,14 @@ export function Sidebar({
     },
   })
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
-  // With one account, All accounts' inbox is that account's inbox.
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split } : view
-  /** Opens the row in a new window on ⌘-click (Ctrl off the Mac) where possible; returns whether it did. */
   const opensWindow = (e: MouseEvent, to: View) => {
     const opening = commandHeld(e) && newWindow?.(to)
     if (opening) opening()
     return Boolean(opening)
   }
-  // A row's icon is a lucide icon or a custom element (such as a feed's site icon).
-  // `own`: a folder of the user's own rather than one the server keeps (Inbox, say); it can be renamed and colored.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, spot?: Dragged, alert?: boolean, color?: string, own?: boolean) => {
     const on = to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
-    // Only while conversations are dragged over it; with nothing dragged, an All accounts row (no account) would match.
     const lit = into !== null && into.account === to.account && into.folder === to.folder
     const base = [own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
     const moving = spot && reorder.row(spot, base)
@@ -193,7 +164,6 @@ export function Sidebar({
     )
   }
 
-  // An inbox row counting only its own list's unread mail (after splits take theirs), with its splits under it where shown.
   const inbox = (to: View, count: number, title?: string, spot?: Dragged) => {
     const row = item(to, roleName('inbox'), Inbox, inboxUnread?.(to) ?? count, 0, title, spot)
     const under = splits?.(to) ?? []
@@ -265,7 +235,6 @@ export function Sidebar({
               {unfoldedFolders(listed(a), (path) => collapsed.includes(foldKey(a.id, path))).map(({ folder: f, depth, parent, holds }, i, all) => {
                   const spot = folderSpot(a.id, f.path, parent)
                   if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, spot)
-                  // Gmail's own folders are labels: shown with a tag in the label's color under their own heading.
                   const gmailLabel = providerOf(a).labels && isLabel(f)
                   const open = !collapsed.includes(foldKey(a.id, f.path))
                   const plain = (f.role && ICONS[f.role]) || (holds && open ? FolderOpen : FolderIcon)
@@ -284,7 +253,6 @@ export function Sidebar({
                   const row = holds ? <NavFolder key={f.path} name={folderName(f)} open={open} depth={depth} onToggle={() => onCollapse(foldKey(a.id, f.path))} row={folderRow} /> : folderRow
                   const first = gmailLabel && !all.slice(0, i).some(({ folder }) => isLabel(folder))
                   if (first) return [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row]
-                  // Folders shared with the user go under their own heading.
                   if (f.shared && !all[i - 1]?.folder.shared) return [<div key="shared" className="sidebar-heading">{t('Shared')}</div>, row]
                   return row
                 })}
@@ -296,16 +264,13 @@ export function Sidebar({
   )
 }
 
-/** Whether a Gmail account's folder is a label of the user's own: not a role, shared or one of Gmail's. */
 const isLabel = (f: Folder) => !f.role && !f.shared && !GMAIL_OWN.test(f.path)
 
-/** Tooltip for a folder another user shares: the owner, plus "Read only" if the user can't move mail out of it. */
 function sharedTitle(f: Folder) {
   const whose = f.shared?.owner ? t('Shared by {owner}', { owner: f.shared.owner }) : t('Public folder')
   return mayIn(f, 'move') ? whose : `${whose} · ${t('Read only')}`
 }
 
-/** Indicator beside an account whose server is unreachable or that is still catching up on offline actions; its tooltip explains which. Clicking lists the queued actions to cancel or retry. */
 function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => void }) {
   const title = offline ? t('Offline: Dispatch can’t reach this account’s server. What you do waits until it can.') : t('Catching up on what you did offline.')
   return (

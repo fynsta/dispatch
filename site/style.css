@@ -1,5 +1,4 @@
-/* The design of fynnstarke.com, used for the Dispatch pages at dispatch.fynnstarke.com. */
-/* The server sends no cache headers, so browsers keep an old copy: bump ?v= in the pages' <link> whenever this file changes. */
+/* The server sends no cache headers: bump ?v= in the pages' <link> whenever this file changes. */
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@400;800&display=swap');
 
 :root {
@@ -47,7 +46,6 @@ header {
   padding: 36px 0;
   border-bottom: 1px solid var(--line);
 }
-/* The Dispatch logo and name, so these pages carry the same mark as the app and its Google sign-in. */
 .brand {
   display: flex;
   align-items: center;
@@ -57,7 +55,6 @@ header {
   font-weight: 800;
   letter-spacing: -0.04em;
 }
-/* The stamp sits 14/120 of its width inside its square; the negative margins line it up with the text. */
 .brand img {
   display: block;
   width: 36px;
@@ -221,7 +218,6 @@ footer a:hover {
   }
 }
 
-/* The reference: subheadings, keys, code blocks, tables and screenshots. */
 .prose.wide {
   max-width: none;
 }
@@ -344,7 +340,6 @@ section[id] {
   }
 }
 
-/* The reference's overview: a card for each page, and the links between pages. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

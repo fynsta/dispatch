@@ -1,16 +1,10 @@
-// Booking time through a Dispatch server: linking to it, where people book at the same address, Settings → Booking, Share
-// availability in a reply, the page the link opens as Lena sees it, booking a time, the news, the mail to the owner (in
-// Mailpit's list) and the event on the Mac, cancelling, a booking link from the calendar, and an invitation in a message
-// opening its event in the calendar.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, servers, guest, showPage, shot, sent }) => {
   const seen = []
-  // Off the Mac, ⌘ is Ctrl, as SYSTEM=windows or linux films it.
   const mac = /Mac/.test(navigator.platform)
   const cmd = mac ? { metaKey: true } : { ctrlKey: true }
   const cmdName = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`)
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const text = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? `no ${selector}`
-  // Every notice that shows, kept, as one may come and go while the booking page is in front.
   const notices = []
   new MutationObserver(() => {
     const now = $('.toast')?.textContent
@@ -71,7 +65,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
     await click($('.composer button[aria-label="Share availability"]'))
     await until('the free days', () => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
     await click($('.availability .choice [role="radio"]:nth-child(2)'))
-    // The calendar it books into: the account's main one to begin with, any other picked.
     const into = $('.availability-calendar select')
     seen.push(`booked in to begin with: ${into.selectedOptions[0].textContent}`)
     await click(into)

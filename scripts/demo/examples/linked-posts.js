@@ -1,5 +1,3 @@
-// A linked post, as Daring Fireball writes them about a page elsewhere: the post shows what it says, with that page to
-// read on below its title, rather than that page in its place. The seed's feed is served on this Mac by feeds.mjs.
 async ({ sleep, until, say, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

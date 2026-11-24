@@ -13,47 +13,28 @@ import { tooLong } from '../../../server/tasks/limits.ts'
 
 export type TaskData = { lists: TaskList[]; tasks: Task[] }
 
-/** Prefill for a new task: typed text, the source conversation, the list, what ⌘↵ also does (`andDone`), and, from a link, the due date (unless the text sets one) and notes. */
 export type NewTask = { text?: string; mail?: TaskMail; list?: string; andDone?: { label: string; run: () => void }; due?: string | null; notes?: string }
 
 export type TaskActions = {
-  /** Opens the quick-entry line. */
   create: (from?: NewTask) => void
   change: (task: Task, patch: TaskFields) => Promise<Task | null>
-  /** Marks tasks done, or not done when all are already done. */
   toggleDone: (tasks: Task | Task[]) => void
   remove: (tasks: Task | Task[]) => void
-  /** Stars tasks, or removes their stars. */
   star: (tasks: Task[], on: boolean) => void
-  /** Sets the due date immediately, without the picker. */
   setDue: (tasks: Task[], due: string | null) => void
-  /** Opens the due-date picker. */
   pickDue: (tasks: Task | Task[]) => void
-  /** Opens the reminder picker. */
   pickRemind: (task: Task) => void
-  /** Opens the repeat picker. */
   pickRepeat: (task: Task) => void
-  /** Creates a step from the task's page. */
   addStep: (task: Task, title: string) => Promise<void>
-  /** Adds or removes a file on a task's page. */
   attach: (task: Task, files: File[]) => Promise<void>
   detach: (task: Task, file: TaskFile) => Promise<void>
-  /** Creates a task immediately, in the list of the account `mail` came from or else the last used list (used for suggestions). */
   make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
-  /** Reorders `ids` among themselves (see `reordered` in tasks.ts); Z undoes it. */
   order: (ids: string[], undoable?: boolean) => Promise<void>
-  /** Says why something can't be done, as a toast. */
   notify: (text: string) => void
-  /** Opens the list picker, where the app offers it. */
   pickList?: (tasks: Task[]) => void
-  /** Opens the conversation a task came from, where the app offers it. */
   openMail?: (mail: TaskMail) => void
 }
 
-/**
- * Task operations, applied optimistically on screen and then confirmed by the server, plus the quick-entry line and
- * pickers they open. `remember` registers the undo (Z) action; `onShow` shows a task in the view (Tab in the line).
- */
 export function useTaskActions({
   data,
   setData,
@@ -92,7 +73,6 @@ export function useTaskActions({
     const { list: to, done, ...fields } = patch
     const refused = tooLong(lists.find((l) => l.id === (to ?? task.list))?.kind ?? null, fields)
     if (refused) return (notify(t(refused.text, refused.values)), null)
-    // Optimistic update, except for a list move, which the server performs.
     if (!to) put({ ...task, ...fields, ...(done !== undefined && { done: done ? (task.done ?? new Date().toISOString()) : null }) })
     try {
       const changed = await call('PATCH /api/tasks/:id', { id: task.id }, patch)
@@ -112,7 +92,6 @@ export function useTaskActions({
     const tasks = all.filter((task) => Boolean(task.done) !== done)
     const changed = (await Promise.all(tasks.map((task) => change(task, { done })))).filter((c) => c !== null)
     if (!changed.length) return
-    // Completing a repeating task creates its next occurrence; undo (Z) deletes that and restores the repeat on this one.
     const nextIds = changed.map((c) => c.next)
     remember(async () => {
       await Promise.all(
@@ -134,7 +113,6 @@ export function useTaskActions({
     const ids = new Set(tasks.map((task) => task.id))
     setData((d) => ({ ...d, tasks: d.tasks.filter((t) => !ids.has(t.id) && !ids.has(t.parent ?? '')) }))
     try {
-      // Skip steps whose parent task is deleted too; they go with it.
       const gone = (await Promise.all(tasks.filter((task) => !ids.has(task.parent ?? '')).map((task) => call('DELETE /api/tasks/:id', { id: task.id })))).flatMap((r) => r.gone)
       remember(() => call('POST /api/tasks/restore', { gone }).then(reload))
       notify(tasks.length > 1 ? tn(tasks.length, 'Deleted {n} task', 'Deleted {n} tasks') : t('Deleted {title}', { title: tasks[0].title }), true)
@@ -183,7 +161,6 @@ export function useTaskActions({
   }
 
   async function order(ids: string[], undoable = true) {
-    // Undo (Z) restores the previous order.
     const places = new Map(withOrder(data?.tasks ?? [], []).map((t) => [t.id, t.position!]))
     const back = ids.toSorted((a, b) => places.get(a)! - places.get(b)!)
     setData((d) => ({ ...d, tasks: withOrder(d.tasks, ids) }))
@@ -195,7 +172,6 @@ export function useTaskActions({
     }
   }
 
-  /** Creates a task immediately, in the mail account's own list or else the last used. */
   async function makeNow(fields: TaskFields, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
     if (!list) throw new Error(t('There is no list to make it in.'))

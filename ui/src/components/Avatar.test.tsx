@@ -11,12 +11,10 @@ describe('an avatar', () => {
     const first = render(<Avatar person={person} />)
     fireEvent.error(first.container.querySelector('img')!)
     first.unmount()
-    // Another list showing her, or the same one again, has her initials alone.
     const again = render(<Avatar person={person} />)
     expect(again.container.querySelector('img')).toBeNull()
     expect(again.container.querySelector('.avatar')).toHaveTextContent('AS')
     again.unmount()
-    // Others are asked for as before, and everyone again after ten minutes.
     expect(render(<Avatar person={{ name: 'Ben', address: 'ben@example.com' }} />).container.querySelector('img')).not.toBeNull()
     vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ['Date'] })
     expect(render(<Avatar person={person} />).container.querySelector('img')).not.toBeNull()

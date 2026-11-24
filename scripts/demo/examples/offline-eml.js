@@ -1,9 +1,7 @@
-// A message saves as .eml while its server can't be reached, from the copy on this Mac; the file saved is read back here.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, network }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
   const rows = () => [...document.querySelectorAll('.list-row')]
-  // The file saved, as it is made: the window's policy lets nothing fetch a blob: address back.
   const saved = []
   const blobs = new Map()
   const objectUrl = URL.createObjectURL
@@ -30,7 +28,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, network }) => {
     seen.push(`opening: ${first.querySelector('.subject')?.textContent}`)
     await click(first)
     await until('the message open', () => $('.conversation .reader-message'), 40000)
-    // The copy keeps the message's HTML in its sync round.
     await sleep(9000)
     await say('Now the connection is gone', 1800)
     await network(false)

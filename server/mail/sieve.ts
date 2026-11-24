@@ -10,27 +10,17 @@ import type { MailAccount } from './imap.ts'
 import type { Server } from '../api/accounts.js'
 import { isLoopback } from '../net/public-only.ts'
 
-/*
- * ManageSieve (RFC 5804): how hosts that filter with Sieve (e.g. Dovecot) accept filter and auto-reply scripts. It runs
- * on the IMAP host at port 4190 and accepts the account's IMAP login. A connection is opened per change and closed after.
- */
-
 const PORT = 4190
 const TIMEOUT = 10_000
-const RETRY = 3600_000 // how long a host without ManageSieve is assumed to have none
-const FRESH = 10 * 60_000 // how long a host's reported capabilities are cached
+const RETRY = 3600_000
+const FRESH = 10 * 60_000
 
 type SieveAccount = MailAccount & { sieve?: Server }
 
-const probes = expiring<string, string[] | null>((extensions) => (extensions ? FRESH : RETRY)) // account id → its extensions, null for none
+const probes = expiring<string, string[] | null>((extensions) => (extensions ? FRESH : RETRY))
 
-/** Where the account's host accepts Sieve scripts: { host, port } (the IMAP host on 4190). */
 const serverOf = (account: SieveAccount) => account.sieve ?? { host: (account.imap as Server).host, port: PORT }
 
-/**
- * Probes whether the account's host accepts Sieve scripts (password accounts only; Google and Microsoft have their own
- * APIs). Asked at most once an hour. Returns { extensions } (the Sieve extensions supported) or null.
- */
 export async function available(account: SieveAccount): Promise<{ extensions: string[] } | null> {
   if (account.kind !== 'password') return null
   const known = probes.get(account.id)
@@ -40,7 +30,7 @@ export async function available(account: SieveAccount): Promise<{ extensions: st
     probes.set(account.id, extensions)
     return { extensions }
   } catch (error) {
-    // If the host is unreachable we learn nothing about Sieve support, so don't cache a "no".
+    // An unreachable host says nothing of Sieve support, so no "no" is cached.
     if (isDown(account.id) && unreachable(error)) throw error
     probes.set(account.id, null)
     log.info('sieve: the host takes no Sieve scripts', { account: account.id, host: serverOf(account).host, error })
@@ -48,19 +38,12 @@ export async function available(account: SieveAccount): Promise<{ extensions: st
   }
 }
 
-/** Clears the cached probe result for the account (e.g. when it is re-added). */
 export const forget = (accountId: string) => probes.delete(accountId)
 
-/** The scripts on the server: [{ name, active }]. */
 export const scripts = (account: SieveAccount) => session(account, (s) => s.list())
 
-/** A script's text, or null if there is none of that name. */
 export const script = (account: SieveAccount, name: string) => session(account, (s) => s.get(name))
 
-/**
- * Saves a script and activates it; the server validates it first and refuses with its errors. `build(active)` produces
- * the text from the name of the previously active script, if any.
- */
 export const putActive = (account: SieveAccount, name: string, build: (active: string | null) => string) =>
   session(account, async (s) => {
     const active = (await s.list()).find((script) => script.active && script.name !== name)?.name ?? null
@@ -77,7 +60,6 @@ async function session<T>(account: SieveAccount, work: (s: Session) => Promise<T
   }
 }
 
-/** One ManageSieve connection: sends commands one at a time and reads their responses. */
 class Session {
   account: SieveAccount
   buffer: Buffer
@@ -90,7 +72,6 @@ class Session {
     const { host, port } = serverOf(account)
     const s = new Session(account, await connected(tcp({ host, port })))
     let capabilities = await s.response()
-    // Any host other than the local machine must upgrade to TLS before the password is sent.
     if (!isLoopback(host)) {
       if (!capabilities.lines.some(([name]) => name.toUpperCase() === 'STARTTLS')) throw new Error(t('{host} offers no TLS for Sieve.', { host }))
       await s.command('STARTTLS')
@@ -125,7 +106,6 @@ class Session {
     socket.on('close', () => (this.failed ??= new Error(t('The Sieve server closed the connection.')), this.waiting?.()))
   }
 
-  /** The next complete response: the lines before it, how it ends (OK, NO or BYE) and its text. */
   async response() {
     for (;;) {
       const parsed = parseResponse(this.buffer)
@@ -139,7 +119,6 @@ class Session {
     }
   }
 
-  /** Sends a command with its optional literal; throws the server's message if it refuses. */
   async command(line: string, literal?: string) {
     this.socket.write(literal === undefined ? `${line}\r\n` : `${line} {${Buffer.byteLength(literal)}+}\r\n${literal}\r\n`)
     const answer = await this.response()
@@ -173,13 +152,8 @@ function connected<S extends Socket>(socket: S, event = 'connect'): Promise<S> {
   })
 }
 
-/** Quotes a string for ManageSieve and for a Sieve script. */
 export const quote = (text: unknown) => `"${String(text).replace(/[\\"]/g, '\\$&')}"`
 
-/**
- * Parses a response from the start of `buffer` once it is complete: lines of strings and atoms ending in OK, NO or BYE,
- * with the optional response code and text. Literals ({n} followed by n bytes) count as strings. Null if incomplete.
- */
 export function parseResponse(buffer: Buffer) {
   const lines: string[][] = []
   let at = 0
@@ -194,7 +168,6 @@ export function parseResponse(buffer: Buffer) {
       }
       if (buffer[at] === 0x0d) return null
       if (buffer[at] === 0x22) {
-        // A quoted string; `\\` and `\"` are escapes.
         let text = ''
         let i = at + 1
         for (; i < buffer.length && buffer[i] !== 0x22; i++) {
@@ -222,7 +195,6 @@ export function parseResponse(buffer: Buffer) {
     }
     const status = words[0]?.toUpperCase()
     if (['OK', 'NO', 'BYE'].includes(status)) {
-      // The text is the last string; a parenthesized response code such as (NONEXISTENT) may precede it.
       const last = words.at(-1) ?? ''
       const text = words.length > 1 && !last.startsWith('(') ? last : ''
       const code = words[1]?.startsWith('(') ? words[1].replace(/^\(|\)$/g, '').toUpperCase() : null

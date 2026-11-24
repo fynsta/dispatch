@@ -37,7 +37,6 @@ describe('preheaderOf', () => {
   })
 
   it('reads only the start of the HTML, where the line is', () => {
-    // Hidden elements left open, a megabyte of them, which searched to the end took over half a second.
     const open = `<p style="display:none">${'x'.repeat(200)}`.repeat(5000)
     expect(preheaderOf(`${open}<div style="display:none">Too far</div>`)).toBe('')
   })

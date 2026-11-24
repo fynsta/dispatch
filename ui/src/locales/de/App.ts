@@ -453,7 +453,6 @@ export default {
   'Drop to attach to a new message': 'Loslassen, um an eine neue E-Mail anzuhängen',
   'Drop to import into {folder}': 'Loslassen, um in „{folder}“ zu importieren',
   'Mail to import': 'Zu importierende E-Mails',
-  // Drafts kept on this Mac, and deleting for good from Trash.
   '“{subject}” was not sent ({error}), and goes to Drafts.': '„{subject}“ wurde nicht gesendet ({error}) und kommt in „Entwürfe“.',
   '“{subject}” goes to Drafts.': '„{subject}“ kommt in „Entwürfe“.',
   'Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.': '„Entwürfe“ ist gerade nicht erreichbar: Der Entwurf bleibt auf diesem Mac und kommt in „Entwürfe“, sobald es geht.',
@@ -468,7 +467,6 @@ export default {
   'They are in Trash already, so they go for good. This can’t be undone.': 'Sie sind schon im Papierkorb und werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
   'Deleted {n} message for good': '{n} E-Mail endgültig gelöscht',
   'Deleted {n} messages for good': '{n} E-Mails endgültig gelöscht',
-  // ⌘A, then an action on every conversation: what is asked, and the button that says yes.
   'Mark {n} conversation done?': '{n} Unterhaltung als erledigt markieren?',
   'Mark {n} conversations done?': '{n} Unterhaltungen als erledigt markieren?',
   'Mark done': 'Als erledigt markieren',
@@ -550,7 +548,6 @@ export default {
     'Wähle Dispatch unter „Standard-Apps“ von Windows, die sich gerade geöffnet haben, für MAILTO',
   'Your desktop kept its mail app: pick Dispatch in its Default Applications':
     'Deine Arbeitsumgebung behält ihre E-Mail-App: Wähle Dispatch in ihren Standardanwendungen',
-  // Tasks.
   'Tasks are off: Settings → Sections turns them on.': 'Aufgaben sind aus: Einstellungen → Bereiche schaltet sie ein.',
   'There is no list {list}; the task goes in the one shown.': 'Es gibt keine Liste {list}; die Aufgabe kommt in die angezeigte.',
   'That message has no Message-ID to link a task to.': 'Diese E-Mail hat keine Message-ID, mit der sich eine Aufgabe verknüpfen ließe.',
@@ -571,7 +568,6 @@ export default {
   'Make a step': 'Zum Schritt machen',
   'Clear recent searches': 'Letzte Suchen löschen',
   'Cleared recent searches': 'Letzte Suchen gelöscht',
-  // Windows, in the app.
   'People are off: Settings → Sections turns them on.': 'Personen sind aus: Einstellungen → Bereiche schaltet sie ein.',
   Windows: 'Fenster',
   'Open the conversation in a new window': 'Konversation in neuem Fenster öffnen',

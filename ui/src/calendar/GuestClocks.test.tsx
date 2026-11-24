@@ -8,10 +8,8 @@ import type { Person } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import type { Whereabouts } from '../../../server/api/people.js'
 
-// The hours down the side of today's grid, as the calendar draws them.
 const TodaysHours = () => <Hours second={useZoneHours([new Date()])} />
 
-// The guests' chips, as the editor's field shows them.
 function Chips({ guests, at, zone }: { guests: (Person & { address: string })[]; at: Date; zone: string }) {
   const { clock } = useGuestClocks(guests, at, zone)
   return guests.map((g) => (
@@ -24,7 +22,6 @@ function Chips({ guests, at, zone }: { guests: (Person & { address: string })[];
 
 const anna = { name: 'Anna', address: 'anna@example.com' }
 const ben = { name: 'Ben', address: 'ben@example.com' }
-// 14:30 UTC in November: 15:30 in Berlin, 23:30 in Tokyo, 6:30 in Los Angeles.
 const at = new Date('2026-11-03T14:30:00Z')
 
 function show(settings: Settings, onSave = vi.fn(), found: Record<string, Whereabouts> = {}) {
@@ -39,7 +36,6 @@ function show(settings: Settings, onSave = vi.fn(), found: Record<string, Wherea
   return onSave
 }
 
-// What each chip shows after the name: a time (muted, in brackets) with its tooltip, or a globe.
 const chips = () =>
   [...document.querySelectorAll('.recipient')].map((r) => {
     const clock = r.querySelector('.guest-clock')!
@@ -61,9 +57,7 @@ describe('guests’ clocks', () => {
 
   it('take where Dispatch guesses a guest is until one is picked', async () => {
     const onSave = show({}, vi.fn(), { [anna.address]: { zone: 'Asia/Tokyo', by: 'meetings' }, [ben.address]: { zone: 'America/New_York', by: 'mail' } })
-    // Ben's mail gives his clock, not where it is.
     await waitFor(() => expect(chips()).toEqual(['Anna (11:30 PM): Tokyo, By the meetings they organize', 'Ben 9:30 AM: UTC−5, By when their mail was sent']))
-    // Berlin, the event's zone, is chosen for her: kept, as it isn't the one found.
     fireEvent.change(screen.getByLabelText('Time zone of Anna'), { target: { value: 'Europe/Berlin' } })
     expect(onSave).toHaveBeenLastCalledWith({ peopleZones: { [anna.address]: 'Europe/Berlin' } })
   })

@@ -12,24 +12,12 @@ import { askGraph, graphPages } from '../accounts/apis.ts'
 import { mayUse } from '../accounts/oauth.ts'
 import type { GroupAddress } from '../api/people.js'
 
-/*
- * Group addresses: addresses the mail server fans out to many people, such as an Exchange distribution list, a Microsoft
- * 365 group or a directory group. Microsoft's come from Graph's /me/people once People.Read is allowed (the `groups`
- * permission); a directory's are its groups with an address. `kind` is 'microsoft365' | 'distribution' | 'directory' |
- * 'learnt'; `size` is the member count where known; Microsoft's carry `account`. `learnt` ones are inferred from mail
- * alone, as for a Google Group, which has no API (see `learntGroups`).
- */
-
 type Member = { name: string; address: string }
-/** A group address; Microsoft's carry the id of the account that knows them. */
 type FoundGroup = GroupAddress & { account?: string }
 
-// Those the servers know, asked again after half an hour, or at once after one couldn't answer; those learnt from mail
-// after five minutes.
 const asked = expiring<0, Promise<FoundGroup[]>>(30 * 60_000)
 const learnt = expiring<0, Promise<FoundGroup[]>>(5 * 60_000)
 
-/** Every known group address once, Microsoft's first. */
 export async function groupAddresses() {
   let servers = asked.get(0)
   if (!servers) asked.set(0, (servers = findGroupAddresses(() => asked.delete(0))))
@@ -38,18 +26,14 @@ export async function groupAddresses() {
   return byAddressOnce([...(await servers), ...(await mail)])
 }
 
-/** The groups with an address, each address once, by the first that has it. */
 const byAddressOnce = (found: FoundGroup[]) => found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
 
-/** Invalidates the groups learnt from mail. */
 export const mailChanged = () => void learnt.clear()
 
-/** Drops cached group addresses and members, e.g. after an account grants the groups or members permission. */
 export const forgetGroupAddresses = () => (asked.clear(), learnt.clear(), members.clear())
 onForget(forgetGroupAddresses)
 onSignedInAgain(forgetGroupAddresses)
 
-/** Group addresses of the Microsoft accounts and directories; `failed` is called when a source couldn't be asked, so the result is retried soon. */
 async function findGroupAddresses(failed: () => unknown) {
   const microsoft = listAccounts().filter((a) => a.kind === 'microsoft' && !a.via)
   return byAddressOnce([
@@ -58,19 +42,13 @@ async function findGroupAddresses(failed: () => unknown) {
   ])
 }
 
-/** Group addresses learnt from the cached mail of every account (see `learntGroups`). */
 async function fromMail() {
   const own = await everyOwnAddress()
   return learntGroups(listAccounts().flatMap((account) => cached.correspondence(account.id)), own)
 }
 
-/**
- * Group addresses inferred from mail alone: an address in To or Cc, on mail where none of the user's own addresses
- * appears, sent by at least two different people (as with a team's Google Group). A sender's own address (newsletters)
- * and Bcc mail from a single sender don't count. `messages` come from cached.correspondence, `own` is the user's addresses.
- */
 export function learntGroups(messages: ReturnType<typeof cached.correspondence>, own: Set<string>): FoundGroup[] {
-  const seen = new Map<string, { senders: Set<string>; names: string[] }>() // address → its senders and the display names used for it
+  const seen = new Map<string, { senders: Set<string>; names: string[] }>()
   for (const m of messages) {
     const from = m.from?.address?.toLowerCase()
     if (!from || own.has(from) || m.to.some((p) => own.has(p.address))) continue
@@ -87,7 +65,6 @@ export function learntGroups(messages: ReturnType<typeof cached.correspondence>,
     .map(([address, e]) => ({ address, name: mostOften(e.names), kind: 'learnt', size: null }))
 }
 
-/** The groups from Graph's /me/people; empty until People.Read is allowed. */
 async function microsoftGroups(account: Account): Promise<FoundGroup[]> {
   if (!(await mayUse(account, [PEOPLE_SCOPE]))) return []
   const filter = encodeURIComponent("personType/class eq 'Group'")
@@ -101,26 +78,21 @@ async function microsoftGroups(account: Account): Promise<FoundGroup[]> {
   }))
 }
 
+const MEMBER_PAGES = 5
 const MEMBERS_FRESH = 60 * 60_000
-const members = expiring<string, Promise<Member[] | null>>(MEMBERS_FRESH) // group address → its members
+const members = expiring<string, Promise<Member[] | null>>(MEMBERS_FRESH)
 
-/**
- * The members of the group at `address`: from a directory, or for a Microsoft group once its account has the
- * `group-members` permission (needs an admin). Null when nothing Dispatch can ask knows it. Cached for an hour.
- */
 export async function groupMembers(address: string) {
   address = addressKey(address)
   const listed = await addressBooks.directoryMembers(address).catch(() => null)
   if (listed) return listed
   const known = members.get(address)
   if (known) return known
-  // A failed lookup is asked again the next time.
   const asked = microsoftMembersOf(address).catch((error) => (log.warn('groups: could not ask Microsoft who is in a group', { error }), members.delete(address), null))
   members.set(address, asked)
   return asked
 }
 
-/** The account a Microsoft group is known through and whether it has the permission to read the group's members; null for other groups. */
 export async function membersAllowed(address: string) {
   const group = (await groupAddresses()).find((g) => g.address === addressKey(address) && g.account)
   const account = group && findAccount(group.account)
@@ -135,7 +107,6 @@ async function microsoftMembersOf(address: string): Promise<Member[] | null> {
   const filter = encodeURIComponent(`mail eq ${odataText(address)}`)
   const [found] = (await get(`groups?$filter=${filter}&$select=id`)).value ?? []
   if (!found) return null
-  // Follows Graph's pages, up to five (about 5,000 people).
-  const { items } = await graphPages(get, `groups/${found.id}/members?$select=displayName,mail&$top=999`, 5)
+  const { items } = await graphPages(get, `groups/${found.id}/members?$select=displayName,mail&$top=999`, MEMBER_PAGES)
   return items.filter((m: { mail?: string }) => m.mail).map((m: { mail: string; displayName?: string }) => ({ name: m.displayName ?? '', address: m.mail.toLowerCase() }))
 }

@@ -1,5 +1,3 @@
-// Mail that books a hotel shows the stay in a card above it: from the text of a Booking.com confirmation, which carries no
-// markup, and from the LodgingReservation a hotel's own mail carries, with Show in calendar for the stay Gmail put there.
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
   const seen = []
   const card = () => $('.booked-cards')
@@ -17,7 +15,6 @@ async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, but
   try {
     await deliver({
       to: 'mila@test.local',
-      // Not "Booking.com", which from another domain is a brand claimed, and shows no card.
       from: 'Stays <noreply@stays.test>',
       subject: '🛄 Thanks! Your booking is confirmed at Pinecrest Inn Los Angeles Airport',
       html: cells(

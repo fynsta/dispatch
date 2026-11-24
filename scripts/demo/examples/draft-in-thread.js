@@ -1,5 +1,3 @@
-// Opening a message that has been answered keeps it in focus; a draft in the conversation looks unsent, offers Edit and
-// Send, and says nothing about images.
 async ({ sleep, say, click, button, row, $ }) => {
   const seen = []
   const focused = () => $('.reader-message[data-focused]')?.querySelector('strong')?.textContent + ' / ' + ($('.reader-message[data-focused]')?.querySelector('.message-subject, .plain')?.textContent ?? '').slice(0, 30)

@@ -6,7 +6,6 @@ import { dayText } from '../times'
 import { Action } from './Action'
 import { addDays, addMonths, dayKey, dayOf, daysBetween, sameDay, startOfWeek } from '../../../server/text/dates.ts'
 
-/** The days of the whole weeks that hold `anchor`'s month, the week starting on weekday `first`. */
 export function monthWeeks(anchor: Date, first: number): Date[] {
   const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
   const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
@@ -14,7 +13,6 @@ export function monthWeeks(anchor: Date, first: number): Date[] {
   return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
 }
 
-/** Picks a day ('YYYY-MM-DD') from a month grid; arrows move by day or week, Page Up/Down by month. */
 export function DatePicker({ label, value, min, onChange }: { label: string; value: string; min?: string; onChange: (day: string) => void }) {
   const [open, setOpen] = useState(false)
   const [focus, setFocus] = useState(() => dayOf(value))
@@ -67,7 +65,6 @@ export function DatePicker({ label, value, min, onChange }: { label: string; val
   )
 }
 
-/** Month grid with the same keys as DatePicker; also shows days of the neighbouring months. */
 export function MonthGrid({
   chosen,
   focus,
@@ -79,9 +76,7 @@ export function MonthGrid({
   className,
   ...rest
 }: {
-  /** The picked day, drawn filled. */
   chosen: Date
-  /** The keyboard cursor; its month is shown. */
   focus: Date
   onFocus: (day: Date) => void
   onPick: (day: Date) => void

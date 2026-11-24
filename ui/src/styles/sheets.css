@@ -1,6 +1,3 @@
-/* Overlays and sheets: the welcome, menus and lists that open, and About. */
-
-/* Overlays. */
 .scrim {
   position: fixed;
   inset: 0;
@@ -12,18 +9,15 @@
   animation: fade var(--fast) ease-out;
 }
 
-/* A dialog holds focus while nothing in it does, which shows no ring (Dialog.tsx). */
 .dialog:focus {
   outline: none;
 }
 
-/* Before the first account there is nothing behind the dialog to dim. */
 .scrim.welcome {
   background: var(--bg);
   backdrop-filter: none;
 }
 
-/* The welcome's first step is the drawing and the address alone, on the page rather than on a sheet. */
 .scrim.welcome .sheet:has(.welcome-start) {
   background: none;
   box-shadow: none;
@@ -34,7 +28,6 @@
   display: grid;
   justify-items: center;
   gap: var(--s8);
-  /* A little above the middle, where the splash's mark was. */
   margin-bottom: 6vh;
 }
 
@@ -74,7 +67,6 @@
   }
 }
 
-/* As in the splash: the stamp falls onto the corner of the letter and gives as it lands, then is postmarked. */
 .welcome-stamp {
   position: absolute;
   top: 16px;
@@ -142,7 +134,6 @@
   animation: welcome-letter 520ms 420ms var(--ease-out) backwards;
 }
 
-/* The address, and an arrow to go on with it, in one field. */
 .welcome-field {
   display: flex;
   align-items: center;
@@ -187,7 +178,6 @@
   cursor: default;
 }
 
-/* After the address: whose it is, by the service's mark and name. */
 .service-head {
   display: grid;
   justify-items: center;
@@ -221,7 +211,6 @@
   border-color: transparent;
 }
 
-/* Not `.top`: that is the header, and its height and drag region would cut the scrim short. */
 .scrim.high {
   align-items: start;
   padding-top: 14vh;
@@ -242,7 +231,6 @@
   animation: rise var(--slow) var(--ease-out);
 }
 
-/* Menus and lists that open on something grow out of it. */
 @keyframes pop {
   from {
     transform: scale(0.94);
@@ -250,7 +238,6 @@
   }
 }
 
-/* Lists below a field drop out of it, those above rise from it. */
 @keyframes drop {
   from {
     transform: translateY(-4px);
@@ -264,7 +251,6 @@
   }
 }
 
-/* A panel over the window's right edge slides in from it. */
 @keyframes slide-in {
   from {
     transform: translateX(24px);
@@ -305,7 +291,6 @@
   right: 14px;
 }
 
-/* About: the app first, its source within reach, and the small print at the foot. */
 .sheet.about {
   width: min(384px, 92vw);
   padding: 0;

@@ -1,5 +1,3 @@
-// Types for the parts of node-forge (which ships none) that smime.ts uses: reading .p12 files, RSA PKCS#1 v1.5
-// decryption and building enveloped-data messages.
 declare module 'node-forge' {
   export type Asn1 = { readonly type: number; readonly value: unknown }
   export type ByteBuffer = { getBytes(): string }

@@ -11,12 +11,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, PersonInfo } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
 
-/**
- * Saving people as contacts: where someone can be saved, Save to contacts and the new-contact sheet, adding an address
- * to a contact, and a saved contact's copies in other accounts. `people` is what the panel knows of each address;
- * `contactsChanged` and `askAgain` have People and the panel fetch what they show again, and `afterSaving` follows
- * Save to contacts.
- */
 export function useContactSaving({
   people,
   setPeople,
@@ -38,24 +32,19 @@ export function useContactSaving({
   const { setOverlay, remember } = useScreen()
   const { everyone: contacts, shownContacts } = list
 
-  /** Whether someone is saved as a contact; undefined while unknown. */
   const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
 
-  /** Everywhere a contact can be saved: Google and Microsoft accounts, and writable CardDAV address books. */
   const contactPlaces = () => placesFor(accounts ?? [], addressBooks, 'contacts')
 
   const saveIn = (place: ContactPlace, fields: NewContactFields) => call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), ...fields })
 
-  /** Places Save to contacts can add someone to (see `contactPlaces`); none when they are already saved or are a mailing list or automated sender. */
   function savable(address: string): ContactPlace[] {
     if (isSaved(address) !== false || people[address]?.bulk) return []
     return contactPlaces()
   }
 
-  /** Whether Add to contact… can be offered: the address is no contact's, and there are contacts to add it to. */
   const canAddToContact = (address: string) => isSaved(address) === false && Boolean(contacts?.some((c) => c.saved))
 
-  /** Add to contact…: adds an address no contact has as another address of a saved contact chosen in the palette. */
   function addToContact(person: Person) {
     const address = person.address!.toLowerCase()
     const saved = (contacts ?? []).filter((c) => c.saved && c.address !== address)
@@ -88,7 +77,6 @@ export function useContactSaving({
     })
   }
 
-  /** Stops syncing the contact with its copies in other accounts; each copy stays as it is. */
   async function stopSyncing(address: string, name: string) {
     try {
       await call('POST /api/contacts/unlink', { address })
@@ -98,13 +86,11 @@ export function useContactSaving({
     }
   }
 
-  /** Called after duplicates were merged; Z undoes the merge until the server starts on it. */
   function merged(name: string, id: string) {
     notify(t('Merged {name}', { name }), true)
     remember({ run: () => call('POST /api/contacts/merge/undo', { id }).then(() => notify(t('Undone'))) })
   }
 
-  /** Saves a new contact to `place` and selects them in People. Errors are thrown for the sheet to show, except a missing account permission, which is requested like Save to contacts does. */
   async function saveNewContact({ name, address, organization }: NewContactFields, place: ContactPlace) {
     address = address.toLowerCase()
     try {
@@ -117,7 +103,6 @@ export function useContactSaving({
     saved(place, { name, address, organization }, true)
   }
 
-  /** Marks someone saved in People and the panel and notifies. A new contact (`added`) is also listed in People, unfiltered, and selected. */
   function saved(place: ContactPlace, { name, address, organization }: NewContactFields, added = false) {
     setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
     list.listSaved({ name, address, organization }, added)
@@ -125,7 +110,6 @@ export function useContactSaving({
     notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }))
   }
 
-  /** Saves someone, first asking where when there is more than one place; the accounts their mail is in come first. */
   function chooseWhereToSave(person: Person) {
     const address = person.address!.toLowerCase()
     const mailIn = people[address]?.mailIn ?? []
@@ -143,7 +127,6 @@ export function useContactSaving({
     })
   }
 
-  /** Adds someone to an account's contacts or an address book, asking for permission first if the account hasn't granted it. */
   async function saveToContacts(person: Person, place: ContactPlace, given?: string) {
     const address = person.address!.toLowerCase()
     const info = people[address]
@@ -159,10 +142,6 @@ export function useContactSaving({
     }
   }
 
-  /**
-   * When the server's error `e` says `place`'s account hasn't allowed writing its contacts, asks it to, under `title`,
-   * then does `retry`; answers whether it asked.
-   */
   function askedAccess(e: unknown, place: ContactPlace, title: string, retry: () => void) {
     const error = e as ServerError
     if (!error.access || !('email' in place)) return false
@@ -170,7 +149,6 @@ export function useContactSaving({
     return true
   }
 
-  /** Keeps a copy of someone's saved contact in an account their mail comes to, kept in sync with it. */
   async function keepCopy(address: string, name: string, account: Account) {
     try {
       await call('POST /api/contacts/copy', { address, accountId: account.id })
@@ -181,7 +159,6 @@ export function useContactSaving({
     }
   }
 
-  /** Stops offering copies of someone's contact to the accounts. */
   async function keepApart(address: string, accountIds: string[]) {
     try {
       await call('POST /api/contacts/keep-apart', { address, accountIds })
@@ -191,7 +168,6 @@ export function useContactSaving({
     }
   }
 
-  /** The accounts offered a copy of someone's saved contact (`copyTo`). */
   const copyAccounts = (address: string) => (people[address]?.copyTo ?? []).flatMap((id) => (accounts ?? []).filter((a) => a.id === id))
 
   return { contactPlaces, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts }

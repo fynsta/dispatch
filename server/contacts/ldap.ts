@@ -6,42 +6,28 @@ import { t } from '../text/words.ts'
 import { mailProxies } from '../text/addresses.ts'
 import type { AddressBook } from '../api/people.js'
 
-/*
- * Company LDAP directories (RFC 4511; OpenLDAP and Active Directory), searched for recipients and People and queried for
- * the person panel. Never read whole, since a directory may hold a whole company. Binds with a DN (or user@domain for
- * Active Directory) and password, or anonymously.
- */
-
 const TIMEOUT = 10_000
-// Maximum people per search.
-const LIMIT = 25
-// Person attributes, using OpenLDAP inetOrgPerson and Active Directory names.
+const PEOPLE_PER_SEARCH = 25
 const ATTRIBUTES = ['cn', 'displayName', 'givenName', 'sn', 'mail', 'mailAlternateAddress', 'proxyAddresses', 'title', 'o', 'company', 'department', 'ou']
 const PHOTOS = ['jpegPhoto', 'thumbnailPhoto']
 
-/** Escapes a filter value (RFC 4515). */
 export const escapeFilter = (value: unknown) => String(value).replace(/[\\*()\0]/g, (c) => `\\${c.charCodeAt(0).toString(16).padStart(2, '0')}`)
 
-/** The filter for people matching every word of `text` in a name word or at the start of their address. */
 export function searchFilter(text: string) {
   const words = String(text).trim().split(/\s+/).filter(Boolean).map(escapeFilter)
   const each = words.map((w) => `(|(cn=*${w}*)(displayName=*${w}*)(givenName=${w}*)(sn=${w}*)(mail=${w}*))`)
   return `(&(mail=*)${each.join('')})`
 }
 
-/** The filter for whoever has `address` as primary or alternate address. */
 export const addressFilter = (address: string) => {
   const escaped = escapeFilter(address)
   return `(|(mail=${escaped})(mailAlternateAddress=${escaped})(proxyAddresses=smtp:${escaped}))`
 }
 
-/** A directory's address as typed, with ldaps:// when it names no scheme. */
 export const directoryUrl = (typed: string) => (/^ldaps?:\/\//i.test(typed) ? typed : `ldaps://${typed}`)
 
-/** The server of a directory's address. */
 export const directoryHost = (url: string) => hostOf(url.replace(/^ldaps?/i, 'http'))
 
-/** Runs `work` on a bound connection to the book's server, then closes it. */
 async function connected<T>(book: AddressBook, work: (client: Client) => Promise<T>): Promise<T> {
   const url = directoryUrl(book.url)
   const client = new Client({ url, timeout: TIMEOUT, connectTimeout: TIMEOUT, strictDN: false })
@@ -57,7 +43,6 @@ async function connected<T>(book: AddressBook, work: (client: Client) => Promise
 
 export type LdapError = Error & { code?: number | string }
 
-/** Turns an LDAP error into a user-facing one. */
 function explain(error: LdapError, url: string) {
   const host = directoryHost(url)
   if (error.code === 49 || error.name === 'InvalidCredentialsError') return refusal(401, t('{host} did not accept that sign-in.', { host }))
@@ -68,7 +53,6 @@ function explain(error: LdapError, url: string) {
   return new Error(t('{host}: {error}', { host, error: error.message }))
 }
 
-/** The search base: the book's, else the server's default or first naming context. */
 async function baseOf(client: Client, book: AddressBook) {
   if (book.base) return book.base
   const { searchEntries } = await client.search('', { scope: 'base', filter: '(objectClass=*)', attributes: ['namingContexts', 'defaultNamingContext'] })
@@ -81,7 +65,6 @@ async function baseOf(client: Client, book: AddressBook) {
 const all = (value: unknown) => (value == null ? [] : [value].flat().map(String).filter(Boolean))
 const one = (value: unknown) => all(value)[0] || null
 
-/** A directory entry as a person; `addresses` has the primary address first. */
 export function personOf(entry: Partial<Entry>) {
   const addresses = [
     ...all(entry.mail),
@@ -97,11 +80,9 @@ export function personOf(entry: Partial<Entry>) {
   }
 }
 
-/** Binds and resolves the search base, proving the book works. */
 export const check = (book: AddressBook) => connected(book, async (client) => ({ base: await baseOf(client, book) }))
 
-/** People matching every word of `text` (see `searchFilter`), at most `limit`. */
-export function search(book: AddressBook, text: string, limit = LIMIT) {
+export function search(book: AddressBook, text: string, limit = PEOPLE_PER_SEARCH) {
   if (!String(text).trim()) return Promise.resolve([])
   return connected(book, async (client) => {
     const { searchEntries } = await client.search(await baseOf(client, book), { scope: 'sub', filter: searchFilter(text), attributes: ATTRIBUTES, sizeLimit: limit })
@@ -109,21 +90,17 @@ export function search(book: AddressBook, text: string, limit = LIMIT) {
   })
 }
 
-// Groups with a mail address: OpenLDAP groupOfNames and groupOfUniqueNames, Active Directory distribution groups.
 const GROUP_CLASSES = ['group', 'groupOfNames', 'groupOfUniqueNames']
 const GROUP_FILTER = `(&(mail=*)(|${GROUP_CLASSES.map((c) => `(objectClass=${c})`).join('')}))`
 const memberDns = (entry: Partial<Entry>) => [...all(entry.member), ...all(entry.uniqueMember)]
 
-/** The directory's groups with an address, at most `limit`; `size` is the member count. */
 export function groups(book: AddressBook, limit = 500) {
   return connected(book, async (client) => {
     const { searchEntries } = await client.search(await baseOf(client, book), { scope: 'sub', filter: GROUP_FILTER, attributes: ['cn', 'displayName', 'mail', 'member', 'uniqueMember'], sizeLimit: limit })
-    // GROUP_FILTER finds only groups with an address.
     return searchEntries.map((e) => ({ name: one(e.displayName) || one(e.cn) || '', address: (one(e.mail) as string).toLowerCase(), size: memberDns(e).length }))
   })
 }
 
-/** The members of the group at `address` who have an address of their own, at most `limit`. */
 export function members(book: AddressBook, address: string, limit = 500) {
   return connected(book, async (client) => {
     const base = await baseOf(client, book)
@@ -138,7 +115,6 @@ export function members(book: AddressBook, address: string, limit = 500) {
   })
 }
 
-/** Who has `address`, with their picture ({ type, data }) if the directory has one; undefined when nobody does. */
 export function lookup(book: AddressBook, address: string) {
   return connected(book, async (client) => {
     const { searchEntries } = await client.search(await baseOf(client, book), {

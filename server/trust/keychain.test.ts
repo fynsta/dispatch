@@ -12,7 +12,6 @@ import { chainFrom, describe as describeCertificate, encrypt, keychainProblem, o
 const ca = authority()
 const alice = ca.person('Alice Example', 'alice@example.test')
 const { certificates, key, addresses } = readIdentity(alice.p12('secret'), 'secret')
-// What the account keeps of an identity that stays in the Keychain: its certificates, and no key.
 const inKeychain = { certificates, key: null, keychain: true, addresses }
 const anchors = [anchor(ca)]
 
@@ -55,7 +54,6 @@ describe('with the Keychain’s stand-in', () => {
     const opened = await open(sent, { keys: [mine] })
     expect(opened.security).toEqual({ encrypted: { ok: true } })
     expect(opened.source.toString()).toContain('this is signed.')
-    // As other apps encrypt it too, with a key wrapped by RSAES-PKCS1-v1_5 as above, or with OAEP.
     expect((await open(encrypted(headers, content, alice.cert), { keys: [mine] })).security).toEqual({ encrypted: { ok: true } })
   })
 
@@ -92,8 +90,6 @@ describe('what an identity is for', () => {
   })
 })
 
-// The real helper, against a keychain of its own in a temporary folder: never the user's.
-// The test build, which alone can look in a keychain file of its own; the app's has no such branch.
 const built = join(import.meta.dirname, '..', '..', 'dist', 'helper', 'dispatch-keychain-test')
 describe.skipIf(process.platform !== 'darwin' || !existsSync(built))('with the macOS Keychain', () => {
   const store = join(folder, 'scratch.keychain-db')

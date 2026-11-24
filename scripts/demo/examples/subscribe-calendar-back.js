@@ -1,5 +1,3 @@
-// Subscribing to a calendar, left with Esc, goes back to where it was asked for: the inbox from ⌘K, Settings →
-// Calendars from there.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click }) => {
   const seen = []
   const field = () => $('input[aria-label="Calendar address"]')

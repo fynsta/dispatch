@@ -4,7 +4,6 @@ import { account, day, emit, FakeServer, mail } from '../../test/fake-backend'
 import { firstShown } from '../../test/app'
 import { App } from './App'
 
-// A window the app opened at one thing: api.ts reads so from the address as it loads, before App does.
 vi.hoisted(() => history.replaceState(null, '', '/?main=m1&focus=1'))
 
 const me = account('a1', 'me@example.com', 'Me')

@@ -1,11 +1,7 @@
-// New mail's notifications say what the reader's cards make of it: an invitation's time and place, and where it moved
-// from; a guest's answer; a cancelling; a sign-in code to copy; a bounce and a read receipt; a flight. Run with NOTIFY=1,
-// which shows them in the filmed page as the Mac would while Dispatch is in the background.
 async ({ sleep, until, say, deliver, notifications, dismissNotifications }) => {
   const seen = []
   const mila = 'mila@test.local'
   const pad = (n) => String(n).padStart(2, '0')
-  // A day from today at a time, as iCalendar writes local times.
   const at = (days, hour, minute = 0) => {
     const d = new Date()
     d.setDate(d.getDate() + days)
@@ -25,7 +21,6 @@ async ({ sleep, until, say, deliver, notifications, dismissNotifications }) => {
     ...more,
   ]
 
-  /** Delivers `message`, then waits for its notification and keeps what it said. */
   async function arrives(message) {
     const before = notifications().length
     await deliver({ to: mila, ...message })

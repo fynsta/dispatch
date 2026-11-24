@@ -1,20 +1,11 @@
-/*
- * The composer's document model. A message is stored and sent as Markdown (server/mail/markdown.ts turns it into the
- * outgoing HTML); the editor shows the formatted result without markup. This module defines the ProseMirror document,
- * converts it to and from Markdown, and maps positions between the two.
- *
- * One line of Markdown is one block and a blank line is an empty paragraph, so the sent message keeps its line
- * structure and a stored draft reads back unchanged.
- */
 import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model'
 import { ESCAPABLE, HEADING, inline as inlineHtml, LIST_ITEM, markdownBlocks, markdownHref, pictureMarkdown, QUOTED, type MarkdownBlock } from '../../../server/mail/markdown.ts'
 import { isBold, isItalic } from '../../../server/text/emphasis.ts'
 import { URL_PATTERN } from '../../../server/text/links.ts'
 
-/** A Markdown change: `from`–`to` is replaced by `insert`, then `select` (offsets in the resulting Markdown) is selected. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] }
 
-// Matches formatting that pasted pages express by inline style instead of tags (Google Docs does this).
+// Pasted pages (Google Docs) express some formatting by inline style instead of tags.
 const styled = (property: string, test: (value: string) => boolean) => ({ style: property, getAttrs: (value: string) => (test(value) ? null : false) })
 const tagged = (tags: string, test: (tag: string, value: string) => boolean, property: 'fontWeight' | 'fontStyle') => ({
   tag: tags,
@@ -24,8 +15,6 @@ const tagged = (tags: string, test: (tag: string, value: string) => boolean, pro
 export const schema = new Schema({
   nodes: {
     doc: { content: 'block+' },
-    // `spaced`: a pasted <p>, which gets a blank line after it (see `normalized`). Lines copied from the composer itself
-    // (`data-line`) aren't spaced, since their blank lines come with them.
     paragraph: {
       group: 'block',
       content: 'inline*',
@@ -52,9 +41,7 @@ export const schema = new Schema({
     },
     list_item: { content: 'paragraph block*', defining: true, parseDOM: [{ tag: 'li' }], toDOM: () => ['li', 0] },
     text: { group: 'inline' },
-    // Only appears in pasted content; `normalized` turns it into a new line.
     hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },
-    // Inline images: attached (cid:) or remote (http/https).
     image: {
       inline: true,
       group: 'inline',
@@ -92,7 +79,7 @@ export const schema = new Schema({
 const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item } = schema.nodes
 export const parser = Parser.fromSchema(schema)
 
-/** Whether the inline tags in `html` close in the order they opened (browsers repair crossed tags inconsistently). */
+// Browsers repair crossed tags inconsistently.
 function wellNested(html: string) {
   const open: string[] = []
   for (const [, closing, tag] of html.matchAll(/<(\/?)(strong|em|s|code|a)\b/g)) {
@@ -102,7 +89,6 @@ function wellNested(html: string) {
   return !open.length
 }
 
-/** Parses a line of Markdown into inline nodes; with `strict`, returns none if the HTML has crossed tags. */
 function inline(text: string, strict = false): Node[] {
   if (!text) return []
   const container = document.createElement('div')
@@ -128,32 +114,26 @@ function nodesOf(blocks: MarkdownBlock[]): Node[] {
   })
 }
 
-/** Parses Markdown into the editor's document. */
 export function parseMarkdown(markdown: string): Node {
   const content = nodesOf(markdownBlocks(markdown))
   return schema.node('doc', null, content.length ? content : [paragraph.create()])
 }
 
-/** Parses pasted or dropped Markdown into a slice to insert at the caret. */
 export function sliceOfMarkdown(markdown: string): Slice {
   const doc = parseMarkdown(markdown.replace(/\n+$/, ''))
   return new Slice(doc.content, doc.firstChild!.isTextblock ? 1 : 0, doc.lastChild!.isTextblock ? 1 : 0)
 }
 
-/** Whether pasted text is deliberate Markdown rather than plain text that merely contains a `*`. */
 export const looksLikeMarkdown = (text: string) =>
   /^ {0,3}(#{1,3} |> |[-*+] |\d{1,9}[.)] )|\*\*[^*\n]+\*\*|__[^_\n]+__|\[[^\]\n]+\]\([^)\s]+\)|`[^`\n]+`|~~[^~\n]+~~/m.test(text)
 
-/** Whether pasted HTML carries no formatting, as when copied from a code editor; its text may then be Markdown. */
 export const onlyShowsText = (html: string) => !/<(?:b|strong|i|em|a|u|s|del|ul|ol|li|h[1-6]|blockquote|img|table)\b/i.test(html.replace(/<(?:head|style|meta)\b[\s\S]*?(?:<\/(?:head|style)>|>)/gi, ''))
 
-/** Adapts a pasted slice to the composer's line model: each line break starts a new line and a pasted <p> keeps its blank line. */
 export function normalized(slice: Slice): Slice {
   const blocksOf = (fragment: Fragment): Node[] => {
     const out: Node[] = []
     fragment.forEach((node, _, index) => {
       if (node.type === paragraph) {
-        // Split at each break; a trailing break only ends the paragraph.
         const lines: Node[][] = [[]]
         node.forEach((child) => (child.type === schema.nodes.hard_break ? lines.push([]) : lines.at(-1)!.push(child)))
         if (lines.length > 1 && !lines.at(-1)!.length) lines.pop()
@@ -167,29 +147,23 @@ export function normalized(slice: Slice): Slice {
     })
     return out
   }
-  // Inline-only content goes in at the caret, with new lines where it had breaks.
   if (slice.content.firstChild?.isInline) {
     if (!slice.content.content.some((node) => node.type === schema.nodes.hard_break)) return slice
     const lines = blocksOf(Fragment.from(paragraph.create(null, slice.content)))
     return new Slice(Fragment.from(lines), 1, 1)
   }
-  // A slice open at the start or end in a text line joins the line at the caret; anything else is inserted whole.
   const content = blocksOf(slice.content)
   return new Slice(Fragment.from(content), slice.openStart && content[0]?.isTextblock ? slice.openStart : 0, slice.openEnd && content.at(-1)?.isTextblock ? slice.openEnd : 0)
 }
 
-/** `len` characters at document position `pm` correspond one to one to offset `at` in the Markdown or the text. */
 type Anchor = { pm: number; at: number; len: number }
 
-/** A serialized document: the Markdown, the displayed text (what find searches), and anchors mapping positions to each. */
 export type Written = { markdown: string; text: string; anchors: Anchor[]; plain: Anchor[] }
 
-// The order marks open in, outermost first; code holds no formatting and is always innermost.
 const RANK = ['link', 'strong', 'em', 'strike']
 const ranked = (marks: readonly Mark[]) => marks.filter((m) => m.type.name !== 'code').sort((a, b) => RANK.indexOf(a.type.name) - RANK.indexOf(b.type.name))
 // A `_` between two of these never formats (snake_case); next to another `_` it can (__init__).
 const WORD = /[\p{L}\p{N}]/u
-/** A web address and nothing else. */
 export const BARE = new RegExp(`^${URL_PATTERN}$`)
 const ESCAPED = new RegExp(ESCAPABLE)
 
@@ -201,10 +175,9 @@ const STYLES: Style[] = [
   { em: '*', strong: '__' },
   { em: '_', strong: '__' },
 ]
-// The style each line was last serialized with; an unchanged line is serialized the same way again.
 const styles = new WeakMap<Node, Style>()
 
-/** Splits a line into runs with identical marks. Whitespace at a run's ends is moved outside marks its neighbour lacks ("**this **" wouldn't be bold). */
+// Whitespace at a run's ends moves outside marks its neighbour lacks ("**this **" wouldn't be bold).
 function piecesOf(node: Node, start: number) {
   const children: { node: Node; pm: number }[] = []
   node.forEach((child, offset) => children.push({ node: child, pm: start + offset }))
@@ -225,14 +198,12 @@ function piecesOf(node: Node, start: number) {
   return pieces
 }
 
-/** Serializes the document to Markdown that parses back to the same document. */
 export function serialize(doc: Node): Written {
   let markdown = ''
   let text = ''
   let lines = 0
   const anchors: Anchor[] = []
   const plain: Anchor[] = []
-  // Line prefixes of the enclosing blocks: the marker for a block's first line, then for the rest.
   const prefixes: { first: string; rest: string; used: boolean }[] = []
 
   function startLine() {
@@ -243,7 +214,6 @@ export function serialize(doc: Node): Written {
     }
   }
 
-  /** Writes `chars` (at document position `pm`), escaping characters that would format; each run between escapes is an anchor. */
   function write(chars: string, pm: number, escape: (i: number) => boolean) {
     let run = { pm, at: markdown.length, len: 0 }
     plain.push({ pm, at: text.length, len: chars.length })
@@ -267,16 +237,10 @@ export function serialize(doc: Node): Written {
     anchors.push({ pm: pos + 1, at: lineStart, len: 0 })
     plain.push({ pm: pos + 1, at: text.length, len: 0 })
     inlines(node, pos + 1)
-    // An empty quoted line is just ">" without the trailing space.
     if (markdown.length === lineStart && markdown.endsWith('> ')) markdown = markdown.slice(0, -1)
     anchors.push({ pm: pos + node.nodeSize - 1, at: markdown.length, len: 0 })
   }
 
-  /**
-   * Writes a line's runs with their marks, opening and closing marks as rarely as possible. Italic is *so* and bold
-   * **so**; if that wouldn't parse back identically (adjacent marks can be ambiguous), the line is rewritten with _so_
-   * or __so__, using the first style that round-trips.
-   */
   function inlines(node: Node, start: number) {
     const pieces = piecesOf(node, start)
     const formatted = pieces.some((p) => p.marks.some((m) => m.type.name === 'em' || m.type.name === 'strong'))
@@ -296,13 +260,11 @@ export function serialize(doc: Node): Written {
       lineIn(style)
       if (tried.length === 1 || Fragment.from(inline(markdown.slice(lineStart), true)).eq(node.content)) return
     }
-    // No style round-trips exactly (e.g. a plain-text address, which becomes a link); fall back to the default.
     lineIn(STYLES[0])
   }
 
   function line(pieces: Piece[], style: Style) {
     const open: Mark[] = []
-    // The token each mark opened with; it is also the closing token.
     const opened = new Map<Mark, string>()
     const lineStart = markdown.length
     const closeTo = (depth: number) => {
@@ -313,14 +275,12 @@ export function serialize(doc: Node): Written {
     }
     pieces.forEach((piece, i) => {
       const want = piece.marks
-      // Keep open the marks still wanted (as many from the outside as possible); marks that last longest open first.
       let keep = 0
       while (keep < open.length && want.some((m) => m.eq(open[keep]))) keep++
       closeTo(keep)
       const toOpen = want
         .filter((m) => !open.some((o) => o.eq(m)))
         .sort((a, b) => endOf(pieces, i, b) - endOf(pieces, i, a) || RANK.indexOf(a.type.name) - RANK.indexOf(b.type.name))
-      // A link whose text is its own address is written as the bare address, which is also sent as a link.
       const nextPiece = pieces[i + 1]
       const link = toOpen.length === 1 && toOpen[0].type.name === 'link' ? toOpen[0] : undefined
       const words = piece.text
@@ -340,7 +300,6 @@ export function serialize(doc: Node): Written {
         if (piece.node.type.name === 'image') {
           markdown += pictureMarkdown(String(piece.node.attrs.alt), piece.node.attrs.src)
         } else if (piece.node.type === schema.nodes.hard_break) {
-          // Only present in pasted content before `normalized` runs.
           text += '\n'
           markdown += '\n'
         }
@@ -357,10 +316,8 @@ export function serialize(doc: Node): Written {
       const inLink = open.some((m) => m.type.name === 'link')
       const chars = piece.text
       const following = nextPiece?.text?.[0] ?? ''
-      // A bare web address is sent as a link whole, so nothing inside it is escaped (the backslashes would end up in the URL).
       const addresses = inLink ? [] : [...chars.matchAll(new RegExp(URL_PATTERN, 'g'))].map((m) => [m.index, m.index + m[0].length])
       const inAddress = (at: number) => addresses.some(([start, end]) => at >= start && at < end)
-      // Leading spaces form a piece of their own but must not stop list, quote and heading syntax from being escaped.
       const before = markdown.slice(lineStart)
       const leading = /^ *$/.test(before) ? Math.max(lineSyntax(before + chars) - before.length, -1) : -1
       write(chars, piece.pm, (at) => {
@@ -403,14 +360,12 @@ export function serialize(doc: Node): Written {
   return { markdown, text, anchors, plain }
 }
 
-/** Index just past the last consecutive piece, starting at `i`, that carries `mark`. */
 function endOf(pieces: Piece[], i: number, mark: Mark) {
   let end = i
   while (end < pieces.length && pieces[end].marks.some((m) => m.eq(mark))) end++
   return end
 }
 
-/** Plain text as Markdown that renders exactly as written (used when quoting unformatted mail); bare web addresses stay as they are. */
 export function plainAsMarkdown(text: string) {
   const runs = (line: string) =>
     line
@@ -420,20 +375,13 @@ export function plainAsMarkdown(text: string) {
   return serialize(schema.node('doc', null, lines)).markdown
 }
 
-/** Offset of the character to escape when a line starts like a list item, quote or heading; -1 if it doesn't. */
 function lineSyntax(line: string) {
-  // A space after it, as the line's next piece may bring, would make the mark at its end take effect.
   const spaced = `${line} `
   const list = spaced.match(LIST_ITEM)
   if (list) return list[1].length + list[2].length - 1
   return QUOTED.test(spaced) ? spaced.indexOf('>') : HEADING.test(spaced) ? spaced.indexOf('#') : -1
 }
 
-/**
- * The Markdown (or text, depending on `anchors`) offset for document position `pm`. At a boundary between two runs
- * (such as the end of bold text) it returns the end of the first, since typed text there takes its marks; with `after`
- * it returns the start of the next, as for the start of a selection.
- */
 export function toOffset(anchors: Anchor[], pm: number, after = false) {
   let last: Anchor | undefined
   let found: number | undefined
@@ -448,7 +396,6 @@ export function toOffset(anchors: Anchor[], pm: number, after = false) {
   return found ?? (last ? last.at + last.len : (anchors[0]?.at ?? 0))
 }
 
-/** The document position for offset `at` in the Markdown or text; the inverse of `toOffset`. */
 export function toPosition(anchors: Anchor[], at: number) {
   let last: Anchor | undefined
   for (const a of anchors) {
@@ -459,5 +406,4 @@ export function toPosition(anchors: Anchor[], at: number) {
   return last ? last.pm + last.len : (anchors[0]?.pm ?? 1)
 }
 
-/** The displayed text of a Markdown string, which find searches. */
 export const textOf = (markdown: string) => serialize(parseMarkdown(markdown)).text

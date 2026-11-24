@@ -1,11 +1,8 @@
-// Templates, whole messages with their files, saved from the composer and used with ; or ⌘K; and drafts in windows of
-// their own, side by side, each sending through the main window with its Undo.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, body, pickFiles, nextWindow, showWindow, showing, inWindow, compose, sent, paletteItems }) => {
   const seen = []
   const files = (doc = document) => [...doc.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
   const toast = () => $('.toast')?.textContent ?? ''
 
-  // Saving a template.
   await say('Templates: a whole message to start from, files and all', 2200)
   await compose()
   await typeIn(field('Subject'), 'Partner packages for the Spring Cohort')
@@ -24,7 +21,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await until('the composer closed', () => !$('.composer'))
   await sleep(800)
 
-  // Using it with ;.
   await say('Type ; and its name in any message')
   await compose()
   await typeIn(field('To'), 'lena@test.local')
@@ -44,7 +40,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await sent()
   seen.push(`after sending: ${toast()}`)
 
-  // Windows of their own.
   await say('A draft can have a window of its own', 1600)
   await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
   await typeIn($('.palette input'), 'packages', 60)
@@ -78,7 +73,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   seen.push(`window 1 after ⌘↵: ${showing(first) ? 'open' : 'closed'}; main window says “${toast()}”`)
   await say('It goes from the main window, with Undo', 2600)
   await say('Esc closes the other, kept in Drafts')
-  // Back in that window, as a click in it would be.
   b.body().focus()
   await press('Esc', () => b.keyHere('Escape'))
   await until('the second window closed', () => !showing(second))

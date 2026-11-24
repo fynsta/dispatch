@@ -1,10 +1,3 @@
-/*
- * Creating, changing, deleting and answering events (see COPY-FIRST.md). The local copy changes immediately to what the
- * server is expected to have, and the server operations queue in calendars.db's `waiting` table, executed in order right
- * after the call returns. When a calendar's queue is done, it is fetched again to pick up what the server actually made.
- * A new event, or the one taking over a series from an occurrence on, sits in the copy under a stand-in href
- * (`waiting:…`) until then; queued changes to it are applied to the event that was made.
- */
 import { randomUUID } from 'node:crypto'
 import { isAnswer, ownAddresses } from './answers.ts'
 import { accountName } from '../accounts/names.ts'
@@ -32,31 +25,18 @@ import type { Broadcast } from '../events.js'
 import type { CalendarAccount as Account, Target } from './caldav.ts'
 import { phrase } from '../text/i18n.ts'
 
-/**
- * A queued server operation as stored in `waiting`, with the event's `title` for notices. A "this and following" change
- * also stores the stand-in href of the event it `made` and the reminders Dispatch keeps (`ours`, `kept`).
- */
 export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal } | { kind: 'move'; resource: Target; to: string })
 export type Done = { uid: string | null; mail: Mail[] }
 
 const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void; mailGuests: (account: Account, mail: Mail[]) => Promise<void> }>({ changed: () => {}, notice: () => {}, mailGuests: async () => {} })
 const hooks = written.hooks
 
-/**
- * Sets the callbacks: `changed(event)` broadcasts a { type: 'calendar' } event (with `renamed`, { [stand-in occurrence
- * ID]: real ID }, once a stand-in's event exists), `notice(text, alert)` shows a notice and `mailGuests(account, mail)`
- * sends the guests' mail.
- */
 export const onWrite = written.onWrite
 
 let refresh: (id: string, options: { queue: boolean }) => Promise<boolean> = async (): Promise<boolean> => false
 
-/** Sets the function (calendars.ts `refresh`) that re-fetches a calendar once its queued operations are done. */
 export const fetchesWith = (given: typeof refresh) => (refresh = given)
 
-// --- Checked at once
-
-/** The calendar's account and writer; throws when Dispatch can't write to the calendar, or answer invitations in it. */
 function writerFor(calendarId: string, { answering = false } = {}) {
   const calendar = calendarRow(calendarId)
   if (!calendar) throw new Error(t('That calendar no longer exists.'))
@@ -68,7 +48,6 @@ function writerFor(calendarId: string, { answering = false } = {}) {
   return { calendar, account, kind, writer }
 }
 
-/** An occurrence with its resource: { calendar, href, uid, key, was: { start, end }, repeats, ics, etag }. */
 function resourceFor(id: string): Target {
   id = current(id)
   const name = fromId(id)
@@ -78,14 +57,8 @@ function resourceFor(id: string): Target {
   return { ...name, was: { start: occurrence.start, end: occurrence.end ?? occurrence.start }, repeats: occurrence.repeats, ics: row.ics, etag: row.etag }
 }
 
-/** The calendars where events can be created. */
 export const writable = () => list().filter((c) => c.writable)
 
-/**
- * Adjusts a draft's repeat rule to end consistently with its times (see untilFor) and to keep to the last day of short
- * months (see clamped), falling back to the times of `event`. A repeating timed event gets a time zone (this machine's
- * if it has none); without one its occurrences would keep their UTC time and shift on the clock at daylight saving changes.
- */
 function ruled(draft: Draft, event: { allDay?: boolean; timeZone?: string | null; start?: string }): Draft {
   if (!draft.repeat) return draft
   const allDay = draft.allDay ?? event.allDay
@@ -95,7 +68,6 @@ function ruled(draft: Draft, event: { allDay?: boolean; timeZone?: string | null
   return { ...draft, ...(zone && !allDay && draft.start && { timeZone: zone }), repeat: untilFor(repeat, { allDay, zone }) }
 }
 
-/** Applies `work`'s guess of the server's result to the copy; if it fails, the copy waits for the next fetch. */
 function guess(calendarId: string, work: () => Parameters<typeof putInCopy>[1]) {
   try {
     putInCopy(calendarId, work())
@@ -104,13 +76,8 @@ function guess(calendarId: string, work: () => Parameters<typeof putInCopy>[1]) 
   }
 }
 
-// The line by which each occurrence of a Microsoft series names it, whole, so that no longer ID starting with it matches.
 const seriesLine = (series: string) => `${mscal.SERIES}:${series}\r\n`
 
-/**
- * The other resources of the Microsoft series that `resource` belongs to (mscal.ts stores one resource per occurrence),
- * as [{ href, ics, uid, key, start, end }].
- */
 function siblings(calendarId: string, resource: Target) {
   const read = calendarOf(resource.ics)?.events[0]
   const series = read && text(read, mscal.SERIES)
@@ -123,34 +90,21 @@ function siblings(calendarId: string, resource: Target) {
       .all(calendarId, resource.href, seriesLine(series)) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
 }
 
-/**
- * The occurrences of a Microsoft series changed apart, which Exchange doesn't answer with the series, unlike Google:
- * answering all of it answers each alone.
- */
 const apartInExchange = (calendarId: string, others: ReturnType<typeof siblings>) =>
   others.filter((s) => mscal.apart(s.ics)).map((o) => resourceFor(idOf({ ...o, calendar: calendarId })))
 
 const dayMs = (at: string) => Date.parse(at.slice(0, 10))
 
-/** Where a series' occurrence `s` goes when the occurrence `was` moves to `shown`: by the same time. */
 function shiftedWith(s: { start: string; end: string }, was: { start: string }, shown: { start: string }, allDay: boolean) {
   const by = Date.parse(shown.start) - Date.parse(was.start)
   return { start: later(s.start, by), end: later(s.end, by), allDay }
 }
 
-/** Where a series' occurrence `s` goes when `was` changes between all-day and timed: to the same days apart from `shown`'s, as long. */
 function movedAlong(s: { start: string }, was: { start: string }, shown: { start: string; end?: string }, allDay: boolean) {
   const start = later(shown.start, dayMs(s.start) - dayMs(was.start))
   return { start, end: later(start, Date.parse(shown.end ?? shown.start) - Date.parse(shown.start)), allDay }
 }
 
-// --- What the user does
-
-/**
- * Creates an event from a draft (see events.ts) in a calendar. Resolves to { id, done }: `id` is the occurrence shown
- * immediately, `done` a promise of { uid, mail } (the UID the server assigned, null when unknown, and the mail sent to
- * guests) that rejects if the server refuses.
- */
 export async function create(calendarId: string, draft: Draft) {
   const { calendar, account, writer } = writerFor(calendarId)
   const kept = Array.isArray(draft.reminders) ? keptBy(writer?.REMINDERS, draft.reminders) : null
@@ -162,10 +116,6 @@ export async function create(calendarId: string, draft: Draft) {
   return { id: shown ? idOf(shown) : null, done }
 }
 
-/**
- * Changes an occurrence. For a repeating event, `which` is 'one' (this occurrence), 'following' (it and later ones) or
- * 'all'. Resolves to { done } like `create`.
- */
 export async function change(id: string, patch: Draft, { which = 'all' }: { which?: Which } = {}) {
   const resource = resourceFor(id)
   const read = (event(id) as CalendarEvent)
@@ -174,7 +124,6 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
   const kept = Array.isArray(patch.reminders) ? keptBy(writer?.REMINDERS, patch.reminders) : null
-  // Dispatch-kept reminders belong to the event that remains after the change: the new event for "this and following".
   if (kept && which !== 'following') keepReminders(calendar.id, resource.uid, kept.ours)
   const organizer = meOf(account)
   const shown = ruled(patch, read)
@@ -184,7 +133,6 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
     if (split) return { set: [{ href: resource.href, ics: split.ics }, { href: (made as string), ics: split.made.ics }] }
     const changed = changeEvent(resource.ics, resource, shown, { which: which === 'following' ? 'all' : which, organizer }).ics
     const set = [{ href: resource.href, ics: which === 'one' ? mscal.markedApart(changed) : changed }]
-    // A Microsoft series has one resource per occurrence: the affected siblings get the same content and shift by the same amount.
     const { repeat: _r, start: _s, end: _e, allDay, timeZone: _t, ...content } = shown
     const nowAllDay = allDay ?? read.allDay
     for (const s of which === 'one' ? [] : siblings(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)) {
@@ -199,10 +147,8 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   return { done }
 }
 
-/** Deletes an occurrence; `which` works as in `change`. Resolves to { done } like `create`. */
 export async function remove(id: string, { which = 'all', untold = [] }: { which?: Which; untold?: string[] } = {}) {
   const resource = resourceFor(id)
-  // Like Google and Outlook, an invitation is declined rather than deleted, unless it was cancelled.
   const read = (event(id) as CalendarEvent)
   if (!read.mine && !read.cancelled) throw new Error(t('Only its organizer can delete this event. Answer No to decline it.'))
   const { calendar } = writerFor(resource.calendar)
@@ -213,13 +159,11 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
     const gone = which === 'one' ? [] : siblings(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)
     return { set: left ? [{ href: resource.href, ics: left }] : [], dropped: [...(left ? [] : [resource.href]), ...gone.map((s) => s.href)] }
   })
-  // Guests in `untold` (those whose invitation bounced) get no cancellation; if only they are invited, nobody is told.
   return { done: wait(calendar, { kind: 'remove', resource, which, untold, title: read.summary }) }
 }
 
 const movesItself = (from: ReturnType<typeof writerFor>, to: ReturnType<typeof writerFor>) => from.account.id === to.account.id && Boolean(from.writer.move)
 
-/** Refuses with a 409 where `move` couldn't move the event into the calendar, checked before anything else of it is changed. */
 export function mayMove(id: string, calendarId: string) {
   const read = event(id) as CalendarEvent
   if (!movable(read)) throw refusal(409, t('Only its organizer can move this event.'))
@@ -230,12 +174,6 @@ export function mayMove(id: string, calendarId: string) {
   if (eventDraft(read).guests.length || resource.repeats) throw refusal(409, t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
 }
 
-/**
- * Moves an event, all of it, into another calendar. A writer that moves events (Google's) does so within its account,
- * guests and repeats included. Elsewhere the event is made in the other calendar and deleted from its own once made,
- * which an event with guests or repeats can't be: its guests would be invited again, and its series start over.
- * Resolves to { done } like `create`.
- */
 export async function move(id: string, calendarId: string) {
   mayMove(id, calendarId)
   const resource = resourceFor(id)
@@ -248,11 +186,9 @@ export async function move(id: string, calendarId: string) {
     guess(to.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
     follow(id, idOf({ ...resource, calendar: to.calendar.id }))
     const done = wait(from.calendar, { kind: 'move', resource, to: to.calendar.id, title: read.summary })
-    // Fetched either way: refused, its guess in the other calendar goes again.
     return { done: done.finally(() => refresh(to.calendar.id, { queue: false }).then(() => hooks.changed({ type: 'calendar' }))) }
   }
   const made = await create(calendarId, eventDraft(read))
-  // Left at its server until the other calendar has made it, but shown there alone.
   guess(from.calendar.id, () => ({ dropped: [resource.href] }))
   if (made.id) follow(id, made.id)
   const deleted = made.done.then(
@@ -266,16 +202,8 @@ export async function move(id: string, calendarId: string) {
   return { done: deleted }
 }
 
-/** Has the windows follow an event now shown as `to`, so one open stays open. */
 const follow = (id: string, to: string) => hooks.changed({ type: 'calendar', renamed: { [id]: to } })
 
-/**
- * Answers an invitation (accepted, tentative or declined), notifying the organizer unless `tell` is false. For a
- * repeating event, `which` 'one' answers this occurrence only, 'all' every one. Resolves to { done } like `create`. An
- * answer the event already has is skipped, unless a `proposal` of another time ({ start, end, comment }) is given, which
- * only Microsoft calendars accept. `given()` resolves once the server has taken the answer or can't be reached (so it
- * stays queued), and rejects if the server refuses.
- */
 export async function respond(id: string, answer: Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: Proposal | null; which?: Answering } = {}) {
   if (!isAnswer(answer)) throw new Error(t('That is not an answer.'))
   const resource = resourceFor(id)
@@ -300,29 +228,16 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
   return { done, given: () => Promise.race([done, flush(calendar.id)]) }
 }
 
-// --- The queue
-
 const waiting = waitingTable<Action, WaitingRow>(data, 'calendar')
 
 export const waitsIn = waiting.has
 
-// Promise callbacks for each queued action, by its seq.
 const promised: Map<number, { resolve: (done: Done) => void; reject: (error: unknown) => void }> = new Map()
 
-/**
- * A queue entry: the action, the writer's `result` once done, the real event's `uid` once found for a stand-in, and the
- * stand-in's occurrences `shown` before the re-fetch.
- */
 export type Entry = { id: number; calendar: string; action: Action; result?: Written; uid?: string; shown?: OccurrenceRow[] }
 
-/**
- * Runs each calendar's queued actions in order against its server (queue.ts). When the server can't be reached, the
- * rest waits briefly or for the next fetch round (calendars.ts `start`). After a run the calendar is re-fetched and each
- * stand-in's occurrences take the IDs of the event that was made.
- */
 const entryOf = (row: { seq: number; calendar: string; action: Action }): Entry => ({ id: row.seq, calendar: row.calendar, action: row.action })
 
-/** Drops what waits and puts the calendar's copy back as its server has it, with what waited on an event it would have made. */
 function unqueue({ id: seq, calendar, action }: Entry, error: Error) {
   promised.get(seq)?.reject(error)
   promised.delete(seq)
@@ -333,7 +248,6 @@ function unqueue({ id: seq, calendar, action }: Entry, error: Error) {
 
 const calendars = queue({
   name: 'calendars',
-  // Read fresh when its turn comes, because earlier actions may have changed it.
   next(id: string): Entry | undefined {
     const next = waiting.first(id)
     return next && entryOf(next)
@@ -346,7 +260,6 @@ const calendars = queue({
   callOff: (entry: Entry) => (unqueue(entry, new Error(t(CALLED_OFF))), hooks.changed({ type: 'calendar' })),
   async end(id: string, { done, refused, stopped }: Ran<Entry>) {
     if (!done.length && !refused.length) return
-    // Capture the stand-ins' occurrences before the fetch, to map each to the event it became.
     const before = done
       .filter((d) => d.result?.made)
       .map((d) => {
@@ -367,7 +280,6 @@ const calendars = queue({
       d.uid = made.uid
     }
     for (const d of done) {
-      // "This and following" from the first occurrence creates no new event, so the kept reminders stay with the original event.
       if (d.action.kind === 'update' && d.action.kept && !d.result?.made) keepReminders(id, d.action.resource.uid, d.action.kept)
       promised.get(d.id)?.resolve({ uid: before.find((b) => b.id === d.id)?.uid ?? null, mail: d.result?.mail ?? [] })
       promised.delete(d.id)
@@ -389,30 +301,23 @@ const calendars = queue({
   },
 })
 
-/** Whether the queue owns the calendar's copy: an action is waiting for its server or is being run. */
 export const held = (id: string) => calendars.held(id)
 
-/** Resolves once the queues of all reachable calendars are done and the calendars are re-fetched. */
 export const settled = calendars.settled
 
-/** Stores an action for the calendar's server, notifies the windows and starts the queue. Resolves like `create`'s `done`. */
 function wait(calendar: CalendarRow, action: Action) {
   const seq = waiting.add(calendar.id, action)
   const done: Promise<Done> = new Promise((resolve, reject) => promised.set(seq, { resolve, reject }))
-  // Callers that don't await it still learn of a refusal from its notice.
   done.catch(() => {})
   hooks.changed({ type: 'calendar' })
   calendars.soon(calendar.id)
   return done
 }
 
-/** Runs a calendar's queued actions in order unless a run is in progress; resolves to whether anything was done. */
 export const flush = (id: string) => calendars.start(id).then(({ done, refused }) => done.length + refused.length > 0)
 
-/** Like `flush`, but does nothing (false) while a run is in progress. */
 export const retry = (id: string) => (calendars.running(id) ? false : flush(id))
 
-/** Removes a queued action and rejects its promise with `error`. */
 function unwait(seq: number, error: unknown) {
   waiting.drop(seq)
   promised.get(seq)?.reject(error)
@@ -422,7 +327,6 @@ function unwait(seq: number, error: unknown) {
 const occurrencesAt = (id: string, href: string) =>
   (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND href = ?').all(id, href) as OccurrenceRow[])
 
-/** Performs a queued action at the calendar's server and mails the guests; returns the writer's result. */
 async function replay(id: string, action: Action): Promise<Written | void> {
   const { calendar, account, writer } = writerFor(id, { answering: action.kind === 'respond' })
   const resource = action.resource
@@ -434,7 +338,6 @@ async function replay(id: string, action: Action): Promise<Written | void> {
   else if (action.kind === 'move') result = await writer.move!(account, calendar, action.resource, writerFor(action.to).calendar)
   else result = await writer.respond(account, calendar, action.resource, action.answer, { tell: action.tell !== false, which: action.which ?? 'all', ...(action.proposal && { proposal: action.proposal }) })
   log.info('calendars: done at the server', { calendar: id, kind: action.kind })
-  // Later queued actions that reference a stand-in now reference the event that was made; those on the same resource get its new ETag.
   const made = action.kind === 'create' ? { from: action.href, to: result } : action.made && { from: action.made, to: result?.made }
   for (const { seq, action: next } of waiting.of(id).slice(1)) {
     if (!next.resource) continue
@@ -443,7 +346,6 @@ async function replay(id: string, action: Action): Promise<Written | void> {
     else continue
     waiting.set(seq, next)
   }
-  // The change stands even if the mail fails; the user gets a notice.
   try {
     await hooks.mailGuests(account, result?.mail ?? [])
   } catch (error) {
@@ -453,22 +355,16 @@ async function replay(id: string, action: Action): Promise<Written | void> {
   return action.kind === 'create' ? { ...result, made: result ?? {} } : result
 }
 
-/**
- * Puts in the copy each event made that the fetch after it didn't list, as its server answered it, since that fetch
- * took its stand-in away.
- */
 function keepUnlisted(calendarId: string, made: (Written | null | undefined)[]) {
   const unlisted = made.flatMap((m) => (m?.resource && !madeIn(calendarId, m) ? [m.resource] : []))
   if (unlisted.length) putInCopy(calendarId, { set: unlisted })
 }
 
-/** Finds the event a source reported as made (`{ href }` or `{ uid }`) in the fetched calendar; returns { uid } or null. */
 function madeIn(calendarId: string, made: Written | null | undefined): Pick<OccurrenceRow, 'uid'> | null {
   const found = (data()
       .prepare('SELECT uid FROM occurrences WHERE calendar = ? AND (href = ? OR uid = ?) LIMIT 1')
       .get(calendarId, made?.href ?? '', made?.uid ?? '') as Pick<OccurrenceRow, 'uid'> | undefined)
   if (found || !made?.href) return found ?? null
-  // A Microsoft series is the set of its occurrences' resources, each of which carries the series ID.
   const occurrence = (data().prepare(`SELECT href FROM resources WHERE calendar = ? AND instr(${UNFOLDED}, ?) > 0 LIMIT 1`).get(calendarId, seriesLine(made.href)) as Pick<OccurrenceRow, 'href'> | undefined)
   return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href) as Pick<OccurrenceRow, 'uid'> | undefined) ?? null
 }

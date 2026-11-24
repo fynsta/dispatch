@@ -13,10 +13,8 @@ import { composingKey, keyOf } from '../keys'
 import { Kbd } from '../components/Kbd'
 import type { PersonInfo } from '../../../server/api/people.js'
 
-/** The editable fields of a saved contact; `addresses` has the main address first, and `labels` their labels. */
 export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details: ContactDetails }
 
-/** Edit contact form in the person panel; changes are written back to where the contact is stored. ⌘↵ saves, Esc cancels, save errors show under the fields. */
 export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSave: (fields: ContactFields) => Promise<void>; onCancel: () => void }) {
   const [fields, setFields] = useState<Omit<ContactFields, 'details'>>({
     name: info.name,
@@ -47,7 +45,6 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
     run(() => onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), labels: cleanLabels(fields.labels, fields.addresses), details: made.details }))
   }
 
-  // ⌘↵ saves from any field, Esc cancels; ↵ in the address field adds the typed address.
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
     if (composingKey(e)) return
     if (keyOf(e) === '⌘↵') (e.preventDefault(), void submit())

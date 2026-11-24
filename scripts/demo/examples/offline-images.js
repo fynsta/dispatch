@@ -1,5 +1,3 @@
-// The images HTML mail shows from its own parts are kept in the copy, so recent mail reads offline with them. Remote
-// images stay blocked, offline as online.
 async ({ sleep, until, $, say, press, keydown, click, row, network }) => {
   const seen = []
   const rows = () => `rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 50)).join(' | ')}`
@@ -23,7 +21,6 @@ async ({ sleep, until, $, say, press, keydown, click, row, network }) => {
   seen.push(`online, café: ${images().join(' | ')}`)
   await say('Remote images stay blocked until you allow them', 2400)
 
-  // The copy fetches the images of recent mail in its sync round, a little after the HTML.
   await sleep(9000)
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(600)

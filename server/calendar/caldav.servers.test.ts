@@ -21,7 +21,6 @@ const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\
 const event = (uid, summary, at = soon, extra = []) =>
   crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${stamp(Date.now())}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(at + HOUR)}`, `SUMMARY:${summary}`, ...extra, 'END:VEVENT', 'END:VCALENDAR'])
 
-// The test's own requests, beside Dispatch's, to put calendars and events on the server as another app would.
 let account
 let home
 const auth = () => ({ authorization: `Basic ${Buffer.from(`${account.email}:${PASSWORD}`).toString('base64')}` })
@@ -136,7 +135,6 @@ describe('writing', () => {
 
   const shown = () => calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).filter((o) => o.calendar === calendarId)
   const onServer = async (uid) => (await dav(`${path}${uid}.ics`, 'GET')).text()
-  // A write once the server has done it (see writing.ts): what its guests were mailed.
   const done = async (write) => (await write).done
 
   it('makes an event on the server', async () => {
@@ -156,7 +154,6 @@ describe('writing', () => {
       ['Standup', new Date(soon + 48 * HOUR).toISOString()],
     ]
     const changing = writing.change(second.id, { summary: 'Standup, later', start: new Date(soon + 26 * HOUR).toISOString(), end: new Date(soon + 27 * HOUR).toISOString() }, { which: 'one' })
-    // The copy has it before the server, as the server comes to have it.
     await changing
     expect(shown().map((o) => [o.summary, o.start])).toEqual(later)
     await done(changing)
@@ -189,7 +186,6 @@ describe('writing', () => {
   })
 
   it('keeps an event at the second 02:30 when the clocks go back', async () => {
-    // 02:30 on 25 October 2026 is 00:30Z in summer time, then 01:30Z after the clocks go back.
     const second = { start: '2026-10-25T01:30:00.000Z', end: '2026-10-25T02:30:00.000Z', timeZone: 'Europe/Berlin' }
     const night = () => calendars.between(Date.parse('2026-10-24T00:00:00Z'), Date.parse('2026-11-10T00:00:00Z')).filter((o) => o.calendar === calendarId)
     await done(writing.create(calendarId, { summary: 'Once', ...second }))
@@ -202,7 +198,6 @@ describe('writing', () => {
       ['Weekly', '2026-11-01T01:30:00.000Z', '2026-11-01T02:30:00.000Z', 'Gate 3'],
       ['Weekly', '2026-11-08T01:30:00.000Z', '2026-11-08T02:30:00.000Z', 'Gate 3'],
     ])
-    // Its first dragged to 10:00, with all of them: the series moves, and nothing is left changed apart.
     const weekly = night().find((o) => o.summary === 'Weekly')
     const { uid } = reading.event(weekly.id)
     await done(writing.change(weekly.id, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', timeZone: 'Europe/Berlin' }, { which: 'all' }))

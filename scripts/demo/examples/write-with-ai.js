@@ -1,7 +1,3 @@
-// Write with AI: ⌘J in the composer writes a reply from a line of instruction, rewrites what is written, and ⌘Z puts it
-// back. The provider is a stand-in for Anthropic (scripts/demo/ai-stub.mjs) answering with the seed's replies.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, compose, sent }) => {
   const seen = []
   const bar = () => $('.write-bar')

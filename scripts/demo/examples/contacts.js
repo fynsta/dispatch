@@ -1,5 +1,3 @@
-// People in the sidebar, the one picked in the person panel beside, found by typing; and the menu of what can be done
-// with someone, from a contact, their profile in the panel, and a right-click on them in a conversation.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, menu, menuItem }) => {
   const seen = []
   const contacts = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
@@ -13,7 +11,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + r.height / 2 }))
     await sleep(1000)
   }
-  // The sidebar's People until the list has loaded.
   await until('the list', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1500)
 

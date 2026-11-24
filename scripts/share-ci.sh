@@ -1,8 +1,4 @@
 #!/bin/zsh
-# Makes a zip to send someone from CI's latest build for Linux or Windows (scripts/share-ci.sh linux|windows), as
-# share-mac.sh does on the Mac: dist/Dispatch-<version>-<system>.zip holds the AppImage or the installer, your
-# oauth.json so Google's and Microsoft's sign-in work, a setup script that puts it where Dispatch finds it, and
-# assets/share/<system>/'s how-to. CI keeps a build for a week; the newest that passed and is still kept is taken.
 set -euo pipefail
 cd "${0:A:h}/.."
 system=${1:-}

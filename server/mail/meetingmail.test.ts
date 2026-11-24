@@ -17,7 +17,6 @@ const cancelling = {
   location: { displayName: 'Microsoft Teams-Besprechung' },
 }
 
-// Graph as the tests have it: the messages it finds by their Message-ID, and what it says of each.
 let messages
 let asked
 let refuse
@@ -57,7 +56,6 @@ describe('meetingOf', () => {
     })
     expect(asked[0]).toMatchObject({ path: '/v1.0/me/messages', filter: "internetMessageId eq '<AM0PR00MB0001@outlook.com>'", auth: 'Bearer token' })
     expect(asked[1]).toMatchObject({ path: '/v1.0/me/messages/AAMk-message', prefer: 'outlook.timezone="UTC"' })
-    // What Exchange said is kept.
     await meetingOf(account, '<AM0PR00MB0001@outlook.com>')
     expect(asked).toHaveLength(2)
   })

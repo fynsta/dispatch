@@ -1,23 +1,9 @@
-// Mail in Spotlight for Dispatch, through Core Spotlight (see server/spotlight.js, which runs this). One command a run,
-// its input as JSON on stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and exit status 1.
-//
-//   index { items: [{ id, domain, subject, from: { name, address }, to: [address], date, text }] } → {}
-//   remove { ids }        → {}
-//   forget { domains }    → {}, every item of those accounts
-//   clear                 → {}
-//   find { query }        → [id], the items whose subject has `query` in it, to check what Spotlight holds
-//
-// `id` is the dispatch: link that opens the message, which Spotlight hands Dispatch when a result is opened (main.js);
-// `domain` is the account's ID. Core Spotlight files items under the bundle ID the program is signed with, so
-// scripts/harden-mac.sh signs this as com.fynsta.dispatch, and Spotlight shows them as Dispatch's and opens Dispatch.
-
 import CoreSpotlight
 import Foundation
 import UniformTypeIdentifiers
 
 let index = CSSearchableIndex(name: "mail")
 
-/// Waits for Core Spotlight to finish, and answers {} or its error.
 func done(_ start: (@escaping (Error?) -> Void) -> Void) -> Never {
   let finished = DispatchSemaphore(value: 0)
   var failure: Error?
@@ -59,7 +45,6 @@ func item(_ fields: [String: Any]) -> CSSearchableItem? {
     attributes.contentModificationDate = date
   }
   let item = CSSearchableItem(uniqueIdentifier: id, domainIdentifier: domain, attributeSet: attributes)
-  // Until Dispatch says otherwise: a message is in Spotlight for as long as it is kept here.
   item.expirationDate = .distantFuture
   return item
 }

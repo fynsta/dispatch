@@ -15,7 +15,6 @@ let client
 
 beforeAll(async () => {
   await serversReady()
-  // The copy of mail, which keeps what the outbox is to do.
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mute-')))
   account = testAccount()
   client = await seeder(account)
@@ -31,7 +30,6 @@ const put = async (subject, fields = {}, flags = []) => {
   await client.append('INBOX', raw({ to: account.email, subject, ...fields }), flags)
   return (await finding.page(account, 'INBOX')).messages.find((m) => m.subject === subject)
 }
-// What the server has, once what waits in the outbox is done there.
 const subjectsIn = async (folder) => (await outbox.ready(account.id), (await finding.page(account, folder)).messages.map((m) => m.subject).sort())
 const itemOf = (m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 
@@ -43,7 +41,6 @@ describe('mute against Dovecot', () => {
     expect(await subjectsIn('INBOX')).toEqual([])
     expect(mute.list()).toEqual([{ accountId: account.id, threadId: null, ids: ['<storm@test.local>'] }])
 
-    // New mail is announced on the watching connection, before Dispatch's own has seen it arrive.
     const arrived = async (subject, id, parents = []) => {
       const { uid } = await client.append('INBOX', raw({ to: account.email, subject, id, parents }), [])
       return { uid, messageId: id, parents, threadId: null, subject }
@@ -58,7 +55,6 @@ describe('mute against Dovecot', () => {
       ['Reply-all storm', false],
     ])
 
-    // An answer to the reply, which names only the reply, is known by the reply's Message-ID, which muting it added.
     await put('Re: Re: Reply-all storm', { id: '<storm-3@test.local>', parents: ['<storm-2@test.local>'] })
     expect(await filing.sweep(account)).toBe(1)
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
@@ -69,7 +65,6 @@ describe('mute against Dovecot', () => {
     const thread = await put('Release planning', { id: '<release@test.local>', headers: list })
     await put('Build is red', { id: '<red@test.local>', headers: list })
     await put('Lunch?', { id: '<lunch@test.local>' })
-    // Another list whose ID has this one's in it is not this list.
     await put('Dev talk digest', { headers: ['List-Id: <digest.dev.lists.example.org>'] })
     expect(thread.list).toBe('dev.lists.example.org')
 
@@ -88,11 +83,9 @@ describe('mute against Dovecot', () => {
       ['Release planning', false],
     ])
 
-    // What came while Dispatch was not running.
     await put('Weekly sync', { headers: list })
     expect(await filing.sweep(account)).toBe(1)
 
-    // Unmuting a conversation of it leaves the list muted; unmuting the list doesn't.
     mute.unmute([{ items: [itemOf(thread)], ids: ['<release@test.local>'] }])
     expect(mute.list().some((e) => e.list === 'dev.lists.example.org')).toBe(true)
     mute.unmute([], { accountId: account.id, id: 'dev.lists.example.org' })

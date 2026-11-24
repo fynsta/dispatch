@@ -1,12 +1,9 @@
-// Search as you'd say it, with AI off: ? and words become a search in Dispatch's own words, and a search finds events
-// as well as mail, shown above it; a click opens one in the calendar.
 async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click }) => {
   const seen = []
   const search = () => $('form.search input')
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ') || 'none'
   const events = () => [...document.querySelectorAll('section.found[aria-label="Events"] .found-row-what')].map((e) => e.textContent).join(' | ') || 'none'
   const submit = () => press('↵', () => search().form.requestSubmit())
-  // The calendars are fetched once the app has started.
   await sleep(2500)
 
   async function ask(text, label) {

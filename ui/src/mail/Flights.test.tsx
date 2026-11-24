@@ -21,7 +21,6 @@ describe('the flights a message books', () => {
     render(<FlightsCard message={message([{ ...doha, event }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={shown} />)
     expect(screen.getByRole('region')).toHaveAccessibleName('2 flights')
     const first = screen.getByLabelText('Flight QR 124, Zurich to Doha')
-    // Its day torn off, and its times by the clocks at its airports, whatever this Mac's time zone.
     expect(first).toHaveTextContent(/^Wed11Nov/)
     expect(first).toHaveTextContent('ZRH3:10 PM5 h 40DOH10:50 PM')
     expect(first).toHaveTextContent('QR 124Qatar Airways')
@@ -94,7 +93,6 @@ describe('the flights a message books', () => {
     const span = { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' }
     render(<FlightsCard message={message([{ ...doha, span, change: { mail: moved, number: '98', arrives: '2026-11-11T23:30' } }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={add} onOpenMail={open} />)
     const first = screen.getByLabelText('Flight QR 98, Zurich to Doha')
-    // The old struck through, the new under it, and no length the old times made.
     expect(first.querySelectorAll('s')).toHaveLength(2)
     expect(first.querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM 11:30 PM')
     expect(first).toHaveTextContent('ZRH3:10 PMDOH10:50 PM 11:30 PM')

@@ -12,7 +12,6 @@ describe('Graph recurrence', () => {
       pattern: { type: 'relativeMonthly', interval: 1, daysOfWeek: ['friday'], index: 'last' },
       range: { type: 'numbered', startDate: '2026-11-27', numberOfOccurrences: 6, recurrenceTimeZone: 'UTC' },
     })
-    // The last day of the month is the last of any day of the week: Graph has no day number below 1.
     expect(recurrenceOf('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-11-30', 'UTC').pattern).toEqual({
       type: 'relativeMonthly',
       interval: 1,

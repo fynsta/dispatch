@@ -1,5 +1,3 @@
-// Ask your mail (⌘J from the list) about flights: while it searches, then an answer written as a list with bold, its
-// [1]s as buttons. The provider is a stand-in for Anthropic (scripts/demo/ai-stub.mjs) answering with the seed's replies.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, shot }) => {
   const seen = []
 

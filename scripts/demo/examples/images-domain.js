@@ -1,4 +1,3 @@
-// The images-off note allows images from the sender's whole domain, so the next sender there shows them at once.
 async ({ sleep, until, $, say, press, keydown, click, button, row }) => {
   const seen = []
   const note = () => ($('.images-off') ? `note: ${[...document.querySelectorAll('.images-off button')].map((b) => b.textContent.trim()).join(' | ')}` : 'no note')

@@ -1,6 +1,3 @@
-// Every section of Settings with something in it (two accounts, saved searches and splits, snippets, a send-as address,
-// AI and dictation with a provider, an account opened), and what each field, checkbox and button measures, to see that they look alike: one
-// line per kind of control and look, so a section that differs shows as a line of its own. With SHOTS, a still of each.
 async ({ sleep, $, keydown, say, shot }) => {
   const seen = []
   const tab = async (id) => {

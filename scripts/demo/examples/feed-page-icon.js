@@ -1,4 +1,3 @@
-// The icon of the page an item opens, beside its link in the reader.
 async ({ sleep, until, say, click, pointAt }) => {
   const feed = () => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((el) => el.querySelector('.name')?.textContent === 'A Blog')
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))

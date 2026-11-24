@@ -1,7 +1,4 @@
 // @ts-check
-// Clean up mail: the user picks folders, a time frame and says what can go; the quick model reads each
-// message's sender, subject, date and first lines in batches and names those that fit, with a reason; the user looks
-// them over, grouped by reason, before they go to Trash. The next run starts where this one ended.
 
 /** @typedef {import('../dispatch').Dispatch} Dispatch */
 /** @typedef {import('../dispatch').Values} Values */
@@ -11,7 +8,6 @@
 const BATCH = 40
 const AT_ONCE = 4
 const SNIPPET = 160
-// Rough tokens for the cost shown before a run: per message read, per batch's instructions, per message picked.
 const PER_MESSAGE = 70
 const PER_BATCH = 250
 const PER_PICK = 12
@@ -158,12 +154,7 @@ async function cleanUp(dispatch, w) {
   if (ids?.length) await dispatch.mail.trash(picked.map((p) => p.message).filter((m) => ids.includes(m.id)))
 }
 
-/**
- * What the model picks of `messages`, in their order, asking `ask` for a batch at a time, a few at once, and telling
- * `step` how many are done after each; a batch that fails is asked once more. Nothing more is asked once `signal` aborts
- * or a batch fails twice, and that failure is thrown once the batches still out have answered.
- * @param {Summary[]} messages @param {(batch: Summary[]) => Promise<string>} ask @param {(done: number, total: number) => void} step @param {AbortSignal} signal
- */
+/** @param {Summary[]} messages @param {(batch: Summary[]) => Promise<string>} ask @param {(done: number, total: number) => void} step @param {AbortSignal} signal */
 export async function picksOf(messages, ask, step, signal) {
   /** @type {{ message: Summary; reason: string }[]} */
   const picked = []
@@ -201,7 +192,7 @@ export const promptOf = (what, batch) =>
     })
     .join('\n')
 
-/** The messages the model named, by their number in `batch`, each once, with its reason. @param {string} text @param {Summary[]} batch */
+/** @param {string} text @param {Summary[]} batch */
 export function picksIn(text, batch) {
   const seen = new Set()
   return text.split('\n').flatMap((line) => {

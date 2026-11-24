@@ -13,10 +13,6 @@ type Props = Omit<BookedCardProps, 'onOpenMail'>
 
 type Clocks = { timeZone?: string; endTimeZone?: string }
 
-/**
- * A calendar event for a timed booking, titled like Gmail's (which is how an existing event is found again). It runs from
- * the start to `end`, or for `hours` if there is no end time, each by the clock in its zone when known, else this Mac's.
- */
 const timed = (summary: string, start: string, end: string | undefined, hours: number, rest: Partial<EventDraft>, { timeZone, endTimeZone = timeZone }: Clocks = {}): Partial<EventDraft> => {
   const from = instantOf(start, timeZone ?? hereZone())
   return {
@@ -34,13 +30,11 @@ const timed = (summary: string, start: string, end: string | undefined, hours: n
 
 type JourneyKind = 'trains' | 'buses'
 
-/** What a train's and a bus's cards say: one, several, and the title Gmail gives its event, by which the event is found again. */
 const JOURNEYS: Record<JourneyKind, { one: string; many: string; to: string }> = {
   trains: { one: phrase('Train'), many: phrase('{n} trains'), to: phrase('Train to {station}') },
   buses: { one: phrase('Bus'), many: phrase('{n} buses'), to: phrase('Bus to {station}') },
 }
 
-/** One train or bus card: origin and destination with times and platforms, the duration between, the line, coach and seat. */
 function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   const to = t(JOURNEYS[kind].to, { station: journey.to.name })
   const minutes = minutesBetween(journey.departs, journey.arrives, journey.from.timeZone, journey.to.timeZone)
@@ -63,12 +57,10 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
   )
 }
 
-/** Layover between one leg's arrival and the next one's departure; null if they aren't at the same stop or the time is unknown. */
 function change(journey: Journey, next: Journey) {
   return journey.to.name === next.from.name ? layover(journey.arrives, next.departs, journey.to.timeZone, next.from.timeZone) : null
 }
 
-/** A card for each train or bus a message books, with the layover shown between connecting legs. */
 function JourneysCard({ kind, message, summary, version, ...props }: Props & { kind: JourneyKind }) {
   const journeys = useBooked(kind, message, summary, version)
   if (!journeys.length) return null
@@ -85,7 +77,6 @@ function JourneysCard({ kind, message, summary, version, ...props }: Props & { k
   )
 }
 
-/** A table, ticket or appointment card: name and place, day and time under a type label, party size at the right, and details. */
 function Visit({ type, label, kind, booked, party, details, draft, ...props }: { type: 'restaurants' | 'tickets' | 'appointments'; label: string; kind: string; booked: Restaurant | Ticket | Appointment; party?: string; details: ReactNode[]; draft: () => Partial<EventDraft>; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   const venue = 'venue' in booked ? booked.venue : undefined
   return (
@@ -97,7 +88,6 @@ function Visit({ type, label, kind, booked, party, details, draft, ...props }: {
   )
 }
 
-/** Restaurant table bookings. */
 function RestaurantsCard({ message, summary, version, ...props }: Props) {
   const tables = useBooked('restaurants', message, summary, version)
   if (!tables.length) return null
@@ -121,7 +111,6 @@ function RestaurantsCard({ message, summary, version, ...props }: Props) {
   )
 }
 
-/** Tickets for games, concerts and the like; their calendar events are titled by the ticket's own name. */
 function TicketsCard({ message, summary, version, ...props }: Props) {
   const tickets = useBooked('tickets', message, summary, version)
   if (!tickets.length) return null
@@ -144,7 +133,6 @@ function TicketsCard({ message, summary, version, ...props }: Props) {
   )
 }
 
-/** Appointment bookings. */
 function AppointmentsCard({ message, summary, version, ...props }: Props) {
   const appointments = useBooked('appointments', message, summary, version)
   if (!appointments.length) return null
@@ -167,7 +155,6 @@ function AppointmentsCard({ message, summary, version, ...props }: Props) {
   )
 }
 
-/** Bookings other than flights and hotel stays: a card per kind for trains, buses, tables, tickets and appointments. */
 export function BookingsCard(props: Props) {
   const has = (kind: keyof Booked) => Boolean(props.message[kind]?.length)
   return (

@@ -1,12 +1,8 @@
-// Settings → Notifications picking the sound of mail's notifications and of reminders' among Dispatch's own, each played
-// as it is picked. The film has no sound, and notifications themselves are the system's, which a film made offscreen
-// can't show; main.test.js has what they say, and their icons.
 async ({ sleep, until, $, say, press, keydown, click, pointAt }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const select = (label) => [...document.querySelectorAll('.stacked')].find((s) => s.querySelector('span')?.textContent === label)?.querySelector('select')
   const shown = (label) => select(label)?.selectedOptions[0]?.textContent ?? 'none'
-  // Playing is what the window does as a sound is picked: the film has no sound, so it is counted instead.
   const played = []
   HTMLMediaElement.prototype.play = function () {
     played.push(this.src.split('/').pop())

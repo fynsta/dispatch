@@ -1,7 +1,3 @@
-// Flight and stay bookings each message contains (booked and cancelled; for flights also booking codes and named
-// flights), as parsed by flights.ts and hotels.ts, and the meeting an invitation sets, stored alongside the cache. Lets
-// a message's card show what became of them (flightChanges.ts, stayChanges.ts, inviteChanges.ts). cache.ts opens the
-// database (cacheDb.ts); a message no longer cached contributes nothing.
 import { gunzipSync } from 'node:zlib'
 import { database } from './cacheDb.ts'
 import type { TaskMail } from '../api/tasks.js'
@@ -10,10 +6,8 @@ import type { SaidOfStays } from '../bookings/stayChanges.ts'
 import type { SaidOfInvite } from '../calendar/inviteChanges.ts'
 import { displayName } from '../text/addresses.ts'
 
-/** Another message's data plus a link to it (`mail`), its sender address and its send time. */
 export type Besides<S = Said> = S & { mail: TaskMail; address: string; sent: string }
 
-// Columns of each table besides the send time; each holds JSON.
 const KEPT = {
   flights: ['booked', 'cancelled', 'codes', 'named'],
   stays: ['booked', 'cancelled'],
@@ -21,15 +15,12 @@ const KEPT = {
 } as const
 type Table = keyof typeof KEPT
 
-/** Stores the flight data (`booked`, `cancelled`, `codes`, `named`) of the message `messageId`, sent at `sent`. */
 export const keepFlights = (accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: Said) =>
   keep('flights', accountId, messageId, sent, said)
 
-/** Stores the stay data (`booked`, `cancelled`) of the message `messageId`, sent at `sent`. */
 export const keepStays = (accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: SaidOfStays) =>
   keep('stays', accountId, messageId, sent, said)
 
-/** Stores the meeting the invitation or cancellation `messageId`, sent at `sent`, sets. */
 export const keepInvite = (accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: SaidOfInvite) =>
   keep('invites', accountId, messageId, sent, said)
 
@@ -45,19 +36,14 @@ function keep(table: Table, accountId: string, messageId: string | null | undefi
   )
 }
 
-/** Flight data of the other stored messages, oldest first: link (`mail`, a TaskMail), sender address, send time, and what each books, cancels, codes and names. */
 export const flightsBesides = (accountId: string, messageId: string) => besides('flights', accountId, messageId) as Besides[]
 
-/** Flight data of all stored messages, in the shape of flightsBesides. */
 export const keptFlights = (accountId: string) => besides('flights', accountId, null) as Besides[]
 
-/** Stay data of the other stored messages, oldest first, in the shape of flightsBesides. */
 export const staysBesides = (accountId: string, messageId: string) => besides('stays', accountId, messageId) as Besides<SaidOfStays>[]
 
-/** The other stored mail about the meeting `meeting`, oldest first, in the shape of flightsBesides. */
 export const invitesBesides = (accountId: string, messageId: string, meeting: string) => besides('invites', accountId, messageId, meeting) as Besides<SaidOfInvite>[]
 
-/** The stored data of the other messages, oldest first; for invites, those about `meeting` alone. */
 function besides(table: Table, accountId: string, messageId: string | null, meeting?: string) {
   const db = database()
   if (!db) return []
@@ -80,16 +66,10 @@ function besides(table: Table, accountId: string, messageId: string | null, meet
   })
 }
 
-/** Stay data of all stored messages, in the shape of staysBesides. */
 export const keptStays = (accountId: string) => besides('stays', accountId, null) as Besides<SaidOfStays>[]
 
-/**
- * Up to `most` cached messages, newest first, that mention one of `phrases` (flight numbers as mail writes them), have no
- * stored flight data yet and have text or HTML cached: { messageId, date, subject, html, text }.
- */
 export const unreadFlights = (accountId: string, phrases: string[], most = 30) => unread('flights', accountId, phrases, most)
 
-/** Like unreadFlights, for messages mentioning one of `phrases` (booking numbers, or hotels' names) that have no stored stay data yet. */
 export const unreadStays = (accountId: string, phrases: string[], most = 30) => unread('stays', accountId, phrases, most)
 
 function unread(table: Table, accountId: string, phrases: string[], most: number) {

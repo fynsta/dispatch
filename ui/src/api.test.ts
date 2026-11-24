@@ -3,7 +3,6 @@ import type { Summary } from '../../server/api/mail.js'
 
 type Api = typeof import('./api')
 
-/** The module as a window opened with `address` loads it. */
 async function load(address: string): Promise<Api> {
   history.replaceState(null, '', address)
   vi.resetModules()

@@ -33,12 +33,7 @@ import type { Draft, Saved } from '../../../server/api/compose.js'
 import type { Folder } from '../../../server/api/mail.js'
 import type { Invite } from '../../../server/api/calendar.js'
 
-/**
- * Everything App passes to `appCommands`, `AppOverlays`, `AppLayout` and `shortcut`: its hooks' results as returned,
- * plus values App derives itself. Each builder's own type picks what it reads.
- */
 export type AppScope = {
-  // Results of the hooks and helpers.
   data: ReturnType<typeof useData>
   screen: ReturnType<typeof useScreen>
   looking: ReturnType<typeof useView>
@@ -60,11 +55,8 @@ export type AppScope = {
   folderOps: ReturnType<typeof folderActions>
   tour: ReturnType<typeof useTour>
   fileDrop: ReturnType<typeof useFileDrop>
-  /** The room under the toolbar, the sizes panels are dragged to, and what fits beside what. */
   space: Omit<ReturnType<typeof useRoom>, 'panels'> & ReturnType<ReturnType<typeof useRoom>['panels']>
   side: ReturnType<typeof useSidebar>
-  // Derived by App.
-  // Accounts once loaded; App renders nothing before.
   accounts: Account[]
   accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined
@@ -72,13 +64,11 @@ export type AppScope = {
   besideList: boolean
   dictating: boolean
   elsewhere: boolean
-  /** The folder shown, and of it the feed. */
   folderOfView: Folder | undefined
   feedOfView: Folder | undefined
   feedIcons: Map<string, string | null | undefined>
   inContacts: boolean
   inFeeds: boolean
-  /** The section shown, and all enabled sections in rail order. */
   section: SectionId
   sections: Section[]
   kb: (id: string) => '' | JSX.Element

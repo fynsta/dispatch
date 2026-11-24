@@ -8,8 +8,6 @@ import type { Task } from '../../server/api/tasks.js'
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Weber', address: 'anna@acme.de' }
 
-// Tasks work from today, whenever the tests run: these are days around today, here.
-// Read again before each test, so one that starts after midnight isn't given yesterday.
 let today = new Date()
 beforeEach(() => (today = new Date()))
 const dayOf = (days: number) => {
@@ -46,10 +44,8 @@ const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title'
 const groups = () => [...document.querySelectorAll('.task-group')].map((n) => n.textContent?.replace(/\s+/g, ' ').trim())
 const picked = () => document.querySelector('.tasks-list .task[data-selected] .task-title')?.textContent
 const toast = () => screen.getByRole('status')
-/** The lists Settings → Task lists shows, by name. */
 const sheetRows = () => [...document.querySelectorAll('.task-lists .source-about > span:first-child')].map((n) => n.textContent)
 let server: FakeServer
-/** What was asked to change the task `id`, first first. */
 const patches = (id: string) => server.calls.filter((c) => c.method === 'PATCH' && c.path === `tasks/${id}`)
 
 async function openTasks(server?: FakeServer) {
@@ -166,7 +162,6 @@ describe('the Tasks view', () => {
     await waitFor(() => expect(patches('t22')[0]?.body).toEqual({ parent: 't1' }))
   })
 
-  // A real keyboard sends keyCode with the key, which fireEvent leaves out unless given.
   it('leaves Tab to move the focus when the task picked has none above to be a step of', async () => {
     await openTasks()
     expect(picked()).toBe('Check the cost estimate')
@@ -211,7 +206,6 @@ describe('the Tasks view', () => {
     await openTasks()
     press('/')
     const field = await screen.findByRole('textbox', { name: 'Search tasks' })
-    // In the window's head, where Mail's search is, and the only search there.
     expect(field.closest('header.top')).toBeTruthy()
     expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
     fireEvent.change(field, { target: { value: 'notes' } })
@@ -275,7 +269,6 @@ describe('the Tasks view', () => {
       if (!document.querySelector('.palette')) press('k', { metaKey: true })
       return [...document.querySelectorAll('.palette [role=option]')].find((o) => o.firstElementChild?.textContent === name)
     }
-    // C makes a task here, and ⇧P a contact anywhere.
     expect(option('Compose')?.querySelector('kbd')).toBeNull()
     expect(option('New contact')?.querySelector('kbd')).toHaveTextContent('⇧P')
     expect(option('Reply')).toBeUndefined()
@@ -321,7 +314,6 @@ describe('the Tasks view', () => {
     press('Escape')
     await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Task' })).toBeNull())
     expect(document.querySelector('.task-page')).toBeNull()
-    // The keys stay where they were, and the next task picked shows on its page.
     expect(picked()).toBe('Check the cost estimate')
     press('j')
     await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Task' })).toBeInTheDocument())
@@ -349,7 +341,6 @@ describe('the Tasks view', () => {
     release()
     await waitFor(() => expect(document.querySelector('.reader')?.textContent).toContain('Re: Q4 roadmap review'))
     expect(firstShown('.tasks-view')).toBeNull()
-    // Back goes to Tasks.
     press('Escape')
     await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
     expect(firstShown('.reader')).toBeNull()
@@ -375,7 +366,6 @@ describe('a task made in an account’s list', () => {
     await openTasks(server)
     expect(rows()).toEqual(['Book the room', 'Make the passport appointment'])
     expect(picked()).toBe('Book the room')
-    // The server made it, under an ID of its own, made later than the appointment, so listed after it.
     server.tasks = [...server.tasks.filter((t) => t.id !== 'w1'), task('t9', 'Book the room', { due: dayOf(0), created: '2026-10-09T09:00:00.000Z' })]
     act(() => emit({ type: 'tasks', renamed: { w1: 't9' } }))
     await waitFor(() => expect(rows()).toEqual(['Make the passport appointment', 'Book the room']))
@@ -388,7 +378,6 @@ describe('a task made in an account’s list', () => {
     server.tasks = [...server.tasks.filter((t) => t.id !== 't1'), task('w1', 'Book the room', { due: dayOf(0) })]
     await openTasks(server)
     server.tasks = [...server.tasks.filter((t) => t.id !== 'w1'), task('t9', 'Book the room', { due: dayOf(0), created: '2026-10-09T09:00:00.000Z' })]
-    // As the screen changes, before effects have run: a mutation observer's callback comes between a commit and its effects.
     const seen: (string | null | undefined)[] = []
     const watch = new MutationObserver(() => {
       if (rows()[0] === 'Make the passport appointment') seen.push(picked())
@@ -513,7 +502,6 @@ describe('a task’s menu', () => {
     await waitFor(() => expect(document.querySelector('.week-day.today .day-task')).toBeTruthy())
     fireEvent.contextMenu(document.querySelector('.week-day.today .day-task')!, { clientX: 300, clientY: 120 })
     expect(items()[0]).toBe('Open in Tasks')
-    // Tasks' keys do something else in the calendar.
     expect(items()).toContain('Done')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Tasks' }))
     await waitFor(() => expect(picked()).toBe('Check the cost estimate'))
@@ -712,7 +700,6 @@ describe('managing task lists', () => {
     fireEvent.click(screen.getByRole('button', { name: /Delete Shopping/ }))
     await waitFor(() => expect(heading('Shopping')).toBeUndefined())
     expect(server.tasks.map((t) => t.title)).not.toContain('Buy stamps')
-    // The last list on this Mac stays; an account's can't be renamed here.
     fireEvent.contextMenu(heading('On this Mac'))
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New task in it…', 'New list…', 'Rename…', 'Color…', 'Hide'])
   })
@@ -791,7 +778,6 @@ describe('tasks in the calendar', () => {
     server.calendars = [{ id: 'c1', source: 'subscription', name: 'Team', color: '#1badf8', writable: false, hidden: false, error: null, checked: null, url: 'https://team.example/cal.ics' }]
     await start(server)
     go('c')
-    // Tomorrow's task is in this week unless today is the week's last day.
     await waitFor(() => expect(document.querySelector('.week-day.today')).toBeTruthy())
     const days = [...document.querySelectorAll('.week-day')]
     const tasks = days.findIndex((d) => d.classList.contains('today')) < days.length - 1 ? 3 : 2
@@ -813,7 +799,6 @@ describe('tasks in the calendar', () => {
     await waitFor(() => expect(document.querySelector('.week-day.today .day-task')).toBeTruthy())
     const days = [...document.querySelectorAll<HTMLElement>('.week-day')]
     const at = days.findIndex((d) => d.classList.contains('today'))
-    // The day after today, or before it where today is the week's last.
     const other = at < days.length - 1 ? at + 1 : at - 1
     const data = new Map<string, string>()
     const dataTransfer = { get types() { return [...data.keys()] }, setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', dropEffect: '' }
@@ -872,7 +857,6 @@ describe('tasks in the calendar', () => {
     fireEvent.click(list)
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ calendarTasksHidden: ['local'] })
     await waitFor(() => expect(document.querySelector('.week .day-task')).toBeNull())
-    // Beside the mail too.
     go('i')
     press('d')
     await waitFor(() => expect(document.querySelector('.day-panel')).toBeTruthy())

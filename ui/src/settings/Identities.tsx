@@ -31,7 +31,6 @@ const hintFor = (account: Account) => {
       : t('An alias or another address your mail server lets you send from.')
 }
 
-/** Keeps only valid addresses, lower-cased and deduplicated per account. */
 const cleaned = (typed: Record<string, Typed[]>) =>
   Object.fromEntries(
     Object.entries(typed).map(([id, list]) => [
@@ -42,10 +41,6 @@ const cleaned = (typed: Record<string, Typed[]>) =>
     ]),
   )
 
-/**
- * Settings section for the extra send-as addresses of each account and their signatures. Saved when the section
- * unmounts. Gmail's addresses come from the server; the others are typed here.
- */
 export function IdentitySettings({
   accounts,
   identities,

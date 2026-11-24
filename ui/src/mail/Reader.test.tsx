@@ -16,7 +16,6 @@ import { keyOf } from '../keys'
 import type { Message, Summary } from '../../../server/api/mail.js'
 import { ownBy } from '../../../server/text/addresses.ts'
 
-// The window that opens the UI hands it the server's token, which links to attachments carry.
 vi.hoisted(() => sessionStorage.setItem('token', 'secret'))
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -25,7 +24,6 @@ const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
 const shop = { name: 'Shop News', address: 'news@shop.example' }
 const self = { name: 'Me', address: 'me@example.com' }
 
-/** The reader of `messages`, with images from the senders and domains in `imagesFrom` and the user's `own` organisation shown, as the app gives it them. */
 function open(messages: Summary[], { always = false, imagesFrom = [], own = [], scroller, ...props }: Partial<ComponentProps<typeof Reader>> & { always?: boolean; imagesFrom?: string[]; own?: string[]; scroller?: HTMLElement } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
   const server = new FakeServer({ accounts: [me], mail: messages }).install()
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
@@ -45,7 +43,6 @@ const folded = () => [...document.querySelectorAll<HTMLElement>('.reader-message
 const fetched = (server: FakeServer) => server.requests('GET message').map((c) => Number(c.params.get('uid')))
 const frame = () => screen.getByTitle('Message') as HTMLIFrameElement
 
-/** A conversation of three: an old one read, an unread reply, and my answer, newest. */
 function conversation() {
   return [
     mail({ subject: 'Lunch?', messageId: '<1@test>', from: anna, seen: true, date: day(1), snippet: 'Do you have time?' }),
@@ -158,7 +155,6 @@ describe('the conversation', () => {
   })
 
   it('opens at the top of its page, not where the list it was opened from was scrolled to', () => {
-    // The list and the reader scroll in the same pane, which keeps its place as one replaces the other.
     const scroller = document.createElement('main')
     scroller.scrollTop = 1072
     open([mail({ seen: true, date: day(1) }), mail({ seen: true, date: day(2) })], { scroller })
@@ -168,7 +164,6 @@ describe('the conversation', () => {
   describe('opened at its newest message, in a pane 782 high', () => {
     const messages = Array.from({ length: 12 }, (_, i) => mail({ seen: true, date: day(i + 1) }))
     const newest = messages.at(-1)!
-    /** Opens the conversation with its newest message laid out `top` down the pane, as a window would lay it out; returns the messages scrolled to. */
     function openWithNewestAt(top: number) {
       const scroller = document.createElement('main')
       Object.defineProperty(scroller, 'clientHeight', { value: 782 })
@@ -269,7 +264,6 @@ describe('the conversation', () => {
   })
 
   describe('with more recipients than fit on a line', () => {
-    // jsdom lays nothing out: a line is 200px wide, its names start 20px in, and each name is 60px with 4px between.
     beforeEach(() => {
       const width = (e: HTMLElement) => (e.classList.contains('recipients-person') ? 60 : e.classList.contains('recipients-count') ? 28 : 0)
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
@@ -326,8 +320,6 @@ describe('the conversation', () => {
   it('selects the title, and nothing below it, at a double-click beside it', () => {
     open([mail({ subject: 'WG: Team Weekly' })])
     const title = screen.getByRole('heading', { name: 'WG: Team Weekly' })
-    // jsdom lays nothing out, so it selects nothing at a double-click: given here is what Chromium selects at one in the
-    // space right of the title, from the title's end to the start of the message below, which copies as two newlines.
     const gap = document.createRange()
     gap.setStart(title.firstChild!, 'WG: Team Weekly'.length)
     gap.setEnd(opened()[0].querySelector('.avatar')!, 0)
@@ -715,7 +707,6 @@ describe('a message', () => {
   })
 
   it('keeps the files to one line, with +N more opening the rest', async () => {
-    // jsdom lays nothing out: the row is 500 px wide and a card 200, so two fit beside +N more.
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('message-files-row') ? 500 : 0
     })
@@ -741,7 +732,6 @@ describe('a message', () => {
     const [csv, pdf] = [await screen.findByRole('link', { name: /q3\.csv/ }), screen.getByRole('link', { name: /report\.pdf/ })]
     expect(c.current!.act('files')).toBe(true)
     expect(csv).toHaveFocus()
-    // The row reads `key`, which fireEvent sets as a real keyboard does.
     fireEvent.keyDown(csv, { key: 'ArrowRight' })
     expect(pdf).toHaveFocus()
     fireEvent.keyDown(pdf, { key: 'ArrowRight' })
@@ -851,7 +841,6 @@ describe('signed and encrypted mail', () => {
 })
 
 describe('find', () => {
-  /** The CSS Custom Highlight API, as Chromium has it and jsdom doesn't, in `view`: what is marked, by name. */
   function highlights(view: Window = window) {
     const marked = new Map<string, Set<Range>>()
     const own = (view as Window & { CSS?: typeof CSS }).CSS
@@ -880,7 +869,6 @@ describe('find', () => {
     act(() => void c.current!.act('find'))
     expect(field()).toHaveFocus()
     fireEvent.change(field(), { target: { value: 'lunch' } })
-    // The folded message opens, so what it says is found too.
     await waitFor(() => expect(folded()).toHaveLength(0))
     await waitFor(() => expect(count()).toBe('1 of 3'))
     expect(marked('find-current')).toEqual(['Lunch'])
@@ -901,7 +889,6 @@ describe('find', () => {
   })
 
   it('goes to a footnote and back', async () => {
-    // Substack's footnotes, as its feeds carry them.
     const note =
       '<p>The median margin gap<a class="footnote-anchor" id="footnote-anchor-1" href="#footnote-1" target="_self">1</a> drops.</p>' +
       '<div class="footnote"><a id="footnote-1" href="#footnote-anchor-1" class="footnote-number" target="_self">1</a><div class="footnote-content"><p>Between major statewide contests.</p></div></div>'
@@ -919,13 +906,11 @@ describe('find', () => {
     expect(click(number)).toBe(false)
     expect(mark.scrollIntoView).toHaveBeenCalled()
     expect(mark).toHaveClass('dispatch-arrived')
-    // The ↩ at the note's end goes back too.
     const back = doc.querySelector('.footnote-content p a')!
     expect(back).toHaveAccessibleName('Back to the text')
     mark.classList.remove('dispatch-arrived')
     expect(click(back)).toBe(false)
     expect(mark).toHaveClass('dispatch-arrived')
-    // A right-click on either shows no menu, as their addresses are only places in the mail.
     fireEvent.contextMenu(mark)
     expect(screen.queryByRole('menu')).toBeNull()
   })
@@ -937,7 +922,6 @@ describe('find', () => {
   })
 
   it('lays out mail in standards mode, so a short one shrinks its frame', async () => {
-    // In quirks mode the root is never shorter than the frame, so the frame kept its first height under a short mail.
     open([mail({ messageId: '<short@test>' })], {}, { '<short@test>': { html: '<!doctype html><p>Short.</p>' } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
     expect(frame().contentDocument!.compatMode).toBe('CSS1Compat')
@@ -957,7 +941,6 @@ describe('find', () => {
   })
 })
 
-/** The system set to the dark scheme or not, which `set` switches as the system would. */
 function prefersDark(dark: boolean) {
   const listeners = new Set<() => void>()
   const scheme = { matches: dark, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f) }
@@ -1005,7 +988,6 @@ describe('HTML mail', () => {
     expect(doc).toContain('<h1>Sale</h1>')
   })
 
-  // A mail's own @font-face may not reach the local server's API through the app's font.
   it("lets the frame load the app’s font files only", async () => {
     const { message, bodies } = html('<p>Sale</p>')
     open([message], {}, bodies)
@@ -1071,8 +1053,6 @@ describe('HTML mail', () => {
     expect(onTrust).not.toHaveBeenCalled()
   })
 
-  // Chromium keeps a document's <meta> policy when the document is written again, so the images would stay blocked in
-  // the same frame; jsdom enforces no policy, so the test checks that the frame is a new one.
   it('shows the images in a new frame, free of the policy that blocked them', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     open([message], {}, bodies)
@@ -1209,7 +1189,6 @@ describe('HTML mail', () => {
     expect(framed(frame())).toContain('<table bgcolor="#12171b">')
   })
 
-  // jsdom evaluates no media queries, so this checks the frame's color-scheme, which Chromium answers them from.
   it('shows mail as sent without its own dark styles in the dark scheme', async () => {
     prefersDark(true)
     const { message, bodies } = html('<style>@media (prefers-color-scheme: dark) { .page { background: #262626 !important } }</style><p class="page">Booking reference</p>')
@@ -1310,7 +1289,6 @@ describe('HTML mail', () => {
   })
 
   it('keeps an image in the shape its width and height give, not its file’s', () => {
-    // Qatar Airways' divider: a 12 px square file drawn 396 × 1, which height: auto made a 396 px grey square.
     const doc = new DOMParser().parseFromString('<img id="divider" src="https://x.example/divider_12.png" width="396" height="1"><img id="wide" width="100%" height="1">', 'text/html')
     keepSizes(doc)
     const style = (id: string) => doc.getElementById(id)!.style
@@ -1318,8 +1296,6 @@ describe('HTML mail', () => {
   })
 
   it('fits a wide article video to the reader without shrinking the text', () => {
-    // Lateral Thinking's article declares its videos 1920 × 1080; jsdom cannot measure layout, so check the rule
-    // that constrains the video before the reader measures the page for zoom.
     const host = document.createElement('div')
     host.innerHTML = `${frameStyle(false, 16)}<video width="1920" height="1080"></video>`
     document.body.append(host)
@@ -1330,7 +1306,6 @@ describe('HTML mail', () => {
   })
 
   it('hides buttons that no form takes, as the script-free frame leaves them doing nothing', () => {
-    // Substack's feed puts a share and an enlarge button over every image, which only its own scripts work.
     const host = document.createElement('div')
     host.innerHTML = `${frameStyle(false, 16)}<button id="loose" type="button">Enlarge</button><form><button id="inside">Subscribe</button></form><button id="named" form="f">Send</button>`
     document.body.append(host)
@@ -1340,8 +1315,6 @@ describe('HTML mail', () => {
   })
 
   it('never scrolls up and down in the frame, as scrolling up and down is the reader’s', () => {
-    // A frame able to, even by the few pixels a sideways scrollbar took, took gestures begun on it from the reader in
-    // Chromium; jsdom scrolls nothing, so this checks the rule that keeps it from scrolling.
     const host = document.createElement('div')
     host.innerHTML = frameStyle(false, 16)
     document.body.append(host)
@@ -1357,14 +1330,12 @@ describe('HTML mail', () => {
   })
 
   it('leaves no part of a mail editable', () => {
-    // Qatar Airways' mail sets contenteditable on its body, which made a click on a link place a caret instead.
     const doc = new DOMParser().parseFromString('<body contenteditable="true"><a href="https://example.com/">a</a><div contenteditable>b</div></body>', 'text/html')
     readOnly(doc)
     expect(doc.querySelector('[contenteditable]')).toBeNull()
   })
 
   it('makes a web address written as text a link, but not one in a link, a style or a field', () => {
-    // As the ESTA's status mail writes it: an address in the text, no <a> around it.
     const doc = new DOMParser().parseFromString(
       '<body>Please visit https://esta.cbp.dhs.gov/esta\r\n\tto check your application. <a href="https://x.test/">https://x.test/</a><style>a{background:url(https://y.test/a.png)}</style><textarea>https://z.test/</textarea></body>',
       'text/html',
@@ -1380,7 +1351,6 @@ describe('HTML mail', () => {
 
 describe('links in mail', () => {
   const ELSTER = 'https://www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php'
-  /** HTML mail with `body`, in its frame as Chromium would show it; and a click on a link, true where it would open. */
   async function inFrame(body: string, message: Partial<Message> = {}, props: Partial<ComponentProps<typeof Reader>> = {}, { item = {}, prepare }: { item?: Partial<Summary>; prepare?: (server: FakeServer) => void } = {}) {
     vi.stubGlobal('open', vi.fn())
     const { server } = open([mail({ messageId: '<links@test>', ...item })], props, { '<links@test>': { html: body, ...message } }, prepare)
@@ -1429,7 +1399,6 @@ describe('links in mail', () => {
     expect(within(ask).getByTitle(ELSTER)).toHaveTextContent('www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php')
     expect(ask.querySelector('.site')).toHaveTextContent(/^www\.dojoshubukan\.com$/)
     expect(ask).toHaveTextContent(hints[0])
-    // Not opening is what ↵ does, on the button focused.
     expect(within(ask).getByRole('button', { name: /Don’t open/ })).toHaveFocus()
     fireEvent.click(within(ask).getByRole('button', { name: /Don’t open/ }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
@@ -1570,7 +1539,6 @@ describe('dismissing a warning', () => {
     const note = await screen.findByRole('note', { name: 'Reasons to be careful' })
     expect(note).toHaveTextContent(hints[0])
     expect(note).not.toHaveTextContent(hints[1])
-    // Trusted already, they are offered only this message.
     fireEvent.click(within(note).getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('button', { name: /Always trust/ })).toBeNull()
   })
@@ -1582,12 +1550,10 @@ describe('keys in HTML mail', () => {
   beforeEach(() => (heard.length = 0, window.addEventListener('keydown', hear)))
   afterEach(() => window.removeEventListener('keydown', hear))
 
-  /** A mail with a survey's field in its frame, and the keydowns the window gets from it. */
   async function survey() {
     open([mail({ messageId: '<survey@test>' })], {}, { '<survey@test>': { html: '<p id="text">Quick survey</p><input id="answer">' } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
     const doc = frame().contentDocument!
-    // As the keyboard sends it: keyDown on the element in the frame's own realm, with its keyCode and code.
     const type = (id: string, key: string) =>
       doc.getElementById(id)!.dispatchEvent(new (doc.defaultView as typeof globalThis).KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, bubbles: true, cancelable: true }))
     return type
@@ -1618,7 +1584,6 @@ describe('a message in another language', () => {
   const said = 'Bonjour, merci pour ton message.'
   const bodies = (language: string) => ({ '<fr@test>': { text: said, language } })
   const translator = { by: 'apple' as const, translates: () => true }
-  // Translates each text it is sent from `words`, and leaves the rest as it is.
   const answering = (words: Record<string, string>) => (call: Call) =>
     new Response((call.body.texts as string[]).map((text, index) => `${JSON.stringify({ index, text: words[text] ?? text })}\n`).join(''))
 
@@ -1640,7 +1605,6 @@ describe('a message in another language', () => {
     expect(await screen.findByText('See you tomorrow.')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: /Meeting/ })).toBeInTheDocument()
     expect(screen.getByText('See you Monday?')).toBeInTheDocument()
-    // The user's own message keeps its row as written.
     expect(screen.getByText('Yes, Monday works.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
     expect(await screen.findByRole('heading', { name: /Réunion/ })).toBeInTheDocument()
@@ -1678,7 +1642,6 @@ describe('a message in another language', () => {
     ['translates it once its language is downloaded', true],
     ['offers the download again when Apple’s prompt is cancelled', false],
   ])('%s', async (_, agrees) => {
-    // A text of its own, as the one translated above is shown from what was kept.
     const another = mail({ from: anna, seen: true, messageId: `<fr-${agrees}@test>` })
     let downloaded = false
     const text = `${said} ${agrees}`
@@ -1738,7 +1701,6 @@ describe('a message in another language', () => {
     fireEvent.contextMenu(german.parentElement!, { clientX: 40, clientY: 40 })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Translate' }))
     expect(await screen.findByText('See you tomorrow!')).toBeInTheDocument()
-    // Esc closes the note alone: the app's keys, which would leave the conversation, never hear it.
     const appKeys = vi.fn()
     window.addEventListener('keydown', appKeys)
     fireEvent.keyDown(document.body, { key: 'Escape' })

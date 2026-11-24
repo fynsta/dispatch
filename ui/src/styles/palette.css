@@ -1,6 +1,3 @@
-/* The command palette, feed items, key caps, tooltips, Show original, the mailbox's auto-reply and filters, shared mailboxes. */
-
-/* Command palette. */
 .palette {
   width: min(620px, 92vw);
   overflow: hidden;
@@ -46,7 +43,6 @@
   background: var(--selected);
 }
 
-/* The page a feed's item is about, above what the feed says of it. */
 .item-link {
   display: inline-flex;
   align-items: center;
@@ -89,8 +85,6 @@
   color: var(--fg);
 }
 
-/* The page elsewhere a post is about, as Daring Fireball's linked ones are: as wide as the post, as it is what the post
-   is about. */
 .linked-page {
   display: flex;
   align-items: center;
@@ -133,7 +127,6 @@
   color: var(--fg);
 }
 
-/* Before what it waits for, where a row's first span would stretch it across the row. */
 .palette-item > span.spinner {
   flex: none;
 }
@@ -167,7 +160,6 @@
   animation: toast-plane 640ms var(--ease-out) backwards;
 }
 
-/* It darts in from below left, as if just thrown. */
 @keyframes toast-plane {
   from {
     opacity: 0;
@@ -199,10 +191,8 @@
   color: inherit;
 }
 
-/* Tips for icon buttons and other titled controls, drawn by Tooltip.tsx instead of the browser. */
 .tooltip {
   position: fixed;
-  /* Laid out from the window's corner, so it is as wide as its words before it is placed. */
   left: 0;
   top: 0;
   z-index: 30;
@@ -223,7 +213,6 @@
 
 .tooltip > span {
   min-width: 0;
-  /* Lines of their own where the title has them, as the scopes of a permission do, and long addresses broken anywhere. */
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -234,7 +223,6 @@
   color: inherit;
 }
 
-/* Show original. */
 .sheet.source {
   width: min(900px, 94vw);
 }
@@ -259,7 +247,6 @@
 }
 
 
-/* The time a message comes back if nobody answers, with a way to take it off. */
 .reminder {
   display: inline-flex;
   align-items: center;
@@ -270,7 +257,6 @@
   color: var(--accent);
 }
 
-/* The mailbox's auto-reply and filters. */
 .mailbox fieldset {
   border: 0;
   margin: 0;
@@ -400,7 +386,6 @@
   gap: var(--s2);
 }
 
-/* A Microsoft account's shared mailboxes, and the field that adds one. */
 .shared-mailboxes {
   display: flex;
   flex-direction: column;

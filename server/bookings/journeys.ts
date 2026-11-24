@@ -4,18 +4,12 @@ import { placesOf, type Guess } from './places.ts'
 import { instantOf } from '../text/zones.ts'
 import type { Journey } from '../api/mail.js'
 
-/* What a train journey (trains.ts) and a bus journey (buses.ts) share, whose schema.org trips name alike parts differently. */
+const LONGEST_JOURNEY_HOURS = 30
 
-// Maximum journey length in hours; a misread date could otherwise make a week-long one.
-const LONGEST_HOURS = 30
-
-/** A journey as read from markup or text, before validation. */
 export type Found = { line?: any; operator?: any; from?: { name?: any; platform?: any }; to?: { name?: any; platform?: any }; departs?: any; arrives?: any; coach?: any; seat?: any; reference?: any }
 
-/** How a schema.org trip names a journey's parts: TrainTrip's trainNumber and departureStation, BusTrip's busNumber and departureBusStop. */
 export type Trip = { number: string; name?: string; company: string; departure: string; arrival: string }
 
-/** A reservation's journey as `trip` names its parts. A number may already hold the line's kind ("ICE 599"), or `name` holds it. */
 export function reservation(item: Item, trip: Trip): Found {
   const made = first(item.reservationFor) ?? {}
   const seat = first(first(item.reservedTicket)?.ticketedSeat) ?? {}
@@ -35,7 +29,6 @@ export function reservation(item: Item, trip: Trip): Found {
   }
 }
 
-/** Validates and normalizes a found journey; null when the stops or departure time are unclear, or `needsLine` and it names none. */
 export function clean(leg: Found, needsLine: boolean): Journey | null {
   const from = stop(leg.from)
   const to = stop(leg.to)
@@ -56,17 +49,15 @@ export function clean(leg: Found, needsLine: boolean): Journey | null {
     from: { ...from, ...where(fromAt) },
     to: { ...to, ...where(toAt) },
     departs,
-    ...(hours > 0 && hours <= LONGEST_HOURS && { arrives }),
+    ...(hours > 0 && hours <= LONGEST_JOURNEY_HOURS && { arrives }),
     ...(coach && { coach }),
     ...(seat && { seat }),
     ...(reference && A_REFERENCE.test(reference) && { reference }),
   }
 }
 
-/** The journeys a mail books and cancels, each leg that found no clock given that of a leg it connects to (see clockedAlong). */
 export const connected = ({ booked, cancelled }: { booked: Journey[]; cancelled: Journey[] }) => ({ booked: clockedAlong(booked), cancelled: clockedAlong(cancelled) })
 
-/** The legs, each that found no clock given that of a station it shares with another leg; clean gives a leg's ends one clock or none. */
 function clockedAlong(legs: Journey[]): Journey[] {
   const zoneAt = new Map(legs.flatMap((l) => [l.from, l.to]).flatMap((s) => (s.timeZone ? [[plain(s.name), s.timeZone] as const] : [])))
   const clocked = legs.map((l) => {
@@ -82,8 +73,6 @@ function stop(value: Found['from'] = {}) {
   return name && /\p{L}{2}/u.test(name) ? { name, ...(platform && { platform }) } : null
 }
 
-/** A stop's city, country and clock, as far as placesOf knows them. */
 const where = ({ city, country, timeZone }: Partial<Guess>) => ({ ...(city && { city }), ...(country && { country }), ...(timeZone && { timeZone }) })
 
-/** Whether an event whose title names the stop `name` belongs to this journey: it goes there and starts when it leaves. */
 export const matchesJourney = (journey: Journey, name: string, event: BookingEvent) => sameName(journey.to.name, name) && startsAt(journey.departs, event)

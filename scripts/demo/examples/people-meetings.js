@@ -1,5 +1,3 @@
-// People's panel for someone: their meetings, coming and past, above their conversations, which leave out the mail
-// about a meeting (Anna's invitation); and their groups and where they are saved at the foot, after the files.
 async ({ sleep, until, $, say, press, keydown, shot }) => {
   const seen = []
   const panel = () => $('aside.person')

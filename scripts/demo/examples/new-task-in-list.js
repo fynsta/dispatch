@@ -1,4 +1,3 @@
-// C in a list shown alone makes the task in that list, even while it is new and empty; a name another list has is refused.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const seen = []
   const body = document.body

@@ -1,6 +1,3 @@
-// Outlook's archives, a .pst from Outlook for Windows and an .olm from Outlook for Mac, import with their folders into a
-// folder named after the file; and a conversation dragged out of the list carries itself as a file for the Finder.
-// The .pst is the Enron sample pst-extractor comes with; the .olm is made here, as Outlook for Mac writes one.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
@@ -15,7 +12,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf }) => 
     await press('↵', () => keydown($('.palette input'), 'Enter'))
   }
 
-  // A file shown being dragged in from the Finder, then dropped on the list.
   const chip = document.createElement('div')
   chip.style.cssText =
     'position:fixed;z-index:99998;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#fff;color:#11161a;font:600 15px -apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:0;transition:left 1.1s cubic-bezier(.3,.8,.3,1),top 1.1s cubic-bezier(.3,.8,.3,1),opacity .25s'
@@ -40,7 +36,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf }) => 
     chip.style.opacity = 0
   })
 
-  // An .olm as Outlook for Mac exports one: a ZIP with a file of XML for each message, under its folder.
   const crcTable = Array.from({ length: 256 }, (_, n) => {
     let c = n
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
@@ -158,7 +153,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf }) => 
   await click(folderItem('Inbox'))
   await until('the inbox', () => subjects().some((s) => s?.includes('Team offsite')), 30000)
   const row = [...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Q3 numbers'))
-  // The row shown leaving the window, as it would for the Finder; the drop there is the Mac's, which no window shows here.
   await act(async () => {
     const from = row.getBoundingClientRect()
     chip.textContent = '✉︎ Q3 numbers'
@@ -174,7 +168,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf }) => 
   const download = dragged.getData('DownloadURL')
   row.dispatchEvent(new DragEvent('dragend', { dataTransfer: dragged, bubbles: true }))
   const [type, name, ...address_] = download.split(':')
-  // As the Finder fetches it on the drop, without the cookie, once the window has handed the message over.
   let response
   for (let tries = 0; tries < 50 && (!response || response.status === 401); tries++) {
     if (tries) await sleep(100)

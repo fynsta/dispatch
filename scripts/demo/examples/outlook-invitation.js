@@ -1,6 +1,3 @@
-// An invitation Outlook forwards to its own accounts as a link, without the invitation: Exchange says which meeting it
-// is, and the card shows it from the calendar Exchange put it in, with Yes, Maybe and No, answered there. Run with
-// PROVIDERS=1, against the Microsoft stand-ins in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

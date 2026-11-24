@@ -1,4 +1,3 @@
-// The buttons below a message are icons; resting the pointer on one shows its name and key.
 async ({ sleep, $, say, press, keydown, typeIn, pointAt, field, top, compose }) => {
   const seen = []
   const actions = () => [...document.querySelectorAll('.composer-foot .action')]

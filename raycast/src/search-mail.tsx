@@ -1,6 +1,3 @@
-// Search Mail: searches Dispatch with Gmail-style operators as you type, newest first; with no text it lists unread
-// mail. ↵ opens the conversation in Dispatch; the dropdown limits the search to one account.
-
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";

@@ -3,7 +3,6 @@ import { resetData } from '../../test/platform.ts'
 import { setSecret } from '../secrets.ts'
 import * as caldav from './caldav.ts'
 
-// A CalDAV server's answers, as fetch gives them, one per request, in order; caldav.servers.test.js has a real one.
 const account = { id: 'caldav-test', kind: 'password', email: 'me@example.com', username: '' }
 const remote = 'https://dav.example.com/cal/'
 const multistatus = (inside, token) =>
@@ -48,7 +47,6 @@ describe('changes by sync-collection', () => {
     answers
       .mockResolvedValueOnce(multistatus(found('/cal/a.ics', '<d:getetag>"a2"</d:getetag>'), 'urn:sync:2'))
       .mockResolvedValueOnce(multistatus(failed('/cal/a.ics', '503 Service Unavailable')))
-    // The next sync from urn:sync:2 would not name the event again.
     await expect(caldav.changes(account, { remote, cursor: 'urn:sync:1' })).rejects.toThrow('dav.example.com could not give one of the calendar’s events: 503 Service Unavailable')
     expect(answers).toHaveBeenCalledTimes(2)
   })

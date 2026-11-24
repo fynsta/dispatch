@@ -1,5 +1,3 @@
-// Anna moved a meeting the user said yes to: the update shows the time it was moved from and the mail that set it, which
-// in turn shows the time since and the update.
 async ({ sleep, until, $, say, click, row, press, keydown }) => {
   const seen = []
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()

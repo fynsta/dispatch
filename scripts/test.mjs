@@ -1,6 +1,3 @@
-// npm test: the unit tests, with a full run taking its turn. Agents in several worktrees run the whole suite at once on
-// one Mac, which starves every run into timeouts; a run of everything waits here until no other is running. A run of named
-// files (npm test -- ui/src/settings/Settings.test.tsx), and any run on CI, goes at once.
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -31,7 +28,6 @@ async function take() {
     } catch (e) {
       if (e.code !== 'EEXIST') throw e
     }
-    // A lock whose run is gone, killed before it let go, is no one's.
     const holder = Number(readFileSync(join(lock, 'pid'), 'utf8').trim() || 0)
     if (holder && !alive(holder)) rmSync(lock, { recursive: true, force: true })
     else if (!told) console.log(`Another full test run is going (pid ${holder || '?'}); waiting for it so neither starves.`)

@@ -1,6 +1,3 @@
-// The window's sections, made alike: each in the rail with its badge and its own sidebar, adding and settings at the
-// sidebar's foot; what is done to what is picked in the head, as Mail's is, closed with Esc; one search there, which
-// searches the section and with ⌘↵ all mail; task lists as calendars of their tasks; Settings grouped as the rail is.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, shot }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)

@@ -11,12 +11,9 @@ import { onWrite, reset, settled, waitingOf } from './writing.ts'
 import { contactLinks } from './links.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
-// A contact read again before a change is made to it is as `recordAt` says: as the records have it, unless a test changes it.
 vi.mock('./saved.ts', { spy: true })
-// An iCloud address book, whose cards are changed through addressbooks.ts.
 vi.mock('./addressbooks.ts', { spy: true })
 
-// What Google's People API and Graph were sent; a path ending in `refuse` is answered with a 400.
 let requests: { method: string; host: string; path: string; body?: any }[]
 let refuse: string | null
 const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -87,7 +84,6 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
   it('merges Google’s two into one and keeps the others in sync', async () => {
     await mergeAll(0)
     await done()
-    // Google: the one kept is written everything and given iCloud's picture; the other hands it its label, then goes.
     expect(sent('people.googleapis.com')).toEqual([
       'GET /v1/people/c1',
       'PATCH /v1/people/c1:updateContact',
@@ -100,20 +96,16 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(google[1].body).toMatchObject({ emailAddresses: [{ value: 'anna@acme.example' }, { value: 'anna@home.example' }], phoneNumbers: [{ value: '+49 170 2345678' }], biographies: [{ value: 'Tea' }] })
     expect(google[2].body).toEqual({ photoBytes: 'AAEC' })
     expect(google[4].body).toEqual({ resourceNamesToAdd: ['people/c1'] })
-    // Outlook's is changed and given the picture, never deleted.
     expect(sent('graph.microsoft.com')).toEqual(['GET /v1.0/me/contacts/AAMk1', 'PATCH /v1.0/me/contacts/AAMk1', 'PUT /v1.0/me/contacts/AAMk1/photo/$value'])
     expect(requests.find((r) => r.method === 'PATCH' && r.host === 'graph.microsoft.com')?.body).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example' }, { address: 'anna@home.example' }], mobilePhone: '+49 170 2345678' })
-    // iCloud's card is changed where it is, keeping its own picture.
     expect(books.editContact).toHaveBeenCalledWith('icloud', 'anna@acme.example', expect.objectContaining({ addresses: ['anna@acme.example', 'anna@home.example'] }), 'https://dav.example/anna.vcf')
     expect(books.setCardPicture).not.toHaveBeenCalled()
     expect(books.deleteContact).not.toHaveBeenCalled()
     expect(notices).toEqual([])
-    // The three left are linked, to be kept in sync, and no longer listed as duplicates.
     expect(contactLinks().map((l) => l.members.map((m) => m.id).sort())).toEqual([[ids.c1(), ids.outlook(), ids.card()].sort()])
     const records = await saved.savedRecords()
     vi.mocked(saved.savedRecords).mockResolvedValue(records.filter((r: { id: string }) => r.id !== ids.c2()))
     expect(await duplicates()).toEqual([])
-    // Unlinked from the person panel, each stays as it is, and they aren't offered again.
     await stopSyncing('Anna@acme.example')
     expect(contactLinks()).toEqual([])
     expect(await duplicates()).toEqual([])
@@ -136,13 +128,11 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
 
   it('keeps a change made on the phone while the merge waits', async () => {
     await mergeAll(30)
-    // Outlook's Anna gets a work number and a title on the phone, after Merge was pressed.
     const later = new Date(Date.now() + 1000).toISOString()
     const changed = record({ account: outlook.id, contact: 'AAMk1' }, { ...anna, title: 'Art Director', details: { ...noDetails(), phones: [{ kind: 'work', value: '+49 151 9998887' }] }, updated: later })
     vi.mocked(saved.recordAt).mockImplementation(async (place: { account?: string; contact: string }) => (place.contact === 'AAMk1' ? changed : (await saved.savedRecords()).find((r: { id: string }) => r.id.endsWith(` ${place.contact}`))))
     await done()
     const outlookPatch = requests.find((r) => r.method === 'PATCH' && r.host === 'graph.microsoft.com')?.body
-    // The merge's addresses and number, and the phone's: the merge's number with Google's, the phone's beside them.
     expect(outlookPatch).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example' }, { address: 'anna@home.example' }], jobTitle: 'Art Director' })
     expect([outlookPatch.mobilePhone, ...outlookPatch.homePhones, ...outlookPatch.businessPhones].filter(Boolean).sort()).toEqual(['+49 151 9998887', '+49 170 2345678'].sort())
   })

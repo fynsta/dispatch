@@ -8,7 +8,6 @@ describe('reading vCards from other apps', () => {
   it('finds the preferred address wherever its TYPE is', () => {
     const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:A', 'EMAIL;TYPE=HOME:a@x.example', 'EMAIL;TYPE=pref;TYPE=INTERNET:b@x.example', 'END:VCARD']))
     expect(card.addresses).toEqual(['b@x.example', 'a@x.example'])
-    // vCard 2.1 writes a TYPE by its value alone.
     const [old] = readCards(crlf(['BEGIN:VCARD', 'VERSION:2.1', 'FN:A', 'EMAIL;HOME:a@x.example', 'EMAIL;INTERNET;PREF:b@x.example', 'END:VCARD']))
     expect(old.addresses).toEqual(['b@x.example', 'a@x.example'])
   })
@@ -223,10 +222,8 @@ describe('changing a vCard', () => {
     expect(changed).toContain('TEL:+49 30 1234\r\n')
     expect(changed).toContain('TEL;TYPE=CELL:+49 170 1\r\n')
     expect(changed).toContain('ADR;TYPE=WORK:;Hof 2;Torstraße 1;Berlin;;10119;Germany\r\n')
-    // vCard 3 has no birthday without a year; vCard 4 has.
     expect(changed).toContain('BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-17\r\n')
     expect(withContact(card.replace('VERSION:3.0', 'VERSION:4.0'), { name: 'A. Weber', addresses: ['anna@acme.de'], details })).toContain('BDAY:--0517\r\n')
-    // Without details, they stay as they were.
     expect(withContact(changed, { name: 'A. Weber', addresses: ['anna@acme.de'] })).toContain('TEL;TYPE=CELL:+49 170 1\r\n')
     expect(readCards(withContact(changed, { name: 'A. Weber', addresses: ['anna@acme.de'], details: noDetails() }))[0].details).toEqual(noDetails())
   })

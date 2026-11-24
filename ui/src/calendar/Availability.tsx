@@ -17,14 +17,6 @@ import { DEFAULTS } from '../../../server/calendar/availability.ts'
 
 const DAYS = 14
 
-/**
- * Share-availability panel over the composer (see AVAILABILITY.md). Shows the next two weeks, one row per day, with busy
- * times drawn and free times within the user's hours highlighted. The user picks a meeting length, the calendar to book
- * into (defaults to the sending account's, else Settings → Booking's) and can click days out. ↵ creates a booking link
- * on the server for this message's recipients and inserts it via `onInsert`; "Also as text" appends the next free times.
- * With `copying` (from the calendar) the link is open to anyone and goes to the clipboard instead; `ownLink`, the user's
- * booking link, can then be copied with `onCopyOwn`.
- */
 export function Availability({
   to,
   accountId,
@@ -75,7 +67,6 @@ export function Availability({
     })
   }, [])
 
-  // Row hour range: earliest opening to latest closing across all days, else a default working day's.
   const [from, until] = useMemo(() => {
     const open = Object.values(times?.hours ?? {}).flat()
     const ranges = open.length ? open : DEFAULTS.hours[1]
@@ -98,10 +89,8 @@ export function Availability({
     if (!offered.length || busy) return
     run(async () => {
       const link = await call('POST /api/booking/links', { length, days: offered.map((d) => d.key), to, calendar })
-      // A link copied on its own stays bare; with times it gets an intro line.
       const lines = [copying && !asText ? link.url : `${t('Pick a time that suits you:')} ${link.url}`]
       if (asText) {
-        // First free slot of each of the first three offered days.
         const next = offered.slice(0, 3).map((d) => freeOn(d.key)[0])
         lines.push('', ...next.map((slot) => `- ${timeRange(slot.start, slot.end)}`))
       }
@@ -198,5 +187,4 @@ export function Availability({
   )
 }
 
-/** A slot as the message text has it: "Tue, 28 Oct 2026, 10:00 – 11:00". */
 const timeRange = (start: string, end: string) => t('{day}, {time}', { day: keptDay(new Date(start)), time: `${clock(new Date(start))} – ${clock(new Date(end))}` })

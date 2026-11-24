@@ -2,21 +2,6 @@ import { dayIn, instantOf, wallIn, wallMs } from '../text/zones.ts'
 import { isDay, nextDay, weekdayOf } from '../text/dates.ts'
 import type { BookingSettings } from '../api/link.js'
 
-/*
- * The free times a booking link offers (see AVAILABILITY.md and booking.ts), computed from the booking settings and the
- * user's busy times. Pure: takes the settings, the busy times and the current time.
- *
- * Settings (stored by Settings → Booking):
- *   hours    { [weekday]: [[from, to]] }, 0 Sunday to 6 Saturday, wall times 'HH:MM' in `zone`
- *   daysOff  [{ from, to }], 'YYYY-MM-DD' days (inclusive) that take no bookings
- *   notice   minutes from now before the first offered time
- *   ahead    number of days offered, counting today
- *   perDay   maximum bookings per day, or null for no limit
- *   lengths  offered meeting lengths in minutes
- *   gap      minutes kept free before and after each booking
- *   zone     IANA zone of `hours`
- */
-
 export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'ahead' | 'perDay' | 'lengths' | 'gap'> = {
   hours: { 0: [], 1: [['09:00', '17:00']], 2: [['09:00', '17:00']], 3: [['09:00', '17:00']], 4: [['09:00', '17:00']], 5: [['09:00', '17:00']], 6: [] },
   daysOff: [],
@@ -29,10 +14,8 @@ export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'a
 
 const MINUTE = 60_000
 
-/** Whether a meeting can be booked for `minutes`: five of them to eight hours. */
 export const isLength = (minutes: number) => Number.isFinite(minutes) && minutes >= 5 && minutes <= 8 * 60
 
-/** How many guests someone booking may bring. */
 export const MOST_GUESTS = 2
 
 export type Settings = Partial<BookingSettings> & { zone?: string }
@@ -41,7 +24,6 @@ export type Busy = { start: string; end?: string; allDay?: boolean }
 
 export type Context = { busy?: Busy[]; booked?: string[]; now?: number; length?: number; days?: string[]; step?: number }
 
-/** Fills in missing settings from DEFAULTS and drops invalid values. */
 export function withDefaults(given: Settings = {}) {
   const merged = { ...DEFAULTS, ...given }
   const hours: Record<number, [ string, string ][]> = {}
@@ -65,25 +47,14 @@ export function withDefaults(given: Settings = {}) {
 
 const isWall = (v: unknown) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v)
 
-/** The instant (ms) of a wall time on a day in `zone`; null when it doesn't exist there (clocks going forward). */
 export function instantAt(day: string, wall: string, zone: string, { forward = false } = {}) {
   const wanted = `${day.replace(/-/g, '')}T${wall.replace(':', '')}00`
   const asUtc = wallMs(wanted)
-  // Where clocks show a wall time twice, this is the first; where they skip it, the time an hour later (iCalendar's reading).
+  // Where clocks show a wall time twice this is the first; where they skip it, an hour later (iCalendar's reading).
   const guess = instantOf(asUtc, zone)
-  // With `forward`, a skipped wall time resolves to the instant after the gap, e.g. hours that open at midnight.
   return wallIn(guess, zone) === wanted || forward ? guess : null
 }
 
-/**
- * Free slots for a meeting of `length` minutes as [{ start, end }] ISO instants, ordered by start.
- *
- *   busy     [{ start, end, allDay }] ISO instants; all-day entries use dates, with `end` the day after
- *   booked   ISO start times of existing bookings, counted against `perDay`
- *   now      current time in ms
- *   days     restrict to these 'YYYY-MM-DD' days (a single-use link has them)
- *   step     minutes between offered starts; default the length, at most 30
- */
 export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.now(), length, days, step }: Context = {}) {
   const resolved = withDefaults(given)
   const { zone } = resolved
@@ -91,7 +62,6 @@ export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.
   step = (step ?? Math.min(length, 30)) * MINUTE
   const gap = resolved.gap * MINUTE
   const earliest = now + resolved.notice * MINUTE
-  // busyDays: every day an all-day event covers. busyTimes: timed events, each widened by the gap around a meeting.
   const busyDays: Set<string> = new Set()
   const busyTimes: [ number, number ][] = []
   for (const b of busy) {
@@ -128,7 +98,6 @@ export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.
   return free
 }
 
-/** Whether a meeting at `start` (ISO) of `length` minutes is one of the free times; validates a submitted booking. */
 export function isFree(given: Settings, start: string, length: number, context: Context & { anyLength?: boolean } = {}) {
   const at = Date.parse(start)
   if (!Number.isFinite(at)) return false

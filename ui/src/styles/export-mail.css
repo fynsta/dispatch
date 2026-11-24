@@ -1,6 +1,3 @@
-/* Settings → Advanced → Export mail: what it holds, and below its choices, how far it is beside its button. */
-
-/* Beside their row's name, in a line; written as Settings' rows' own names are, which these are not. */
 .settings-body div.stacked > span.export-mail-include {
   display: flex;
   flex-direction: row;
@@ -14,7 +11,6 @@
   width: auto;
 }
 
-/* How far it is beside its button, under the choices' card. */
 .settings-body div.stacked.export-mail-go {
   margin-top: var(--s4);
   flex-wrap: nowrap;

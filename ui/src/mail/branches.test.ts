@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { mail } from '../../../test/fake-backend'
 import { answeredBy, asTree, branches, lanesOf, tipsOf } from './branches'
 
-// Anna asks, Jonas answers, Anna answers him; I answer Anna's first message, from Sent; Jonas and Anna each answer on.
 const plans = mail({ messageId: '<plans>', snippet: 'plans' })
 const venue = mail({ messageId: '<venue>', parents: ['<plans>'], snippet: 'venue' })
 const book = mail({ messageId: '<book>', parents: ['<plans>', '<venue>'], snippet: 'book' })
@@ -42,7 +41,6 @@ describe('branches', () => {
     expect(snippets(tipsOf([plans, venue, book]))).toEqual(['book'])
   })
 
-  // Notifications such as ImmoScout's share a subject, which is all that puts them in one conversation; none names another.
   it('finds no branches among messages that answer nothing', () => {
     const one = mail({ messageId: '<one>', snippet: 'one' })
     const two = mail({ messageId: '<two>', snippet: 'two' })
@@ -54,7 +52,6 @@ describe('branches', () => {
     expect(snippets(tipsOf([plans, venue, draft]))).toEqual(['venue'])
   })
 
-  // Mail that names a later message as its parent, or whose Message-ID another has, makes a loop of answers.
   it('keeps every message when answers loop', () => {
     const a = mail({ messageId: '<a>', parents: ['<b>'], snippet: 'a' })
     const b = mail({ messageId: '<b>', parents: ['<a>'], snippet: 'b' })

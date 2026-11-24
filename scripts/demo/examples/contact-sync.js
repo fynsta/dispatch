@@ -1,7 +1,3 @@
-// Live sync: Jonas is in Gmail and in Outlook. Synced once from the banner, the two are linked. Then Gmail gets his new
-// title on the web and Outlook his new number on the phone; once Dispatch asks Outlook what changed (every minute, or now
-// with Read again), each copy is given the other's change, field by field. Stop syncing, in the panel, ends
-// it. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, contactChanged, shot }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
@@ -28,7 +24,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, contactCh
   await until('the banner gone', () => !banner(), 40000)
   await click([...document.querySelectorAll('.list-row.contact')].find((r) => r.textContent.includes('Jonas')))
   await until('Jonas’s panel with Outlook’s number', () => panel().includes('4455667'), 40000)
-  // The sync waits ten seconds for Undo, which the backend keeps in real time: three times as long at the page's speed.
   await sleep(36000)
   seen.push(`panel after sync: ${panel().slice(0, 160)}`)
   await until('the places it is saved in', () => $('aside.person .person-saved-in')?.textContent.includes(' and '), 30000)

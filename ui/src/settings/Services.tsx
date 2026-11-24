@@ -7,11 +7,8 @@ import webde from '../logos/webde.svg'
 import yahoo from '../logos/yahoo.svg'
 import type { HostId } from '../../../server/accounts/services.ts'
 
-/** The provider hosting an account's mail: Google, Microsoft, a known IMAP host, or `other`. */
 export type Service = 'google' | 'microsoft' | HostId | 'other'
 
-// Logos of the other hosts (from Simple Icons and Wikimedia Commons; each file names its source) and the fraction of the
-// tile each fills: wordmarks fill more of the width than symbols.
 const LOGOS: Partial<Record<Service, { src: string; fills: number }>> = {
   icloud: { src: icloud, fills: 0.62 },
   yahoo: { src: yahoo, fills: 0.8 },

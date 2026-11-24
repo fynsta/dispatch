@@ -1,4 +1,3 @@
-// Following feeds: finding a feed at an address the user gives, or the feeds an OPML file lists, and unfollowing one.
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import { pool } from '../scheduler.ts'
@@ -14,17 +13,10 @@ import { folderNames, keepFolder } from './folders.ts'
 import { data, feedOf, FEEDS, inTransaction, list, type FeedRow } from './store.ts'
 import type { Feed, Imported, Offered } from '../api/feeds.js'
 
-// A new feed's newest UNREAD items are unread; older ones show as read.
-const UNREAD = 10
-// Feeds imported from OPML leave fewer unread, so a hundred of them do not bury the rest.
-const UNREAD_IMPORTED = 3
+const UNREAD_IN_NEW_FEED = 10
+const UNREAD_IN_IMPORTED_FEED = 3
 
-/**
- * Follows the feed at `address`: a feed URL, a web page that links to its feed, or a site with a feed at a usual path.
- * Every item it lists shows, the newest `unread` unread and older ones read. `title` overrides the feed's own title.
- * Returns the feed as `list` does.
- */
-export async function subscribe(address: string, { title, unread = UNREAD, folder }: { title?: string; unread?: number; folder?: string | null } = {}) {
+export async function subscribe(address: string, { title, unread = UNREAD_IN_NEW_FEED, folder }: { title?: string; unread?: number; folder?: string | null } = {}) {
   const { feed, page, url } = await unfollowedFeedAt(address)
   const id = randomUUID()
   inTransaction(() => {
@@ -48,25 +40,17 @@ export async function subscribe(address: string, { title, unread = UNREAD, folde
   return (list().find((f) => f.id === id) as Feed)
 }
 
-/**
- * Follows a feed at another `address`, as `subscribe` finds it, keeping its name, folder and items; the items new to it
- * show as a new feed's do.
- */
 export async function changeAddress(id: string, address: string) {
   if (!feedOf(id)) return
   const { feed, page, url } = await unfollowedFeedAt(address, id)
   inTransaction(() => {
     fetched(data(), FEEDS, id, { set: { url, site_url: feed.siteUrl, etag: page.etag ?? null, last_modified: page.lastModified ?? null, gone: 0, due: dueAfter(page.keep, feed.ttl), ttl: feed.ttl ?? null } })
-    saveFirst(id, feed.items, UNREAD)
+    saveFirst(id, feed.items, UNREAD_IN_NEW_FEED)
   })
   log.info('feeds: address changed', { feed: id })
   await findIcon(id, feed.icon)
 }
 
-/**
- * The first feed `address` leads to, at the requested address or where it moved permanently (a temporary redirect is
- * not its home); refused when a feed other than `except` is followed there already.
- */
 async function unfollowedFeedAt(address: string, except: string | null = null) {
   const [{ feed, fetched: page, address: url }] = await feedsAtAddress(address)
   const known = (data().prepare('SELECT title FROM feeds WHERE url = ? AND id IS NOT ?').get(url, except) as Pick<FeedRow, 'title'> | undefined)
@@ -74,13 +58,8 @@ async function unfollowedFeedAt(address: string, except: string | null = null) {
   return { feed, page, url }
 }
 
-/** The followed feeds as OPML, with each folder (empty ones too) as an outline around its feeds. */
 export const exportOpml = () => toOpml(list(), new Date(), folderNames())
 
-/**
- * Follows the feeds an OPML file lists, four at a time, with its titles and folders; feeds already followed are left alone.
- * Returns { added, known, failed: [{ url, title, error }] }.
- */
 export async function importOpml(text: string): Promise<Imported> {
   const { feeds: listed, folders } = readOpml(text)
   inTransaction(() => folders.forEach(keepFolder))
@@ -90,11 +69,10 @@ export async function importOpml(text: string): Promise<Imported> {
   const fourAtATime = pool(4)
   const follow = async (next: (typeof waiting)[number]) => {
     try {
-      await subscribe(next.url, { title: next.title, unread: UNREAD_IMPORTED, folder: next.folder })
+      await subscribe(next.url, { title: next.title, unread: UNREAD_IN_IMPORTED_FEED, folder: next.folder })
       result.added++
     } catch (caught) {
       const error = (caught as Error & { known?: boolean })
-      // A feed that moved may already be followed under its new address.
       if (error.known) result.known++
       else result.failed.push({ url: next.url, title: next.title, error: error.message })
     }
@@ -104,7 +82,6 @@ export async function importOpml(text: string): Promise<Imported> {
   return result
 }
 
-/** Unfollows a feed and deletes its items, starred or not. */
 export function unsubscribe(id: string) {
   inTransaction(() => {
     data().prepare('DELETE FROM items WHERE feed = ?').run(id)
@@ -113,7 +90,6 @@ export function unsubscribe(id: string) {
   log.info('feeds: no longer followed', { feed: id })
 }
 
-/** Sets whether a feed's items show the full article from their linked pages. Fetched articles are kept for when it is turned back on. */
 export function setArticles(id: string, on: boolean) {
   data().prepare('UPDATE feeds SET articles = ? WHERE id = ?').run(on ? 1 : 0, id)
 }
@@ -124,7 +100,6 @@ export function rename(id: string, title: string) {
   data().prepare('UPDATE feeds SET title = ? WHERE id = ?').run(name, id)
 }
 
-/** The feed at `url`, else the feeds the page there links to, then those at common paths, each once. */
 async function feedsAt(url: string) {
   const page = await getFeed(url, { own: url })
   const feed = readFeed(page.body, page.url)
@@ -138,7 +113,6 @@ async function feedsAt(url: string) {
       return found ? { feed: found, fetched, address: fetched.moved ?? candidate } : null
     }),
   )
-  // A usual path often redirects to a feed the page names, or to another usual path.
   const feeds = tried.filter((found) => found !== null).filter((found, i, all) => all.findIndex((other) => other.fetched.url === found.fetched.url) === i)
   if (!feeds.length) throw new Error(t('There is no feed at {host}.', { host: shownHost(url) }))
   return feeds
@@ -146,7 +120,6 @@ async function feedsAt(url: string) {
 
 const feedsAtAddress = (address: string) => atTyped(String(address ?? ''), feedsAt)
 
-/** The feeds `address` offers, as `subscribe` would look for them, each with whether it is followed already. */
 export async function discover(address: string): Promise<Offered[]> {
   const followed = new Set(list().map((feed) => feed.url))
   return (await feedsAtAddress(address)).map(({ feed, address: url }) => ({ url, title: feed.title, following: followed.has(url) }))

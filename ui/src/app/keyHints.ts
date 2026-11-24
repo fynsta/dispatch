@@ -7,10 +7,6 @@ import { useToasting } from './toast'
 const CLICKED = 'hints.clicked'
 const CLICKS = 3
 
-/**
- * Teaches keys: the third time a control with a key is clicked, says once, after what the click itself shows, that
- * the key does it too. Given what `Tooltip` reports clicked.
- */
 export function useKeyHints() {
   const { notifyAfter } = useToasting()
   return useCallback(

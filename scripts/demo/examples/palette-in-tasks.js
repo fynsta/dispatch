@@ -1,5 +1,3 @@
-// ⌘K in Tasks: Select all and Search act on the tasks, with Tasks' keys beside them; the mail behind isn't offered;
-// and every view of Tasks is a command, Starred and Done too.
 async ({ sleep, until, $, say, press, keydown, typeIn, click }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.palette-item')]

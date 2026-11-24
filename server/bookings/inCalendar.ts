@@ -6,13 +6,8 @@ import { matchesStay } from './hotels.ts'
 import type { Occurrence } from '../api/calendar.js'
 import { event } from '../calendar/reading.ts'
 
-/*
- * Finds the events Gmail adds for bookings by their titles ("Flight to Doha (QR 124)", "Stay at Pinecrest Inn").
- */
-
 export type Title = string | null | undefined
 
-// Hidden calendars count too, as Gmail's events may sit in one.
 const starting = (from: number, to: number) =>
   between(from, to + 1, { hidden: true }).filter((o) => o.status !== 'cancelled' && msOf(o.start) >= from && msOf(o.start) <= to)
 
@@ -27,13 +22,11 @@ export function flightEvents(numbers: string[], from: number, to: number) {
   })
 }
 
-/** ['QR', '96'] from "Flight to Doha (QR 124)". */
 export function flightOf(summary: Title) {
   const match = String(summary ?? '').match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
   return match ? [match[1], match[2]] : null
 }
 
-/** A stay is matched by hotel and dates, so its title may be in any language. */
 export function stayEvents(from: number, to: number, stays: Parameters<typeof matchesStay>[0][] = []) {
   return starting(from, to).flatMap((found) => {
     if (!found.allDay) return []
@@ -46,10 +39,8 @@ export function stayEvents(from: number, to: number, stays: Parameters<typeof ma
 
 type Titled = { kind: 'flights' | 'hotels' | 'trains' | 'buses' | 'restaurants' | 'appointments'; name: string }
 
-/** The title pattern (see languages.ts) Gmail names each kind of booking's event by. */
 const TITLES: Record<string, string> = { hotels: 'stay', trains: 'trainTo', buses: 'busTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
 
-/** Tickets have no title pattern: Gmail names the event after the game or concert itself, so it is matched to `booked`. */
 export function bookedEvents(kind: string, from: number, to: number, booked: object[] = []) {
   return starting(from, to).flatMap((found) => {
     const named = (b: object) => 'name' in b && typeof b.name === 'string' && sameName(b.name, found.summary)
@@ -58,10 +49,6 @@ export function bookedEvents(kind: string, from: number, to: number, booked: obj
   })
 }
 
-/**
- * The booking an event's title says it is, as Gmail titles them, with what the title names: a flight's airline and
- * number ("QR 124"), the hotel (of an all-day event only), the station or place. Null when it books nothing.
- */
 export function titledBooking({ summary, allDay }: { summary: Title; allDay: boolean }): Titled | null {
   const flight = flightOf(summary)
   if (flight) return { kind: 'flights', name: flight.join(' ') }

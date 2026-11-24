@@ -28,7 +28,6 @@ import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/cal
 import type { TaskMail } from '../../../server/api/tasks.js'
 import { answerable, movable } from '../../../server/calendar/drafted.ts'
 
-/** Renders an event's place: URLs become links, a place naming the meeting service links to the meeting, otherwise it opens in the map app. */
 function placeOf(place: string, meeting: string | null) {
   const parts = linkify(place)
   if (parts.some((part) => typeof part !== 'string')) return parts
@@ -44,7 +43,6 @@ function placeOf(place: string, meeting: string | null) {
   )
 }
 
-/** How to join the meeting by phone: the number and the codes it asks for, each copied with a click. */
 function DialInFacts({ dialIn }: { dialIn: DialIn }) {
   return (
     <div>
@@ -90,10 +88,6 @@ const ICONS: Record<EventActionId, ReactElement> = {
   'calendar-delete': <Trash2 size={16} />,
 }
 
-/**
- * What may be done to an event, by shortcut ID: its page's buttons and its menu take it from here. Its keys run the same
- * actions whatever this says, and they say why where they can't.
- */
 function onEvent(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
   return {
     'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
@@ -103,18 +97,12 @@ function onEvent(event: CalendarEvent, actions: EventActions): Record<EventActio
   }
 }
 
-/**
- * One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows
- * them in People. `keyed` shows the calendar's keys, which do other things in the day panel beside the mail.
- */
 export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, keyed, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; keyed?: boolean; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // The booking mail behind the event; Gmail adds flights and stays to the calendar without the mail's details.
   const [booking, setBooking] = useState<Booking | null>(null)
   const mail = booking?.mail
   const key = useKey()
-  // A different event starts blank; the same event under its new server ID (`renamed`) stays shown while reloading.
   const [shown, setShown] = useState(id)
   if (shown !== id) {
     setShown(id)
@@ -160,7 +148,6 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
       {!event && !error && <span className="spinner" />}
       {event && (
         <>
-          {/* A cancelled event can't be joined; offer to remove it immediately (matches Outlook). */}
           {actions && event.cancelled && event.writable && (
             <button className="ghost event-remove" onClick={() => actions.remove(event, { now: true })}>
               <Trash2 size={15} /> {t('Remove from calendar')}
@@ -292,7 +279,6 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   )
 }
 
-/** Right-click menu of an event, or `.`: open, join, what `onEvent` allows, and answer (for invitations), each with its key where `keyed`. */
 function EventMenu({
   occurrence,
   x,
@@ -337,13 +323,8 @@ function EventMenu({
   return <ContextMenu x={x} y={y} items={items} withKeys={keyed} onClose={onClose} />
 }
 
-/** A right-click on empty time (`at`) or on a day with no time (`at` null). */
 export type EmptyMenu = (day: Date, at: Date | null, x: number, y: number) => void
 
-/**
- * The right-click menus of a calendar's events and of its empty time and days, which offer a new event there; `menus`
- * renders the one open. Empty space has no menu while no calendar can take events.
- */
 export function useEventMenus({ writable, keyed, actions, onOpen, onPick }: { writable: Set<string>; keyed?: boolean; actions: EventActions; onOpen: (o: Occurrence) => void; onPick?: (o: Occurrence) => void }) {
   const [event, setEvent] = useState<{ occurrence: Occurrence; x: number; y: number } | null>(null)
   const [empty, setEmpty] = useState<{ items: Command[]; x: number; y: number } | null>(null)

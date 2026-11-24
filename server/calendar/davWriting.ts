@@ -1,4 +1,3 @@
-// Writes to CalDAV calendars: stores the whole event resource and returns mail for the guests unless the server schedules itself.
 import * as caldav from './caldav.ts'
 import { addressedAs } from '../mail/identities.ts'
 import { ownAddresses } from './answers.ts'
@@ -19,11 +18,6 @@ export const meOf = (account: CalendarAccount) => ({ name: account.name ?? '', a
 
 const absoluteHref = (calendar: Calendar, href: string) => new URL(href, calendar.remote).href
 
-/*
- * Each writer returns what the queue (writing.ts) continues with: the mail for guests, the created event `{ uid, href }`,
- * and the changed resource's new ETag, which the next queued change to it is sent with.
- */
-
 export async function davCreate(account: CalendarAccount, calendar: Calendar, draft: Draft, { uid } = ({} as { uid?: string })) {
   const made = newEvent(draft, { organizer: meOf(account), ...(uid && { uid }) })
   const href = caldav.hrefFor(calendar.remote, made.uid)
@@ -32,7 +26,6 @@ export async function davCreate(account: CalendarAccount, calendar: Calendar, dr
 }
 
 export async function davUpdate(account: CalendarAccount, calendar: Calendar, resource: Target, patch: Draft, { which }: { which: Which }) {
-  // "This and following" ends the event before the occurrence and creates a new event that takes over; its guests are invited to the new one.
   const split = which === 'following' && splitEvent(resource.ics, resource, patch, { organizer: meOf(account) })
   if (split) {
     const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), split.ics, { etag: resource.etag, create: false })
@@ -64,7 +57,6 @@ export async function davUpdate(account: CalendarAccount, calendar: Calendar, re
 }
 
 export async function davRemove(account: CalendarAccount, calendar: Calendar, resource: Target, { which, untold = [] }: { which: Which; untold?: string[] }) {
-  // "This and following" shortens the event to end before the occurrence; guests get that as an update, not a cancellation.
   const ended = which === 'following' && endingBefore(resource.ics, resource)
   const own = ownAddresses(account)
   if (ended) {
@@ -96,7 +88,6 @@ export async function davRespond(account: CalendarAccount, calendar: Calendar, r
   return { etag, mail: [{ method: 'REPLY', ics: replyTo(ics, me, answer, new Date(), alone ? resource.key : null), to: [organizer], summary: text(answered.events[0], 'SUMMARY'), ...(alias && { from: me.address }) }] }
 }
 
-/** The invitation (or CANCEL) mail for `guests` of an event the user organizes; empty when the server schedules itself. */
 async function invitations(account: CalendarAccount, calendar: Calendar, ics: string, uid: string, { guests, method = 'REQUEST', key = null }: { guests: Person[]; method?: string; key?: string | null }): Promise<Mail[]> {
   if (!guests.length || (await caldav.schedules(account, calendar.remote))) return []
   const read = (calendarOf(ics) as NonNullable<ReturnType<typeof calendarOf>>)

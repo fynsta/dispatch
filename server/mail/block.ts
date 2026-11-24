@@ -10,17 +10,6 @@ import { accountName } from '../accounts/names.ts'
 import { addressKey, isAddress } from '../text/addresses.ts'
 import type { Settings } from '../api/settings.js'
 
-// Blocking a sender: the address goes into settings.blocked, and every account gets filters that move blocked senders'
-// mail to Spam (Trash on Gmail), marked read. They live wherever the account keeps filters (Gmail, Outlook, Sieve, or
-// Dispatch itself for other hosts), so they work while Dispatch is closed. Senders share filters (one filter where the
-// host allows many addresses; named “Blocked in Dispatch” in Outlook) so rules don't pile up per person
-// (mailbox.setBlocked). Each account's filters are stored in settings.blockFilters, { [accountId]: [{ id, senders }] },
-// and are hidden from the filter list in Settings.
-// Legacy: blocks used to create one filter per person and account (settings.blocked, { [address]: [{ accountId, id }] });
-// they are deleted once the account's shared filters cover the address, or when it is unblocked.
-
-// Copy-first (see COPY-FIRST.md): settings.blocked changes immediately; the filters follow through the
-// contacts/writing.ts queue, one line per account, and end up matching whoever is blocked at that time.
 export type Blocked = NonNullable<Settings['blocked']>
 export type Old = Blocked[string][number]
 export type Action = Waiting & { kind: 'blocked'; accountId: string; old: Old[] }
@@ -29,10 +18,8 @@ const line = (accountId: string) => `blocked ${accountId}`
 const blocked = (): Blocked => settings().blocked ?? {}
 const madeFor = (accountId: string): Made[] => settings().blockFilters?.[accountId] ?? []
 const keepMade = (accountId: string, made: Made[]) => updateSettings({ blockFilters: { ...settings().blockFilters, [accountId]: made } })
-/** The legacy per-person filters of `byAddress` (shaped like settings.blocked) that still exist in the account. */
 const oldIn = (byAddress: Blocked, accountId: string) => Object.values(byAddress).flatMap((list) => list.filter((e) => e.accountId === accountId))
 
-// Removing an account drops its filter records; blocked addresses stay blocked in the other accounts.
 onForget((id: string) => {
   const { blocked: byAddress, blockFilters } = settings()
   const { [id]: _, ...otherFilters } = blockFilters ?? {}
@@ -40,7 +27,6 @@ onForget((id: string) => {
   updateSettings({ ...(byAddress && { blocked: without(byAddress) }), ...(blockFilters && { blockFilters: otherFilters }) })
 })
 
-/** Blocks `address` in every account: immediately in the windows, via filters as each account accepts them. */
 export function block(address: string) {
   address = addressKey(address)
   if (!isAddress(address)) throw new Error(t('That is no address.'))
@@ -50,7 +36,6 @@ export function block(address: string) {
   return { blocked: true }
 }
 
-/** Unblocks `address`: immediately in the windows, then in the filters. */
 export function unblock(address: string) {
   address = addressKey(address)
   const { [address]: old = [], ...rest } = blocked()
@@ -60,10 +45,6 @@ export function unblock(address: string) {
   return {}
 }
 
-/**
- * Queues an update of each account's blocked-sender filters to match who is blocked. `old` holds legacy filters of a
- * just-unblocked address to delete. Only one change is queued per account; it reads the blocked list when it runs.
- */
 function update(old: Old[] = [], accounts: Account[] = listAccounts()) {
   for (const account of accounts) {
     const off = (callOff((a) => a.kind === 'blocked' && a.accountId === account.id) as Action[])
@@ -72,7 +53,6 @@ function update(old: Old[] = [], accounts: Account[] = listAccounts()) {
   }
 }
 
-/** At startup, updates accounts whose filters may be out of date: those with legacy filters and those added after someone was blocked. */
 export function check() {
   const someone = Object.keys(blocked()).length > 0
   update([], listAccounts().filter((a: Account) => oldIn(blocked(), a.id).length || (someone && !settings().blockFilters?.[a.id])))
@@ -91,7 +71,6 @@ doer('blocked', {
     try {
       account = getAccount(action.accountId)
     } catch (error) {
-      // The account was removed, and its filters with it.
       if ((error as { code?: string }).code === 'NO_ACCOUNT') return
       throw error
     }
@@ -103,14 +82,12 @@ doer('blocked', {
       if (failed.made) keepMade(account.id, failed.made)
       throw located(failed)
     }
-    // The shared filters cover everyone now, so the legacy per-person filters can go.
     const old = [...action.old, ...oldIn(blocked(), account.id)]
     for (const entry of old) {
       try {
         await deleteFilter(account, entry.id)
       } catch (error) {
         if (unreachable(error)) throw located((error as Error))
-        // Already deleted elsewhere is fine; other failures are only logged because the shared filters block the sender anyway.
         if (!/not found|no such|404/i.test((error as Error).message)) log.warn('block: an old filter would not go', { account: account.id, error })
       }
     }

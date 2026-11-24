@@ -8,45 +8,27 @@ import { messageIdIn, withHeaders, withoutHeaders } from '../text/mime.ts'
 import type { FileMessage } from './mailfiles.ts'
 import { isZip } from './filekinds.ts'
 
-/*
- * Outlook archives, each holding a whole mailbox with folders: .pst (and .ost) from Outlook for Windows, .olm from
- * Outlook for Mac. Neither stores mail as sent, so each message is rebuilt as MIME: with the original headers where the
- * archive kept them, otherwise from sender, recipients, date and IDs; plus text, HTML, attachments and attached
- * messages. Messages come in the shape mailfiles.ts yields, with `folders`: the names of the folders it was in, from the
- * archive's top, which an import recreates.
- */
-
 const { PSTFile, PSTAttachment } = pst
 
 type Person = string | { name: string; address: string }
 type File = { filename: string; content: Buffer; contentType?: string; cid?: string }
 
-/** Detects an Outlook archive from its first bytes: .pst/.ost start with !BDN, .olm is a ZIP. */
 export function archiveKind(head: Buffer): 'pst' | 'olm' | null {
   if (head.length >= 4 && head.toString('latin1', 0, 4) === '!BDN') return 'pst'
   if (isZip(head)) return 'olm'
   return null
 }
 
-/** The messages of the archive at `path`, whose `kind` comes from archiveKind. */
 export function archiveMessages(kind: 'pst' | 'olm', path: string) {
   return kind === 'pst' ? pstMessages(path) : olmMessages(path)
 }
 
-// ——— .pst ———
-
-// Message properties pst-extractor has no name for: the sender's SMTP address (when the sender's own is an Exchange
-// address like /O=…/OU=…), the flag status (2 = flagged), and the conversation link.
+// pst-extractor names only some message properties; these are requested by numeric ID.
 const SENDER_SMTP = 0x5d01
 const FLAG_STATUS = 0x1090
 const IN_REPLY_TO = 0x1042
 const REFERENCES = 0x1039
 
-/**
- * Every message in a .pst or .ost, folder by folder. The root holds the mail folders beside search folders, which only
- * point at mail elsewhere, so only the branch with the most mail is read (as Outlook shows it). Calendar, contacts, task
- * and note folders are skipped, as are non-mail items in other folders.
- */
 export async function* pstMessages(path: string) {
   const file = new PSTFile(path)
   try {
@@ -80,7 +62,6 @@ async function pstMessage(m: PSTMessage): Promise<FileMessage> {
   const headers = (m.transportMessageHeaders ?? '').trim()
   let raw
   if (/^[\w-]+:/m.test(headers) && /^from:/im.test(headers)) {
-    // Received mail keeps its original headers; only the body and the headers describing its structure are rebuilt.
     raw = withHeaders(await compose({ ...content, date }), headers)
   } else {
     const people = (type: number) => recipients(m).filter((r) => r.type === type).map((r) => r.person)
@@ -100,7 +81,6 @@ async function pstMessage(m: PSTMessage): Promise<FileMessage> {
   return { raw, messageId: messageIdIn(raw), seen: m.isRead, flagged, date: date ?? undefined }
 }
 
-/** pst-extractor reads every property but names only some; the others are requested by numeric ID. */
 function item(m: PSTMessage, kind: 'getIntItem' | 'getStringItem', id: number): any {
   try {
     return (m as any)[kind](id)
@@ -118,7 +98,6 @@ function recipients(m: PSTMessage) {
   return (found.filter((r) => r.person) as { type: number, person: Person }[])
 }
 
-/** An Exchange address (/O=ORG/OU=…/CN=…) can't be mailed to; in that case only the name is kept, if present. */
 function person(name: string | undefined, address: string | undefined): Person | null {
   const usable = address && address.includes('@') ? address : null
   if (!usable) return name && name.includes('@') ? name : null
@@ -144,8 +123,6 @@ async function pstAttachments(m: PSTMessage) {
   return files
 }
 
-// ——— .olm ———
-
 const xml = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '',
@@ -155,12 +132,7 @@ const xml = new XMLParser({
 })
 const text = (value: any) => (value == null ? '' : typeof value === 'object' ? String(value['#text'] ?? '') : String(value))
 
-/**
- * Every message in an .olm, a ZIP where each message is an XML file under its folder:
- * Accounts/<address>/com.microsoft.__Messages/Inbox/message_00000.xml, or Local/… for On My Computer. Attachments are
- * stored elsewhere in the ZIP, referenced by paths in the message XML. With several accounts, each account's folders go
- * under a folder named after it. Times are UTC without a zone marker.
- */
+// An .olm writes times in UTC without a zone marker.
 export async function* olmMessages(path: string): AsyncGenerator<FileMessage> {
   const zip = await promised<ZipFile>((done) => yauzl.open(path, { lazyEntries: true, autoClose: false }, done))
   try {
@@ -215,18 +187,14 @@ async function olmMessage(email: any, read: (name: string) => false | Promise<Bu
     html: text(email.OPFMessageCopyHTMLBody) || undefined,
     attachments: files,
   })
-  // The read state is always present; the flagged state only in versions that write it.
+  // Only versions of Outlook for Mac that write the flagged state have it; the read state is always present.
   const flag = text(email.OPFMessageGetFlagStatus ?? email.OPFMessageGetIsFlagged)
   return { raw, messageId: messageIdIn(raw), seen: text(email.OPFMessageGetIsRead) !== '0', flagged: flag === '1' || flag === '2', date: date && !Number.isNaN(date.getTime()) ? date : undefined }
 }
 
-// ——— writing MIME ———
-
-/** Builds MIME with Nodemailer from the message's fields; a message without text or HTML gets an empty text part. */
 function compose(fields: { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; replyTo?: Person; subject?: string; date?: Date; messageId?: string; inReplyTo?: string; references?: string; text?: string; html?: string; attachments: File[] }): Promise<Buffer> {
   const options = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && !(Array.isArray(v) && !v.length)))
   if (!options.text && !options.html) options.text = ''
-  // Don't invent a Message-ID or date for mail that had none.
   const unsaid = [!fields.messageId && 'message-id', !fields.date && 'date'].filter((name) => typeof name === 'string')
   return new MailComposer(options)
     .compile()

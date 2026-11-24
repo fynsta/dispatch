@@ -1,4 +1,3 @@
-/* Calendar, People and Tasks: a column of their head, when shown by itself, and what fills the rest. */
 .calendar,
 .contacts,
 .tasks-view {
@@ -8,8 +7,6 @@
   min-height: 0;
 }
 
-/* A section's head (SectionHead.tsx): its title, then the ways to show it, in the window's head beside what every
-   section has; on a section shown by itself, in a head of its own. */
 .section-head {
   flex: none;
   display: flex;
@@ -33,7 +30,6 @@
   margin-right: var(--s2);
 }
 
-/* The ways a section shows keep their size: the title and the search field give way first, then what fitting() takes out. */
 .section-head-controls {
   flex: none;
 }
@@ -43,7 +39,6 @@
   display: none;
 }
 
-/* The search field stands in the head as Mail's own does. */
 .section-head-search {
   display: contents;
 }

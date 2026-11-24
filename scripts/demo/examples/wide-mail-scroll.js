@@ -1,5 +1,3 @@
-// Mail never scrolls up and down in its own frame: each gesture begun on it scrolls the reader, also over a newsletter
-// wider than the reader, whose sideways scrollbar once left the frame a few pixels to scroll itself.
 async ({ sleep, $, say, click, row, wheel }) => {
   const seen = []
   await click(row(/This week in figures/))

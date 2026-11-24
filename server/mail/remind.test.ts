@@ -105,7 +105,6 @@ describe('reminders', () => {
 
   it('starts a reminder once a scheduled message with one has gone', async () => {
     const draft = { accountId: account.id, to: 'anna@example.com', cc: '', bcc: '', subject: 'Later', text: '', attachments: [], remind: iso(3 * 24 * 60 * MINUTE) }
-    // Gmail gives what it sends a Message-ID of its own, which replies then name.
     vi.mocked(smtp.send).mockResolvedValueOnce({ messageId: '<CAP8vNLq@mail.gmail.com>' })
     await begin([{ id: 'send-1', kind: 'send', at: iso(-MINUTE), draft }])
     expect(schedule.jobs()).toEqual([{ id: expect.any(String), kind: 'remind', at: draft.remind, accountId: account.id, messageId: '<CAP8vNLq@mail.gmail.com>', subject: 'Later', to: 'anna@example.com' }])

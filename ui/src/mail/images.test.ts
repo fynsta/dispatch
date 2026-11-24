@@ -143,7 +143,6 @@ describe('imagesOff', () => {
 
 describe('trackers written the way a regular expression does not read', () => {
   const PIX = 'https://t.mailer.example/track/open.gif?id=1'
-  // What the page would still ask the web for, once it is parsed as a browser does.
   const loads = (html: string) => {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     const text = [...doc.querySelectorAll('style')].map((s) => s.textContent).join(' ') + [...doc.querySelectorAll('[style]')].map((s) => s.getAttribute('style')).join(' ')

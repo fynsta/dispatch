@@ -1,5 +1,3 @@
-// Recipients as chips: Tab completes and stays in the field, chips are selected with ←, moved with ⌥ and the arrows or
-// by dragging, edited in place with a double-click, and moved to another field from their menu.
 async ({ sleep, $, say, press, keydown, typeIn, click, rightClick, pointAt, field, recipients, act, compose, menuItem }) => {
   const seen = []
   const fields = () => ['To', 'Cc', 'Bcc'].map((f) => `${f}: ${recipients(f)}`).join(' | ')

@@ -1,10 +1,8 @@
-// A weekly event moved from Wednesday to Thursday, all of it: every week after is on Thursday too, not only the first.
 async ({ sleep, until, $, say, press, keydown, click, drag }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const columns = () => [...document.querySelectorAll('.week .day-column')]
   const review = () => [...document.querySelectorAll('.week .event:not(.ghost)')].find((e) => /Founder Labs review/.test(e.textContent))
-  // Which of the week's columns, Sunday 0, the review is in.
   const dayOf = () => {
     const r = review()?.getBoundingClientRect()
     return r ? columns().findIndex((c) => c.getBoundingClientRect().left <= r.left + 2 && c.getBoundingClientRect().right >= r.left + 2) : null

@@ -6,21 +6,11 @@ import { absolute, discover, collectionName, etagsOf, hrefIn, isResource, multig
 import { readCards, readGroups, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
 import type { AddressBook } from '../api/people.js'
 
-/*
- * CardDAV client (RFC 6352) for iCloud, Fastmail, Nextcloud, mailbox.org, Posteo and others. Discovers the server from the
- * sign-in address or a given URL, then the principal and address book home (RFC 5397, 6764). Reads everything once, then
- * only changes, via sync-collection (RFC 6578) or card ETags.
- * Signs in with the book's own credentials (see addressbooks.ts) or a password account's.
- */
-
 export type CardDavContact = Card & Kept
 export type CardDavGroup = { uid: string | null; name: string; members: ({ address: string } | { uid: string })[] } & Kept
-/** A card's address book, href, ETag and vCard text. */
 export type Kept = { book: string; href: string; etag: string | null; card: string }
-/** One response of a multistatus reply (see dav.ts); `props` is the server's parsed XML. */
 export type DavResponse = { href: string; props: Record<string, any> }
 
-/** The credentials a book signs in with: its password account's, or its own username and password. */
 function signIn(book: AddressBook) {
   if (book.account) {
     const account = getAccount(book.account)
@@ -29,10 +19,8 @@ function signIn(book: AddressBook) {
   return { user: (book.username as string), password: getSecret(book.id), what: 'contacts' }
 }
 
-// The password is sent only to the book's own site, or during discovery to the given `site` (see dav.ts).
 const request: (book: AddressBook, url: string, options?: { site?: string } & RequestOptions) => ReturnType<typeof davRequest> = (book, url, { site, ...options } = {}): ReturnType<typeof davRequest> => davRequest({ ...signIn(book), site: site ?? book.url }, url, options)
 
-/** Finds the server (at `given`, or where the sign-in address's host usually keeps it, see `discover`) and returns its address book home, which becomes the book's `url`. */
 export function find(book: AddressBook, given: string | null | undefined) {
   const account = book.account ? getAccount(book.account) : null
   return discover('carddav', {
@@ -44,7 +32,6 @@ export function find(book: AddressBook, given: string | null | undefined) {
   })
 }
 
-/** The address books in the home; `remote` is a book's URL. */
 export async function books(book: AddressBook): Promise<{ remote: string; name: string; writable: boolean }[]> {
   const body = xml(`<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/><d:current-user-privilege-set/></d:prop></d:propfind>`)
   const { url, text } = await request(book, book.url, { depth: 1, body })
@@ -53,16 +40,8 @@ export async function books(book: AddressBook): Promise<{ remote: string; name: 
     .map((r: DavResponse) => ({ remote: absolute(r.href, url), name: collectionName(r.props, r.href, url), writable: writable(r.props) }))
 }
 
-/**
- * The state of the last read, per address book URL: its cards by href and a cursor, which is the last sync-collection
- * token or 'etags' for a server without sync-collection. addressbooks.ts keeps it between reads.
- */
 export type Read = Map<string, { cursor: string | null; cards: Map<string, Kept> }>
 
-/**
- * Every contact and group in every address book of the home, parsed by vcard.ts, plus the new `read` state. Given the
- * previous `read`, fetches only changes: by sync-collection (RFC 6578) from each book's token, else by ETags.
- */
 export async function contacts(book: AddressBook, read: Read = new Map()) {
   const found = await books(book)
   const now: Read = new Map()
@@ -77,7 +56,6 @@ export async function contacts(book: AddressBook, read: Read = new Map()) {
   return { books: found, contacts, groups, read: now }
 }
 
-/** An address book's current cards, updating the previous read if there is one. */
 const changesIn = (book: AddressBook, remote: string, was: { cursor: string | null; cards: Map<string, Kept> } | undefined) =>
   syncedOrByEtags<{ cursor: string | null; cards: Map<string, Kept> }>(
     was?.cursor ?? null,
@@ -98,7 +76,6 @@ async function bySync(book: AddressBook, remote: string, token: string | null, h
   return { cursor, cards }
 }
 
-/** Re-fetches only cards whose ETag changed; for servers without sync-collection. */
 async function byEtags(book: AddressBook, remote: string, was: { cards: Map<string, Kept> } | undefined) {
   const { listed, url } = await etagsOf((options) => request(book, remote, options), 'contacts')
   const known = was?.cards ?? new Map()
@@ -113,13 +90,11 @@ async function byEtags(book: AddressBook, remote: string, was: { cards: Map<stri
   return { cursor: 'etags', cards }
 }
 
-/** The cards at `hrefs`. */
 const fetchCards = async (book: AddressBook, remote: string, hrefs: string[]): Promise<Kept[]> =>
   (await multiget((options) => request(book, remote, options), remote, hrefs, 'contacts')).map((r) => ({ book: remote, href: absolute(r.href, r.url), etag: r.etag, card: r.data }))
 
 const VCARD = 'text/vcard; charset=utf-8'
 
-/** Puts the card `cardOf(uid)` named by a new UID into the address book `remote`, never over an existing one (If-None-Match). Returns the UID. */
 async function putNew(book: AddressBook, remote: string, cardOf: (uid: string) => string) {
   const uid = randomUUID()
   const href = hrefIn(remote, `${uid}.vcf`)
@@ -127,22 +102,17 @@ async function putNew(book: AddressBook, remote: string, cardOf: (uid: string) =
   return uid
 }
 
-/** Creates a contact's card; returns its UID. */
 export const add = (book: AddressBook, remote: string, person: { name?: string; address: string; organization?: string }) => putNew(book, remote, (uid) => writeCard({ ...person, uid }))
 
-/** Creates an empty group as its own card; returns its UID. */
 export const addGroup = (book: AddressBook, remote: string, name: string) => putNew(book, remote, (uid) => writeGroup({ uid, name }))
 
-/** Adds and removes group members (see `withMember`); fails if the card changed meanwhile (If-Match). */
 export const changeGroup = (book: AddressBook, group: Kept, change: Parameters<typeof withMember>[1]) => rewrite(book, group, withMember(group.card, change))
 
-/** Replaces a card with `body`; fails if the card changed meanwhile (If-Match). */
 export async function rewrite(book: AddressBook, card: Pick<Kept, 'href' | 'etag'>, body: string) {
   const headers = { 'content-type': VCARD, ...(card.etag && { 'if-match': card.etag }) }
   await request(book, card.href, { method: 'PUT', body, headers })
 }
 
-/** Deletes a card; fails if it changed meanwhile (If-Match). */
 export async function remove(book: AddressBook, card: Pick<Kept, 'href' | 'etag'>) {
   await request(book, card.href, { method: 'DELETE', headers: card.etag ? { 'if-match': card.etag } : {} })
 }

@@ -1,5 +1,3 @@
-// A Microsoft shared mailbox's calendar: Calendars offers to show it as any account's, the account it opens through allows
-// it once, and its events come into the calendar. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, setValue, palette, click, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button, .settings button')].find((b) => re.test(b.textContent))

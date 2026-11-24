@@ -11,18 +11,8 @@ import { fold } from '../../../server/text/fold.ts'
 import { Dialog } from './Dialog'
 import { store, stored } from '../stored'
 
-/**
- * `swatch` draws a color before the label (null draws a ring, meaning no color). `checked` shows whether the thing is
- * on (true, 'some' or false), e.g. a label on all, some or none of the selected conversations. `also` holds extra search
- * words that aren't shown. `shown` is the drawn label when it differs from `label`, as `named` makes it.
- */
 export type Command = { id: string; label: string; shown?: ReactNode; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
 
-/**
- * Builds a translated command label with names (a list, feed, person or typed name) filled in: italic in `shown`,
- * plain in `label`, which is what search and screen readers use. `rest` fills in values that aren't names, such as
- * a time. Every label that contains a name is made with this.
- */
 export function named(text: string, names: Record<string, string>, rest: Record<string, string> = {}): Pick<Command, 'label' | 'shown'> {
   const parts = { ...rest, ...Object.fromEntries(Object.entries(names).map(([key, name]) => [key, <em key={key}>{name}</em>])) }
   return { label: t(text, { ...rest, ...names }), shown: tx(text, parts) }
@@ -30,7 +20,6 @@ export function named(text: string, names: Record<string, string>, rest: Record<
 
 const PICKS = 'palette.picks'
 
-/** Remembered runs, oldest first, as [palette (its English placeholder), typed text, command ID]. */
 function picks(): [string, string, string][] {
   const kept = stored(PICKS)
   return Array.isArray(kept) ? kept : []
@@ -41,14 +30,6 @@ function remember(palette: string, typed: string, id: string) {
   store(PICKS, [...kept, [palette, typed, id]].slice(-200))
 }
 
-/**
- * ⌘K: every action and folder, matched by name or by a word for what it does (`meaning.ts`; "export" finds Save as
- * .eml). V reuses it to pick a folder to move to.
- * `typed` turns the typed text into one more command after the matches (e.g. a new folder of that name), or into a
- * string saying why it can't, shown in its place and not runnable.
- * Labels match as shown or in English. The command last run for some typed text (or a prefix of it) ranks first.
- * Accessibility: a dialog whose field is a combobox, with aria-activedescendant on the highlighted option.
- */
 export function Palette({
   commands,
   initial = '',
@@ -71,10 +52,8 @@ export function Palette({
   const asTyped = typed && text.trim() ? typed(text.trim()) : null
   const own = typeof asTyped === 'string' ? null : asTyped
   const refused = typeof asTyped === 'string' ? asTyped : null
-  // Keyed by the English placeholder so switching language keeps what was learned.
   const [palette] = useState(() => english(placeholder))
   const [learned] = useState(picks)
-  // The command last run for this text, or for a text it starts when that has three or more letters.
   const pickedFor = (q: string) =>
     q && (learned.findLast(([p, typed]) => p === palette && typed === q) ?? (q.length >= 3 ? learned.findLast(([p, typed]) => p === palette && typed.startsWith(q)) : undefined))?.[2]
   const picked = pickedFor(query)
@@ -83,14 +62,12 @@ export function Palette({
     [commands, text, picked],
   )
   const matches = [...found.map((f) => f.item), ...(own ? [own] : [])]
-  // Clamped so the selection stays in range as the list shrinks.
   const index = clamp(chosen, 0, Math.max(0, matches.length - 1))
   const via = new Map(found.map((f) => [f.item.id, f.via]))
 
   useEffect(() => {
     setIndex(0)
   }, [text])
-  // When asking for a name, select the prefilled text so typing replaces it.
   useEffect(() => {
     if (typed) input.current?.select()
   }, [])
@@ -163,11 +140,6 @@ export function Palette({
   )
 }
 
-/**
- * The palette's frame, which every picker in its place draws through: its field, after `icon`, then `children`, the
- * list. `onKey` is offered each key first and answers whether it took it; then Esc closes and `move` takes ↑ and ↓.
- * Keys an input method is composing are left alone.
- */
 export function PaletteFrame({
   className,
   label,
@@ -186,7 +158,6 @@ export function PaletteFrame({
   move?: (e: KeyboardEvent) => boolean
   onKey?: (e: KeyboardEvent) => boolean
   onClose: () => void
-  /** Makes the frame a form, submitted by ↵. */
   onSubmit?: (e: FormEvent) => void
   children: ReactNode
 }) {

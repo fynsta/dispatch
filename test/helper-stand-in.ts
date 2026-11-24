@@ -1,8 +1,5 @@
-// How the stand-ins for Dispatch's helpers (fake-keychain, fake-reminders, fake-spotlight, fake-translate) talk, as the
-// helpers do: a request as JSON on stdin, and an answer or a refusal as JSON on stdout.
 import { readFileSync } from 'node:fs'
 
-/** The request on stdin, or {} without one. */
 export function request() {
   try {
     const text = readFileSync(0, 'utf8')

@@ -1,6 +1,3 @@
-// A work account whose admin approved mail but not the mailbox's settings: the account's settings list what Microsoft
-// allows, the auto-reply says it isn't allowed, and its Ask button asks for it. The demo can't sign in to
-// Microsoft, so the page's requests for that account are answered here, as the server would answer them.
 async ({ sleep, $, say, press, keydown, setValue, pointAt, click }) => {
   const seen = []
   const work = { id: 'work', kind: 'microsoft', name: 'Mila Krause', email: 'mila@fieldwork.de' }
@@ -46,7 +43,6 @@ async ({ sleep, $, say, press, keydown, setValue, pointAt, click }) => {
     return real(url, init)
   }
 
-  // Buttons in the accounts sheet, not the sidebar's beneath it.
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const list = () => [...document.querySelectorAll('.permissions li')].map((li) => `${li.className === 'granted' ? '✓' : '✗'} ${li.textContent.trim()}`)
 
@@ -56,7 +52,6 @@ async ({ sleep, $, say, press, keydown, setValue, pointAt, click }) => {
   await click(inSheet(/^\s*Accounts$/))
   await click(inSheet(/Add account/))
   await sleep(400)
-  // An email field has no caret for typeIn to type at.
   for (let i = 1; i <= work.email.length; i++) (setValue($('input[type=email]'), work.email.slice(0, i)), await sleep(45))
   await click(inSheet(/^Continue$/))
   await sleep(900)

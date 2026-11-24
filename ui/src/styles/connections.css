@@ -1,6 +1,3 @@
-/* Calendars, task lists and address books in Settings, shortcuts, views, found events, splits, new contacts, labels. */
-
-/* A line in a card: the card gives it its room and the line between. */
 .source-row {
   display: flex;
   align-items: center;
@@ -24,7 +21,6 @@
   gap: 2px;
 }
 
-/* A calendar's name reads as its name, a field only under the pointer or once clicked. */
 .settings-body .connections .source-about input {
   height: 28px;
   margin-left: -7px;
@@ -55,7 +51,6 @@
   color: var(--danger);
 }
 
-/* Fetching again or removing shows on the line under the pointer, or the keyboard's. */
 .source-row > .icon {
   opacity: 0;
   transition: opacity var(--fast) ease;
@@ -66,7 +61,6 @@
   opacity: 1;
 }
 
-/* Settings → Notifications: a VIP's line, their picture beside their address, and the field that adds one. */
 .vip-address {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -86,7 +80,6 @@
   border-radius: 0;
 }
 
-/* A sheet's paragraphs keep room beneath them; a card's lines have theirs. */
 .connections .settings-card > p {
   margin: 0;
 }
@@ -120,7 +113,6 @@
   flex: 1;
 }
 
-/* Address books: the form adding one, its fields above each other. */
 .address-book-form {
   display: flex;
   flex-direction: column;
@@ -145,7 +137,6 @@
   display: flex;
 }
 
-/* Settings → Shortcuts: each shortcut, its keys beside it, under headings as Writing's (composer.css). */
 .key-tools {
   display: flex;
   gap: var(--s3);
@@ -211,7 +202,6 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* A link in a setting's hint, as Feeds' to Sections; and who is blocked, to unblock, under Address books. */
 .settings-body .hint .link {
   color: var(--accent);
 }
@@ -234,7 +224,6 @@
   padding: var(--s1) 0;
 }
 
-/* A line over a list's rows, as Trash's Clear Trash. */
 .list-banner {
   display: flex;
   align-items: center;
@@ -257,7 +246,6 @@
   text-decoration: underline;
 }
 
-/* The events, tasks and people a search finds, a group each, over the mail it finds (Found.tsx). */
 .found {
   display: flex;
   flex-direction: column;
@@ -333,7 +321,6 @@
   font-size: var(--text-sm);
 }
 
-/* The splits of an inbox above its list (Splits.tsx): Inbox, what none of them has, then each, with what is unread. */
 .splits {
   position: sticky;
   top: 0;
@@ -377,7 +364,6 @@
   color: var(--accent);
 }
 
-/* A split dragged into another place: a line shows where it goes, and it fades where it was, as in the sidebar. */
 .splits [role='tab'].dragged {
   opacity: 0.4;
 }
@@ -422,7 +408,6 @@
   color: var(--fg);
 }
 
-/* Over a split's list: what it searches for, Done with all and Edit. */
 .split-banner {
   justify-content: flex-start;
 }
@@ -447,7 +432,6 @@
   margin-left: auto;
 }
 
-/* A new contact, typed in: name, address, organisation and where it goes. */
 .new-contact {
   width: min(440px, 92vw);
 }
@@ -468,7 +452,6 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* Splitting off a search: its words, then what of the inbox it finds now, before it is made. */
 .split-sheet {
   width: min(520px, 92vw);
 }
@@ -519,7 +502,6 @@
   margin-top: var(--s6);
 }
 
-/* A Gmail label on a conversation, tinted with its color where it has one. */
 .tag.label {
   max-width: 160px;
   overflow: hidden;

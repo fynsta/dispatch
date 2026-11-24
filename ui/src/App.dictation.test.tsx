@@ -7,7 +7,6 @@ import { App } from './App'
 import * as voiceLayer from './voice/voice'
 import type { VoiceState } from '../../server/api/voice.js'
 
-// No microphone: the audio layer says what dictation started with.
 const started: { language: string; names: string[] }[] = []
 vi.mock('./voice/voice', { spy: true })
 

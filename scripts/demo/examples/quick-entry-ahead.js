@@ -1,5 +1,3 @@
-// Quick entry looks ahead: a time already past today is tomorrow's, a date already past next year's, and "at 5" the
-// afternoon's, in an event's line (B) and a task's (⇧T).
 async ({ sleep, until, $, say, press, keydown, typeIn }) => {
   const seen = []
   const body = document.body

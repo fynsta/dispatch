@@ -15,7 +15,6 @@ import type { Attachment, Draft } from '../../../server/api/compose.js'
 import { providerOf } from '../../../server/mail/providers.ts'
 import { linkMarkdown, pictureMarkdown } from '../../../server/mail/markdown.ts'
 
-/** A forward's files while they load: their names are known at once; sending, sending later and closing wait for the promise. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
 
 type Scope = {
@@ -24,22 +23,16 @@ type Scope = {
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   latest: React.RefObject<Draft>
   own: Account | undefined
-  /** Tells the draft's saving that a forward's files are in. */
   arrived: (d: Draft, withFiles: Draft) => void
-  /** Drops the action waiting for files, which then never runs. */
   unqueue: () => void
   setError: (error: string) => void
-  /** Dismisses the question asked before sending. */
   unask: () => void
-  /** Offset where the user's own text ends, above the signature. */
   ownEnd: (text: string) => number
   apply: (edit: Edit) => void
 }
 
-/** The draft's files: a forward's arriving, attaching, inline images, the server's size limit, and sending large ones as links. */
 export function useComposerFiles({ attaching, draft, setDraft, latest, own, arrived, unqueue, setError, unask, ownEnd, apply }: Scope) {
   const [arriving, setArriving] = useState(attaching?.names ?? [])
-  // Files being uploaded to the account's Drive or OneDrive to be sent as links; sending waits for them like for arriving files.
   const [uploading, setUploading] = useState<Attachment[]>([])
   const picker = useFilePicker(attach, { multiple: true })
 
@@ -48,12 +41,10 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
     attaching?.files.then((files) => {
       if (closed) return
       setArriving([])
-      // Drop the queued action: nothing is sent without its files unless the user asks again.
       if (files instanceof Error) {
         unqueue()
         return setError(t('The attachments could not be added: {error}', { error: files.message }))
       }
-      // An untouched forward is still unchanged once its files are in, so there is nothing new to save.
       arrived(latest.current, { ...latest.current, attachments: [...files, ...latest.current.attachments] })
       setDraft((d) => ({ ...d, attachments: [...files, ...d.attachments] }))
     })
@@ -62,7 +53,6 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
     }
   }, [])
 
-  // The account server's size limit, fetched once there are files; undefined until it answers.
   const hasFiles = draft.attachments.length > 0
   const [largest, setLargest] = useState<{ accountId: string; largest: number | null }>()
   useAsked(hasFiles ? () => largestOf(draft.accountId) : null, [draft.accountId, hasFiles], (l) => setLargest({ accountId: draft.accountId, largest: l }))
@@ -71,14 +61,11 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   const limit = filesLimit(serverSaid)
   const tooLarge = total > limit
 
-  // Files too large to send are uploaded to the account's Drive or OneDrive and replaced in the text by a link, if the
-  // account allows it (the `uploads` permission). `inside`: the link opens only for the organisation's people.
   const cloud = own ? providerOf(own).cloud : null
   const canShare = Boolean(cloud)
   const [unshared, setUnshared] = useState<{ error: ServerError; files: Attachment[] } | null>(null)
   const [inside, setInside] = useState(false)
 
-  /** The largest files, taken in order until the remaining total fits the server's limit. */
   function overLimit() {
     const going: Attachment[] = []
     let left = total
@@ -90,7 +77,6 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
     return going
   }
 
-  /** Uploads `files` to the account's Drive or OneDrive one at a time, inserting each link above the signature as it completes. */
   async function shareAsLinks(files = overLimit()) {
     unask()
     setUnshared(null)
@@ -116,7 +102,6 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   }
 
   const add = (added: Attachment[]) => setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
-  /** Removes the attachment at index `at` in the draft's attachments. */
   const removeFile = (at: number) => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, i) => i !== at) }))
 
   async function attach(list: FileList | File[] | null) {
@@ -124,7 +109,6 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   }
 
   const { open, menu: fileMenu } = useContextMenu()
-  /** The right-click menu of the attachment at index `at`. */
   const openFileMenu = (e: MouseEvent, at: number) =>
     open(e, [
       { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => removeFile(at) },
@@ -133,7 +117,6 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
         : []),
     ])
 
-  // Data URLs of images just inserted into the text, so they display before the draft state has the attachments.
   const pictures = useRef(new Map<string, string>())
   const imageSrc = (src: string) => {
     if (pictures.current.has(src)) return pictures.current.get(src)
@@ -141,7 +124,6 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
     return file?.content ? `data:${file.contentType};base64,${file.content}` : undefined
   }
 
-  /** Inserts pasted or dropped images inline at the caret; other files are attached. */
   async function putIn(list: FileList | File[], area: RichText) {
     const all = [...list]
     const images = all.filter((f) => f.type.startsWith('image/'))
@@ -155,7 +137,6 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
     apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
   }
 
-  // Files dragged anywhere over the composer highlight it and are attached when dropped; images dropped on the text go inline instead.
   const [filesOver, setFilesOver] = useState(false)
   const dropping = {
     onDragOver: (e: DragEvent) => {

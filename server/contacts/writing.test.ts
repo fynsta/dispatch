@@ -1,5 +1,3 @@
-// Contact groups change at once, and their account behind (docs/COPY-FIRST.md); blocking and saving are tested with their
-// own modules (block.test.js, save-contact.test.js).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
@@ -14,7 +12,6 @@ import { standsIn } from '../queue.ts'
 vi.mock('./saved.ts', { spy: true })
 vi.mock('./google.ts', { spy: true })
 
-// The account's labels at Google, which `held` holds the answers of until let go, and refuses with `refuse`.
 const google = { labels: [], held: null, refuse: null, made: 0 }
 
 let me
@@ -81,7 +78,6 @@ describe('contact groups', () => {
     expect(google.labels).toMatchObject([{ id: 'contactGroups/1', name: 'Book club', members: [{ address: 'ben@x.de' }] }])
     expect(await shown()).toEqual([{ name: 'Book club', members: ['ben@x.de'] }])
     expect(waiting.all()).toEqual([])
-    // Asked by the stand-in still, as a window that had it would, the group made is changed.
     changeGroup({ account: me.id }, id, { remove: 'ben@x.de' })
     await settled()
     expect(google.labels[0].members).toEqual([])
@@ -131,7 +127,6 @@ describe('contact groups', () => {
   })
 
   it('are made once Dispatch starts again', async () => {
-    // As contacts.db was left by a Dispatch that quit with them waiting.
     const made = 'waiting:1'
     const line = `contacts account ${me.id}`
     add({ kind: 'group', line, place: { account: me.id }, name: 'Club', made })

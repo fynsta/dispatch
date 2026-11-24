@@ -1,6 +1,3 @@
-// A reminder added in a demo as the iPhone would through iCloud, as a driver's `reminders(add)` asks (helpers.js,
-// record.cjs): created in the stand-in (test/fake-reminders.ts) in the list named, due `day` days from the seed's day zero.
-//   node scripts/demo/remind.mjs '{ "list": "Reminders", "title": "Call Lena", "day": 1 }'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dueOf } from './seeding.mjs'

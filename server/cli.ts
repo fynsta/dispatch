@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// The `dispatch` command line for terminals and scripts. It calls the same routes of the running server that the window
-// and Shortcuts use. Plain Node without dependencies; types are import-only, which Node strips (tsconfig.json).
-//
-// The server's address comes from cli.json in the app data folder, which the app writes while running
-// (desktop/connections.ts), or from DISPATCH_URL and DISPATCH_TOKEN, which also reach a standalone Dispatch server
-// (standalone.ts). DISPATCH_DATA overrides the data folder. Without Node, the app runs it: `Dispatch --cli …`
-// (main.ts, desktop/cli.ts). What it imports, and what those import, runs outside the app's asar, so
-// each is listed in package.json's asarUnpack (desktop/cli.test.ts runs it from those files alone).
-// Exit codes: 0 done, 1 server refused or nothing found, 2 misused, 3 Dispatch not reachable.
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -24,11 +15,9 @@ import type { Occurrence } from './api/calendar.js'
 import type { Message } from './api/mail.js'
 import type { ShortcutsMessage } from './api/desktop.js'
 
-/** The I/O a run uses: the real terminal, or a test's stand-in. */
 export type Terminal = { out: (text: string) => void; err: (text: string) => void; stdin: () => Promise<string>; env: Record<string, string | undefined>; now?: () => Date; columns?: number }
 
 class Usage extends Error {}
-/** The server is unreachable or rejected the token. */
 class Unreachable extends Error {}
 class Refused extends Error {}
 
@@ -47,7 +36,6 @@ const USAGE = `Usage: dispatch <command> [options]
 
 DISPATCH_URL and DISPATCH_TOKEN reach a Dispatch server of its own.`
 
-/** The app data folder, matching Electron's userData path for Dispatch. */
 function dataFolder(env: Terminal['env']) {
   if (env.DISPATCH_DATA) return env.DISPATCH_DATA
   if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support', 'Dispatch')
@@ -67,7 +55,6 @@ function connection(env: Terminal['env']) {
   throw new Unreachable("Dispatch isn't running. Open it, or set DISPATCH_URL and DISPATCH_TOKEN for a server of its own.")
 }
 
-/** Returns a function that calls a route by its API name ('GET /api/...') with its query or body. */
 function caller(env: Terminal['env']): Call {
   const { url, token } = connection(env)
   const call = serverCaller<Routes>(url, token, (address, init) =>
@@ -87,7 +74,6 @@ type Call = Caller<Routes>
 
 type Options = { flags: Map<string, string[]>; rest: string[] }
 
-/** Splits arguments into repeatable `--name value` options (`--json`, `--now` and `--help` take no value) and the rest. */
 export function parse(args: string[]): Options {
   const switches = new Set(['json', 'now', 'all', 'help'])
   const flags = new Map<string, string[]>()
@@ -118,17 +104,12 @@ const number = (options: Options, name: string, fallback: number) => {
   if (!/^\d+$/.test(given) || Number(given) < 1) throw new Usage(`--${name} is a number, 1 or more.`)
   return Number(given)
 }
-/** Addresses from repeated options or one option, split at commas and semicolons. */
 const addresses = (options: Options, name: string) => (options.flags.get(name) ?? []).flatMap((value) => value.split(/[,;]/)).map((address) => address.trim()).filter(Boolean)
 
 const pad = (text: string, width: number) => (text.length > width ? `${text.slice(0, width - 1)}…` : text.padEnd(width))
 const clock = (date: Date) => date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const dayName = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 
-/**
- * Prints one line per message: unread marker, date, sender, subject, then the ID `show` takes. The subject gets the
- * width the terminal leaves; when piped (no width) it is printed whole.
- */
 function lines(messages: ShortcutsMessage[], { out, now, columns }: Terminal) {
   const today = dayKey(now?.() ?? new Date())
   for (const message of messages) {
@@ -148,7 +129,6 @@ async function unread(call: Call, options: Options, terminal: Terminal) {
   lines(messages, terminal)
 }
 
-/** Returns exit code 1 when nothing is found (like grep), so scripts can use `if dispatch search …`. */
 async function search(call: Call, options: Options, terminal: Terminal) {
   const q = options.rest.slice(1).join(' ').trim()
   if (!q) throw new Usage('Say what to search for: dispatch search <query>.')
@@ -161,7 +141,6 @@ async function search(call: Call, options: Options, terminal: Terminal) {
   return messages.length ? 0 : 1
 }
 
-/** Every message matching `q` in each of `accounts`, a page at a time; a cursor goes with a single account. */
 async function everyPage(call: Call, q: string, accounts: string[]) {
   const found: ShortcutsMessage[] = []
   for (const account of accounts) {
@@ -216,7 +195,6 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   if (!sender) throw new Refused(named ? `Dispatch has no account or address ${named} to send from.` : 'Dispatch has no account to send from.')
   const draft = { accountId: sender.account.id, ...(sender.from && { from: sender.from }), to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
   if (one(options, 'now')) return report(await call('POST /api/send', draft), out, err, one(options, 'json'))
-  // The server holds the message for the undo delay and sends it even if this process exits; Ctrl-C unschedules it.
   const seconds = (await call('GET /api/settings')).undoSend ?? 5
   const id = randomUUID()
   const waiting = new AbortController()
@@ -227,7 +205,6 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   try {
     report(await call('POST /api/send', { ...draft, id, after: seconds * 1000 }, { signal: waiting.signal }), out, err, one(options, 'json'))
   } catch (error) {
-    // Ctrl-C aborted the wait; takeBack reports the result.
     if ((error as Error).name !== 'AbortError') throw error
   } finally {
     process.off('SIGINT', onInterrupt)
@@ -255,7 +232,6 @@ async function move(call: Call, options: Options, { out }: Terminal) {
   out(`Moved ${items.length} ${items.length === 1 ? 'message' : 'messages'}.\n`)
 }
 
-/** Parses --due into the API format: a day ('YYYY-MM-DD') or a moment (ISO string in UTC). */
 export function dueOf(text: string, now: Date) {
   if (text === 'today') return dayKey(now)
   if (text === 'tomorrow') return dayKey(addDays(now, 1))
@@ -290,7 +266,6 @@ async function agenda(call: Call, options: Options, { out, now }: Terminal) {
   }
 }
 
-/** Each command with the options it accepts; any other option is an error (catches typos like --sbject). */
 const COMMANDS: Record<string, [(call: Call, options: Options, terminal: Terminal) => Promise<number | void>, string[]]> = {
   unread: [unread, ['account', 'json']],
   search: [search, ['account', 'limit', 'all', 'json']],
@@ -301,7 +276,6 @@ const COMMANDS: Record<string, [(call: Call, options: Options, terminal: Termina
   agenda: [agenda, ['days', 'json']],
 }
 
-/** Runs the command given by `args` (everything after `dispatch`) and returns the exit code. */
 export async function run(args: string[], terminal: Terminal): Promise<number> {
   try {
     const options = parse(args)
@@ -322,7 +296,6 @@ export async function run(args: string[], terminal: Terminal): Promise<number> {
   }
 }
 
-/** Runs `args` in this process's terminal, whether started by Node or by the app for `Dispatch --cli`. */
 export async function inTerminal(args: string[]) {
   const stdin = async () => {
     if (process.stdin.isTTY) return ''
@@ -330,13 +303,11 @@ export async function inTerminal(args: string[]) {
     for await (const chunk of process.stdin) chunks.push(chunk)
     return Buffer.concat(chunks).toString('utf8')
   }
-  // A reader that exits early (`| head`) is not an error.
   process.stdout.on('error', (error: NodeJS.ErrnoException) => error.code === 'EPIPE' && process.exit(0))
   const columns = process.stdout.isTTY ? process.stdout.columns : undefined
   return run(args, { out: (text) => void process.stdout.write(text), err: (text) => void process.stderr.write(text), stdin, env: process.env, columns })
 }
 
-// True when run as a command (possibly through a symlink), false when imported by a test or the app, where argv[1] may not be this file.
 const self = () => {
   try {
     return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)

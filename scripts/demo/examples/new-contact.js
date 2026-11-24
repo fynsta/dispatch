@@ -1,5 +1,3 @@
-// New contact: in People, the button at the top and C both type someone new in, starting from what People was searched
-// for, and save them to Outlook or Google, both of which allowed it before; People lists them, picked. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, savedContacts }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''

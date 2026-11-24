@@ -1,9 +1,7 @@
-/* Confirm (components/Confirm.tsx): a short question over its two answers. */
 .confirm {
   width: min(420px, 92vw);
 }
 
-/* For what can't be taken back across several accounts: its title and warning in red. */
 .confirm-careful {
   width: min(480px, 92vw);
 }
@@ -27,7 +25,6 @@
   gap: var(--s3);
 }
 
-/* A warning's dialogs, before a doubtful link opens and before a warning goes for good: their title and top edge red. */
 .confirm-alarm {
   width: min(540px, 92vw);
   border-top: 6px solid var(--danger);
@@ -47,8 +44,6 @@
   flex-wrap: wrap;
 }
 
-/* Which occurrences of a repeating event: the choices one under another, the first to pick on top and Cancel last, each
-   as wide as the sheet with its key at the end. */
 .confirm-which .confirm-actions {
   flex-direction: column-reverse;
   align-items: stretch;

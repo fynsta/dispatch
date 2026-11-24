@@ -11,24 +11,15 @@ import type { Occurrence, CalendarInfo } from '../../../server/api/calendar.js'
 import type { Account } from '../../../server/api/accounts.js'
 import type { ContactGroup, PersonInfo } from '../../../server/api/people.js'
 
-/**
- * What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and
- * past); if the person is unsaved, a card to save them or add their address to a contact; if saved, a card offering a
- * copy in the accounts their mail comes to that have no contact for them.
- */
 export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onAddToContact, copyTo, onCopy, onKeepApart }: {
   info: PersonInfo
   calendars: CalendarInfo[]
   accounts: Account[]
   onEvent: (event: Occurrence) => void
-  /** Save to contacts; set only when the person is unsaved and can be saved. */
   onSave?: () => void
-  /** Add to contact…; set only when the address is no contact's and there are contacts. */
   onAddToContact?: () => void
-  /** The accounts offered a copy of their contact. */
   copyTo: Account[]
   onCopy: (account: Account) => void
-  /** Turns down the copies offered, for good. */
   onKeepApart: () => void
 }) {
   const first = firstNameOf(info)
@@ -88,13 +79,11 @@ export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onA
   )
 }
 
-/** Foot of the People panel: the groups the person is in (with Add to group where groups are supported) and where their contact is stored and synced. */
 export function PersonFoot({ info, groups, onGroup, onAddToGroup, onStopSyncing }: {
   info: PersonInfo
   groups: ContactGroup[]
   onGroup: (group: ContactGroup) => void
   onAddToGroup?: () => void
-  /** Stops syncing the contact's copies across accounts. */
   onStopSyncing?: () => void
 }) {
   return (
@@ -121,7 +110,6 @@ export function PersonFoot({ info, groups, onGroup, onAddToGroup, onStopSyncing 
   )
 }
 
-/** One line listing every account and address book holding a synced copy of the contact, all treated as equals; Stop syncing appears when there are several. */
 function SavedIn({ info, onStopSyncing }: { info: PersonInfo; onStopSyncing?: () => void }) {
   const places = [info.savedIn as string, ...info.syncedWith]
   const synced = places.length > 1

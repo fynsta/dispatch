@@ -34,7 +34,6 @@ describe('linking bookings to the events Gmail made of them', () => {
     const events = (from, to) => (asked.push([from, to]), [
       { name: 'Köln Hbf', event: event('out', 'Train to Köln Hbf', '2027-03-19T09:13:00.000Z') },
       { name: 'Hamburg Hbf', event: event('back', 'Train to Hamburg Hbf', '2027-03-21T16:28:00.000Z') },
-      // Another train to Munich, on another day.
       { name: 'Köln Hbf', event: event('other', 'Train to Köln Hbf', '2027-03-26T09:13:00.000Z') },
     ])
     const trains = trainsIn(mail('trains/db-booking-de'), events)
@@ -51,7 +50,6 @@ describe('linking bookings to the events Gmail made of them', () => {
     const bike = at('Swapfiets', 'Appointment with Swapfiets', '2027-03-04T16:30:00.000Z')
     expect(appointmentsIn(mail('appointments/swapfiets-en'), () => [bike])[0].event.id).toBe('Appointment with Swapfiets')
     expect(appointmentsIn(mail('appointments/swapfiets-en'), () => [bike, { ...bike, event: { ...bike.event, id: 'twice' } }])[0].event).toBeUndefined()
-    // Another restaurant at the same time is no event of this one.
     expect(restaurantsIn(mail('restaurants/thefork-de'), () => [at('Saltmarsh', 'Reservation at Saltmarsh', '2027-03-13T18:30:00.000Z')])[0].event).toBeUndefined()
   })
 

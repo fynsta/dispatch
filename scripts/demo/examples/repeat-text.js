@@ -1,5 +1,3 @@
-// Tasks from a CalDAV list that repeat on some days, as Reminders and other apps make them: each page says its whole
-// rule (the days, the last day of the month, the 1st Monday, its end), and the repeat picker offers it first, so ↵ keeps it.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const body = document.body

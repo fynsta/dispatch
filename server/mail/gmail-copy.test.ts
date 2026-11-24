@@ -1,5 +1,3 @@
-// What the copy of a Gmail account shows once the outbox has done something to it, before the server has: what Gmail
-// was measured doing (docs/COPY-FIRST.md, "Gmail, measured"), where a message is one message in every folder at once.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,15 +19,12 @@ const ROLES = { inbox: 'INBOX', all: '[Gmail]/All Mail', trash: '[Gmail]/Trash',
 const { all: ALL, trash: TRASH, spam: SPAM, drafts: DRAFTS } = ROLES
 let gmail
 
-/** A message as the copy keeps it in a folder, Gmail's ID `e1`, its labels as Gmail gives them there: without the folder's own. */
 const copy = (folder, uid, { labels = [], seen = true, starred = false, draft = false } = {}) => [
   folder,
   [{ uid, emailId: 'e1', messageId: '<lunch@example.com>', threadId: 't1', parents: [], from: { name: 'Lena', address: 'lena@example.com' }, to: [], cc: [], bcc: [], subject: 'Lunch', date: '2026-10-01T10:00:00.000Z', seen, starred, draft, bulk: false, attachment: false, snippet: '', labels: labels.filter((l) => l !== folder) }],
 ]
-/** Puts the message in folders, with the labels it has. */
 const has = (...copies) => copies.forEach(([folder, records]) => cache.put(gmail.id, folder, records))
 
-/** Where the copy has the message: each folder, ★ starred, • unread, {its labels there}. */
 const where = () =>
   cacheGmail.gmailCopies(gmail.id, ['e1'])
     .map((r) => `${r.folder}${r.starred ? '★' : ''}${r.seen ? '' : '•'}${r.labels.length ? `{${r.labels}}` : ''}`)
@@ -43,14 +38,12 @@ beforeEach(() => {
   reach.reset()
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-gmail-')))
   gmail = saveAccount({ kind: 'google', name: 'Me', email: 'me@gmail.com' })
-  // The folders the copy keeps: Gmail's own, and the labels Work and Personal, opened once.
   for (const path of [...Object.values(ROLES).filter((p) => p !== ROLES.starred), 'Work', 'Personal']) cache.saveFolder(gmail.id, path, { uidvalidity: '1', complete: true })
   standIn(folders, {
     folderFor: async (a, role) => ROLES[role] ?? null,
     isShared: async () => false,
     destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
   })
-  // Offline: what is done waits, and the copy shows it done.
   standIn(connections, { reconnect: async () => { throw Object.assign(new Error('getaddrinfo ENOTFOUND imap.gmail.com'), { code: 'ENOTFOUND' }) } })
   reach.wentDown(gmail.id)
   outbox.start(() => {})

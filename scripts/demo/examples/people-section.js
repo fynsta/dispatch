@@ -1,6 +1,3 @@
-// People: who wrote last and who waits for an answer, Recent or A–Z, Unanswered with Done, a search in parts, picking
-// several, a group shown alone and changed, a contact edited, and an address made one of a contact's. The contacts and
-// groups are a CardDAV address book's (Radicale), changed there.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, menuItem }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent}${r.classList.contains('unread') ? ' •' : ''}`)

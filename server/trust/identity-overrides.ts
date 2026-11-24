@@ -1,5 +1,3 @@
-// Manually reviewed additions for gaps in the generated catalogue. Exact hosts only; each needs public evidence and a review date.
-// They assert brand and website identity, not mail authentication or delegation to a parent company.
 export const identityOverrides = [
   { id: 'Q483959', hosts: ['paypal.de'], source: 'https://www.paypal.de/', reviewed: '2026-10-25' },
   { id: 'Q312', names: ['Apple ID', 'Apple Account'], source: 'https://support.apple.com/apple-account', reviewed: '2026-10-25' },

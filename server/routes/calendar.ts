@@ -21,9 +21,7 @@ import * as writing from '../calendar/writing.ts'
 import * as reading from '../calendar/reading.ts'
 import * as copy from '../calendar/copy.ts'
 
-/** Routes for calendars and events: showing, creating and changing them, and answering invitations. */
 export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
-  // Answering the meeting a message is about (answering.ts); every window showing it shows the answer.
   app.post('/api/rsvp', async (req, res) => {
     const { accountId, folder, uid, answer, tell = true } = req.body
     res.json(await answerInvitation(getAccount(accountId), { folder, uid }, answer, { tell }))
@@ -45,14 +43,12 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     broadcast({ type: 'calendar' })
   })
 
-  // Shows an account's calendars (showCalendars).
   app.post('/api/accounts/:id/calendar', async (req, res) =>
     res.json(shown(await showCalendars(getAccount(req.params.id), String(req.body.url ?? '').trim() || undefined))),
   )
 
   app.delete('/api/accounts/:id/calendar', (req, res) => res.json(shown(hideCalendars(req.params.id))))
 
-  // The shown calendars (calendars.ts): subscribing by address, renaming, recoloring and hiding.
   app.get('/api/calendars', (req, res) => {
     res.json(copy.list())
   })
@@ -82,17 +78,14 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({ changed })
   })
 
-  // Occurrences between `from` and `to` (ISO instants) in the shown calendars.
   app.get('/api/occurrences', (req, res) => {
     const [from, to] = [Date.parse(req.query.from), Date.parse(req.query.to)]
     if (!(from < to)) throw refusal(400, t('That is not a span of time.'))
     res.json(withBookings(calendars.between(from, to)))
   })
 
-  // Events matching a search, shown above the mail results in the search field.
   app.get('/api/occurrences/search', (req, res) => res.json(isOn('calendar') ? withBookings(reading.search(String(req.query.q ?? ''))) : []))
 
-  // Shows a place (an event's, or a hotel a message books) in Maps, or in Google Maps off the Mac.
   app.post('/api/maps', (req, res) => {
     const place = typeof req.body.place === 'string' ? req.body.place.trim() : ''
     if (!place) throw refusal(400, t('There is no place to show.'))
@@ -100,7 +93,6 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({})
   })
 
-  // Place suggestions for a name typed in the event editor, from Photon; empty when Photon is unreachable.
   app.get('/api/places', async (req, res) => res.json(await places(String(req.query.q ?? '')).catch(() => [])))
 
   app.get('/api/event', (req, res) => {
@@ -111,8 +103,6 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.get('/api/event/booking',async (req, res) => res.json(await bookingOf(String(req.query.id), writtenTo)))
 
-  // The meeting a mail is about (meetingIn): { invite, calendars }, where `calendars` says whether the account's calendars
-  // are shown, so a cancelled meeting not in them can say so.
   app.get('/api/meeting', async (req, res) => {
     const { account, uid, start, subject, topic, organizer, name, messageId } = req.query
     const known = findAccount(account)
@@ -121,7 +111,6 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({ invite, calendars: copy.list().some((calendar) => calendar.source === known.id) })
   })
 
-  // Free times to propose instead of a meeting's time (timesFor).
   app.get('/api/free-times', (req, res) => {
     const { start, end, uid } = req.query
     needsTime(start, end)
@@ -137,13 +126,8 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.get('/api/clashes',(req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
 
-  // Creating, changing, deleting and answering events in the calendars Dispatch can write to (calendars.ts). A draft has
-  // the shape events.ts defines; `which` says whether a change to a repeating event applies to this occurrence ('one'),
-  // this and later ones ('following'), or all.
   app.get('/api/calendars/writable', (req, res) => res.json(writing.writable()))
 
-  // Each changes the copy and responds at once; the calendar's server is updated in the background, which notifies the
-  // windows and mails the guests.
   app.post('/api/event', async (req, res) => {
     const { calendar, ...fields } = req.body
     const { id } = await writing.create(calendar, draftOf(fields))
@@ -159,7 +143,6 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({})
   })
 
-  // Its mail is matched against the event, so it is found before the event goes from the copy.
   app.delete('/api/event', async (req, res) => {
     const { id, which, done } = req.body
     const calling = done ? await callingOff(String(id)) : null

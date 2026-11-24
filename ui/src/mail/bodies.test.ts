@@ -5,7 +5,6 @@ import { bodyStore } from './bodies'
 
 const me = account('a1', 'me@example.com', 'Me')
 
-/** A server whose answers to GET message wait until the test lets each one go, by UID. */
 function slowServer(messages = [mail(), mail(), mail()]) {
   const server = new FakeServer({ accounts: [me], mail: messages }).install()
   const waiting = new Map<number, () => void>()
@@ -34,7 +33,6 @@ describe('a body', () => {
       return { subject: '', html: '<p>The article</p>', text: 'The article', attachments: [] }
     })
     const bodies = bodyStore()
-    // Fetched ahead, it opens at once with what the feed sent.
     bodies.ahead([item])
     await waitFor(() => expect(bodies.ready(item)?.fetching).toBe(true))
     expect((await bodies.get(item)).html).toBe('<p>What the feed sent</p>')
@@ -131,7 +129,6 @@ describe('a body', () => {
   it('makes way for newer ones past the limit', async () => {
     const [a, b, c] = [mail(), mail(), mail()]
     new FakeServer({ accounts: [me], mail: [a, b, c] }).install()
-    // Each text, "Text of Message n", is about 20 characters: two fit.
     const bodies = bodyStore(45)
     await bodies.get(a)
     await bodies.get(b)

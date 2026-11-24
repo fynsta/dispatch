@@ -3,7 +3,6 @@ import { platform, resetData } from '../../test/platform.ts'
 import { forgetChanges, googleList, graphDelta, seldom } from './changes.ts'
 import * as db from './db.ts'
 
-/** changes.ts as Dispatch has it after a restart: nothing in memory, contacts.db opened anew. */
 async function restarted() {
   db.close()
   vi.resetModules()

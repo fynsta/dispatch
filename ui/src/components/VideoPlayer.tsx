@@ -30,7 +30,6 @@ const KEYS: Record<string, (video: HTMLVideoElement) => unknown> = {
   F: (video) => fullScreen(video.parentElement!),
 }
 
-/** The bar over `video`, whose parent is its box (`.video-player`), and the keys the box takes while it has focus. */
 function VideoControls({ video }: { video: HTMLVideoElement }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const box = video.parentElement!
@@ -87,7 +86,6 @@ function VideoControls({ video }: { video: HTMLVideoElement }) {
   )
 }
 
-/** A video with Dispatch's controls in place of Chromium's. */
 export function VideoPlayer({ src }: { src: string }) {
   const [video, setVideo] = useReducer((_: HTMLVideoElement | null, next: HTMLVideoElement | null) => next, null)
   return (
@@ -98,10 +96,6 @@ export function VideoPlayer({ src }: { src: string }) {
   )
 }
 
-/**
- * Gives the videos in a mail frame Dispatch's controls. A muted autoplay video (a blog's moving picture) gets none: it
- * plays while in view, as a sandboxed frame ignores autoplay, and a click pauses it until clicked again.
- */
 export function playersIn(doc: Document) {
   const loops: HTMLVideoElement[] = []
   for (const video of doc.querySelectorAll('video')) {
@@ -120,7 +114,6 @@ export function playersIn(doc: Document) {
   moving(loops)
 }
 
-/** Plays `loops` while in view, unless the Mac reduces motion; a click pauses one until clicked again. */
 function moving(loops: HTMLVideoElement[]) {
   const held = new WeakSet<HTMLVideoElement>()
   for (const video of loops) {

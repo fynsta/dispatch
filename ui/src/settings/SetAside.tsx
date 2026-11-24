@@ -5,13 +5,10 @@ import { Back } from '../components/Controls'
 import { t } from '../i18n'
 import { hasWords } from '../../../server/text/fold.ts'
 
-/** Orders names as people count: shop2 before shop10. */
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-/** Where a sub-page of the section shown goes, in place of the section. */
 export const SubpageSlot = createContext<{ slot: HTMLElement | null; setCovered: (covered: boolean) => void }>({ slot: null, setCovered: () => {} })
 
-/** A page in place of the section, such as a long list, with Back to the section. */
 function Subpage({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   const { slot, setCovered } = useContext(SubpageSlot)
   useEffect(() => {
@@ -30,10 +27,6 @@ function Subpage({ title, onBack, children }: { title: string; onBack: () => voi
   )
 }
 
-/**
- * What the user has set aside, such as blocked senders, as `[key, name]` rows: a line with how many there are, which
- * opens them on a sub-page, each with a button that takes it back. Nothing when there is none.
- */
 export function SetAside({ label, items, undo, onUndo }: { label: string; items: [string, string][]; undo: string; onUndo: (key: string) => void }) {
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')

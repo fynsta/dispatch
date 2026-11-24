@@ -1,7 +1,3 @@
-// Makes the notifications' sounds (server/tones.ts) as WAV files in ui/public/sounds, from which the window plays them as
-// Settings → Notifications picks one and the Mac's notifications take them, from the app's Resources. Run it again after
-// changing one: node scripts/tones.mjs
-
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { TONES } from '../server/system/tones.ts'
@@ -9,11 +5,9 @@ import { wav } from '../server/voice/phrases.ts'
 
 const RATE = 44_100
 
-// A struck note: partials at multiples of `hz`, each fading at its own pace, after an attack of a few milliseconds.
 const note = (hz, partials, attack = 0.004) => (t) =>
   t < 0 ? 0 : Math.min(1, t / attack) * partials.reduce((sum, [ratio, gain, fade]) => sum + gain * Math.exp(-t / fade) * Math.sin(2 * Math.PI * hz * ratio * t), 0)
 
-// A note whose pitch glides from `from` to `to` over `glide` seconds, fading as `fade` says.
 const glide = (from, to, glide, fade) => {
   let phase = 0
   let last = 0
@@ -43,7 +37,6 @@ const bell = [
   [8.93, 0.06, 0.15],
 ]
 
-// Each tone: how long it lasts and its notes, each from when it starts.
 const SOUNDS = {
   chime: { seconds: 1, notes: [[0, note(1318.5, soft)], [0.09, note(1760, soft)]] },
   pop: { seconds: 0.25, notes: [[0, glide(900, 320, 0.06, 0.045)]] },
@@ -58,7 +51,6 @@ for (const { id, file } of TONES) {
   const { seconds, notes } = SOUNDS[id]
   const length = Math.round(seconds * RATE)
   const samples = Array.from({ length }, (_, i) => notes.reduce((sum, [at, play]) => sum + play(i / RATE - at), 0))
-  // At -3 dB, and fading out over its last 50 ms so it ends without a click.
   const peak = Math.max(...samples.map(Math.abs))
   const fade = 0.05 * RATE
   const shaped = samples.map((s, i) => Math.max(-1, Math.min(1, (s / peak) * 0.7 * Math.min(1, (length - i) / fade))))

@@ -1,7 +1,3 @@
-/*
- * A guest's time where they are, after their name on their chip in the event editor, and after a proposed new time for
- * the organizer; or a globe, on the chip as it is pointed at, for one in the event's zone. Each picks their zone.
- */
 .guest-clock {
   display: inline-flex;
   align-items: center;
@@ -19,7 +15,6 @@
   color: var(--fg);
 }
 
-/* Outside the hours people are up. */
 .guest-clock-late {
   color: var(--faint);
 }

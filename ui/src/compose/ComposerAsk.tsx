@@ -19,14 +19,12 @@ type Props = {
 
 type Bar = { label: string; icon: ReactNode; text: ReactNode; children?: ReactNode }
 
-/** The question asked before the message goes, with the buttons that fix what it asks about. */
 export function ComposerAsk({ asking, questions, files, links, onAnyway }: Props) {
   if (!asking) return null
   if (asking.nudge) return <NudgeAsk key={asking.about} nudge={asking.nudge} then={asking.then} onFix={questions.fixNudge} onAnyway={onAnyway} />
   return <AskBar key={asking.about} {...barAbout(asking.about, questions, files, links)} then={asking.then} onAnyway={onAnyway} />
 }
 
-/** What the bar says about a question other than the recipients', and the buttons that fix it. */
 function barAbout(about: Asking['about'], questions: Props['questions'], files: Props['files'], links: Props['links']): Bar {
   const { refused, noReply, removeNoReply, removeLargest, backTo } = questions
   if (about === 'refused')

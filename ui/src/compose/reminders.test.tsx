@@ -24,7 +24,6 @@ afterEach(() => {
 
 describe('remindChoices', () => {
   it('offers morning times for the reminder', () => {
-    // A Wednesday.
     const now = new Date(2026, 9, 21, 15, 30)
     expect(remindChoices(now)).toEqual([
       { label: 'Tomorrow', at: new Date(2026, 9, 22, 8) },
@@ -35,7 +34,6 @@ describe('remindChoices', () => {
   })
 
   it('offers a day once when two choices fall on it', () => {
-    // On a Friday, in three days is next Monday.
     expect(remindChoices(new Date(2026, 9, 23, 10)).map((c) => c.label)).toEqual(['Tomorrow', 'In 3 days', 'In 2 weeks'])
   })
 })

@@ -1,5 +1,3 @@
-// The Mac app: starting, links, spelling, notifications of mail, events and tasks, Shortcuts, Spotlight and Handoff, mail
-// links, printing, the menu bar, Quick Look, drafts' windows, alerts, the microphone, Windows and Linux, and updating.
 import { account, message, item, buttons, launch, platform } from './test/main-app.ts'
 import { installCli } from './desktop/cli.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,9 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fake } from './test/main-mocks.ts'
 
-// The command is linked into the folders of the user's own, which no test may touch.
 vi.mock('./desktop/cli.ts', { spy: true })
-// Installing the command line tool writes onto this Mac's PATH; each test says what it would do.
 beforeEach(() => vi.mocked(installCli).mockReturnValue(undefined))
 
 describe('starting', () => {
@@ -32,7 +28,6 @@ describe('starting', () => {
     expect(fake.options).toMatchObject({ port: 4517, token: undefined, onNewMail: undefined, onAlert: undefined })
     expect(fake.windows).toEqual([])
     expect(fake.app.dock.hide).toHaveBeenCalled()
-    // Without its token, which nothing prints.
     expect(console.log).toHaveBeenCalledWith('Dispatch backend ready: http://127.0.0.1:5555/')
   })
 
@@ -55,7 +50,6 @@ describe('starting', () => {
     expect(window.visible).toBe(true)
     expect(window.loadURL).toHaveBeenCalledTimes(1)
     expect(window.webContents.reload).not.toHaveBeenCalled()
-    // The server reads less often in the background while none shows.
     expect(fake.windowsShown.mock.calls).toEqual([[true], [false], [true]])
   })
 
@@ -192,14 +186,12 @@ describe('links from mail', () => {
 })
 
 describe('spelling', () => {
-  /** Right-clicks in the window, and the menu that opens, if any. */
   function rightClick(window, params) {
     fake.Menu.buildFromTemplate.mockClear()
     window.handlers['context-menu']({}, { misspelledWord: '', dictionarySuggestions: [], ...params })
     return fake.Menu.buildFromTemplate.mock.results[0]?.value
   }
   const popup = vi.fn()
-  // In braces: a function a hook returns, as mockImplementation returns the mock, Vitest calls when the test is done.
   beforeEach(() => {
     fake.Menu.buildFromTemplate.mockImplementation((template) => ({ template: fake.checked(template), popup }))
   })
@@ -347,7 +339,6 @@ describe('new mail notifications', () => {
     fake.notifications[0].handlers.click()
     expect(fake.windows).toHaveLength(1)
     expect(fake.windows[0].show).toHaveBeenCalled()
-    // The window is still loading: the server holds the message for it until it listens.
     expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1', accountId: 'a', messageId: '<1@test>' })
   })
 
@@ -441,7 +432,6 @@ describe('event reminders', () => {
       fake.notifications[2].handlers.click()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(fake.notifications).toHaveLength(3)
-      // Back at it ten minutes on: the board meeting is about to start, the call is over.
       await vi.advanceTimersByTimeAsync(10 * 60_000)
       fake.idle = 2
       await vi.advanceTimersByTimeAsync(10_000)
@@ -453,7 +443,6 @@ describe('event reminders', () => {
       ])
       expect(fake.notifications[3].options.body).toMatch(/^In 4 minutes/)
       expect(fake.notifications[3].options.actions.map((a) => a.text)).toEqual(['Join', 'Snooze'])
-      // Someone at it already sees the reminder when it comes.
       await fake.options.onReminder({ ...standup, id: 'next', end: at(60) })
       fake.idle = 900
       await vi.advanceTimersByTimeAsync(60_000)
@@ -524,7 +513,6 @@ describe('Shortcuts, Spotlight and Handoff', () => {
   it('tells the Shortcuts actions where the server is, with their key, readable by this user alone, until it quits', async () => {
     await launch()
     expect(JSON.parse(readFileSync(file(), 'utf8'))).toEqual({ url: 'http://127.0.0.1:5555', key: 'shortcuts-key', written: expect.any(Number) })
-    // Windows has no such modes; launch() says it is a Mac, so it's the system's own platform that tells.
     if (platform.value !== 'win32') expect(statSync(file()).mode & 0o777).toBe(0o600)
     fake.appHandlers['will-quit']({ preventDefault() {} })
     expect(existsSync(file())).toBe(false)
@@ -716,7 +704,6 @@ describe('printing', () => {
     await launch()
     let served, filtered
     let url
-    // What the window is served, and what its requests meet, while it is open.
     fake.whilePrinting = async (window) => {
       url = window.loadURL.mock.calls[0][0]
       const response = await fake.printing.serve({ url })
@@ -735,7 +722,6 @@ describe('printing', () => {
     expect(served.policy).toMatch(/^default-src 'none';/)
     expect(served.policy).not.toMatch(/script/)
     expect(filtered).toEqual({ allowed: 'loaded', other: 'blocked', data: 'loaded', file: 'blocked' })
-    // Once it is done with, its page is gone.
     expect(await (await fake.printing.serve({ url })).text()).toBe('')
   })
 
@@ -752,7 +738,6 @@ describe('printing', () => {
 })
 
 describe('the menu bar', () => {
-  /** The menu items shown, by their labels, across every menu. */
   const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label && i.visible !== false).map((i) => [i.label, i]))
 
   it('keeps the standard menus, and lists Dispatch’s commands with their keys', async () => {
@@ -815,7 +800,6 @@ describe('the menu bar', () => {
     expect(second.webContents.setZoomLevel).toHaveBeenLastCalledWith(1)
     items()['Zoom Out'].click()
     expect(second.webContents.setZoomLevel).toHaveBeenLastCalledWith(0.5)
-    // One that opens now, or after quitting, loads as large.
     await launch()
     fake.windows.at(-1).handlers['did-finish-load']()
     expect(fake.windows.at(-1).webContents.setZoomLevel).toHaveBeenLastCalledWith(0.5)
@@ -839,24 +823,20 @@ describe('the menu bar', () => {
     expect(fake.tell).toHaveBeenCalledTimes(1)
     expect(fake.tell).toHaveBeenLastCalledWith({ type: 'link', url: 'dispatch://tasks' })
     expect(fake.toldTo).toBe(idOf(tasks))
-    // Each a little lower and to the right of the one before, as large.
     expect(plain.options).toMatchObject({ x: 28, y: 53, width: 1440, height: 875 })
     plain.events.focus()
     items().Compose.click(null, plain, { triggeredByAccelerator: false })
     expect(fake.tell).toHaveBeenLastCalledWith({ type: 'command', id: 'compose' })
     expect(fake.toldTo).toBe(idOf(plain))
-    // Opened at something, it shows that alone, and is as large as suits it.
     expect(tasks.loadURL).toHaveBeenCalledWith(expect.stringMatching(/&focus=1$/))
     expect(plain.loadURL).toHaveBeenCalledWith(expect.not.stringMatching(/focus/))
     expect(tasks.options).toMatchObject({ width: 1060, height: 780 })
-    // One the UI asks for, by the ID the server gave it, which the server tells where to go.
     fake.tell.mockClear()
     fake.options.desktop.windows.view('w-9', 'dispatch://message?id=%3Ca%40b%3E')
     const lone = fake.windows.at(-1)
     expect(lone.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&main=w-9&focus=1')
     expect(lone.options).toMatchObject({ width: 860, height: 780 })
     expect(fake.tell).not.toHaveBeenCalled()
-    // In front, it takes the menu's commands, but links go to a whole window.
     lone.events.focus()
     items().Compose.click(null, lone, { triggeredByAccelerator: false })
     expect(fake.toldTo).toBe('w-9')
@@ -885,9 +865,7 @@ describe('the menu bar', () => {
     expect(fake.tell).not.toHaveBeenCalled()
   })
 
-  // macOS flashes a menu's title for each key that matches one of its items, so typing "hi" in the composer lit up
-  // View and Message. Only a real key reaches the menu (sendInputEvent has no NSEvent), so this checks the switch Electron
-  // looks at before passing a key the page left alone to the menu.
+  // macOS flashes a menu's title for each key matching one of its items, and only a real key reaches the menu.
   it('gives the menu no key without ⌘ or ⌃, in a main window and a draft’s, so letters typed light up no menu', async () => {
     await launch()
     fake.options.desktop.windows.open('d1')
@@ -896,7 +874,6 @@ describe('the menu bar', () => {
       expect([press({ key: 'i' }), press({ key: 'M', shift: true }), press({ key: 'ø', alt: true })]).toEqual([true, true, true])
       expect([press({ key: 'r', meta: true }), press({ key: 's', meta: true, control: true })]).toEqual([false, false])
     }
-    // Off the Mac Alt alone shows the menu bar, which the switch would stop.
     await launch({ system: 'win32' })
     expect(fake.windows.at(-1).handlers['before-input-event']).toBeUndefined()
   })
@@ -906,7 +883,6 @@ describe('the menu bar', () => {
     fake.options.desktop.keys({ compose: ['N'], mute: [], search: ['G S', '⌥⌘F'], refresh: ['⇧⌘R'] })
     const keys = (label) => items()[label].accelerator
     expect([keys('Compose'), keys('Mute or Unmute'), keys('Search'), keys('Refresh'), keys('Snooze…')]).toEqual(['N', undefined, 'Alt+Cmd+F', 'Shift+Cmd+R', 'H'])
-    // A key without ⌘ is the window's, even the menu's own command's.
     fake.options.desktop.keys({ refresh: ['R'] })
     items().Refresh.click(null, fake.windows[0], { triggeredByAccelerator: true })
     expect(fake.tell).not.toHaveBeenCalled()
@@ -934,7 +910,6 @@ describe('the menu bar', () => {
     expect(items()['Neue E-Mail'].accelerator).toBe('C')
     items()['Tastaturkurzbefehle'].click(null, fake.windows[0], {})
     expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'shortcuts' })
-    // Following the system, by the first of its languages Dispatch has.
     fake.app.getPreferredSystemLanguages.mockReturnValueOnce(['fr-FR', 'en-GB', 'de-DE'])
     fake.options.desktop.language('system')
     expect(fake.menu.template[1].label).toBe('File')
@@ -987,7 +962,6 @@ describe('Quick Look', () => {
     expect(event.preventDefault).toHaveBeenCalled()
     await vi.waitFor(() => expect(fake.close).toHaveBeenCalled())
     await vi.waitFor(() => expect(fake.app.quit).toHaveBeenCalled())
-    // Quitting again goes at once.
     const again = { preventDefault: vi.fn() }
     fake.appHandlers['will-quit'](again)
     expect(again.preventDefault).not.toHaveBeenCalled()
@@ -1149,7 +1123,6 @@ describe('dictation’s microphone', () => {
     expect(await ask('clipboard-sanitized-write', 'http://127.0.0.1:5555/?token=t')).toBe(true)
     expect(fake.session.checked(null, 'clipboard-sanitized-write', 'http://127.0.0.1:5555')).toBe(true)
     expect(await ask('clipboard-sanitized-write', 'https://evil.example/')).toBe(false)
-    // A link in mail to another app's scheme, which the window's own handlers open or ignore.
     expect(await ask('openExternal', 'http://127.0.0.1:5555/', { externalURL: 'smb://server/share' })).toBe(false)
     for (const permission of ['notifications', 'geolocation', 'clipboard-read', 'fullscreen', 'display-capture']) {
       expect(await ask(permission, 'http://127.0.0.1:5555/')).toBe(false)
@@ -1160,19 +1133,15 @@ describe('dictation’s microphone', () => {
   it('shows a picture from a site that keeps its pictures from other sites, in mail and feeds alike', async () => {
     await launch()
     const answer = (url, resourceType, responseHeaders) => new Promise((resolve) => fake.session.answered({ url, resourceType, responseHeaders }, resolve))
-    // claude.ai sends its mail's logo with Cross-Origin-Resource-Policy: same-origin, and leebutterman.com a feed's
-    // picture with same-site, which keep them from the window's page.
     const kept = { 'content-type': ['image/png'], 'cross-origin-embedder-policy': ['require-corp'] }
     const headers = (policy) => ({ ...kept, 'Cross-Origin-Resource-Policy': [policy] })
     expect((await answer('https://claude.ai/images/email/claude_logo_chip.png', 'image', headers('same-origin'))).responseHeaders).toEqual(kept)
     expect((await answer('https://www.leebutterman.com/assets/a.png', 'image', headers('same-site'))).responseHeaders).toEqual(kept)
-    // What is not a picture keeps its policy.
     expect((await answer('https://claude.ai/a.js', 'script', headers('same-origin'))).responseHeaders).toEqual(headers('same-origin'))
   })
 })
 
 describe('on Windows and Linux', () => {
-  /** The menu items shown, by their labels, across every menu. */
   const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label && i.visible !== false).map((i) => [i.label, i]))
 
   it('opens in the system’s frame, its menu bar hidden until Alt, with Dispatch’s icon', async () => {
@@ -1239,7 +1208,6 @@ describe('on Windows and Linux', () => {
     const [image, words] = window.setOverlayIcon.mock.lastCall
     expect([image.width, image.height, image.pixels.length, words]).toEqual([16, 16, 16 * 16 * 4, '3 unread'])
     expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: 3 unread')
-    // A window opened later has it too.
     fake.options.desktop.windows.main()
     fake.windows.length = 0
     fake.options.desktop.windows.main()
@@ -1262,17 +1230,14 @@ describe('on Windows and Linux', () => {
     fake.options.onBadge('4')
     fake.options.desktop.menuBar(true)
     expect(fake.tray.image.from).toMatch(/TrayUnreadTemplate\.png$/)
-    // The count that came before the icon did.
     expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: 4 unread')
     fake.options.onBadge('5')
     expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: 5 unread')
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('5')
-    // The dot goes with the unread mail.
     fake.options.onBadge('')
     expect(fake.tray.image.from).toMatch(/[\\/]TrayTemplate\.png$/)
     fake.options.onBadge('5')
     expect(fake.tray.image.from).toMatch(/TrayUnreadTemplate\.png$/)
-    // A right-click has the menu; a click has the popover.
     fake.tray.handlers['right-click']()
     expect(fake.tray.popUpContextMenu).toHaveBeenCalledTimes(1)
     expect(fake.Menu.buildFromTemplate.mock.lastCall[0][0]).toEqual({ label: '5 unread', enabled: false })
@@ -1293,26 +1258,22 @@ describe('on Windows and Linux', () => {
     expect(popover.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&menubar=1')
     expect(popover.setBounds).toHaveBeenCalledWith({ x: 1212 - 190, y: 29, width: 380, height: 440 })
     expect(popover.visible).toBe(true)
-    // Clicked again, or away, it goes; the same window comes back.
     fake.tray.handlers.click()
     expect(popover.visible).toBe(false)
     fake.tray.handlers.click()
     expect(popover.visible).toBe(true)
-    // A click on the icon while it is open takes the focus first, then comes as a click: the one closes it.
     const now = vi.spyOn(Date, 'now').mockReturnValue(10_000)
     popover.emit('blur')
     expect(popover.visible).toBe(false)
     now.mockReturnValue(10_100)
     fake.tray.handlers.click()
     expect(popover.visible).toBe(false)
-    // A click a moment later opens it again.
     now.mockReturnValue(11_000)
     fake.tray.handlers.click()
     expect(popover.visible).toBe(true)
     expect(popover.emit('close').prevented).toBe(true)
     expect(popover.visible).toBe(false)
     expect(fake.windows.filter((w) => w.options.show === false)).toEqual([popover])
-    // Turned off, it goes for good.
     fake.options.desktop.menuBar(false)
     expect(popover.destroy).toHaveBeenCalled()
   })
@@ -1336,7 +1297,6 @@ describe('on Windows and Linux', () => {
     fake.windows.length = 0
     fake.tray.handlers.click()
     expect(fake.windows[0].loadURL).toHaveBeenCalledWith(expect.stringMatching(/&menubar=1$/))
-    // Off the Mac the tray stays whatever the setting says.
     fake.options.desktop.menuBar(false)
     expect(fake.tray).not.toBeNull()
   })
@@ -1351,7 +1311,6 @@ describe('on Windows and Linux', () => {
     const registered = Object.entries(items()).filter(([, i]) => i.registerAccelerator).map(([label]) => label)
     expect(registered).toEqual(['Refresh'])
     expect([items()['Show or Hide Sidebar'].accelerator, items()['Save All Attachments…'].accelerator]).toEqual(['Shift+Ctrl+S', undefined])
-    // ⌘ is Ctrl there, and ⌃ the Windows key.
     fake.options.desktop.keys({ search: ['⌥⌘F'], refresh: ['⌃R'] })
     expect([items().Search.accelerator, items().Refresh.accelerator]).toEqual(['Alt+Ctrl+F', 'Super+R'])
     fake.options.desktop.keys(undefined)
@@ -1374,7 +1333,6 @@ describe('on Windows and Linux', () => {
     fake.keyring = 'basic_text'
     await launch({ system: 'linux' })
     expect(fake.options.desktop.keyring).toBe(false)
-    // Electron refuses to seal anything without a keyring unless asked to: no account could be added.
     expect(fake.plainText).toBe(true)
   })
 

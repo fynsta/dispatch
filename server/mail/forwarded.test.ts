@@ -21,7 +21,6 @@ describe('quotedHeaderIn', () => {
       cc: [{ name: 'Eva Roth', address: 'eva@example.org' }],
       end: 5,
     })
-    // Outlook leaves "Last, First" unquoted, and parts people with semicolons.
     expect(quotedHeaderIn(['From: Anna <anna@example.org>', 'Sent: Tuesday, 28 October 2026 09:14', 'To: Weber, Clara <clara@example.org>, Tom Berger <tom@example.org>', 'Cc: Roth, Eva <eva@example.org>; Ben Okafor <ben@example.org>'])).toMatchObject({
       to: [{ name: 'Clara Weber', address: 'clara@example.org' }, { name: 'Tom Berger', address: 'tom@example.org' }],
       cc: [{ name: 'Eva Roth', address: 'eva@example.org' }, { name: 'Ben Okafor', address: 'ben@example.org' }],

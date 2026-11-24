@@ -1,6 +1,3 @@
-// Items that say little in their feed's own words: a podcast's episode, played where it is read; a video as YouTube's
-// feeds send it, its picture and description; and a post whose picture's address is relative to its site, which shows.
-// The seed's feeds are served on this Mac by feeds.mjs.
 async ({ sleep, until, say, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

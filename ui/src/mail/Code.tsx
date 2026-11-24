@@ -3,7 +3,6 @@ import { t } from '../i18n'
 import { Note } from '../components/Note'
 import { useCopied } from '../clipboard'
 
-/** A message's one-time code (see server/mail/codes.ts), one character per box, with a Copy code button. */
 export function CodeCard({ code }: { code: string }) {
   const { copied, copy } = useCopied(code)
   return (

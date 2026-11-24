@@ -2,12 +2,6 @@ import { MAIL_COLOURS } from './mailColours'
 import { clamp } from '../../../server/numbers.ts'
 import { rgbOfHsl } from '../../../server/colors.ts'
 
-/**
- * Converts HTML mail to the dark scheme, like Apple Mail and Outlook: light backgrounds turn dark and dark text and
- * lines turn light, keeping their hue; white becomes the reader's background and black its text color. Colors that
- * already work on a dark page (white text on a colored button) are kept. Only colors the mail specifies change;
- * the rest is styled by the frame's dark style.
- */
 export function darken(html: string) {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   for (const style of doc.querySelectorAll('style')) style.textContent = turnStyle(style.textContent ?? '')
@@ -23,7 +17,6 @@ export function paintsItself(html: string) {
   return !!doc.querySelector('img, [bgcolor], [background]') || [...doc.querySelectorAll('[style]')].some((e) => paints(e.getAttribute('style'))) || [...doc.querySelectorAll('style')].some((s) => paints(s.textContent))
 }
 
-/** What a color is used for: background, text or a line. */
 type Role = 'back' | 'text' | 'line'
 
 const ATTRIBUTES: [string, string, Role][] = [
@@ -44,13 +37,11 @@ function roleOf(property: string): Role | null {
   return null
 }
 
-/** Converts the colors in declarations (a style attribute or a whole stylesheet); selectors and at-rules are left alone. */
 const turnStyle = (css: string) => css.replace(/(?<![\w-])([\w-]+)(\s*:\s*)([^;{}]+)/g, (declaration, property: string, colon: string, value: string) => {
   const role = roleOf(property)
   return role ? property + colon + turn(value, role) : declaration
 })
 
-// Matches colors in a value, skipping url() and quoted strings; a named color must be a standalone word, not part of a class or ID.
 const TOKEN = /url\([^()]*\)|"[^"]*"|'[^']*'|#[0-9a-f]+\b|\b(?:rgba?|hsla?)\([^()]*\)|(?<![\w.#-])[a-z]+(?![\w-])/gi
 
 function turn(value: string, role: Role) {
@@ -62,32 +53,26 @@ function turn(value: string, role: Role) {
   })
 }
 
-// The reader's dark page and text colors, which white and black map to.
 const PAGE = oklab(parse(MAIL_COLOURS.dark.page)!)
 const INK = oklab(parse(MAIL_COLOURS.dark.ink)!)
-// Minimum lightness for text: as light as the scheme's faintest text.
-const LEAST_TEXT = 0.62
+const MIN_TEXT_LIGHTNESS = 0.62
 
-/** Inverts a color's lightness (white maps to the page color, black to the ink) keeping their tint; a `curve` below 1 lifts dark shades faster. */
 function inverted([l, a, b]: Lab, curve = 1): Lab {
   const flip = (1 - l) ** curve
   return [PAGE[0] + flip * (INK[0] - PAGE[0]), a + PAGE[1] + flip * (INK[1] - PAGE[1]), b + PAGE[2] + flip * (INK[2] - PAGE[2])]
 }
 
-/** For each role, the color it turns into, or null to keep it. */
 const ROLES: Record<Role, (lab: Lab) => Lab | null> = {
   back: (lab) => {
     const dark = inverted(lab)
     return dark[0] < lab[0] ? dark : null
   },
-  // Dark grey body text turns nearly as bright as black does, so lighter grey used for secondary text ends up dimmer still.
   text: (lab) => {
     const light = inverted(lab, 0.6)
     const turned = light[0] > lab[0] ? light : lab
-    if (turned === lab && lab[0] >= LEAST_TEXT) return null
-    return [Math.max(turned[0], LEAST_TEXT), turned[1], turned[2]]
+    if (turned === lab && lab[0] >= MIN_TEXT_LIGHTNESS) return null
+    return [Math.max(turned[0], MIN_TEXT_LIGHTNESS), turned[1], turned[2]]
   },
-  // Light grey rules and borders turn dark, black ones turn light; dark grey ones (made for a dark page) and colored accent ones stay.
   line: (lab) => (Math.hypot(lab[1], lab[2]) < 0.06 && (lab[0] > 0.5 || lab[0] < 0.25) ? inverted(lab) : null),
 }
 
@@ -119,7 +104,6 @@ function hex(digits: string): Rgba | null {
   return [r / 255, g / 255, b / 255, a / 255]
 }
 
-/** Formats `lab` as an sRGB CSS color with the given alpha, reducing chroma if it falls outside the gamut. */
 function format(lab: Lab, alpha: number) {
   let rgb = linear(lab)
   if (!inGamut(rgb)) {
@@ -138,7 +122,6 @@ function format(lab: Lab, alpha: number) {
 
 const inGamut = (rgb: number[]) => rgb.every((c) => c >= -0.0005 && c <= 1.0005)
 
-// OKLab, a perceptually uniform space: Björn Ottosson's conversion from and to linear sRGB.
 function oklab([r, g, b]: Rgba | number[]): Lab {
   const [lr, lg, lb] = [r, g, b].map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
@@ -154,7 +137,6 @@ function linear([L, a, b]: Lab) {
   return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
 }
 
-// CSS named colors.
 const NAMED = new Map(
   `aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 black 000000 blanchedalmond ffebcd
   blue 0000ff blueviolet 8a2be2 brown a52a2a burlywood deb887 cadetblue 5f9ea0 chartreuse 7fff00 chocolate d2691e coral ff7f50 cornflowerblue 6495ed

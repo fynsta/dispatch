@@ -56,7 +56,6 @@ describe('glanceOf', () => {
 
   it('says what mail books, and when it cancels it', () => {
     const flight = { airline: 'LH', number: '400', from: { code: 'FRA' }, to: { code: 'JFK' }, departs: '2026-11-27T10:05' }
-    // The clock is the system's, 12- or 24-hour.
     expect(glanceOf({}, {}, { ...nothing, flights: [flight] }, now).preview).toMatch(/^LH 400 · Friday, 10:05( AM)? · FRA → JFK$/)
     expect(glanceOf({}, {}, { ...nothing, flights: [{ ...flight, cancelled: true }] }, now).preview).toMatch(/^Cancelled · LH 400 · Friday, 10:05( AM)? · FRA → JFK$/)
     const stay = { name: 'Hotel Adler', checkIn: '2026-11-26', checkOut: '2026-11-28' }

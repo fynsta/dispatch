@@ -9,8 +9,6 @@ import { fixedDay } from './times'
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
 
-// The calendar works from today, whenever the tests run: these are hours of today and tomorrow, here.
-// Read again before each test, so one that starts after midnight isn't given yesterday.
 let today = new Date()
 beforeEach(() => (today = new Date()))
 const at = (days: number, hour: number, minute = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, hour, minute).toISOString()
@@ -86,7 +84,6 @@ describe('the calendar’s sidebar', () => {
     fireEvent.dragStart(groups()[1].querySelector('.account-head')!)
     dragTo('dragover', groups()[0], 0)
     expect(groups()[0]).toHaveClass('drop-before')
-    // Not among the calendars, nor among the subscriptions after the accounts.
     dragTo('dragover', calendarNamed('Home'), 0)
     expect(calendarNamed('Home')).not.toHaveClass('drop-before')
     dragTo('dragover', groups()[0], 0)
@@ -94,7 +91,6 @@ describe('the calendar’s sidebar', () => {
     expect(heads()).toEqual(['me@work.org', 'me@example.com', 'Subscriptions'])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { calendarAccounts: ['a2', 'a1'] } } })
 
-    // A calendar goes among its account's, and not into another account.
     fireEvent.dragStart(calendarNamed('Family'))
     dragTo('dragover', calendarNamed('Office'), 0)
     expect(calendarNamed('Office')).not.toHaveClass('drop-before')
@@ -103,7 +99,6 @@ describe('the calendar’s sidebar', () => {
     expect([...groups()[1].querySelectorAll('.item .name')].map((n) => n.textContent)).toEqual(['Family', 'Home'])
     expect(server.requests('POST settings').at(-1)!.body.sidebar.order.calendars).toEqual(['c1', 'k2', 'k1', 'k3'])
 
-    // Mail keeps its own order of the accounts.
     go('i')
     await waitFor(() => expect([...document.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org']))
   })
@@ -220,7 +215,6 @@ describe('the calendar', () => {
     expect(firstShown('.list-row')).toBeNull()
     expect(screen.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: /^Week/ })).toHaveAttribute('aria-pressed', 'true')
-    // Tomorrow's Review is in this week unless today is the week's last day.
     await waitFor(() => expect(document.querySelector('.week-day.today')).toBeTruthy())
     const days = [...document.querySelectorAll('.week-day')]
     const events = days.findIndex((d) => d.classList.contains('today')) < days.length - 1 ? 3 : 2
@@ -236,7 +230,6 @@ describe('the calendar', () => {
     go('c')
     await waitFor(() => expect(document.querySelector('.week-grid')).toBeTruthy())
     const hour = new Date().getHours()
-    // An hour is 64px and its label sits centred on its line: the grid starts a quarter of an hour above the line.
     expect((document.querySelector('.week-grid') as HTMLElement).scrollTop).toBe(Math.max(0, Math.min(hour - 1, 8) * 64 - 16))
   })
 
@@ -254,9 +247,7 @@ describe('the calendar', () => {
     go('c')
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
-    // Review, which you declined, is left out.
     await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday']))
-    // J starts at the first event not yet over, whenever the test runs, and goes on from there.
     press('j')
     const first = document.querySelector('.agenda-row.selected .agenda-what')!.textContent
     press('j')
@@ -268,7 +259,6 @@ describe('the calendar', () => {
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     const opened = document.querySelector('.agenda-row.selected .agenda-what')!.textContent!
     await waitFor(() => expect(within(detail).getByRole('heading', { name: opened })).toBeTruthy())
-    // Mail's keys act on no mail here.
     press('e')
     expect(firstShown('.calendar')).toBeTruthy()
     press('Escape')
@@ -304,13 +294,10 @@ describe('the calendar', () => {
     expect(detail).toHaveTextContent('Room 4')
     expect(detail).toHaveTextContent('Team')
     expect(within(detail).getByText('Anna').closest('li')).toHaveTextContent('Accepted')
-    // The user's own line says Me, first, rather than their address.
     expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['MMeMaybe', 'AAnnaAccepted'])
     expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
-    // What is done to it stands at its top, as a person's does, and Close comes last.
     const tools = within(detail).getByRole('toolbar', { name: 'Event' })
     expect(within(tools).getAllByRole('button').at(-1)).toHaveAccessibleName('Close')
-    // A guest shows in People.
     fireEvent.click(within(detail).getByRole('button', { name: 'Anna' }))
     await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
     expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@example.com')
@@ -403,15 +390,12 @@ describe('the calendar', () => {
     server.settings.calendarZone = 'America/New_York'
     server.settings.weekStart = 0
     await start(server)
-    // New York's clocks went back on Sunday 1 November 2026, the week's first day here; Berlin's a week before.
     emit({ type: 'link', url: 'dispatch://calendar?date=2026-11-03&view=week' })
     await waitFor(() => expect(document.querySelectorAll('.week .day-column')).toHaveLength(7))
     expect(document.querySelector('.week-day .week-day-date')!.textContent).toBe('1')
-    // 2:00 here is 20:00 the evening before in New York, but 21:00 before its clocks went back.
     const twoAm = document.querySelectorAll('.hours span')[1]
     expect(twoAm.querySelector('small')!.textContent).toMatch(/^8\sPM$/)
     const [sunday, ...rest] = [...document.querySelectorAll('.week .day-column')]
-    // Sunday's own from 1:00 to 6:00, before New York's change at 7:00 here.
     const sundays = [...sunday.querySelectorAll('.zone-hour')].map((n) => n.textContent)
     expect(sundays).toHaveLength(6)
     expect(sundays[1]).toMatch(/^9\sPM$/)
@@ -495,7 +479,6 @@ describe('the calendar', () => {
     await waitFor(() => expect(cell(0).textContent).toContain('Planning'))
     expect(cell(0).classList.contains('today')).toBe(true)
     expect([...cell(0).querySelectorAll('.event-title')].map((n) => n.textContent)).toEqual(['Standup', 'Planning', 'Dentist'])
-    // A day before today, in this month's grid whatever day it is.
     const other = today.getDate() > 1 ? -1 : 1
     const dataTransfer = { types: ['application/x-dispatch-event'], setData: () => {}, effectAllowed: '', dropEffect: '' }
     const dentist = [...cell(0).querySelectorAll('.month-event')].find((e) => e.textContent?.includes('Dentist'))!
@@ -569,9 +552,7 @@ describe('the calendar', () => {
     const was = server.occurrences.find((o) => o.summary === 'Planning')!
     server.occurrences = server.occurrences.map((o) => (o === was ? { ...o, id: 'made' } : o))
     server.eventDetails.made = server.eventDetails['Planning@' + at(0, 14)]
-    // Dinner shows once the calendar has loaded again.
     server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
-    // At every change to the page, not only where waitFor looks: the event is never closed or blank while its ID moves.
     const shown: string[] = []
     const changes = new MutationObserver(() => shown.push(document.querySelector('.event-detail h2')?.textContent ?? 'nothing'))
     changes.observe(document.body, { childList: true, subtree: true, characterData: true })
@@ -614,7 +595,6 @@ describe('events in search', () => {
     await waitFor(() => expect(screen.getByText('Nothing matches.')).toBeInTheDocument())
     fireEvent.click(within(events).getByRole('button', { name: /Planning/ }))
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
-    // The event's details come after its panel.
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(detail).toHaveTextContent('Room 4'))
   })
@@ -746,7 +726,6 @@ describe('the day beside the mail', () => {
     const panel = await screen.findByRole('complementary', { name: 'Day' })
     fireEvent.click(await within(panel).findByText('Planning'))
     await within(panel).findByRole('heading', { name: 'Planning' })
-    // The old ID is the server's no longer, as after it starts again.
     const was = server.occurrences.find((o) => o.summary === 'Planning')!
     server.occurrences = server.occurrences.map((o) => (o === was ? { ...o, id: 'made', summary: 'Planning, made' } : o))
     server.eventDetails.made = server.eventDetails['Planning@' + at(0, 14)]
@@ -1213,7 +1192,6 @@ describe('making and changing events', () => {
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
     press('d')
     await waitFor(() => expect([...document.querySelectorAll('.day-column .event')].some((e) => e.textContent?.includes('Dentist'))).toBe(true))
-    // jsdom finds nothing under a point; resizing keeps the event's day anyway.
     document.elementsFromPoint = () => []
     const dentist = [...document.querySelectorAll('.day-column .event')].find((e) => e.textContent?.includes('Dentist'))!
     const edge = dentist.querySelector('.event-resize')!
@@ -1240,7 +1218,6 @@ describe('making and changing events', () => {
     go('c')
     await waitFor(() => expect(document.querySelectorAll('.week .day-column')).toHaveLength(7))
     const today = document.querySelector<HTMLElement>(`.week .day-column[data-day="${new Date(dayOf(0) + 'T00:00:00').toISOString()}"]`)!
-    // jsdom lays nothing out, so the half hour comes from the event's offset into the column.
     const right = createEvent.contextMenu(today, { clientX: 300, clientY: 200 })
     Object.defineProperty(right, 'offsetY', { value: 14.5 * HOUR })
     fireEvent(today, right)
@@ -1257,7 +1234,6 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    // The calendar's keys do other things beside the mail.
     expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit', 'Move to calendar…', 'Duplicate', 'Delete'])
   })
 
@@ -1359,7 +1335,6 @@ describe('making and changing events', () => {
     fireEvent.click(within(editor).getByRole('button', { name: 'Every day' }))
     pickRepeat('Every weekday')
     fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
-    // How it repeats is never one occurrence's alone.
     const asked = await screen.findByRole('alertdialog', { name: 'Change how “Yoga” repeats?' })
     expect(within(asked).queryByRole('button', { name: /This event/ })).toBeNull()
     fireEvent.keyDown(asked, { key: 'f' })
@@ -1398,7 +1373,6 @@ describe('making and changing events', () => {
     fireEvent.change(input, { target: { value: 'Offsite fri' } })
     fireEvent.keyDown(input, { key: 'Tab' })
     const editor = await screen.findByRole('dialog', { name: 'New event' })
-    // A day without a time is all day, and reminds of nothing unless given a reminder; made timed, ten minutes before.
     const first = () => (within(editor).queryByRole('combobox', { name: 'Reminder 1' }) as HTMLSelectElement | null)?.selectedOptions[0].textContent
     expect(within(editor).getByText('No reminder')).toBeInTheDocument()
     fireEvent.click(within(editor).getByRole('switch', { name: 'All day' }))

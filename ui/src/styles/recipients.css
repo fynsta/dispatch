@@ -1,9 +1,7 @@
-/* A message's To, Cc and Bcc in the reader: a line each, with the names that fit and a count of the rest, which unfolds it. */
 .reader-who > .recipients-line {
   position: relative;
   display: flex;
   align-items: baseline;
-  /* The label's space is dropped where it meets the names. */
   column-gap: 0.3em;
   overflow: visible;
 }
@@ -19,7 +17,6 @@
   white-space: nowrap;
 }
 
-/* The comma after the last name shown folded, where the count follows. */
 .recipients-comma {
   visibility: hidden;
 }
@@ -39,7 +36,6 @@
   background: var(--selected);
 }
 
-/* Unfolded: the label, then every name wrapping under the first. */
 .reader-who > .recipients-line.open {
   display: grid;
   grid-template-columns: auto 1fr;

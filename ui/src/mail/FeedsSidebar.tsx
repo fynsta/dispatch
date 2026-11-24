@@ -13,19 +13,10 @@ import { foldKey } from '../../../server/mail/foldernames.ts'
 import { inOrder, moved, useReorder, type Spot } from '../order'
 import { feedName } from './folders'
 
-/** A feed folder dragged among the folders, or a feed (`feed`) among those beside it or into a folder. */
 type FeedSpot = Spot & { feed?: Folder }
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
 
-/**
- * The feeds' sidebar: All feeds, Today, Unread and Starred, a divider, then folders of feeds (collapsible) and feeds
- * in no folder; the foot has Subscribe and Feed settings. A collapsed folder is in `collapsed` as `feeds:` plus its
- * path. A feed whose last fetch failed shows an alert icon, with the reason on hover. A right-click among the feeds
- * makes a folder; on a built-in folder, a folder or a feed it offers that item's actions. Dragging a feed onto a
- * folder (or onto a feed in it) moves it there; dropping it elsewhere among the feeds takes it out of its folder, and
- * among those beside it, into another place there. Folders are dragged among folders.
- */
 export function FeedsSidebar({
   folders,
   unread,
@@ -42,7 +33,6 @@ export function FeedsSidebar({
   onHide,
 }: {
   folders?: Folder[]
-  /** Unread items in all feeds (INBOX), Today and each feed, by its ID. */
   unread: Record<string, number>
   view: View
   collapsed: string[]
@@ -50,19 +40,15 @@ export function FeedsSidebar({
   onView: (view: View) => void
   onSubscribe: () => void
   onManage: () => void
-  /** A feed was dragged into the folder with this name, or out of its folder when `folder` is ''. */
   onMoveFeed: (feedId: string, folder: string) => void
-  /** Folders' and feeds' paths in the order they were dragged into, and saving another. */
   order?: string[]
   onOrder: (paths: string[]) => void
-  /** The right-click menu's commands: for the feeds area (no path), or for a built-in folder, a feed folder or a feed. */
   feedMenu?: (path?: string) => Command[]
   onHide: () => void
 }) {
   const key = useKey()
   const all = folders ?? []
   const { open, menu } = useContextMenu()
-  // Folders, and feeds among those beside them, in the order dragged into.
   const ordered = inOrder(all, (f) => f.path, order)
   const feedFolders = ordered.filter((f) => f.role === 'folder')
   const feedsIn = (parent: string) => ordered.filter((f) => !f.role && (f.parent ?? '') === parent)
@@ -70,7 +56,6 @@ export function FeedsSidebar({
     onOrder(moved([...feedFolders, ...feedFolders.flatMap((g) => feedsIn(g.path)), ...feedsIn('')].map((f) => f.path), from.key, to.key, after)),
   )
   const moving = () => reorder.dragging.current?.feed
-  // The folder a feed dragged out of its own is over ('' for none).
   const [over, setOver] = useState<string | null>(null)
   const openMenu = (e: MouseEvent, path?: string) => open(e, feedMenu?.(path) ?? [])
   const item = (folder: string | undefined, label: string, icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, alert?: boolean, spot?: FeedSpot) => (
@@ -94,10 +79,6 @@ export function FeedsSidebar({
       key: f.path,
       feed: f,
     })
-  /**
-   * Drop target handlers: a dragged feed goes into the folder at `path`, or out of any folder with ''. Over its own
-   * folder, the feeds beside it take it instead, into another place among them.
-   */
   const into = (path: string) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
       const f = moving()

@@ -9,17 +9,12 @@ import type { AiCatalog } from '../../../server/api/ai.js'
 import type { Provider } from '../../../server/ai/providers.ts'
 import { hasWords } from '../../../server/text/fold.ts'
 
-/** What checking a provider found: how many models it answers with, or why it failed. */
 export type Checked = { ok: boolean; text: string }
 
 export const answering = (models: string[]): Checked => ({ ok: true, text: tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') })
 
 export const CheckedLine = ({ checked }: { checked: Checked | null }) => checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>
 
-/**
- * A provider's API key: the end of the one saved, with Replace and Remove, else a field to paste one, and where keys are
- * made. `lent` says where a key lent by another setting is changed instead. `children` go below.
- */
 export function KeyField({ label, saved, provider, lent, onSave, children }: { label: string; saved: string | null; provider: Provider; lent?: string; onSave: (key: string) => Promise<boolean>; children?: ReactNode }) {
   const [key, setKey] = useState('')
   const [replacing, setReplacing] = useState(false)
@@ -76,7 +71,6 @@ export function KeyField({ label, saved, provider, lent, onSave, children }: { l
 type Catalog = Pick<AiCatalog, 'models' | 'names' | 'families'>
 type ModelOption = { value: string; note?: string }
 
-/** Suggestions matching the typed text: model families first (with the model each stands for), then individual models. */
 function optionsFor(catalog: Catalog | null, typed: string): ModelOption[] {
   if (!catalog) return []
   const fits = (...texts: (string | undefined)[]) => hasWords(texts.join(' '), typed)
@@ -86,11 +80,6 @@ function optionsFor(catalog: Catalog | null, typed: string): ModelOption[] {
   ]
 }
 
-/**
- * A model field that accepts a family name ("Opus", meaning the newest of it) or a model ID. Typing shows matching
- * suggestions from the provider's list below the field; ▾ lists all of them; ↑/↓ move, ↵ or a click picks. Saved
- * when a suggestion is picked or the field loses focus.
- */
 export function ModelField({
   label,
   value,
@@ -105,7 +94,6 @@ export function ModelField({
   value: string
   placeholder: string
   catalog: Catalog | null
-  /** The model the typed family currently stands for. */
   resolved?: string | null
   onSave: (value: string) => void
   after?: ReactNode
@@ -144,7 +132,6 @@ export function ModelField({
       e.preventDefault()
       take(picked ? picked.value : text)
     } else if (e.key === 'Escape' && open) {
-      // Closes the list, not Settings.
       e.stopPropagation()
       setOpen(null)
       setActive(-1)
@@ -178,7 +165,6 @@ export function ModelField({
             label={t('All models')}
             tabIndex={-1}
             disabled={!catalog}
-            // Keeps focus in the field instead of moving it to the button.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => (setOpen((o) => (o === 'all' ? null : 'all')), setActive(-1), field.current?.focus())}
           />

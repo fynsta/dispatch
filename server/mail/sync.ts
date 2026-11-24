@@ -19,30 +19,17 @@ import { changesIn, selected, statusOf, unchanged, type Found } from './syncFold
 import { headersOf, inTurn } from './syncFailSafeFetch.ts'
 import { backfill, wantingAny } from './syncBeyondHeaders.ts'
 
-/*
- * Keeps the local mail cache (cache.ts) in sync with the servers, one folder at a time per account, over a dedicated
- * connection so a long first sync doesn't block opening mail. With QRESYNC, selecting a folder reports vanished UIDs and
- * changed flags since the last sync, and new mail is whatever lies above the UIDNEXT seen then. Otherwise each sync
- * compares the server's UIDs with the cached ones: new messages are fetched newest first and removed ones dropped;
- * flags come from changes since the last sync with CONDSTORE, else from the newest messages, plus all messages once a
- * day. After that come the plain text of recent mail, the HTML of the newest, and attachment names.
- */
-
-const FIRST = 200 // headers fetched first in a folder, after which the list can show from the cache
-const BATCH = 1000 // headers per fetch after those
+const FIRST = 200
+const BATCH = 1000
 const EVERY = 5 * 60_000
-// The order folders sync in the first time, most visible first.
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
-// The sync's connection is closed after a minute with nothing queued instead of being held open between rounds: hosts
-// count open connections per account (Gmail allows 15 across all apps); the next round reconnects.
-export const timing = { idle: 60_000 } // milliseconds; tests shorten it
+export const timing = { idle: 60_000 }
 
-const syncers: Map<string, Syncer> = new Map() // account id → its connection, queue and per-folder state
+const syncers: Map<string, Syncer> = new Map()
 let onChange: ((accountId: string) => void) | null = null
 let timer: Loop | null = null
 
-/** Starts syncing every account now and every five minutes; `changed(accountId)` is called when a sync changed the cache. */
 export function start(changed: (accountId: string) => void) {
   onChange = changed
   timer?.stop()
@@ -53,27 +40,23 @@ export function start(changed: (accountId: string) => void) {
   listAccounts().forEach(everything)
 }
 
-/** Syncs every folder of an account whose server answers again, as once the network is back. */
 function syncWhenBack(accountId: string, up: boolean) {
   const account = findAccount(accountId)
   if (up && account) everything(account)
 }
 
-/** Stops syncing and closes the connections. */
 export async function stopAll() {
   onChange = null
   timer?.stop()
   await Promise.all([...syncers.keys()].map(stop))
 }
 
-/** Stops syncing an account (removed or signing in again). */
 export async function stop(id: string) {
   const syncer = syncers.get(id)
   if (!syncer) return
   syncers.delete(id)
   syncer.stopped = true
   syncer.idle?.stop()
-  // A sync in progress fails at its next step; once this resolves it has released the account's mail.
   await syncer.queue.catch(() => {})
   await imap.logOut(await syncer.client?.catch(() => null))
 }
@@ -85,7 +68,6 @@ const rank = (role: string | null) => {
   return at < 0 ? FIRST_ROLES.length : at
 }
 
-/** Syncs every cached folder of an account, starting with the ones the list opens first. */
 export async function everything(account: Account) {
   if (!onChange) return
   try {
@@ -98,12 +80,6 @@ export async function everything(account: Account) {
   }
 }
 
-/**
- * Queues a folder sync after the current ones; a folder already queued isn't queued twice. Resolves to how many
- * messages came, went or changed. `heard` means the server just reported a change in the folder that STATUS may not
- * show (flags without CONDSTORE), so the sync isn't skipped as unchanged. `listed` is the folder's STATUS as the folders'
- * listing just gave it, which a sync asked for otherwise doesn't trust.
- */
 export function soon(account: Account, path: string, { heard = false, listed }: { heard?: boolean; listed?: StatusObject } = {}): Promise<number> {
   if (!onChange) return Promise.resolve(0)
   const syncer = syncers.get(account.id) ?? syncers.set(account.id, newSyncer()).get(account.id)!
@@ -123,11 +99,9 @@ export function soon(account: Account, path: string, { heard = false, listed }: 
   return queued
 }
 
-/** Syncs a folder once the user's offline changes have reached the server; a failure is logged and the connection released. */
 async function syncLogged(run: Run) {
   const { account, syncer, path } = run
   try {
-    // Otherwise the sync would restore the old state; changes made while it runs are left alone.
     await outbox.ready(account.id)
     syncer.touched = outbox.watch(account.id, path)
     const changes = await during('sync', () => sync(run))
@@ -143,7 +117,6 @@ async function syncLogged(run: Run) {
   }
 }
 
-/** Releases the sync's connection once nothing is queued for a while. */
 function releaseWhenIdle(syncer: Syncer) {
   syncer.idle?.stop()
   syncer.idle = scheduler.after(timing.idle, () => syncer.waiting.size || release(syncer))
@@ -152,7 +125,6 @@ function releaseWhenIdle(syncer: Syncer) {
 async function sync(run: Run) {
   const { account, syncer, path } = run
   syncer.hangUps = 0
-  // A change the server reported is examined whatever STATUS says; changes reported after this sync starts get a sync of their own.
   if (!syncer.heard.delete(path) && !wantingAny(run) && (await unchanged(run))) return 0
   const client = await connection(run)
   const folder = await selected(client, path, cached.folder(account.id, path))
@@ -167,17 +139,14 @@ async function sync(run: Run) {
   alive(run)
   saveSynced(run, found, box)
   const { done, more } = await backfill(run)
-  // Messages that left the folder leave orphaned source files, which are swept here.
   if (found.gone.length || !found.state) cache.sweep()
   const changes = found.gone.length + wanted.length + found.flags
   if (changes || Object.values(done).some(Boolean)) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: found.gone.length, flags: found.flags, ...done })
-  // New HTML can supply a row's action link and a better preview.
   if (changes || done.html || done.ids) onChange?.(account.id)
   if (more && !syncer.stopped) soon(account, path)
   return changes
 }
 
-/** Forgets what the copy holds of a folder whose UIDVALIDITY changed, as its UIDs now name other messages. */
 function startOver({ account, syncer, path }: Run) {
   if (!cached.folder(account.id, path)) return
   cache.dropFolder(account.id, path)
@@ -185,14 +154,12 @@ function startOver({ account, syncer, path }: Run) {
   syncer.suspect.delete(path)
 }
 
-/** Fetches and keeps the headers of new messages, newest first, a few at first so the list can show them soon. */
 async function fetchHeaders(run: Run, uids: number[], uidvalidity: string) {
   const { account, path } = run
   const keep = async (fetched: Map<number, Fetched>) => {
     const summarised = await mailMessages.summaries(account, path, [...fetched.values()], { full: true })
     cache.put(account.id, path, summarised)
     if (path === 'INBOX') cache.wokenElsewhere(account.id, summarised.map((m) => m.messageId))
-    // An interrupted first sync resumes from here next time.
     if (!cached.folder(account.id, path)) cache.saveFolder(account.id, path, { uidvalidity })
   }
   for (const list of inTurn(run, uids)) {
@@ -200,10 +167,8 @@ async function fetchHeaders(run: Run, uids: number[], uidvalidity: string) {
   }
 }
 
-/** Notes the folder as synced to `box`, for the next sync to compare with. */
 function saveSynced({ account, syncer, path }: Run, found: Found, box: MailboxObject) {
   const status = statusOf(box)
-  // The first sync fetched every message's flags together with its headers.
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity: status.uidvalidity, modseq: status.modseq, complete: true, uidnext: status.uidNext || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })

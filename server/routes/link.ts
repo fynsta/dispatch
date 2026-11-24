@@ -17,10 +17,7 @@ import { failsWith, misfit, type Context } from './shared.ts'
 import type { App } from '../api/handing.js'
 import * as writing from '../calendar/writing.ts'
 
-/** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
 export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
-  // The linked Dispatch server, for Settings: link with its address and token, or unlink, which brings its jobs back
-  // here; with `anyway`, unlinks even if the server doesn't answer (link.ts).
   app.get('/api/server', (req, res) => res.json(link.status()))
   app.post('/api/server', async (req, res) => res.json(await failsWith(400, () => link.link(req.body.url, req.body.token))))
   app.delete('/api/server', async (req, res) => {
@@ -28,26 +25,18 @@ export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
     res.json(link.status())
   })
 
-  // The address outsiders use to reach the server, for booking; '' removes it, and every booking link with it.
   app.put('/api/server/public', async (req, res) => res.json(await failsWith(400, () => link.setPublic(req.body.address))))
 
-  // Settings → Booking, the user's own link, and the links for a single message, made and kept on the server (booking.ts).
-  // `available` is false without a server with a public address, or with calendars off, and then nothing of it shows.
   app.get('/api/booking', (req, res) => res.json(bookingShown()))
   app.put('/api/booking', (req, res) => (changeBooking(req.body ?? {}), res.json({})))
   app.post('/api/booking/renew', (req, res) => (renewBookingLink(), res.json({})))
   app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET /api/link/booking/links')))
   app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST /api/link/booking/links', req.body)))
   app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE /api/link/booking/links/:id', undefined, { params: { id: req.params.id } })))
-  // The event for an invitation that bounced; the reader asks again when it shows the message, which may have been read
-  // before the calendar had the event (e.g. a booking's invitation bouncing at once).
   app.post('/api/bounce/invitation', (req, res) => {
     if (!Array.isArray(req.body.recipients)) throw misfit()
     res.json(invitationOf(req.body, req.body.at))
   })
-  // Cancels a booking from here like its cancel link does, using the token in its event's notes: for one whose invitation
-  // bounced, so the guests it couldn't reach (`untold`) aren't mailed again. The server doesn't report a cancellation the
-  // user made, so the calendar is re-read here.
   app.post('/api/booking/cancel', async (req, res) => {
     res.json(await link.booking('POST /api/link/booking/cancel/:token', { untold: req.body.untold ?? [] }, { params: { token: String(req.body.token ?? '') } }))
     calendarNews()
@@ -57,8 +46,6 @@ export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
     res.json(await link.booking('GET /api/link/booking/free', { length, ...(req.query.calendar && { calendar: String(req.query.calendar) }) }))
   })
 
-  // What a linked Mac hands this server (see link.ts on the Mac): accounts with their passwords or sign-ins, sign-in
-  // clients, muted conversations, Dispatch's own filters and jobs, which this server then runs as its own.
   app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: schedule.jobs().length }))
   app.put('/api/link/accounts/:id', async (req, res) => {
     await takeHanded(req.params.id, req.body.account, req.body.secret)

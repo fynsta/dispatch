@@ -31,10 +31,8 @@ describe('reminders against Dovecot and Mailpit', () => {
     expect(await finding.answeredBySomeone(account, messageId)).toBe(false)
     expect(await changes.sentToInbox(account, messageId)).toBe(true)
     expect(await inbox()).toEqual([['Contract draft', false]])
-    // Still in Sent: what comes back is a copy.
     expect((await finding.page(account, 'Sent')).messages.map((m) => m.subject)).toEqual(['Contract draft'])
 
-    // Your own follow-up is no answer; Anna's is.
     await client.append('INBOX', raw({ from: `Me <${account.email}>`, to: 'anna@example.com', subject: 'Re: Contract draft', parents: [messageId] }), ['\\Seen'])
     expect(await finding.answeredBySomeone(account, messageId)).toBe(false)
     await client.append('Archive', raw({ to: account.email, subject: 'Re: Contract draft', parents: [messageId] }), ['\\Seen'])

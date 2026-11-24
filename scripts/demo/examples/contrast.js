@@ -1,5 +1,3 @@
-// The list and the reader as VoiceOver hears them and as more contrast shows them: run with MEDIA=prefers-contrast:more
-// or MEDIA=forced-colors:active (and THEME=dark) beside a plain run, SHOTS=<folder> for stills to compare.
 async ({ $, say, press, keydown, row, shot, sleep, until }) => {
   const seen = []
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()

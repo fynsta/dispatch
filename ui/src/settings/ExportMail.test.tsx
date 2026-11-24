@@ -22,7 +22,6 @@ describe('Export mail', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Exported to “Dispatch export 2026-11-02”: 1250 messages'))
     expect(screen.getByRole('status')).toHaveTextContent('1250 messages in 7 folders, 40 contacts, 2 calendars.')
     expect(server.requests('POST export')[0].body).toEqual({ format: 'eml', mail: true, contacts: true, calendars: true })
-    // Ready for another.
     expect(screen.getByRole('button', { name: 'Export…' })).toBeInTheDocument()
   })
 

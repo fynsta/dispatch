@@ -1,10 +1,3 @@
-// Translate: a German message offers itself translated; Translate shows it in English in place of its text, with Apple's
-// translation on this Mac, and Show original puts it back. Settings → Reading → Translate with picks AI instead. Never
-// for German stops the offer, and Settings → Reading offers it again. ⌘K → Translate this conversation does the same as the
-// offer. Apple's translation is a stand-in (test/fake-translate.ts) and the AI provider a stand-in for Anthropic
-// (scripts/demo/ai-stub.mjs), each answering with the seed's reply.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const text = () => $('.reader-message .plain')?.textContent.trim().slice(0, 60)

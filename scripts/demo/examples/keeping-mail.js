@@ -1,5 +1,3 @@
-// Mail that isn't lost by accident: a draft written offline is kept on this Mac and goes to Drafts once the server is
-// back, and # in Trash asks before it deletes for good.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, network, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)

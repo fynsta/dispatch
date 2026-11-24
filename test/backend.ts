@@ -1,5 +1,3 @@
-// What server/index*.test.js share: the backend started once for each file, with the modules of test/backend-mocks.ts
-// standing in for its own, and a request, the event stream, an account and a summary to test it with.
 import { mocks, standInMocks } from './backend-mocks.ts'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request, Server } from 'node:http'
@@ -58,14 +56,11 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
-  // A database a test left open would stay behind on Windows, which won't delete it open.
   db.close()
   copy.close()
   store.close()
   cache.close()
   resetData()
-  // As the app does, the server has a copy of mail, which keeps what waits in the outbox. It is a folder of its own, as
-  // macOS writes into it once cache.open has Time Machine leave it out, and would keep resetData from emptying it.
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-copy-')))
   reach.reset()
   vi.resetAllMocks()
@@ -82,7 +77,6 @@ export async function api(path, body, method = body === undefined ? 'GET' : 'POS
   return { status: response.status, body: await response.json().catch(() => null) }
 }
 
-/** A request with a Host header of our choosing, as a web page reaching the port through DNS rebinding would send. */
 export function withHost(path, host) {
   return new Promise((resolve, reject) => {
     const req = request(`${base}${path}`, { headers: { host, 'x-dispatch-token': token } }, (res) => {
@@ -94,15 +88,12 @@ export function withHost(path, host) {
   })
 }
 
-/** Lets the servers do what the outbox keeps for each account, as they do behind every answer (outbox.js). */
 export async function settled() {
   for (const { id } of listAccounts()) for (let i = 0; i < 5 && outbox.waits(id); i++) await outbox.flush(id).catch(() => {})
 }
 
-/** A saved draft as the outbox has the server discard it: by its folder and UID. */
 export const draftAt = (saved) => expect.objectContaining({ folder: saved.folder, uid: Number(saved.uid) })
 
-/** The server's event stream, read one event at a time. */
 export async function events() {
   const controller = new AbortController()
   const response = await fetch(`${base}/api/events`, { headers: { 'x-dispatch-token': token }, signal: controller.signal })

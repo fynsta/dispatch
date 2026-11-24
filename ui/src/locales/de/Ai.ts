@@ -80,7 +80,6 @@ export default {
   Event: 'Ereignis',
   'Untitled event': 'Ereignis ohne Titel',
   '(no subject)': '(kein Betreff)',
-  // Tasks the AI suggests from a conversation.
   'Suggest tasks': 'Aufgaben vorschlagen',
   'Suggested tasks': 'Vorgeschlagene Aufgaben',
   'Looking for what this asks of you…': 'Ich suche, worum du hier gebeten wirst…',
@@ -89,7 +88,6 @@ export default {
   'Tasks to make': 'Aufgaben zum Anlegen',
   'Made': 'Angelegt',
   '{enter} makes it, linked to this conversation · {tab} changes it first · {esc} closes': '{enter} legt sie an, mit dieser Konversation verknüpft · {tab} ändert sie zuerst · {esc} schließt',
-  // A message translated.
   'Translating into {language}…': 'Übersetzt auf {language} …',
   'Translated into {language}': 'Auf {language} übersetzt',
   'Translating from {language}…': 'Übersetzung aus {language} …',
@@ -98,11 +96,9 @@ export default {
   'Download {language}': '{language} laden',
   'Downloading {language}…': '{language} wird geladen …',
   'Try again': 'Erneut versuchen',
-  // A message in another language, offered translated.
   'Written in {language}': 'Auf {language} geschrieben',
   Translate: 'Übersetzen',
   'Always for {language}': 'Immer für {language}',
-  // Selected text, translated.
   Selection: 'Auswahl',
   'Translating…': 'Wird übersetzt …',
   'Translate {language} mail as it opens': 'E-Mails auf {language} beim Öffnen übersetzen',

@@ -1,5 +1,3 @@
-// Saved searches: kept by a name with ⌘S, suggested below the search field as it is typed in, a filter made from one,
-// and changed in Settings → Searches, against Dovecot.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue }) => {
   const seen = []
   const input = () => $('.palette-input input')
@@ -15,7 +13,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue }) => {
     await sleep(300)
     await enter()
   }
-  /** Searches for `query`, then saves it by `name` with ⌘S. */
   async function save(query, name) {
     await press('/', () => keydown(document.body, '/'))
     setValue(search(), '')

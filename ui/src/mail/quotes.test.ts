@@ -3,7 +3,6 @@ import { repeats, trimQuote } from './quotes'
 import type { Message } from '../../../server/api/mail.js'
 import { trimTextQuote } from '../../../server/mail/quoting.ts'
 
-/** The text a trimmed message still shows. */
 const shown = (html: string | null) => (html === null ? null : new DOMParser().parseFromString(html, 'text/html').body.textContent!.replace(/\s+/g, ' ').trim())
 
 describe('trimQuote', () => {
@@ -76,7 +75,6 @@ describe('trimQuote', () => {
 
   describe('hides the quotes plain text has, written as HTML with no marker', () => {
     const escaped = (line: string) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    // As a paragraph per block, and as one block with a line break per line, as ticket systems write text as HTML.
     const paragraphs = (text: string) => text.split('\n\n').map((block) => `<p>${block.split('\n').map(escaped).join('<br>\n')}</p>`).join('\n')
     const broken = (text: string) => `<div>${text.split('\n').map(escaped).join('<br>\n')}</div>`
     const header = 'Von: Ben <ben@x.org>\nGesendet: Freitag, 6. November 2026 14:09\nAn: Team <team@x.org>\nBetreff: Fragen\n\nGuten Tag,'

@@ -16,12 +16,6 @@ import { inOrder, spotIn, useOrders } from '../order'
 
 const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: CalendarDays, anytime: Layers, starred: Star, done: Check }
 
-/**
- * Tasks sidebar: the view modes (Today with its due and overdue count, starred with its count), all lists, then lists
- * under their accounts with open-task counts; clicking one shows it alone. Hidden lists appear faint. Right-click opens
- * a list's menu (a mode's opens it in a new window; elsewhere New list and list settings), and dropping tasks on a list moves them there; lists and their groups are dragged into another order. The
- * foot has New list and list settings.
- */
 export function TasksSidebar({
   data,
   accounts,
@@ -45,20 +39,16 @@ export function TasksSidebar({
   accounts: Account[]
   mode: TaskMode
   focus: string | null
-  /** Tasks being dragged in Tasks; a list they aren't in accepts them as a drop. */
   dragged: Task[] | null
-  /** The order the groups were dragged into (the lists come in theirs), and saving either. */
   groupOrder?: string[]
   onOrder: (name: keyof SidebarOrder, keys: string[]) => void
   collapsed: string[]
   onCollapse: (id: string) => void
   onMode: (mode: TaskMode) => void
-  /** Shows one list alone by ID, or all lists with null. */
   onList: (id: string | null) => void
   onMoveTo: (tasks: Task[], list: TaskList) => void
   onNewList: () => void
   listMenu: (list: TaskList) => Command[]
-  /** Opening a mode, or all lists, in a new window; undefined where there are no windows. */
   newWindow?: (mode: TaskMode) => (() => void) | undefined
   onManage: () => void
   onHide: () => void

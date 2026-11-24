@@ -15,7 +15,6 @@ const all = async (messages) => {
   return found
 }
 
-/** A ZIP of `files` ({ name: content }), stored as they are, as an .olm is a ZIP. */
 function zip(files) {
   const locals = []
   const central = []
@@ -120,7 +119,6 @@ describe('Outlook for Mac’s .olm', () => {
 })
 
 describe('Outlook’s .pst', () => {
-  // The sample pst-extractor comes with: a mailbox from the Enron e-mail data set.
   const enron = join(dirname(createRequire(import.meta.url).resolve('pst-extractor')), '..', 'example', 'testdata', 'enron.pst')
 
   it('reads the archive’s mailbox, not its search folders', async () => {

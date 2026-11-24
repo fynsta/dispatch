@@ -7,7 +7,6 @@ import { Confirm } from '../components/Confirm'
 import { t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 
-/** An account's card title: its badge and name. */
 export const AccountTitle = ({ account }: { account: Account }) => (
   <>
     <AccountBadge account={account} /> {accountName(account)}
@@ -16,10 +15,6 @@ export const AccountTitle = ({ account }: { account: Account }) => (
 
 type RowAction = { title: string; label: string; run: () => void }
 
-/**
- * A card line for a calendar, task list or address book: what marks it, its name, its address, why it failed or how it
- * stands, and fetching it again or removing it, which asks `ask` first. `children` go at its end.
- */
 export function SourceRow({ mark, name, url, error, status, busy, disabled, refresh, remove, children }: {
   mark: ReactNode
   name: ReactNode
@@ -59,7 +54,6 @@ export function SourceRow({ mark, name, url, error, status, busy, disabled, refr
   )
 }
 
-/** A switch at the right of a card line. */
 export const LineSwitch = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) => (
   <span className="switch">
     <input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />

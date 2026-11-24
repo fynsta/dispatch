@@ -21,11 +21,9 @@ import * as reading from './reading.ts'
 import * as sources from './sources.ts'
 import * as writing from './writing.ts'
 
-// What Exchange says of a message, by its Message-ID (meetingmail.js); null where it can't say.
 const exchange = { meetings: {} }
 vi.mock('../mail/meetingmail.ts', { spy: true })
 
-// A web server for calendars: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
 let asked
 let base
@@ -38,8 +36,6 @@ const server = createServer((req, res) => {
   res.end(page.body)
 })
 
-// A connection is kept open between tests rather than closed after five idle seconds: on Windows, fetch could send the
-// next request down one the server had just closed, which fails with ECONNRESET.
 server.keepAliveTimeout = 0
 beforeAll(async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -74,7 +70,6 @@ const stamp = (ms) =>
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '')
 const HOUR = 3600_000
-// Tomorrow at a round hour, so the events below are always within the kept span.
 const soon = Math.ceil(now / HOUR) * HOUR + 24 * HOUR
 const standup = [
   'UID:standup',
@@ -127,7 +122,6 @@ describe('subscriptions', () => {
       expect.objectContaining({ id: calendar.id, url: `${base}/team.ics` }),
     ])
     expect(summaries(calendars.between(soon, soon + 3 * 24 * HOUR))).toEqual(['Standup', 'Lunch', 'Standup', 'Standup'])
-    // Windows has no such modes: there a file is the user's by the ACL of the folder it is in.
     if (process.platform !== 'win32') expect(statSync(join(dir, 'calendars.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -301,7 +295,6 @@ describe('occurrences', () => {
     const at = (ms) => new Date(ms).toISOString()
     expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR)))).toEqual(['Lunch'])
     expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR), { uid: 'lunch' }))).toEqual([])
-    // Touching is no clash.
     expect(summaries(calendars.clashes(at(soon + 4 * HOUR), at(soon + 5 * HOUR)))).toEqual([])
   })
 
@@ -367,8 +360,6 @@ describe('occurrences', () => {
 describe('searching events', () => {
   const DAY = 24 * HOUR
   const day = (ms) => new Date(ms).toLocaleDateString('sv')
-  // Tomorrow's standup, three days running; a weekly sync that has ended; lunch with Anna; a yoga class moved outdoors
-  // once; a dinner long past, beyond the kept span; and a party called off.
   const sync = [
     'UID:sync',
     `DTSTART:${stamp(soon - 21 * DAY)}`,
@@ -422,7 +413,6 @@ describe('searching events', () => {
   it('finds each event once, at its next occurrence', () => {
     expect(starts(reading.search('standup'))).toEqual([['Standup', new Date(soon).toISOString()]])
     expect(starts(reading.search('team sync'))).toEqual([['Team sync', new Date(soon - 14 * DAY).toISOString()]])
-    // Everything but what says nothing there is.
     expect(summaries(reading.search('-nothing'))).toEqual([
       'Standup',
       'Lunch',
@@ -523,7 +513,7 @@ describe('the event whose invitation came back', () => {
       summary: 'Lunch',
       booking: null,
     })
-    expect(invitationOf(bounce(), new Date(soon + 48 * HOUR).toISOString())).toMatchObject({ uid: 'lunch' }) // the last, once all are past
+    expect(invitationOf(bounce(), new Date(soon + 48 * HOUR).toISOString())).toMatchObject({ uid: 'lunch' })
     expect(invitationOf(bounce({ original: { uid: 'earlier' } }))).toMatchObject({ uid: 'earlier' })
     expect(invitationOf(bounce({ recipients: [{ address: 'nobody@test.com' }] }))).toBeNull()
   })
@@ -531,7 +521,7 @@ describe('the event whose invitation came back', () => {
   it('was booked through the user’s link', async () => {
     pages['/team.ics'] = { body: ics([booked('https://book.example.org')]) }
     await calendars.subscribe(`${base}/team.ics`)
-    expect(invitationOf(bounce())).toMatchObject({ booking: null }) // not linked to a server
+    expect(invitationOf(bounce())).toMatchObject({ booking: null })
     setSecret('dispatch-server', 'token')
     updateSettings({ server: { url: 'https://book.example.org', public: 'https://book.example.org/' } })
     expect(invitationOf(bounce())).toMatchObject({ uid: 'lunch', booking: 'abcdefghjk' })
@@ -687,7 +677,6 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     expect(inviteOf(account, message).answer).toBeNull()
 
-    // One answered by mail before the calendar had it stands, though the calendar learns of it unanswered.
     saveAnswer('acc lunch', { answer: 'tentative', calendar: null })
     expect(inviteOf(account, message).answer).toBe('tentative')
   })
@@ -781,7 +770,6 @@ describe('accounts’ calendars', () => {
       ['Pension Bergsicht', true, 'Seestrasse 88, Zürich'],
     ])
     expect(found(soon - 24 * HOUR, soon + 4 * 24 * HOUR)).toEqual([['Hotel Linde', true, 'Seestrasse 88, Zürich']])
-    // Two years back, past the occurrences kept, as for old mail: worked out from the events themselves.
     expect(found(soon - 735 * 24 * HOUR, soon - 700 * 24 * HOUR)).toEqual([
       ['Hotel Wittelsbach', true, 'Seestrasse 88, Zürich'],
     ])
@@ -813,7 +801,6 @@ describe('accounts’ calendars', () => {
     expect(found('trains')).toEqual(['München Hbf', 'Mannheim Hbf'])
     expect(found('restaurants')).toEqual(['Bellavista'])
     expect(found('appointments')).toEqual(['Swapfiets', 'Dr. med. Anna Weber'])
-    // A game or a concert is titled by its own name.
     expect(found('tickets', [{ name: 'Seattle Hawks vs. Denver Peaks' }])).toEqual(['Seattle Hawks vs. Denver Peaks'])
     expect(found('tickets', [])).toEqual([])
     const titled = (summary, allDay = false) => inCalendar.titledBooking({ summary, allDay })
@@ -915,12 +902,10 @@ describe('accounts’ calendars', () => {
       organizer: { address: 'tomas@northwind.test' },
       event: calendars.occurrenceOf(copy.list()[0].id, 'mentoring').id,
     })
-    // Not from its organizer, not about an event marked called off, not Outlook's mail about a meeting, or another account's.
     expect(await found(mail({ from: 'mallory@example.com' }))).toBeNull()
     expect(await found(mail({ subject: 'Mentoring | Mila x Tomas', topic: '' }))).toBeNull()
     expect(await found(mail({ text: 'See https://outlook.office365.com/owa/ for the slides.' }))).toBeNull()
     expect(await found(mail(), { ...account, id: 'elsewhere' })).toBeNull()
-    // Two called off that fit, and it stands for neither.
     events = [...events, meeting('again', 'Abgesagt: Mentoring | Mila x Tomas', 8)]
     await calendars.refreshNow()
     expect(await found(mail())).toBeNull()
@@ -939,7 +924,6 @@ describe('accounts’ calendars', () => {
       'ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.com',
       ...(cancelled ? ['STATUS:CANCELLED'] : []),
     ]
-    // Called off twice, on two days: only the time Exchange gives tells which this mail is about.
     let events = [meeting('mentoring', 2), meeting('earlier', -20)]
     changes = () => ({
       cursor: String(events.length),
@@ -980,14 +964,12 @@ describe('accounts’ calendars', () => {
       event: id,
     })
 
-    // Removed from the calendar, in Outlook or here: Exchange still says what was called off, without an event.
     events = [meeting('earlier', -20)]
     await calendars.refreshNow()
     const left = await meetingIn(outlook, ask)
     expect(left).toMatchObject({ cancelled: true, start: new Date(soon + 2 * HOUR).toISOString() })
     expect(left).not.toHaveProperty('event')
 
-    // Exchange says it calls nothing off, or cannot say: neither identifies this message's meeting.
     exchange.meetings['<cancel@outlook.com>'] = {
       type: 'meetingRequest',
       start: new Date(soon + 2 * HOUR).toISOString(),
@@ -1013,7 +995,6 @@ describe('accounts’ calendars', () => {
       'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com',
       'ATTENDEE;PARTSTAT=ACCEPTED:mailto:nora@northwind.test',
     ]
-    // Two weeks' meetings of the same title: only the time Exchange gives tells which the mail is about.
     changes = () => ({
       cursor: '1',
       all: [
@@ -1022,7 +1003,6 @@ describe('accounts’ calendars', () => {
       ],
     })
     await calendars.refreshNow()
-    // As Outlook forwards it to its own accounts: no invitation, a link to the meeting, from whoever forwarded it.
     const mail = (from = 'jonas@northwind.test') => ({
       subject: 'WG: Team Weekly',
       messageId: '<forward@outlook.com>',
@@ -1052,7 +1032,6 @@ describe('accounts’ calendars', () => {
       answer: null,
       event: id,
     })
-    // A missing relationship cannot identify a different meeting with the same title and time.
     exchange.meetings['<forward@outlook.com>'].eventId = null
     expect(await meetingIn(outlook, meetingAsk(mail(), null))).toBeNull()
     delete exchange.meetings['<forward@outlook.com>']
@@ -1128,12 +1107,10 @@ describe('accounts’ calendars', () => {
     const trip = () => copy.list().find((c) => c.name === 'Trip')
     const id = trip().id
 
-    // Gone from the account's list, though its events can still be read.
     listed = [{ remote: '/cal/work/', name: 'Work' }]
     expect(await calendars.fetchNow(id)).toBe(true)
     expect(trip()).toBeUndefined()
 
-    // Not found any more, when fetched as they come due.
     listed = [
       { remote: '/cal/work/', name: 'Work' },
       { remote: '/cal/trip/', name: 'Trip' },
@@ -1148,7 +1125,6 @@ describe('accounts’ calendars', () => {
     expect(trip()).toBeUndefined()
     expect(copy.list().map((c) => [c.name, c.error])).toEqual([['Work', null]])
 
-    // With the rest, removing one is a change, though no event changed.
     listed = [
       { remote: '/cal/work/', name: 'Work' },
       { remote: '/cal/trip/', name: 'Trip' },
@@ -1230,7 +1206,6 @@ describe('accounts’ calendars', () => {
 
 describe('writing to an account’s calendar', () => {
   const account = { id: 'writer', kind: 'password', email: 'writer@example.com', name: 'Writer', imap: {}, smtp: {} }
-  // The source keeps its events as a server would, and says what it was asked.
   let stored
   let done
   beforeAll(() => {
@@ -1256,7 +1231,6 @@ describe('writing to an account’s calendar', () => {
       },
       update: async (owner, calendar, resource, patch, { which }) => {
         done.push(['update', resource.href, resource.key, resource.was, patch, which])
-        // From an occurrence on, a new event takes over, as the sources make one.
         if (which === 'following' && patch.summary === 'Split') {
           stored['/cal/home/split.ics'] = ics(
             [
@@ -1350,7 +1324,6 @@ describe('writing to an account’s calendar', () => {
     await writing.settled()
     expect(done).toEqual([
       ['update', '/cal/home/standup.ics', first.start, expect.anything(), { summary: 'Later' }, 'following'],
-      // Without a zone given, a repeating event has this Mac's, so that it keeps its time of day when the clocks change.
       [
         'create',
         expect.objectContaining({
@@ -1372,7 +1345,6 @@ describe('writing to an account’s calendar', () => {
   it('gives an event that repeats in UTC the zone UTC', async () => {
     const [first, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
     expect(reading.event(first.id).timeZone).toBe('UTC')
-    // One that happens once takes this Mac's zone when it comes to repeat.
     expect(reading.event(lunchShown.id).timeZone).toBeNull()
     await writing.change(first.id, { repeat: 'FREQ=DAILY;UNTIL=20991231' }, { which: 'all' })
     expect(done.at(-1)[4]).toEqual({ repeat: 'FREQ=DAILY;UNTIL=20991231T235959Z' })
@@ -1417,7 +1389,6 @@ describe('writing to an account’s calendar', () => {
     await (await writing.change(lunchShown.id, { reminders: [30] })).done
     expect(done).toEqual([['update', '/cal/home/lunch.ics', expect.anything(), expect.anything(), { reminders: [30] }, 'all']])
     done.length = 0
-    // Called off, it can go.
     stored['/cal/home/lunch.ics'] = stored['/cal/home/lunch.ics'].replace(
       'SUMMARY:Lunch',
       'SUMMARY:Lunch\r\nSTATUS:CANCELLED',
@@ -1457,7 +1428,6 @@ describe('reminders', () => {
   ]
   const early = ['UID:early', `DTSTART:${stamp(at(120))}`, `DTEND:${stamp(at(150))}`, 'SUMMARY:Early', ...alarm]
   const day = ['UID:day', `DTSTART;VALUE=DATE:${stamp(soon).slice(0, 8)}`, 'SUMMARY:Day']
-  // An account's calendar, holding what `held` says; other accounts' calendars, made above, are left out.
   let held
   const from = (source, list) =>
     summaries(list.filter((o) => copy.list().find((c) => c.id === o.calendar)?.source === source))
@@ -1479,7 +1449,6 @@ describe('reminders', () => {
     })
     held = ics([standup, quiet, early, day], [])
     await calendars.refreshNow()
-    // The standup at `soon`, ten minutes before; the early one half an hour before two hours on.
     expect(from('reminded', calendars.due(at(-11), at(-10)))).toEqual(['Standup'])
     expect(from('reminded', calendars.due(at(-10), at(89)))).toEqual([])
     expect(from('reminded', calendars.due(at(89), at(90)))).toEqual(['Early'])
@@ -1497,9 +1466,7 @@ describe('reminders', () => {
     })
     held = ics([standup], [])
     await calendars.refreshNow()
-    // Asleep from before the first standup's reminder until after it ended, a quarter of an hour on.
     expect(from('reminded', calendars.due(at(-11), at(16)))).toEqual([])
-    // Waking while it is still on.
     expect(from('reminded', calendars.due(at(-11), at(5)))).toEqual(['Standup'])
   })
 
@@ -1547,13 +1514,11 @@ describe('reminders', () => {
     ]
     held = ics([twice, day, nineOn], [])
     await calendars.refreshNow()
-    // Half an hour and a day before.
     expect(from('reminded', calendars.due(at(89), at(90)))).toEqual(['Twice'])
     expect(from('reminded', calendars.due(at(120 - 24 * 60 - 1), at(120 - 24 * 60)))).toEqual(['Twice'])
     expect(
       reading.event(calendars.between(at(119), at(121)).find((o) => o.summary === 'Twice').id).reminders,
     ).toEqual([1440, 30])
-    // 9:00 on the day, also on a day the clocks change; an all-day event without one never.
     const nine = new Date(
       `${calendars.between(soon - 86_400_000, soon + 86_400_000).find((o) => o.summary === 'Day').start}T09:00:00`,
     ).getTime()

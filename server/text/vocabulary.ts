@@ -1,10 +1,5 @@
-/* Words used in mail, grouped by language rather than by feature. Each pattern carries its own boundaries and captures
- * the value where there is one. They are fallbacks for prose: schema.org, time attributes, airport codes and quote
- * markup take precedence.
- */
 export const VOCABULARY: Record<string, Record<string, RegExp>> = {
   en: {
-    // A sender's name saying someone else sends it, or naming its partner after itself (removed with what follows).
     onBehalf: /(?<!\p{L})on behalf of(?!\p{L})/iu,
     partner: /\s+in partnership with(?!\p{L}).*$/iu,
     code:/\b(?:verification|verify|security|login|log-in|sign-in|signin|sign in|confirmation|access|one[- ]time|single-use|authentication|auth|2fa|two-factor|2-step|mfa|activation|recovery|reset|your)\s+code\b|\byour\s[^\n.]{0,30}?\bcode\b|\b(?:use|enter)\s+(?:this|the following|the)\s+(?:[\w-]+\s+){0,2}code\b|\b(?:the\s+)?code\s+(?:below|is)\b|\b(?:passcode|pass code|one-time password|one-time pin)\b/iu,
@@ -19,9 +14,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     phone: /^(?:phone|telephone|call)\b\s*:?\s*/iu,
     reference:
       /^(?:(?:confirmation(?: number| no\.?| code)?|booking (?:number|reference|code|no\.?)|reservation number|reference number|order (?:number|no\.?))(?!\p{L})\s*#?|order\s*#)\s*:?\s*/iu,
-    // The hotel's own number for a booking made through an agency, beside the agency's `reference`.
     hotelReference: /^(?:updated )?hotel confirmation number\s*:?\s*/iu,
-    // Labels for a flight's booking code (PNR), in addition to the `reference` words.
     airlineReference: /^(?:airline (?:reference|confirmation|booking reference)|record locator|reservation code|booking ref\.?)(?!\p{L})\s*:?\s*/iu,
     bookedAt: /\b(?:confirmed|booking|reservation|stay) at ((?:(?! (?:is|has been) ).)+?)(?: (?:is|has been) confirmed)?[.!]?$/iu,
     hotelNumberFor: /\bconfirmation number for your booking at (.+?) has been provided\b/iu,
@@ -38,7 +31,6 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     forwardSubject: /^\s*fwd?\s*:/iu,
     original: /Original Message|-{3} ?Original ?-{3}/iu,
     reply: /^On .{4,300}wrote:\s*$/imu,
-    // The verb of a reply's attribution line, and what joins it to the time, so the writer's name is what remains.
     wrote: /(?<!\p{L})wrote(?!\p{L})/iu,
     from: /^(?:From):\s*.+$/imu,
     cc: /^Cc:\s*.+$/imu,
@@ -46,7 +38,6 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     subject: /^Subject:\s*.+$/imu,
     stay: /^Stay at (.+)$/iu,
     flightTo: /^Flight to (.+?) \(/iu,
-    // Headings a change gives the trip as it was and as it is now.
     previousTrip: /^(?:your )?(?:previous|original|old|former) (?:itinerary|flights?|trip|flight details)$/iu,
     newTrip: /^(?:your )?(?:new|updated|revised) (?:itinerary|flights?|trip|flight details)$/iu,
     trainTo: /^Train to (.+)$/iu,
@@ -55,7 +46,6 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     appointmentWith: /^Appointment with (.+)$/iu,
     trainDeparts: /(?<!\p{L})(?:dep\.?|departs?|departure|departing)(?!\p{L})/iu,
     trainArrives: /(?<!\p{L})(?:arr\.?|arrives?|arrival|arriving)(?!\p{L})/iu,
-    // A train by its label, whatever kind it is: "Train number: G907".
     trainNumber: /(?<!\p{L})train (?:number|no\.?)\s*:?\s*([A-Z]{1,4} ?\d{1,5})(?![\p{L}\p{N}])/iu,
     platform: /(?<!\p{L})(?:platform|track|plat\.)\s*:?\s*(\d{1,2}[a-z]?)(?![\p{L}\p{N}])/iu,
     coach: /(?<!\p{L})(?:coach|car|carriage)\s*:?\s*(\d{1,3})(?!\p{N})/iu,
@@ -70,8 +60,6 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
       /\bappointment (?:with|at) (.+?)(?: (?:is|has been) (?:confirmed|booked|scheduled)| on .+| is .+| for .+)?[.!]?$/iu,
     cancelled: /\b(?:cancel(?:l?ed|lation)|cancel confirmation|called off)\b/iu,
     waitlisted: /\bwait ?list(?:ed)?\b/iu,
-    // A flight number without the airline's code, as an airline writes its own: "Flight Nr. 238", "Departing Flight 238";
-    // not "Flight 1 of 2".
     flightNumber: /(?<!\p{L})flight(?: (?:nr|no|number)\.?)?\s*:?\s*(\d{2,4})(?![\p{L}\p{N}])/iu,
   },
   de: {
@@ -398,27 +386,20 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
   },
 }
 
-// Standard abbreviations and labels used unchanged across many languages.
 export const SHARED: Record<string, RegExp> = {
   onBehalf: /(?<!\p{L})via(?!\p{L})/iu,
   code: /\b(?:otp|totp|pin|tan|mtan)\b|\bcode\s*[:：]/iu,
-  // A code listed after a number belongs to that number, e.g. a meeting's passcode after its ID ("Meeting ID: 665 6355 2181
-  // Passcode: 102488") or a booking's PIN after its confirmation number.
   notCode: /\b(?:no\.?|nr\.?|tel\.?|fax|ticket)\s*:?\s*$|\d[\s)–-]+(?:pass-?code|code|pin(?:[ -]?code)?)\s*:?\s*$/iu,
-  // A meeting passcode, as Zoom and Webex invitations list it below the meeting link and ID.
   otherCode: /(?<=\b(?:meeting|zoom|webex)\b[^]{0,400})\b(?:pass-?code|kenncode)\b/iu,
   checkIn: VOCABULARY.en.checkIn,
   checkOut: VOCABULARY.en.checkOut,
   phone: /^tel\.?(?!\p{L})\s*:?\s*/iu,
   reference: /^(?:pnr|codice pnr)(?!\p{L})\s*:?\s*/iu,
   issued: /\bNV[AB]\b/u,
-  // Re in every language, SV in the Nordic ones and VS in Finnish, which have no vocabulary of their own.
   replySubject: /^\s*(?:re|sv|vs)\s*(?:\[\d+\])?\s*[:：]/iu,
 }
 
-/** The words of a typed time, as a quick line reads it: alternatives in lower case, whole words, as regex sources. */
 export type TimeWords = {
-  /** Before a count ahead: "in 2 hours". */
   in: string
   one: string
   half: string
@@ -428,50 +409,34 @@ export type TimeWords = {
   week: string
   month: string
   year: string
-  /** Counts from two up, written out: "two", "zwei". */
   numbers: Record<string, number>
   today: string
   tomorrow: string
   dayAfterTomorrow?: string
   yesterday: string
   dayBeforeYesterday?: string
-  /** Before a unit, the one before this: "last week". */
   last: string
-  /** Before a unit, the one after this: "next week". */
   next: string
-  /** Alone, from now on; before a unit, the next: "upcoming". */
   coming: string
-  /** Before a unit or part of the day, the one now: "this week". */
   this: string
   nextWeek: string
   weekend: string
   nextMonth: string
-  /** Before a weekday: "next friday", "am Freitag". */
   beforeWeekday: string
-  /** Before an hour: "at 9", "um 9". */
   beforeHour: string
   am?: string
   pm?: string
-  /** After a 24-hour clock's hour: "15 Uhr". */
   oclock?: string
-  /** After a day in a date: "3rd", "3. November". */
   ordinal: string
-  /** The hour each part of the day starts at; "tonight" is also today. */
   parts: Record<string, number>
   beforePart: string
   tonight?: string
-  /** Words that may stand around a time without being part of it, as "on" in "on friday". */
   filler: string
-  /** Before a length: "for 2 hours". */
   for: string
   allDay: string
-  /** Before the first of a range: "from 10 to 11". */
   from: string
-  /** Between the first and last of a range: "mon to wed", "10:00 until 12:00". */
   through: string
-  /** Words that join a time to the rest of a line, left out with it: "at" in "lunch at 12". */
   joins: string
-  /** Before an event's place: "at Café Rosa". */
   place: string
   every: string
   other: string
@@ -479,7 +444,6 @@ export type TimeWords = {
   weekly: string
   monthly: string
   yearly: string
-  /** Abbreviations that Intl doesn't write, by their number (0 is Sunday or January). */
   weekdays?: Record<string, number>
   months?: Record<string, number>
 }

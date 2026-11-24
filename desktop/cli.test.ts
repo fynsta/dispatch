@@ -94,7 +94,6 @@ describe('installing the command', () => {
     const { file, onPath } = installCli({ script, app: [] }, { home: dir, path: `C:\\Windows;${apps.toUpperCase()}`, system: 'win32', env: { LOCALAPPDATA: local } })
     expect(file).toBe(join(apps, 'dispatch.cmd'))
     expect(dirname(file)).toBe(apps)
-    // Windows' paths are the same in any case.
     expect(onPath).toBe(true)
     const text = readFileSync(file, 'utf8')
     expect(text).toContain(`node "${script}" %*`)

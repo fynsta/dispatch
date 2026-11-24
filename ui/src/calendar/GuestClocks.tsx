@@ -9,12 +9,6 @@ import { ZonePicker } from './ZonePicker'
 import type { Person } from '../../../server/api/mail.js'
 import type { Whereabouts } from '../../../server/api/people.js'
 
-/**
- * Guest chip clocks: the local time for each guest when an event starts at `at` in `zone`. `clock(address)` renders the
- * guest's time when they are in another zone (muted outside waking hours, with a day offset when it is another day), or a
- * globe icon otherwise; either lets the user pick their zone. A guest's zone is the picked one, else Dispatch's guess
- * (server/contacts/zones.js), whose basis the tooltip states. `away` reports whether a guest is in another zone.
- */
 export function useGuestClocks(guests: (Person & { address: string })[], at: Date, zone: string) {
   const { picked, pick } = useZones()
   const [found, setFound] = useState<Record<string, Whereabouts>>({})

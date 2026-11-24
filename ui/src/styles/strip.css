@@ -1,4 +1,3 @@
-/* components/Strip.tsx: a one-line note above a message, such as images being off or a translation. */
 .strip {
   display: flex;
   flex-wrap: wrap;
@@ -31,13 +30,11 @@
   padding-left: calc(15px + var(--s2));
 }
 
-/* A translated message's line: it tells, it doesn't warn, so it has no box. */
 .strip.translation-note {
   padding: 0;
   background: none;
 }
 
-/* A translation that couldn't be made says why in the strip that would say it was. */
 .strip.translation-note.failed > span {
   color: var(--danger);
 }

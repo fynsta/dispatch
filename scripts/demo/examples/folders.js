@@ -1,12 +1,9 @@
-// Folders of your own: made from ⌘K and the sidebar's menu, made by V with a new name, renamed, moved into another,
-// and deleted after asking in the palette, against Dovecot.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt, row, menu, menuItem, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')
   const item = (re) => [...document.querySelectorAll('.palette-item')].find((i) => re.test(i.textContent))
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const folders = () => [...document.querySelectorAll('.sidebar .item')].map((b) => `${'  '.repeat(Number(b.style.getPropertyValue('--depth') || 0))}${b.querySelector('.name').textContent}`).join(' | ')
-  // Whether a row shows in the sidebar's scrolled list, not hidden below it.
   const visible = (el) => {
     const r = el.getBoundingClientRect()
     const box = $('.sidebar-list').getBoundingClientRect()
@@ -15,14 +12,12 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const shown = () => $('.sidebar .item.on .name')?.textContent
   const enter = () => press('↵', () => keyHere('Enter'))
-  /** Runs a ⌘K command by typing its name. */
   async function command(name) {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
     await typeIn(input(), name, 60)
     await sleep(300)
     await enter()
   }
-  /** Right-clicks a sidebar row, with the pointer on it, and picks from its menu. */
   async function menu(name, choice) {
     const el = sidebarRow(name)
     await pointAt(el)
@@ -65,7 +60,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   seen.push(`V offers: ${paletteItems().join(', ')}`)
   await enter()
   await sleep(900)
-  // The sidebar is longer than the window now: Legal is below the fold until scrolled to.
   await reveal(sidebarRow('Legal'))
   await sleep(700)
   seen.push(`after V: ${toast()}; Legal ${visible(sidebarRow('Legal')) ? 'in view' : 'out of view'}`)

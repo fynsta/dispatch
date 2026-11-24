@@ -1,4 +1,3 @@
-// A feed item ending in Substack's subscribe box, whose field and button the feed sends without its site's styles.
 async ({ sleep, until, $, click, shot }) => {
   const doc = () => $('iframe.mail')?.contentDocument
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))

@@ -9,11 +9,9 @@ import * as saved from './saved.ts'
 import * as providers from './save-contact.ts'
 import { doer, onWrite, reset, settled, waitingOf } from './writing.ts'
 
-// What is written to the providers is save-contact.ts's: here each action is kept, and done once `release` lets it.
 vi.mock('./save-contact.ts', { spy: true })
 vi.mock('./saved.ts', { spy: true })
 vi.mock('./addressbooks.ts', { spy: true })
-// What the accounts hold now, read again where a copy changed; `records` until a test says otherwise.
 const read = { records: null as unknown[] | null }
 
 let done: any[]
@@ -37,9 +35,7 @@ const anna = (place: ContactRecord['place'], fields: Partial<ContactRecord> = {}
   ...fields,
 })
 const phones = (...values: string[]) => ({ ...noDetails(), phones: values.map((value) => ({ kind: 'mobile' as const, value })) })
-/** Compares the copies as read, `fresh` being what reading the accounts again finds where one changed. */
 const sync = (records: ContactRecord[], fresh = records) => ((read.records = fresh), syncLinks(records))
-/** Lets what was written be done, and waits for it. */
 const write = async () => (release(), await vi.waitFor(() => expect(waitingOf('edit')).toEqual([])), await settled())
 
 let notices: string[]
@@ -76,18 +72,15 @@ describe('keeping linked copies in sync', () => {
 
   it('writes what changed in one to the others', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
-    // On the phone, in Outlook: another address, and the number replaced.
     const changed = anna(outlook, { addresses: ['anna@acme.example', 'anna@home.example'], details: phones('+49 151 9998887') })
     await sync([anna(gmail), changed, anna(icloud)])
     expect(waitingOf('edit').map((a) => [a.place, a.addresses, a.details.phones.map((p: { value: string }) => p.value)])).toEqual([
       [gmail, ['anna@acme.example', 'anna@home.example'], ['+49 151 9998887']],
       [icloud, ['anna@acme.example', 'anna@home.example'], ['+49 151 9998887']],
     ])
-    // Not compared again while it is written.
     await sync([anna(gmail), changed, anna(icloud)])
     expect(waitingOf('edit')).toHaveLength(2)
     await write()
-    // Read back as Google keeps it, the number written its own way: no change, and nothing written back.
     const same = { addresses: changed.addresses, details: phones('+491519998887') }
     await sync([anna(gmail, same), changed, anna(icloud, same)])
     await sync([anna(gmail, same), changed, anna(icloud, same)])
@@ -116,7 +109,6 @@ describe('keeping linked copies in sync', () => {
 
   it('reads the accounts again before making a change to them', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
-    // Gmail's new title is seen while what was read of Outlook is minutes old; Outlook has a new number by now.
     const fresh = [anna(gmail, { title: 'Designer' }), anna(outlook, { details: phones('+49 151 9998887') }), anna(icloud)]
     await sync([anna(gmail, { title: 'Designer' }), anna(outlook), anna(icloud)], fresh)
     expect(saved.readSoon).toHaveBeenCalledWith('gmail')

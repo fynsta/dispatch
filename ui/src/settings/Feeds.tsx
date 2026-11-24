@@ -25,11 +25,6 @@ export const feedsSection: SectionEntry = {
   ],
 }
 
-/**
- * Settings → Feeds, while they are on: item order, what a click on an item does, where item pages open, and
- * subscribing, including OPML import and export. Individual feeds are renamed, moved, fetched or unsubscribed with a
- * right-click in the sidebar.
- */
 export function FeedSettings({
   behind,
   onBehind,
@@ -41,14 +36,11 @@ export function FeedSettings({
   onSubscribe,
   onChanged,
 }: {
-  /** Whether item pages open behind Dispatch; without `onBehind` (outside the Mac app) the choice isn't offered. */
   behind: boolean
   onBehind?: (behind: boolean) => void
-  /** The default browser's name; Chrome always comes to the front, which the settings say. */
   browser?: string | null
   order: ListOrder
   onOrder: (order: ListOrder) => void
-  /** What a click on an item does: read it in Dispatch or open its page. */
   click: FeedClick
   onClick: (click: FeedClick) => void
   onSubscribe: () => void
@@ -90,7 +82,6 @@ export function FeedSettings({
   )
 }
 
-/** Subscribing to a feed or importing an OPML file, and exporting the subscriptions. `onChanged` runs after an import. */
 function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
   const { busy, error, imported, button } = useImport(
     { label: t('Import OPML'), kind: t('OPML file'), accept: '.opml,.xml,text/x-opml,text/xml,application/xml' },

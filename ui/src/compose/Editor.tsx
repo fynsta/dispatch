@@ -1,8 +1,3 @@
-/*
- * The composer's WYSIWYG editor (ProseMirror). It holds the Markdown the message is sent with (rich.ts) but shows it
- * formatted. Its element mimics a textarea, using offsets in that Markdown (`RichText`), so code that edits by offset
- * (dictation, snippets, Write with AI) works on it unchanged.
- */
 import { Bold, Code, Heading, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered, Redo2, Strikethrough, TextQuote, Undo2 } from 'lucide-react'
 import { baseKeymap, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands'
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from 'prosemirror-history'
@@ -23,58 +18,42 @@ import { clamp } from '../../../server/numbers.ts'
 import { Action, type ActionProps } from '../components/Action'
 import { BARE, looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition, type Edit, type Written } from './rich'
 
-/** The editor's element: behaves like a textarea, with offsets into the Markdown it holds. */
 export type RichText = HTMLElement & {
-  /** The Markdown. Setting it replaces everything, applied on the next input or change event (as a textarea's value reaches React). */
   value: string
   readonly selectionStart: number
   readonly selectionEnd: number
   setSelectionRange(from: number, to: number): void
-  /** Edits the Markdown through the editor so ⌘Z undoes it. */
   apply(edit: Edit): void
-  /** The displayed text (what find searches) and offsets into it. */
   readonly text: string
   readonly textSelection: [number, number]
   selectText(from: number, to: number): void
-  /** Replaces ranges of the displayed text in one change, keeping each range's formatting. */
   replaceText(edits: { from: number; to: number; insert: string }[]): void
 }
 
 type Props = {
   value: string
   onChange: (markdown: string) => void
-  /** Called with the element once mounted, and null on unmount. */
   areaRef?: (area: RichText | null) => void
-  /** Called after the text or selection changes. */
   onSelect?: (area: RichText) => void
-  /** Called before the editor's own key handling; preventing the default skips it. */
   onKeyDown?: (e: KeyboardEvent, area: RichText) => void
   onFocus?: (area: RichText) => void
   onBlur?: () => void
-  /** Preventing the default stops the editor from placing the caret. */
   onMouseDown?: (e: MouseEvent, area: RichText) => void
-  /** Files pasted or dropped into the text, to be inserted at the caret. */
   onFiles?: (files: File[], area: RichText) => void
-  /** Resolves the title of a shared document for a URL pasted alone; the title then replaces the URL text. */
   nameOf?: (url: string) => Promise<string | null>
-  /** Maps an image src (such as cid:) to a displayable URL. */
   imageSrc?: (src: string) => string | undefined
-  /** Find matches (offsets in the displayed text) and the index of the current one. */
   found?: { ranges: [number, number][]; current: number } | null
   placeholder?: string
   label?: string
   spellCheck?: boolean
   readOnly?: boolean
-  /** Whether the toolbar shows; its shortcuts format either way. */
   tools?: boolean
-  /** Content below the text, scrolling with it. */
   after?: ReactNode
 }
 
 const { strong, em, strike, code, link } = schema.marks
 const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item } = schema.nodes
 
-// Serialized Markdown per document, computed once.
 const writtenOf = new WeakMap<Node, Written>()
 function written(doc: Node) {
   let known = writtenOf.get(doc)
@@ -82,27 +61,23 @@ function written(doc: Node) {
   return known
 }
 
-/** A text selection from `from` to `to`, clamped to the document. */
 const between = (doc: Node, from: number, to: number) => {
   const size = doc.content.size
   return TextSelection.between(doc.resolve(clamp(from, 0, size)), doc.resolve(clamp(to, 0, size)))
 }
 
-/** Whether the mark is on the selection, or will apply to the next typed text when the selection is empty. */
 function markActive(state: EditorState, type: MarkType) {
   const { from, to, empty, $from } = state.selection
   if (empty) return Boolean(type.isInSet(state.storedMarks ?? $from.marks()))
   return state.doc.rangeHasMark(from, to, type)
 }
 
-/** Depth of the innermost block around the selection with one of `types`; -1 if none. */
 function around(state: EditorState, ...types: NodeType[]) {
   const { $from } = state.selection
   for (let d = $from.depth; d > 0; d--) if (types.includes($from.node(d).type)) return d
   return -1
 }
 
-/** Wraps in a list of `type`; outside a list creates one, in a list of the same type removes it, in the other kind converts it. */
 const toggleList =
   (type: NodeType): Command =>
   (state, dispatch) => {
@@ -127,12 +102,10 @@ const toggleQuote: Command = (state, dispatch) => {
 const toggleHeading: Command = (state, dispatch) =>
   state.selection.$from.parent.type === heading ? setBlockType(paragraph)(state, dispatch) : setBlockType(heading, { level: 1 })(state, dispatch)
 
-/** Input rule turning typed `**so**` (and similar) into a mark on the inner text. */
 function markRule(pattern: RegExp, type: MarkType) {
   return new InputRule(pattern, (state, match, start, end) => {
     const inner = match[1]
     const lead = match[0].indexOf(inner)
-    // The match may begin with a character before the opening marker (such as a space), which is kept.
     const from = start + lead - match[0].slice(0, lead).match(/[*_~`]+$/)![0].length
     const at = start + lead
     const tr = state.tr.delete(at + inner.length, end).delete(from, at)
@@ -140,7 +113,6 @@ function markRule(pattern: RegExp, type: MarkType) {
   })
 }
 
-/** Turns a URL followed by a space into a link. */
 const autolink = new InputRule(new RegExp(String.raw`(?:^|\s)(${URL_PATTERN})[.,;:!?)\]']*\s$`), (state, match, start, end) => {
   const url = match[1]
   const at = start + match[0].indexOf(url)
@@ -148,7 +120,6 @@ const autolink = new InputRule(new RegExp(String.raw`(?:^|\s)(${URL_PATTERN})[.,
   return state.tr.insertText(match[0].slice(match[0].indexOf(url) + url.length), at + url.length, end).addMark(at, at + url.length, link.create({ href: url }))
 })
 
-/** Input rules converting typed Markdown syntax into formatting. */
 export const rules = inputRules({
   rules: [
     wrappingInputRule(/^\s*([-+*])\s$/, bullet_list),
@@ -164,7 +135,6 @@ export const rules = inputRules({
   ],
 })
 
-/** The formatting keys' commands, by the key that runs each (⌘K, the link, opens a field instead). */
 const FORMATS: Record<string, Command> = {
   [EDITING.bold]: toggleMark(strong),
   [EDITING.italic]: toggleMark(em),
@@ -181,16 +151,13 @@ const keys = keymap({
   'Mod-y': redo,
   Backspace: undoInputRule,
   Enter: splitListItem(list_item),
-  // A new line within the same list item.
   'Shift-Enter': splitBlock,
   Tab: sinkListItem(list_item),
   'Shift-Tab': liftListItem(list_item),
 })
 
-// Key events that ProseMirror marks as handled but that belong to the composer.
-const passing = new WeakSet<Event>()
+const leftToComposer = new WeakSet<Event>()
 
-// Decorations that highlight find matches.
 const findKey = new PluginKey<DecorationSet>('find')
 const finding = new Plugin<DecorationSet>({
   key: findKey,
@@ -208,13 +175,11 @@ export function Editor(props: Props) {
   const mount = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
-  // The Markdown most recently passed in or emitted; a `value` prop equal to it needs no update.
   const last = useRef(props.value)
   const [, redraw] = useState(0)
   const [linking, setLinking] = useState<Linking | null>(null)
 
   useLayoutEffect(() => {
-    // A selection made while the editor was unfocused (`waiting`), moved to `restoring` on focus until it is re-applied.
     let waiting: Selection | null = null
     let restoring: Selection | null = null
     const view: EditorView = new EditorView(mount.current!, {
@@ -240,7 +205,7 @@ export function Editor(props: Props) {
         if (e.defaultPrevented) return true
         // ProseMirror marks every Esc and Enter as handled; these belong to the composer (close, send, send later).
         const key = keyOf(e)
-        if (e.key === 'Escape' || key?.endsWith('⌘↵')) passing.add(e)
+        if (e.key === 'Escape' || key?.endsWith('⌘↵')) leftToComposer.add(e)
         if (key === EDITING.link) return openLink(), true
         const format = key && FORMATS[key]
         if (!format) return false
@@ -248,13 +213,11 @@ export function Editor(props: Props) {
         return true
       },
       handlePaste: paste,
-      // Pasted plain text is parsed as Markdown if it looks like it, else kept as lines; ⇧⌘V always pastes plain.
       clipboardTextParser(text, _, plain) {
         if (!plain && looksLikeMarkdown(text)) return sliceOfMarkdown(text)
         const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n')
         return new Slice(Fragment.from(lines.map((line) => paragraph.create(null, line ? schema.text(line) : null))), 1, 1)
       },
-      // Copied text is the Markdown the message is sent with.
       clipboardTextSerializer(slice) {
         try {
           return serialize(schema.node('doc', null, slice.content.firstChild?.isInline ? paragraph.create(null, slice.content) : slice.content)).markdown
@@ -286,7 +249,6 @@ export function Editor(props: Props) {
         },
         blur: () => (latest.current.onBlur?.(), false),
         mousedown: (_, e) => {
-          // A click places the caret, so drop any waiting selection.
           waiting = null
           latest.current.onMouseDown?.(e, area)
           return e.defaultPrevented
@@ -294,7 +256,6 @@ export function Editor(props: Props) {
         drop(view, e) {
           const files = [...(e.dataTransfer?.files ?? [])]
           if (!files.length || !latest.current.onFiles) return false
-          // Handle the drop here only; the surrounding composer would attach the files too.
           e.preventDefault()
           e.stopPropagation()
           const at = view.posAtCoords({ left: e.clientX, top: e.clientY })
@@ -306,19 +267,14 @@ export function Editor(props: Props) {
     })
     viewRef.current = view
     const area = view.dom as RichText
-    /**
-     * Dispatches a programmatic selection change and makes it visible. ProseMirror only paints its selection after it
-     * has seen focus arrive, so in an unfocused window the selection is kept in `waiting` and re-applied on focus.
-     */
+    // ProseMirror only paints its selection after it has seen focus arrive, so in an unfocused window it is kept in `waiting`.
     const shown = (tr: Transaction) => {
       view.dispatch(tr)
       if (document.activeElement === area) view.focus()
       if (!area.classList.contains('ProseMirror-focused')) waiting = view.state.selection
     }
-    // Keys the editor handled (such as ⌘K for a link) stop here and don't reach the command palette or the composer.
-    area.addEventListener('keydown', (e) => e.defaultPrevented && !passing.has(e) && e.stopPropagation())
+    area.addEventListener('keydown', (e) => e.defaultPrevented && !leftToComposer.has(e) && e.stopPropagation())
 
-    /** Replaces the document with `markdown` by changing only the differing range, then applies `select`. */
     function replace(markdown: string, given: boolean, select?: [number, number]) {
       const next = parseMarkdown(markdown)
       const { doc } = view.state
@@ -340,12 +296,10 @@ export function Editor(props: Props) {
     }
     ;(area as unknown as { replace: typeof replace }).replace = replace
 
-    // A non-empty selection starts at its first character (after opening marks); a caret stays where typing continues.
     const selected = (anchors: Written['anchors'], which: 'from' | 'to') => {
       const { selection } = view.state
       return toOffset(anchors, selection[which], which === 'from' && !selection.empty)
     }
-    // A value assigned directly (as tests and demos do with a textarea) is applied on the next input or change event.
     let set: string | null = null
     const take = () => {
       if (set === null) return
@@ -389,7 +343,6 @@ export function Editor(props: Props) {
           if (!edits.length) return
           const { plain } = written(view.state.doc)
           const tr = view.state.tr
-          // Apply from the end so earlier positions stay valid.
           for (const { from, to, insert } of [...edits].sort((a, b) => b.from - a.from)) {
             const [start, end] = [toPosition(plain, from), toPosition(plain, to)]
             if (insert) tr.replaceWith(start, end, schema.text(insert, tr.doc.resolve(start).marksAcross(tr.doc.resolve(end)) ?? tr.doc.resolve(start).marks()))
@@ -424,7 +377,6 @@ export function Editor(props: Props) {
     }
   }
 
-  // Applies a value changed from outside (Write with AI, snippets).
   useLayoutEffect(() => {
     const view = viewRef.current
     if (!view || props.value === last.current) return
@@ -435,7 +387,6 @@ export function Editor(props: Props) {
     viewRef.current?.setProps({ attributes, editable: () => !latest.current.readOnly })
   }, [props.readOnly, props.placeholder, props.spellCheck, props.label])
 
-  // Marks the find matches and scrolls the current one into view.
   useEffect(() => {
     const view = viewRef.current
     if (!view) return
@@ -448,7 +399,6 @@ export function Editor(props: Props) {
     view.dom.querySelector('.find-mark[data-current]')?.scrollIntoView({ block: 'nearest' })
   }, [props.found])
 
-  /** Paste handler: files when nothing else was copied, a lone URL as a link, Markdown formatted; anything else is left to ProseMirror. */
   function paste(view: EditorView, e: ClipboardEvent) {
     const data = e.clipboardData
     if (!data) return false
@@ -466,7 +416,6 @@ export function Editor(props: Props) {
     return false
   }
 
-  /** A URL pasted over a selection links it; pasted alone it becomes a link, whose text is replaced by the document title when `nameOf` resolves one (⌘Z undoes that). */
   function pasteLink(view: EditorView, url: string) {
     const { from, to, empty } = view.state.selection
     const mark = link.create({ href: url })
@@ -481,12 +430,10 @@ export function Editor(props: Props) {
         at = pos
         marks = node.marks
       })
-      // Separate undo step, so ⌘Z reverts only the rename.
       if (at >= 0) view.dispatch(closeHistory(view.state.tr.replaceWith(at, at + url.length, schema.text(name, marks))))
     })
   }
 
-  /** ⌘K: links the selection if it is itself an address; otherwise opens the link field for the link at the caret or a new one. */
   function openLink() {
     const view = viewRef.current
     if (!view) return
@@ -498,7 +445,6 @@ export function Editor(props: Props) {
     if (!empty && !existing && target) return view.dispatch(state.tr.addMark(from, to, link.create({ href: target })))
     let range = { from, to }
     if (existing && empty) {
-      // Extend the range to the whole link around the caret.
       const { parent, parentOffset } = $from
       const start = $from.start()
       let begin = parentOffset
@@ -520,7 +466,6 @@ export function Editor(props: Props) {
       left = Math.max(0, at.left - box.left)
       top = at.bottom - box.top + 4
     } catch {
-      // Without layout (as in tests) the field stays at the top.
     }
     setLinking({ ...range, href: existing?.attrs.href ?? '', left, top })
   }
@@ -607,5 +552,4 @@ export function Editor(props: Props) {
   )
 }
 
-/** A formatting button, which leaves the focus in the text. */
 const Tool = ({ active, ...action }: ActionProps & { active?: boolean }) => <Action className="small" aria-pressed={active} onMouseDown={(e) => e.preventDefault()} {...action} />

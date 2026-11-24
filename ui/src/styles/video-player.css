@@ -1,5 +1,3 @@
-/* The video player (components/VideoPlayer.tsx), in the window and in mail frames (frameStyle), which can't read the
-   window's tokens: its bar is drawn over the picture, so its colours are the same in either scheme. */
 .video-player {
   position: relative;
   display: inline-block;
@@ -9,7 +7,7 @@
   outline: none;
 }
 
-/* Chromium shows its controls in a frame without scripts whatever the video says, as the HTML standard asks. */
+/* Chromium shows its controls in a frame without scripts whatever the video says */
 video::-webkit-media-controls {
   display: none !important;
 }
@@ -41,7 +39,6 @@ video::-webkit-media-controls {
   opacity: 1;
 }
 
-/* all: unset keeps a mail frame's own button rules off it. */
 .video-player-bar button {
   all: unset;
   display: grid;

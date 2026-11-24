@@ -3,7 +3,6 @@ import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
 import type { App } from '../api/extensions.js'
 
-/** Routes for extensions: which there are, the scripts of those turned on, and the data each keeps. */
 export function extensionsRoutes(app: App) {
   app.get('/api/extensions', (req, res) => res.json(listExtensions()))
 

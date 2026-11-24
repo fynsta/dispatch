@@ -9,7 +9,6 @@ import { newestAcross } from './listed.ts'
 import { sourceOf } from './sources.ts'
 import { conversationsOf } from './threading.ts'
 
-/** What the menu bar popover lists: the `limit` newest unread conversations in the inboxes that `searches` leave loud. */
 export async function menuBarMail(limit: number, searches: SavedSearch[]) {
   const accounts = listAccounts()
   const results = await perAccount('search', accounts, async (account) => {
@@ -19,10 +18,6 @@ export async function menuBarMail(limit: number, searches: SavedSearch[]) {
   return latestUnread(results.filter((result) => result.messages), limit, accounts.length > 1)
 }
 
-/**
- * The newest unread conversations across the given inboxes, one entry per conversation (its newest message), for the menu
- * bar popover. Carries the ids Done needs to move the whole conversation. `account` is set only with several accounts.
- */
 export function latestUnread(results: { account: Account; messages: Summary[] }[], limit: number, several: boolean) {
   return conversationsOf(newestAcross(results).filter((m) => !m.seen && !m.draft))
     .map((group) => group[0])

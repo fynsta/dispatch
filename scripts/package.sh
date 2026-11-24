@@ -1,18 +1,11 @@
 #!/bin/zsh
-# Builds Dispatch.app and installs it in ~/Applications. With --share it carries oauth.json in its Resources, so it
-# signs in with Google and Microsoft wherever it goes, and stays in dist/app for scripts/share-mac.sh to zip.
 set -euo pipefail
 cd "${0:A:h}/.."
 npm run build
-# The helpers for Apple's Reminders, S/MIME keys in the Keychain, Spotlight, Apple's translation and dictation, which go
-# into the app's Resources; Info.plist says why Dispatch asks for Reminders, which macOS shows when it asks.
 scripts/build-helpers.sh
-# Dispatch's actions in Shortcuts, an App Intents extension, which goes into the app's Contents/Extensions.
 scripts/build-shortcuts.sh
-# whisper.cpp's server, where vendor/whisper/ has one.
 whisper=()
 [[ -x vendor/whisper/whisper-server ]] && whisper=(--extra-resource=vendor/whisper)
-# The notifications' sounds (server/tones.ts), loose in Resources, where macOS looks for them by name.
 sounds=(ui/public/sounds/*.wav(N))
 sounds=(${sounds/#/--extra-resource=})
 share=()
@@ -22,13 +15,6 @@ if [[ ${1:-} == --share ]]; then
   cp "$oauth" dist/share/oauth.json
   share=(--extra-resource=dist/share/oauth.json)
 fi
-# --icon also finds assets/Dispatch.icon beside the .icns, the Liquid Glass icon macOS 26 draws; the .icns stays
-# for older systems.
-# --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
-# dispatch: links are Dispatch's own, for Shortcuts, Raycast and scripts.
-# The app holds main.ts and its desktop/ modules, the server and its modules, the extensions that come with it, the menu bar's icons from assets/, and of dist/ only the UI: the helpers go in as Resources, and the rest
-# are builds and zips. What else is in the checkout (demos/ with its videos, the docs, tests, and the caches in
-# node_modules/, as Vite's and Vitest's) stays out, as electron-packager would take it all.
 npx electron-packager . Dispatch \
   --platform=darwin --arch="$(uname -m)" --out=dist/app --overwrite \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
@@ -42,11 +28,7 @@ npx electron-packager . Dispatch \
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 mkdir -p "$app/Contents/Extensions"
 cp -R native/shortcuts/build/DispatchActions.appex "$app/Contents/Extensions/"
-# The Keychain hands "Dispatch Safe Storage" only to apps in the item's partition. An app signed with
-# an Apple-issued certificate is placed by its team ID, which every build shares. Any other signature,
-# self-signed or ad hoc, is placed by its code hash, which changes with every build, so macOS asks again
-# and "Always Allow" lasts until the next one. Xcode makes a free Apple Development certificate under
-# Settings → Accounts → Manage Certificates. harden-mac.sh flips Electron's fuses and signs with the hardened runtime.
+# Any signature but an Apple-issued one is placed in the Keychain item's partition by code hash, which changes every build, so macOS asks again.
 identity=$(security find-identity -v -p codesigning |
   awk '/"(Apple Development|Developer ID Application): / && !id { id = $2 } END { print id }')
 if [[ -n $identity ]]; then

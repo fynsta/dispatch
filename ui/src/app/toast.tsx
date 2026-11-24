@@ -2,20 +2,12 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { Send } from 'lucide-react'
 import { t } from '../i18n'
 
-/*
- * The toast at the bottom of the window. What it says is a context of its own, read only by `ToastLine`, so a toast
- * coming and going renders nothing else; `notify` and `clearToast` never change.
- */
-
 type Shown = { text: string; undo?: boolean; sent?: boolean; leaving?: boolean } | null
 
 const FADING = 180
 export type Toasting = {
-  /** Shows `text` for `duration` ms, with Undo when `undo` is set. */
   notify: (text: string, undo?: boolean, duration?: number) => void
-  /** Shows `text` with a paper plane flying in, for mail that has just gone. */
   notifySent: (text: string) => void
-  /** Shows `text` once the toast showing now has gone, so it covers nothing, such as an Undo. */
   notifyAfter: (text: string) => void
   clearToast: () => void
 }
@@ -25,7 +17,6 @@ const ToastingContext = createContext<Toasting | null>(null)
 
 let notifying: Toasting['notify'] | undefined
 
-/** Shows `text` in the window's toast, for code outside a component, such as copying. */
 export const notifyWindow = (text: string) => notifying?.(text)
 
 export function useToasting(): Toasting {
@@ -77,7 +68,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** The toast, with Undo running `undo` when it offers it; `undoKey` shows Undo's key. */
 export function ToastLine({ undo, undoKey }: { undo?: () => void; undoKey?: ReactNode }) {
   const shown = useContext(ShownContext)
   const { clearToast } = useToasting()

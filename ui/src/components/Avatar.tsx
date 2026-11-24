@@ -5,14 +5,11 @@ import { displayName } from '../../../server/text/addresses.ts'
 import { FeedIcon } from './FeedIcon'
 import type { Person } from '../../../server/api/mail.js'
 
-// Address -> time the server had no picture for it. Most people have none, and every list would ask again.
 const noPicture = new Map<string, number>()
 const NO_PICTURE_FOR = 10 * 60_000
-/** Retries every missing picture, e.g. after signing in gives the server more to look through. */
 export const forgetMissingPictures = () => noPicture.clear()
 const loadedPictures = new Set<string>()
 
-/** Initials on the person's color, covered by their picture once it has loaded. */
 export function Avatar({ person, small, large }: { person: Person; small?: boolean; large?: boolean }) {
   const name = displayName(person)
   const initials = initialsOf(name)
@@ -28,7 +25,6 @@ export function Avatar({ person, small, large }: { person: Person; small?: boole
   )
 }
 
-/** Who a message is from: a feed item's site icon where its feed has one, else the sender's avatar. */
 export function SenderAvatar({ person, feed, icon, small }: { person: Person; feed?: string; icon?: string | null; small?: boolean }) {
   if (!feed || !icon) return <Avatar person={person} small={small} />
   return (

@@ -9,15 +9,6 @@ import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
 import * as mailImap from './imap.ts'
 
-/*
- * Microsoft shared mailboxes (GROUPS.md). Each is an account of its own whose `via` is the ID of the Microsoft account
- * it was added through, which has Full Access to it. It has no sign-in or secret: its tokens are that account's
- * (oauth.ts), IMAP logs in with the mailbox's address as the user (as Microsoft requires for shared mailboxes), Graph
- * calls use `users/<address>/…` (apis.ts), and sending goes out from it (send.ts). Its notifications start off, because
- * a team inbox holds mail for everyone.
- */
-
-/** Adds the shared mailbox `email` through the Microsoft account `parentId` once it opens; adding the same one again replaces it. */
 export async function addShared(parentId: string, email: string, name = '') {
   const parent = getAccount(parentId)
   email = addressKey(email)
@@ -48,19 +39,11 @@ export async function addShared(parentId: string, email: string, name = '') {
   return saved
 }
 
-/** The shared mailboxes added through the account `id`; they are removed with it. */
 export const sharedOf = (id: string): Account[] => listAccounts().filter((candidate: Account) => candidate.via === id)
 
 let accountsChanged = () => {}
-/** Registers the listener called when a shared mailbox's account changes on its own (e.g. sending from it was refused). */
 export const onAccountsChanged = (listener: () => void) => (accountsChanged = listener)
 
-/**
- * Records that Exchange refused to send from the shared mailbox (`refused`), as `sendRefused` with a timestamp, so the
- * composer warns before the next message from it; a successful send clears it. Also records, as `sendsOnBehalf` with
- * a timestamp, that a message went out only on the mailbox's behalf (`onBehalf`), which the UI mentions once. No API
- * says what a member may send as, so this is all Dispatch knows.
- */
 export function sendRefused(account: Pick<Account, 'id'>, refused: boolean, { onBehalf = false } = {}) {
   const current = findAccount(account.id)
   if (!current?.via) return

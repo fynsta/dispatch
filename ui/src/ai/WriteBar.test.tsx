@@ -8,7 +8,6 @@ it('leaves the keys of an input method’s composition to it', () => {
   render(<WriteBar mode="new" running={false} error={null} onAsk={onAsk} onClose={onClose} />)
   const field = screen.getByRole('textbox', { name: 'What should it say?' })
   fireEvent.change(field, { target: { value: 'お礼を' } })
-  // As Chromium sends them with an input method: isComposing, and keyCode 229 whatever the key (fireEvent sends neither unless told).
   for (const key of ['Enter', 'Escape']) fireEvent.keyDown(field, { key, isComposing: true, keyCode: 229 })
   expect(onAsk).not.toHaveBeenCalled()
   expect(onClose).not.toHaveBeenCalled()

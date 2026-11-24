@@ -3,7 +3,6 @@ import { googleDetails, googleFields } from './contactfields.ts'
 import { noDetails } from './details.ts'
 
 describe('Google birthdays kept as text', () => {
-  // Google keeps a birthday it can't read as a date, from an import or an old vCard, as { text } alone.
   const unreadable = { birthdays: [{ metadata: { primary: true }, text: '3 March' }] }
 
   it('are kept when a contact is changed without a birthday', () => {

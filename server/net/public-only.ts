@@ -6,20 +6,12 @@ import type { RequestInit } from 'undici'
 import { t } from '../text/words.ts'
 import { hostIn } from './hosts.ts'
 
-/*
- * URLs that come from mail or a site (an unsubscribe link, a feed icon) may reach only the public internet, never this
- * Mac or its network.
- */
-
 const PRIVATE = new BlockList()
-// Private ranges plus others no public host uses: IETF protocol assignments (192.0.0.0/24), benchmarking, multicast and reserved space.
 for (const [address, prefix] of ([['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 4], ['240.0.0.0', 4]] as [string, number][])) {
   PRIVATE.addSubnet(address, prefix, 'ipv4')
 }
-// IPv4-mapped IPv6 addresses (::ffff:10.0.0.1) are checked by the IPv4 rules.
 for (const [address, prefix] of ([['::', 127], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8], ['2001::', 32]] as [string, number][])) PRIVATE.addSubnet(address, prefix, 'ipv6')
 
-/** The 16 bytes of an IPv6 address in text form (with :: and an optional dotted IPv4 tail); null if malformed. */
 function bytesOf(address: string) {
   const dotted = /^(.*:)(\d+\.\d+\.\d+\.\d+)$/.exec(address)
   const v4 = dotted ? dotted[2].split('.').map(Number) : []
@@ -36,7 +28,6 @@ function bytesOf(address: string) {
   return bytes
 }
 
-/** The IPv4 address embedded in an IPv6 one that a gateway forwards to IPv4: NAT64 (64:ff9b::/96), 6to4 (2002::/16) or the deprecated ::a.b.c.d; null otherwise. */
 function carried(address: string) {
   const bytes = bytesOf(address)
   if (!bytes) return null
@@ -47,25 +38,21 @@ function carried(address: string) {
   return null
 }
 
-/** Whether an address of the given `family` ('IPv4', 4, 'IPv6' or 6) is private, i.e. this Mac's or its network's. */
 export function isPrivate(address: string, family: string | number) {
   if (!String(family).endsWith('6')) return PRIVATE.check(address, 'ipv4')
   const inside = carried(address)
   return PRIVATE.check(address, 'ipv6') || (inside !== null && PRIVATE.check(inside, 'ipv4'))
 }
 
-/** Whether a host name or IP address, IPv6 in brackets or not, is this machine itself: localhost, 127.x.x.x or ::1. */
 export function isLoopback(host: string) {
   const bare = host.replace(/^\[|\]$/g, '').toLowerCase()
   return bare === 'localhost' || bare.endsWith('.localhost') || bare === '::1' || /^(?:::ffff:)?127\.\d+\.\d+\.\d+$/.test(bare)
 }
 
-/** Whether `host` is an IP address of this machine or its network. */
 export const isPrivateAddress = (host: string) => isIP(host) !== 0 && isPrivate(host, isIP(host))
 
 const refused = () => Object.assign(new Error(t('That address is inside your own network.')), { code: 'PRIVATE' })
 
-/** Whether a URL points inside: a private IP, or a local name. A name's resolved addresses are checked by `publicLookup`. */
 export function pointsInside(url: string | URL) {
   const host = hostIn(url)
   if (host === null) return true
@@ -73,11 +60,6 @@ export function pointsInside(url: string | URL) {
   return !host || isLoopback(host) || host.endsWith('.local')
 }
 
-/**
- * Like `dns.lookup`, but fails with code PRIVATE if any resolved address is private. Passed to a connection as its
- * `lookup`, it checks the very addresses connected to, so a name can't resolve differently for a check and for the
- * connection. IP-literal hosts skip the lookup; `pointsInside` covers them.
- */
 export const publicLookup: LookupFunction = (hostname, options, callback) => {
   lookup(hostname, options, (error, address, family) => {
     if (error) return callback(error, '')
@@ -89,7 +71,6 @@ export const publicLookup: LookupFunction = (hostname, options, callback) => {
 
 const internet = new Agent({ connect: { lookup: publicLookup } })
 
-/** `fetch` restricted to the public internet; fails with code PRIVATE for internal targets. It doesn't follow redirects: the caller fetches each redirect target through this again so it is checked too. */
 export async function fetchPublic(url: string | URL, init: RequestInit = {}) {
   if (pointsInside(url)) throw refused()
   return fetch(url, { ...init, redirect: 'manual', dispatcher: internet }).catch((error) => {

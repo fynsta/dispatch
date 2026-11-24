@@ -5,7 +5,7 @@ import type { MailAccount } from '../mail/imap.ts'
 import type { Parsed } from '../mail/messages.ts'
 import { providerOf } from '../mail/providers.ts'
 import type { Person } from '../api/mail.js'
-import { GMAIL_ADDS } from './bookings.ts'
+import { GMAIL_EVENT_DELAY_MS } from './bookings.ts'
 import { inFull, withChanges } from './flightChanges.ts'
 import { flightsIn, spanned } from './flights.ts'
 import { hotelsIn } from './hotels.ts'
@@ -18,11 +18,9 @@ import { trainsIn } from './trains.ts'
 
 const READERS = { trains: trainsIn, buses: busesIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
 
-/** Until when Gmail may still add this mail's booking to the calendar, so we fetch calendars more often; null if it won't. */
 export function gmailAddsUntil(account: MailAccount, date: string | Date | undefined, bookings: { event?: unknown }[]) {
-  const until = new Date(date ?? NaN).getTime() + GMAIL_ADDS
+  const until = new Date(date ?? NaN).getTime() + GMAIL_EVENT_DELAY_MS
   if (!providerOf(account).addsBookings || !(until > Date.now()) || !bookings.some((b) => !b.event)) return null
-  // No Gmail events at all means "Events from Gmail" is off.
   if (!calendars.gmailMakesEvents(account.id)) return null
   return new Date(until).toISOString()
 }

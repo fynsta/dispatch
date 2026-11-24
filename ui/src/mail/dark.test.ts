@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { darken, paintsItself } from './dark'
 
-/** The style a paragraph with `style` comes out with. */
 const turned = (style: string) => darken(`<p style="${style}">x</p>`).match(/style="([^"]*)"/)![1]
 
 describe('dark colours', () => {

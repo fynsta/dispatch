@@ -1,4 +1,3 @@
-// Opening unread mail on Gmail marks it read in the list and in the sidebar's count.
 async ({ sleep, click, keydown }) => {
   const seen = []
   const counts = () => [...document.querySelectorAll('.sidebar .count')].map((c) => c.textContent).join(',')

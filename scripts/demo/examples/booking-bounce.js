@@ -1,5 +1,3 @@
-// An invitation a booking sent that came back: someone books through the booking link with test@test.com, and the mail
-// that came back says the booking sent it, not the user, with Show in calendar and Cancel booking.
 async ({ sleep, until, $, say, click, button, row, servers, guest, showPage, keydown, typeIn }) => {
   const seen = []
   const text = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? `no ${selector}`
@@ -7,7 +5,6 @@ async ({ sleep, until, $, say, click, button, row, servers, guest, showPage, key
   const cmd = /Mac/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true }
 
   try {
-    // Linked to a Dispatch server with a public address, as Settings → Server does (booking.js films it).
     key(',', cmd)
     await until('the server settings', () => $('#settings-server'))
     $('#settings-server').click()

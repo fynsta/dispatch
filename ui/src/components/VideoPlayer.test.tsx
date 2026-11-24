@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { playersIn, VideoPlayer } from './VideoPlayer'
 
-// jsdom plays no media: play() and pause() are stood in for, and what is playing is kept here.
 const playing = new WeakSet<HTMLMediaElement>()
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) {
@@ -25,7 +24,6 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** A video that is `duration` seconds long, its metadata read. */
 function lasting(video: HTMLVideoElement, duration: number) {
   Object.defineProperty(video, 'duration', { value: duration })
   act(() => void video.dispatchEvent(new Event('durationchange')))
@@ -70,7 +68,6 @@ describe('the video player', () => {
     const speed = screen.getByRole('button', { name: 'Speed' })
     fireEvent.click(speed)
     expect(video.playbackRate).toBe(1.5)
-    // jsdom tells of the new speed in a task of its own, as browsers do.
     await screen.findByText('1.5×')
     fireEvent.click(speed)
     fireEvent.click(speed)
@@ -81,7 +78,6 @@ describe('the video player', () => {
     const { video, box } = player()
     const window = vi.fn()
     document.addEventListener('keydown', window)
-    // A real keyboard sends code too, which keyOf reads.
     const press = (key: string, code: string) => fireEvent.keyDown(box, { key, code })
     press(' ', 'Space')
     expect(video.paused).toBe(false)
@@ -110,7 +106,6 @@ describe('the video player', () => {
 })
 
 describe('videos in mail and feeds', () => {
-  // jsdom lays nothing out, so what is in view is told by hand.
   let inView: ((video: Element, visible: boolean) => void) | undefined
   function frame(html: string, reducedMotion = false) {
     inView = undefined

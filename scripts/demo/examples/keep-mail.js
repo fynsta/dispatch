@@ -1,4 +1,3 @@
-// Settings → Advanced sets how long the copy keeps the text and HTML of mail.
 async ({ sleep, say, press, keydown, click }) => {
   const seen = []
   const radios = () => [...document.querySelectorAll('[role=radiogroup] [role=radio]')].filter((r) => /months|years|All/.test(r.textContent))

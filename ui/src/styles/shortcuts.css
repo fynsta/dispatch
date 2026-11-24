@@ -1,11 +1,5 @@
-/*
- * Shortcut sheet (components/Shortcuts.tsx): the groups flow down balanced columns, each line what it does with its
- * keys at the right, as key caps; the title stays while the groups scroll under it.
- */
 .shortcuts {
   width: min(1080px, 94vw);
-  /* As tall when the filter narrows what it lists, so the sheet stays put. A `height` would have the columns fill
-     down and run off to the side. */
   min-height: 86vh;
   max-height: 86vh;
   padding: 0;
@@ -102,7 +96,6 @@
   padding: 0 1px;
 }
 
-/* A key cap: raised a little off the sheet by its lower edge. */
 .shortcuts-line kbd {
   font-size: var(--text-xs);
   line-height: 20px;
@@ -115,7 +108,6 @@
   box-shadow: inset 0 -1.5px 0 var(--line);
 }
 
-/* What search takes is typed, not pressed. */
 .shortcuts-line code {
   flex: none;
   font: 500 var(--text-sm) / 1.4 ui-monospace, 'SF Mono', Menlo, monospace;

@@ -3,10 +3,6 @@ import { call } from '../api'
 import { newestFound } from '../mail/threads'
 import type { Summary } from '../../../server/api/mail.js'
 
-/**
- * macOS Handoff: offers the conversation read in the focused window to the user's other devices, identified by its
- * newest message (server/system/handoff.ts); offers nothing when none is open. `conversation` undefined means no Handoff here.
- */
 export function useHandoff(conversation: Summary[] | null | undefined) {
   const supported = conversation !== undefined
   const handedOff = (conversation && newestFound(conversation)) ?? null

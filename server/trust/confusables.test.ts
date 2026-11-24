@@ -4,7 +4,7 @@ import { confusables, unicodeSource } from './data/confusable-data.js'
 
 describe('Unicode confusables', () => {
   it('uses the standard NFD mapping sequence', () => {
-    expect(skeleton('paypal')).toBe(skeleton('pаypal')) // Cyrillic а, not Latin a.
+    expect(skeleton('paypal')).toBe(skeleton('pаypal'))
     expect(skeleton('microsoft')).toBe(skeleton('rnicrosoft'))
     expect(skeleton('bücher')).toBe(skeleton('bu\u0308cher'))
     expect(skeleton('bücher')).not.toBe(skeleton('bucher'))
@@ -12,7 +12,7 @@ describe('Unicode confusables', () => {
   })
 
   it('handles names without changing the identity comparison', () => {
-    expect(nameKey('PayPaI')).toBe(nameKey('PayPal')) // A capital I in a displayed name.
+    expect(nameKey('PayPaI')).toBe(nameKey('PayPal'))
     expect(nameKey('Р\u0430yPal')).toBe(nameKey('PayPal'))
     expect(nameKey('Microsoft')).toBe(nameKey('microsoft'))
     expect(nameKey('Ápple')).toBe(nameKey('Apple'))

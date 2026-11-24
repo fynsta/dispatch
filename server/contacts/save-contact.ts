@@ -18,14 +18,6 @@ import type { Picture } from './photos.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
 
-// Save to contacts: adds someone you have mail with as a new contact in a Google account's contacts or a Microsoft
-// account's Outlook, so the phone's address book has them too. Writes name, address and, where known, organisation.
-// Edit contact changes a saved contact's name, organisation, title and addresses in place; only a merge of duplicates
-// (merge.ts) deletes contacts, through the same queue. Each account grants save and edit separately (the `save-contacts`
-// permission in oauth.ts), which signing in doesn't request. A CardDAV address book (addressbooks.ts) also takes a new
-// card, in its first writable address book. Password accounts have no contacts of their own.
-
-/** The account at `place` with the source that writes its contacts. */
 function writerAt(place: Where): { account: Account; source: ContactSource } {
   const account = getAccount(place.account!)
   const source = sourceOf(account)
@@ -33,32 +25,18 @@ function writerAt(place: Where): { account: Account; source: ContactSource } {
   return { account, source }
 }
 
-/*
- * Saving and contact groups (groups.ts) are copy-first (see COPY-FIRST.md): validated, shown at once as queued actions
- * in writing.ts laid over the address books' data, then written to the provider later, in order per account or address
- * book (`lineOf`). `place` is { account } or { book }, by id.
- */
-
-/** Where a contact is saved: an account, or `{ book }` for a CardDAV address book. */
 type Target = Account | { book: string }
 const inBook = (target: Target): target is { book: string } => Boolean((target as { book?: string }).book)
 type SaveAction = { place: Where; address: string; name: string; organization: string }
-// Merge fields (merge.ts): `remove` lists contacts deleted once this one has what they held, handing over their groups;
-// `picture` is a picture to give this contact; `after` holds the action back for Undo; `merge` is the merge id.
-// `link` is the link (links.ts) kept in sync by a merge or a change to a linked copy. `was` is the contact's content
-// when the change was computed, at `at` (ISO time), so changes made meanwhile are kept (`onTopOf`).
 type EditAction = SaveAction & { title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails; remove?: Where[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
 
-/** The writing.ts queue line that a place's changes wait on. */
 export const lineOf = (place: Where) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
 
-/** A place's display name for notices: the account's name or the address book's. */
 export const placeName = (place: Where) => {
   const account = !place.book && findAccount(place.account)
   return place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : account ? accountName(account) : ''
 }
 
-/** Queues adding `address` as a contact (`name`, `organization`) to the account or `{ book }`, unless saved already. Throws at once when the account lacks the permission, so it can be requested. */
 export async function saveContact(account: Target, { address, name = '', organization = '' }: { address: string; name?: string; organization?: string }) {
   address = addressKey(address)
   name = String(name ?? '').trim()
@@ -67,7 +45,6 @@ export async function saveContact(account: Target, { address, name = '', organiz
   const place: Where = inBook(account) ? { book: account.book } : { account: account.id }
   if (inBook(account) && !addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
   const writer = place.account ? writerAt(place) : null
-  // Someone saved in any account counts as saved; a second contact would only be a duplicate to merge.
   const saved = (await savedContacts()).get(address)
   if (saved) throw new Error(t('{name} is among your contacts already.', { name: saved.name || address }))
   await writer?.source.mayWrite(writer.account)
@@ -85,18 +62,12 @@ doer<SaveAction>('save', {
     }
     const { account, source } = writerAt(place)
     await source.save(account, { address, name, organization })
-    // The cached contacts are stale now; People and the panel re-read them.
     forget(account.id)
     log.info('contacts: saved someone', { account: account.id })
   },
   refused: (action, error) => say(t('Couldn’t save {name} to {place}: {error}', { name: action.name || action.address, place: placeName(action.place), error: error.message })),
 })
 
-/**
- * Queues a change to the saved contact with `address`: name, organisation, title, addresses (first is the main one) with
- * their labels and, if given, `details` (details.ts), written where the contact is stored. An address belonging to
- * another contact is refused; merging duplicates is the provider's job.
- */
 export async function editContact(address: string, fields: { name?: string; organization?: string; title?: string; addresses?: string[]; labels?: AddressLabels; details?: Partial<ContactDetails> }) {
   address = addressKey(address)
   const name = String(fields.name ?? '').trim()
@@ -121,11 +92,9 @@ export async function editContact(address: string, fields: { name?: string; orga
   told()
 }
 
-/** Throws if contacts in `place` can't be changed: a missing permission (which the window can request), or `addresses` or `details` that exceed Outlook's limits. */
 export async function mayChange(place: Where, { addresses = [], details }: { addresses?: string[]; details?: ContactDetails } = {}) {
   if (!place.account) return
   const { account, source } = writerAt(place)
-  // Tags a missing permission with the account, so the window can ask it to sign in again.
   await source.mayWrite(account, { addresses, details }).catch((error) => Promise.reject(error.access ? Object.assign(error, { accountId: account.id }) : error))
 }
 
@@ -140,11 +109,6 @@ doer<EditAction>('edit', {
     say(t(action.merge ? phrase('Couldn’t merge {name} in {place}: {error}') : action.link ? phrase('Couldn’t keep {name} in sync in {place}: {error}') : phrase('Couldn’t change {name} in {place}: {error}'), { name: action.name || action.address, place: placeName(action.place), error: error.message })),
 })
 
-/**
- * The `fields` to write to the contact at `place`, computed at `at` while it held `before`. Returned unchanged if the
- * contact still holds `before`; otherwise applied field by field to its current content, so a change made meanwhile
- * (on a phone, say) is kept, and wins when both changed one field unless the provider dates it earlier.
- */
 async function onTopOf(place: Where, before: Content, fields: Fields, at: string | null): Promise<Fields> {
   const now = await recordAt(place)
   if (!now || fingerprint({ ...now, photo: before.photo }) === fingerprint(before)) return fields
@@ -154,7 +118,6 @@ async function onTopOf(place: Where, before: Content, fields: Fields, at: string
   return { name: made.name, organization: made.organization ?? '', title: made.title ?? '', addresses: made.addresses, labels: made.labels, details: made.details }
 }
 
-/** Writes `fields` to the contact at `place`; a contact whose id isn't known yet (read before it was saved) is found by `address`. */
 async function change(place: Where, address: string, fields: Fields) {
   if (place.book) return addressBooks.editContact(place.book, address, fields, place.contact)
   const { account, source } = writerAt(place)
@@ -165,7 +128,6 @@ async function change(place: Where, address: string, fields: Fields) {
   log.info('contacts: changed someone', { account: account.id })
 }
 
-/** Deletes the contact at `place` after adding the contact at `into` (same account or book) to its groups; a contact that is already gone counts as deleted. */
 async function deleteContact(place: Where, into: Where) {
   if (place.book) return addressBooks.deleteContact(place.book, place.contact!, into.contact!)
   const { account, source } = writerAt(place)
@@ -174,7 +136,6 @@ async function deleteContact(place: Where, into: Where) {
   log.info('contacts: deleted a duplicate', { account: account.id })
 }
 
-/** The picture of the contact at `place`, or null. */
 export async function contactPicture(place: Where): Promise<Picture | null> {
   if (place.book) return addressBooks.cardPicture(place.book, place.contact!)
   const { account, source } = writerAt(place)

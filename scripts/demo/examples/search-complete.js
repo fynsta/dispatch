@@ -1,5 +1,3 @@
-// Completing a search as it is typed: operators from their first letters, people after from:, and the searches typed
-// lately below the field, against Dovecot.
 async ({ sleep, $, say, press, keydown, typeIn, setValue }) => {
   const seen = []
   const search = () => $('form.search input')

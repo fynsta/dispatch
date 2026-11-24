@@ -20,23 +20,18 @@ type Props = {
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   body: React.RefObject<RichText | null>
-  /** Whether the caret was placed yet; a new message's first click puts it at the top, above the signature. */
   placed: React.RefObject<boolean>
   files: ReturnType<typeof useComposerFiles>
   links: ReturnType<typeof useClosedLinks>
   offers: ReturnType<typeof useSnippets>
   found: ReturnType<typeof useFind>['found']
   onKeyDown: (e: KeyboardEvent, area: RichText) => void
-  /** Whether a person is the user, shown as "Me" on the card of a forwarded mail. */
   isOwn: (p: Person) => boolean
   spellcheck: boolean
-  /** While AI writes, the text can't be changed. */
   running: boolean
-  /** What the placeholder offers: snippets or templates after ;, AI, dictation. */
   hints: { snippets: boolean; templates: boolean; ai: boolean; dictation: boolean }
 }
 
-/** The message's text, with the quoted or forwarded mail below it. */
 export function ComposerText({ draft, setDraft, body, placed, files, links, offers, found, onKeyDown, isOwn, spellcheck, running, hints }: Props) {
   const [showQuote, setShowQuote] = useState(false)
   const dark = useDarkScheme()
@@ -60,7 +55,6 @@ export function ComposerText({ draft, setDraft, body, placed, files, links, offe
         onBlur={() => offers.setTyping(null)}
         onMouseDown={(e, area) => {
           if (placed.current) return
-          // The first click focuses at the top (above the signature), wherever in the body it landed.
           e.preventDefault()
           area.focus()
         }}

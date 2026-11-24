@@ -3,7 +3,6 @@ import { block, components } from '../text/contentlines.ts'
 import { data, list } from './copy.ts'
 import { SUBSCRIPTION } from './sources.ts'
 
-/** Merges a calendar's `resources` (one iCalendar text per event) into one .ics file, with each VTIMEZONE once. */
 export function icsOf(resources: string[]) {
   const zones = new Map<string, string>()
   const parts: string[] = []
@@ -18,7 +17,6 @@ export function icsOf(resources: string[]) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Export//EN', ...zones.values(), ...parts, 'END:VCALENDAR', ''].join('\r\n')
 }
 
-/** The local copy's non-empty calendars as { name, ics }. Subscriptions and the generated Birthdays calendar are skipped. */
 export function calendarFiles() {
   const resources = data().prepare('SELECT ics FROM resources WHERE calendar = ?')
   return list()

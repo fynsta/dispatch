@@ -20,12 +20,9 @@ import { forgetDown, settled } from './waiting.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
 
-// Google Tasks and To Do in memory, answering every request; `asked` keeps them, by method and path.
 let fake
 let asked
-// While true, no server can be reached, as without a network.
 let down
-// What holds a request until it may go, given its method (see holdPosts).
 let gate
 beforeEach(() => {
   standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
@@ -50,7 +47,6 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-/** Holds every POST until `letGo()`; `reached` resolves once the first is sent. */
 function holdPosts() {
   let letGo
   let sent
@@ -106,7 +102,6 @@ describe('Google Tasks', () => {
   })
 
   it('lets a task assigned in Docs or Chat be changed but not deleted or moved', async () => {
-    // Google lists those only when asked to.
     const google = fake.google.get('me')
     google.tasks.get(google.lists[0].id).push({ id: 'assigned-1', title: 'Review the proposal', status: 'needsAction', assignmentInfo: { surfaceType: 'DOCUMENT' }, updated: new Date().toISOString() })
     await syncing.refreshNow(account.id)
@@ -172,7 +167,6 @@ describe('Google Tasks', () => {
     await settled()
     const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
     expect(google.find((t) => t.title === 'Send Anna the contract').due).toBe('2026-10-23T00:00:00.000Z')
-    // Asked by the ID it had until Google made it, as a window that had it would.
     expect((await tasks.change(made.id, { done: true })).done).toEqual(expect.any(String))
     await settled()
     expect(google.find((t) => t.title === 'Send Anna the contract').status).toBe('completed')
@@ -195,7 +189,6 @@ describe('Google Tasks', () => {
     vi.stubGlobal('fetch', async (...args) => (await held, answer(...args)))
     const made = await tasks.create(listId, { title: 'Book the room' })
     expect(named('Book the room')).toMatchObject({ id: made.id })
-    // Waiting a moment for an account that answers isn't waiting for one that can't be reached.
     expect(own(account)[0].waiting).toBe(false)
     letGo()
     await settled()
@@ -219,12 +212,10 @@ describe('Google Tasks', () => {
     expect(named('Slides for Friday').done).toEqual(expect.any(String))
     expect(own(account)[0].waiting).toBe(true)
     expect(heard).toEqual([`${account.email} can’t be reached. Dispatch makes your changes to its tasks once it can.`])
-    // Still offline, nothing is done, and nothing fetched takes it back.
     expect(await syncing.refreshNow(account.id)).toBe(false)
     expect(titles()).toEqual(shown)
 
     down = false
-    // A round and Fetch again at once do it once.
     expect(await Promise.all([syncing.refreshNow(account.id), syncing.refreshNow(account.id)])).toEqual([true, true])
     expect(google().map((t) => t.title).sort()).toEqual(shown)
     expect(google().find((t) => t.title === 'Slides for Friday').status).toBe('completed')
@@ -261,7 +252,6 @@ describe('Google Tasks', () => {
     await tasks.change(made.id, { important: true })
     await tasks.remove(made.id)
     await tasks.change(named('Check the cost estimate').id, { title: 'Check the estimate' })
-    // Meanwhile, the phone deletes it.
     fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id).find((t) => t.title === 'Check the cost estimate').deleted = true
     down = false
     asked.length = 0
@@ -285,7 +275,6 @@ describe('Google Tasks', () => {
   })
 
   it('keeps a change made while a fetch waits for Google’s answer', async () => {
-    // The phone changed it too, so the fetch brings it as Google has it.
     Object.assign(fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id).find((t) => t.title === 'Check the cost estimate'), { notes: 'From the phone', updated: new Date().toISOString() })
     let begun
     let answer
@@ -359,7 +348,6 @@ describe('Microsoft To Do', () => {
     let added = false
     vi.stubGlobal('fetch', async (input, init) => {
       const answer = await fetching(input, init)
-      // The phone adds one as soon as Graph has answered for the list the first time.
       if (!added && String(input).includes(`/lists/${errands}/tasks`)) {
         added = true
         await fetching(`https://graph.microsoft.com/v1.0/me/todo/lists/${errands}/tasks`, { method: 'POST', body: JSON.stringify({ title: 'Buy stamps' }) })
@@ -405,7 +393,6 @@ describe('Microsoft To Do', () => {
     const added = await tasksFiles.attach(slides.id, { filename: 'a.txt', content: 'YQ==' })
     expect(added.attachments).toEqual([{ id: expect.any(String), name: 'a.txt', type: 'application/octet-stream', size: 1, adding: true }])
     expect((await tasksFiles.file(added.attachments[0].id)).content.toString()).toBe('a')
-    // What was tried while To Do was away has found it so: what waits is tried at the next fetch.
     await settled()
     down = false
     await syncing.refreshNow(account.id)
@@ -445,10 +432,8 @@ describe('Microsoft To Do', () => {
     asked.length = 0
     expect((await tasksFiles.file(kept.id)).content.toString()).toBe('lunch, 14,50')
     expect(asked).toHaveLength(1)
-    // Another Mac's file shows after the list is fetched.
     await tasksFetching.refresh(listId)
     expect(named('Send the receipts').attachments).toHaveLength(1)
-    // Once fetched, it is kept, also when the list is fetched again.
     asked.length = 0
     expect((await tasksFiles.file(named('Send the receipts').attachments[0].id)).content.toString()).toBe('lunch, 14,50')
     expect(asked).toEqual([])
@@ -559,7 +544,6 @@ describe('repeating in To Do', () => {
     ])
   })
 
-  // Graph's recurrencePattern and recurrenceRange, as its documentation has them.
   const range = (more = {}) => ({ type: 'noEnd', startDate: '2026-10-23', recurrenceTimeZone: 'UTC', ...more })
   const patterns = [
     ['Gym', { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'wednesday', 'friday'], firstDayOfWeek: 'sunday', index: 'first', month: 0, dayOfMonth: 0 }, range(), 'FREQ=WEEKLY;BYDAY=MO,WE,FR'],
@@ -604,7 +588,6 @@ describe('repeating in To Do', () => {
       const { recurrenceTimeZone, ...end } = given
       expect(todo().range).toEqual(end)
     }
-    // Every weekday, as Dispatch reads it from CalDAV, is a weekly pattern in To Do; the last day of the month a relative one.
     await tasks.change(chore.id, { repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR' })
     await settled()
     expect(todo().pattern).toMatchObject({ type: 'weekly', interval: 1, daysOfWeek: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] })

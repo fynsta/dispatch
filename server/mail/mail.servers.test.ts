@@ -25,9 +25,7 @@ afterAll(async () => {
   await client.logout()
 })
 
-// A message with a date arrives at that date, as Dispatch orders mail by arrival.
 const put = async (folder, message, flags = []) => (await client.append(folder, raw({ to: account.email, ...message }), flags, message.date)).uid
-// A connection with a folder open learns of changes another one made at its next command; NOOP is that command.
 const flagsOf = async (folder, uid) => {
   const lock = await client.getMailboxLock(folder)
   try {
@@ -38,7 +36,6 @@ const flagsOf = async (folder, uid) => {
   }
 }
 const subjects = (messages) => messages.map((m) => m.subject)
-// What the app does before it acts on mail: it loads the folder's list, whose first page brings Dispatch's connection up to date.
 const listed = (folder) => finding.page(account, folder)
 
 describe('mail against Dovecot', () => {
@@ -284,14 +281,11 @@ describe('mail against Dovecot', () => {
     const heard = []
     try {
       mailWatch.watch(other, (account, messages) => heard.push(...messages.map((m) => m.subject)))
-      // Mail already there when the watcher opens the inbox is not new to it.
       await new Promise((resolve) => setTimeout(resolve, 1500))
       await seed.append('INBOX', raw({ to: other.email, subject: 'Already read' }), ['\\Seen'])
       await seed.append('INBOX', raw({ to: other.email, subject: 'Are you free tomorrow?' }))
-      // At once: the watcher idles from the moment it opens the inbox, and the server announces mail during IDLE.
       await eventually(() => heard.length > 1, 3000)
       expect(heard).toEqual(['Already read', 'Are you free tomorrow?'])
-      // And again straight after, once it has fetched that.
       await seed.append('INBOX', raw({ to: other.email, subject: 'One more thing' }))
       await eventually(() => heard.length > 2, 3000)
       expect(heard).toEqual(['Already read', 'Are you free tomorrow?', 'One more thing'])
@@ -315,7 +309,6 @@ describe('folders against Dovecot', () => {
     const { path: work } = await mailFolders.renameFolder(account, projects, { name: 'Work' })
     const moved = `${work}${delimiter}Apollo`
     expect(subjects(await listed(moved).then((p) => p.messages))).toEqual(['Launch window'])
-    // Out of Work to the top, and back in under another name.
     expect((await mailFolders.renameFolder(account, moved, { parent: null })).path).toBe('Apollo')
     expect((await mailFolders.renameFolder(account, 'Apollo', { parent: work, name: 'Gemini' })).path).toBe(`${work}${delimiter}Gemini`)
     expect(await mailFolders.folderSize(account, work)).toEqual({ folders: 2, messages: 1 })
@@ -338,26 +331,21 @@ describe('folders others share, against Dovecot', () => {
     try {
       await theirs.mailboxCreate('Support')
       await theirs.mailboxCreate('Projects')
-      // Dovecot makes no files for the folders it makes by itself until mail goes in, and can't share them until then.
       for (const folder of ['INBOX', 'Sent']) await theirs.append(folder, raw({ to: owner.email, subject: 'Hello' }))
-      // As another mail app shares a folder: SETACL (RFC 4314) on the owner's own connection.
       const share = async (path, rights) => (await theirs.exec('SETACL', [{ type: 'STRING', value: path }, { type: 'STRING', value: account.email }, { type: 'STRING', value: rights }])).next()
       await share('Support', 'lrs')
       await share('Projects', 'lrswite')
       await share('Sent', 'lr')
       await share('INBOX', 'lrswite')
       const prefix = `Shared/${owner.email}`
-      // Dovecot learns who shares what with a user as a connection begins: a share shows on Dispatch's next one.
       await connections.forget(account.id)
       const shared = (await mailFolders.folders(account)).filter((f) => f.path.startsWith(prefix))
-      // Dovecot orders the letters its own way, and adds RFC 2086's d for t and e.
       const letters = (rights) => [...rights].sort().join('')
       expect(shared.map(({ path, role, parent, shared, rights }) => ({ path, role, parent, shared, rights: letters(rights) }))).toEqual(
         expect.arrayContaining([
           { path: prefix, role: null, parent: 'Shared', shared: { owner: owner.email, inbox: true, role: 'inbox' }, rights: 'deilrstw' },
           { path: `${prefix}/Support`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: null }, rights: 'lrs' },
           { path: `${prefix}/Projects`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: null }, rights: 'deilrstw' },
-          // Their Sent is theirs: no folder Dispatch sends into.
           { path: `${prefix}/Sent`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: 'sent' }, rights: 'lr' },
         ]),
       )
@@ -393,7 +381,6 @@ describe('folders others share, against Dovecot', () => {
 })
 
 describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
-  // Dovecot has both; Dispatch's connections for this account are made to think it has neither, the test's own keeps them.
   const connect = ImapFlow.prototype.connect
   let bare
   let other
@@ -401,7 +388,6 @@ describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
   beforeAll(async () => {
     bare = testAccount()
     other = await seeder(bare)
-    // IMAP4rev2, which ImapFlow enables where it can, has both too.
     ImapFlow.prototype.connect = async function () {
       const without = this !== other && this.options.auth?.user === bare.email
       if (without) this.skipRev2 = true
@@ -416,7 +402,6 @@ describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
     await other.logout()
   })
 
-  // A message another app marked deleted, and has yet to expunge.
   const markedElsewhere = async (folder) => (await other.append(folder, raw({ to: bare.email, subject: 'Marked elsewhere' }), ['\\Deleted'])).uid
   const flagsThere = async (folder, uid) => {
     const lock = await other.getMailboxLock(folder)
@@ -452,7 +437,6 @@ describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
   it('discards a draft, leaving another app’s marked one', async () => {
     const marked = await markedElsewhere('Drafts')
     const saved = await drafts.saveDraft(bare, Buffer.from(raw({ to: 'carla@example.com', subject: 'Draft' })), null)
-    // Without UIDPLUS, Dispatch does not hear the draft's UID.
     const uid = saved.uid ?? (await changes.uidFor(bare, 'Drafts', (await finding.search(bare, 'Drafts', 'Draft')).find((m) => m.subject === 'Draft').messageId))
     await drafts.discardDraft(bare, { folder: 'Drafts', uid })
     expect(await flagsThere('Drafts', uid)).toBeNull()

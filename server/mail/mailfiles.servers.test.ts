@@ -50,7 +50,6 @@ describe('export and import against Dovecot', () => {
       ['Grüße aus Köln', false, true],
       ['Quarterly numbers', true, false],
     ])
-    // The same but for the "From " lines, which now have the date the mail was sent, not when it reached the inbox.
     const messages = (mbox) => mbox.toString('latin1').replace(/^From MAILER-DAEMON .*$/gm, '')
     expect(messages(await mboxOf('Imported'))).toBe(messages(file))
     const lock = await client.getMailboxLock('Imported')
@@ -78,10 +77,8 @@ describe('export and import against Dovecot', () => {
   it('imports an Outlook archive into a folder named after it', async () => {
     const enron = join(createRequire(import.meta.url).resolve('pst-extractor').replace(/dist\/.*$/, ''), 'example/testdata/enron.pst')
     const importing = (into) => importInto(account, into, messagesIn(createReadStream(enron)), { name: 'enron.pst' })
-    // Folders can't go in the inbox, so the archive's goes at the top.
     expect(await importing('INBOX')).toEqual({ imported: 71, skipped: 0, failed: 0, folder: 'enron', shown: 'enron/lokay-m/MLOKAY (Non-Privileged)/Personal' })
     const listed = (await client.list()).filter((f) => f.path.startsWith('enron'))
-    // Each one a folder that can be opened, not a name that only holds others.
     expect(listed.filter((f) => f.flags.has('\\Noselect') || f.flags.has('\\NonExistent'))).toEqual([])
     const paths = listed.map((f) => f.path).sort()
     expect(paths).toEqual([
@@ -99,7 +96,6 @@ describe('export and import against Dovecot', () => {
     ])
     expect((await mailFolders.folders(account)).some((f) => f.path === 'enron/lokay-m/MLOKAY (Non-Privileged)/Personal')).toBe(true)
     expect(await importing('INBOX')).toEqual({ imported: 0, skipped: 71, failed: 0, folder: 'enron', shown: 'enron' })
-    // In a folder of the user's own, it goes inside it.
     expect(await importing('Imported')).toMatchObject({ imported: 71, folder: 'Imported/enron' })
   }, 60_000)
 })

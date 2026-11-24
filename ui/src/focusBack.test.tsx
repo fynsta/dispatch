@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { commandRan, focusBack } from './focusBack'
 
-// A field and a button, and an overlay on its scrim that takes focus as the palette does; `ran` closes it as a command
-// picked in it would.
 function Screen() {
   const [open, setOpen] = useState(false)
   useEffect(() => focusBack(), [])
@@ -61,7 +59,6 @@ describe('focusBack', () => {
     const user = userEvent.setup()
     render(<Screen />)
     const search = screen.getByRole('textbox', { name: 'Search' })
-    // Opened from the search field, as ⌘K can be.
     search.focus()
     act(() => screen.getByRole('button', { name: 'Open' }).click())
     screen.getByRole('textbox', { name: 'Command' }).focus()

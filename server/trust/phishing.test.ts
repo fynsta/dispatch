@@ -8,13 +8,11 @@ const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail
 const microsoft = { kind: 'microsoft', email: 'me@company.com', imap: { host: 'outlook.office365.com' } }
 const uni = { kind: 'password', email: 'me@uni-nord.ch', imap: { host: 'imap.uni-nord.ch' } }
 
-/** A message with these header lines above From, To and Subject, as a server delivers it. */
 const message = (headers, { from = 'Anna Schmidt <anna@example.org>', to = 'me@gmail.com', extra = [] } = {}) =>
   simpleParser([...headers, `From: ${from}`, `To: ${to}`, ...extra, 'Subject: Hello', 'Message-ID: <1@example.org>', '', 'Hi.'].join('\r\n'))
 
 const hints = async (headers, options = {}, context = {}) => hintsOf(await message(headers, options), { account: gmail, ...context })
 
-// As Gmail writes its verdict on mail that arrives at mx.google.com.
 const google = (results) => [
   'Delivered-To: me@gmail.com',
   'Received: by 2002:a05:6a10:1234 with SMTP id x; Wed, 21 Oct 2026 01:02:03 -0700',
@@ -93,7 +91,6 @@ describe('authentication', () => {
     const forged = 'Authentication-Results: mx.google.com.evil.ru; dmarc=pass header.from=paypal.com'
     const found = await hints([...google(['dkim=none', 'spf=fail smtp.mailfrom=paypal.com', 'dmarc=fail header.from=paypal.com']), forged], { from: 'PayPal <service@paypal.com>' })
     expect(found).toEqual(['Your mail provider could not confirm that this came from paypal.com.'])
-    // A failing verdict another server wrote says nothing either.
     expect(await hints(['Received: from x by mx.google.com', 'Authentication-Results: spam.example.net; dmarc=fail header.from=example.org'])).toEqual([])
   })
 
@@ -256,7 +253,6 @@ describe('the sender’s name', () => {
     expect(claimedSender(name, 'random.ru')).toBe(null)
   })
 
-  // A word with a dot is a site only where it ends in a top-level domain.
   it.each(['Node.js Weekly', 'Next.js Team', 'max.mustermann', 'john.doe'])('takes %s for no site', (name) => {
     expect(claimedSender(name, 'random.ru')).toBe(null)
   })
@@ -267,7 +263,6 @@ describe('the sender’s name', () => {
     expect(claimedSender('DHL Kundenservice', 'dhl.de')).toBe(null)
   })
 
-  // A tax refund in ELSTER's name from a university's account in Guatemala, as it reached someone's grandmother in October 2026.
   it('knows the tax offices, banks and posts of several countries', async () => {
     expect(await hints([], { from: '"Elster®" <3701580670101@ingenieria.usac.edu.gt>' })).toEqual(["This says it’s from Elster, but it was sent from usac.edu.gt."])
     expect.soft(claimedSender('Mein ELSTER', 'random.ru')).toBe('Mein ELSTER')
@@ -466,7 +461,6 @@ describe('Reply-To', () => {
 })
 
 describe('password-protected attachments', () => {
-  /** Mail that passed every check, with `body` as its text and a file that is or isn't protected. */
   async function withFile({ locked, body = 'Hi.', from = 'Anna Schmidt <anna@example.org>', results = ['dkim=pass header.i=@example.org', 'spf=pass smtp.mailfrom=anna@example.org', 'dmarc=pass header.from=example.org'] }) {
     const zip = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), Buffer.from([20, 0, locked ? 1 : 0, 0]), Buffer.alloc(40)])
     const raw = [
@@ -573,10 +567,8 @@ describe('links that say one address and go to another', () => {
     ['Substack’s redirect', '<a href="https://substack.com/redirect/2/eyJl">www.partner.com</a>'],
     ['DigitalOcean’s click counter', '<a href="https://tracking.inflection.io/38af/redirect?redirect=https://nginx.org/en/download.html">nginx.org/en/download.html</a>'],
     ['a file name', '<a href="https://files.example.net/1">invoice.pdf</a>'],
-    // .md, .zip and .py are top-level domains too; the link's own address ends with the file.
     ['a file name that is a top-level domain', '<a href="https://github.com/x/y/blob/main/README.md">README.md</a>'],
     ['a zip it downloads', '<a href="https://files.example.net/d/Report.zip">report.zip</a>'],
-    // Trip.com's privacy link: run together, the words read as datenschutzerklärungvontrip.com.
     ['words before a site', '<a href="https://pages.trip.com/service-guideline/privacy-policy-de-ch.html">Datenschutzerklärung von Trip.com</a>'],
   ])('says nothing of %s', async (_, html) => {
     expect(deceptiveLinks(await mail(html))).toEqual([])
@@ -629,7 +621,6 @@ describe('forwarded messages', () => {
   const forward = (lines, { subject = 'Fwd: Ihre Erstattung 2025 – Betrag freigegeben', html = false } = {}) =>
     simpleParser(['From: Marlene Weller <marlene@web.de>', 'To: me@gmail.com', `Subject: ${subject}`, `Content-Type: text/${html ? 'html' : 'plain'}; charset=utf-8`, '', ...lines].join('\r\n'))
 
-  // As the WEB.DE app forwarded it, in HTML.
   it('says what a forwarded message claims', async () => {
     const parsed = await forward(
       [

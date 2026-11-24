@@ -1,4 +1,3 @@
-/* An empty list or view (components/EmptyArt.tsx), or one still loading. */
 .empty {
   height: 100%;
   min-height: 200px;
@@ -8,7 +7,6 @@
   font-size: var(--text-md);
 }
 
-/* An empty list: a small drawing over the line that says so, a little above the middle where the eye rests. */
 .empty-body {
   display: flex;
   flex-direction: column;
@@ -28,7 +26,6 @@
   font-size: var(--text-sm);
 }
 
-/* Drawn with the welcome letter's hand: soft outlines, paper, and the accent where something happens. */
 .empty-art {
   height: clamp(64px, 22vh, 132px);
   width: auto;
@@ -110,7 +107,6 @@
   transform-origin: center;
 }
 
-/* It settles in as the list empties, floats a little, and its sparkles twinkle one after another. */
 @media (prefers-reduced-motion: no-preference) {
   .empty-art {
     animation: empty-in 480ms var(--ease-out) backwards;
@@ -132,7 +128,6 @@
     animation-delay: 1.7s;
   }
 
-  /* A list the user just emptied: the stamp lands on the envelope, or the task's ring pops, and its tick is drawn. */
   .empty-art.emptied .stamp {
     transform-box: fill-box;
     transform-origin: center;

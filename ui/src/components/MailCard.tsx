@@ -5,7 +5,6 @@ import { titled } from '../keys'
 import { Avatar } from './Avatar'
 import type { TaskMail } from '../../../server/api/tasks.js'
 
-/** Card for the message a task or event came from; opens it. */
 export function MailCard({ mail, keys, onOpen }: { mail: TaskMail; keys?: string; onOpen: (mail: TaskMail) => void }) {
   return (
     <button className="mail-card" title={titled(t('Open the conversation'), keys)} onClick={() => onOpen(mail)}>

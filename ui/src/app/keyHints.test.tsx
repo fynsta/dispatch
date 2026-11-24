@@ -7,7 +7,6 @@ import { ToastLine, ToastProvider, useToasting } from './toast'
 function Done() {
   const { notify } = useToasting()
   return (
-    // As the list's row buttons do, it keeps its click from the row.
     <button title="Done  E" onClick={(e) => (e.stopPropagation(), notify('Marked done', true))}>
       Done
     </button>
@@ -36,7 +35,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 const button = () => screen.getByRole('button', { name: 'Done' })
-// A click with the pointer counts its clicks in `detail`; one from the keyboard has none.
 const click = (detail = 1) => {
   fireEvent.pointerOver(button())
   fireEvent.click(button(), { detail })

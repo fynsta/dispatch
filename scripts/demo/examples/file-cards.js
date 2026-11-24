@@ -1,6 +1,3 @@
-// A message's files as cards above its text: Jonas sends a board pack, a budget, a locked contract and photos; one line
-// shows what fits with +N more, ⇧A goes to the first file and the arrows move between them; Anna's message of only
-// photos shows them as thumbnails.
 async ({ sleep, until, $, say, press, keydown, click, row, shot }) => {
   const seen = []
   const cards = () => [...document.querySelectorAll('.reader .file-card')].map((c) => c.querySelector('.file-kind')?.textContent + ' ' + c.querySelector('.file-card-name').textContent)

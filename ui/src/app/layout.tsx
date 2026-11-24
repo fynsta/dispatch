@@ -39,13 +39,11 @@ import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, REA
 import type { AppScope } from './scope'
 import type * as React from 'react'
 
-/** The window layout: rail, sidebar, list with the reader beside or below it (or the calendar, Tasks or People), side panels, sashes, and `overlays` on top. */
 export function AppLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
   const { overlays } = scope
   const { sizeOf, listWidth, listHeight } = scope.space
   const { dropping, filesOver } = scope.fileDrop
-  // A sidebar that was dragged down to nothing (the rail replaces it) reopens at its default width.
   const sidebarWidth = sizeOf('sidebar') > 0 && sizeOf('sidebar') < SIZES.sidebar[1] ? SIZES.sidebar[0] : sizeOf('sidebar')
   return (
     <Keys.Provider value={keymap}>
@@ -82,7 +80,6 @@ export function AppLayout(scope: AppLayoutScope) {
   )
 }
 
-/** The section rail with badges; omitted in a window opened on a single item. */
 function railPane(scope: AppLayoutScope) {
   const { k, desktop } = scope.data
   const { openSettings, overlay } = scope.screen
@@ -108,7 +105,6 @@ function railPane(scope: AppLayoutScope) {
           current: s.id === section && !settingsOpen,
           open: () => showSection(id),
           inWindow: link ? () => newWindow(link) : undefined,
-          // Dropping a conversation on Tasks makes a task.
           takes: s.id === 'tasks' ? { fits: () => Boolean(draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined, markDone) } : undefined,
           hide: id === 'mail' ? undefined : () => turnSection(id, false),
         }
@@ -119,7 +115,6 @@ function railPane(scope: AppLayoutScope) {
   )
 }
 
-/** The sidebar and its resize sash. */
 function sidebarPane(scope: AppLayoutScope) {
   const { sidebar, hideSidebar } = scope.side
   const { sash, setDragged } = scope.space
@@ -141,7 +136,6 @@ function sidebarPane(scope: AppLayoutScope) {
   )
 }
 
-/** The header: title, actions for the open conversation or the list, search and compose. */
 function headerBar(scope: AppLayoutScope) {
   const { sidebar } = scope.side
   const { title, subtitle, section, lone, arrived } = scope
@@ -157,13 +151,11 @@ function headerBar(scope: AppLayoutScope) {
   )
 }
 
-/** Action `id` of actions.ts as a header button. */
 function actionButton(scope: AppLayoutScope, id: string, icon: React.JSX.Element, className?: string) {
   const { label, available, run } = actionOf(id, scope)
   return <Action icon={icon} label={label} keys={scope.data.k(id)} disabled={!available} className={className} onClick={run} />
 }
 
-/** Header actions for the open conversation, else for the conversations picked in the list or under the cursor. */
 function conversationActions(scope: AppLayoutScope) {
   const { k } = scope.data
   const { openThread, close, alone, all, threads, pickAll, setChecked, gathering, targets } = scope.list
@@ -185,13 +177,10 @@ function conversationActions(scope: AppLayoutScope) {
               ) : (
                 <>
                   <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
-                  {/* Until every conversation of the folder or search has come, ⌘A's count would be only the loaded ones. */}
                   {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : t('{n} selected', { n: picked })}</span>}
                   <span className="divider" />
                 </>
               )}
-              {/* What's done most comes first; after the divider, what's done now and then. In Drafts, Sent, Done, Spam
-                  or Trash, or with only such mail picked, there is nothing to mark done. */}
               {mailOnly && button('done', <Check size={18} />)}
               {button('delete', <Trash2 size={18} />)}
               {mailOnly && button('snooze', <Clock size={18} />)}
@@ -207,7 +196,6 @@ function conversationActions(scope: AppLayoutScope) {
                   {button('spam', <ShieldAlert size={18} />)}
                 </span>
               )}
-              {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
               {openThread && mailOnly && (
                 <span className="group optional">
                   <span className="divider" />
@@ -220,7 +208,6 @@ function conversationActions(scope: AppLayoutScope) {
   )
 }
 
-/** The header's right side: list navigation, search, new window, palette and compose. */
 function headerTools(scope: AppLayoutScope) {
   const { people } = scope
   const { k, settings, desktop } = scope.data
@@ -232,8 +219,6 @@ function headerTools(scope: AppLayoutScope) {
   const { setOverlay } = scope.screen
   const { personThread } = people
   const { elsewhere, lone, inFeeds, inContacts, section } = scope
-  // The last button does what C does here: new event in the calendar, new task in Tasks, new contact in People,
-  // subscribe in Feeds, and a new message elsewhere.
   const fresh = section === 'calendar'
     ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => scope.runShortcut('calendar-new') }
     : section === 'tasks'
@@ -241,7 +226,6 @@ function headerTools(scope: AppLayoutScope) {
       : section === 'people' && !openThread
         ? { ...actionOf('people-new', scope), key: 'people-new', icon: people.markedPeople.length || people.shownGroup ? <SquarePen size={17} /> : <UserPlus size={17} /> }
         : { label: inFeeds && !openThread ? t('Subscribe') : t('Compose'), key: 'compose', icon: inFeeds && !openThread ? <Rss size={17} /> : <SquarePen size={17} />, run: () => scope.runShortcut('compose') }
-  // Tasks and People filter their own lists with a search field of their own, in the same place.
   const ownSearch = section === 'tasks' || (section === 'people' && !openThread)
   const placeholder = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail, as in Gmail: from:, is:unread… or ? and words')
   return (
@@ -276,7 +260,6 @@ function headerTools(scope: AppLayoutScope) {
               savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
               saveKey={k('save-search')}
               onSubmit={(text = searchText) => {
-                // A leading ? asks in plain words; without AI the words are interpreted locally.
                 const question = text.trim().match(/^\?\s*(.+)/)?.[1]
                 if (question) return void searchAsSaid(question)
                 searchTyped(text.trim())
@@ -301,7 +284,6 @@ function headerTools(scope: AppLayoutScope) {
   )
 }
 
-/** Everything under the header: the list, the reader beside or replacing it, and the side panels. */
 function besidePane(scope: AppLayoutScope) {
   const { openThread } = scope.list
   const { besideList, pane, messageList } = scope
@@ -335,10 +317,6 @@ function besidePane(scope: AppLayoutScope) {
   )
 }
 
-/**
- * The main pane: a page for each section, kept as it was left. Mail and Feeds each keep their list under the
- * conversation open in it.
- */
 function mainPane(scope: AppLayoutScope) {
   const { calendar, tasks, people } = scope
   const { k } = scope.data
@@ -418,7 +396,6 @@ function mainPane(scope: AppLayoutScope) {
   )
 }
 
-/** A list's page: the conversation open in it, else the list, or where the list is beside, what to press to open one. */
 function listPage(scope: AppLayoutScope) {
   const { calendar, tasks, people, feedIcons } = scope
   const { settings, saveSettings, addToSetting, desktop, bodies } = scope.data
@@ -459,7 +436,6 @@ function listPage(scope: AppLayoutScope) {
               onAlwaysTranslated={(language) => addToSetting('alwaysTranslated', language)}
               voice={settings.voice}
               control={reader}
-              // Bodies are fetched without marking the message read; it is marked read when shown, later or never per Settings → General.
               onLoaded={(summary, message) => {
                 people.copied(summary, message.cc)
                 calendar.inviteRead(openThread.id, message.invite)
@@ -512,7 +488,6 @@ function listPage(scope: AppLayoutScope) {
           )
 }
 
-/** The person panel and the day panel, each with its resize sash. */
 function sidePanels(scope: AppLayoutScope) {
   const { calendar, tasks, people } = scope
   const { openThread } = scope.list
@@ -520,7 +495,6 @@ function sidePanels(scope: AppLayoutScope) {
   const { personVisible, isOwn, shownPerson } = people
   const { accounts, inContacts, elsewhere } = scope
   const { squeezed, cramped, measured, sash, panelMax, setDragged } = scope.space
-  // An invitation's or a guest's answer's event shows in the person's place until someone is picked.
   const meeting = calendar.calendarOn && !inContacts && !people.picked ? calendar.eventIn(openThread?.id) : null
   return (
     <>
@@ -639,10 +613,6 @@ function sidePanels(scope: AppLayoutScope) {
   )
 }
 
-/**
- * Key hints in the footer, from the section's list in sections.ts: the first key of each hint's shortcuts with its
- * label. Hints whose shortcuts have no key are skipped. In People with a conversation open, Mail's hints show.
- */
 function hintsFooter(scope: AppLayoutScope) {
   const { k } = scope.data
   const { openThread } = scope.list
@@ -662,7 +632,6 @@ function hintsFooter(scope: AppLayoutScope) {
   )
 }
 
-/** What the layout reads of App's scope, plus the rendered message list and overlays. */
 type AppLayoutScope = SidebarScope &
   ActionScope &
   Pick<

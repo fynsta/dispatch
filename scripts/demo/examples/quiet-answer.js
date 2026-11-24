@@ -1,9 +1,6 @@
-// Answering an invitation without telling its organizer, by ⌥-clicking Yes; then No, which tells them, once (Mailpit
-// holds the one answer that went).
 async ({ sleep, until, $, say, click, row }) => {
   const seen = []
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()
-  // By place, as the one answering shows a spinner in place of its word.
   const answer = (re) => document.querySelectorAll('.invite-answers button')[re.source === 'Yes' ? 0 : re.source === 'Maybe' ? 1 : 2]
   await until('the Team Weekly mail', () => row(/Team Weekly/)).catch(() => null)
   await click(row(/Team Weekly/))

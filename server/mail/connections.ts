@@ -6,7 +6,6 @@ import { answered } from './changes.ts'
 import { forgetCorrespondents } from './correspondents.ts'
 import { unwatch, unwatchAll } from './watch.ts'
 
-/** Checks whether the account's server answers, over the shared connection (reconnecting if needed). */
 export async function reconnect(account: MailAccount) {
   const from = Date.now()
   try {
@@ -31,7 +30,6 @@ export async function forget(id: string) {
 onForget(forget)
 onSignedInAgain(forget)
 
-/** Logs out every connection, shared and idling, e.g. when Dispatch quits. */
 export async function closeAll() {
   const shared = [...clients.values()]
   clients.clear()

@@ -54,7 +54,6 @@ describe('a rule', () => {
   })
 
   it('reads how it ends, a time in UTC as its day on the clock of the event’s zone', () => {
-    // "Until 31 December" in Los Angeles is the end of that day there, 1 January in UTC and in Berlin.
     expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z', 'America/Los_Angeles')).toEqual({ until: '2026-12-31' })
     expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z')).toEqual({ until: '2027-01-01' })
     expect(endOf('FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Not/AZone')).toEqual({ until: '2026-12-31' })

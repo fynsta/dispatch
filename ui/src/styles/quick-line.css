@@ -1,4 +1,3 @@
-/* A quick line's reading of what is typed (QuickLine.tsx): a new event's or task's name, then its time and the rest. */
 .quick-line-read {
   display: flex;
   flex-wrap: wrap;

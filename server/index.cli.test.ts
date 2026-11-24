@@ -1,4 +1,3 @@
-// The `dispatch` command line (cli.ts) against the backend over HTTP, as it asks it: what it prints, and what it changes.
 import { api, base, token, account, summary } from '../test/backend.ts'
 import { mocks } from '../test/backend-mocks.ts'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -14,7 +13,6 @@ const { mail, smtp } = mocks
 const folder = mkdtempSync(join(tmpdir(), 'dispatch-cli-'))
 afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
-/** Runs the command as the terminal would, with the app's own cli.json or the environment, and gives what it printed. */
 async function dispatch(args: string[], { stdin = '', columns = undefined as number | undefined, env = { DISPATCH_URL: base, DISPATCH_TOKEN: token } as Record<string, string | undefined> } = {}) {
   let out = ''
   let err = ''
@@ -43,7 +41,6 @@ describe('reading', () => {
     expect(out.split('\n')[0]).toMatch(/^\d+ unread$/)
     expect(out).toContain('Message 1')
     expect(out).toContain('me@example.com:INBOX:1')
-    // The inbox's unread, which the count is of.
     expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'is:unread in:inbox', [], 10)
   })
 
@@ -53,7 +50,6 @@ describe('reading', () => {
     const plain = await dispatch(['search', 'from:anna', 'budget'])
     expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'from:anna budget', [], 20)
     expect(plain).toMatchObject({ code: 0, out: '  10:00   Anna                    Message 2  me@example.com:INBOX:2\n' })
-    // In a terminal, the subject gets what its width leaves.
     mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { subject: 'A subject far too long for a narrow terminal' })])
     expect((await dispatch(['search', 'anna'], { columns: 80 })).out).toHaveLength(81)
     expect((await dispatch(['search', 'anna'], { columns: 80 })).out).toBe('● 10:00   Anna                    A subject far too lon…  me@example.com:INBOX:2\n')
@@ -85,7 +81,6 @@ describe('reading', () => {
   })
 
   describe('the agenda', () => {
-    // A site with a calendar of a meeting at ten on the 22nd, an all-day event on the 23rd, and a party from its night into the 24th.
     const site = createServer((req, res) =>
       res.writeHead(200, { 'content-type': 'text/calendar' }).end(
         ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:planning', 'DTSTART:20261022T080000Z', 'DTEND:20261022T090000Z', 'SUMMARY:Planning', 'LOCATION:Room 4', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:offsite', 'DTSTART;VALUE=DATE:20261023', 'DTEND;VALUE=DATE:20261024', 'SUMMARY:Offsite', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:party', 'DTSTART:20261023T200000Z', 'DTEND:20261024T000000Z', 'SUMMARY:Party', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),

@@ -10,14 +10,6 @@ import { capabilities, setSieveVacation, sieveVacation, type ReplyCan } from './
 import type { Audience, AutoReply, AutoReplyState } from '../api/mail.js'
 import type { Account } from '../accounts/accounts.ts'
 
-/*
- * The account's auto-reply, kept with its mail on the host: in Gmail's settings, in Outlook's (via Microsoft Graph), or
- * in Dispatch's Sieve script (mailbox.ts). It is { enabled, subject, text, start, end, audience }: `text` is Markdown,
- * as the composer writes it; `start` and `end` are days (YYYY-MM-DD) or null, active from the start of the first day to
- * the end of the last; `audience` is 'all', 'contacts' or 'organisation' (the account's own domain).
- */
-
-/** The account's auto-reply from its host plus the host's capabilities ({ ...capabilities.autoReply, value }), or null. */
 export async function autoReply(account: Account): Promise<AutoReplyState> {
   const can = (await capabilities(account)).autoReply
   if (!can) return null
@@ -25,7 +17,6 @@ export async function autoReply(account: Account): Promise<AutoReplyState> {
   return { ...can, value }
 }
 
-/** Sets the account's auto-reply and returns it as the host now has it. */
 export async function setAutoReply(account: Account, value: Partial<AutoReply> | null | undefined) {
   const can = (await capabilities(account)).autoReply
   if (!can) throw new Error(t('{account}’s host has no auto-reply Dispatch can set; its website may have one.', { account: accountName(account) }))
@@ -50,9 +41,7 @@ function cleanReply(value: Partial<AutoReply> | null | undefined, can: ReplyCan)
   return reply
 }
 
-/** The start of the day after a day, here, in ms: when an auto-reply set to end on `day` stops. */
 const endOf = (day: string) => addDays(dayOf(day), 1).getTime()
-/** The day an auto-reply bound falls on here. */
 const dayAt = (time: number) => dayKey(new Date(time))
 
 async function gmailVacation(account: Account): Promise<AutoReply> {

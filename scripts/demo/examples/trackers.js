@@ -1,6 +1,3 @@
-// Trackers in mail are found and never loaded, even with images shown, and a shield at the mail's corner lists them; images
-// left off keep their places as boxes, and one of them can be shown alone, by a click or a right-click. run.sh prints
-// the images the stand-in for the web was asked for: no tracker among them.
 async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const line = () => $('.images-off')?.textContent.replace(/\s+/g, ' ').trim() ?? 'nothing'

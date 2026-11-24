@@ -14,21 +14,13 @@ import { addDays, dayKey, msOf, startOfDay } from '../../../server/text/dates.ts
 
 const HOUR = 3_600_000
 const HALF_HOUR = HOUR / 2
-// The day always shows at least these hours; more when the event falls outside them.
 const FIRST = 8
 const LAST = 19
 
-// `spans` is null when the guest's calendar can't be seen, undefined for a just-added guest until the answer arrives.
 type Row = { key: string; name: string; spans: (Span & { allDay?: boolean })[] | null | undefined }
 
 const overlaps = (spans: Span[], from: number, to: number) => spans.some((s) => msOf(s.start) < to && msOf(s.end) > from)
 
-/**
- * Busy times of the user and the event's guests on its day, shown under the guests in the editor, one row each, with the
- * event's time marked across them in red where someone is busy. Clicking a row moves the event there; *Next free* jumps
- * to the next time everyone is free that week. Guests whose calendars can't be seen are marked; when none can be, nothing
- * is shown. Google and Microsoft calendars only.
- */
 export function GuestTimes({
   calendar,
   account,
@@ -52,7 +44,6 @@ export function GuestTimes({
   const addresses = guests.map((g) => g.address)
   const length = end.getTime() - start.getTime()
   const inWeek = found && start.getTime() >= msOf(found.from) && end.getTime() <= msOf(found.to)
-  // Refetch when the guests, the length or the week change, but not when the time moves within the fetched week.
   const week = inWeek ? dayKey(new Date(found.from)) : dayKey(start)
 
   useCalled(
@@ -76,7 +67,6 @@ export function GuestTimes({
         <AllowAccess account={account} permission={refused} onAllowed={() => setAsked((n) => n + 1)} />
       </div>
     )
-  // Nothing to compare when no guest's calendar is visible.
   if (!found || guests.every((g) => !found.guests[g.address])) return null
 
   const day = startOfDay(start)
@@ -97,7 +87,6 @@ export function GuestTimes({
   const hour = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
   const hours = Array.from({ length: Math.floor((last - first) / 2) + 1 }, (_, i) => first + i * 2).filter((h) => h < last)
 
-  // Moves the event's start to the clicked position, rounded to the half hour.
   function moveTo(e: MouseEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect()
     const ms = day.getTime() + (first + ((e.clientX - box.left) / box.width) * (last - first)) * HOUR

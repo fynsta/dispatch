@@ -1,13 +1,9 @@
-// A tour of everything Dispatch does, on two accounts (Google and Microsoft), from the first run: signing in asks for
-// every permission at once, and what comes back is what the tour shows. The app's own first-run tour is kept out of it. The window dims around what each stop is about, as the app's own tour does, and a card says what
-// it is. Run with PROVIDERS=1, against the stand-ins in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act, button, consent, drag, pickFiles }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
 
-  // The tour: the app's own look (Tour.tsx, styles.css), one overlay that moves from stop to stop within a chapter.
   const CHAPTERS = ['Welcome', 'Reading', 'Buttons', 'Every kind of mail', 'Accounts', 'Writing', 'Search', 'Organizing', 'Layouts', 'People', 'Calendar', 'Tasks', 'Feeds', 'AI', 'Commands', 'Settings']
   let chapterAt = 0
   let overlay = null
@@ -21,7 +17,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
         overlay = document.createElement('div')
         overlay.className = 'tour demo-spot'
         overlay.style.zIndex = '99990'
-        // Outside the app's own element, it takes the app's type: the card's words are the app's.
         const type = getComputedStyle($('.app') ?? document.body)
         Object.assign(overlay.style, { fontFamily: type.fontFamily, fontSize: type.fontSize, color: type.color, lineHeight: type.lineHeight })
         overlay.style.opacity = '0'
@@ -52,7 +47,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     overlay.remove()
     overlay = null
   })
-  // A chapter that fails is noted and the film goes on, from a clean screen.
   async function chapter(name, run) {
     chapterAt = CHAPTERS.indexOf(name)
     await unspot()
@@ -86,8 +80,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   }
   const sideItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
 
-  // Signing in, as a person does: the page's lookup of the address is answered here (the test addresses are no real
-  // Gmail or Outlook), and the rest is the app's, up to the provider's consent screen, which the stand-ins show.
   const real = window.fetch.bind(window)
   window.fetch = async (url, init = {}) => {
     const path = String(url).replace(/^\/api\//, '').split('?')[0]
@@ -98,7 +90,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     }
     return real(url, init)
   }
-  // The app's own first-run tour stays out of sight; the tour here is the one drawn by `spot`.
   const hide = document.createElement('style')
   hide.textContent = '.tour:not(.demo-spot) { display: none !important }'
   document.head.append(hide)
@@ -110,7 +101,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   window.addEventListener('unhandledrejection', (e) => seen.push(`PAGE REJECTION: ${e.reason?.message ?? e.reason}`))
   const logged = console.error
   console.error = (...args) => (seen.push(`console.error: ${args.map((x) => x?.message ?? String(x)).join(' ').slice(0, 300)}`), logged(...args))
-  // The buttons above a conversation, each with what it does; the key is the button's own tooltip.
   const WHAT = [
     [/^Back to/, 'Back to the list.'],
     [/^Done$/, 'Out of the inbox into Done. Nothing is deleted.'],
@@ -134,7 +124,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     [/^Compose$/, 'A new message, from any account.'],
   ]
 
-  // The buttons beside Send in the composer.
   const SEND = [
     [/^Send/, 'Sends it, with five seconds to Undo.'],
     [/^Later/, 'Sends it at a time you pick, also while the Mac sleeps.'],
@@ -166,7 +155,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     await say('Everything Dispatch can do with the account is asked for once, on one page, and each can be unticked', 2600)
     await until('the inbox', () => row(/Northwind kickoff/), 40000)
     await sleep(900)
-    // The app's own tour starts with the first inbox, out of sight here (see the style above); this one takes its place.
     await until('the first tour', () => $('.tour:not(.demo-spot) button.link'), 5000).catch(() => {})
     $('.tour:not(.demo-spot) button.link')?.click()
     await say('')
@@ -326,7 +314,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     await sleep(800)
     await click($('#settings-advanced'))
     await sleep(900)
-    // Each account's keys fold away under its name; the first account's open.
     const keys = $('.account-keys')
     if (keys && !keys.open) (keys.scrollIntoView({ block: 'center', behavior: 'instant' }), await click(keys.querySelector('summary')), await sleep(600))
     const pgp = $('input[aria-label="Key file"]')?.closest('.certificate')
@@ -418,7 +405,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     await say('Mute a thread with ⇧M, block a sender, and filters sort the rest', 3000)
     await say('')
     await palette('New filter')
-    // With several accounts, it asks for which one first.
     await sleep(600)
     const which = [...document.querySelectorAll('.palette-item')].find((i) => i.textContent.includes('mila@gmail.test'))
     if (which) await click(which)
@@ -464,7 +450,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
         seen.push(`sashes (${name}): ${sashes.map((x) => x.getAttribute('aria-label') ?? x.className).join(' | ')}`)
         const between = sashes.find((x) => /list|mail|message/i.test(x.getAttribute('aria-label') ?? '')) ?? sashes[0]
         if (between) {
-          // A sash has no width of its own, so the ring goes round a strip along it.
           const strip = { getBoundingClientRect: () => { const r = between.getBoundingClientRect(); return between.classList.contains('down') ? { left: r.left, top: r.top - 6, width: r.width, height: 12 } : { left: r.left - 6, top: r.top, width: 12, height: r.height } } }
           await spot(strip, 'Drag the edge to size them', 'Every panel has one: the sidebar, the list, the conversation and the person. Double-click resets it, and a panel dragged small enough folds away.', 4600)
           await unspot()

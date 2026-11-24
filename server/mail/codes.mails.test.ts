@@ -2,13 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { codeOf } from './codes.ts'
 
-/*
- * Real mail, with the one-time code a reader would copy from it as codeOf reads it (test/codes/<name>.json), or none: a
- * sign-in's or a verification's, and mail that only says "code" of something else, as a postal code or a company's in a
- * footer, a booking reference or the PIN after it, a discount code, a meeting's passcode, or a code in a link. Each is a real mail with its people, addresses, codes, numbers and links
- * swapped for others (scripts/mail-fixtures.mjs), its markup and how it sets text out kept.
- */
-
 const dir = new URL('../../test/codes/', import.meta.url)
 const mails = readdirSync(dir)
   .filter((file) => file.endsWith('.json'))

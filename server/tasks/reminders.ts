@@ -9,26 +9,13 @@ import type { Changes, FoundList, RemindersAccount, SourceFields, SourceTask, Ta
 import type { ListRow } from './db.ts'
 import { DONE_SHOWN } from './due.ts'
 
-/*
- * Apple's Reminders on macOS through EventKit. native/reminders/ is built into the app as dispatch-reminders, and
- * this module runs it once per request. iCloud keeps Reminders out of CalDAV, so EventKit is the only way in. macOS
- * asks the user once whether Dispatch may access them.
- *
- * Implements the same Source shape as gtasks.ts and mstodo.ts, with a stand-in `account` (see sources.ts). Every fetch
- * returns all lists' tasks, except those done more than a month ago, because EventKit has no change feed. EventKit has
- * no steps, so a step becomes a reminder of its own. A task made from mail stores a message://<Message-ID> URL, the
- * form Apple's Mail uses, which opens the mail in Mail on the phone.
- *
- * DISPATCH_REMINDERS_HELPER substitutes another helper, as tests and demos do (test/fake-reminders.ts).
- */
-
 const TIMEOUT = 30_000
 
 type Reminder = { remote: string; title?: string; notes?: string; due?: string; important?: boolean; done?: string; created?: string; remind?: string; repeat?: string; url?: string }
 
-/** Which task features a Reminders list supports beyond title, notes and done. */
 export const KEEPS = { time: true, important: true, steps: false, reminder: true, repeat: true, files: false }
 
+// iCloud keeps Reminders out of CalDAV, so EventKit is the only way in.
 const reminders = helper(
   'dispatch-reminders',
   'DISPATCH_REMINDERS_HELPER',
@@ -41,34 +28,27 @@ const reminders = helper(
   TIMEOUT,
 )
 
-/** Whether Reminders can be used: on macOS with the helper present, or a substitute helper is configured. */
 export const available = reminders.available
 
-/** Whether Settings shows Reminders, where they can be used. */
 export const shown = () => settings().reminders === true && available()
 
-/** Whether the account is the Reminders stand-in and Reminders is shown. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'reminders' && account.tasks === true
 
 const launch = reminders.launch
 
-/** Runs the helper for `command` with `given` on stdin; a refusal is tagged `reminders` with its code (`access` when macOS refuses), and answers 404 for what is missing. */
 export const run = (command: string, given?: unknown) =>
   reminders.run(command, given).catch((error) => Promise.reject(error.code ? Object.assign(error, { reminders: error.code, status: error.code === 'missing' ? 404 : error.code === 'access' ? 403 : undefined }) : error))
 
-/** The access macOS has granted: 'full', 'notDetermined', 'denied', 'restricted' or 'writeOnly'. Does not prompt. */
 export const status = async () => (await run('status')).access
-/** Prompts for access on first use; returns the resulting status. */
 export const ask = async () => (await run('access')).access
 
 export async function lists(): Promise<FoundList[]> {
   return (await run('lists')).map((l: any) => ({ remote: l.remote, name: l.name || 'Reminders', color: l.color ?? null, writable: l.writable !== false }))
 }
 
-/** A Message-ID as Mail's message:// link, which `messageOfLink` reads back. */
+// The form Apple's Mail uses, which opens the mail in Mail on the phone.
 export const urlOf = (messageId: string) => `message://${encodeURIComponent(bracketed(messageId))}`
 
-/** Every reminder in the list that is not done, plus those done in the last month. */
 export async function changes(_account: TaskAccount, list: ListRow): Promise<Changes> {
   const found: Reminder[] = await run('reminders', { list: list.remote, since: new Date(Date.now() - DONE_SHOWN).toISOString() })
   return {
@@ -96,12 +76,10 @@ function fieldsOf(given: SourceFields) {
   return fields
 }
 
-/** Creates a reminder (a step too, since Reminders has no steps); returns its ID. */
 export async function create(_account: TaskAccount, list: ListRow, fields: SourceFields): Promise<string> {
   return (await run('create', { list: list.remote, fields: fieldsOf(fields) })).remote
 }
 
-/** A reminder is never under another, so tasks.ts recreates a step that is moved out. */
 export const reparents = false
 
 export async function update(_account: TaskAccount, _list: ListRow, task: SourceTask, patch: SourceFields) {
@@ -113,7 +91,6 @@ export async function remove(_account: TaskAccount, _list: ListRow, task: Source
   await run('remove', { remote: task.remote })
 }
 
-/** Runs the helper's watch and calls `onChange` when Reminders changes, locally or via iCloud. Returns a function that stops it. */
 export function watch(onChange: () => void) {
   let child: ChildProcessWithoutNullStreams
   try {

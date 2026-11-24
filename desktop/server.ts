@@ -10,16 +10,7 @@ import { resealOld } from './reseal.ts'
 import type { Abilities } from '../server/api/desktop.js'
 import type { Senders } from '../server/events.js'
 
-/*
- * Runs the server in its own process (server/process.ts) so the main process stays free for windows and menus. Takes
- * startServer's options and returns what startServer returns, except that every server function returns a promise, and
- * so does every app function the server calls.
- *
- * Electron's safeStorage only works in the main process, so the server seals passwords with its own key
- * (server/sealing.ts), which is stored in the app data sealed by safeStorage.
- */
-
-/** Returns the server's sealing key, creating it on first use and storing it sealed with safeStorage. */
+// Electron's safeStorage works only in the main process.
 function keyIn(dataDir: string) {
   const file = join(dataDir, 'server.key')
   try {
@@ -32,14 +23,9 @@ function keyIn(dataDir: string) {
   return key
 }
 
-/**
- * @param options startServer's options, minus `platform.secrets`
- * @param stopped called if the server stops after starting, unless `close` was called
- */
 export function startServerProcess(options: { desktop?: Abilities } & Record<string, any>, stopped: (code: number) => void): Promise<Senders & Record<string, any>> {
   const { platform, ...rest } = options
   const key = keyIn(platform.dataDir)
-  // TODO(fynn): remove with desktop/reseal.ts.
   const { resealed, unopened } = resealOld(platform.dataDir, { open: (sealed) => safeStorage.decryptString(sealed), seal: sealer(Buffer.from(key, 'base64')).encryptString })
   if (resealed || unopened.length) console.log(`Dispatch sealed ${resealed} secret(s) again with the server's key; ${unopened.length} did not open.`)
   const { shape, functions } = described({ ...rest, platform: { ...platform, secrets: undefined } })

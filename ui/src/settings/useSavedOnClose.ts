@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-/** Saves `value` as `cleaned` gives it, with `onSave`, when the section closes, if that differs from what it opened with. */
 export function useSavedOnClose<T, C>(value: T, cleaned: (value: T) => C, onSave: (cleaned: C) => void) {
   const latest = useRef(value)
   latest.current = value

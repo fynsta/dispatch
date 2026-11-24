@@ -1,7 +1,3 @@
-// Stills the moment drags are let go, to see that nothing goes missing in between: empty time made an event, as the editor
-// opens and as it closes, and an event moved, before the calendar has loaded it there.
-//
-//   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/calendar-release-stills.js
 async ({ sleep, until, $, keydown, setValue, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -30,7 +26,6 @@ async ({ sleep, until, $, keydown, setValue, shot }) => {
   setValue(title, 'Budget review')
   await sleep(200)
   ;[...document.querySelectorAll('.event-editor button')].find((b) => /Make event/.test(b.textContent)).click()
-  // Every frame until the event shows: the outline, or the event, never neither.
   let gaps = 0
   for (const end = Date.now() + 4000; Date.now() < end && !eventNamed(/Budget review/); await sleep(5)) if (!$('.making-event') && !$('form[aria-label="New event"]')) gaps++
   await sleep(30)

@@ -1,5 +1,3 @@
-// Clicking Done with the mouse a third time teaches its key; marking mail unread bumps Mail's count on the rail; a ticked
-// task pops, stays a moment, then slides into Done, and ticking the last of today says all is done.
 async ({ sleep, until, $, say, press, keydown, pointAt, row }) => {
   const seen = []
   const body = document.body

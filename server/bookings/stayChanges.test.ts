@@ -7,7 +7,6 @@ import * as cache from '../mail/cache.ts'
 import { stayChangesFor, stayHistoryOf, withStayChanges } from './stayChanges.ts'
 
 const stay = (over = {}) => ({ name: '霧ヶ峰荘', checkIn: '2026-12-11T16:00', checkOut: '2026-12-13T10:00', reference: '6049271835', ...over })
-// A mail of stays as staysBesides gives it, from Booking.com unless it says otherwise.
 const said = (id, sent, { booked = [], cancelled = [], address = 'noreply@booking.test' } = {}) => ({
   mail: { messageId: id, accountId: 'a1', subject: id, from: address, date: sent },
   address,
@@ -22,9 +21,7 @@ describe('what became of a stay, as the mail after it says', () => {
   it('says it is cancelled, naming the mail that cancelled it', () => {
     const cancel = said('cancelled', '2026-10-28', { cancelled: [stay({ checkIn: '2026-12-11', checkOut: '2026-12-13' })] })
     expect(of(booking, [cancel]).change).toEqual({ mail: cancel.mail, cancelled: true })
-    // Booked again after, it holds.
     expect(of(booking, [cancel, said('rebooked', '2026-10-29', { booked: [stay()] })]).change).toBeUndefined()
-    // Nor does mail before it cancel it.
     expect(of(booking, [{ ...cancel, sent: '2026-10-26' }]).change).toBeUndefined()
   })
 
@@ -85,7 +82,6 @@ describe('what became of a message’s stays, from the copy of mail', () => {
       message(2, '<numbered@booking.test>', '2026-10-28T08:14:22.000Z', 'The confirmation number for your booking at Hotel Linde has been provided', numbering),
     ])
     expect(withStayChanges('a1', confirmed, [krone])[0].change).toMatchObject({ mail: { messageId: '<numbered@booking.test>' }, hotelReference: 'J7CT45' })
-    // Its event's mail is the one that booked it, with the one that changed it, whichever the event links to.
     const history = { booked: { messageId: '<booked@booking.test>' }, changed: { messageId: '<numbered@booking.test>' } }
     expect(stayHistoryOf('a1', '<numbered@booking.test>', { ...krone, hotelReference: 'J7CT45' })).toMatchObject(history)
     expect(stayHistoryOf('a1', '<booked@booking.test>', krone)).toMatchObject(history)

@@ -1,11 +1,8 @@
-// Scrolling down the inbox of 160 conversations: the next older ones are there before the end is reached, and the
-// count beside an open conversation is of the whole inbox, not of what has loaded.
 async ({ sleep, $, say, press, keydown, click, row, act }) => {
   const seen = []
   const rows = () => document.querySelectorAll('.list .list-row').length
   const position = () => $('.position')?.textContent.trim() ?? 'none'
   const scroller = () => $('.list').closest('main')
-  // The spinner at the list's end, where the user can see it.
   const stalled = () => {
     const spinner = $('.list .end .spinner')
     if (!spinner) return false

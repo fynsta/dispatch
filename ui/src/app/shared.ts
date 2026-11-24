@@ -32,7 +32,6 @@ export type Overlay =
   | { name: 'source'; summary: Summary }
   | { name: 'file'; files: Shown[]; at: number }
   | { name: 'subscribe' }
-  /** `fromSettings` when Settings → Calendars asked, which closing goes back to. */
   | { name: 'subscribe-calendar'; fromSettings?: boolean }
   | { name: 'booking-link' }
   | { name: 'ask' }
@@ -40,27 +39,21 @@ export type Overlay =
   | { name: 'new-contact'; start: string }
   | { name: 'duplicates' }
   | null
-/** Something Z can undo. */
 export type Undo = { run: () => Promise<void> | void }
 
-/** What most screen parts need: accounts, settings, notify, overlay and undo helpers. */
 export type Shared = Pick<Data, 'accounts' | 'accountOf' | 'settings' | 'setSettings' | 'saveSettings' | 'notify' | 'k'> & Pick<Screen, 'setOverlay' | 'openSettings' | 'remember'>
 
 type Asking = {
   placeholder: string
   group: string
-  /** What ↵ does with the typed name, as a command's label. */
   label: (name: string) => Pick<Command, 'label' | 'shown'>
   onName: (name: string) => void
   initial?: string
-  /** A reason the name can't be taken (as folderRefuses gives), shown instead, or '' to offer nothing; ↵ then does nothing. */
   refused?: (name: string) => string | null
 }
 
-/** Opens an overlay, as `setOverlay` does. */
 type Show = (overlay: Overlay) => void
 
-/** Asks for a name in the palette, `initial` typed in; ↵ takes the typed text. */
 export function askName(setOverlay: Show, { placeholder, group, label, onName, initial = '', refused = () => null }: Asking) {
   const typed = (name: string) => {
     const why = refused(name)
@@ -69,7 +62,6 @@ export function askName(setOverlay: Show, { placeholder, group, label, onName, i
   setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed })
 }
 
-/** Asks for one of the folder colors in the palette, or none (null). */
 export function askColor(setOverlay: Show, placeholder: string, group: string, onColor: (color: FolderColor | null) => void) {
   setOverlay({
     name: 'palette',
@@ -81,7 +73,6 @@ export function askColor(setOverlay: Show, placeholder: string, group: string, o
   })
 }
 
-/** Rename… for a calendar or task list called `name`: asks for the new name; `rename` gets it and what to say once renamed. */
 export function askRename(setOverlay: Show, name: string, group: string, rename: (to: string, done: string) => void) {
   askName(setOverlay, {
     placeholder: t('New name for {list}…', { list: name }),
@@ -92,7 +83,6 @@ export function askRename(setOverlay: Show, name: string, group: string, rename:
   })
 }
 
-/** Color… for a calendar or task list called `name`; `color` gets the color shown (null for none) and what to say once set. */
 export function askListColor(setOverlay: Show, name: string, color: (shown: string | null, done: string) => void) {
   askColor(setOverlay, t('Color for {list}…', { list: name }), computer(t('On this Mac')), (c) =>
     color(c && c.shown, c ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name })),

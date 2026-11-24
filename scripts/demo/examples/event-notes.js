@@ -1,5 +1,3 @@
-// An event's notes without the block Teams or Meet adds to join: how to dial in shows apart, each number copied with a
-// click, and notes written as HTML show formatted, in the view and in the editor, which keeps the block once they change.
 async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

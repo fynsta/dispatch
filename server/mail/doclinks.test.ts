@@ -6,12 +6,9 @@ import { closedTo, documentName, documentOf, shareId } from './doclinks.ts'
 import { FILES_SCOPE } from '../accounts/graph.ts'
 import { updateSettings } from '../settings.ts'
 
-// Google grants the Drive scope to the accounts in `allowed`; Microsoft gives a token for Files.Read.All to those in it,
-// and refuses the rest, as before they allow it.
 vi.mock('../accounts/oauth.ts', { spy: true })
 
 let allowed
-// What Drive and Graph were asked, and the names they know, by the account whose token asked.
 let asked
 let names
 const fetch = vi.fn(async (url, init) => {
@@ -85,7 +82,6 @@ describe('documentName', () => {
 })
 
 describe('closedTo', () => {
-  // Who may open each document, by Drive's file ID or Graph's item ID, as Drive's and Graph's permissions say.
   let readers
   beforeEach(() => {
     readers = {}

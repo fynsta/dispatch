@@ -14,7 +14,6 @@ const feedSource: Source = {
   page: async (path, at, split, oldest) => reading.page(path, at, oldest),
   search: async (path, q, deep, at, most) => ({ messages: reading.search(path, q, undefined, most), deeper: undefined }),
   message: async (path, uid, { whole }: MessageOptions = {}): Promise<Message> => reading.message(uid, { whole }),
-  // Each feed item is its own conversation.
   conversation: async () => [],
   inFolder: async () => [],
   setFlag: async (path, uids, flag, value) => reading.setFlag(uids, flag, value),

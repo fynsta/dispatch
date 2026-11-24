@@ -10,7 +10,6 @@ import { Blocked } from '../people/AddressBooks'
 import { ReadingSettings } from './Reading'
 import type { Settings } from '../../../server/api/settings.js'
 
-/** A section as the Settings window shows it, so its sub-pages have somewhere to go. */
 const inWindow = (section: ReactNode) => (
   <SettingsWindow section="reading" settings={{}} onSection={() => {}} onClose={() => {}}>
     {section}
@@ -97,7 +96,6 @@ describe('Settings search', () => {
     try {
       render(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
       const hint = screen.getByRole('searchbox', { name: 'Einstellungen suchen' }).getAttribute('placeholder')!
-      // The field is 22 letters wide at most in this sidebar.
       expect(hint.length).toBeLessThanOrEqual(21)
     } finally {
       setLanguage('en')
@@ -154,7 +152,6 @@ describe('Settings search', () => {
 describe('the settings file', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  /** Settings → Advanced, with the server answering an import with `answer`; returns what was sent and `onImported`. */
   function setup(answer: object, status = 200) {
     const sent: unknown[] = []
     vi.stubGlobal(

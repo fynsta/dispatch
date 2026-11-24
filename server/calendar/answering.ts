@@ -19,23 +19,12 @@ import type { ParsedMail } from 'mailparser'
 import type { Person } from '../api/mail.js'
 import type { Rsvp } from '../api/calendar.js'
 
-/*
- * Answering the meeting a message is about: an invitation (an answer, or another time proposed) and a guest's proposal of
- * another time for a meeting the user organizes. Where the account's calendar has the meeting it is answered there;
- * otherwise by iTIP mail, as a reply to the message.
- */
-
 type At = { folder: string; uid: number | string }
 
 const noInvitation = () => refusal(400, t('There is no invitation to answer here.'))
 
-/** The answer, with a warning when the mail that gave it couldn't be saved to Sent. */
 const answered = (answer: Rsvp, unsaved: Error | null | undefined) => (unsaved ? { answer, warning: t('Answered, but the answer could not be saved to Sent ({error}).', { error: unsaved.message }) } : { answer })
 
-/**
- * Answers the invitation in a message: in the account's calendar where the meeting is there, which notifies the organizer
- * (`calendar` is then set); otherwise by mailing the organizer, unless `tell` is false.
- */
 export async function answerInvitation(account: MailAccount, { folder, uid }: At, answer: Rsvp, { tell = true } = {}): Promise<{ answer: Rsvp; calendar?: boolean; warning?: string }> {
   const parsed = await readMessage(account, folder, uid)
   const ics = inviteText(parsed.attachments)
@@ -43,7 +32,6 @@ export async function answerInvitation(account: MailAccount, { folder, uid }: At
   const organizer = invite?.organizer
   if (!invite || !organizer?.address || invite.cancelled) throw noInvitation()
   if (invite.answer === answer) return { answer }
-  // The answer is given once the copy has it; a server that refuses puts the copy back and says so in a notice.
   const inCalendar = isOn('calendar') && (invite.event ?? calendars.inCalendar(account.id, invite.uid, { at: invite.occurrence ?? null }))
   if (inCalendar) {
     await writing.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })
@@ -60,12 +48,6 @@ export async function answerInvitation(account: MailAccount, { folder, uid }: At
   return answered(answer, unsaved)
 }
 
-/**
- * Proposes the time `proposed` for the invitation in a message. In a Microsoft account's calendar, Exchange takes it with a
- * Maybe or No and keeps it with the meeting. Elsewhere it is mailed to the organizer as an iCalendar COUNTER (the only
- * way, and what Google Calendar sends). An unanswered invitation is answered Maybe, in the calendar if the meeting is
- * there, else in the proposal.
- */
 export async function proposeTime(account: MailAccount, { folder, uid }: At, proposed: { start: string; end: string }, comment: string): Promise<{ answer: Rsvp; warning?: string }> {
   const parsed = await readMessage(account, folder, uid)
   const ics = inviteText(parsed.attachments)
@@ -96,10 +78,6 @@ export async function proposeTime(account: MailAccount, { folder, uid }: At, pro
   return answered(answer, unsaved)
 }
 
-/**
- * Answers a guest's proposal in a message of another time for a meeting the user organizes: `move` moves the meeting,
- * which notifies its guests; otherwise it stays, and the guest is told so.
- */
 export async function answerProposal(account: MailAccount, { folder, uid }: At, move: boolean) {
   const parsed = await readMessage(account, folder, uid)
   const ics = inviteText(parsed.attachments)
@@ -119,10 +97,6 @@ export async function answerProposal(account: MailAccount, { folder, uid }: At, 
   return move ? 'moved' : 'kept'
 }
 
-/**
- * Sends `to` an iTIP message `ics` about the meeting the message is about, as a reply to it, from `from`, with `said`
- * after the text. Resolves to the error from saving it to Sent, if that failed.
- */
 async function mailAbout(account: MailAccount, parsed: ParsedMail, { from, to, summary, method, ics, said = '' }: { from: { name?: string; address: string }; to: Person; summary?: string | null; method: string; ics: string; said?: string }) {
   const { unsaved } = await smtp.send(account, {
     ...imip({ method, ics, to: [to], summary: summary || parsed.subject, name: from.name || from.address, from: from.address, said }),

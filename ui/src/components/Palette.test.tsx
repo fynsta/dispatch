@@ -150,7 +150,6 @@ describe('Palette', () => {
   it('leaves the keys of an input method’s composition to it', () => {
     const { log } = setup()
     const field = screen.getByPlaceholderText('Type a command or folder…')
-    // As Chromium sends them with an input method: isComposing, and keyCode 229 whatever the key (fireEvent sends neither unless told).
     for (const key of ['Enter', 'Escape', 'ArrowDown']) fireEvent.keyDown(field, { key, isComposing: true, keyCode: 229 })
     expect(log).toEqual([])
     fireEvent.keyDown(field, { key: 'Enter', keyCode: 13 })
@@ -239,7 +238,6 @@ describe('Palette', () => {
       { id: 'save-eml', label: 'Save as .eml', group: 'Actions', run },
     ]
     const user = userEvent.setup()
-    // Learned in German, where the palette's placeholder is another text.
     setLanguage('de')
     try {
       const first = render(<Palette commands={commands} onClose={vi.fn()} />)

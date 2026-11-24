@@ -1,10 +1,4 @@
-// What Dispatch's Shortcuts actions read, asked as they ask it (native/shortcuts/Dispatch.swift), for demos: record.cjs
-// builds this with Dispatch.swift and an Info.plist whose DispatchConnection names the demo backend's shortcuts.json,
-// and runs it as `shortcut <path> <query as JSON>`, which prints the answer as JSON. It reads only; opening is the
-// dispatch: links' part, which demos show apart.
-
 import Foundation
-
 
 @main
 struct Shortcut {
@@ -22,7 +16,6 @@ struct Shortcut {
   }
 }
 
-/// The answer as the server gave it, to print.
 struct Raw: Decodable {
   let data: Data
   init(from decoder: Decoder) throws {

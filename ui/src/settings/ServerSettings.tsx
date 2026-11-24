@@ -21,22 +21,16 @@ export const serverSection: SectionEntry = {
   ],
 }
 
-/**
- * Settings → Dispatch server: link this Mac to the user's own Dispatch server by address and token, then show whether
- * it answers, what it holds and what is waiting to be handed over; also unlinking. See server/link.ts.
- */
 export function ServerSettings() {
   const [state, setState] = useState<ServerState | null>(null)
   const [url, setUrl] = useState('')
   const [token, setToken] = useState('')
   const { busy, error, run } = useWork()
-  const [stuck, setStuck] = useState(false) // unlinking could not reach the server to take back its jobs
-  // The public address as typed, and whether a Dispatch server answered at the saved one.
+  const [stuck, setStuck] = useState(false)
   const [address, setAddress] = useState<string | null>(null)
   const [answers, setAnswers] = useState<boolean | null>(null)
-  const [changing, setChanging] = useState(false) // show the public address field although one is set
+  const [changing, setChanging] = useState(false)
 
-  // The state changes while jobs are handed over and the server answers, so poll while the section is shown.
   useCalled('GET /api/server', [], [], setState, { every: 5_000 })
 
   function link() {
@@ -50,7 +44,6 @@ export function ServerSettings() {
 
   const unlink = (anyway = false) => run(async () => setState(await call('DELETE /api/server', { anyway }))).then((done) => setStuck(!done))
 
-  /** Saves the public address of the server (used by booking links); '' removes it. */
   const savePublic = (value: string) =>
     run(async () => {
       const saved = await call('PUT /api/server/public', { address: value })

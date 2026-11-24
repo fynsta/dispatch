@@ -17,7 +17,6 @@ it('tells assistive technology an item’s key in ARIA’s words', () => {
       ]}
     />,
   )
-  // On the Mac, as the tests run.
   expect(screen.getAllByRole('menuitem').map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['Shift+U', 'Meta+Backspace', null, null])
 })
 
@@ -30,7 +29,6 @@ it('stays on screen, from its top, when it has more items than the window is tal
 
 it('stays on the item arrowed to when what opened it draws again', () => {
   const items = ['One', 'Two', 'Three'].map((label) => ({ id: label, label, group: 'a', run: () => {} }))
-  // As callers write it: a new onClose each time they draw.
   const { rerender } = render(<ContextMenu x={0} y={0} onClose={() => {}} items={items} />)
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
   expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus()

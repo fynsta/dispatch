@@ -1,13 +1,9 @@
-/* Settings: its sections, search, controls and drawings, warnings, and the accounts and their settings. */
-
-/* Settings: its sections down the side, the one picked beside them, the window the same size whichever it is. */
 .sheet.settings {
   width: min(920px, 94vw);
   height: min(720px, 88vh);
   padding: 0;
   display: grid;
   grid-template-columns: 210px 1fr;
-  /* The row as tall as the window, not its content, so the section scrolls rather than being cut off. */
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
 }
@@ -20,8 +16,6 @@
   border-right: 1px solid var(--line);
 }
 
-/* The sections, or what the search found, scrolling under the title and the field when the window is short, fading out
- * at the foot so that it shows there are more. */
 .settings-sections {
   display: flex;
   flex-direction: column;
@@ -31,7 +25,6 @@
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
 }
 
-/* × in the window's corner, over the section's title as it scrolls. */
 .sheet.settings > .close {
   z-index: 3;
 }
@@ -78,7 +71,6 @@
   background: var(--sidebar-hover);
 }
 
-/* The first, which ↵ opens, and the one the arrow keys are on, as the section picked is among the tabs. */
 .settings-results button:first-child,
 .settings-results button:focus-visible {
   outline: 0;
@@ -137,7 +129,6 @@
   font-weight: 600;
 }
 
-/* Opening Settings focuses the selected section, so no halo around it: its fill already shows where it is. */
 .settings-nav [role='tab'][aria-selected='true']:focus-visible {
   outline: none;
 }
@@ -145,7 +136,6 @@
 .settings-body {
   position: relative;
   overflow: auto;
-  /* The same width whether it scrolls or not, so nothing moves as a section grows. */
   scrollbar-gutter: stable;
   padding: var(--s8) var(--s8) var(--s7);
 }
@@ -154,11 +144,9 @@
   margin: var(--s4) 0 var(--s4);
 }
 
-/* A section's title stays at the top as it scrolls, a line under it once something has gone beneath. */
 .settings-page > div > h2:first-child,
 .settings-page > label.section-heading {
   position: sticky;
-  /* From the window's edge, above the padding a sticky box keeps clear of. */
   top: calc(-1 * var(--s8));
   z-index: 2;
   margin: calc(-1 * var(--s8)) calc(-1 * var(--s8)) var(--s1);
@@ -176,7 +164,6 @@
   }
 }
 
-/* A section beside Mail: its title with the switch that turns it on. */
 .settings-page > label.section-heading {
   display: flex;
   align-items: center;
@@ -189,7 +176,6 @@
   margin: 0;
 }
 
-/* A setting kept on a page of its own, such as a long list: its name, how many, and an arrow to open it. */
 .setting-link {
   display: flex;
   align-items: center;
@@ -217,7 +203,6 @@
   border-top: 1px solid var(--line);
 }
 
-/* The sections in groups, each under a small heading. */
 .settings-group + .settings-group {
   margin-top: var(--s3);
 }
@@ -237,7 +222,6 @@
   gap: 2px;
 }
 
-/* A few values to pick from, side by side. */
 .choice {
   display: inline-flex;
   flex-wrap: wrap;
@@ -262,7 +246,6 @@
   box-shadow: 0 1px 2px rgba(25, 33, 39, 0.12);
 }
 
-/* A choice shown as drawings of what each value does, its name below, in a row under the setting's name. */
 .pictures {
   display: flex;
   flex-wrap: wrap;
@@ -293,7 +276,6 @@
   font-weight: 600;
 }
 
-/* The drawings, in the app's colours: the window, its panes and rules, lines of text, and in the accent what it's about. */
 .schematic {
   display: block;
 }
@@ -342,7 +324,6 @@
   fill: color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
-/* On or off, its label beside it. */
 .switch {
   display: flex;
   align-items: center;
@@ -351,8 +332,6 @@
   margin-top: var(--s5);
 }
 
-/* Something to switch on or off for each of several, such as accounts or languages: a row each under the setting's
- * name, a line apart, as in a card. */
 .settings-body .stacked > .switch,
 .settings-body .settings-card > .switch {
   margin-top: 0;
@@ -376,7 +355,6 @@
   padding: var(--s3) var(--s4);
 }
 
-/* What a switch's note says, just before it. */
 .settings-body .switch > .switch-note {
   margin-left: auto;
   text-align: right;
@@ -385,7 +363,6 @@
   color: var(--muted);
 }
 
-/* A switch that can't be changed as things are, such as All accounts with one account. */
 .switch.disabled {
   color: var(--muted);
 }
@@ -443,7 +420,6 @@
   color: var(--muted);
 }
 
-/* What Settings must warn of, such as secrets kept without a keyring. */
 .setting-warning {
   margin: 0 0 var(--s4);
   color: var(--danger);
@@ -467,7 +443,6 @@
   font-weight: 600;
 }
 
-/* What an account is used for, beside its name in the list. */
 .account-uses {
   display: flex;
   flex-wrap: wrap;
@@ -483,7 +458,6 @@
   color: var(--muted);
 }
 
-/* One account's settings. */
 .account-title {
   display: flex;
   align-items: center;
@@ -534,14 +508,12 @@
   border-top: 1px solid var(--line);
 }
 
-/* Settings → Dispatch server: Link, or Unlink and Unlink anyway, in a row. */
 .server-actions {
   display: flex;
   gap: var(--s2);
   margin-top: var(--s4);
 }
 
-/* Its public address, for booking: the field, or where people book, with Save or Change beside it. */
 .server-public {
   display: flex;
   align-items: center;

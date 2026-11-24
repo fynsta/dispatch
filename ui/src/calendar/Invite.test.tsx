@@ -48,7 +48,6 @@ describe('InviteCard', () => {
     screen.getByText('Q3 budget review')
     screen.getByText(/· Room 4\.12$/)
     screen.getByText('Invitation')
-    // The user is no guest of their own.
     screen.getByText('From Anna Schmidt')
     expect(pressed()).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
@@ -92,7 +91,6 @@ describe('InviteCard', () => {
     expect(Object.fromEntries(server.requests('GET meeting')[0].params)).toMatchObject({ account: 'a1', subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com' })
     expect(screen.queryByText('Cancelled')).toBeNull()
 
-    // The calendar learns of it after the mail came.
     held = invite({ method: 'CANCEL', summary: 'Mentoring', cancelled: true, event: 'cal-1 /mentoring' })
     rerender(shown(2))
     await screen.findByText('Cancelled')
@@ -120,7 +118,6 @@ describe('InviteCard', () => {
     screen.getByText('Cancelled')
     expect(Object.fromEntries(server.requests('GET meeting')[0].params)).toMatchObject({ messageId: '<cancel@outlook.com>' })
 
-    // Then the calendar has it, and it is removed: Exchange still tells of the cancelling.
     answer = { invite: { ...called, event: 'cal-1 /mentoring' }, calendars: true }
     rerender(shown(2))
     await screen.findByRole('button', { name: 'Remove from calendar' })
@@ -145,7 +142,6 @@ describe('InviteCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
     await waitFor(() => expect(pressed()).toEqual(['Yes']))
     expect(server.requests('POST rsvp')[0].body).toMatchObject({ accountId: 'a1', folder: 'INBOX', uid: 7, answer: 'accepted' })
-    // Asked again as the calendar changes, it is the same meeting.
     rerender(shown(2))
     await waitFor(() => expect(server.requests('GET meeting')).toHaveLength(2))
     expect(onFound).toHaveBeenCalledTimes(1)
@@ -310,7 +306,6 @@ describe('an invitation other mail moved', () => {
 })
 
 describe('a new time', () => {
-  // Anna proposes Friday afternoon for the meeting the user organizes on Thursday morning.
   const proposal = (fields: Partial<Invite> = {}) =>
     invite({
       method: 'COUNTER',
@@ -357,7 +352,6 @@ describe('a new time', () => {
     let refuse: (e: Error) => void = () => {}
     server.on('POST proposal', () => new Promise((_, reject) => (refuse = reject)))
     fireEvent.click(screen.getByRole('button', { name: /^Move to / }))
-    // While the server is asked, as after: Moved, with what Anna said, and no button left to change size.
     screen.getByText('Moved')
     screen.getByText('Anna Schmidt: “Dentist on Thursday. Friday?”')
     expect(screen.queryByRole('button', { name: /^Move to / })).toBeNull()

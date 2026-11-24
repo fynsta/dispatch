@@ -2,10 +2,6 @@ import type { Broadcast, ServerEvent, Tell, WindowEvent } from './events.js'
 
 type Listener = { write(chunk: string): unknown }
 
-/**
- * The events the server sends the windows on /api/events (events.d.ts). A draft window listens under its own ID for
- * { type: 'close' }; the app's main windows each listen under the ID the app gave them (`main`) and also hear broadcasts.
- */
 export function eventStream() {
   const listeners: Set<Listener> = new Set()
   const windows: Map<string, Listener> = new Map()
@@ -18,8 +14,6 @@ export function eventStream() {
   }
   const broadcast: Broadcast = (event) => listeners.forEach((res) => write(res, event))
 
-  // `tell` sends to one main window: `to`, else the one open longest, holding the event until a still-loading or
-  // not-yet-open window listens. Without main windows (a browser), every page hears it.
   const held: ServerEvent[] = []
   const heldFor: Map<string, ServerEvent[]> = new Map()
   const tell: Tell = (event, to = mains.keys().next().value) => {
@@ -29,7 +23,6 @@ export function eventStream() {
     heldFor.set(to, [...(heldFor.get(to) ?? []), event])
   }
 
-  /** Sends events to `res` until `onClose` calls back: as the draft window `window`, or as a page (the main window `main`). */
   function listen(res: Listener, { window, main }: { window?: string; main?: string }, onClose: (closed: () => void) => void) {
     if (window) {
       windows.set(window, res)

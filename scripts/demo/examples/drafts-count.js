@@ -1,9 +1,7 @@
-// Drafts counts a message being written as soon as it is saved, and still after Esc closes the composer.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, field, top, compose }) => {
   const seen = []
   const drafts = () => [...document.querySelectorAll('.sidebar button')].find((b) => b.querySelector('.name')?.textContent === 'Drafts')
   const count = () => Number(drafts()?.querySelector('.count')?.textContent ?? 0)
-  // How long, in seconds of the page's clock, until Drafts counts `n`.
   const counted = async (n) => {
     const from = Date.now()
     await until('Drafts to count it', () => count() === n).catch(() => null)

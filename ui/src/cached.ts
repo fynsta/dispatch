@@ -1,6 +1,5 @@
 import { expiring } from '../../server/expiring.ts'
 
-/** A list fetched once and kept ten minutes, `failed` while it can't be; `forget` has the next `load` fetch it again. */
 export function cached<T>(fetch: () => Promise<T>, failed: T) {
   const kept = expiring<0, Promise<T>>(10 * 60_000)
   return {

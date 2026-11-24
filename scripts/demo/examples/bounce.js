@@ -1,5 +1,3 @@
-// Mail that came back: the reader says to whom it couldn't go and why, in words, keeps what the server said behind a
-// click, and Find message opens the message that bounced, here a lunch invitation to a misspelt address.
 async ({ sleep, $, say, click, button, row }) => {
   const seen = []
   const card = () => $('.bounce')

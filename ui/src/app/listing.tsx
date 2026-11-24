@@ -3,11 +3,6 @@ import { useMailList } from './useMailList'
 import { listOf, type ListId } from './sections'
 import { useView } from './view'
 
-/*
- * Mail's list and Feeds' list, each with its open conversation, kept by `useMailList`. `useList` reads the shown
- * section's (see `listOf`); `useLists` both, for what goes to one of them whichever shows.
- */
-
 export type Listing = ReturnType<typeof useMailList>
 
 const ListsContext = createContext<Record<ListId, Listing> | null>(null)

@@ -1,5 +1,3 @@
-// New Message: opens Dispatch's composer prefilled with these fields; sending happens there.
-
 import { Action, ActionPanel, closeMainWindow, Form, Icon, open } from "@raycast/api";
 import { linkTo } from "./dispatch";
 import { useAccounts } from "./useAccounts";

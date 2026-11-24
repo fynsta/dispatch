@@ -1,18 +1,11 @@
 import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, PhoneKind, PlaceKind } from './details.ts'
 
-/*
- * Maps contact details (details.ts) to and from Google's People API and Microsoft Graph fields, for google.ts and
- * outlook.ts. vcard.ts does the same for CardDAV cards.
- */
-
-/** The People API `personFields` for details. */
 export const GOOGLE_DETAILS = 'phoneNumbers,addresses,birthdays,urls,biographies'
 
 type Kept = { metadata?: unknown }
 type GoogleBirthday = Kept & { date?: { year?: number; month?: number; day?: number }; text?: string }
 
-/** A Google birthday as a day; Google keeps one it couldn't read as a date as `text` alone. */
 const dayOf = ({ date, text }: GoogleBirthday) => (date?.month && date.day ? birthdayFrom(date as { year?: number; month: number; day: number }) : birthdayOf(text))
 
 export type GoogleDetails = {
@@ -23,7 +16,6 @@ export type GoogleDetails = {
   biographies?: (Kept & { value?: string })[]
 }
 
-/** A Google contact's details, normalised. workMobile counts as mobile; unknown types as other. */
 export function googleDetails(person: GoogleDetails): ContactDetails {
   const kind = <K extends string>(type: string | undefined, kinds: K[]) => (type === 'workMobile' ? 'mobile' : kinds.includes(type as K) ? type : 'other') as K
   return cleanDetails({
@@ -43,15 +35,9 @@ export function googleDetails(person: GoogleDetails): ContactDetails {
 }
 
 const GOOGLE_FIELD = { phones: 'phoneNumbers', places: 'addresses', websites: 'urls' } as const
-/** A People API entry without its read-only `metadata`, to send back. */
 export const bare = <T extends Kept>({ metadata, ...rest }: T) => rest
 
-/**
- * The details as People API fields for `people:updateContact`. Entries the contact `person` already has and that are
- * unchanged keep their Google form, including type.
- */
 export function googleFields(person: GoogleDetails, { phones, places, birthday, websites, notes }: ContactDetails) {
-  // The existing entry of `list` that normalises to `wanted`, else `made`.
   const kept = <L extends keyof typeof GOOGLE_FIELD, M extends object>(list: L, wanted: ContactDetails[L][number], made: M) => {
     const field = GOOGLE_FIELD[list]
     const had = ((person[field] ?? []) as (Kept & object)[]).find((entry) => JSON.stringify(googleDetails({ [field]: [entry] })[list][0]) === JSON.stringify(wanted))
@@ -70,13 +56,9 @@ export function googleFields(person: GoogleDetails, { phones, places, birthday, 
   }
 }
 
-/** The Graph contact fields for details. Outlook has one mobile number and one postal address per kind. */
 export const OUTLOOK_DETAILS = 'mobilePhone,homePhones,businessPhones,homeAddress,businessAddress,otherAddress,birthday,businessHomePage,personalNotes'
 
-/**
- * The day (YYYY-MM-DD) of an Outlook birthday instant. Outlook writes 11:59 UTC, older versions local midnight, which
- * east of UTC falls on the previous evening.
- */
+// Outlook writes a birthday as 11:59 UTC, older versions as local midnight, which east of UTC is the previous evening.
 const outlookDay = (instant: string | null | undefined) => {
   const at = instant && new Date(instant)
   if (!at || Number.isNaN(at.getTime())) return null
@@ -97,7 +79,6 @@ export type OutlookDetails = {
   personalNotes?: string | null
 }
 
-/** An Outlook contact's details, normalised. */
 export function outlookDetails(contact: OutlookDetails): ContactDetails {
   const place = (kind: PlaceKind, a: OutlookAddress | null | undefined) =>
     a ? { kind, street: a.street ?? '', city: a.city ?? '', region: a.state ?? '', postalCode: a.postalCode ?? '', country: a.countryOrRegion ?? '' } : null
@@ -114,7 +95,6 @@ export function outlookDetails(contact: OutlookDetails): ContactDetails {
   })
 }
 
-/** The details as Graph fields. A birthday without a year uses 1604 at 11:59 UTC, as Outlook writes it. */
 export function outlookFields({ phones, places, birthday, websites, notes }: ContactDetails) {
   const numbersOf = (kind: PhoneKind) => phones.filter((p) => p.kind === kind).map((p) => p.value)
   const place = (kind: PlaceKind) => {
@@ -128,6 +108,7 @@ export function outlookFields({ phones, places, birthday, websites, notes }: Con
     homeAddress: place('home'),
     businessAddress: place('work'),
     otherAddress: place('other'),
+    // Outlook writes a birthday without a year as 1604 at 11:59 UTC.
     birthday: birthday ? `${in1604(birthday)}T11:59:00Z` : null,
     businessHomePage: websites[0] ?? null,
     personalNotes: notes,

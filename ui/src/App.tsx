@@ -79,25 +79,20 @@ function Main() {
     saveSettings, k, desktop, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
-  // Feeds are their own source: they get most of what mail has, except answering, moving between folders, snoozing and muting.
   const { section, inFeeds, inContacts, view, setView, show, showSection, search } = looking
   const shared = useShared()
-  // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
   const room = useRoom({ pane, settings, saveSettings })
   const [safetyVersion, setSafetyVersion] = useState(0)
-  /** Fetches mail again, for its warnings and what they hold back (its bookings, its page) to be worked out anew. */
   const recheckSafety = () => {
     bodies.forgetSafety()
     setSafetyVersion((n) => n + 1)
   }
-  // The conversation under the pointer, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
   const reader = useRef<ReaderControl | null>(null)
   const images = useImages(settings.images === 'always', settings.imagesFrom ?? [], data.ownAddresses, trust)
 
-  // The shown section's list, the conversation selected in it, and the one being read.
   const lists = useLists()
   const list = lists[listOf(section)]
   const {
@@ -105,7 +100,6 @@ function Main() {
     current, listBeside, load,
   } = list
   const appearance = settings.appearance ?? {}
-  // Conversations expanded in the list to show their messages (Settings → Appearance → Conversations in the list).
   const openedOut = useOpenedOut({
     on: appearance.listing === 'messages',
     threads,
@@ -119,25 +113,20 @@ function Main() {
   const { dayShown } = calendar
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
-  // The calendar or Tasks is showing in place of the list and the reader.
   const elsewhere = section === 'calendar' || section === 'tasks'
   const besideList = listKept && room.paneFits && !elsewhere && !inContacts && !focusedWindow
   listBeside.current = besideList
   const space = { ...room, ...room.panels({ besideList, inContacts, dayShown: Boolean(dayShown) }) }
-  // Whether dictation (⌘D) is available at all in this copy of Dispatch.
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
   const peopleOn = sectionOn(settings, 'people')
   const sections = sectionsOn(settings)
-  // All accounts (inboxes and other folders combined) exists with more than one account, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
-  /** The account new mail is written from: the account shown, else the first. */
   const writingAccount = () => mailAccountOf(view) ?? accounts?.[0]?.id
 
   const nav = useNavigation({ together, calendar, sections, besideList })
   const { searching, searchFor, cycleInbox, inboxFor, openAlone, openMail } = nav
   const tasks = useTasks({ openMail })
 
-  // Composing and sending.
   const composer = useCompose({ images, writingAccount })
   const {
     composing, closed, shownConversation, refreshTemplates, editDraft, showDraft, openWindow, writeTo, replyFromNotification,
@@ -145,14 +134,10 @@ function Main() {
   } = composer
   const { arrived, lone, openLink } = useLinks({ composer, calendar, tasks, nav })
 
-  // Mail as files: print, save and import.
   const files = useMailFiles({ reader, images })
   const { look, importFolder, pickImport, exportFolder } = files
 
-  // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
-  // a feed item has nobody to show.
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
-  // What a search finds besides mail (not in feeds or People).
   const searchedElsewhere = searching && !inFeeds && !inContacts ? search : ''
   const people = usePeople({
     inContacts,
@@ -173,29 +158,23 @@ function Main() {
 
   useHandoff(desktop.handoff ? shownConversation : undefined)
 
-  // Closing the palette, a dialog or a menu returns focus to where it was opened from.
   useEffect(() => focusBack(), [])
 
   useEffect(() => {
     refreshTemplates()
   }, [])
 
-  // A removed account's view goes with it (feeds and contacts aren't accounts). Without All accounts, the first
-  // account's inbox replaces the combined one.
   useEffect(() => {
     const account = mailAccountOf(view)
     if (account && accounts && !accounts.some((a) => a.id === account)) setView({})
     else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id })
   }, [accounts, view.account, together])
 
-  // An unsubscribed feed's view falls back to all feeds.
   useEffect(() => {
     const list = folders[FEEDS]
     if (inFeeds && list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
   }, [folders, view])
 
-  // Poll for new mail every minute, also while reading (the open conversation stays put); server events bring it
-  // sooner where the host supports them.
   useEffect(() => {
     const timer = setInterval(() => {
       refreshUnread()
@@ -215,11 +194,6 @@ function Main() {
     document.title = lone ? subjectOf(openThread?.subject) : windowTitle(section, placeShown)
   })
 
-  /**
-   * Prefetches the conversations likely to open next so they show instantly: the one under the pointer, the selected or
-   * open one and its neighbours (where J, K and marking done go), then the top of the list. Of their bodies, only those
-   * of the messages the reader opens: the unread ones and the newest.
-   */
   function fetchAhead() {
     const near = [hovered.current, threads[index], threads[index + 1], threads[index - 1], ...threads.slice(0, 5)].filter((t): t is Thread => Boolean(t))
     conversations.ahead(near)
@@ -227,23 +201,16 @@ function Main() {
   }
   useEffect(fetchAhead, [threads, index, bodies])
 
-  /** Opens the conversation at list position `i`, at message `messageId` if given, else at its default message. */
   function open(i: number, messageId?: string) {
     const thread = threads[i]
     if (!thread) return
-    // If the conversation is already open beside the list, jump to the message; otherwise open it at that message.
     if (messageId && openThread?.id === thread.id) return void reader.current?.show(messageId)
     setStartAt(messageId ? { thread: thread.id, message: messageId } : undefined)
     setSelectedId(thread.latest.id)
-    // A draft opens in the composer to continue writing.
     if (thread.latest.draft || roleOf(thread.accountId, thread.folder) === 'drafts') return editDraft(thread.latest)
     setReading(true)
   }
 
-  /**
-   * Remove from calendar on a cancelled invitation: removes the meeting from the calendar immediately without asking,
-   * and marks its conversation done.
-   */
   function removeInvite(invite: Invite) {
     if (!invite.event) return
     const thread = openThread
@@ -251,7 +218,6 @@ function Main() {
     calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }, { now: true, then: done ? () => markDone([thread]) : undefined })
   }
 
-  // After answering an invitation, a conversation that is just that message is marked done.
   function answeredInvite() {
     const thread = openThread
     if (thread?.messages.length === 1 && doable(thread)) markDone([thread])
@@ -264,7 +230,6 @@ function Main() {
 
   const fileDrop = useFileDrop({ writingAccount, files, composer })
 
-  /** Runs a command picked in the menu bar as its key would, saying why where it can't; while composing, it is ignored so the message is kept. */
   function runCommand(id: string) {
     if (id === 'palette') return void runShortcut(id)
     if (composing) return
@@ -276,10 +241,8 @@ function Main() {
 
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
 
-  // Following, unfollowing and arranging feeds from ⌘K and the sidebar menus.
   const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, inFeeds, setView, show, load, bodies })
 
-  // Actions on conversations, from keys, the toolbar, the right-click menu and dragging.
   const triage = useTriage({
     open,
     taskFrom: tasks.tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
@@ -287,13 +250,8 @@ function Main() {
   })
   const { markDone, doable, isGmail } = triage
 
-  /** The message that R, A and F reply to or forward (if the reader has one chosen) and the text selected in it. */
   const answering = () => (openThread ? reader.current?.answering() : undefined)
 
-  /**
-   * Send and mark done: the conversation being answered or forwarded is marked done as the message goes. Undoing the
-   * send with Z, or a failed send, restores the conversation.
-   */
   function sendAndDone(draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) {
     closed()
     let done: Undo | undefined
@@ -301,10 +259,8 @@ function Main() {
     send(draft, (draft, error) => (done?.run(), showDraft({ draft, error })), saved)
   }
 
-  /** Refresh: in feeds, fetches the feeds first (the server otherwise does so every half hour), then reloads the list. */
   async function refresh() {
     if (inFeeds) await call('POST /api/feeds/refresh', { path: view.folder || 'INBOX' }).catch((e) => notify(e.message))
-    // While reading, merge so the open conversation stays; in Unread, read conversations remain for J and K.
     load(reading ? 'merge' : 'replace')
     refreshUnread()
     if (inFeeds) refreshFolders().catch(() => {})
@@ -315,17 +271,14 @@ function Main() {
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
-  // Saved searches and the inbox splits made from them.
   const saved = useSearches({ searchFor, markDone })
   const { searches, splitShown } = saved
 
   const runShortcut = (id: string): boolean => shortcut(id, scope)
 
-  // Separate windows and the links that open them; the outbox for mail waiting on unreachable servers.
   const windows = windowLinks({ ...shared, view, search, current, section, sections })
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, reminders: data.reminders, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
-  // Creating, changing and deleting the user's folders from ⌘K and the sidebar menus.
   const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, pickImport, exportFolder })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
@@ -344,17 +297,13 @@ function Main() {
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
   const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
-  // What of the section a window's title names: the search, or the list, but nothing where the section shows all of itself.
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
   const picked = openThread ? 0 : all ? all.length : threads.filter((t) => checked.has(t.id)).length
-  // Mail-only actions are hidden from the toolbar and palette for feed items, and where the list isn't shown.
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
-  // L labels Gmail conversations: the open one, else the account shown, or in All accounts any Gmail account.
   const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : Boolean(accounts?.some((a) => providerOf(a).labels)))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
-  // A shortcut's first key formatted for hints and tours.
   const kb = (id: string) => {
     const keys = k(id)
     return keys ? <Kbd key={id} keys={keys} /> : ''
@@ -368,7 +317,6 @@ function Main() {
     searches: searches.length,
   })
 
-  // Everything the window builders need: the hooks' results and the values derived from them above.
   const scope: AppScope = {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,

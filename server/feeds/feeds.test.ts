@@ -12,7 +12,6 @@ import * as reading from './reading.ts'
 import * as feedsFetching from './fetching.ts'
 import * as feedsFolders from './folders.ts'
 
-// The tests' own handles on feeds.db know `fold`, which its triggers use, as feeds.ts gives its own.
 class DatabaseSync extends Sqlite {
   constructor(...args) {
     super(...args)
@@ -20,7 +19,6 @@ class DatabaseSync extends Sqlite {
   }
 }
 
-// A web server for feeds: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
 let asked
 let base
@@ -49,14 +47,12 @@ beforeEach(() => {
 })
 afterEach(() => (store.close(), setLanguage('en')))
 
-/** An RSS feed with items numbered `from` to `to`, the newest first, a day apart. */
 function rss(to, from = 1, title = 'Example') {
   const items = []
   for (let n = to; n >= from; n--) {
     items.push(`<item><title>Post ${n}</title><link>${base}/posts/${n}</link><guid>post-${n}</guid>
       <pubDate>${new Date(Date.UTC(2026, 9, n, 8)).toUTCString()}</pubDate><description>&lt;p&gt;Words of post ${n}&lt;/p&gt;</description></item>`)
   }
-  // The site is the test server, which a feed's icon is looked for on.
   return `<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><link>${base}/</link>${items.join('')}</channel></rss>`
 }
 const subjects = (list) => list.map((m) => m.subject)
@@ -67,19 +63,15 @@ describe('following feeds', () => {
     const feed = await feedsFollowing.subscribe(`${base}/feed.xml`)
     expect(feed).toMatchObject({ url: `${base}/feed.xml`, title: 'Example', siteUrl: `${base}/`, error: null, icon: null })
     expect(store.list()).toEqual([feed])
-    // All fifteen show; the five before the newest ten are read, with what they say.
     const { messages, next } = reading.page('INBOX')
     expect(subjects(messages)).toEqual(['Post 15', 'Post 14', 'Post 13', 'Post 12', 'Post 11', 'Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
     expect(messages.map((m) => m.seen)).toEqual([...Array(10).fill(false), ...Array(5).fill(true)])
     expect((await reading.message(messages[14].uid)).text).toContain('Words of post 1')
-    // Read now, they stay as long as anything read today, however old they are.
     feedsFetching.forgetOld()
     expect(reading.page('INBOX').messages).toHaveLength(15)
     expect(next).toBeNull()
-    // Each row has the page it is about, for ⇧O to open without reading it.
     expect(messages[0].link).toMatch(/\/posts\/15$/)
     expect(reading.unread()).toEqual({ INBOX: 10, today: 0, [feed.id]: 10 })
-    // Windows has no such modes: there a file is the user's by the ACL of the folder it is in.
     if (process.platform !== 'win32') expect(statSync(join(dir, 'feeds.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -101,7 +93,6 @@ describe('following feeds', () => {
     pages['/posts.rss'] = { body: rss(2, 1, 'Posts') }
     pages['/comments.xml'] = { body: rss(1, 1, 'Comments') }
     pages['/rss.xml'] = { body: rss(1, 1, 'Podcast') }
-    // WordPress sends its usual paths on to the feed it names.
     pages['/feed'] = { status: 301, headers: { location: '/posts.rss' } }
     await feedsFollowing.subscribe(`${base}/comments.xml`)
     expect(await feedsFollowing.discover(`${base}/`)).toEqual([
@@ -158,7 +149,6 @@ describe('following feeds', () => {
     pages['/feed.xml'] = { body: rss(5), etag: '"v2"' }
     expect((await feedsFetching.refresh(id)).shown).toBe(2)
     expect(subjects(reading.page(id).messages)).toEqual(['Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
-    // An item the feed lists again is the one kept, whatever was done with it.
     const [five] = reading.page(id).messages
     reading.move(id, [five], { role: 'trash' })
     expect((await feedsFetching.refresh(id)).shown).toBe(0)
@@ -168,7 +158,6 @@ describe('following feeds', () => {
   })
 
   it('pages after the last item listed', async () => {
-    // A feed followed anew shows only its newest items; those it brings later all show.
     pages['/long.xml'] = { body: rss(10) }
     const { id } = await feedsFollowing.subscribe(`${base}/long.xml`)
     pages['/long.xml'] = { body: rss(60) }
@@ -176,7 +165,6 @@ describe('following feeds', () => {
     const first = reading.page('unread')
     expect(first.messages).toHaveLength(50)
     expect(first.left).toBe(10)
-    // Reading the first forty takes them out of Unread; the next page is still the ten after the fifty.
     reading.setFlag(first.messages.slice(0, 40).map((m) => m.uid), 'seen', true)
     const second = reading.page('unread', first.next)
     expect(subjects(second.messages)).toEqual(['Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
@@ -198,14 +186,12 @@ describe('following feeds', () => {
       pages['/a.xml'] = { body: rss(3, 1, 'A') }
       pages['/b.xml'] = { body: rss(4, 1, 'B') }
       asked = []
-      // Just followed, they were fetched a moment ago.
       expect((await feedsFetching.soon(a.id)).shown).toBe(0)
       expect(asked).toEqual([])
       const later = Date.now() + 3 * 60_000
       expect((await feedsFetching.soon(a.id, later)).shown).toBe(1)
       expect(asked.map((x) => x.path)).toEqual(['/a.xml'])
       expect(told).toBe(1)
-      // All feeds fetches the others; the one just fetched waits.
       const db = new DatabaseSync(join(dir, 'feeds.db'))
       db.prepare('UPDATE feeds SET checked = ? WHERE url = ?').run(new Date(Date.now() - 3 * 60_000).toISOString(), `${base}/b.xml`)
       db.close()
@@ -262,7 +248,6 @@ describe('following feeds', () => {
     reading.setFlag([reading.page(id).messages.find((m) => m.subject === 'Post 3').uid], 'seen', true)
     await feedsFollowing.changeAddress(id, `${base}/curated.xml`)
     expect(store.list()).toEqual([expect.objectContaining({ id, url: `${base}/curated.xml`, title: 'Mine', folder: 'Reading', error: null })])
-    // Post 3, in both, stays as it was; the two new to it show unread.
     const { messages } = reading.page(id)
     expect(messages.map((m) => [m.subject, m.seen])).toEqual([['Post 5', false], ['Post 4', false], ['Post 3', true], ['Post 2', false], ['Post 1', false]])
     asked = []
@@ -302,7 +287,6 @@ describe('following feeds', () => {
     expect(reading.search('INBOX', 'post in:anywhere')).toHaveLength(6)
     expect(reading.unread()).toEqual({ INBOX: 6, today: 0, [a.id]: 2, [b.id]: 3, [c.id]: 1, 'folder:Tech': 5, 'folder:Art': 1 })
 
-    // Opening a folder fetches its feeds, and only those.
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     db.prepare('UPDATE feeds SET checked = ?').run(new Date(Date.now() - 3 * 60_000).toISOString())
     db.close()
@@ -316,7 +300,6 @@ describe('following feeds', () => {
     feedsFolders.moveToFolder(c.id, '')
     expect(reading.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Art', 'Tech'])
     expect(store.list().find((f) => f.id === c.id)?.folder).toBeNull()
-    // A folder named in another case is the same folder, by the name it has.
     feedsFolders.moveToFolder(c.id, 'art')
     expect(store.list().find((f) => f.id === c.id)?.folder).toBe('Art')
   })
@@ -351,7 +334,6 @@ describe('following feeds', () => {
     ])
     expect(feedsFollowing.exportOpml()).toContain('<outline text="Later" title="Later">')
 
-    // A folder is found by its name whatever the case, and a feed that is not there makes none.
     feedsFolders.moveToFolder(a.id, 'Tech')
     feedsFolders.deleteFolder('tech')
     expect(store.list().find((f) => f.id === a.id)?.folder).toBeNull()
@@ -402,7 +384,6 @@ describe('fetching as the sites ask', () => {
     pages['/for-now.xml'] = { body: rss(2, 1, 'Moving') }
     const feed = await feedsFollowing.subscribe(`${base}/for-now.xml`)
     const moved = await feedsFollowing.subscribe(`${base}/old.xml`)
-    // Followed by the address it answers at.
     expect(moved.url).toBe(`${base}/new.xml`)
 
     pages['/for-now.xml'] = { status: 302, body: '', headers: { location: `${base}/elsewhere.xml` } }
@@ -419,7 +400,6 @@ describe('fetching as the sites ask', () => {
     pages['/feed'] = { status: 302, body: '', headers: { location: `${base}/feed?session=abc` } }
     pages['/feed?session=abc'] = { body: rss(2) }
     expect((await feedsFollowing.subscribe(`${base}/feed`)).url).toBe(`${base}/feed`)
-    // A page that names the feed, and the feed sent on for now from the address it names.
     pages['/blog'] = { type: 'text/html', body: `<html><head><link rel="alternate" type="application/rss+xml" href="/posts"></head></html>` }
     pages['/posts'] = { status: 307, body: '', headers: { location: `${base}/posts?token=1` } }
     pages['/posts?token=1'] = { body: rss(2, 1, 'Posts') }
@@ -435,7 +415,6 @@ describe('fetching as the sites ask', () => {
     await feedsFetching.refresh(feed.id)
     expect(subjects(reading.page('INBOX').messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     expect(subjects(reading.page('unread').messages)).toEqual(['Post 3'])
-    // Again, and with the one kept first gone from the top.
     pages['/same.xml'] = { body: same(4, 3, 2, 1) }
     await feedsFetching.refresh(feed.id)
     expect(subjects(reading.page('unread').messages)).toEqual(['Post 4', 'Post 3'])
@@ -509,10 +488,8 @@ describe('feed items as messages', () => {
     const read = await reading.message(three.uid)
     expect(read.html).toContain('Feeds keep the web open')
     expect(read.html).not.toContain('Footer')
-    // Its pictures and links still point at the site.
     expect(read.html).toContain(`src="${base}/pictures/3.png"`)
     expect(read.html).toContain(`href="${base}/posts/more"`)
-    // Search finds what only the article says.
     expect(subjects(reading.search('INBOX', 'anyone'))).toEqual(['Post 3'])
     await reading.message(three.uid)
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
@@ -532,7 +509,6 @@ describe('feed items as messages', () => {
 
   it('shows what the feed sent at once while a slow page is fetched', async () => {
     const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
-    // As Techmeme's pages take seconds to come.
     pages['/posts/3'] = { type: 'text/html', after: 3000, body: `<html><body><article><p>Words of post 3. ${words}</p><p>${words}</p></article></body></html>` }
     const [three] = reading.page('INBOX').messages
     const started = Date.now()
@@ -550,7 +526,6 @@ describe('feed items as messages', () => {
     pages['/posts/3'] = { type: 'text/html', body: `<html><body><article><p>Words of post 3. ${words}</p><p>${words}</p></article></body></html>` }
     pages['/posts/2'] = pages['/posts/3']
     const [three, two] = reading.page('INBOX').messages
-    // One whose article was fetched before shows the feed's again.
     expect((await reading.message(three.uid)).html).toContain('Feeds keep the web open')
     feedsFollowing.setArticles(feed.id, false)
     expect(store.list()[0].articles).toBe(false)
@@ -570,7 +545,6 @@ describe('feed items as messages', () => {
     await reading.message(three.uid)
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
 
-    // Post 2's page answers 404, which is an answer: it is not asked for again.
     expect((await reading.message(two.uid)).html).toBe('<p>Words of post 2</p>')
     await reading.message(two.uid)
     expect(asked.filter((a) => a.path === '/posts/2')).toHaveLength(1)
@@ -609,7 +583,6 @@ describe('feed items as messages', () => {
   })
 
   it('shows what a linked post says rather than the page it links to', async () => {
-    // Daring Fireball's Atom: the alternate link is the page written about, elsewhere, and the related one the post itself.
     const said = 'Patel and Johnson are fair and astute, but far more positive about the phone than me.'
     const quoted = `<blockquote><p>${said}</p></blockquote>`
     pages['/linked.xml'] = {
@@ -620,7 +593,6 @@ describe('feed items as messages', () => {
         <id>tag:linked,2026:1</id><published>2026-10-23T16:52:56Z</published>
         <content type="html">${quoted.replace(/</g, '&lt;')}</content></entry></feed>`,
     }
-    // The review quotes the words the post does, and has many more.
     const review = 'The phone folds, and every time you open it you rotate it. '.repeat(40)
     pages['/review'] = { type: 'text/html', body: `<html><body><article><p>${said}</p><p>${review}</p></article></body></html>` }
     pages['/linked/review'] = { type: 'text/html', body: `<html><body><article>${quoted}</article></body></html>` }
@@ -632,7 +604,6 @@ describe('feed items as messages', () => {
     expect(read).toMatchObject({ link: `${base}/linked/review`, external: `http://localhost:${server.address().port}/review` })
     expect(asked.some((a) => a.path === '/review')).toBe(false)
 
-    // One kept before, with the review as its link and its article, is put right when the feed is read again.
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     db.prepare("UPDATE items SET link = ?, external = NULL, article = '<p>The review</p>', text = 'The review' WHERE uid = ?").run(read.external, item.uid)
     db.close()
@@ -801,13 +772,11 @@ describe('feed items as messages', () => {
 
   it('keeps an item a month after it is read', () => {
     const [three, two, one] = reading.page('INBOX').messages
-    // Post 1 is from 1 October, and read on 1 December: it stays until a month after that.
     reading.setFlag([one.uid], 'seen', true, new Date('2026-12-01T00:00:00Z'))
     feedsFetching.forgetOld(new Date('2026-12-15T00:00:00Z').getTime())
     expect(subjects(reading.page(store.list()[0].id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     feedsFetching.forgetOld(new Date('2027-01-05T00:00:00Z').getTime())
     expect(subjects(reading.page(store.list()[0].id).messages)).toEqual(['Post 3', 'Post 2'])
-    // Read again after it was unread, the month counts from then.
     reading.setFlag([two.uid], 'seen', true, new Date('2026-12-01T00:00:00Z'))
     reading.setFlag([two.uid], 'seen', false)
     reading.setFlag([two.uid], 'seen', true, new Date('2027-01-04T00:00:00Z'))
@@ -820,7 +789,6 @@ describe('feed items as messages', () => {
     const [three, two, one] = reading.page('INBOX').messages
     reading.setFlag([one.uid, two.uid], 'seen', true, new Date('2026-10-05T00:00:00Z'))
     reading.setFlag([two.uid], 'starred', true)
-    // Post 1 is from 1 October; by 15 November it has been read for more than a month. Post 3 is not read.
     feedsFetching.forgetOld(new Date('2026-10-20T00:00:00Z').getTime())
     expect(subjects(reading.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     feedsFetching.forgetOld(new Date('2026-11-15T00:00:00Z').getTime())
@@ -831,7 +799,6 @@ describe('feed items as messages', () => {
   })
 })
 
-// The smallest PNG, and the start of an ICO file.
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
 const ICO = Buffer.from('0000010001001010000001002000', 'hex')
 
@@ -886,7 +853,6 @@ describe('icons', () => {
     pages['/hop.png'] = { status: 302, headers: { location: `${elsewhere}/touch.png` }, body: '' }
     pages['/'] = { type: 'text/html', body: `<head><link rel="icon" href="/hop.png"></head>` }
     expect((await feedsFollowing.subscribe(`${base}/feed.xml`).catch(() => ({ icon: null }))).icon).toBeNull()
-    // Nor by a name that leads inside, checked as it is connected to.
     pages['/hop.png'] = { status: 302, headers: { location: `http://localhost.:${server.address().port}/touch.png` }, body: '' }
     expect((await feedsFollowing.subscribe(`${base}/feed.xml`).catch(() => ({ icon: null }))).icon).toBeNull()
     expect(asked.map((a) => a.path)).not.toContain('/touch.png')
@@ -934,18 +900,15 @@ describe('OPML', () => {
     expect(subjects(reading.page(`${a.id}`).messages)).toHaveLength(8)
     expect(reading.unread()[a.id]).toBe(3)
     expect(store.list().find((f) => f.id === known.id)?.title).toBe('B')
-    // The folder the file puts a feed in comes with it; one followed already stays where it was.
     expect(a.folder).toBe('News')
     expect(store.list().find((f) => f.id === known.id)?.folder).toBeNull()
   })
 
-  // It knew a feed followed already by the English of its error; the error is in German now where Dispatch is.
   it('counts a feed followed already as known', async () => {
     setLanguage('de')
     pages['/b.xml'] = { body: rss(2, 1, 'B') }
     await feedsFollowing.subscribe(`${base}/b.xml`)
     await expect(feedsFollowing.subscribe(`${base}/b.xml`)).rejects.toThrow('Du folgst B schon.')
-    // Listed by its page, it turns out to be the feed followed already.
     pages['/b.html'] = { type: 'text/html', body: `<html><head><link rel="alternate" type="application/rss+xml" href="${base}/b.xml"></head></html>` }
     const opml = `<opml version="2.0"><body><outline type="rss" text="B again" xmlUrl="${base}/b.html"/></body></opml>`
     expect(await feedsFollowing.importOpml(opml)).toEqual({ added: 0, known: 1, failed: [] })
@@ -998,7 +961,6 @@ describe('the database', () => {
     store.open(join(file, '..'))
     expect(store.list()).toEqual([{ id: 'f1', url: 'https://old.example/feed', title: 'Old', siteUrl: null, checked: null, error: null, icon: null, folder: null, articles: true }])
     expect(feedsFetching.icon('f1')).toBeNull()
-    // There is no Done any more: what was done is read, and in its feed.
     expect(reading.page('f1').messages.map((m) => [m.subject, m.seen])).toEqual([
       ['Not done', false],
       ['Done before', true],

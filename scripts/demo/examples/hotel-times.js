@@ -1,8 +1,5 @@
-// A stay whose mail says when to check in and out shows those times in the calendar: a check-in and a check-out at their
-// hours, besides its nights all day, each opening the stay.
 async ({ sleep, until, $, say, click, row, deliver, pointAt, button }) => {
   const seen = []
-  // This week's Wednesday, from which the seed counts its days, as the calendar's weeks begin on Sunday.
   const today = new Date()
   const on = (day) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + 3 + day)
   const pad = (n) => String(n).padStart(2, '0')

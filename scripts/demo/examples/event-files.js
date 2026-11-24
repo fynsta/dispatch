@@ -1,5 +1,3 @@
-// The Drive files a Google event links to show with it, and a file from this Mac added in the editor goes to Drive for
-// the event to link to. Run with PROVIDERS=1, for the Google account whose calendar and Drive the stand-ins answer.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -18,7 +16,6 @@ async ({ sleep, until, $, say, press, keydown, click }) => {
   await press('E', () => key('e'))
   await until('the editor', () => $('.event-editor .event-row-files'))
   await say('Add a file puts one from this Mac in Drive, for the event to link to', 2600)
-  // In place of the file picker: the slides Anna asked for.
   const input = $('.event-editor input[type=file]')
   input.click = () => {
     const picked = new DataTransfer()
@@ -35,7 +32,6 @@ async ({ sleep, until, $, say, press, keydown, click }) => {
   await until('the event with the slides', () => files('.event-detail').includes('Northwind slides.pdf'))
   seen.push(`files after saving: ${files('.event-detail').join(', ')}`)
   await say('Saved, Google Calendar links to it too', 2600)
-  // What Google was given, which the backend's log prints as demo-calendar.
   await sleep(2500)
   return seen
 }

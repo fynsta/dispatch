@@ -9,13 +9,6 @@ import { forgetGraphFolders } from './graphmail.ts'
 import { filters, forgetLabels, labels, saveFilter } from './mailbox.ts'
 import { providerOf } from './providers.ts'
 
-/*
- * What Dispatch keeps of folders by their path: their colors (Gmail's label colors, which Gmail shows too; elsewhere,
- * where folders have none, kept in Dispatch), the sidebar's order and folding, and filters that move mail to them, all
- * following a folder that is renamed or deleted.
- */
-
-/** The account's folder colors by path: Gmail's label colors, otherwise those set in Dispatch. */
 export async function folderColors(account: Account): Promise<Record<string, string>> {
   if (providerOf(account).labels) {
     try {
@@ -28,13 +21,11 @@ export async function folderColors(account: Account): Promise<Record<string, str
   return settings().folderColors?.[account.id] ?? {}
 }
 
-/** `color` if it is one of FOLDER_COLORS, or null for none; throws otherwise. */
 export function folderColor(color: unknown) {
   if (color !== null && !folderColorOf(color)) throw new Error(t('That is not one of the colors a folder can have.'))
   return color as string | null
 }
 
-/** Sets a folder's color (one of FOLDER_COLORS, or null for none): in Gmail for a label, otherwise in Dispatch. */
 export async function setFolderColor(account: Account, path: string, color: string | null) {
   const choice = folderColorOf(folderColor(color))
   if (providerOf(account).labels) {
@@ -52,17 +43,11 @@ export async function setFolderColor(account: Account, path: string, color: stri
 
 type Moved = { from: string; to: string | null }[]
 
-/** Where each path is after `moved`: its new path, null for a folder deleted, or itself. */
 export function pathAfter(moved: Moved) {
   const changed: Map<string | null | undefined, string | null> = new Map(moved.map((m) => [m.from, m.to]))
   return (path: string | null | undefined) => (changed.has(path) ? changed.get(path) : path)
 }
 
-/**
- * Updates what Dispatch keeps by folder path after folders were renamed or deleted (`moved` is [{ from, to }], `to` null
- * for a deletion): the colors it stores, the sidebar order and which folders are folded. Gmail and Outlook identify
- * labels and folders by ID, which survives a rename, so a Gmail label keeps its color.
- */
 export function pathsChanged(account: Account, moved: Moved) {
   forgetLabels(account.id)
   forgetGraphFolders(account.id)
@@ -82,10 +67,6 @@ export function pathsChanged(account: Account, moved: Moved) {
   })
 }
 
-/**
- * Updates everything that refers to folders by path once the server has renamed or deleted them: what `pathsChanged`
- * does, and filters that move mail to those folders where Dispatch or a Sieve script holds them.
- */
 export async function foldersChanged(account: Account, moved: Moved) {
   pathsChanged(account, moved)
   const after = pathAfter(moved)

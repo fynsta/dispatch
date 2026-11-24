@@ -2,10 +2,6 @@ import { useState, type DragEvent } from 'react'
 import { reordered, type TaskMode } from './tasks'
 import type { Task } from '../../../server/api/tasks.js'
 
-/**
- * Dragging a task to another place among those of its group (`key`), as `order` then saves: `row` gives where the one
- * dragged would land over a task, and the handlers of what starts the drag (`grip`) and what takes it (`target`).
- */
 export function useReorderDrag(order: (ids: string[]) => void) {
   const [dragging, setDragging] = useState<{ id: string; group: string; over: string | null } | null>(null)
 

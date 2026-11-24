@@ -3,15 +3,10 @@ import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
 import { clamp } from '../../../server/numbers.ts'
 import { stepped } from '../listKeys'
 
-/**
- * ⌘F in the reader: finds in every message of the conversation, in `box`; `openAll` opens the folded messages as soon as
- * there is a query. The query is kept for the next time find opens.
- */
 export function useConversationFind(box: RefObject<HTMLElement | null>, pane: () => HTMLElement | null | undefined, openAll: () => void) {
   const [finding, setFinding] = useState({ open: false, query: '', matchCase: false })
   const [matches, setMatches] = useState<PageMatch[]>([])
   const [match, setMatch] = useState(-1)
-  // Incremented whenever the displayed content changes (a message loads or opens) so find searches again.
   const [changed, setChanged] = useState(0)
   const [asked, setAsked] = useState(0)
   const field = useRef<HTMLInputElement>(null)
@@ -43,8 +38,6 @@ export function useConversationFind(box: RefObject<HTMLElement | null>, pane: ()
     if (finding.open) (field.current?.focus(), field.current?.select())
   }, [asked])
 
-  // Searches again when the query or the displayed content changes: for a new query it starts at the first match,
-  // otherwise it keeps the current one.
   useEffect(() => {
     const container = box.current
     if (!finding.open || !container) return
@@ -55,7 +48,6 @@ export function useConversationFind(box: RefObject<HTMLElement | null>, pane: ()
     looked.current = searched
   }, [finding, changed])
 
-  // The content changes as messages load and open; the frames say when their mail is in (`frameReady`).
   useEffect(() => {
     const container = box.current
     if (!finding.open || !container) return
@@ -73,7 +65,6 @@ export function useConversationFind(box: RefObject<HTMLElement | null>, pane: ()
     return () => unmark(container)
   }, [finding.open, matches, match])
 
-  // Scrolls the current match into view, once per change of match.
   useEffect(() => {
     const scroller = pane()
     if (finding.open && matches[match] && scroller) reveal(matches[match], scroller)

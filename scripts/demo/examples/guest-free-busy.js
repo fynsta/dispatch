@@ -1,5 +1,3 @@
-// When guests are free: the event editor shows the day of each guest and the user, the event across it, who is busy
-// then, whose calendar can't be seen, and moves the event to the next time all are free.
 async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -20,7 +18,7 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
   await until('the event editor', () => $('form[aria-label="New event"]'), 10000).catch(() => null)
 
   const guests = $('.event-editor input[aria-label="Guests"]')
-  // The window filmed offscreen gets no focus events of its own, which the field needs to keep what is typed in it.
+  // An offscreen window gets no focus events of its own, which the field needs to keep what is typed in it.
   guests.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
   for (const name of ['anna', 'tom', 'lena']) {
     await typeIn(guests, name, 70)
@@ -46,7 +44,6 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
   await say('A click on the day moves it there too')
   const track = document.querySelectorAll('.guest-times-track')[1]
   const box = track.getBoundingClientRect()
-  // Just after 13:00, when Anna is busy, on a day drawn from 8 to 19.
   await click(track, { clientX: box.left + (5.15 / 11) * box.width, clientY: box.top + box.height / 2 })
   await until('busy', () => /Busy/.test(status() ?? ''), 10000).catch(() => null)
   seen.push(`clicked, at ${start()}: ${status()}`)

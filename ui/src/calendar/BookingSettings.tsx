@@ -35,11 +35,6 @@ const today = () => {
   return { from: day, to: day }
 }
 
-/**
- * Settings → Booking, available once Dispatch is linked to a server with a public address (see AVAILABILITY.md):
- * the booking link, bookable hours and lengths, which calendars count as busy, the calendar bookings go into, and the
- * page text. Every change is saved and sent to the server immediately.
- */
 export function BookingSettings({ calendars, accounts, onCopy }: { calendars: CalendarInfo[]; accounts: Account[]; onCopy: (url: string) => void }) {
   const [state, setState] = useState<BookingState | null>(null)
   const [writable, setWritable] = useState<CalendarInfo[]>([])
@@ -83,7 +78,6 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
 
   const setHours = (day: number, ranges: [string, string][]) => save({ hours: { ...s.hours, [day]: ranges } })
   const lengths = [15, 20, 30, 45, 60, 90, 120]
-  // Stored only where it differs from the default (shown calendars count, hidden ones don't), so calendars added later follow the default.
   const counts = (c: CalendarInfo) => s.busy?.[c.id] ?? !c.hidden
   function setCounts(c: CalendarInfo, on: boolean) {
     const busy = { ...s.busy }

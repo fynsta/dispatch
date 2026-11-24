@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { describe as describeTime, type Choice } from '../times'
 import { When } from './When'
 
-// Wednesday 21 October 2026, 10:15.
 const now = new Date(2026, 9, 21, 10, 15)
 const choices: Choice[] = [
   { label: 'Tomorrow', at: new Date(2026, 9, 22, 8) },
@@ -106,7 +105,6 @@ describe('When', () => {
 
   it('leaves the keys of an input method’s composition to it', () => {
     const { log } = setup()
-    // As Chromium sends them with an input method: isComposing, and keyCode 229 whatever the key (fireEvent sends neither unless told).
     for (const key of ['Enter', 'Escape', 'ArrowDown']) fireEvent.keyDown(screen.getByRole('textbox'), { key, isComposing: true, keyCode: 229 })
     expect(log).toEqual([])
   })

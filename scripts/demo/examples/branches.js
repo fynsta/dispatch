@@ -1,6 +1,3 @@
-// Stills of a conversation that branched, a reply to its first message after others had answered it: the inbox's row,
-// the reader by time, as a tree and in lanes, Settings → Appearance with its drawings, and the list with each
-// conversation's messages, as Outlook has it.
 async ({ sleep, until, $, row, shot, click, keydown }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

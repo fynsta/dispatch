@@ -23,15 +23,10 @@ import { contacts as mailContacts } from '../mail/correspondents.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { msOf } from '../text/dates.ts'
 
-// What the person panel shows (see PERSON.md): who someone is, from the contacts saved.ts reads, and what you have to
-// do with each other, from the local mail cache of every account, without asking a server.
-
-const CONVERSATIONS = 8 // the panel shows five after leaving out the open one, which may be any of these
+const CONVERSATIONS = 8
 const FILES = 6
 const EVENTS = 3
-// Group members listed in the panel.
 const MEMBERS = 50
-/** Mail totals with one person, for the panel and Contacts. */
 type Tally = {
   address: string
   names: string[]
@@ -43,10 +38,8 @@ type Tally = {
   lastYou: string | null
   lastThem: { date: string; waits: boolean } | null
 }
-/** Addresses; a message's sender may have none. */
 type Addresses = Set<string | undefined>
 
-/** Everything the person panel shows for `address`. */
 export async function personOf(address: string) {
   address = addressKey(address)
   const accounts = listAccounts()
@@ -54,7 +47,6 @@ export async function personOf(address: string) {
   const profile = (await profileOf(address).catch(() => undefined)) ?? {}
   const contact = (await savedContacts().catch(() => new Map())).get(address)
   const saved = Boolean(contact)
-  // Mail with any of their addresses counts as mail with them.
   const others = addressesOfProfile(address, profile, own).filter((a) => a !== address)
   const theirs = new Set([address, ...others])
   const seen = new Set()
@@ -68,12 +60,9 @@ export async function personOf(address: string) {
   const isThem = (p?: { address?: string }) => theirs.has(p?.address?.toLowerCase() as string)
   const fromThem = messages.filter((m) => isThem(m.from))
   const fromYou = messages.filter((m) => own.has(m.from?.address?.toLowerCase()))
-  // Each of their addresses with the date of the latest message from or to it, newest first.
   const used = [...theirs]
     .map((a) => ({ address: a, last: messages.find((m) => m.from?.address?.toLowerCase() === a || m.to.some((p) => p.address?.toLowerCase() === a))?.date ?? null }))
     .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
-  // Their newest message waits for an answer when it is in the inbox, was sent to you, is neither bulk nor answered,
-  // you haven't written since, and it isn't marked as needing none.
   const newest = fromThem[0]
   const waiting =
     newest &&
@@ -85,7 +74,6 @@ export async function personOf(address: string) {
       ? cached.inInbox(newest.accountId, newest.messageId)
       : null
 
-  // Meeting mail isn't a conversation; the meeting is listed under their meetings.
   const conversations = []
   for (const group of conversationsOf(messages.filter((m) => !m.meeting), (m) => m.accountId)) {
     conversations.push({
@@ -100,28 +88,22 @@ export async function personOf(address: string) {
     .flatMap((m) => m.files.map((f: { name: string; size: number; type: string }) => ({ ...f, date: m.date, fromYou: own.has(m.from?.address?.toLowerCase()), message: strip(m) })))
     .slice(0, FILES)
 
-  // A group address shows its kind, and its members where a directory knows them.
   const known = (await groupAddresses().catch(() => [])).find((g) => g.address === address)
   const members = known ? await groupMembers(address).catch(() => null) : null
-  // For a Microsoft group whose members the account can't read yet: the account an admin has to allow.
   const allowing = known && !members ? await membersAllowed(address).catch(() => null) : null
   const group = known && {
     kind: known.kind,
     size: members?.length ?? known.size,
     members: members?.slice(0, MEMBERS) ?? null,
-    // Whether one of your addresses is a member; null when the members are unknown.
     you: members ? members.some((m) => own.has(m.address)) : null,
     ...(allowing && !allowing.allowed && { allow: allowing.account }),
   }
 
-  // An address many people send through (GitHub's, say) has no name of its own; each message's name is shown instead.
-  // A Google other contact gathered under it is just as mixed.
   const relay = many(fromThem.map((m) => m.from.name))
   const bulk = fromThem.length > 0 && fromThem.every((m) => m.bulk)
   const mailIn = [...new Set<string>(messages.map((m) => m.accountId))]
   return {
     address,
-    // A saved contact keeps its saved name.
     name: relay
       ? ''
       : (group && known.name) || (saved && profile.name) || mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
@@ -133,17 +115,13 @@ export async function personOf(address: string) {
     organization: profile.organization ?? null,
     title: profile.title ?? null,
     department: profile.department ?? null,
-    // Whether an account has them among its saved contacts.
     saved,
-    // Name of the account or book holding their contact, when Edit contact can change it.
     savedIn: contact?.place ? placeName(contact.place) || null : null,
-    // Names of the places holding linked copies (links.ts).
     syncedWith: contact?.place ? linkedWith(recordId(contact.place)).map(placeName).filter(Boolean) : [],
     mailIn,
     copyTo: saved && !relay && !bulk && !group ? await copyPlaces(address, [...theirs], mailIn).catch(() => []) : [],
     details: contact?.details ?? null,
     domain: workDomain(address),
-    // Only mailing-list or automated mail: nothing to act on between you.
     bulk,
     count: messages.length,
     since: messages.at(-1)?.date ?? null,
@@ -153,16 +131,10 @@ export async function personOf(address: string) {
     conversations: conversations.map((c) => ({ ...c, latest: strip(c.latest) })),
     files,
     group: group || null,
-    // True until every account's inbox is fully cached, so the numbers may be incomplete.
     syncing: accounts.some((a) => !cached.folder(a.id, 'INBOX')?.complete),
   }
 }
 
-/**
- * Everyone you have mail with, for Contacts: whoever you have written to in any account, plus saved contacts, who often
- * have no mail yet. Each has the name they go by, the mail exchanged and the date of the last; newest first, saved
- * contacts without mail after, by name.
- */
 export async function contactsOf() {
   const accounts = listAccounts()
   const own: Addresses = await everyOwnAddress()
@@ -171,19 +143,16 @@ export async function contactsOf() {
   const contacts: Correspondent[] = []
   for (const addresses of together(saved, own)) {
     const merged = addresses.map((a) => people.get(a) ?? blank(a)).reduce(merge)
-    // The address they last wrote from or to stands for them; without mail, the contact's first.
     const main = addresses.map((a) => people.get(a)).filter((p): p is Tally => Boolean(p)).sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))[0]?.address ?? addresses[0]
     contacts.push(contact({ ...merged, address: main }, saved.get(main) ?? saved.get(addresses.find((a) => saved.has(a))!), addresses.filter((a) => a !== main)))
     for (const a of addresses) people.delete(a)
   }
-  // Someone you never wrote to appears only if saved; the rest is mostly lists, receipts and strangers.
   for (const person of people.values()) if (person.fromYou) contacts.push(contact(person, undefined, []))
   return contacts.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || (a.name || a.address).localeCompare(b.name || b.address))
 }
 
 const blank = (address: string): Tally => ({ address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null, lastYou: null, lastThem: null })
 
-/** Adds up the mail of two addresses of one person. */
 const merge = (a: Tally, b: Tally): Tally => ({
   address: a.address,
   names: [...a.names, ...b.names],
@@ -196,11 +165,6 @@ const merge = (a: Tally, b: Tally): Tally => ({
   lastThem: [a.lastThem, b.lastThem].filter((l): l is NonNullable<Tally['lastThem']> => Boolean(l)).sort((x, y) => x.date.localeCompare(y.date)).at(-1) ?? null,
 })
 
-/**
- * Recipient suggestions from the cached mail of `accounts` and the people `fetched` from other accounts' servers (as
- * mail.contacts weighs them: 3 per message you wrote to someone, 1 per message from someone), and saved contacts even
- * without mail, by the name saved for them. Weightiest first.
- */
 export async function suggestionsOf(accounts: Account[], fetched: Contact[] = []) {
   const own: Addresses = await everyOwnAddress()
   const saved = await savedContacts().catch(() => new Map<string, Profile>())
@@ -216,10 +180,6 @@ export async function suggestionsOf(accounts: Account[], fetched: Contact[] = []
   return [...people.values()].map((p) => ({ ...p, name: savedName(saved.get(p.address), p.address) || p.name })).sort((a, b) => b.weight - a.weight)
 }
 
-/**
- * Recipient suggestions from every account. Accounts whose inbox is fully in the copy suggest from all their mail there;
- * the others from their newest 500 messages, fetched over IMAP.
- */
 export async function suggestions() {
   const accounts = listAccounts()
   const copied = accounts.filter((account) => cached.folder(account.id, 'INBOX')?.complete)
@@ -227,10 +187,6 @@ export async function suggestions() {
   return suggestionsOf(copied, fetched.flatMap((result) => result.people ?? []))
 }
 
-/**
- * Everyone but `own` in the cached mail of `accounts`, by address: the names they write under and are written to by,
- * and the mail that went to them and came from them.
- */
 function correspondents(accounts: Pick<Account, 'id'>[], own: Addresses) {
   const needsNone = marked()
   const people = new Map<string, Tally>()
@@ -266,7 +222,6 @@ function correspondents(accounts: Pick<Account, 'id'>[], own: Addresses) {
   return people
 }
 
-/** Whom the user has mail with in `accounts`, by the name they go by, the most mail first. */
 export async function mostMailedWith(accounts: Pick<Account, 'id'>[]) {
   const people = [...correspondents(accounts, await everyOwnAddress()).values()]
   return people.map((p) => ({ name: (p.names[0] ?? p.toNames[0] ?? '').trim(), address: p.address, count: p.count })).sort((a, b) => b.count - a.count)
@@ -277,7 +232,6 @@ function contact(person: Tally, profile: Profile | undefined, others: string[]):
   return {
     address: person.address,
     addresses: others,
-    // A saved contact keeps its saved name.
     name: profile?.name || (many(person.names) ? '' : mostOften(person.names) || mostOften(person.toNames)) || '',
     organization: profile?.organization ?? null,
     title: profile?.title ?? null,
@@ -293,14 +247,12 @@ function contact(person: Tally, profile: Profile | undefined, others: string[]):
   }
 }
 
-/** Events on the shown calendars that any of `addresses` organizes or is invited to: the next few (soonest first) and the last few (latest first). */
 function meetingsWith(addresses: Iterable<string>, now = new Date()) {
   const found = new Map()
   for (const address of addresses) {
     try {
       for (const o of searchEvents(`with:${address}`, now)) if (o.status !== 'cancelled') found.set(o.id, o)
     } catch {
-      // No calendar cache, no meetings to show.
     }
   }
   const all = [...found.values()]
@@ -311,13 +263,10 @@ function meetingsWith(addresses: Iterable<string>, now = new Date()) {
   }
 }
 
-/** A message summary without the fields only the panel reads. */
 const strip = ({ files, zone, ...summary }: Summary & { files?: unknown; zone?: unknown }): Summary => summary
 
-/** How a saved contact is named at `address`: its name and the address's label; '' for no saved name or label. */
 const savedName = (profile: Profile | undefined, address: string) => labelled(profile?.name?.trim() ?? '', profile?.labels?.[address])
 
-/** Whether `names` belong to many people rather than one: at least three distinct, none covering half the messages. */
 function many(names: (string | null | undefined)[]) {
   const given = names.map((n) => n?.trim()).filter(Boolean)
   const counts = Map.groupBy(given, (n) => n)

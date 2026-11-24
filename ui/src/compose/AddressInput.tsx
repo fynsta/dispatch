@@ -16,30 +16,20 @@ import { RecipientEditor, type Part } from './RecipientEditor'
 import { toClipboard } from '../clipboard'
 import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.js'
 
-/** Joins recipients into the field's value, each followed by a comma. */
 const listed = (entries: string[]) => entries.map((e) => `${e}, `).join('')
 
-/** A field's value with `entries` added after its chips, before what is being typed. */
 function withRecipients(value: string, entries: string[]) {
   const cut = entriesEnd(value)
   return listed([...entriesIn(value.slice(0, cut)), ...entries]) + value.slice(cut)
 }
 
-/** Another recipients field a chip can be moved to. */
 export type OtherField = { label: string; place: 'above' | 'below'; value: string; onChange: (value: string) => void }
 
-// The chip being dragged, from whichever field: dropped in another, it leaves its own.
 let dragged: { entry: string; index: number; field: HTMLElement; leave: () => void } | null = null
 
 type Suggestion = { kind: 'person'; person: Contact } | { kind: 'group'; group: ContactGroup }
 const suggestionKey = (s: Suggestion) => (s.kind === 'person' ? s.person.address : `group ${s.group.id}`)
 
-/**
- * A recipients field: comma-separated addresses shown as chips, with suggestions from contacts, contact groups and
- * company directories. Picking a contact group adds each member not yet in; a group address (such as a distribution
- * list) is added as itself. A semicolon or pasted line break separates recipients like a comma. Chips are selected
- * with ← and → from the start of the field, edited in place, reordered, and moved to the `others` fields.
- */
 export function AddressInput({
   value,
   onChange,
@@ -54,9 +44,7 @@ export function AddressInput({
   autoFocus?: boolean
   label?: string
   placeholder?: string
-  /** Extra content shown after a chip's name, looked up by address (e.g. a guest's time). */
   aside?: (address: string) => ReactNode
-  /** The fields a chip can move to: ⌥↑ to the nearest above, ⌥↓ to the nearest below, any from its menu. */
   others?: OtherField[]
 }) {
   const [people, setPeople] = useState<Contact[]>([])
@@ -64,7 +52,6 @@ export function AddressInput({
   const [groupAddresses, setGroupAddresses] = useState<Map<string, GroupAddress>>(new Map())
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
-  // Whether the user navigated to a suggestion since the text last changed, rather than it being the default first one.
   const [moved, setMoved] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLSpanElement>(null)
@@ -72,7 +59,6 @@ export function AddressInput({
   const [editing, setEditing] = useState<{ index: number; part: Part } | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; index: number } | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
-  // Where focus goes once a change to the chips has rendered.
   const focusNext = useRef<number | 'input' | null>(null)
   const chipAt = (i: number) => box.current?.querySelector<HTMLElement>(`.recipient[data-index="${i}"]`)
   useLayoutEffect(() => {
@@ -83,7 +69,6 @@ export function AddressInput({
   })
 
   useEffect(() => {
-    // Group addresses not yet among the contacts are suggested too, after the people.
     Promise.all([loadContacts(), loadGroupAddresses()]).then(([found, groups]) => {
       const known = new Set(found.map((c) => c.address))
       setPeople([...found, ...[...groups.values()].filter((g) => !known.has(g.address)).map((g) => ({ name: g.name, address: g.address, weight: 0 }))])
@@ -96,17 +81,14 @@ export function AddressInput({
   const chips = entriesIn(value.slice(0, cut))
   const typed = value.slice(cut)
   const term = typed.trim()
-  // When unfocused, the typed text shows as a chip too, without changing the draft.
   const shown = focused || !term ? chips : [...chips, term]
   const left = focused ? typed.trimStart() : ''
-  // Directories are queried once typing pauses (the server returns none if there are no directories).
   const [found, setFound] = useState<{ term: string; people: Contact[] }>({ term: '', people: [] })
   const asking = open && term.length >= 2 && !term.includes('@') && found.term !== term ? term : null
   useDirectory(asking, (list) => setFound({ term: asking!, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0 })) }))
   const taken = new Set(chips.map(addressIn))
   const knownPeople = open ? suggest(people, typed, taken) : []
   const directoryPeople = open && found.term === term ? found.people.filter((p) => !isTaken(taken, p.address) && !knownPeople.some((k) => k.address === p.address)) : []
-  // Groups whose name starts with the typed text come before the people; groups matching a later word come after.
   const matchingGroups = open ? suggestGroups(groupList, typed, taken) : []
   const leadingGroups = matchingGroups.filter((g) => variants(term).some((v) => fold(g.name).startsWith(v)))
   const matches: Suggestion[] = [
@@ -122,18 +104,16 @@ export function AddressInput({
     setOpen(false)
   }
 
-  /** Handles a text change: what is typed up to a separator becomes chips after those there are; the rest stays in the field. */
   function type(text: string) {
     const end = entriesEnd(text)
     onChange(end ? listed([...chips, ...typedRecipients(text.slice(0, end))]) + text.slice(end).trimStart() : value.slice(0, cut) + text)
   }
 
-  /** Turns the typed text into a chip, if any. */
   function settle() {
     if (term) onChange(listed([...chips, term]))
   }
 
-  /** Pasted line breaks separate addresses; a one-line input would otherwise join them. */
+  // A one-line input would otherwise join pasted lines.
   function paste(e: ClipboardEvent<HTMLInputElement>) {
     const text = e.clipboardData.getData('text/plain')
     if (!/[,;\n]/.test(text.trim())) return
@@ -146,13 +126,11 @@ export function AddressInput({
 
   const remove = (i: number) => setList(shown.filter((_, n) => n !== i))
 
-  /** Takes chip `i` away, then selects the chip at `next` among those left, or the field when none are. */
   function removeSelecting(i: number, next: number) {
     remove(i)
     focusNext.current = shown.length > 1 ? clamp(next, 0, shown.length - 2) : 'input'
   }
 
-  /** Moves chip `from` to stand at `to` among the others. */
   function reorder(from: number, to: number) {
     const list = shown.filter((_, n) => n !== from)
     list.splice(to, 0, shown[from])
@@ -189,7 +167,6 @@ export function AddressInput({
     else if (key === '↵' || key === '⇧↵' || key === 'F2') setEditing({ index: i, part: key === '⇧↵' ? 'address' : 'name' })
     else if (key === '⌘C') copy(i)
     else if (key === 'Esc') input.current?.focus()
-    // A character typed on a chip goes on into the field.
     else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) return (input.current?.focus(), e.stopPropagation())
     else return
     e.preventDefault()
@@ -219,7 +196,6 @@ export function AddressInput({
     e.dataTransfer.setData('text/plain', shown[i])
   }
 
-  /** Shows where a dragged chip would land: before chip `at`, or after the last. */
   function dragOver(e: DragEvent, at: number) {
     if (!dragged) return
     e.preventDefault()
@@ -250,14 +226,12 @@ export function AddressInput({
       else return
     } else if (move(e)) setMoved(true)
     else if (taking) {
-      // A fully typed address is taken as is, not completed to a longer one, unless the user navigated to a suggestion.
       const whole = !moved && isRecipient(term) && !matches.some((m) => m.kind === 'person' && m.person.address.toLowerCase() === term.toLowerCase())
       if (whole) settle()
       else pick(matches[index])
     }
     else if (e.key === 'Escape') setOpen(false)
     else return
-    // Tab takes the address and still goes on to the next field.
     if (e.key === 'Tab') return
     e.preventDefault()
     e.stopPropagation()
@@ -276,7 +250,6 @@ export function AddressInput({
         const valid = isRecipient(entry)
         if (editing?.index === i) return <RecipientEditor key={`${i} ${entry}`} entry={entry} part={editing.part} onDone={(changed, back) => edited(i, changed, back)} />
         return (
-          // A click is kept from the field's <label>, which would move focus on into the field.
           <span
             key={`${i} ${entry}`}
             className="recipient"

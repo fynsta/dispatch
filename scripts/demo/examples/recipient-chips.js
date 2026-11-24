@@ -1,5 +1,3 @@
-// Recipients show as chips: a comma or semicolon makes one of the address typed, addresses pasted between semicolons or
-// on lines each become one, one that isn't an address is marked, ⌫ selects the last and takes it away, and a double-click changes one in place.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, paste, setValue, field, top, act, compose, sent }) => {
   const seen = []
   const chips = (name) => [...field(name).parentElement.querySelectorAll('.recipient')].map((c) => `${c.querySelector('.recipient-name').textContent}${c.hasAttribute('aria-invalid') ? ' (marked)' : ''}`)

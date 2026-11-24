@@ -16,11 +16,6 @@ import { askName } from './shared'
 import { everything } from '../mail/everything'
 import type { SavedSearch } from '../../../server/api/settings.js'
 
-/**
- * Saved searches, stored in settings and listed under Searches in the sidebar and in ⌘K. A search that splits an inbox
- * moves its matches into a list of their own with separate counts (server/mail/splits.ts). `splits` are the splits of
- * the shown inbox; `splitShown` is the one currently displayed.
- */
 export function useSearches({
   searchFor,
   markDone,
@@ -36,11 +31,9 @@ export function useSearches({
   const shownSaved = savedShown(searches, view, search)
   const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list }, refreshUnread)
 
-  /** Puts a saved search before or after another, as dragged among an inbox's splits. */
   const moveSearch = (from: string, to: string, after: boolean) =>
     saveSearches(inOrder(searches, (s) => s.id, moved(searches.map((s) => s.id), from, to, after)))
 
-  // Splits of the shown inbox and the displayed one; if the requested split doesn't exist, the inbox's own list shows.
   const inboxView: View = { account: view.account, folder: view.folder, role: view.role }
   const splits = splitsIn(searches, inboxView)
   const splitShown = splits.find((s) => s.id === view.split)
@@ -49,16 +42,13 @@ export function useSearches({
     if (settingsLoaded && view.split && !splitShown) setView(({ split, ...rest }) => rest)
   }, [settingsLoaded, view.split, splitShown])
 
-  /** Shows the inbox's own list, or one of its splits (⌘1 to ⌘9, tabs, sidebar). */
   function showSplit(id?: string) {
     setReading(false)
     show({ ...inboxView, ...(id && { split: id }) })
   }
 
-  /** Opens the split-off sheet, prefilled with `query`. */
   const splitOff = (query = '') => setOverlay({ name: 'split', query })
 
-  /** Splits the inbox by a search: converts an existing saved search with this query here, or makes a new one, then shows it. */
   function makeSplit({ name, query, notify: loud }: { name: string; query: string; notify: boolean }) {
     const known = searches.find((s) => s.query.trim() === query && splittable(viewOf(s)) && (s.account ?? '') === (inboxView.account ?? ''))
     const split = known ? { ...known, name: name || known.name, split: true, notify: loud } : { ...savedOf(searches, name || query, query, inboxView), split: true, notify: loud }
@@ -68,13 +58,11 @@ export function useSearches({
     notify(t('Split off {name}', { name: split.name }))
   }
 
-  /** Marks every conversation of the split done (up to 5000 messages), not only the loaded ones. */
   async function doneWithAll() {
     const list = threadsOf(await everything({ account: view.account, split: view.split }))
     if (list.length) markDone(list)
   }
 
-  /** ⌘S / ⌘K → Save this search: saves the field's text (or the current search) under a name typed in the palette. */
   function saveSearch() {
     const query = (searchText ?? search).trim()
     if (!query) return notify(t('Search for something first, then save it.'))
@@ -93,10 +81,6 @@ export function useSearches({
     })
   }
 
-  /**
-   * Opens a saved search from the sidebar or ⌘K: runs its query in the view it was saved in (all accounts if that
-   * account is gone); a split search shows its split instead.
-   */
   function openSaved(saved: SavedSearch) {
     const savedView = viewOf(saved)
     const account = mailAccountOf(savedView)
@@ -107,14 +91,12 @@ export function useSearches({
     searchFor(saved.query)
   }
 
-  /** Opens the new-filter sheet for the accounts a search covers, prefilled with its query. */
   function filterIn(where: { account?: string; query: string }) {
     const account = mailAccountOf(where)
     const accountIds = account ? [account] : (accounts ?? []).map((a) => a.id)
     setOverlay({ name: 'new-filter', accountIds, query: where.query })
   }
 
-  /** Describes where a saved search looks, as listed in Settings → Searches. */
   function whereOf(saved: SavedSearch) {
     const account = accountOf(saved.account)
     if (!account) return saved.role ? t('{folder}, all accounts', { folder: roleName(saved.role) }) : t('All accounts')
@@ -122,7 +104,6 @@ export function useSearches({
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
   }
 
-  /** ⌘K commands: open each saved search, make a filter or split from the current one, and clear recent searches. */
   const searchCommands = (): Command[] => [
     ...(search && !inFeeds && !inContacts
       ? [

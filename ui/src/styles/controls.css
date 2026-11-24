@@ -1,6 +1,3 @@
-/* Controls used across the app (choices, rows, checkboxes), files dragged, confirming, warnings before a link, and the event editor. */
-
-/* A group of settings (Group in Controls.tsx): its title, a card of its lines, and what it says as a whole below. */
 .setting-group {
   margin-top: var(--s6);
 }
@@ -19,7 +16,6 @@
   font: 700 var(--text)/1.3 var(--font-display);
 }
 
-/* What the group does as a whole, at the right of its name. */
 .setting-group > h3 > button {
   margin-left: auto;
   font-weight: 400;
@@ -33,7 +29,6 @@
   margin: 0;
 }
 
-/* A hint in the card is about the line above it: no line between them. */
 .setting-group > .settings-card > .hint {
   margin-top: calc(-1 * var(--s2));
   padding-top: 0;
@@ -44,7 +39,6 @@
   margin-top: var(--s2);
 }
 
-/* A choice beside its name, at the right as a switch is; a menu as wide as what it says. */
 .settings-body div.stacked.inline {
   display: flex;
   flex-wrap: wrap;
@@ -67,10 +61,6 @@
   margin-top: var(--s2);
 }
 
-/*
- * Settings' controls, every section alike: a field, a button and a few values to pick from all 36px high, with the same
- * border, corners and ring as they get focus; a checkbox or radio button 16px, in the accent once on.
- */
 .settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .big), select, textarea) {
   width: 100%;
   min-width: 0;
@@ -183,10 +173,6 @@
   opacity: 0.5;
 }
 
-/*
- * A list in Settings, such as the accounts, saved searches, send-as addresses and snippets: a card of rows a line apart,
- * on a tint of its own so that their fields stand out, with what adds one as its last row.
- */
 .settings-body {
   --card: color-mix(in srgb, var(--sidebar) 70%, var(--raised));
   --radius-card: 10px;
@@ -200,7 +186,6 @@
   overflow: hidden;
 }
 
-/* A date's or time's picker opens past its card. */
 .settings-card:has(.date-picker-month, .time-picker-list) {
   overflow: visible;
 }
@@ -214,7 +199,6 @@
   border-top: 1px solid var(--line);
 }
 
-/* A row to open, such as an account: the whole row lights up under the pointer. */
 .settings-card > button:hover {
   background: var(--hover);
 }
@@ -234,14 +218,12 @@
   font-size: var(--text-sm);
 }
 
-/* A checkbox or radio button and what it says, side by side, wherever in Settings it is. */
 .settings-body label.check {
   display: flex;
   align-items: center;
   gap: var(--s2);
 }
 
-/* A snippet's name, ; and all, as one field. */
 .settings-body .snippet-edit .name {
   display: flex;
   align-items: center;
@@ -266,7 +248,6 @@
   background: none;
 }
 
-/* Files dragged over the composer, or over the window with none open: where they go, all over it. */
 .composer.taking-files::after,
 .files-over {
   display: grid;
@@ -293,13 +274,12 @@
   border-radius: var(--radius-lg);
 }
 
-/* A frame, such as a message's, would keep the drag to itself, and its leaving the window from there unheard. */
+/* A frame keeps the drag to itself, so its leaving the window goes unheard */
 .app.taking-files iframe,
 .composer.taking-files iframe {
   pointer-events: none;
 }
 
-/* Conversations dragged together: how many, by the pointer. */
 .drag-count {
   position: fixed;
   top: -100px;
@@ -313,7 +293,6 @@
   white-space: nowrap;
 }
 
-/* A color before a palette item's name; None is a ring. */
 .palette-item > span.dot:first-child {
   flex: none;
   width: 14px;
@@ -335,7 +314,6 @@
   font-size: var(--text-sm);
 }
 
-/* Where it goes, its site large and the rest of the address small. */
 .link-where {
   margin: var(--s1) 0 var(--s3);
   overflow-wrap: anywhere;
@@ -370,13 +348,11 @@
   margin-top: var(--s1);
 }
 
-/* The warning's way to go for good, at its end. */
 .caution-dismiss {
   flex: none;
   margin-left: auto;
 }
 
-/* Where the link under the pointer goes, beside the pointer. */
 .link-tip {
   position: fixed;
   z-index: 1000;
@@ -405,7 +381,6 @@
   white-space: normal;
 }
 
-/* Making and changing events: the editor, and what the event view and the grid add. */
 .sheet.event-editor {
   --event: var(--accent);
   width: min(520px, 92vw);
@@ -430,7 +405,6 @@
   text-transform: uppercase;
 }
 
-/* The calendar, as a pill in its color. */
 .event-calendar-pick {
   position: relative;
   display: inline-flex;
@@ -491,7 +465,6 @@
   opacity: 0.6;
 }
 
-/* Each row: an icon for what it is, and its field, which looks like text until it is pointed at. */
 .event-row {
   display: grid;
   grid-template-columns: 20px 1fr;
@@ -544,7 +517,6 @@
   background: var(--raised);
 }
 
-/* The place's field, with its suggestions under it. */
 .place-field {
   position: relative;
   display: block;
@@ -554,7 +526,6 @@
   display: flex;
 }
 
-/* Guests as chips, with the field after them on their line. */
 .event-editor .event-row-field .address input {
   flex: 1;
   width: auto;
@@ -622,7 +593,6 @@
 }
 
 
-/* The day's text lines up with what is above it, as the editor's and a proposal's do. */
 .event-when-line > .date-picker:first-child {
   margin-left: calc(-1 * var(--s2));
 }
@@ -667,7 +637,6 @@
   align-items: center;
 }
 
-/* A zone to pick (ZonePicker): what it shows, with the menu of zones over it, unseen. */
 .zone-pick {
   position: relative;
   cursor: pointer;
@@ -717,7 +686,6 @@
   border-top: 1px solid var(--line);
 }
 
-/* An event that can be dragged moves; its bottom edge changes how long it is. */
 .event.movable {
   cursor: grab;
   touch-action: none;
@@ -739,7 +707,6 @@
   cursor: ns-resize;
 }
 
-/* The editor's menus and pickers say what they hold, not that they are menus, until pointed at. */
 .event-editor .event-row-field > select {
   appearance: none;
   cursor: pointer;
@@ -755,7 +722,6 @@
   opacity: 0.5;
 }
 
-/* The meeting link: one given, or one Google or Microsoft make. */
 .event-made-link {
   margin: 0;
   padding: 7px 0;
@@ -771,7 +737,6 @@
   margin-top: 2px;
 }
 
-/* While an event is dragged it stays, faded, where it was, and a ghost shows where it goes and when; held with ⌥, it is copied. */
 .event.dragged-from {
   opacity: 0.35;
 }
@@ -795,7 +760,6 @@
   font-weight: 600;
 }
 
-/* Empty time dragged over, which becomes a new event when let go. */
 .day-column.making {
   cursor: ns-resize;
 }
@@ -810,8 +774,6 @@
   box-shadow: var(--shadow);
 }
 
-/* The event editor's reminders: one after another on a line, each a menu like the editor's other fields with its ×, then
-   Add another, and below them what a provider doesn't keep. */
 .event-editor .event-reminders {
   display: flex;
   flex-wrap: wrap;
@@ -852,7 +814,6 @@
   margin: 0;
 }
 
-/* What saving does to an event Gmail made, under the editor's head: a warning, as Gmail's goes. */
 .event-editor .event-editor-replacing {
   display: flex;
   align-items: center;

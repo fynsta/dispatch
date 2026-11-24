@@ -1,4 +1,3 @@
-// Reply all copies everyone else once: none of the account's own addresses, nor someone who is in To and Cc both.
 async ({ sleep, say, press, keydown, click, row, field }) => {
   const seen = []
   await say('Sent to you, your alias and Sales, with Jonas and Mara in it twice', 2800)

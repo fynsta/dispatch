@@ -1,6 +1,3 @@
-/* The sidebar: accounts, folders, labels, feeds and their folders, dragging; then Settings → Advanced's file and the saved searches under the search field. */
-
-/* Sidebar: all accounts together, then each account with its folders, and Calendar and People at the foot. */
 .sidebar {
   flex: none;
   width: var(--sidebar-width, 232px);
@@ -10,7 +7,6 @@
   border-right: 1px solid var(--line);
 }
 
-/* The window's buttons sit at its top left; the rest of the strip moves the window. */
 .sidebar-top {
   flex: none;
   height: 56px;
@@ -47,13 +43,11 @@
   text-align: left;
 }
 
-/* Where a row's icon starts: a folder's rows indented under the folder they are in. */
 .sidebar .item,
 .nav-folder {
   --indent: calc(var(--rows-start, var(--s2)) + var(--depth, 0) * 14px);
 }
 
-/* Over a Gmail account's labels, lined up with the folders' names. */
 .sidebar-heading {
   padding: var(--s3) var(--s2) var(--s1) 29px;
   color: var(--muted);
@@ -63,13 +57,11 @@
   text-transform: uppercase;
 }
 
-/* A Gmail label's tag, filled with its color where it has one. */
 .sidebar .item .label-icon[style] {
   color: var(--label);
   fill: color-mix(in srgb, var(--label) 35%, transparent);
 }
 
-/* Folders line up under their account's name. */
 .sidebar-account {
   --rows-start: 29px;
 }
@@ -111,7 +103,6 @@
   margin-top: var(--s4);
 }
 
-/* A folder whose icon turns into the chevron that folds it while the pointer is on the folder. */
 .nav-folder {
   position: relative;
 }
@@ -155,7 +146,6 @@
   transform: rotate(90deg);
 }
 
-/* A feed dragged: onto a folder, which lights up, or out of its folder, below the line, which does. */
 .nav-folder.drop-into > .fold + .item {
   background: var(--accent-ring);
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -211,7 +201,6 @@
   transform: rotate(90deg);
 }
 
-/* An account's settings show on hover, or as they get focus from the keyboard. */
 .account-head .icon {
   opacity: 0;
   transition: opacity var(--fast) ease;
@@ -222,7 +211,6 @@
   opacity: 1;
 }
 
-/* An account that can't be reached: always there, unlike its settings. */
 .offline-sign {
   flex: none;
   display: grid;
@@ -242,7 +230,6 @@
   animation: spin 1.2s linear infinite;
 }
 
-/* Dragging an account or a folder: a line shows where it goes, and it fades where it was. */
 .sidebar .dragged {
   opacity: 0.4;
 }
@@ -276,7 +263,6 @@
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
-/* A task list hidden, with its tasks. */
 .sidebar .item.sidebar-left-out {
   color: var(--faint);
 }
@@ -289,7 +275,6 @@
   box-shadow: 0 2px 0 var(--accent);
 }
 
-/* All accounts comes first, at the top of the list. */
 .sidebar-account.sidebar-together {
   margin-top: 0;
 }
@@ -299,7 +284,6 @@
   color: var(--accent-fg);
 }
 
-/* A row's icon that is a color, as a task list's or a calendar's. */
 .sidebar-dot {
   flex: none;
   width: 9px;
@@ -328,7 +312,6 @@
   border-radius: 50%;
 }
 
-/* The month at the top of the calendar's sidebar, to go to a day in. */
 .sidebar-month {
   padding: 0 var(--s1) var(--s2);
   font-size: var(--text-sm);
@@ -338,14 +321,12 @@
   height: 26px;
 }
 
-/* What stays in view at a sidebar's foot, below what scrolls above it. */
 .sidebar-foot {
   flex: none;
   padding: var(--s2);
   border-top: 1px solid var(--line);
 }
 
-/* An account's initial on its color, in the avatars' tints. */
 .badge {
   flex: none;
   width: 18px;
@@ -358,14 +339,12 @@
   color: var(--avatar-fg);
 }
 
-/* All feeds, Unread and Starred gather the feeds below them, which this line sets apart. */
 .feeds-divider {
   margin: var(--s2);
   border: none;
   border-top: 1px solid var(--line);
 }
 
-/* A site's icon, where the feed would show the feeds' own. */
 .feed-icon {
   flex: none;
   border-radius: 3px;
@@ -394,7 +373,6 @@
   text-decoration: none;
 }
 
-/* Settings → Advanced: importing and exporting the settings file, at the right as a setting's control is. */
 .settings-file-actions {
   display: flex;
   gap: var(--s2);
@@ -484,7 +462,6 @@
   color: var(--fg);
 }
 
-/* The saved searches below the field, as it is typed in. */
 .search-saved {
   position: absolute;
   top: calc(100% + 6px);
@@ -521,7 +498,6 @@
   font-weight: 500;
 }
 
-/* Saved and Recent, over theirs. */
 .search-saved .search-head {
   padding: var(--s2) var(--s3) 2px;
   color: var(--muted);

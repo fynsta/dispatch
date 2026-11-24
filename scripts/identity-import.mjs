@@ -1,7 +1,6 @@
 import { parse } from 'tldts'
 import { asciiHost, SHARED_PORTALS } from '../server/net/hosts.ts'
 
-// Do not turn an agency's gov.uk profile, or a company's shared-host profile, into ownership of that host.
 export function scopeOf(value, website = false) {
   let host
   try {
@@ -11,7 +10,6 @@ export function scopeOf(value, website = false) {
   } catch { return null }
   const parts = parse(host, { allowPrivateDomains: true })
   if (!(parts.isIcann || parts.isPrivate) || !parts.domain || host.endsWith('.onion') || SHARED_PORTALS.includes(host)) return null
-  // A P856 names a website, not all sibling departments/tenants on a shared administrative host.
   if (SHARED_PORTALS.some((d) => host.endsWith(`.${d}`))) {
     return host === parts.domain ? null : { host, subdomains: true }
   }

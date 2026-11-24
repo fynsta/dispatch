@@ -153,7 +153,6 @@ describe('trust off the Mac', () => {
   it('trusts a chain that leads to a trusted authority', async () => {
     expect(await trustedByRoots([der(alice.cert)], now, [], [anchor(ca)])).toBe(true)
     expect(await trustedByRoots([der(alice.cert)], now, [anchor(ca)], [])).toBe(true)
-    // With the authority sent along, as mail has it.
     expect(await trustedByRoots([der(alice.cert), anchor(ca)], now, [], [anchor(ca)])).toBe(true)
   })
 

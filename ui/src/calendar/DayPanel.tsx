@@ -18,7 +18,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 
-/** A day's calendar beside the mail, in place of the person panel: today, or the day of the invitation being read, with its proposed time drawn over existing events. */
 export function DayPanel({
   day,
   proposed,
@@ -41,20 +40,15 @@ export function DayPanel({
   calendars: CalendarInfo[]
   accounts: Account[]
   version: number
-  /** See `renamed` in CalendarView. */
   renamed?: Record<string, string>
-  /** See `declinedHidden` in CalendarView. */
   declinedHidden?: boolean
   actions: EventActions
   pending?: Pending | null
   onSettled?: () => void
   onDay: (day: Date) => void
   onClose: () => void
-  /** The day's tasks, shown above its hours. */
   tasks?: CalendarTasks
-  /** Shows an event guest in People. */
   onPerson?: (address: string) => void
-  /** Opens the mail an event came from. */
   onOpenMail?: (mail: TaskMail) => void
 }) {
   const key = useKey()
@@ -67,7 +61,6 @@ export function DayPanel({
   const second = useZoneHours([day])
   const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: setOpen })
 
-  // The hour before the invitation's time, or before now (8:00 on other days).
   const opensAt = proposed ? new Date(proposed.start).getHours() : sameDay(day, new Date()) ? new Date().getHours() : 8
   useScrolledTo(hours, Math.max(0, opensAt - 1), [from.getTime(), proposed?.start])
 

@@ -1,4 +1,3 @@
-// Helpers shared by the reader and the message body: link commands, host names and image permissions.
 import { useState, type MouseEvent } from 'react'
 import { domainOf } from '../../../server/text/addresses.ts'
 import { organisationOf } from '../../../server/net/hosts.ts'
@@ -11,10 +10,6 @@ import { t } from '../i18n'
 import { toClipboard } from '../clipboard'
 import type { Message, Summary } from '../../../server/api/mail.js'
 
-/**
- * A link's right-click menu: open it like a click, open it the opposite way (in front of or behind Dispatch, where the
- * browser can be kept behind), and copy the link (or the address of a mailto: link).
- */
 export function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?: (url: string, behind: boolean) => void, opensBehind = false, beforeOpen?: (open: () => void) => boolean): Command[] {
   const group = t('Link')
   const address = /^mailto:/i.test(url) ? parseMailto(url).to : ''
@@ -27,7 +22,6 @@ export function linkCommands(url: string, onOpenLink?: (url: string) => void, on
   ]
 }
 
-/** A link to a web page: a click opens it as `onOpenLink` does (else in the browser), and a right-click calls `onMenu`. */
 export const pageLink = (url: string, browserKey: string | undefined, onOpenLink: ((url: string) => void) | undefined, onMenu: (e: MouseEvent) => void) => ({
   href: url,
   target: '_blank',
@@ -37,14 +31,8 @@ export const pageLink = (url: string, browserKey: string | undefined, onOpenLink
   onContextMenu: onMenu,
 })
 
-/**
- * Decides whose remote images show (reader, printing, reply quotes): every message's when Settings → Privacy says
- * `always`; otherwise messages the user clicked Show on (for this session), senders or domains always allowed
- * (`imagesFrom`, which `allow` adds to), the user's own organisation, and feed items.
- */
 export type Images = {
   shows: (summary: Summary, message: Message) => boolean
-  /** Whose images to ask about: the first of the forwarded mail's sender and the message's that isn't allowed; '' if none. */
   asks: (summary: Summary, message: Message) => string
   show: (id: string) => void
   allow: (address: string) => void
@@ -52,11 +40,9 @@ export type Images = {
 
 export function useImages(always: boolean, imagesFrom: string[], own: string[], allow: (address: string) => void): Images {
   const [shown, setShown] = useState(new Set<string>())
-  // A forward's images are mostly the forwarded mail's, whose sender is the one a tracker would tell.
   const whose = (summary: Summary, message: Message) => [summary.origin?.address, message.from.address].flatMap((a) => (a ? [a.toLowerCase()] : []))
   const asks = (summary: Summary, message: Message) => (always ? '' : (whose(summary, message).find((address) => !imagesAllowed(address, imagesFrom, own)) ?? ''))
   return {
-    // Feed items always show images: the user follows the site, and pictures are much of what it posts.
     shows: (summary, message) => shown.has(summary.id) || isFeed(summary) || (!!message.from.address && !asks(summary, message)),
     asks,
     show: (id) => setShown((all) => new Set(all).add(id)),
@@ -64,13 +50,8 @@ export function useImages(always: boolean, imagesFrom: string[], own: string[], 
   }
 }
 
-/** The part of a sender's address after the @; empty for a feed's address (which has none). */
 export const senderDomain = (address: string) => (address.includes('@') ? domainOf(address) : '')
 
-/**
- * Whether images from `address` always show: the address itself or its domain (stored as `@domain`) is allowed, or it
- * is one of the user's `own` addresses or at their organisation.
- */
 export const imagesAllowed = (address: string, imagesFrom: string[], own: string[]) =>
   !!address &&
   (imagesFrom.includes(address) ||

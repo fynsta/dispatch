@@ -1,6 +1,3 @@
-// Files on tasks (TASKS.md): a task on this Mac and one on a CalDAV list each get a file from the page's Files, with the
-// paperclip on their rows; one is taken away with ×. The seed is tasks.seed.json's: tasks on this Mac and a list on
-// Radicale beside the account's calendar.
 async ({ sleep, until, $, say, press, keydown, click, button }) => {
   const seen = []
   const body = document.body
@@ -8,7 +5,6 @@ async ({ sleep, until, $, say, press, keydown, click, button }) => {
   const task = (title) => [...document.querySelectorAll('.tasks-list .task')].find((t) => t.querySelector('.task-title')?.textContent.includes(title))
   const files = () => [...document.querySelectorAll('.task-files .file-card-name')].map((f) => f.textContent.replace(/\s+/g, ' ').trim())
   const clips = () => [...document.querySelectorAll('.tasks-list .task')].filter((t) => t.querySelector('svg.lucide-paperclip')).map((t) => t.querySelector('.task-title').textContent)
-  // The file picker the page's Add a file opens, answered with these files as picking them would.
   const pick = (...names) => {
     const input = $('.task-files input[type=file]')
     input.click = () => {

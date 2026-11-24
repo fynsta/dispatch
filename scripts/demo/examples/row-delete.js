@@ -1,8 +1,6 @@
-// A conversation's row, under the pointer, has Delete beside Star and Done, which moves it to Trash; Z brings it back.
 async ({ sleep, until, act, $, say, press, keydown, click, row }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
-  // The pointer here is drawn, so :hover never applies; the row it is on shows its buttons as a real one would.
   const style = document.createElement('style')
   style.textContent = '.list-row.pointed .quick { display: flex } .list-row.pointed .date { visibility: hidden }'
   document.head.append(style)

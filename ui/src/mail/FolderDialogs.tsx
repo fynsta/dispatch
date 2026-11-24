@@ -5,10 +5,8 @@ import { t, tn } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder, FolderSize } from '../../../server/api/mail.js'
 
-/** An account's Trash folder to clear; `size` is set once counted. */
 export type Trash = { account: Account; folder: Folder; size?: FolderSize }
 
-/** What happens to a deleted folder's messages: on Gmail the folder is a label, so they stay in All Mail. */
 const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages
     ? t('It holds no messages.')
@@ -16,7 +14,6 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
       ? tn(messages, 'Its {n} message stays in All Mail.', 'Its {n} messages stay in All Mail.')
       : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
 
-/** Confirmation before deleting a folder; shows the counts once known. */
 export function DeleteFolder({ account, folder, size, onConfirm, onClose }: { account: Account; folder: Folder; size?: FolderSize; onConfirm: () => void; onClose: () => void }) {
   return (
     <Confirm
@@ -34,7 +31,6 @@ export function DeleteFolder({ account, folder, size, onConfirm, onClose }: { ac
   )
 }
 
-/** Confirmation before Clear Trash: for one account the message count; for several, the count per account plus a red warning. */
 export function ClearTrash({ trashes, onConfirm, onClose }: { trashes: Trash[]; onConfirm: () => void; onClose: () => void }) {
   const counted = trashes.every((trash) => trash.size)
   const total = trashes.reduce((sum, trash) => sum + (trash.size?.messages ?? 0), 0)

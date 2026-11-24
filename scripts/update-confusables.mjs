@@ -1,4 +1,3 @@
-// Official Unicode data, kept separate from Dispatch's code license.
 import { fetched, sha256, textFrom, writeGenerated } from './data-source.mjs'
 
 export function parseConfusables(text) {

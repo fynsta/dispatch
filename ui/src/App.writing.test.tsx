@@ -8,8 +8,6 @@ import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subj
 import { recipientsIn } from '../../test/recipients.ts'
 import { framed } from '../../test/frames.ts'
 
-// Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
-
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -70,7 +68,6 @@ describe('writing', () => {
     press('f')
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
     expect(recipientsIn('To')).toBe('')
-    // The mail passed on shows below what is written, as a card, and not in the text to edit.
     expect(body().value).not.toContain('Forwarded message')
     expect(framed(document.querySelector('.composer-forwarded iframe'))).toMatch(/class="dispatch-forwarded-from"[^>]*>Ben Okafor</)
     expect(server.requests('GET attachments')).toHaveLength(0)
@@ -87,7 +84,6 @@ describe('writing', () => {
     fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
     fireEvent.keyDown(body(), { key: 'Escape' })
     await toasted('Saved to Drafts')
-    // The last save, as it closed: on a slow machine the files can come after an earlier one, made as To changed.
     expect(server.requests('POST drafts').at(-1)!.body.attachments).toEqual([
       { filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') },
       { filename: 'notes.txt', contentType: 'text/plain', size: 18, content: btoa('Content of notes.txt') },
@@ -107,7 +103,6 @@ describe('writing', () => {
     expect(chips()).toHaveLength(0)
   })
 
-  // ProseMirror takes every Enter and Esc keydown as handled by its keyCode, which a real keyboard sends and fireEvent does not.
   it('closes a reply begun on an open mail with Escape', async () => {
     await start()
     press('o')
@@ -161,7 +156,6 @@ describe('writing', () => {
     press('r')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
     expect(body().value).toMatch(/wrote:\n> See you at noon\.$/)
-    // Answering my own message writes again to whom it went to.
     expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
   })
 
@@ -190,7 +184,6 @@ describe('writing', () => {
     expect(framed(document.querySelector('.composer-forwarded iframe'))).toMatch(/Text of Lunch on Friday\?/)
   })
 
-  // Someone outside the user's organisation, whose images don't show unless allowed.
   const outsider = { name: 'Ben Okafor', address: 'ben@northwind.example' }
   it.each([
     ['leaves off images the reader blocks', [], false, /data-blocked-src="https:\/\/charts\.example\.com\/q3\.png"/],
@@ -279,7 +272,6 @@ describe('writing', () => {
     expect(lunchRow().querySelectorAll('.draft-tag')).toHaveLength(1)
   })
 
-  /** The inbox, with the user's answer to the lunch conversation's message `id`. */
   function answering(id: string) {
     const server = inbox()
     server.mail = server.mail.map((m) => (m.messageId === id ? { ...m, answered: true } : m))
@@ -298,7 +290,6 @@ describe('writing', () => {
     expect(lunchRow().querySelector('.answered')).toBeNull()
   })
 
-  /** The inbox, with a reply to the lunch conversation begun in Drafts. */
   function withReply() {
     const server = inbox()
     const reply = mail({ folder: 'Drafts', subject: 'Re: Lunch on Friday?', parents: ['<lunch-1@test>', '<lunch-3@test>'], from: self, to: [anna], draft: true, seen: true, date: day(15) })
@@ -320,7 +311,6 @@ describe('writing', () => {
     await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message.is-draft')).toHaveLength(0))
     press('u')
     await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toBeNull())
-    // Undo saves it to Drafts again, and the mark comes back.
     press('z')
     await toasted('Draft back in Drafts')
     expect(server.requests('POST drafts/undelete')[0].body).toEqual({ undo: expect.any(String) })
@@ -329,7 +319,6 @@ describe('writing', () => {
 
   it('takes the mark and the count of a deleted draft away before its server answers', async () => {
     const { server } = withReply()
-    // Gmail takes seconds to answer: the draft is fetched for Undo, moved to Trash and deleted from there.
     let answer = () => {}
     server.on('POST drafts/delete', ({ body }) => new Promise((resolve) => (answer = () => resolve({ undo: body.items.length ? 'u1' : null }))))
     await start(server)
@@ -344,7 +333,6 @@ describe('writing', () => {
     answer()
   })
 
-  /** The open conversation's messages, as [folder, state] from their IDs and outlines. */
   const shown = () =>
     [...document.querySelectorAll('.conversation .reader-message')].map((m) => [
       m.getAttribute('data-id')!.split(':')[1],
@@ -359,7 +347,6 @@ describe('writing', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
     await waitFor(() => expect(document.querySelector('.reader-message.is-sending .draft-tag')).toHaveTextContent('Sending…'))
     expect(document.querySelector('.draft-actions')).toBeNull()
-    // Undone, it is a draft again, with its buttons.
     press('z')
     await waitFor(() => expect(document.querySelector('.reader-message.is-sending')).toBeNull())
     press('Escape')
@@ -482,7 +469,6 @@ describe('writing', () => {
     await start(server)
     go('d')
     await waitFor(() => expect(subjects()).toEqual(['Re: Lunch on Friday?']))
-    // Done shows greyed out over Drafts and on a draft's row, and not at all in its menu.
     expect(header().getByRole('button', { name: 'Done' })).toBeDisabled()
     expect(within(rows()[0]).getByRole('button', { name: /^Done/ })).toBeDisabled()
     fireEvent.contextMenu(rows()[0])
@@ -509,7 +495,6 @@ describe('writing', () => {
     go(key)
     await waitFor(() => expect(title()).toBe(name))
     await waitFor(() => expect(subjects()).toContain('Old thing'))
-    // Done shows greyed out there, over the list and on a row, and not at all in its menu.
     expect(header().getByRole('button', { name: 'Done' })).toBeDisabled()
     expect(within(rows()[0]).getByRole('button', { name: /^Done/ })).toBeDisabled()
     fireEvent.contextMenu(rows()[0])
@@ -542,7 +527,6 @@ describe('writing', () => {
     const done = mail({ folder: 'Archive', subject: 'Old thing', from: shop, seen: true, date: day(9) })
     server.mail.push(done)
     await start(server)
-    // As the server searches every folder but Spam and Trash, it finds it in Done.
     server.on('GET messages', () => ({ messages: [done], cursor: null, errors: [] }))
     press('/')
     await userEvent.type(searchField()!, 'Old thing{Enter}')
@@ -553,7 +537,6 @@ describe('writing', () => {
     expect(server.requests('POST move')).toHaveLength(0)
   })
 
-  /** Opens the conversation about lunch, the second in the list. */
   async function openLunch() {
     press('j')
     press('Enter')
@@ -599,7 +582,6 @@ describe('sending', () => {
     const { id, after } = server.handed[0].body as { id: string; after: number }
     expect(after).toBeGreaterThan(4000)
     expect(after).toBeLessThanOrEqual(5000)
-    // Z takes it back from the server.
     press('z')
     await toasted('Sending undone')
     expect(server.requests('POST unschedule').map((c) => c.body)).toEqual([{ id }])
@@ -614,7 +596,6 @@ describe('sending', () => {
     fireEvent.change(field('To')!, { target: { value: 'anna@example.com' } })
     fireEvent.change(field('Subject')!, { target: { value: 'Keep my undone message' } })
     fireEvent.change(body(), { target: { value: 'This text should stay in Drafts.' } })
-    // Sent within the two seconds before it would have been saved.
     fireEvent.keyDown(body(), { key: 'Enter', keyCode: 13, metaKey: true })
     await waitFor(() => expect(server.handed).toHaveLength(1))
     expect(server.requests('POST drafts')).toHaveLength(0)
@@ -760,7 +741,6 @@ describe('sending', () => {
     server.bodies.set('<numbers@test>', { attachments: files })
     await start(server)
     press('f')
-    // The forward opens with the attachments still arriving, without a button to take one off until they are in.
     await waitFor(() => expect(chips().filter((c) => !arriving(c))).toHaveLength(2))
     fireEvent.click(within(chips()[1]).getByRole('button'))
     fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
@@ -773,7 +753,6 @@ describe('sending', () => {
       forwarding: '<numbers@test>',
       attachments: [{ filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }],
     })
-    // And the conversation is marked forwarded, not answered.
     await toasted('Sent')
     const numbers = rows().find((r) => r.textContent?.includes('Quarterly numbers'))!
     expect(numbers.querySelector('.sender .answered')).toHaveAccessibleName('Forwarded')
@@ -815,7 +794,6 @@ describe('sending', () => {
     await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
     const at = parse('tomorrow 9am')!
     await waitFor(() => expect(server.requests('POST schedule')).toHaveLength(1))
-    // Scheduling saves nothing to Drafts; a copy saved there while the time was typed goes along, to be let go.
     expect(server.requests('POST schedule')[0].body.draft.saved).toEqual(server.requests('POST drafts').at(-1)?.result)
     expect(server.requests('POST schedule')[0].body).toMatchObject({ draft: { accountId: 'a1', to: 'ben@example.com', subject: 'Plans' }, at: at.toISOString() })
     await toasted(`Scheduled for ${inSentence(at)}`)
@@ -914,7 +892,6 @@ describe('drafts in windows of their own', () => {
     emit({ type: 'send', draft })
     await toasted('Sending…')
     expect(field('Subject')).toHaveValue('Still writing here')
-    // The composer here keeps the keys, so Undo is the toast's.
     fireEvent.click(within(toast()).getByRole('button', { name: /Undo/ }))
     await toasted('Sending undone')
     await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
@@ -997,13 +974,11 @@ describe('templates', () => {
     await waitFor(() => expect(server.requests('GET templates')).toHaveLength(2))
     expect(server.templates).toMatchObject([{ name: 'welcome', subject: 'Welcome' }])
     await userEvent.type(body(), ';wel')
-    // The list behind the composer has options of its own: the conversations.
     expect(within(document.querySelector<HTMLElement>('.snippets')!).getByRole('option')).toHaveTextContent(/^;welcome\s*Template/)
   })
 })
 
 describe('offline', () => {
-  /** The inbox, its account offline with a message archived while it was. */
   function offline() {
     const server = inbox()
     server.outbox = { offline: ['a1'], waiting: [{ id: 'w1', accountId: 'a1', place: 'me@example.com', what: 'Archive “Autumn sale”' }] }

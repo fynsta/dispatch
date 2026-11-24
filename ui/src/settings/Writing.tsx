@@ -29,25 +29,17 @@ export const writingSection: SectionEntry = {
   ],
 }
 
-/** Normalises snippets' names, and drops empty snippets. */
 const cleaned = (snippets: Snippet[]): Snippet[] =>
   snippets.map((s) => ({ name: snippetName(s.name), text: s.text })).filter((s) => s.name && s.text.trim())
 
 type Props = {
   settings: Settings
   templates: TemplateInfo[]
-  /** Switches and choices save as they change, snippets when the section closes. */
   onSave: (changes: Partial<Settings>) => void
-  /** Receives the updated templates after one is renamed or removed (applied immediately). */
   onTemplates: (templates: TemplateInfo[]) => void
-  /** Receives the server's dictation settings after a change (saved immediately). */
   onVoice?: (voice: VoiceState) => void
 }
 
-/**
- * Settings → Writing: spellcheck, recipient checks and Undo send, `;` snippets (saved when the section closes), the
- * templates saved from the composer, which can be renamed or removed, and dictation.
- */
 export function WritingSettings({ settings, templates, onSave, onTemplates, onVoice }: Props) {
   const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
   useSavedOnClose(snippets, cleaned, (after) => onSave({ snippets: after }))
@@ -106,7 +98,6 @@ export function WritingSettings({ settings, templates, onSave, onTemplates, onVo
   )
 }
 
-/** A template row: renamed when its name field loses focus, removed immediately. */
 function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemplates: (templates: TemplateInfo[]) => void }) {
   const [name, setName] = useState(template.name)
   const [error, setError] = useState('')

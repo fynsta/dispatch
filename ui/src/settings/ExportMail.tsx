@@ -7,7 +7,6 @@ import type { ExportLine as Line } from '../../../server/api/files.js'
 import type { Account } from '../../../server/api/accounts.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** The parts an export can include, each ticked separately. */
 const INCLUDED = [
   ['mail', phrase('Mail')],
   ['contacts', phrase('Contacts')],
@@ -15,15 +14,8 @@ const INCLUDED = [
 ] as const
 type Done = Extract<Line, { done: unknown }>['done']
 
-/** Export progress: current account and folder, messages written so far, and the final result once done. */
 type Going = { account?: string; folder?: string; messages: number; done?: Done }
 
-/**
- * Settings → Advanced → Export mail: writes a local copy of mail (as .eml files in folders or one .mbox file per
- * folder, for one account or all), contacts and calendars into a new folder inside one the user picks. Shows
- * progress; Cancel or closing Settings stops it, keeping what was written. Back is disabled while it runs, so an
- * export never continues unseen.
- */
 export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: () => void }) {
   const [accountId, setAccountId] = useState('')
   const [format, setFormat] = useState<'eml' | 'mbox'>('eml')
@@ -132,7 +124,6 @@ export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: 
   )
 }
 
-/** Summarises a finished export, omitting empty parts: "Exported to “…”: 4 messages in 6 folders, 2 contacts." */
 function finished(done: Done) {
   const parts = [
     done.messages ? `${tn(done.messages, '{n} message', '{n} messages')} ${tn(done.folders, 'in {n} folder', 'in {n} folders')}` : '',

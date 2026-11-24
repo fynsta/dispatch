@@ -17,7 +17,6 @@ import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { answerCounts, saidBy } from '../../../server/calendar/answerWords.ts'
 
-/** Other calendar occurrences at an invitation's time, excluding the invited event itself once it is in the calendar. */
 function useClashes(invite: Invite) {
   const [clashes, setClashes] = useState<Occurrence[]>([])
   const asks = !invite.cancelled && !invite.allDay && Boolean(invite.end) && !['REPLY', 'DECLINECOUNTER'].includes(invite.method) && !invite.outcome
@@ -25,7 +24,6 @@ function useClashes(invite: Invite) {
   return asks ? clashes : []
 }
 
-/** State that starts as `value`, is set optimistically, and is replaced again whenever `value` changes (the server's word). */
 function useFollowing<T>(value: T) {
   const [state, setState] = useState(value)
   const [followed, setFollowed] = useState(value)
@@ -38,16 +36,10 @@ function useFollowing<T>(value: T) {
 
 type Meeting = { invite: Invite | null; calendars: boolean; removed: boolean }
 
-/**
- * Looks up the meeting a message invites to or announces as cancelled, via Exchange or the account's calendar, again
- * whenever calendars change (`version`). Returns `calendars` (whether the account's calendars are shown) and `removed`
- * (the event was in the calendar and no longer is); the meeting keeps its last found value.
- */
 function useMeeting(message: Message, accountId: string, version: number) {
   const [found, setFound] = useState<Meeting>({ invite: null, calendars: false, removed: false })
   const ask = message.meeting
   const asked = JSON.stringify(ask ?? null)
-  // `asked` is a stable key for `ask`, which is a new object on every message render.
   useCalled('GET /api/meeting', ask ? [{ account: accountId, ...ask }] : null, [asked, accountId, version], ({ invite, calendars }) =>
     setFound((was) => {
       const removed = was.removed || (Boolean(was.invite?.event) && !invite?.event)
@@ -57,12 +49,6 @@ function useMeeting(message: Message, accountId: string, version: number) {
   return found
 }
 
-/**
- * Shows a message's invitation, or the meeting it invites to or announces as cancelled (Outlook sends these to its own
- * accounts without an invitation attachment; Exchange reports them). `onRemove` removes a cancelled meeting still in the
- * calendar. `onFound` reports an invitation found this way (the message doesn't carry it); `onAnswered` and `onOpenMail`
- * are InviteCard's.
- */
 export function MessageInvite({
   message,
   summary,
@@ -89,19 +75,12 @@ export function MessageInvite({
   const heard = !message.invite && found && !found.cancelled ? `${found.uid} ${found.start}` : null
   useEffect(() => {
     if (heard && found) onFound?.(found)
-    // `heard` is a stable key for the found meeting, which is a new object on every lookup.
   }, [heard])
   if (!invite) return null
   const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.meeting ? 'absent' : undefined
   return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} onAnswered={onAnswered} onOpenMail={onOpenMail} gone={gone} />
 }
 
-/**
- * An invitation card: title, time and place, clashes with the calendars, and Yes/Maybe/No buttons that answer the
- * organizer. With `onShow`, the title shows the day in the calendar. If cancelled and still in the calendar (`event`),
- * `onRemove` removes it; `gone` says it was `removed` or is `absent`. `onAnswered` reports an answer given;
- * `onOpenMail` opens the other mail that moved the meeting.
- */
 export function InviteCard({
   invite,
   summary,
@@ -127,13 +106,10 @@ export function InviteCard({
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
   const askable = invite.method === 'REQUEST' && !invite.cancelled && !invite.change?.cancelled && invite.organizer && !isOwn(invite.organizer)
-  // Proposing a new time is only offered for a single timed meeting, not a repeating series or all-day event.
   const timed = !invite.allDay && Boolean(invite.end) && !invite.repeats
-  // Attendees other than the organizer and the user.
   const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
   const clashes = useClashes(invite)
 
-  // Optimistic: show the answer immediately and restore the previous one if sending fails.
   async function rsvp(to: Rsvp, tell: boolean) {
     const previous = answer
     setSending(to)
@@ -242,15 +218,10 @@ export function InviteCard({
   )
 }
 
-/**
- * An invitation's time and place. Where other mail moved the meeting, the earlier ones are struck through before the
- * later: those this mail set before the mail since (`change`), or those of the mail before (`was`) before this mail's.
- */
 function TimeAndPlace({ invite }: { invite: Invite }) {
   const later = invite.change && !invite.change.cancelled ? invite.change : null
   const [before, after] = later ? [invite, later] : invite.was?.mail ? [invite.was, invite] : [null, invite]
   const [was, now] = [before && { ...before, allDay: invite.allDay }, { ...after, allDay: invite.allDay }]
-  // Moved within its day, the day is said once.
   const day = dayWithin(now)
   const sameDayMove = was && day && dayWithin(was)?.getTime() === day.getTime()
   return (
@@ -273,10 +244,8 @@ function TimeAndPlace({ invite }: { invite: Invite }) {
 
 const MARKS: Record<string, ReactNode> = { accepted: <Check size={10} strokeWidth={3.5} />, declined: <X size={10} strokeWidth={3.5} />, tentative: '?' }
 
-/** An answer as a small mark in its colour, on a tile's or a picture's corner. */
 const Mark = ({ status }: { status?: string | null }) => (status && MARKS[status] ? <span className={`invite-mark answer-${status}`}>{MARKS[status]}</span> : null)
 
-/** The event's day as a calendar page, in its calendar's colour where it is in one, with the answer's mark. */
 function DayTile({ invite, mark }: { invite: Invite; mark?: string | null }) {
   const day = invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start)
   return (
@@ -288,7 +257,6 @@ function DayTile({ invite, mark }: { invite: Invite; mark?: string | null }) {
   )
 }
 
-/** The event's guests, each with their answer, the one who `answered` ringed, and how many gave each answer. */
 function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; answered?: string | null }) {
   return (
     <span className="note-line invite-guests">
@@ -309,7 +277,6 @@ function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; a
   )
 }
 
-/** An invitation's title; with `onShow` it is a link to the day in the calendar. */
 function Title({ invite, onShow }: { invite: Invite; onShow?: (invite: Invite) => void }) {
   const title = <strong>{invite.summary || t('Untitled event')}</strong>
   return onShow ? (
@@ -321,7 +288,6 @@ function Title({ invite, onShow }: { invite: Invite; onShow?: (invite: Invite) =
   )
 }
 
-/** Lists calendar occurrences that clash with an invitation. */
 function Clashes({ clashes }: { clashes: Occurrence[] }) {
   if (!clashes.length) return null
   return (
@@ -336,17 +302,11 @@ function Clashes({ clashes }: { clashes: Occurrence[] }) {
 const OUTCOMES = { moved: phrase('Moved'), kept: phrase('Kept') }
 const PROPOSED = phrase('New time proposed')
 
-/**
- * A guest's counter-proposal for the user's meeting: the current time struck through, the proposed time, its clashes, and
- * who proposed it with their note. Offers Move to it (while the meeting is in the calendar) or Keep it where it is; once
- * answered, here or in the calendar, shows which.
- */
 function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; summary: Summary; clashes: Occurrence[]; onShow?: (invite: Invite) => void }) {
   const [outcome, setOutcome] = useFollowing(invite.outcome ?? null)
   const [error, setError] = useState('')
   const who = invite.proposer && displayName(invite.proposer)
 
-  // Optimistic: show the outcome immediately and revert if it fails.
   async function answer(move: boolean) {
     setOutcome(move ? 'moved' : 'kept')
     setError('')
@@ -388,7 +348,6 @@ function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; su
   )
 }
 
-/** A meeting's old time struck through, then an arrow and the new time. */
 function Moved({ from, to }: { from?: Pick<Invite, 'start' | 'end'>; to: Invite }) {
   return (
     <span className="note-line invite-times">
@@ -401,7 +360,6 @@ function Moved({ from, to }: { from?: Pick<Invite, 'start' | 'end'>; to: Invite 
   )
 }
 
-/** A cancelled meeting: title and time struck through, with Remove from calendar while it is there, or a note that it is absent or was removed. */
 function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onShow?: (invite: Invite) => void; onRemove?: (invite: Invite) => void; gone?: 'removed' | 'absent' }) {
   return (
     <Note

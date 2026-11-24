@@ -1,5 +1,3 @@
-// Linked to a Dispatch server: done in Snoozed and taken back with Z, the snooze is the server's again, to wake the mail
-// while the Mac sleeps.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, button, row, servers }) => {
   const seen = []
   const item = (re) => [...document.querySelectorAll('.palette-item')].find((i) => re.test(i.textContent))

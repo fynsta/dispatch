@@ -1,4 +1,3 @@
-// The top bar's buttons, a size up, with what's done most first: Done, Delete, Snooze, Star, Read, then the rest.
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
   const buttons = () =>

@@ -1,5 +1,3 @@
-// The menu bar's popover, which the Mac app shows in a small window under its icon, drawn over the app in an iframe, as
-// no window may show: the newest unread mail, and what E, R, ↵ and the arrows do to it.
 async ({ sleep, until, $, say, press, shot }) => {
   const seen = []
   const frame = Object.assign(document.createElement('iframe'), { src: '/?menubar=1' })

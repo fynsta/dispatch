@@ -1,5 +1,3 @@
-// The shield for blocked trackers opens who would have counted the open; Settings → Privacy shows every sender's images,
-// and trackers still don't load.
 async ({ sleep, until, $, click, keydown, row, shot }) => {
   const seen = []
   const strip = () => $('.strip.images-off')?.textContent

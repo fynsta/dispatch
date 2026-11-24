@@ -1,5 +1,3 @@
-// Renaming a calendar from its right-click menu in the sidebar; moving an event to another calendar from its right-click
-// menu, and back by the calendar picked in the editor.
 async ({ sleep, until, $, say, press, keydown, click, typeIn, paletteItems, menu, menuItem }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

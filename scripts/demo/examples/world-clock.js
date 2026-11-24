@@ -1,5 +1,3 @@
-// Guests in other time zones: the event editor shows each guest's local time for the event's start, muted where people
-// aren't up, and Settings → Calendars gives the week's hours a second zone.
 async ({ sleep, until, $, say, press, keydown, click, typeIn, button, pointAt }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

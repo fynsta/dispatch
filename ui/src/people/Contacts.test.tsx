@@ -11,7 +11,6 @@ import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/ap
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }
 const self = { name: 'Me', address: 'me@example.com' }
-/** People's search, in the window's head: / opens it where it is closed. */
 const findField = () => screen.queryByRole('textbox', { name: 'Search people' }) ?? (fireEvent.keyDown(window, { key: '/' }), screen.getByRole('textbox', { name: 'Search people' }))
 
 const contact = (c: Partial<Correspondent> & { address: string }): Correspondent => ({
@@ -96,7 +95,6 @@ describe('contacts', () => {
     press('j')
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
     expect(server.requests('GET person').at(-1)!.params.get('address')).toBe('ben@gmail.com')
-    // Contacts are no mail to load.
     expect(server.requests('GET messages').every((r) => r.params.get('account') !== 'contacts')).toBe(true)
   })
 
@@ -158,7 +156,6 @@ describe('contacts', () => {
     press('/')
     const field = findField()
     expect(document.activeElement).toBe(field)
-    // In the window's head, where Mail's is, and the only search there.
     expect(field.closest('header.top')).toBeTruthy()
     expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
     fireEvent.change(field, { target: { value: 'acme' } })
@@ -175,9 +172,7 @@ describe('contacts', () => {
     await start({}, [me], (server) => (server.on('GET address-books', () => []), server.on('GET account-contacts', () => [])))
     await openContacts()
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people')
-    // No mail buttons in the toolbar: Write and All mail are the panel's.
     expect(screen.queryByRole('button', { name: /^Copy address/ })).toBeNull()
-    // Each view says how many it has.
     const sidebar = screen.getByRole('navigation', { name: 'People' })
     expect([...sidebar.querySelectorAll('.item')].slice(0, 3).map((b) => b.textContent)).toEqual(['Everyone3', 'Unanswered', 'Saved1'])
     fireEvent.click(within(sidebar).getByRole('button', { name: /^Saved/ }))
@@ -187,7 +182,6 @@ describe('contacts', () => {
     expect(rows()).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Manage address books' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Other address books' })).toBeTruthy())
-    // In Settings, beside Calendar and Tasks.
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('People')
   })
 
@@ -203,7 +197,6 @@ describe('contacts', () => {
     press('Escape')
     expect(screen.queryByRole('dialog', { name: 'New contact' })).toBeNull()
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
-    // What is done to the one picked is in the window's head, as for a task or an event.
     const tools = screen.getByRole('toolbar', { name: 'Ben Okafor' })
     expect(tools.closest('header.top')).toBeTruthy()
     fireEvent.click(within(tools).getByRole('button', { name: /^Write/ }))
@@ -363,9 +356,7 @@ describe('groups', () => {
       server.on('POST groups/members', () => ({ changed: true }))
     })
     await openContacts()
-    // Ben, in Family, can go in Board.
     fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
-    // In a menu opened on him, it is plain whom it is for.
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add to group…' }))
     const field = await screen.findByPlaceholderText('Add to group…')
     expect([...document.querySelectorAll('.palette-item')].map((o) => o.textContent)).toEqual([expect.stringMatching(/^Board/)])
@@ -403,13 +394,11 @@ describe('what can be done with someone', () => {
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     fireEvent.click(panel()!.querySelector('.profile')!)
-    // Plain whom it is for, the menu doesn't say.
     expect(menu()).toEqual(['Write a message', 'All mail', 'Files', 'Copy address', 'Always show images', 'Make a VIP', 'Add to contact…', 'Block'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy address' }))
     expect(writeText).toHaveBeenCalledWith('anna@acme.example')
     expect(document.querySelector('.context-menu')).toBeNull()
 
-    // . opens it for the one picked too.
     press('.')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Always show images' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ imagesFrom: ['anna@acme.example'] }))
@@ -462,7 +451,6 @@ describe('saving someone to contacts', () => {
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
     fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[2], { clientX: 300, clientY: 200 })
-    // Zoë is saved already.
     expect(menu()).not.toContain('Save to contacts')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
 
@@ -470,7 +458,6 @@ describe('saving someone to contacts', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Saved Anna Schmidt to .*contacts/))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a3', address: 'anna@acme.example', name: 'Anna Schmidt', organization: 'Acme GmbH' })
-    // Saved, it isn't offered again.
     fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
     expect(menu()).not.toContain('Save to contacts')
   })
@@ -540,7 +527,6 @@ describe('saving someone to contacts', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Keep in me@work.example' }))
     await waitFor(() => expect(server.requests('POST contacts/copy')[0]?.body).toEqual({ address: 'anna@acme.example', accountId: 'a3' }))
     expect(await screen.findByText('Saved a copy of Anna Schmidt to me@work.example’s contacts')).toBeTruthy()
-    // One left: the panel asks again and offers it alone.
     await waitFor(() => expect(panel()!.querySelector('.offer-text')?.textContent).toBe('me@outlook.com gets mail with Anna but has no contact for them.'))
     press('.')
     expect(menu()).toContain('Keep a copy in me@outlook.com')
@@ -583,7 +569,6 @@ describe('a new contact', () => {
     expect(screen.getByText('Nobody matches.')).toBeTruthy()
     fireEvent.click(document.querySelector('header button.compose')!)
     expect(within(sheet()).getByLabelText('Name')).toHaveValue('Lea Vogel')
-    // A password account has no contacts to save to.
     expect([...within(sheet()).getByLabelText('Save to').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['me@work.example', 'me@outlook.com'])
     fill('Address', 'Lea@Vogel.example')
     fill('Organisation', 'Vogel & Co')
@@ -607,7 +592,6 @@ describe('a new contact', () => {
     fireEvent.click(document.querySelector('header button.compose')!)
     expect(within(sheet()).getByLabelText('Address')).toHaveValue('lea@vogel.example')
     expect(within(sheet()).getByLabelText('Name')).toHaveValue('')
-    // One place to save to: nothing to pick.
     expect(within(sheet()).queryByLabelText('Save to')).toBeNull()
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
     expect(await within(sheet()).findByRole('alert')).toHaveTextContent('lea@vogel.example is among your contacts already.')
@@ -659,7 +643,6 @@ describe('address books', () => {
       params.get('q') === 'kra'
         ? [
             { name: 'Lena Kraus', addresses: ['lena@example.com'], organization: 'Example GmbH', department: 'Platform', title: 'Engineer' },
-            // Someone People lists already isn't listed twice.
             { name: 'Anna Schmidt', addresses: ['anna@acme.example'], organization: null, department: null, title: null },
           ]
         : [],
@@ -699,7 +682,6 @@ describe('blocking someone', () => {
     server.on('POST block', ({ body }) => ((blocked = { [body.address]: [] }), { blocked: true }))
     server.on('POST unblock', () => ((blocked = {}), {}))
     server.on('GET settings', () => ({ blocked }))
-    // The fake finds by subject and text; from: finds Anna's one message here.
     server.on('GET every', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [hello] : [], errors: [] }))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
@@ -722,7 +704,6 @@ describe('blocking someone', () => {
   it('lists them where their mail puts them after Z', async () => {
     let blocked: Record<string, unknown> = {}
     let back = true
-    // Blocked, Anna's mail is in Spam and she comes last; given back, it makes her first again.
     const listed = () => (back ? people : [people[1], people[2], people[0]])
     const server = await start({}, [me], (s) => s.on('GET people', () => listed()))
     const told = () => emit({ type: 'people' })
@@ -938,11 +919,9 @@ describe('a group shown alone', () => {
     const menu = screen.getByRole('menu')
     expect([...menu.querySelectorAll('[role=menuitem]')].map((b) => b.textContent)).toEqual(['Write a messageC', 'Add people…⇧G', 'Rename…R', 'Delete group…'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete group…' }))
-    // Asked first, as its people stay contacts.
     expect(screen.getByText('Delete the group Board? Its people stay among your contacts.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Delete group/ }))
     await waitFor(() => expect(server.requests('DELETE groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board' }))
-    // Gone, it leaves everyone shown.
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people'))
   }, 20000)
 
@@ -1050,10 +1029,8 @@ describe('editing a contact', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Label of zoe@quiet.example' }), { target: { value: ' Arbeit ' } })
     expect((screen.getByRole('textbox', { name: 'Phone number' }) as HTMLInputElement).value).toBe('+49 170 1')
     fireEvent.click(screen.getByRole('button', { name: 'Add a number' }))
-    // The number added takes the focus.
     expect(document.activeElement).toBe(screen.getAllByRole('textbox', { name: 'Phone number' })[1])
     fireEvent.change(document.activeElement!, { target: { value: 'no number' } })
-    // A birthday without its year, as many are known.
     fireEvent.change(screen.getByRole('textbox', { name: 'Day' }), { target: { value: '29' } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Month' }), { target: { value: '2' } })
     fireEvent.keyDown(name, { key: 'Enter', metaKey: true })

@@ -7,12 +7,6 @@ import { settings } from '../settings.ts'
 import * as log from '../log.ts'
 import type { Extension } from '../api/extensions.js'
 
-/*
- * Extensions are folders holding manifest.json and main.js, which the window imports. Those that come with Dispatch are
- * in the checkout's extensions/, the user's own in the data folder's; one of the user's with the same ID takes the place
- * of Dispatch's. Each is off until turned on in Settings → Extensions (`extensions` in the settings).
- */
-
 const BUNDLED = fileURLToPath(new URL('../../extensions', import.meta.url))
 const DATA = 'extension-data.json'
 const ID = /^[a-z0-9][a-z0-9-]*$/
@@ -38,7 +32,6 @@ function found(): Map<string, Extension & { dir: string }> {
 
 export const listExtensions = (): Extension[] => [...found().values()].map(({ dir: _, ...extension }) => extension)
 
-/** The path of an extension's main.js while it is on, else null. */
 export function scriptOf(id: string) {
   const extension = found().get(id)
   return extension?.on ? join(extension.dir, 'main.js') : null

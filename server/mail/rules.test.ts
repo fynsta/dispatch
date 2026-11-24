@@ -19,7 +19,6 @@ describe('matches', () => {
     expect(matches({ when: { from: 'MUELLER' } }, big)).toBe(true)
     expect(matches({ when: { from: 'jurgen' } }, big)).toBe(true)
     expect(matches({ when: { subject: 'strase' } }, big)).toBe(false)
-    // Words each on their own, a "phrase" together, as search reads them.
     expect(matches({ when: { words: 'thanks order' } }, m)).toBe(true)
     expect(matches({ when: { words: '"buying thanks"' } }, m)).toBe(false)
   })

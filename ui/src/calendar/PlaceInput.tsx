@@ -4,14 +4,12 @@ import { useListKeys } from '../listKeys'
 import { useCalled } from '../useCalled'
 import { Suggestions } from '../components/Suggestions'
 
-/** The editor's place field, with place suggestions while typing; ↵ or Tab accepts the highlighted one. */
 export function PlaceInput({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder: string }) {
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const [found, setFound] = useState<{ term: string; places: string[] }>({ term: '', places: [] })
   const term = value.trim()
 
-  // Debounced: fetch once typing pauses.
   const asking = open && term && found.term !== term ? term : null
   useCalled('GET /api/places', asking ? [{ q: asking }] : null, [asking], (places) => setFound({ term: asking!, places }), { delay: 150 })
   const matches = open && found.term === term ? found.places : []

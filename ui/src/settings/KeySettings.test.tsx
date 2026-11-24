@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShortcutSettings } from './KeySettings'
 import type { Keymap } from '../../../server/keys.ts'
 
-/** The section, saving as App does: what it saves is what it shows next; its groups open unless `closed`. */
 function setup(keys?: Keymap, closed = false, extensions: { id: string; label: string; group: string }[] = []) {
   const onSave = vi.fn()
   function Host() {
@@ -75,7 +74,6 @@ describe('Settings → Shortcuts', () => {
     press('s')
     act(() => void vi.advanceTimersByTime(1000))
     expect(keysOf('Star')).toEqual([])
-    // Replaced by another key, Done lets go of S.
     fireEvent.click(button('Change S for Done (archive)'))
     press('y', { metaKey: true })
     expect(keysOf('Star')).toEqual(['S'])
@@ -92,7 +90,6 @@ describe('Settings → Shortcuts', () => {
     fireEvent.click(button('Remove S from Done (archive)'))
     expect(onSave).toHaveBeenLastCalledWith({})
     expect(keysOf('Star')).toEqual(['S'])
-    // A key the user removed from Star themselves is not given back by someone else letting go of it.
     fireEvent.click(button('Remove S from Star'))
     fireEvent.click(button('Add a key to Done (archive)'))
     press('s')

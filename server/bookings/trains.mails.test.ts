@@ -4,13 +4,6 @@ import { flightsOf } from './flights.ts'
 import { hotelsOf } from './hotels.ts'
 import { cancelledTrainsIn, trainsOf } from './trains.ts'
 
-/*
- * Train mail as Deutsche Bahn, ÖBB, SBB, Trenitalia, Trainline and Trip.com lay it out, with the journeys trainsOf reads
- * from it (test/trains/<name>.json), and those it cancels as cancelledTrainsIn does (`cancelled`, none where it leaves
- * it out): their tables, labels and markup as they send them, with made-up people, numbers and trips. A cancellation
- * books none. Nor do the flights' and hotels' mail, and train mail books no flight or stay.
- */
-
 const read = (folder) => {
   const dir = new URL(`../../test/${folder}/`, import.meta.url)
   return readdirSync(dir)

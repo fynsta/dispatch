@@ -1,6 +1,3 @@
-// The copy first, the server behind (docs/COPY-FIRST.md), for calendars: with the CalDAV server away, an event dragged to
-// another time moves at once and one deleted goes at once; Dispatch says the server can't be reached, keeps the changes,
-// and makes them once it answers, mailing the guest that the meeting is off.
 async ({ sleep, until, $, say, press, keydown, click, drag, network }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
@@ -38,7 +35,6 @@ async ({ sleep, until, $, say, press, keydown, click, drag, network }) => {
 
   await say('The server is back: what waited is done there', 2000)
   await network(true)
-  // Tried again as the mail server answers, or at the next round of fetches, within a minute; the page's clock runs faster.
   await until('the server to have it', () => /is back/.test(toast()), 400000)
   seen.push(`notice: ${toast()}`)
   seen.push(`week: ${titles()}; design review ${when(/Design review/)}`)

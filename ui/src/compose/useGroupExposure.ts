@@ -5,23 +5,16 @@ import { loadGroups } from '../people/suggestions'
 import type { ContactGroup } from '../../../server/api/people.js'
 import type { Draft } from '../../../server/api/compose.js'
 
-// Number of members of one contact group allowed in To and Cc before the composer warns.
-const EXPOSED = 10
+const MAX_GROUP_MEMBERS_IN_TO_CC = 10
 
 type Scope = {
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
-  /** Shows the Cc and Bcc fields. */
   showCopies: () => void
-  /** Changes to move the exposed people to Bcc, as ⌘K → Move to Bcc asks. */
   bccRequest: number
   onExposed?: (exposed: boolean) => void
 }
 
-/**
- * Warns once per draft when more than ten members of a contact group are in To and Cc (they'd see each other's
- * addresses), until they are moved to Bcc or left. Group addresses never count; their members' addresses stay on the server.
- */
 export function useGroupExposure({ draft, setDraft, showCopies, bccRequest, onExposed }: Scope) {
   const [contactGroups, setContactGroups] = useState<ContactGroup[]>([])
   useEffect(() => void loadGroups().then(setContactGroups), [])
@@ -32,14 +25,13 @@ export function useGroupExposure({ draft, setDraft, showCopies, bccRequest, onEx
     let most: { group: ContactGroup; addresses: Set<string> } | undefined
     for (const group of contactGroups) {
       const addresses = new Set(group.members.map((m) => m.address.toLowerCase()).filter((a) => open.has(a)))
-      if (addresses.size > EXPOSED && addresses.size > (most?.addresses.size ?? 0)) most = { group, addresses }
+      if (addresses.size > MAX_GROUP_MEMBERS_IN_TO_CC && addresses.size > (most?.addresses.size ?? 0)) most = { group, addresses }
     }
     return most
   }, [draft.to, draft.cc, contactGroups, exposureSettled])
   useEffect(() => onExposed?.(Boolean(exposed)), [Boolean(exposed)])
   useEffect(() => () => onExposed?.(false), [])
 
-  /** Moves the exposed contact group members from To and Cc to Bcc. */
   function moveToBcc() {
     if (!exposed) return
     const moved = [draft.to, draft.cc].flatMap((line) => entriesIn(line ?? '')).filter((r) => exposed.addresses.has(addressIn(r)))

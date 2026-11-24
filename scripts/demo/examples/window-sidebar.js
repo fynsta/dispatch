@@ -1,5 +1,3 @@
-// A window opened at one place keeps that place's sidebar: Feeds in a new window switches to Unread, Starred or a
-// folder there, and hiding its sidebar leaves the main window's as it is.
 async ({ sleep, until, $, say, click, rightClick, nextWindow, showWindow }) => {
   const seen = []
 

@@ -13,10 +13,8 @@ const cells = (...rows) =>
     .join('')}</table>`
 const sent = '2026-10-14T10:00:00Z'
 
-// As Google's guide for hotels gives it: JSON-LD, the days as checkinDate and checkoutDate, an offset with each.
 const json = `<script type="application/ld+json">{"@context":"http://schema.org","@type":"LodgingReservation","reservationNumber":"MV62914","reservationStatus":"http://schema.org/Confirmed","underName":{"@type":"Person","name":"Ada Lovelace"},"reservationFor":{"@type":"LodgingBusiness","name":"Hotel Linde","address":{"@type":"PostalAddress","streetAddress":"Seestrasse 88","addressLocality":"Zürich","postalCode":"8001","addressCountry":"CH"},"telephone":"+41 44 555 01 22"},"checkinDate":"2026-11-20T15:00:00+01:00","checkoutDate":"2026-11-22T11:00:00+01:00"}</script><p>See you soon.</p>`
 
-// As microdata, with the days alone, which the text gives the times of.
 const microdata = `<div itemscope itemtype="http://schema.org/LodgingReservation">
   <meta itemprop="reservationNumber" content="88120">
   <div itemprop="reservationFor" itemscope itemtype="http://schema.org/Hotel"><meta itemprop="name" content="Pension Bergsicht"><meta itemprop="address" content="Dorfstrasse 4, 3920 Zermatt"></div>
@@ -310,7 +308,6 @@ describe('hotelsIn', () => {
     'Check-out',
     'Sun 22 Nov 2026',
   )
-  // Gmail's events, as inCalendar.stayEvents gives them.
   const stay = (name, start, id = name) => ({
     name,
     event: { id, start, end: '2026-11-23', summary: `Stay at ${name}`, location: '' },

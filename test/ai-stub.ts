@@ -1,16 +1,5 @@
 import { createServer } from 'node:http'
 
-/**
- * A stand-in for the AI providers, on a free port of 127.0.0.1, so tests and demos never need a real key: it speaks
- * Anthropic's Messages API (/v1/messages), OpenAI's Chat Completions (/chat/completions, as Ollama does too) and Gemini's
- * streamGenerateContent, streaming `reply(request)` a few words at a time, `pause` milliseconds apart, and lists `models`.
- * For dictation it speaks OpenAI's transcription API (/audio/transcriptions), as Groq and Mistral do, and whisper.cpp's
- * server (/inference), answering `transcribe(request)`, where the request's body has the form's fields and `seconds`, how
- * long the WAV it was sent is; and GET / answers, as whisper.cpp's server does once it is ready.
- * `port` is free unless given. `fail` = { status, message } answers every request with that error instead. `requests` has what came, with headers.
- * `thinks` is how many tokens Anthropic's models think before they write, as Claude 5's do unless told not to: counted
- * against `max_tokens`, so with fewer they stop having written nothing.
- */
 export async function startAiStub({ reply = () => 'Hello from the stub.', transcribe = () => 'Hello from the stub.', models = ['stub-small', 'stub-large'], pause = 0, port = 0, thinks = 0 } = {}) {
   const stub = { requests: [], reply, transcribe, fail: null, models, pause, thinks, url: '' }
   const server = createServer(async (req, res) => {
@@ -25,7 +14,6 @@ export async function startAiStub({ reply = () => 'Hello from the stub.', transc
     if (req.method === 'GET' && path === '/') return res.writeHead(200, { 'content-type': 'text/html' }).end('whisper.cpp')
     if (form) {
       if (stub.pause) await new Promise((resolve) => setTimeout(resolve, stub.pause))
-      // `transcribe` may answer { status, message } to refuse this request alone.
       const text = await stub.transcribe(body)
       if (text && typeof text === 'object') return res.writeHead(text.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: text.message } }))
       return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ text: String(text) }))
@@ -48,7 +36,6 @@ export async function startAiStub({ reply = () => 'Hello from the stub.', transc
       send({ type: 'message_start', message: { id: 'msg_stub', type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 120, output_tokens: 1 } } }, 'message_start')
       const thought = body.thinking?.type === 'disabled' ? 0 : stub.thinks
       if (thought) {
-        // Thinking whose text isn't shown, as Claude 5's is by default.
         send({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } }, 'content_block_start')
         send({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'stub' } }, 'content_block_delta')
         send({ type: 'content_block_stop', index: 0 }, 'content_block_stop')
@@ -80,7 +67,6 @@ export async function startAiStub({ reply = () => 'Hello from the stub.', transc
   return stub
 }
 
-/** A form's fields, with its file as `seconds`, how long the WAV in it lasts, and `samples`, its PCM. */
 async function fields(raw, type) {
   const form = await new Response(raw, { headers: { 'content-type': type } }).formData()
   const body = {}

@@ -11,12 +11,10 @@ type Props = {
   links: ReturnType<typeof useClosedLinks>
   exposure: ReturnType<typeof useGroupExposure>
   security: ReturnType<typeof useMessageSecurity>
-  /** Whether the organisation allows links for its own people alone. */
   inside: boolean
   error: string
 }
 
-/** What the composer notices while the message is written: documents recipients can't open, a group's addresses shown, why it can't be encrypted, its password. */
 export function ComposerNotes({ draft, links: { closed, closedText }, exposure: { exposed, moveToBcc, setExposureSettled }, security, inside, error }: Props) {
   const { own, fromAddress, canSign, encrypting, unencryptable, lookForKeys, toggleProtect, protecting, copyPassword, copied, looked } = security
   return (

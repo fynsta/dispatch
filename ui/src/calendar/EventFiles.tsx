@@ -13,7 +13,6 @@ import { shownHost } from '../../../server/net/hosts.ts'
 
 const cardOf = (name: string, type?: string | null) => ({ filename: name, contentType: type ?? '', size: 0 })
 
-/** An event's files as cards, each opening where it is kept; in the editor (`onRemove`) each has a × to remove it. */
 export function EventFileCards({ files, onRemove, uploading = [], cloud }: { files: EventFile[]; onRemove?: (file: EventFile) => void; uploading?: string[]; cloud?: string | null }) {
   return (
     <div className="files event-files">
@@ -27,13 +26,11 @@ export function EventFileCards({ files, onRemove, uploading = [], cloud }: { fil
   )
 }
 
-/** The editor's file state: linked files plus local files added or dropped, uploaded to the account's Drive or OneDrive and linked. `uploading` is true meanwhile. */
 export function useEventFiles(account: Account | undefined, files: EventFile[], onChange: (files: EventFile[]) => void) {
   const [uploading, setUploading] = useState<string[]>([])
   const [failed, setFailed] = useState<{ error: ServerError; files: File[] } | null>(null)
   const cloud = account ? providerOf(account).cloud : null
   const can = Boolean(cloud)
-  // Current list, so files uploaded one after another append to each other's result.
   const latest = useRef(files)
   latest.current = files
 
@@ -93,6 +90,5 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
       )}
     </div>
   )
-  // Without Drive or OneDrive, show the linked files but offer no way to add more.
   return { field, drop, shown: can || files.length > 0, uploading: uploading.length > 0 }
 }

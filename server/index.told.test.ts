@@ -1,5 +1,3 @@
-// Every route that changes mail, calendars, people or tasks tells every window, so that none shows it as it was (docs/COPY-FIRST.md):
-// each either emits, as checked here, or is named with why it changes nothing another window shows.
 import { api, events, account, settled } from '../test/backend.ts'
 import { mocks } from '../test/backend-mocks.ts'
 import { readFileSync } from 'node:fs'
@@ -15,14 +13,11 @@ import * as sources from './calendar/sources.ts'
 const { mail, smtp } = mocks
 const FILES = ['routes/mail.ts', 'routes/compose.ts', 'routes/later.ts', 'routes/calendar.ts', 'routes/people.ts', 'routes/tasks.ts', 'routes/feeds.ts', 'routes/accounts.ts']
 
-// No account or address book is asked to block, save or keep a group: what they do there is tested with their modules.
 for (const kind of ['block', 'unblock', 'save', 'edit', 'group', 'members', 'label']) doer(kind, { where: () => '', run: async () => 'made', refused: () => {} })
 
-/** The routes of FILES that change something: `POST /api/flag` and the like. */
 const writes = () =>
   FILES.flatMap((file) => [...readFileSync(join(import.meta.dirname, file), 'utf8').matchAll(/app\.(post|put|patch|delete)\('(\/api\/[^']+)'/g)].map(([, method, path]) => `${method.toUpperCase()} ${path}`))
 
-// What changes nothing that another window shows, or tells it elsewhere.
 const QUIET = {
   'POST /api/feeds/open': 'fetches in the background, whose round tells `mail` when the feeds brought anything',
   'POST /api/links/access': 'asks who may open a linked document',
@@ -69,7 +64,6 @@ const QUIET = {
   'POST /api/tasks/refresh': 'tells `tasks` when the fetch brought a change, as each round of fetches does',
 }
 
-// A calendar of the account's that events can be made in, its server answering at once; and one to follow by its address.
 const HOUR = 3600_000
 const soon = new Date(Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR)
 const stamp = (at) => at.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
@@ -95,7 +89,6 @@ async function withCalendar() {
 
 let one
 const item = { folder: 'INBOX', uid: 1, messageId: '<1@x>' }
-// What each route that tells is asked, and the event it tells.
 const TELLS = {
   'POST /api/flag': () => [{ items: [{ accountId: one.id, ...item }], flag: 'seen', value: true }, 'mail'],
   'POST /api/move': () => [{ items: [{ accountId: one.id, ...item }], to: 'archive' }, 'mail'],
@@ -115,7 +108,6 @@ const TELLS = {
     await settled()
     return [{ undo: body.undo }, 'mail']
   },
-  // Kept while its composer is open, it is that window's alone.
   'POST /api/kept': () => [{ id: 'k1', draft: { accountId: one.id, to: '', text: 'Hello' }, open: false }, 'kept'],
   'DELETE /api/kept/:id': () => (kept.keep('k1', { accountId: one.id, to: '', text: 'Hello' }), [undefined, 'kept', 'kept/k1']),
   'POST /api/outbox/cancel': async () => {
@@ -142,7 +134,6 @@ const TELLS = {
     return [{ accountId: one.id, folder: 'INBOX', uid: 1, start: new Date(+soon + HOUR).toISOString(), end: new Date(+soon + 2 * HOUR).toISOString() }, 'calendar']
   },
   'POST /api/proposal': () => {
-    // Anna proposes another time for a lunch of the user's.
     const counter = lunch.replace('METHOD:REQUEST', 'METHOD:COUNTER').replace('mailto:anna@example.com', 'mailto:one@example.com').replace(/ATTENDEE.*/, 'ATTENDEE;PARTSTAT=TENTATIVE:mailto:anna@example.com')
     mail.message.mockResolvedValue({ subject: 'New time proposed: Lunch', messageId: '<2@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(counter) }] })
     return [{ accountId: one.id, folder: 'INBOX', uid: 2, move: false }, 'calendar']
@@ -190,16 +181,12 @@ const TELLS = {
   'POST /api/tasks/order': async () => [{ ids: [await localTask()] }, 'tasks'],
 }
 
-/** A feed followed, by its ID. */
 const followed = async () => (await api('feeds', { url: `http://127.0.0.1:${feed.address().port}/rss.xml` })).body.id
 
-/** A task on this Mac, by its ID. */
 const localTask = async () => (await api('tasks', { list: 'local', title: 'Book the room' })).body.id
 
-/** A Google account, whose contacts and groups Dispatch may write to. */
 const gmail = () => account('me@gmail.com', { kind: 'google' })
 
-/** The next event of `type` the stream tells, or null if none comes within a second. */
 async function next(stream, type) {
   const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 1000))
   const found = (async () => {

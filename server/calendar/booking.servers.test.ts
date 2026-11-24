@@ -1,4 +1,3 @@
-// Booking time on a server of its own, over HTTP as people booking reach it, against Radicale and Mailpit.
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,18 +18,15 @@ async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
   return data
 }
 
-// The test's own requests to Radicale, to put a calendar and an event there as another app would, and to look at it.
 const auth = () => ({ authorization: `Basic ${Buffer.from(`${account.email}:${PASSWORD}`).toString('base64')}` })
 const dav = (path, method, body, headers = {}) => fetch(new URL(path, CALDAV), { method, body, headers: { ...auth(), ...headers } })
 const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-/** The events' iCalendar texts in the calendar at `home`. */
 async function eventsThere() {
   const listing = await (await dav(home, 'PROPFIND', '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>', { depth: '1', 'content-type': 'application/xml' })).text()
   const hrefs = [...listing.matchAll(/<(?:\w+:)?href>([^<]+\.ics)<\/(?:\w+:)?href>/g)].map((m) => m[1])
   return Promise.all(hrefs.map(async (href) => (await dav(href, 'GET')).text()))
 }
 
-// Tomorrow, as the test's zone has it: busy from ten to eleven; the booking at two.
 const tomorrow = (hour) => {
   const at = new Date()
   at.setDate(at.getDate() + 1)
@@ -62,7 +58,6 @@ beforeAll(async () => {
   await api(`accounts/${account.id}/calendar`, { url: CALDAV })
   const [work] = await api('calendars/writable')
   expect(work.name).toBe('Work')
-  // As a Mac linked to this server would hand it Settings → Booking.
   await api('link/booking', { settings: { hours: ALL_DAY, notice: 0, ahead: 3, lengths: [60], zone: 'Europe/Berlin', bookedIn: work.id, title: '{name} and Fynn', name: 'Fynn Test' }, personal: { id: LINK, open: true }, address: base }, 'PUT')
 })
 
@@ -83,15 +78,12 @@ describe('booking against Radicale and Mailpit', () => {
     const token = event.replace(/\r\n /g, '').match(/\/book\/cancel\/(\w+)/)[1]
     const [invitation] = await eventually(() => delivered(`to:anna@example.com subject:"Invitation: Anna Keller and Fynn"`).then((m) => m.length && m), 15_000)
     expect(invitation.Snippet).not.toContain('About the deck')
-    // Its owner hears of it by mail too, from their own account, with the note, answered to whoever booked.
     const [news] = await eventually(() => delivered(`to:${account.email} subject:"Booked: Anna Keller and Fynn"`).then((m) => m.length && m), 15_000)
     expect(news.Snippet).toContain('About the deck')
     expect(news.ReplyTo.map((r) => r.Address)).toEqual(['anna@example.com'])
 
-    // The same time again is taken.
     expect((await book({ start: tomorrow(14).toISOString() })).status).toBe(409)
 
-    // Opening the cancel link cancels nothing; its button does.
     expect(await (await fetch(`${base}/book/cancel/${token}`)).text()).toContain('Cancel this meeting?')
     expect((await eventsThere()).some((ics) => ics.includes('Anna Keller and Fynn'))).toBe(true)
     const cancelled = await fetch(`${base}/book/cancel/${token}`, { method: 'POST' })

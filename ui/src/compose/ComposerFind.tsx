@@ -5,7 +5,6 @@ import { shown } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
 import type { useFind } from './useFind'
 
-/** Find, and find and replace, in the message's text, while ⌘F or ⌥⌘F has it open. */
 export function ComposerFind({ find, spellcheck, running }: { find: ReturnType<typeof useFind>; spellcheck: boolean; running: boolean }) {
   if (!find.findBar) return null
   return (

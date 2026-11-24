@@ -12,7 +12,6 @@ const template = (name, accountId) => ({ id: `t-${name}`, name, ...(accountId &&
 
 afterEach(() => resetData())
 
-/** A Mac set up with two accounts and settings of each kind that names them; returns the file it exports. */
 function firstMac() {
   const work = account('me@work.example')
   const home = account('me@home.example')
@@ -31,7 +30,6 @@ function firstMac() {
     appearance: { theme: 'dark' },
     sidebar: { accounts: [home.id, work.id] },
     booking: { bookedIn: `${work.id}:abc123`, busy: { [`${home.id}:def456`]: false } },
-    // About this Mac, which stays.
     sizes: { sidebar: 300 },
     keepMail: 30,
     spotlight: true,
@@ -60,7 +58,6 @@ describe('a settings file', () => {
   it('lands on another Mac’s accounts of the same addresses', () => {
     const { file } = firstMac()
     resetData()
-    // The other Mac has added the same accounts, the other way round, and set a size of its own.
     const home = account('Me@Home.example')
     const work = account('me@work.example')
     updateSettings({ sizes: { sidebar: 200 }, snippets: [{ name: 'old', text: 'Gone' }] })
@@ -78,7 +75,6 @@ describe('a settings file', () => {
     expect(now.booking).toEqual({ bookedIn: `${work.id}:abc123`, busy: { [`${home.id}:def456`]: false } })
     expect(now.snippets).toEqual([{ name: 'thanks', text: 'Thank you!' }])
     expect(now.keys).toEqual({ archive: ['a'] })
-    // What is this Mac's own stays.
     expect(now.sizes).toEqual({ sidebar: 200 })
     expect(now.keepMail).toBeUndefined()
     expect(listAccounts().find((a) => a.id === work.id)).toMatchObject({ label: 'Work', color: 200 })
@@ -104,7 +100,6 @@ describe('a settings file', () => {
     expect(JSON.stringify(settings())).not.toContain('[account:')
     expect(calendarChoices().hidden).toEqual([])
 
-    // Once the account is added, importing again brings what is of it.
     const home = account('me@home.example')
     expect(importSettings(file).missing).toEqual([])
     expect(settings().signatures[home.id]).toBe('— Me')
@@ -145,7 +140,6 @@ describe('a settings file', () => {
     const file = (id) => JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { booking: { settings: { name: 'From the file' }, personal: { id, open: false } } } })
     updateSettings({ booking: { settings: { name: 'Mine' }, personal: { id: 'mine-aaaaaa', open: true } } })
     importSettings(file('old-bbbbbb'))
-    // Its settings come, the link people use stays, and whether it is open stays too.
     expect(settings().booking).toEqual({ settings: { name: 'From the file' }, personal: { id: 'mine-aaaaaa', open: true } })
     resetData()
     importSettings(file('old-bbbbbb'))

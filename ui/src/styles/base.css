@@ -1,10 +1,4 @@
-/*
- * Dispatch's design language, all in this block: ink and cobalt after fynnstarke.com,
- * DM Sans for the interface, Manrope for titles. Text colours pass WCAG AA on every
- * surface they are used on, in both schemes.
- */
 :root {
-  /* Surfaces */
   --bg: #ffffff;
   --raised: #ffffff;
   --hover: #f3f6f9;
@@ -14,30 +8,25 @@
   --sidebar: #f6f8fa;
   --sidebar-hover: #ebeff3;
   --scrim: rgba(25, 33, 39, 0.28);
-  /* HTML mail's page: white, and in the dark scheme the reader's own, which dark.ts turns the mail's white into. */
   --paper: #ffffff;
 
-  /* Text */
   --fg: #192127;
   --muted: #525e66;
   --faint: #616c74;
   --danger: #b42318;
 
-  /* Accent */
   --accent: #245acb;
   --accent-fg: #ffffff;
   --accent-ring: rgba(36, 90, 203, 0.22);
   --star: #a67500;
   --woke: var(--star);
 
-  /* Avatars: one tint per sender, the hue set inline. */
   --avatar-saturation: 55%;
   --avatar-lightness: 88%;
   --avatar-fg: #192127;
 
   --shadow: 0 24px 64px rgba(25, 33, 39, 0.16), 0 2px 8px rgba(25, 33, 39, 0.06);
 
-  /* Type */
   --font: 'DM Sans Variable', -apple-system, sans-serif;
   --font-display: 'Manrope Variable', 'DM Sans Variable', sans-serif;
   --text-xs: 11px;
@@ -49,7 +38,6 @@
   --headline: 24px;
   --display-tracking: -0.035em;
 
-  /* Space, on a 4 px grid */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -60,13 +48,11 @@
   --s8: 32px;
   --row: 46px;
 
-  /* Shape */
   --radius-sm: 6px;
   --radius: 8px;
   --radius-lg: 14px;
   --pill: 999px;
 
-  /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --fast: 120ms;
   --slow: 180ms;
@@ -74,7 +60,6 @@
   color-scheme: light;
 }
 
-/* The dark scheme: the system's, unless Settings → Appearance sets light; or always, when it sets dark. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #12171b;
@@ -129,7 +114,6 @@
   color-scheme: dark;
 }
 
-/* Text size and density, from Settings → Appearance. */
 :root[data-text='small'] {
   --text-xs: 10px;
   --text-sm: 11px;
@@ -148,7 +132,6 @@
   --row: 52px;
 }
 
-/* Compact rows hold about half as many again as comfortable ones, with less space between their columns. */
 :root[data-density='compact'] {
   --row: 30px;
   --row-gap: 10px;
@@ -203,7 +186,6 @@ button {
   padding: 0;
 }
 
-/* Moving by keyboard, a soft halo hugging what has focus, the one fields and switches have, rather than a hard line. */
 button:focus-visible,
 a:focus-visible,
 summary:focus-visible {
@@ -215,8 +197,6 @@ a {
   color: inherit;
 }
 
-/* Scrollbars as the Mac's: no track, a thin rounded thumb in the text's colour that darkens and widens under the
- * pointer. The transparent border keeps it clear of the edge. */
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;
@@ -243,7 +223,6 @@ a {
   background-color: color-mix(in srgb, var(--fg) 45%, transparent);
 }
 
-/* Where rows that left a list slide away (useRowMotion): at the corner of its box, which is positioned. */
 .row-ghosts {
   position: absolute;
   inset: 0 auto auto 0;
@@ -255,7 +234,6 @@ a {
   margin: 0;
 }
 
-/* Something that just went up: a task's ring ticked, a section's count, a list just cleared of tasks. */
 @keyframes bump {
   from {
     transform: scale(0.6);
@@ -274,8 +252,6 @@ a {
   }
 }
 
-/* Increase contrast (macOS) or More contrast: the quiet greys nearer the text, lines and fills that show, and a halo
- * of focus that can't be missed, in each theme. */
 @media (prefers-contrast: more) {
   :root {
     --hover: #e4e9ee;
@@ -316,8 +292,6 @@ a {
   }
 }
 
-/* Forced colors (Windows' contrast themes): the system paints every fill and drops every shadow, so what a fill or a
- * shadow showed, the row the keys are on, what is picked, a switch on, a field's focus, shows in its colors instead. */
 @media (forced-colors: active) {
   :is(.list-row, .task, .palette-item, .sidebar .item)[data-selected],
   .sidebar .item.on,
@@ -355,7 +329,6 @@ a {
     background: HighlightText;
   }
 
-  /* What a halo of shadow showed as focus. */
   :focus-visible,
   input:focus,
   textarea:focus,
@@ -371,7 +344,6 @@ a {
   display: flex;
 }
 
-/* Beside the sidebar: the header, the list or the reader, and the hints. */
 .content,
 .app-loading {
   flex: 1;
@@ -408,10 +380,6 @@ kbd {
   color: var(--muted);
 }
 
-/*
- * Header: a toolbar, as in Gmail, of what can be done to the conversations picked or selected in the list,
- * or to the one being read; then search, commands and compose. Its box lines up with the list's.
- */
 .top {
   height: 56px;
   flex: none;
@@ -422,7 +390,6 @@ kbd {
   -webkit-app-region: drag;
 }
 
-/* Without the sidebar, the header starts after the window's buttons. */
 .electron > .content:first-child .top {
   padding-left: 92px;
 }
@@ -449,7 +416,6 @@ kbd {
   flex: none;
 }
 
-/* The header's buttons are a size up from the rest of the app's. */
 .top .icon,
 .top .pick-all {
   width: 36px;
@@ -465,7 +431,6 @@ kbd {
   height: 36px;
 }
 
-/* A toolbar short of room leaves out what has a key, in turns, as useFitting in Toolbar.tsx measures. */
 .top[data-crowded='1'] .optional,
 .top[data-crowded='2'] :is(.optional, .dispensable),
 .top[data-crowded='3'] :is(.optional, .dispensable, .occasional),
@@ -488,8 +453,7 @@ kbd {
   background: none;
 }
 
-/* Read out, never seen. Put in the window's corner: at its own place, under a long conversation or list, it would lie
-   outside their scrollers and make the whole window scroll, which scrolling anything into view then does. */
+/* In the window's corner: elsewhere it would lie outside the scrollers and make the whole window scroll when scrolled into view */
 .visually-hidden {
   position: absolute;
   top: 0;

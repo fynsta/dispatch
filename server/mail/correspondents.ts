@@ -4,11 +4,10 @@ import type { MessageAddressObject } from 'imapflow'
 import { expiring } from '../expiring.ts'
 
 export type Contact = { name: string; address: string; weight: number }
-const contactCache = expiring<string, Contact[]>(15 * 60_000) // account id → people
+const contactCache = expiring<string, Contact[]>(15 * 60_000)
 
 export const forgetCorrespondents = (accountId: string) => contactCache.delete(accountId)
 
-/** People from the newest 500 messages of Sent (recipients) and of the inbox (senders), with how often each occurs. */
 export async function contacts(account: MailAccount) {
   const cached = contactCache.get(account.id)
   if (cached) return cached

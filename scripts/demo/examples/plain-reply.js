@@ -1,5 +1,3 @@
-// A reply to plain-text mail quotes it as it was written: a line that starts 2. or #, or words between stars or
-// underscores, stay as they are, in the composer and in what goes out.
 async ({ sleep, say, press, keydown, keyHere, typeIn, click, row, top, body, sent }) => {
   const seen = []
   const quoted = () => document.querySelector('.composer blockquote')

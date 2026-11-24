@@ -1,12 +1,9 @@
-// Replying to the message chosen in a conversation, quoting only the text selected in it, forwarding the whole
-// conversation, and Send and mark done.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, button, row, field, body, top, sent }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const sections = () => [...document.querySelectorAll('section.reader-message')]
   const composing = () => !!$('.composer')
   const quoted = () => body()?.value ?? ''
-  // The quote of formatted mail, shown in its frame below the text.
   const showQuote = async () => {
     await click(button(/^\s*Quoted message/))
     await until('the quote', () => $('.composer .quoted iframe')?.contentDocument?.body?.textContent, 15000).catch(() => null)

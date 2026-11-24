@@ -1,4 +1,3 @@
-// Mail that came through a list says Unsubscribe beside its sender, as in Gmail, not in the toolbar; mail from a person doesn't.
 async ({ sleep, until, $, say, click, row, press, keydown }) => {
   const seen = []
   const link = () => $('.reader .reader-who .unsubscribe')

@@ -104,7 +104,6 @@ describe('folders others share', () => {
     expect(['seen', 'flag', 'move', 'insert', 'create', 'change'].filter((what) => mayIn(inbox, what as 'seen'))).toEqual(['seen', 'flag', 'move', 'insert'])
     expect(mayIn(projects, 'change') && mayIn(projects, 'create')).toBe(true)
     expect(mayIn(receipts, 'move') && mayIn({ ...support, rights: null }, 'move') && mayIn(undefined, 'move')).toBe(true)
-    // RFC 2086's d, which some servers still give for deleting and expunging.
     expect(mayIn({ ...support, rights: 'lrd' }, 'move')).toBe(true)
   })
 })

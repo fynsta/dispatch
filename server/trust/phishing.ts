@@ -22,67 +22,36 @@ import { catalogue, catalogueCurrent, represents } from './identity.ts'
 import type { Entity } from './identity.ts'
 import { nameKey, skeleton as unicodeSkeleton } from './confusables.ts'
 
-/** The receiving account, limited to what header analysis needs: kind, address and IMAP host. */
 type Receiver = { id?: string; kind?: Account['kind']; email: string; imap?: { host?: string } }
 type HeaderLines = ParsedMail['headerLines']
-/** One result from an Authentication-Results header, e.g. `dkim=pass header.d=example.com`. */
 type AuthResult = { method: string; result: string; props: Record<string, string> }
 
-/*
- * Phishing hints computed locally from a message's headers and content. A hint is a sentence shown above the message;
- * most mail has none. The checks:
- * - the user's mail provider could not confirm the sender (Authentication-Results);
- * - the sender's display name claims a different person or brand than the address;
- * - the sender's domain only looks like one the user writes to or a popular one;
- * - a stranger sent password-protected files that virus checks can't inspect;
- * - a stranger's name is the user's own address;
- * - a stranger's links go to storage where anyone can put up a page;
- * - the same name and lookalike checks for the sender of a message forwarded inside this one.
- * Mail in Spam also gets `spamHintsOf`: a name the user writes to at another address, and no result confirming the sender.
- * Separately, `deceptiveLinks` finds links whose text is an address on a different site than the link goes to.
- */
-
-// Domains whose authserv-id marks the Authentication-Results header that counts, by account kind.
-// Microsoft's header has no authserv-id; it is the topmost one because Microsoft removes headers that arrived with the message.
 const PROVIDERS: Record<string, string[]> = {
   google: ['google.com'],
   microsoft: ['outlook.com', 'office365.com', 'microsoft.com'],
 }
-// Mail hosts whose authserv-id is on a different domain than their IMAP host.
 const CHECKERS: Record<string, string[]> = { 'fastmail.com': ['messagingengine.com'], 'icloud.com': ['apple.com', 'me.com'], 'me.com': ['apple.com', 'icloud.com'] }
 
-// Generic words that can accompany a brand in a sender name or domain without changing whose it is: "PayPal Support",
-// "Apple ID Security Team", "paypal-secure-login.com".
 const FILLER = new Set(
   'the your from by official team support service services customer customers care help helpdesk center centre desk department security secure account accounts billing payment payments notification notifications alert alerts info information online update updates verification verify confirm confirmation login signin sign in logon unlock recovery restore protection fraud resolution noreply no reply admin administrator administration mail email id store developer bank banking delivery tracking parcel shipping shipment paket sendung refund refunds invoice rechnung wallet member members rewards inc ltd llc gmbh ag kundenservice kundendienst sicherheit konto benachrichtigung de en deutschland germany schweiz switzerland europe international global mein ihr ihre my portal app tax steuer erstattung gov uk us usa österreich austria'.split(
     ' ',
   ),
 )
 
-/** The first sender in From, with groups opened. */
 const senderOf = (parsed: ParsedMail) => peopleIn(parsed.from)[0]
-/** A domain for display; punycode domains are shown as Unicode with the real form in parentheses: "pаypal.com (xn--pypal-4ve.com)". */
 const shown = (domain: string) => (domain.includes('xn--') ? `${domainToUnicode(domain)} (${domain})` : domain)
 
-/**
- * Sentences saying why a message may not be from whom it claims; empty when there is no reason. `account` is the
- * receiving account, `known` the addresses the user has written to, `own` the user's own addresses (whose domains
- * other mail may imitate).
- */
 export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = [] }: { account?: Receiver; known?: Set<string>; own?: string[] } = {}) {
   const from = senderOf(parsed)
   const address = from?.address?.toLowerCase()
   if (!address?.includes('@')) return []
-  // mailparser returns internationalized domains as Unicode; compare their ASCII (punycode) form.
   const domain = asciiHost(domainOf(address)) || domainOf(address)
   const hints: string[] = []
-  // Failed authentication is reported for any sender; the other checks skip addresses the user has written to.
   const failed = unauthenticated(parsed, account, domain)
   if (failed) hints.push(t('Your mail provider could not confirm that this came from {domain}.', { domain: shown(failed) }))
   if (!known.has(address)) {
     const claimed = claimedSender(from.name ?? '', domain)
     if (claimed) hints.push(saysItsFrom(MESSAGE.self, claimed, domain))
-    // When the display name already names the imitated party, a lookalike domain adds nothing.
     const like = !claimed && lookalike(domain, [...known, ...own].map(domainOf))
     if (like) hints.push(like)
     const locked = !fromUser(parsed, own, account) && lockedFiles(parsed)
@@ -91,12 +60,10 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
     const storage = openStorageIn(parsed)
     if (storage) hints.push(t('Its links open a page anyone can put up on {host}.', { host: storage }))
   }
-  // A different Reply-To is common (mailing lists, help desks), so mention it only alongside another hint.
   if (hints.length) {
     const elsewhere = [parsed.replyTo?.value ?? []].flat().find((p) => p.address && home(domainOf(p.address)) !== home(domain))
     if (elsewhere) hints.push(t('Replies would go to {address}, not to {domain}.', { address: elsewhere.address!.toLowerCase(), domain: shown(home(domain)) }))
   }
-  // A trusted contact may forward a fake to ask if it is real, so the forwarded sender is checked regardless of who forwarded it.
   for (const inner of forwardedSenders(parsed)) {
     if (known.has(inner.address) || own.some((o) => o.toLowerCase() === inner.address)) continue
     const at = asciiHost(domainOf(inner.address)) || domainOf(inner.address)
@@ -109,17 +76,12 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
   return [...new Set(hints)]
 }
 
-// What a sentence about a sender is about: the message itself, or one forwarded or attached inside it.
 const MESSAGE = { self: phrase('This'), forwarded: phrase('The message forwarded here'), attached: phrase('The message attached here') }
 type Subject = (typeof MESSAGE)[keyof typeof MESSAGE]
 
 const saysItsFrom = (what: Subject, claimed: string, domain: string) =>
   t('{what} says it’s from {claimed}, but it was sent from {site}.', { what: t(what), claimed, site: shown(siteOf(domain)) })
 
-/**
- * Sentences saying why mail in Spam may not be from whom it claims, besides `hintsOf`'s: reasons too much real mail has
- * to give elsewhere. `names` are the people the user writes to, by address.
- */
 export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: Receiver; names: ReadonlyMap<string, string> }) {
   const from = senderOf(parsed)
   const address = from?.address?.toLowerCase()
@@ -132,20 +94,17 @@ export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: 
   return hints
 }
 
-/** The addresses (two at most) at which the user writes to someone named `name`, a name of two words or more not sent through a service. */
 function addressesNamed(name: string, names: ReadonlyMap<string, string>) {
   const key = personKey(name)
   if (key.split(' ').length < 2 || patternsFor('onBehalf').some((p) => p.test(name))) return []
   return [...names].filter(([, named]) => personKey(named) === key).map(([address]) => address).slice(0, 2)
 }
 
-/** A person's name compared by look, without what follows a "|" ("Anna Schmidt | Example Inc"). */
 const personKey = (name: string) => nameKey(name.split('|')[0]).replace(/\s+/g, ' ').trim()
 
 
 const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em|rem|%)?|opacity\s*:\s*0|max-height\s*:\s*0|width\s*:\s*0)\s*(?:!important\s*)?(?:;|$)/i
 
-/** An element's visible text; content hidden by `hidden` or inline styles is left out. */
 function shownText(element: Element) {
   let text = ''
   const stack: Node[] = [element]
@@ -160,25 +119,17 @@ function shownText(element: Element) {
   return text
 }
 
-/**
- * Links in the message HTML whose text is an address on a different site than the link goes to ("www.paypal.com"
- * linking to paypal-verify.ru): [{ href, says, goes }] with both as registrable sites. Links through a click tracker
- * (`TRACKERS`) that hides where it goes and links whose text is the sender's own site are ignored, as is mail `fromUser`.
- */
 export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
   if (!parsed.html || fromUser(parsed, own, account)) return []
   const sender = home(domainOf(senderOf(parsed)?.address))
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
-    // Use the text as displayed: no hidden content, no invisible characters (zero-width spaces, soft hyphen), no trailing dot.
-    // Keep spaces so that words before a site ("Datenschutzerklärung von Trip.com") don't merge into one.
     const text = shownText(anchor).replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ').trim().replace(/^<|>$/g, '').replace(/\.+$/, '')
     const textHost = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]
     if (!textHost) continue
     const parts = parse(textHost)
     if (!parts.isIcann || !parts.domain) continue
-    // Text like README.md or report.zip that matches the link's file name is a file, not a site.
     if (namesFile(text, href, parts.publicSuffix)) continue
     const says = home(asciiHost(textHost) || textHost)
     const destination = destinationOf(href), goes = home(new URL(destination).hostname)
@@ -188,10 +139,8 @@ export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?
   return found
 }
 
-// TLDs that are also file extensions, so link text like "README.md" is usually a file name, not a site.
 const FILE_ENDS = new Set(['zip', 'mov', 'md', 'py', 'sh', 'ps', 'pm'])
 
-/** Whether link text ending in a `FILE_ENDS` suffix is the file name that the link's path ends with. */
 function namesFile(text: string, href: string, suffix: string | null) {
   if (!suffix || !FILE_ENDS.has(suffix)) return false
   try {
@@ -202,11 +151,6 @@ function namesFile(text: string, href: string, suffix: string | null) {
   }
 }
 
-/**
- * The senders of messages forwarded inside this one: [{ name, address, attached }]. Found in the text by the header a
- * forward writes above them (possibly quoted with ">"), forwards within forwards too, and in the From header of attached
- * message/rfc822 parts.
- */
 function forwardedSenders(parsed: ParsedMail) {
   const found: { name: string; address: string; attached: boolean }[] = []
   const add = ({ name, address }: Person, attached: boolean) => {
@@ -228,10 +172,6 @@ function forwardedSenders(parsed: ParsedMail) {
   return found
 }
 
-/**
- * Hint for password-protected attachments from someone the user hasn't written to. A common malware vector, since
- * provider virus checks can't open them, especially when the password is in the message.
- */
 function lockedFiles(parsed: ParsedMail) {
   const locked = (parsed.attachments ?? []).filter((a) => !a.related && isLocked(a.content, a.filename ?? ''))
   if (!locked.length) return null
@@ -244,16 +184,13 @@ function lockedFiles(parsed: ParsedMail) {
   return givesPassword(parsed.text) ? `${what} ${t('The password is in the message.')}` : what
 }
 
-/** Whether a sender's name is one of the user's `own` addresses or what comes before its @, behind any "3 x Re:". */
 function namedAsUser(name: string, own: string[]) {
   const bare = bareSubject(name.normalize('NFKC').replace(/^\d+\s*x\s*/i, '')).toLowerCase()
   return Boolean(bare) && own.some((o) => bare === o.toLowerCase() || bare === o.toLowerCase().split('@')[0])
 }
 
-// Hosts where anyone can put up a page, so a link there says nothing about who made it.
 const OPEN_STORAGE = /(?:^|\.)(storage\.googleapis\.com|firebasestorage\.googleapis\.com|blob\.core\.windows\.net|r2\.dev|s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com|digitaloceanspaces\.com|backblazeb2\.com|ipfs\.io|dweb\.link)$/
 
-/** The first `OPEN_STORAGE` host the message's links go to, once unwrapped. */
 function openStorageIn(parsed: ParsedMail) {
   if (!parsed.html) return null
   for (const { href } of linksIn(parsed.html)) {
@@ -263,11 +200,6 @@ function openStorageIn(parsed: ParsedMail) {
   return null
 }
 
-/**
- * Whether the message is from one of the user's `own` addresses and provably theirs: `account`'s provider confirmed the
- * sender, or it was never delivered (a copy in Sent or Drafts). Google and Microsoft write their results on all mail
- * they deliver; other servers are taken to have delivered mail they marked with Return-Path or Delivered-To.
- */
 function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
   const address = senderOf(parsed)?.address?.toLowerCase()
   if (!address || !own.some((o) => o.toLowerCase() === address)) return false
@@ -277,17 +209,12 @@ function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
   return account?.kind === 'google' || account?.kind === 'microsoft' || !lines.some((l) => l.key === 'return-path' || l.key === 'delivered-to')
 }
 
-/**
- * The From domain when the user's provider could not confirm the message came from there: DMARC failed, or SPF failed
- * for that domain with no passing DKIM signature of it. Only the topmost Authentication-Results header added by the
- * account's own provider counts, since a sender can put any further ones in the message.
- */
 function unauthenticated(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
   const results = trustedResults(parsed.headerLines ?? [], account)
   if (!results) return null
   const of = (method: string) => results.filter((r) => r.method === method)
   const aligned = alignedWith(domain)
-  // Microsoft's composite authentication result; unlike DMARC it accounts for forwarding (via ARC).
+  // Microsoft's composite authentication result accounts for forwarding (via ARC), unlike DMARC.
   if (of('compauth').some((r) => r.result === 'pass')) return null
   const dmarc = of('dmarc')
   if (dmarc.some((r) => r.result === 'pass')) return null
@@ -303,10 +230,6 @@ function unauthenticated(parsed: ParsedMail, account: Receiver | undefined, doma
   return null
 }
 
-/**
- * Whether no result of the account's provider ties the message to `domain`: no DMARC or composite pass, and no passing
- * DKIM signature or SPF check of that domain.
- */
 function unconfirmed(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
   const results = trustedResults(parsed.headerLines ?? [], account)
   if (!results) return false
@@ -326,11 +249,6 @@ function listDomain(parsed: ParsedMail) {
   return name.includes('.') ? name.trim().toLowerCase() : null
 }
 
-/**
- * Results of the Authentication-Results header the account's provider added: the topmost one whose authserv-id names the
- * provider, the topmost on Microsoft, and for other hosts also the topmost if it sits above every Received header (so it
- * was added on delivery).
- */
 function trustedResults(lines: HeaderLines, account?: Receiver) {
   const headers = lines.map((l, index) => ({ ...l, index })).filter((l) => l.key === 'authentication-results')
   if (!headers.length) return null
@@ -338,6 +256,7 @@ function trustedResults(lines: HeaderLines, account?: Receiver) {
   const ids = checkers(account)
   const trusted =
     parsed.find((p) => p.authserv && ids.some((id) => p.authserv === id || p.authserv?.endsWith(`.${id}`))) ??
+    // Microsoft's header has no authserv-id; it is the topmost one because Microsoft removes headers that arrived with the message.
     (account?.kind === 'microsoft' ? parsed.find((p) => !p.authserv) : null) ??
     (account?.kind !== 'google' && account?.kind !== 'microsoft' && parsed[0].index < firstReceived(lines) ? parsed[0] : null)
   return trusted?.results ?? null
@@ -348,7 +267,6 @@ const firstReceived = (lines: HeaderLines) => {
   return at === -1 ? Infinity : at
 }
 
-/** Domains the account's provider uses as authserv-id: by account kind, otherwise from its IMAP host and address domain. */
 function checkers(account?: Receiver): string[] {
   if (!account) return []
   if (account.kind && PROVIDERS[account.kind]) return PROVIDERS[account.kind]
@@ -356,10 +274,6 @@ function checkers(account?: Receiver): string[] {
   return [...new Set([...own, ...own.flatMap((d) => CHECKERS[d] ?? [])])]
 }
 
-/**
- * Parses an Authentication-Results header value (RFC 8601) into { authserv, results: [{ method, result, props }] }.
- * Comments are dropped; a header without an authserv-id (as Microsoft writes it) has results from its first part.
- */
 export function readResults(value: string) {
   let text = unfold(value)
   for (let last = null; last !== text; ) (last = text), (text = text.replace(/\([^()]*\)/g, ' '))
@@ -370,7 +284,6 @@ export function readResults(value: string) {
     .map((p): AuthResult => {
       const [first, ...rest] = p.split(/\s+/).filter(Boolean)
       const [method, result] = first.split('=')
-      // Values may contain '=' themselves (the sender controls e.g. an address), so split at the first one only.
       const props = Object.fromEntries(rest.filter((r) => r.includes('=')).map((r) => [r.slice(0, r.indexOf('=')).toLowerCase(), r.slice(r.indexOf('=') + 1).replace(/^"|"$/g, '').toLowerCase()]))
       return { method: method.toLowerCase(), result: (result || '').toLowerCase(), props }
     })
@@ -379,9 +292,7 @@ export function readResults(value: string) {
 
 const ADDRESS_IN_NAME = /(?<![^\s<>"'(),;:@])[^\s<>"'(),;:@]+@(?:[a-z0-9-]+\.)+[a-z]{2,}/gi
 
-/** BIMI evidence validated by the receiving provider. Not a safety verdict, and not permission to fetch an untrusted logo. */
 export function validatedMark(parsed: ParsedMail, account?: Receiver) {
-  // Header position on an unknown provider is good enough for a warning but not for positive evidence.
   const known = (account?.kind && PROVIDERS[account.kind]) || Object.keys(CHECKERS).some((d) => home(account?.imap?.host) === d)
   if (!known) return null
   const domain = asciiHost(domainOf(senderOf(parsed)?.address ?? ''))
@@ -396,25 +307,17 @@ export function validatedMark(parsed: ParsedMail, account?: Receiver) {
   return { domain: marked, evidence: 'receiver-bimi' as const }
 }
 
-/**
- * Whom a sender's display name claims to be when the address is elsewhere: an address or domain in the name
- * ("ceo@company.com") or just a brand ("PayPal Support"). A name saying it came through someone ("Anna via the list")
- * claims nothing, and one naming a partner ("Gotogate in partnership with Booking.com") claims to be the first alone.
- */
 export function claimedSender(fullName: string, domain: string) {
   if (!fullName || patternsFor('onBehalf').some((p) => p.test(fullName))) return null
   const name = patternsFor('partner').reduce((left, p) => left.replace(p, ''), fullName)
-  // The lookbehind makes each match start only at the beginning of a run of address characters, keeping cost linear in the name's length.
   for (const [address] of name.matchAll(ADDRESS_IN_NAME)) {
     if (!related(domainOf(address), domain)) return address.toLowerCase()
   }
   const rest = name.replace(ADDRESS_IN_NAME, ' ')
   for (const [named] of rest.matchAll(/(?<![\w.])(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}\b/gi)) {
-    // A dotted word is a site only if it ends in a real TLD: "Node.js Weekly" and "max.mustermann" are not.
     const site = named.length <= 253 && parse(named).isIcann ? named : null
     if (site && !related(named, domain)) return named.toLowerCase()
   }
-  // Compare words by look, so "PayPaI" (capital I), "Pаypal" (Cyrillic а) and "Pay Pal" all match PayPal.
   const nameWords = wordsOf(rest)
   if (!catalogueCurrent()) return null
   const words = nearBrand(nameWords)
@@ -428,9 +331,7 @@ export function claimedSender(fullName: string, domain: string) {
     const own = new Set(names.flatMap((n) => wordsOf(n)))
     const left = [...words.slice(0, found.from), ...words.slice(found.to)].filter((w) => !FILLER_LOOKS.has(w) && !own.has(w))
     if (left.length) continue
-    // A name can be shared by distinct entities; a current host assertion for any matching entity clears it.
     if (represents(entity, domain)) return null
-    // Look-alike letters are there to deceive, so show the name as written.
     const written = rest.replace(/\p{Cf}/gu, '').trim()
     claims.push({ said: found.said, written, length: wordsOf(found.said).join('').length })
   }
@@ -442,13 +343,7 @@ export function claimedSender(fullName: string, domain: string) {
 
 const FILLER_LOOKS = new Set([...FILLER].map(nameKey))
 
-// Cached: the words of every brand name, and how many letters a brand can span even when written with look-alikes.
 let brandWords: Set<string> | undefined, brandReach: number | undefined
-/**
- * Narrows `words` to the window where a brand can be, so cost stays linear in the name's length. A brand covers every
- * word that is neither filler nor part of some brand's name, so those words can be at most `reach` letters apart and the
- * brand at most that far from them. Null when they are further apart, meaning no brand is claimed.
- */
 function nearBrand(words: string[]) {
   const brands = (brandWords ??= new Set(catalogue.flatMap((e) => e.names.flatMap(wordsOf))))
   const reach = (brandReach ??= 4 * Math.max(...catalogue.flatMap((e) => e.names.map((n) => wordsOf(n).join('').length))))
@@ -461,10 +356,8 @@ function nearBrand(words: string[]) {
   return words.slice(Math.max(0, first - reach), last + reach + 1)
 }
 
-/** A name's words in look-alike-normalized form, without punctuation: "HM Revenue & Customs" → hm, revenue, customs. */
 const wordsOf = (text: string) => nameKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
-// Each brand's names, longest first, with their words and joined letters; computed once and cached.
 type BrandName = { said: string; pieces: string[]; whole: string }
 type Run = { to: number; joined: string }
 let brandNames: Map<Entity, BrandName[]> | undefined, brandLongest: number | undefined
@@ -473,7 +366,6 @@ const namesOf = (entity: Entity) => {
   return brandNames.get(entity)!
 }
 
-/** For each start index in `words`, the successive concatenations { to, joined } up to the length of the longest brand name. */
 function runsOf(words: string[]) {
   const longest = (brandLongest ??= Math.max(...catalogue.flatMap((e) => namesOf(e).map((n) => n.whole.length))))
   return words.map((_, from) => {
@@ -483,7 +375,6 @@ function runsOf(words: string[]) {
   })
 }
 
-/** Memoizes `fn` by its text argument. */
 const remembered = <T>(fn: (text: string) => T) => {
   const seen = new Map<string, T>()
   return (text: string) => {
@@ -492,10 +383,6 @@ const remembered = <T>(fn: (text: string) => T) => {
   }
 }
 
-/**
- * Finds one of a brand's names in `words`, also when run together or split up ("Pay Pal", "P a y P a l"):
- * { said, from, to }. `runs` is `runsOf(words)`; `looks` returns a text's skeleton.
- */
 function brandIn(words: string[], runs: Run[][], names: BrandName[], looks: (text: string) => string) {
   for (const mode of ['words', 'joined', 'fuzzy']) for (const { said, pieces, whole } of names) {
     if (!whole) continue
@@ -513,19 +400,13 @@ function brandIn(words: string[], runs: Run[][], names: BrandName[], looks: (tex
   return null
 }
 
-/** The text's letters and digits only, NFKC-normalized and lowercased. */
 const bare = (text: string) => text.replace(/\p{Cf}/gu, '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
-/** The brand as the sender's name spells it ("PayPal" for "paypal"); null when the name writes it differently. */
 const displayed = (name: string, said: string) =>
   name.normalize('NFKC').match(new RegExp(said.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(escapeRegExp).join('[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
 
 const looksLikeHint = (what: string, site: string, other: string) => t('{what} was sent from {site}, which looks like {other} but isn’t.', { what, site: shown(site), other })
 
-/**
- * A sentence when `domain` only looks like one of `others` or like one of the most imitated domains; else null.
- * `subject` is what the sentence is about.
- */
 function lookalike(domain: string, others: string[], subject: Subject = MESSAGE.self) {
   const what = t(subject)
   domain = asciiHost(domain) || domain
@@ -533,7 +414,6 @@ function lookalike(domain: string, others: string[], subject: Subject = MESSAGE.
   const label = labelOf(at)
   if (!label) return null
   const candidates = [...new Set([...others.map(siteOf), ...TARGETS])].filter(Boolean)
-  // A popular domain used as a subdomain label of another site stays deceptive even on a popular hosting service.
   const before = `.${domainToUnicode(domain.slice(0, -at.length))}`
   const parts = before.split('.').filter(Boolean)
   const hyphenated = new Set(parts.filter((p) => p.includes('-')).map(skeleton))
@@ -542,7 +422,6 @@ function lookalike(domain: string, others: string[], subject: Subject = MESSAGE.
   if (posed) return t('{what} was sent from {domain}, which belongs to {site}, not to {posed}.', { what, domain: shown(domain), site: shown(at), posed })
   if (candidates.includes(at) || POPULAR.has(at)) return null
   for (const other of candidates) {
-    // The same name under another TLD (company.de vs company.com) is usually the same company.
     const otherLabel = TARGET_LABELS.get(other) ?? labelOf(other)
     if (otherLabel && (otherLabel !== label || at !== home(at)) && looksLike(label, otherLabel) && !related(at, other)) return looksLikeHint(what, at, other)
   }
@@ -553,17 +432,12 @@ function lookalike(domain: string, others: string[], subject: Subject = MESSAGE.
   return null
 }
 
-/**
- * The brand a domain name imitates ("paypal-secure-login", "appleid-verify") when the domain isn't the brand's own: the
- * brand name plus only filler words such as "login" or "security", hyphenated or, for longer names, attached.
- */
 function brandOf(label: string, domain: string) {
   if (!catalogueCurrent()) return null
   const parts = nameKey(domainToUnicode(label)).split('-').filter(Boolean)
   for (const entity of catalogue) for (const said of entity.names) {
     const name = wordsOf(said).join('')
     if (name.length < 3 || name.includes('.')) continue
-    // The bare brand name is the brand under another TLD, or something `looksLike` already handles.
     if (represents(entity, domain) || parts.join('') === name) continue
     const at = parts.findIndex((p) => p === name || (name.length >= 5 && (p.startsWith(name) || p.endsWith(name))))
     if (at === -1) continue
@@ -573,17 +447,11 @@ function brandOf(label: string, domain: string) {
   return null
 }
 
-/**
- * Whether one name passes for another at a glance: look-alike letters ("paypa1", "rnicrosoft", a Cyrillic "а"), two
- * swapped letters, one extra or missing letter in a longer name, or a hyphen. Other single-letter changes read as a
- * different name ("tu-berlin" vs "hu-berlin"). `looks` returns a name's skeleton.
- */
 export function looksLike(a: string, b: string, looks: (text: string) => string = skeleton) {
   if (a === b || looks(a) === looks(b) || ((a.includes('-') || b.includes('-')) && a.replace(/-/g, '') === b.replace(/-/g, ''))) return true
   const [short, long] = a.length <= b.length ? [a, b] : [b, a]
   if (long.length - short.length === 1) {
     if (short.length < 5) return false
-    // The extra letter is at the first position where they differ.
     let i = 0
     while (i < short.length && short[i] === long[i]) i++
     return long.slice(i + 1) === short.slice(i)
@@ -594,15 +462,12 @@ export function looksLike(a: string, b: string, looks: (text: string) => string 
   return differ.length === 2 && differ[1] === differ[0] + 1 && a[differ[0]] === b[differ[1]] && a[differ[1]] === b[differ[0]]
 }
 
-/** UTS #39 skeleton of a domain name, in Unicode. */
 const skeleton = (name: string) => unicodeSkeleton(domainToUnicode(name).toLowerCase()).toLowerCase()
 
 const POPULAR = new Set(popularDomains)
 const TARGETS = [...new Set([...popularDomains.slice(0, topCount), ...catalogue.flatMap((e) => e.assertions.map((a) => a.host))])]
 const TARGET_LABELS = new Map(TARGETS.map((d) => [d, labelOf(d)]))
 const TARGET_POSED = new Map(TARGETS.map((d) => [d, skeleton(d.replaceAll('.', '-'))]))
-// Index popular domains once instead of comparing every message with thousands of domains. The larger bucket only
-// supplies visual confusables; one missing, extra or swapped letter is checked against the most popular bucket, like Chromium does.
 const BY_LOOK = new Map<string, string[]>(), BY_LENGTH = new Map<number, [string, string][]>(), POSED_BY_LOOK = new Map<string, string>()
 for (const [i, domain] of popularDomains.entries()) {
   const posedKey = skeleton(domain.replaceAll('.', '-'))
@@ -642,12 +507,10 @@ function popularLike(at: string, label: string) {
   return null
 }
 
-/** Whether `a` is `b` with one letter swapped for one that looks like it ("spotlfy" for "spotify", "amaz0n" for "amazon"). */
 function substituted(a: string, b: string) {
   if (a.length !== b.length) return false
   const differ = [...a].flatMap((c, i) => (c === b[i] ? [] : [i]))
   return differ.length === 1 && lettersAlike(a[differ[0]], b[differ[0]])
 }
 
-// The skeleton leaves i and l apart, but in many fonts they differ by a dot alone.
 const lettersAlike = (a: string, b: string) => skeleton(a) === skeleton(b) || (a + b).replace(/[il]/g, '') === ''

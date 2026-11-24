@@ -1,5 +1,3 @@
-// With conversations listed with their messages and the reader beside the list, a click on one of the messages of the
-// conversation being read goes to it in the reader, opened and scrolled to.
 async ({ sleep, until, say, click, row }) => {
   const seen = []
   const listed = (who) => [...document.querySelectorAll('.row-message')].filter((m) => m.textContent.startsWith(who))

@@ -1,5 +1,3 @@
-// A feed's site's icon in the rows of All feeds, in place of the sender's letters. The seed's feeds are served on this Mac
-// by feeds.mjs, each with an icon.
 async ({ sleep, until, say, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
@@ -7,7 +5,6 @@ async ({ sleep, until, say, click }) => {
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   await until('the feed', () => feedRow('Daring Fireball'), 10000).catch(() => null)
-  // The icons are looked for as a feed is followed; give them a moment to be saved.
   await sleep(1500)
   await say('All feeds', 1000)
   await click(feedRow('All feeds'))

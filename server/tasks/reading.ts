@@ -1,4 +1,3 @@
-// Reads task lists and tasks in the shape the UI receives.
 import { listAccounts } from '../accounts/accounts.ts'
 import { LOCAL, data, type FileRow, type ListRow, type TaskRow } from './db.ts'
 import { REMINDERS, SOURCES, kindOf } from './sources.ts'
@@ -7,17 +6,10 @@ import * as cached from '../mail/cacheReading.ts'
 import { displayName } from '../text/addresses.ts'
 import type { Task, TaskFile, TaskList, TaskMail } from '../api/tasks.js'
 import { DONE_SHOWN } from './due.ts'
-// Features of a local list.
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 
-/** A task row joined with its source-mail link (`links`) and manual position, where they exist. */
 export type TaskRead = TaskRow & { message_id: string | null; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null; position: number | null }
 
-/**
- * All task lists, ordered by account, then local lists (the first local list first), then Reminders; by name within
- * each, a name given in Dispatch over its source's. `source` is 'local' or the account ID; `keeps` the features the list supports beyond title, notes and done;
- * `waiting` whether changes are queued for its server.
- */
 export function lists(): TaskList[] {
   const accounts = listAccounts()
   const order = (source: string) => (source === REMINDERS ? accounts.length + 1 : source === LOCAL ? accounts.length : accounts.findIndex((a: { id: string }) => a.id === source))
@@ -43,7 +35,6 @@ export function lists(): TaskList[] {
     .sort((a, b) => order(a.source) - order(b.source) || Number(b.id === LOCAL) - Number(a.id === LOCAL) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-/** The default list for new tasks: the first local list. */
 export const firstList = () => lists().find((l) => l.source === LOCAL)?.id ?? null
 
 const shape = (row: TaskRead, files: TaskFile[] = []): Task => ({
@@ -63,19 +54,16 @@ const shape = (row: TaskRead, files: TaskFile[] = []): Task => ({
   mail: row.message_id ? mailOf({ messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, address: row.address ?? null, date: row.date ?? null }) : null,
 })
 
-/** The mail a task was made from, filled in from the copy of mail where only the task's server knew it, or the task predates keeping the sender's address. */
 function mailOf(mail: TaskMail): TaskMail {
   if (mail.subject && mail.address) return mail
   const found = cached.withMessageIdAnywhere(mail.messageId)
   return found ? { ...mail, accountId: found.accountId, subject: found.subject, from: displayName(found.from ?? {}) || null, address: found.from?.address ?? null, date: found.date } : mail
 }
 
-// A file still queued for its server has a placeholder ID starting with `w` (see attach); no other ID does.
 const fileShape = (f: Pick<FileRow, 'id' | 'name' | 'type' | 'size'>): TaskFile => ({ id: f.id, name: f.name, type: f.type, size: f.size, ...(f.id.startsWith('w') && { adding: true }) })
 
 const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date, k.address, p.position FROM tasks t LEFT JOIN links k ON k.task = t.id LEFT JOIN positions p ON p.task = t.id'
 
-/** Tasks not done plus those done in the last month, in the lists shown. */
 export function all(now = Date.now()) {
   const shown = new Set(lists().filter((l) => !l.hidden).map((l) => l.id))
   const files: Map<string, TaskFile[]> = new Map()
@@ -85,10 +73,8 @@ export function all(now = Date.now()) {
     .map((t) => shape(t, files.get(t.id)))
 }
 
-/** Message-IDs of the mail that open tasks in shown lists were made from (what has:task searches). */
 export const mailWithTasks = () => [...new Set(all().flatMap((t) => (!t.done && t.mail ? [t.mail.messageId] : [])))]
 
-/** One task by ID; null when it is gone. */
 export function task(id: string) {
   id = current(id)
   const row = (data().prepare(`${SELECT} WHERE t.id = ?`).get(id) as TaskRead | undefined)

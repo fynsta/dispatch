@@ -1,15 +1,3 @@
-// Apple's translation on this Mac, through the Translation framework (see server/translation/apple.ts, which runs this),
-// for Settings → General → Translate with. It needs macOS 26, which lets an app translate without a window of Apple's;
-// before that, it says so. A language has to be downloaded before it can be translated, which `prepare` asks for.
-// One command a run, its input as JSON on stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and
-// exit status 1.
-//
-//   languages                   → [tag]: the languages it can translate between
-//   translate { texts, from, to } → { texts }: each text translated, in order; `from` may be left out, to be told from them.
-//                                  Refuses with "missing" when a language isn't downloaded, "unsupported" when it can't translate it.
-//   prepare { from, to, frame }  → { installed }: shows Apple's prompt to download what translating `from` into `to`
-//                                  needs, over `frame`, and answers once it is downloaded; "cancelled" when it isn't wanted.
-
 import AppKit
 import Foundation
 import NaturalLanguage
@@ -21,12 +9,10 @@ func languages() async -> [String] {
   Array(Set(await LanguageAvailability().supportedLanguages.map { $0.minimalIdentifier })).sorted()
 }
 
-/// A paragraph's lines joined with <br>, unless it says <br> itself.
 func joined(_ paragraph: String) -> String {
   paragraph.contains("<br>") ? paragraph : paragraph.replacingOccurrences(of: "\n", with: "<br>")
 }
 
-/// The translation of a paragraph joined with <br>, back in lines.
 func split(_ translation: String, like paragraph: String) -> String {
   paragraph.contains("<br>") ? translation : translation.replacingOccurrences(of: #"\s*<br\s*/?>\s*"#, with: "\n", options: .regularExpression)
 }
@@ -42,9 +28,7 @@ func translate(_ texts: [String], from: String?, to: String) async -> [String] {
   case .supported: refuse("The language isn’t downloaded.", "missing")
   default: break
   }
-  // Texts go one a request, so the translation keeps them apart; blank ones stay as they are. Apple's translation
-  // takes each line of a text alone, which loses what it means (a name signing off is translated as a word) and
-  // gives back a blank line for each break; joined with <br>, which it keeps, a text is read whole and keeps its lines.
+  // Apple's translation takes each line alone and gives back a blank line for each break; joined with <br>, a text is read whole.
   let requests = texts.enumerated().compactMap { index, text in
     text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TranslationSession.Request(sourceText: joined(text), clientIdentifier: String(index))
   }
@@ -60,7 +44,6 @@ func translate(_ texts: [String], from: String?, to: String) async -> [String] {
   }
 }
 
-/// Asks for what translating `source` into `target` needs, with Apple's prompt, and waits until it is downloaded.
 @available(macOS 26, *)
 struct Prepare: View {
   let source: Locale.Language
@@ -84,8 +67,6 @@ struct Prepare: View {
   }
 }
 
-/// Shows Apple's prompt over `frame` (Dispatch's window, from the top left of the main display), from a window that can't be
-/// seen, so the prompt looks like Dispatch's own. Never returns.
 @available(macOS 26, *)
 func prepare(from: String, to: String, frame: [String: Double]?) -> Never {
   let app = NSApplication.shared

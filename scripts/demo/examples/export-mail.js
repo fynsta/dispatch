@@ -1,6 +1,3 @@
-// Export mail and backup: ⌘K → Export mail and backup opens its page of Settings → Advanced, where mail goes into a new folder of
-// .eml files, or one .mbox file per folder, with the contacts as vCards and the calendars as .ics files. In a demo the
-// folder is the work folder's saved/Downloads, which run.sh lists at the end.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, setValue, shot }) => {
   const seen = []
   const key = (label, k, mods = {}) => press(label, () => keydown(document.body, k, mods))

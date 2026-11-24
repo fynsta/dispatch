@@ -1,6 +1,3 @@
-// Dispatch with a PC's keys, as on Windows and Linux: Ctrl for ⌘ in what it does and in what it shows. Run with
-// SYSTEM=windows. A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is
-// printed, so it returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, keyHere, pointAt, compose }) => {
   const seen = []
   const keys = (selector) => [...document.querySelectorAll(`${selector} kbd`)].map((k) => k.textContent.trim()).filter(Boolean)

@@ -1,5 +1,3 @@
-// The window at its narrowest, as WIDTH=860 HEIGHT=560 films it: the hints under the list give way whole, People
-// drops the addresses it has no room for, and the calendar opens with its first hour's label showing.
 async ({ sleep, $, say, press, keydown, compose }) => {
   const seen = []
   const hints = () => {
@@ -11,7 +9,6 @@ async ({ sleep, $, say, press, keydown, compose }) => {
   }
 
   await say('The hints under the list lose whole ones when the window is narrow', 1800)
-  // The caption lies over the hints, so it goes while they are looked at.
   await say('')
   await sleep(1800)
   seen.push(`inbox: ${hints()}`)

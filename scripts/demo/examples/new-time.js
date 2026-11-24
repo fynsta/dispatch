@@ -1,5 +1,3 @@
-// A guest proposes another time for a meeting of the user's, who moves it there; then the user proposes another time
-// for an invitation that clashes with their lunch.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
@@ -21,7 +19,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   await press('G C', () => (key('g'), key('c')))
   await until('the calendar', () => $('.calendar-body'))
   await sleep(1200)
-  // The meeting is in the days ahead, which may be next week.
   if (!review().length) await press('→', () => key('ArrowRight'))
   await until('the meeting in the calendar', () => review().length > 0)
   await sleep(1000)

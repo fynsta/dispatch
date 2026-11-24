@@ -3,16 +3,10 @@ import { useEffect, useRef, type FormHTMLAttributes, type KeyboardEvent, type Re
 import { t } from '../i18n'
 import { Action } from './Action'
 
-/** A sheet's ✕ in its top corner, which Esc presses too. */
 export const CloseButton = ({ onClick }: { onClick: () => void }) => <Action className="close" icon={<X size={16} />} label={t('Close')} keys="Esc" onClick={onClick} />
 
 const FOCUSABLE = 'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'
 
-/**
- * Modal dialog on a scrim that closes on click (`high` stacks it over the composer and other sheets). Takes focus
- * unless something inside already has it, traps Tab, and returns focus on close (focusBack.ts). `alert` is for
- * questions that need an answer, `as="form"` for submitted ones.
- */
 export function Dialog({
   as: Tag = 'div',
   label,

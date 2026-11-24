@@ -42,7 +42,6 @@ describe('formatted mail against Dovecot and Mailpit', () => {
     expect(message.Inline).toMatchObject([{ ContentID: 'table@dispatch', ContentType: 'image/png' }])
     expect(message.Attachments).toEqual([])
 
-    // The copy in Sent shows the same, with the image in place.
     const [sent] = (await finding.page(account, 'Sent')).messages
     const parsed = await mailMessages.message(account, 'Sent', sent.uid)
     expect(parsed.html).toContain('<strong>noon</strong>')

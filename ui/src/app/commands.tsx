@@ -1,4 +1,3 @@
-// ⌘K commands: everything the palette lists, depending on what is shown and what can be done to it.
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { named, type Command } from '../components/Palette'
@@ -18,7 +17,6 @@ import type { AppScope } from './scope'
 import { sectionOn } from '../../../server/sections.ts'
 import type { ListOrder, Summary } from '../../../server/api/mail.js'
 
-/** What the palette's commands read of App's scope: what the actions read, and what the commands of their own do. */
 type CommandsScope =ActionScope &
   Pick<
     AppScope,
@@ -38,7 +36,6 @@ type CommandsScope =ActionScope &
     folderOps: Pick<AppScope['folderOps'], 'commands'>
   }
 
-/** All palette commands; those of the shown section's group come first. */
 export function appCommands(scope: CommandsScope): Command[] {
   const all = [
     ...writingCommands(scope),
@@ -58,7 +55,6 @@ export function appCommands(scope: CommandsScope): Command[] {
   return withWords(own ? [...all.filter((c) => c.group === own), ...all.filter((c) => c.group !== own)] : all)
 }
 
-/** Compose, dictation, windows and templates. */
 function writingCommands(scope: CommandsScope): Command[] {
   const { compose, templates, startFrom } = scope.composer
   const { desktop } = scope.data
@@ -74,7 +70,6 @@ function writingCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Calendar, Tasks, People and booking commands, and Move to Bcc. */
 function planningCommands(scope: CommandsScope): Command[] {
   const { calendar, tasks, people, booking } = scope
   const { composing, exposed, askMoveToBcc } = scope.composer
@@ -107,7 +102,6 @@ function planningCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Search, undo, and actions on the selected conversations: Done, star, reply, move, mute and so on. */
 function conversationCommands(scope: CommandsScope): Command[] {
   const { commands: searchCommands } = scope.saved
   return [
@@ -119,13 +113,11 @@ function conversationCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Commands for the open conversation: find, print, save, export, import, and the list order. */
 function readingCommands(scope: CommandsScope): Command[] {
   const { openThread, oldestOnTop } = scope.list
   const { print, savePdf } = scope.files
   const { saveSettings, desktop, bodies } = scope.data
   const { mailOnly, inContacts, inFeeds, openConversationLength, reader } = scope
-  // The one-time code of the focused message, else of the newest message in the conversation that has one.
   const code = () => {
     const codeOf = (m?: Summary) => (m && !isFeed(m) ? bodies.ready(m)?.code : undefined)
     return codeOf(reader.current?.focused()) ?? reader.current?.printable().messages.map(codeOf).findLast(Boolean)
@@ -156,7 +148,6 @@ function readingCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Feed and AI commands; while either is off, only the command that turns it on is listed. */
 function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { openThread } = scope.list
   const { settings } = scope.data
@@ -165,7 +156,6 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { feedOps } = scope
   const { feedOfView, reader } = scope
   return [
-    // With feeds off, only "Turn on feeds" is listed.
     ...(sectionOn(settings, 'feeds')
       ? [
           { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
@@ -174,7 +164,6 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
           ...feedOps.commands(),
         ]
       : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => turnSection('feeds', true) }]),
-    // With AI off, only "Turn on AI" is listed (below).
     ...offer(scope, 'ai'),
     ...(openThread && translatableOf(settings).translates()
       ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this conversation'), group: t('Actions'), run: () => reader.current?.act('translate') }]
@@ -186,13 +175,11 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Sidebar and person panel commands. */
 function viewCommands(scope: CommandsScope): Command[] {
   const { shownPerson, personCommands } = scope.people
   return [...offer(scope, 'sidebar', 'person-panel'), ...(shownPerson ? personCommands(shownPerson) : [])]
 }
 
-/** Settings, account and filter commands, plus folder commands. */
 function settingsCommands(scope: CommandsScope): Command[] {
   const { folderOps } = scope
   const { desktop } = scope.data
@@ -252,7 +239,6 @@ function settingsCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Shortcuts sheet, About, bug report and tours. */
 function helpCommands(scope: CommandsScope): Command[] {
   const { setOverlay } = scope.screen
   const { setTouring } = scope.tour
@@ -270,7 +256,6 @@ function helpCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Pending items: unsent mail, kept drafts, scheduled sends and reply reminders. */
 function pendingCommands(scope: CommandsScope): Command[] {
   const { openKept } = scope.composer
   const { keptDrafts } = scope.data
@@ -287,7 +272,6 @@ function pendingCommands(scope: CommandsScope): Command[] {
   ]
 }
 
-/** Go to commands: the combined inbox, sections, every account's folders, and feeds. */
 function goToCommands(scope: CommandsScope): Command[] {
   const { folders } = scope.data
   const { setView, show } = scope.looking
@@ -310,7 +294,6 @@ function goToCommands(scope: CommandsScope): Command[] {
         group: accountName(a),
         run: () => setView(f.role === 'inbox' ? { account: a.id } : { account: a.id, folder: f.path }),
       })),
-      // When the host has no starred folder: the account's starred mail wherever it is (what G S shows).
       ...(folders[a.id] && !folders[a.id].some((f) => f.role === 'starred')
         ? [{ id: `${a.id}:role:starred`, label: roleName('starred'), group: accountName(a), run: () => show({ account: a.id, role: 'starred' }) }]
         : []),

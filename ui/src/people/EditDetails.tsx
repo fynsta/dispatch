@@ -16,7 +16,6 @@ import { t } from '../i18n'
 import { Action } from '../components/Action'
 import { monthName } from '../times'
 
-/** Contact details as typed in the form: the birthday as day/month/year strings, year empty if unknown. */
 type DetailsDraft = Omit<ContactDetails, 'birthday'> & { birthday: { day: string; month: string; year: string } }
 
 export const draftOf = (details: ContactDetails | null): DetailsDraft => {
@@ -30,7 +29,6 @@ export const draftOf = (details: ContactDetails | null): DetailsDraft => {
   }
 }
 
-/** Converts a draft to details, or returns the refusal message the server's own validation would give. */
 export function detailsOf(draft: DetailsDraft): { details: ContactDetails } | { refusal: string } {
   const { day, month, year } = draft.birthday
   const given = Boolean(day.trim() || month || year.trim())
@@ -43,9 +41,7 @@ export function detailsOf(draft: DetailsDraft): { details: ContactDetails } | { 
 
 const blankPlace = (): Place => ({ kind: 'home', street: '', city: '', region: '', postalCode: '', country: '' })
 
-/** Edit contact's detail fields: phone numbers, postal addresses, birthday, websites, note. */
 export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange: (draft: DetailsDraft) => void }) {
-  // The just-added line, which gets focus.
   const [added, setAdded] = useState<string | null>(null)
   const set = (change: Partial<DetailsDraft>) => onChange({ ...draft, ...change })
   const at = <T,>(list: T[], i: number, value: T) => list.map((v, j) => (j === i ? value : v))

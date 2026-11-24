@@ -1,4 +1,3 @@
-// What the copy of mail (cache.ts, which keeps it) answers about its folders and messages. Other areas ask here.
 import { listAccounts } from '../accounts/accounts.ts'
 import { database } from './cacheDb.ts'
 import { summary, type MessageRow } from './cachePages.ts'
@@ -10,7 +9,6 @@ export const isOpen = () => Boolean(database())
 
 export type FolderState = { uidvalidity: string | null; modseq: string | null; complete: boolean; synced: string | null; uidnext: number | null; flagsChecked: string | null }
 
-/** The folder's sync state as of the last sync, or null before its first sync. */
 export function folder(accountId: string, path: string): FolderState | null {
   const row = database()?.prepare('SELECT uidvalidity, modseq, complete, synced, uidnext, flags_checked FROM folders WHERE account = ? AND path = ?').get(accountId, path) as (Omit<FolderState, 'complete' | 'flagsChecked'> & { complete: number; flags_checked: string | null }) | undefined
   if (!row) return null
@@ -18,7 +16,6 @@ export function folder(accountId: string, path: string): FolderState | null {
   return { ...rest, complete: Boolean(row.complete), flagsChecked }
 }
 
-/** An account's folders as last listed, or null. */
 export function folderList(accountId: string): Folder[] | null {
   const row = database()?.prepare('SELECT folders FROM lists WHERE account = ?').get(accountId) as { folders: string } | undefined
   return row ? JSON.parse(row.folders) : null
@@ -26,19 +23,15 @@ export function folderList(accountId: string): Folder[] | null {
 
 const LEFT_OUT = ['spam', 'trash', 'drafts']
 
-/** The paths of the account's Spam, Trash and Drafts, whose mail says nothing of whom the user writes with. */
 export const leftOut = (accountId: string) => (folderList(accountId) ?? []).filter((f) => LEFT_OUT.includes(f.role ?? '')).map((f) => f.path)
 
-/** The path of the account's folder with `role` as last listed, without asking the server. */
 export const keptFolderFor = (accountId: string, role: string) => folderList(accountId)?.find((f) => f.role === role)?.path
 
 const inboxOf = (accountId: string) => keptFolderFor(accountId, 'inbox') ?? 'INBOX'
 
-/** People as the cache's text columns keep them: "Name <address>" joined by commas, which `recipientsOf` reads back. */
 export const recipientsText = (list: { name?: string; address?: string }[] = []) =>
   list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).filter(Boolean).join(', ')
 
-/** People as `recipientsText` wrote them; a name containing a comma ("Müller, Hans") is kept whole. */
 export function recipientsOf(text: string) {
   return text
     .replace(/^[\s,]+|[\s,]+$/g, '')
@@ -49,18 +42,12 @@ export function recipientsOf(text: string) {
     })
 }
 
-/**
- * Messages for Spotlight indexing (spotlight.ts): dated `since` or later, at most `limit`, newest first, one per
- * account and Message-ID, excluding the folders in `skip` ([{ account, path }]), drafts and messages without a
- * Message-ID; with sender and recipients, and the plain text where stored.
- */
 export function forSpotlight(since: string, skip: { account: string; path: string }[], limit: number) {
   const db = database()
   if (!db) return []
   const skipped = skip.map(() => '(account = ? AND folder = ?)').join(' OR ') || '0'
   const rows = db
     .prepare(
-      // Of a message's copies (on Gmail one per label), prefer the one that has the text.
       `SELECT * FROM (
          SELECT account, message_id, date, subject, sender, recipients, body, snippet,
            row_number() OVER (PARTITION BY account, message_id ORDER BY body IS NULL, date DESC) AS copy
@@ -68,12 +55,10 @@ export function forSpotlight(since: string, skip: { account: string; path: strin
            AND account IN (SELECT value FROM json_each(?))
        ) WHERE copy = 1 ORDER BY date DESC LIMIT ?`,
     )
-    // Only accounts Dispatch still has: cached mail of a removed account must not appear in Spotlight.
     .all(since, ...skip.flatMap((f) => [f.account, f.path]), JSON.stringify(listAccounts().map((a) => a.id)), limit)
   return (rows as (Pick<MessageRow, 'account' | 'date' | 'subject' | 'sender' | 'recipients' | 'body' | 'snippet'> & { message_id: string })[]).map((row) => ({ accountId: row.account, messageId: row.message_id, date: row.date, subject: row.subject, from: JSON.parse(row.sender), to: JSON.parse(row.recipients), text: row.body ?? row.snippet }))
 }
 
-/** Message-IDs and subjects of a folder's messages by UID, used to describe queued actions. */
 export function described(accountId: string, path: string, uids: number[]) {
   const db = database()
   if (!db || !uids.length) return []
@@ -84,17 +69,12 @@ export function described(accountId: string, path: string, uids: number[]) {
   })
 }
 
-/** IDs of the accounts whose cache has a message with `messageId`. */
 export function accountsWith(messageId: string | null | undefined): string[] {
   const db = database()
   if (!db || !messageId) return []
   return (db.prepare('SELECT DISTINCT account FROM messages WHERE message_id = ?').all(messageId) as { account: string }[]).map((r) => r.account)
 }
 
-/**
- * The kept messages in a folder that came through the mailing list `list`, as list summaries; `whole` once the copy holds
- * all of the folder and knows each message's list, so the server has none it doesn't.
- */
 export function inList(accountId: string, path: string, list: string) {
   const db = database()
   if (!db) return { messages: [], whole: false }
@@ -103,7 +83,6 @@ export function inList(accountId: string, path: string, list: string) {
   return { messages: rows.map(summary), whole: Boolean(folder(accountId, path)?.complete) && !unknown }
 }
 
-/** The newest cached copy of the message with `messageId` in an account, as a list summary; null if none. */
 export function withMessageId(accountId: string, messageId: string | null | undefined) {
   const db = database()
   if (!db || !messageId) return null
@@ -111,14 +90,12 @@ export function withMessageId(accountId: string, messageId: string | null | unde
   return row ? summary(row) : null
 }
 
-/** The newest cached copy of the message with `messageId` in the first account that has it; null if none. */
 export function withMessageIdAnywhere(messageId: string | null | undefined) {
   const holders = new Set(accountsWith(messageId))
   const holder = listAccounts().find((account) => holders.has(account.id))
   return holder ? withMessageId(holder.id, messageId) : null
 }
 
-/** Every cached copy of the message with `messageId` in an account, by folder and UID (on Gmail there is one per label). */
 export function copiesOf(accountId: string, messageId: string | null | undefined): { folder: string; uid: number }[] {
   const db = database()
   if (!db || !messageId) return []
@@ -126,14 +103,12 @@ export function copiesOf(accountId: string, messageId: string | null | undefined
   return rows.map((r) => ({ folder: r.folder, uid: r.uid }))
 }
 
-/** The UID the message with `messageId` has in a folder's cache (on Gmail a message is in each of its labels' folders). */
 export function uidWith(accountId: string, path: string, messageId: string | null | undefined): number | null {
   const db = database()
   if (!db || !messageId) return null
   return (db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND message_id = ?').get(accountId, path, messageId) as { uid: number } | undefined)?.uid ?? null
 }
 
-/** The To and Cc recipients of the messages in `places`, their names by lower-cased address ('' for none); for Sent, the people the user has written to. */
 export function recipients(places: { account: string; path: string }[]) {
   const found = new Map<string, string>()
   const db = database()
@@ -145,11 +120,6 @@ export function recipients(places: { account: string; path: string }[]) {
   return found
 }
 
-/**
- * Sender and To/Cc recipients of an account's messages, newest first, excluding the folders in `skip` and drafts:
- * [{ messageId, from, to: [{ name, address }], date }], `from` as the message names its sender. A message in several
- * folders appears once.
- */
 export function correspondence(accountId: string, skip: string[] = leftOut(accountId)) {
   const db = database()
   if (!db) return []
@@ -160,16 +130,13 @@ export function correspondence(accountId: string, skip: string[] = leftOut(accou
     )
     .all(accountId, ...skip)
   const rows = found as Pick<MessageRow, 'message_id' | 'folder' | 'sender' | 'to_text' | 'cc_text' | 'date' | 'bulk' | 'answered'>[]
-  // A message counts as in the inbox if any of its copies is (on Gmail one copy is also in All Mail).
   const inbox = inboxOf(accountId)
   const inInbox = new Set(rows.filter((row) => row.folder === inbox && row.message_id).map((row) => row.message_id))
   return oncePerMessage(rows, (row) => row.message_id)
     .map((row) => ({
       messageId: row.message_id,
       from: JSON.parse(row.sender),
-      // Same format as people() writes: "Name <address>", joined by commas.
       to: recipientsOf(`${row.to_text}, ${row.cc_text}`),
-      // The To recipients only, not Cc.
       direct: recipientsOf(row.to_text).map((p) => p.address),
       date: row.date,
       bulk: Boolean(row.bulk),
@@ -178,7 +145,6 @@ export function correspondence(accountId: string, skip: string[] = leftOut(accou
     }))
 }
 
-/** The cached copy of a message in the account's inbox, as a list summary, or null if it isn't there. */
 export function inInbox(accountId: string, messageId: string | null | undefined) {
   const db = database()
   if (!db || !messageId) return null
@@ -186,10 +152,8 @@ export function inInbox(accountId: string, messageId: string | null | undefined)
   return row ? (withWoke(accountId, [summary(row)])[0] ?? null) : null
 }
 
-// Preference for which folder shows a message that is in several: the inbox first, then folders without a role.
 const SHOWN_IN = ['all', 'archive', undefined, 'sent', 'drafts', 'spam', 'trash']
 
-/** The copy of the message with `messageId` that a link to it opens, by the folder it is in; null if the cache doesn't have it. */
 export function whereIs(accountId: string, messageId: string | null | undefined): Summary | null {
   const db = database()
   if (!db || !messageId) return null
@@ -202,7 +166,6 @@ export function whereIs(accountId: string, messageId: string | null | undefined)
   return (best && withWoke(accountId, [summary(best)])[0]) ?? null
 }
 
-/** Whether a cached message is read; null if the cache has no such message. */
 export function seen(accountId: string, path: string, uid: number) {
   const row = database()?.prepare('SELECT seen FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
   return row ? Boolean(row.seen) : null

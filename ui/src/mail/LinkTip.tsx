@@ -3,10 +3,8 @@ import { call } from '../api'
 import { clamp } from '../../../server/numbers.ts'
 import type { LinkPreview } from '../../../server/api/feeds.js'
 
-/** How long the pointer rests on a link before its page is asked for, so passing over links loads none. */
-const RESTING = 400
+const REST_BEFORE_PREVIEW_MS = 400
 
-/** A link's preview once the pointer has rested on it; none while it hasn't, or where there is none. */
 function usePreview(url: string, wanted: boolean) {
   const [shown, setShown] = useState<{ url: string; preview: LinkPreview } | null>(null)
   useEffect(() => {
@@ -14,16 +12,12 @@ function usePreview(url: string, wanted: boolean) {
     let gone = false
     const timer = setTimeout(() => {
       call('GET /api/feeds/preview', { url }).then(({ preview }) => !gone && preview && setShown({ url, preview }), () => {})
-    }, RESTING)
+    }, REST_BEFORE_PREVIEW_MS)
     return () => ((gone = true), clearTimeout(timer))
   }, [url, wanted])
   return shown?.url === url ? shown.preview : null
 }
 
-/**
- * Near the pointer, where the hovered link goes, kept inside the window; with `previews`, as in a feed's item, once the
- * pointer rests on it, above that what its page says of itself. `note` is a footnote's text, shown as it is.
- */
 export function LinkTip({ url, x, y, note, previews }: { url: string; x: number; y: number; note?: boolean; previews: boolean }) {
   const tip = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: x + 14, top: y + 20 })
@@ -51,7 +45,6 @@ export function LinkTip({ url, x, y, note, previews }: { url: string; x: number;
   )
 }
 
-/** What a link's page says of itself: its picture, site, title and description. */
 function LinkCard({ preview }: { preview: LinkPreview }) {
   const [broken, setBroken] = useState<string[]>([])
   const shows = (src: string | null): src is string => Boolean(src) && !broken.includes(src!)
@@ -71,7 +64,6 @@ function LinkCard({ preview }: { preview: LinkPreview }) {
   )
 }
 
-/** A URL with its host in bold and the rest (path, query, hash) muted. */
 export function LinkAddress({ url, className }: { url: string; className: string }) {
   let site = url
   let rest = ''
@@ -80,7 +72,6 @@ export function LinkAddress({ url, className }: { url: string; className: string
     site = parsed.hostname
     rest = `${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}${parsed.hash}`
   } catch {
-    // Not a parseable URL: shown as is.
   }
   return (
     <p className={className} title={url}>

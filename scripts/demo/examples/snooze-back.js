@@ -1,5 +1,3 @@
-// Back from snoozing: the oldest message, snoozed for a minute, returns at the top of the inbox marked in amber.
-// Run with SPEED=1, as the backend wakes it in real time.
 async ({ sleep, until, $, say, press, keydown, typeIn, shot }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)

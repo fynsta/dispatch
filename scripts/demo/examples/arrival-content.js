@@ -1,5 +1,3 @@
-// New mail is kept with its text and HTML as it arrives, by the connection idling in the inbox: with the mail servers gone
-// a moment later, it still opens in full, not just its first lines.
 async ({ sleep, until, $, say, click, row, deliver, network }) => {
   const seen = []
   const shown = () => $('.reader-message iframe')?.contentDocument?.body?.innerText.replace(/\s+/g, ' ').trim() ?? $('.reader-message .body, .reader-message')?.innerText.replace(/\s+/g, ' ').trim() ?? ''
@@ -14,7 +12,6 @@ async ({ sleep, until, $, say, click, row, deliver, network }) => {
     })
     await until('the venue mail', () => row(/Venue options/))
     seen.push(`arrived: ${row(/Venue options/).innerText.replace(/\s+/g, ' ').slice(0, 80)}`)
-    // The connection that heard of it fetches its text and HTML just after.
     await sleep(2500)
     await say('The connection goes away…', 1800)
     await network(false)

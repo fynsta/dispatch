@@ -20,7 +20,6 @@ export default {
   '{n} tickets': '{n} Tickets',
   'Appointment': 'Termin',
   '{n} appointments': '{n} Termine',
-  // Gmail's German titles, which the events are found by.
   'Train to {station}': 'Zug nach {station}',
   'Bus to {station}': 'Bus nach {station}',
   'Reservation at {restaurant}': 'Reservierung bei {restaurant}',

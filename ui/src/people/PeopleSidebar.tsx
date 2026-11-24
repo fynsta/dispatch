@@ -9,7 +9,6 @@ import { moved, useReorder } from '../order'
 import type { ContactGroup } from '../../../server/api/people.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** People's lists in sidebar order, named as their shortcuts (`people-<shown>`) are. */
 const PEOPLE_LISTS: { shown: Exclude<ContactsShown, 'groups'>; icon: LucideIcon; title?: string }[] = [
   { shown: 'all', icon: Users },
   { shown: 'unanswered', icon: Reply, title: phrase('Whose last message waits in your inbox for your answer') },
@@ -17,10 +16,8 @@ const PEOPLE_LISTS: { shown: Exclude<ContactsShown, 'groups'>; icon: LucideIcon;
   { shown: 'birthdays', icon: Cake, title: phrase('Saved contacts by their next birthday') },
 ]
 
-/** Key of the Groups heading in `collapsed`. */
 const GROUPS = 'people-groups'
 
-/** People sidebar: lists (everyone, awaiting your answer, saved, birthdays) with counts, then groups, in the order dragged into; the foot has New group and address book settings. */
 export function PeopleSidebar({
   shown,
   counts,
@@ -37,15 +34,12 @@ export function PeopleSidebar({
 }: {
   shown: ContactsShown
   counts: Partial<Record<Exclude<ContactsShown, 'groups'>, number>>
-  /** The groups, in the order they were dragged into, and saving another. */
   groups: ContactGroup[]
   onOrder: (ids: string[]) => void
-  /** ID of the group shown. */
   groupShown: string | null
   collapsed: string[]
   onCollapse: (id: string) => void
   onShow: (shown: ContactsShown, group?: string) => void
-  /** Right-click on a group: opens its menu. */
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onNewGroup: () => void
   onManage: () => void

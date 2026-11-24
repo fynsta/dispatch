@@ -1,4 +1,3 @@
-// Edit on an invitation: the guest changes their own reminders; the rest stays its organizer's.
 async ({ sleep, until, $, keydown, say, press, click }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

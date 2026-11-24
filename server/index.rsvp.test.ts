@@ -1,5 +1,3 @@
-// Answering an invitation in a message, where the account's calendar doesn't have it: by mail to its organizer; and the
-// mail that called a meeting off, once it is deleted from the calendar.
 import { api, account, settled } from '../test/backend.ts'
 import { mocks } from '../test/backend-mocks.ts'
 import { describe, expect, it } from 'vitest'
@@ -56,7 +54,6 @@ describe('answering an invitation by mail', () => {
 })
 
 describe('deleting a meeting called off', () => {
-  // Tomorrow, within the span the calendar keeps.
   const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10).replace(/-/g, '')
   const called = lunch
     .replace('METHOD:REQUEST', 'METHOD:CANCEL')

@@ -1,4 +1,3 @@
-// Mute, reading keys and reminders, against the fake server.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +10,6 @@ const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
 const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
 const news = { name: 'Weekly', address: 'news@weekly.example' }
 
-/** An inbox with mail from people, a newsletter and a conversation of three that has been read. */
 function inbox() {
   return new FakeServer({
     accounts: [me],
@@ -38,7 +36,6 @@ async function start(server = inbox()) {
 const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const toast = () => screen.getByRole('status')
-/** Searches for `text` as typed in the search field. */
 function search(text: string) {
   press('/')
   const field = screen.getByRole('combobox', { name: 'Search' })
@@ -91,7 +88,6 @@ describe('mute', () => {
 })
 
 describe('while the server does what was done', () => {
-  /** Holds the route's answer until `release`, as a server does that takes a moment. */
   function slow(server: FakeServer, route: string) {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
@@ -99,7 +95,6 @@ describe('while the server does what was done', () => {
     server.on(route, async (call) => (await gate, original(call) as never))
     return release
   }
-  // New mail announced meanwhile loads the list again, from a server that has not done it yet.
   async function announced(server: FakeServer) {
     const asked = server.requests('GET messages').length
     emit({ type: 'mail', accountId: 'a1' })
@@ -164,7 +159,6 @@ describe('while the server does what was done', () => {
     const original = (server as unknown as { routes: Record<string, (call: unknown) => unknown> }).routes['GET unread']
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    // The first count is taken now and answered late; the second, after Lunch? was read elsewhere, at once.
     const late = original({})
     server.on('GET unread', async () => (await gate, late as never))
     emit({ type: 'mail', accountId: 'a1' })
@@ -209,7 +203,6 @@ describe('a folder another user shares to be read only', () => {
     await startIn()
     const row = within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /Support/ })
     await waitFor(() => expect(row).toHaveTextContent('1'))
-    // Read, it counts no more, as the inbox's count goes down as its mail is read.
     press('j')
     press('u', { shiftKey: true })
     await waitFor(() => expect(row).not.toHaveTextContent('1'))
@@ -228,7 +221,6 @@ describe('a folder another user shares to be read only', () => {
     press('#')
     press('v')
     expect(server.requests('POST move')).toHaveLength(0)
-    // Muting is the user's own, which mail others share takes no part in.
     press('m', { shiftKey: true })
     expect(toast()).toHaveTextContent('Mail others share with you can’t be muted.')
     expect(subjects()).toEqual(['Refund for order 1182'])
@@ -238,7 +230,6 @@ describe('a folder another user shares to be read only', () => {
     expect(within(menu).queryByText('Delete')).toBeNull()
     expect(within(menu).queryByText('Move to folder…')).toBeNull()
     expect(within(menu).getByText('Mark read')).toBeInTheDocument()
-    // Starring needs the right to write flags, which lrs doesn't give.
     expect(within(menu).queryByText('Star')).toBeNull()
     expect(within(menu).getByText('Snooze for me…')).toBeInTheDocument()
   })
@@ -280,7 +271,6 @@ describe('reading', () => {
     press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelectorAll('.reader-message')).toHaveLength(3))
-    // Read, the newest one is open and the others fold.
     expect([focused(), open()]).toEqual(['Anna Schmidt', 1])
     press('p')
     expect([focused(), open()]).toEqual(['Ben Okafor', 2])
@@ -319,7 +309,6 @@ describe('reading', () => {
 })
 
 describe('triage in ⌘K', () => {
-  /** The commands ⌘K offers for what is typed, each with its key. */
   async function offered(text: string) {
     press('k', { metaKey: true })
     const field = screen.getByPlaceholderText('Type a command or folder…')
@@ -337,7 +326,6 @@ describe('triage in ⌘K', () => {
     expect(await offered('erledigt')).toContain('Done E')
     expect(await offered('star')).toContain('Star S')
     expect(await offered('flag')).toContain('Star S')
-    // Lunch? is unread.
     expect(await offered('mark read')).toContain('Mark read ⇧U')
     expect(await offered('ungelesen')).toContain('Mark read ⇧U')
     expect(await offered('trash')).toContain('Delete #')
@@ -397,7 +385,6 @@ describe('labels', () => {
     expect([...nav.querySelectorAll('.sidebar-heading')].map((h) => h.textContent)).toEqual(['Labels'])
     const rowOf = (name: string) => [...nav.querySelectorAll('.item')].find((i) => i.querySelector('.name')?.textContent === name)!
     expect(rowOf('Travel').querySelector('.label-icon')).not.toBeNull()
-    // Gmail's green, drawn stronger as every folder color is.
     expect(rowOf('Work').querySelector<HTMLElement>('.label-icon')!.style.getPropertyValue('--label')).toBe('#0f9d58')
     expect(rowOf('Important').querySelector('.label-icon')).toBeNull()
   })
@@ -408,7 +395,6 @@ describe('labels', () => {
     press('j')
     press('l')
     expect(screen.getByPlaceholderText('Label as…')).toBeInTheDocument()
-    // Gmail's own folders are no labels to choose.
     expect(choices()).toEqual(['· Travel', '✓ Work'])
     fireEvent.click(within(document.querySelector<HTMLElement>('.palette')!).getByText('Travel'))
     await waitFor(() => expect(server.requests('POST labels')).toHaveLength(1))
@@ -420,7 +406,6 @@ describe('labels', () => {
     })
     expect(labelsOf('Flights to Lisbon')).toEqual(['Travel', 'Work'])
     expect(subjects()).toEqual(['Lunch?', 'Flights to Lisbon'])
-    // The palette stays, for the next label.
     expect(choices()).toEqual(['✓ Travel', '✓ Work'])
     fireEvent.click(within(document.querySelector<HTMLElement>('.palette')!).getByText('Work'))
     await waitFor(() => expect(server.requests('POST labels')).toHaveLength(2))
@@ -453,7 +438,6 @@ describe('labels', () => {
     await waitFor(() => expect(server.requests('POST labels')).toHaveLength(1))
     expect(server.requests('POST folders')[0].body).toMatchObject({ accountId: 'g1', name: 'Receipts' })
     expect(server.requests('POST labels')[0].body).toMatchObject({ conversations: [expect.objectContaining({ threadId: 't1' })], add: ['Receipts'] })
-    // The list for the next label has it, checked.
     await waitFor(() => expect(choices()).toEqual(['· Travel', '✓ Work', '✓ Receipts']))
   })
 
@@ -464,7 +448,6 @@ describe('labels', () => {
     fireEvent.click(within(document.querySelector<HTMLElement>('.list-row .tags')!).getByRole('button', { name: 'Work' }))
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Work'))
     await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon']))
-    // In Work, the row shows no Work; read, the conversation does, and the click shows the list without it open.
     expect(labelsOf('Flights to Lisbon')).toEqual([])
     fireEvent.click(firstShown('.list-row')!)
     await waitFor(() => expect(document.querySelector('.reader-page h1 .tag.label')).toBeTruthy())
@@ -488,7 +471,6 @@ describe('labels', () => {
     press('e')
     await waitFor(() => expect(toast()).toHaveTextContent('Marked done'))
     await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
-    // Still under Work, and on to the next, as Done goes on elsewhere; only the inbox's copy has gone.
     expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite'])
     expect(selected()).toBe('Offsite')
     expect(foldersOf('Flights to Lisbon')).toEqual(['Work', '[Gmail]/All Mail'])

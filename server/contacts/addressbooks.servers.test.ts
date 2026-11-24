@@ -16,7 +16,6 @@ beforeAll(() => serversReady())
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const card = (uid, name, address, extra = []) => crlf(['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${name}`, `EMAIL;TYPE=INTERNET:${address}`, ...extra, 'END:VCARD'])
 
-// The test's own requests to Radicale, to make address books and put cards in them as another app would.
 let user
 const dav = (path, method, body, headers = {}) =>
   fetch(new URL(path, CARDDAV), { method, body, headers: { authorization: `Basic ${Buffer.from(`${user}:${PASSWORD}`).toString('base64')}`, ...headers } })
@@ -35,7 +34,6 @@ async function makeBook(name) {
 }
 const put = (path, uid, text) => dav(`${path}${uid}.vcf`, 'PUT', text, { 'content-type': 'text/vcard' })
 
-// The directory's own admin, to put people in it.
 async function directory(work) {
   const client = new Client({ url: LDAP.url })
   await client.bind(LDAP.admin, LDAP.password)
@@ -77,7 +75,6 @@ describe('CardDAV', () => {
     await put(path, 'b', card('b', 'Ben', 'ben@example.com'))
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
     expect(book).toMatchObject({ kind: 'carddav', name: user, url: new URL(`/${encodeURIComponent(user)}/`, CARDDAV).href, count: 3, writable: true })
-    // The password is kept apart, sealed, never in the list.
     expect(JSON.stringify(addressBooks())).not.toContain(PASSWORD)
 
     const saved = await savedContacts()
@@ -108,11 +105,9 @@ describe('CardDAV', () => {
     await put(path, 'g2', crlf(['BEGIN:VCARD', 'VERSION:4.0', 'UID:g2', 'FN:Press', 'KIND:group', 'MEMBER:mailto:desk@paper.example', 'MEMBER:urn:uuid:a', 'END:VCARD']))
     await put(path, 'g3', crlf(['BEGIN:VCARD', 'VERSION:4.0', 'UID:g3', 'FN:Empty', 'KIND:group', 'MEMBER:urn:uuid:n', 'END:VCARD']))
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
-    // The groups are no people: the count is the contacts' addresses.
     expect(book.count).toBe(2)
     expect(await contactGroups()).toEqual([
       { id: `${book.id} g1`, name: 'Board', where: user, place: { book: book.id }, members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: 'Ben', address: 'ben@example.com' }] },
-      // One of no one with an address is kept, to put people in.
       { id: `${book.id} g3`, name: 'Empty', where: user, place: { book: book.id }, members: [] },
       { id: `${book.id} g2`, name: 'Press', where: user, place: { book: book.id }, members: [{ name: '', address: 'desk@paper.example' }, { name: 'Anna Weber', address: 'anna@acme.de' }] },
     ])
@@ -126,13 +121,10 @@ describe('CardDAV', () => {
     const id = await newGroup(place, 'Book club')
     await changeGroup(place, id, { add: { address: 'Anna@acme.de', name: 'Anna Weber' } })
     await changeGroup(place, id, { add: { address: 'mara@example.test', name: 'Mara Klein' } })
-    // Twice is once.
     await changeGroup(place, id, { add: { address: 'mara@example.test', name: 'Mara Klein' } })
     expect((await contactGroups()).find((g) => g.id === id)).toMatchObject({ name: 'Book club', members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: 'Mara Klein', address: 'mara@example.test' }] })
     await changeGroup(place, id, { remove: 'anna@acme.de' })
     expect((await contactGroups()).find((g) => g.id === id).members).toEqual([{ name: 'Mara Klein', address: 'mara@example.test' }])
-    // On the server, once the book has it: the group as Apple's Contacts keeps one, naming Mara's new card, and Anna's
-    // card still there.
     await settled()
     const made = current(id)
     expect((await contactGroups()).find((g) => g.id === made).members).toEqual([{ name: 'Mara Klein', address: 'mara@example.test' }])
@@ -159,7 +151,6 @@ describe('CardDAV', () => {
     await saveContact({ book: book.id }, { address: 'New@Example.com', name: 'Nora Neu', organization: 'Neu AG' })
     await settled()
     expect((await savedContacts()).get('new@example.com')).toMatchObject({ name: 'Nora Neu', organization: 'Neu AG' })
-    // On the server, as any other app reads it.
     const listing = await (await dav(path, 'PROPFIND', undefined, { depth: '1' })).text()
     expect(listing.match(/\.vcf/g)).toHaveLength(1)
     await expect(saveContact({ book: book.id }, { address: 'new@example.com', name: 'Nora Neu' })).rejects.toThrow('among your contacts already')
@@ -184,7 +175,6 @@ describe('CardDAV', () => {
     await vi.waitFor(() => expect(waitingOf('edit')).toEqual([]), { timeout: 10_000 })
     await settled()
 
-    // In the first book, as any other app reads it: one card with everything, in the group, and the other gone.
     user = own
     const kept = await (await dav(`${path}a1.vcf`, 'GET')).text()
     expect(kept).toMatch(/EMAIL;TYPE=INTERNET:anna@home\.example/)
@@ -193,7 +183,6 @@ describe('CardDAV', () => {
     expect(kept).toMatch(/PHOTO;ENCODING=b;TYPE=JPEG:AAEC/)
     expect((await dav(`${path}a2.vcf`, 'GET')).status).toBe(404)
     expect(await (await dav(`${path}g.vcf`, 'GET')).text()).toMatch(/X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a1\r\n(?!.*urn:uuid:a2)/s)
-    // The other account's is still there, with everything too, and they are no longer duplicates.
     user = other.name
     const synced = await (await dav(`${theirs}b.vcf`, 'GET')).text()
     expect(synced).toMatch(/anna@home\.example/)
@@ -217,7 +206,6 @@ describe('CardDAV', () => {
       const saved = await savedContacts()
       expect([...saved.keys()].sort()).toEqual(['anna@acme.de', 'clara@example.com'])
       expect(saved.get('anna@acme.de').name).toBe('Anna Schmidt')
-      // A sync-collection, then the two cards it named, not the whole book.
       expect(asked.filter((a) => a.startsWith('REPORT'))).toEqual(['REPORT sync-collection', 'REPORT addressbook-multiget'])
     } finally {
       vi.unstubAllGlobals()
@@ -229,10 +217,8 @@ describe('CardDAV', () => {
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
     await put(path, 'd', card('d', 'Dana', 'dana@example.com'))
     expect(await books.refresh(book.id)).toMatchObject({ count: 1 })
-    // The server moved away meanwhile.
     saveAddressBooks(addressBooks().map((b) => ({ ...b, url: 'http://localhost:1/' })))
     expect(await books.refresh(book.id)).toMatchObject({ error: 'Couldn’t reach localhost:1.' })
-    // What it held when last read stands in meanwhile, as an account's contacts do.
     expect((await savedContacts()).has('dana@example.com')).toBe(true)
   })
 })

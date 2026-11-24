@@ -1,4 +1,3 @@
-// Find and replace in the composer: ⌘F marks every match and goes through them, ⌘⌥F replaces one or all, ⌘Z takes it back.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top, compose }) => {
   const seen = []
   const count = () => $('.find-bar [aria-live]')?.textContent || 'nothing'

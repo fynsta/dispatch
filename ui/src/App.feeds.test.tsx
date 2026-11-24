@@ -5,8 +5,6 @@ import { account, day, emit, mail } from '../../test/fake-backend'
 import { framed } from '../../test/frames'
 import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
 
-// Feeds: following them, their folders, their items in the list and the reader.
-
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -15,7 +13,6 @@ afterEach(() => {
 describe('feeds', () => {
   const blog = { name: 'A Blog', address: 'https://blog.example/feed.xml' }
 
-  /** The inbox, and feeds on with one followed, of two posts, one read. */
   function withFeed() {
     const server = inbox()
     server.settings.feeds = true
@@ -27,7 +24,6 @@ describe('feeds', () => {
     server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>The post</p>', link: 'https://blog.example/new' })
     return server
   }
-  /** Feeds in the rail, where another section shows and feeds are on: their sidebar shows then. */
   function toFeeds() {
     const feeds = within(document.querySelector<HTMLElement>('.section-rail')!).queryByRole('button', { name: /^Feeds/ })
     if (feeds && !screen.queryByRole('navigation', { name: 'Feeds' })) fireEvent.click(feeds)
@@ -37,7 +33,6 @@ describe('feeds', () => {
   const openFeed = (folder: string) => fireEvent.click(feedRows().find((item) => item.querySelector('.name')?.textContent === folder)!)
   const inFeeds = () => (toFeeds(), within(sidebar()!))
   const railNames = () => [...document.querySelectorAll('.section-rail-label')].map((n) => n.textContent)
-  /** The inbox, with feeds turned on in Settings, and none followed yet. */
   function feedsOn() {
     const server = inbox()
     server.settings.feeds = true
@@ -52,7 +47,6 @@ describe('feeds', () => {
     const palette = screen.getByPlaceholderText('Type a command or folder…')
     await userEvent.type(palette, 'feed')
     expect(screen.queryByText('Subscribe to a feed')).toBeNull()
-    // While they are off, the palette turns them on.
     await userEvent.type(palette, '{Enter}')
     expect(server.requests('POST settings').at(-1)?.body).toEqual({ feeds: true })
     await waitFor(() => expect(railNames()).toContain('Feeds'))
@@ -60,7 +54,6 @@ describe('feeds', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Feeds' }))
     expect(screen.getByRole('button', { name: /Import OPML/ })).toBeInTheDocument()
 
-    // Their section's heading turns them off.
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(railNames()).not.toContain('Feeds'))
     expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
@@ -75,7 +68,6 @@ describe('feeds', () => {
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
     press('o')
     await waitFor(() => expect(screen.getByRole('heading', { name: 'New post' })).toBeInTheDocument())
-    // Shown again with nothing to wait for: neither list was emptied and loaded anew.
     press('g')
     press('m')
     expect(title()).toBe('Search')
@@ -124,7 +116,6 @@ describe('feeds', () => {
     expect(accountHeads()).toEqual(['me@example.com'])
     expect(subjects()).not.toContain('New post')
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
-    // A line sets the views of every feed apart from the feeds.
     const divider = sidebar()!.querySelector('.feeds-divider')!
     expect(divider.previousElementSibling).toHaveTextContent('Starred')
     expect(divider.nextElementSibling).toHaveTextContent('A Blog')
@@ -148,7 +139,6 @@ describe('feeds', () => {
     await waitFor(() => expect(title()).toBe('Inbox'))
   })
 
-  /** A feed of 68 unread posts, Post 1 the oldest, with the list paged 50 at a time, as the server pages it. */
   function longFeed() {
     const server = inbox()
     server.settings.feeds = true
@@ -207,14 +197,12 @@ describe('feeds', () => {
     press('j')
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 2' })).toBeInTheDocument())
     await waitFor(() => expect(server.mail.filter((m) => m.accountId === 'feeds' && m.seen).map((m) => m.subject)).toEqual(['Post 2', 'Post 3']))
-    // The feeds fetched again bring a post, and the list asks for what is unread.
     server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Post 4', from: blog, to: [], feed: 'f1', link: 'https://blog.example/4', date: day(14) }))
     emit({ type: 'mail', accountId: 'feeds' })
     await waitFor(() => expect(subjects()).toEqual(['Post 4', 'Post 3', 'Post 2', 'Post 1']))
     expect(selected()).toBe('Post 2')
     press('j')
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 1' })).toBeInTheDocument())
-    // Shown again, Unread has only what is unread.
     openFeed('A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
     openFeed('Unread')
@@ -395,7 +383,6 @@ describe('feeds', () => {
     expect(header().getByRole('button', { name: 'Mark unread' })).toBeInTheDocument()
     expect(screen.queryByText(/^Reply to/)).toBeNull()
     expect(screen.queryByText(/undisclosed recipients/)).toBeNull()
-    // A feed is nobody to show beside it.
     expect(document.querySelector('aside.person')).toBeNull()
     press('r')
     await toasted('Feed items can’t be answered.')
@@ -458,7 +445,6 @@ describe('feeds', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Read on blog\.example/ }))
     await waitFor(() => expect(server.requests('POST open')).toHaveLength(3))
     expect(server.requests('POST open').at(-1)?.body).toEqual({ url: 'https://blog.example/new', behind: true })
-    // Its title links to the page too, as in a feed reader.
     fireEvent.click(document.querySelector('.reader h1 .title-link')!)
     await waitFor(() => expect(server.requests('POST open')).toHaveLength(4))
   })
@@ -645,7 +631,6 @@ describe('feeds', () => {
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder of feeds…'), { key: 'Enter' })
     await toasted('Made the folder Reading')
     expect(server.requests('POST feeds/folders')[0].body).toEqual({ name: 'Reading' })
-    // Empty, it stays.
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'A Blog1', 'Plain']))
 
     fireEvent.contextMenu(row('A Blog'))
@@ -773,7 +758,6 @@ describe('feeds', () => {
     await toasted('Undone')
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread2', 'Starred', 'Reading1', 'Plain1', 'A Blog1']))
 
-    // Starred, Today and the others have only this.
     fireEvent.contextMenu(row('Unread'))
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Mark all read' }))
@@ -849,7 +833,6 @@ describe('feeds', () => {
     await toasted('Moved A Blog to Reading')
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain']))
 
-    // Onto its own folder it goes nowhere; below the line, out of it.
     fireEvent.dragStart(row('A Blog'))
     fireEvent.dragOver(row('Reading'))
     expect(row('Reading').closest('.nav-folder')).not.toHaveClass('drop-into')
@@ -892,7 +875,6 @@ describe('feeds', () => {
     expect(await sheet().findByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
     expect(sheet().queryByRole('textbox')).toBeNull()
 
-    // Reading it here is what a click does, until Settings says otherwise.
     expect(within(sheet().getByRole('radiogroup', { name: 'Clicking an item' })).getByRole('radio', { name: 'Reads it here' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(sheet().getByRole('radio', { name: 'Opens its page' }))
     expect(server.requests('POST settings').at(-1)?.body).toEqual({ feedClick: 'page' })

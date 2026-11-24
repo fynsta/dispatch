@@ -1,4 +1,3 @@
-// The sidebar's month follows the calendar: → and ← move the day it marks, into the next month and back, and T to today.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)

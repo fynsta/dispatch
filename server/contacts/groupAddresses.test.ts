@@ -5,9 +5,7 @@ import { listAccounts, saveAccount } from '../accounts/accounts.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { forgetGroupAddresses, groupAddresses, groupMembers, learntGroups, membersAllowed } from './groupAddresses.ts'
 
-// Whether each Microsoft account may read whom it writes to (People.Read), and what Graph's /me/people has.
 vi.mock('../accounts/oauth.ts', { spy: true })
-// And Graph's groups by address, and who is in each, a page of two at a time.
 let people
 let directory
 const fetch = vi.fn(async (url, init) => {
@@ -132,7 +130,6 @@ describe('who is in a Microsoft group', () => {
     ])
     expect(oauth.mayUse).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@work.org' }), MEMBERS)
     expect(oauth.accessToken).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@work.org' }), MEMBERS.join(' '))
-    // Kept an hour.
     await groupMembers('team@work.org')
     expect(fetch.mock.calls.filter(([url]) => url.includes('/members')).length).toBe(2)
   })

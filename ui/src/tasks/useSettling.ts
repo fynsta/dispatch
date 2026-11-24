@@ -3,10 +3,6 @@ import type { Task } from '../../../server/api/tasks.js'
 
 const SETTLE = 600
 
-/**
- * The tasks as their groups should take them: one just done still counts as open for a moment, so its tick shows where
- * it was before it leaves for Done. `settling` says which those are.
- */
 export function useSettling(tasks: Task[]) {
   const [seen, setSeen] = useState(tasks)
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set())

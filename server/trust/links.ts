@@ -1,29 +1,22 @@
-// Where a link in mail goes: through provider wrappers and click trackers to the address it ends at.
-
 import { siteOf } from '../net/hosts.ts'
 import { home, labelOf } from './domains.ts'
 import { catalogue, represents } from './identity.ts'
 import { clicksThrough } from './trackers.ts'
 
-// Newsletter platforms where anyone can publish a page: only their click addresses count as trackers.
 const PLATFORM_CLICKS = /^(?:substack\.com\/redirect\/|[\w-]+\.mg[\w-]*\.substack\.com\/|link\.mail\.beehiiv\.com\/)/
 
 const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
 
-/** Whether a link is a click tracker's own address. */
 export function isTracker(href: string) {
   if (!URL.canParse(href)) return false
   const { hostname, pathname } = new URL(href)
   return clicksThrough(hostname) || PLATFORM_CLICKS.test(hostname + pathname)
 }
 
-/** Whether a link goes through a known click tracker, which counts the visit. */
 export const throughTracker = (href: string) => hopsOf(href).some(isTracker)
 
-/** Where a link ends up once provider wrappers and click trackers that show their destination are unwrapped. */
 export const destinationOf = (href: string) => hopsOf(href).at(-1)!
 
-/** The addresses a link passes through: itself, then each address a wrapper or tracker carries in its query. */
 export function hopsOf(href: string) {
   const hops = [href]
   while (hops.length <= 8 && URL.canParse(hops.at(-1)!)) {
@@ -34,7 +27,6 @@ export function hopsOf(href: string) {
   return hops
 }
 
-/** The address a Microsoft Safe Link, Google's /url redirect or Inflection's click tracker carries in its query. */
 function innerOf(url: URL) {
   const host = url.hostname, site = siteOf(host)
   if (host === 'safelinks.protection.outlook.com' || host.endsWith('.safelinks.protection.outlook.com')) return url.searchParams.get('url')

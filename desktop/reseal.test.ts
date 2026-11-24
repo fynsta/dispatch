@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sealer } from '../server/sealing.ts'
 import { resealOld } from './reseal.ts'
 
-// The Keychain as safeStorage sealed with it on a Mac: "v10" and the text, here not encrypted; what another Mac sealed doesn't open.
 const keychain = {
   seal: (text: string) => Buffer.from(`v10${text}`),
   open: (sealed: Buffer) => {
@@ -37,7 +36,6 @@ describe('sealing again what the Keychain sealed', () => {
     expect(read('smime.json').b).toEqual({ name: 'Keychain', keychain: true })
     expect(read('pgp.json').a).toMatchObject({ fingerprint: 'F' })
     expect(server.decryptString(Buffer.from(read('pgp.json').a.key, 'base64'))).toBe('pgp-key')
-    // The user's alone, as the server writes its files.
     if (process.platform !== 'win32') expect(statSync(join(dir, 'secrets.json')).mode & 0o777).toBe(0o600)
   })
 

@@ -1,4 +1,3 @@
-// The copy of mail on this Mac against Dovecot: how sync.js fills it, how changes.ts keeps it in step, and how the backend reads it.
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,7 +40,6 @@ const query = (params) => new URLSearchParams(params).toString()
 const put = async (folder, message, flags = ['\\Seen']) => (await client.append(folder, raw({ to: account.email, ...message }), flags, message.date)).uid
 const subjects = (messages) => messages.map((m) => m.subject).sort()
 const kept = (path) => subjects(cachePages.page(account.id, path, 0, 500))
-// Removes a message the way another mail app would, which Dispatch hears of only from the server.
 async function expunge(folder, uid) {
   const lock = await client.getMailboxLock(folder)
   try {
@@ -60,7 +58,6 @@ beforeAll(async () => {
   await put('Sent', { subject: 'Re: Budget for Q3', from: `Me <${account.email}>`, to: 'Ben Okafor <ben@example.com>', id: '<budget-reply@test.local>', parents: ['<budget@test.local>'], date: new Date(Date.now() - 24 * 3600_000) })
   await put('Archive', { subject: 'Budget for 2024', date: new Date(Date.now() - 2 * YEAR), body: 'Ancient figures.' })
   await put('Trash', { subject: 'Old budget', date: new Date(Date.now() - 30 * 24 * 3600_000) })
-  // A file, an image the HTML shows inline, and one Apple Mail's way, inline with a name.
   await client.mailboxCreate('Shared files')
   await put('Shared files', {
     subject: 'Plan with files',
@@ -111,7 +108,6 @@ beforeAll(async () => {
       for (const line of decoder.decode(value).split('\n')) if (line.startsWith('data: ')) events.push(JSON.parse(line.slice(6)))
     }
   })()
-  // Starting, the backend syncs every account; this waits for it.
   await sync.everything(account)
 })
 
@@ -130,7 +126,6 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('Archive')).toEqual(['Budget for 2024'])
     expect(cached.folder(account.id, 'INBOX')).toMatchObject({ complete: true, uidvalidity: expect.any(String), modseq: expect.any(String) })
     expect(cachePages.search(account.id, [{ path: 'INBOX' }], 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
-    // Mail older than a year keeps its headers only.
     expect(cachePages.search(account.id, [{ path: 'Archive' }], 'ancient')).toEqual([])
     expect(cachePages.search(account.id, [{ path: 'Archive' }], 'budget')).toHaveLength(1)
   })
@@ -145,7 +140,6 @@ describe('the copy of mail against Dovecot', () => {
       lock.release()
     }
     await expunge('Sent', cachePages.page(account.id, 'Sent', 0, 1)[0].uid)
-    // The connection idling in the inbox may have started the sync already; either way, this one comes after it.
     await sync.soon(account, 'INBOX')
     await sync.soon(account, 'Sent')
     expect(cachePages.page(account.id, 'INBOX', 0, 50).map((m) => [m.uid, m.subject, m.starred])).toEqual([
@@ -154,7 +148,6 @@ describe('the copy of mail against Dovecot', () => {
       [expect.any(Number), 'Budget for Q3', false],
     ])
     expect(kept('Sent')).toEqual([])
-    // Nothing changed since, so the next sync has nothing to do.
     expect(await sync.soon(account, 'INBOX')).toBe(0)
   })
 
@@ -209,7 +202,6 @@ describe('the copy of mail against Dovecot', () => {
       [expect.any(Number), 'Budget for 2024', false],
     ])
     expect(cached.folder(account.id, 'Archive').uidnext).toBe(added + 1)
-    // What went, QRESYNC says too.
     await expunge('Archive', added)
     await expunge('Archive', pack.uid)
     expect(await sync.soon(account, 'Archive')).toBe(2)
@@ -219,7 +211,6 @@ describe('the copy of mail against Dovecot', () => {
   it('keeps the HTML of recent mail', async () => {
     const [plan] = cachePages.page(account.id, 'Shared files', 0, 50)
     expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<p>The plan, and our logo:')
-    // Its own image is kept too, and shown from the copy as a data: URI; the PDF and the inline photo with a name are files, not that.
     expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=">')
     expect(cache.kept(account.id, 'INBOX', cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
   })
@@ -271,7 +262,6 @@ describe('the copy of mail against Dovecot', () => {
     const [back] = await changes.restore(account, undo)
     expect(cachePages.page(account.id, 'INBOX', 0, 1).map((m) => [m.uid, m.subject])).toEqual([[back.uid, 'Offsite plans']])
     expect(kept('Archive')).toEqual(['Budget for 2024'])
-    // The server agrees.
     expect(await sync.soon(account, 'INBOX')).toBe(0)
     expect(await sync.soon(account, 'Archive')).toBe(0)
   })
@@ -282,7 +272,6 @@ describe('the copy of mail against Dovecot', () => {
     await sync.soon(account, 'Projects')
     const before = cached.folder(account.id, 'Projects').uidvalidity
     await client.mailboxDelete('Projects')
-    // Dovecot's UIDVALIDITY is the second the folder was made in.
     await new Promise((resolve) => setTimeout(resolve, 1100))
     await client.mailboxCreate('Projects')
     await put('Projects', { subject: 'Second' })
@@ -291,7 +280,6 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('Projects')).toEqual(['Second'])
   })
 
-  // In a folder no connection idles in, Dispatch hears of a change only when it syncs.
   it('lists a folder from the copy, and again once the sync it started has run', async () => {
     const list = async () => subjects((await api(`messages?${query({ account: account.id, folder: 'Projects' })}`)).messages)
     await expunge('Projects', cachePages.page(account.id, 'Projects', 0, 1)[0].uid)
@@ -311,7 +299,6 @@ describe('the copy of mail against Dovecot', () => {
     await sync.soon(account, 'Junk')
     const first = await api(`messages?${query({ account: account.id, folder: 'Junk' })}`)
     expect(first.messages).toHaveLength(50)
-    // The next page goes after the last message loaded, by its date and UID, and the server says how many are left.
     const last = first.messages.at(-1)
     expect(last.subject).toBe('Offer 49')
     expect(first.cursor).toEqual({ [account.id]: `cache:${last.date} ${last.uid}` })
@@ -338,7 +325,6 @@ describe('the copy of mail against Dovecot', () => {
     expect(subjects((await api(`messages?${query({ q: 'from:anna is:unread' })}`)).messages)).toEqual(['Budget for Q3', 'Heard while idling'])
     expect((await api(`messages?${query({ q: 'from:anna' })}`)).deeper).toBeUndefined()
     expect(subjects((await api(`messages?${query({ q: 'budget in:trash' })}`)).messages)).toEqual(['Old budget'])
-    // The words of mail older than the plain text kept are the server's to find.
     expect(subjects((await api(`messages?${query({ q: 'ancient' })}`)).messages)).toEqual([])
     expect(subjects((await api(`messages?${query({ q: 'ancient', deep: 1 })}`)).messages)).toEqual(['Budget for 2024'])
     expect(subjects((await api(`messages?${query({ q: 'budget', deep: 1 })}`)).messages)).toEqual(['Budget for 2024'])
@@ -359,7 +345,6 @@ describe('the copy of mail against Dovecot', () => {
     const lea = await api(`person?${query({ address: 'lea@brandt.example' })}`)
     expect(lea).toMatchObject({ name: 'Lea Brandt', count: 1, fromThem: { count: 1 }, fromYou: { count: 0 }, domain: 'brandt.example' })
     expect(lea.files.map((f) => f.name)).toEqual(['plan.pdf', 'site.jpg'])
-    // From Ben, and to him: the reply to him went from Sent before.
     await put('Sent', { subject: 'Lunch!', from: account.email, to: 'Ben Okafor <ben@example.com>' })
     await sync.soon(account, 'Sent')
     expect(subjects((await api(`messages?${query({ q: 'with:ben@example.com' })}`)).messages)).toEqual(['Lunch!', 'Lunch?'])
@@ -368,7 +353,6 @@ describe('the copy of mail against Dovecot', () => {
   it('moves the copy of a renamed folder with its messages', async () => {
     const clients = await api('folders', { accountId: account.id, name: 'Clients' })
     const acme = await api('folders', { accountId: account.id, name: 'Acme', parent: clients.path })
-    // Mail put in them as another app would, once the server has them.
     await outbox.ready(account.id)
     await put(clients.path, { subject: 'Retainer' })
     await put(acme.path, { subject: 'Acme quote', body: 'Twelve widgets.' })
@@ -380,7 +364,6 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept(renamed.path)).toEqual(['Retainer'])
     expect(kept(inside)).toEqual(['Acme quote'])
     expect(kept(acme.path)).toEqual([])
-    // The next sync finds the copy as the server has it, under the new paths.
     expect(await sync.soon(account, inside)).toBe(0)
     expect(cachePages.search(account.id, [{ path: inside }], 'widgets').map((m) => m.subject)).toEqual(['Acme quote'])
     expect(await api(`folders/size?${query({ account: account.id, path: renamed.path })}`)).toEqual({ folders: 2, messages: 2 })
@@ -402,7 +385,6 @@ describe('the copy of mail against Dovecot', () => {
     await put('Copy first', { subject: 'Unread' }, [])
     await sync.everything(account)
     expect(cache.keptSource(account.id, 'Copy first', uid)).toBeTruthy()
-    // The server no longer has it, so whatever opens has come from the copy.
     await expunge('Copy first', uid)
     const at = query({ account: account.id, folder: 'Copy first', uid: String(uid) })
     expect((await api(`message?${at}`)).attachments).toEqual([expect.objectContaining({ filename: 'slides.pdf' })])
@@ -450,7 +432,6 @@ describe('the copy of mail against Dovecot', () => {
     await sync.everything(other)
     expect(cached.folder(other.id, 'INBOX')).not.toBeNull()
     await fetch(`${base}/api/accounts/${other.id}`, { method: 'DELETE', headers: { 'x-dispatch-token': TOKEN } })
-    // Once its connections have closed, behind the answer.
     await vi.waitFor(() => expect(cached.folder(other.id, 'INBOX')).toBeNull())
     expect(cached.folderList(other.id)).toBeNull()
   })

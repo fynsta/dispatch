@@ -1,6 +1,3 @@
-// Apple's Reminders in Tasks: Manage task lists → Show your Reminders, which macOS asks about once (the stand-in,
-// test/fake-reminders.ts, answers yes in its place); their lists beside the others, a reminder's page, one ticked off
-// that repeats, and one the iPhone adds through iCloud showing at once. The seed's `reminders` are what Reminders holds.
 async ({ sleep, until, $, say, press, keydown, click, row, reminders, button }) => {
   const seen = []
   const body = document.body
@@ -8,7 +5,6 @@ async ({ sleep, until, $, say, press, keydown, click, row, reminders, button }) 
   const groups = () => [...document.querySelectorAll('.task-group')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())
   const taskRow = (title) => [...document.querySelectorAll('.tasks-list .task')].find((t) => t.querySelector('.task-title')?.textContent === title)
   const listed = (lists) => lists.map((l) => `${l.name}: ${l.reminders.map((r) => `${r.title}${r.done ? ' (done)' : ''}${r.due ? ` due ${r.due}` : ''}${r.repeat ? ` ${r.repeat}` : ''}`).join(', ')}`).join(' / ')
-  // The page runs faster than the backend does: what waits for it waits long enough on its clock.
 
   await until('the Contract renewal mail', () => row(/Contract renewal/), 45000).catch(() => null)
   await say('Tasks, and your Reminders beside them', 1600)

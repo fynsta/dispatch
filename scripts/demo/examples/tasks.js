@@ -1,6 +1,3 @@
-// Tasks (TASKS.md): a task from a conversation with T, and ⌘↵ to mark the conversation Done as well; the mark and the
-// strip on a conversation with a task; Tasks with G then K, its keys, and a task from anywhere with ⇧T. The seed has a
-// list of tasks on Radicale beside the account's calendar, and tasks on this Mac.
 async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, row, button }) => {
   const seen = []
   const body = document.body

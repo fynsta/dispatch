@@ -1,5 +1,3 @@
-// The rail's sections are dragged into another order, which ⌘1 and on follow; a right-click hides one, as Settings →
-// Sections does. Each section comes back where it was left: G M returns to the folder Mail showed.
 async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, menu, menuItem }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)

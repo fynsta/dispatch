@@ -9,7 +9,6 @@ import type { Draft } from '../../../server/api/compose.js'
 
 type Field = 'to' | 'cc' | 'bcc'
 
-/** The composer's title bar: the subject, Open in its own window and Close. */
 export function ComposerHead({ subject, onPopOut, onClose }: { subject: string; onPopOut?: () => void; onClose: () => void }) {
   return (
     <div className="composer-head">
@@ -34,15 +33,12 @@ type FieldsProps = {
   spellcheck: boolean
 }
 
-/** From when there is more than one sender, To with Cc and Bcc once shown, and Subject. */
 export function ComposerFields({ draft, initial, senders: { senders, senderKey, setSender }, setAddress, copies, setCopies, subject, onSubject, spellcheck }: FieldsProps) {
-  // Moving a chip into Cc or Bcc shows them.
   const recipientFields = [
     { field: 'to', label: t('To'), value: draft.to, onChange: setAddress('to') },
     { field: 'cc', label: t('Cc'), value: draft.cc, onChange: (v: string) => (setAddress('cc')(v), setCopies(true)) },
     { field: 'bcc', label: t('Bcc'), value: draft.bcc, onChange: (v: string) => (setAddress('bcc')(v), setCopies(true)) },
   ] as const
-  /** The recipient fields other than `field`, which a chip can move to. */
   const othersThan = (field: Field) => {
     const at = recipientFields.findIndex((f) => f.field === field)
     return recipientFields.filter((_, i) => i !== at).map((f, i) => ({ ...f, place: i < at ? ('above' as const) : ('below' as const) }))
@@ -58,7 +54,6 @@ export function ComposerFields({ draft, initial, senders: { senders, senderKey, 
                 {s.name ? `${s.name} <${s.email}>` : s.email}
               </option>
             ))}
-            {/* Keeps a draft's from address that is no longer a sender until another is picked. */}
             {draft.from && !senders.some((s) => s.account.id === draft.accountId && s.email === draft.from) && (
               <option value={senderKey(draft.accountId, draft.from)}>{draft.from}</option>
             )}

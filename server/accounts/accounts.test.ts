@@ -91,7 +91,6 @@ describe('accounts', () => {
 
   it('writes files only the user can read', () => {
     accounts.saveAccount(account())
-    // Windows has no such modes: there a file is the user's by the ACL of the folder it is in.
     if (process.platform !== 'win32') expect(statSync(join(userData, 'accounts.json')).mode & 0o777).toBe(0o600)
   })
 

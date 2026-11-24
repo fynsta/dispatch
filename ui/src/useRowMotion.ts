@@ -3,21 +3,14 @@ import { motionAllowed } from './appearance'
 
 const GLIDE: KeyframeAnimationOptions = { duration: 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
 
-/** A row and where it is within the box, which scrolls with it. */
 type Placed = { row: HTMLElement; top: number; left: number; width: number }
 
 const moves = () => typeof Element.prototype.animate === 'function' && motionAllowed()
 
-/**
- * Rows that leave `box` (the elements in it with a `data-id`) slide away from where they were, in `ghosts`, an empty
- * `.row-ghosts` in the box; rows that stay glide to their new place, and a few that come in fade in. Nothing moves when
- * most of the list is new, as when another folder opens.
- */
 export function useRowMotion(box: RefObject<HTMLElement | null>, ghosts: RefObject<HTMLElement | null>, list: unknown) {
   const placed = useRef(new Map<string, Placed>())
   const listed = useRef(list)
 
-  // Measured after every render, as rows open out or the window narrows between changes to the list.
   useLayoutEffect(() => {
     const before = placed.current
     placed.current = box.current ? placesIn(box.current) : new Map()
@@ -47,7 +40,6 @@ function placesIn(box: HTMLElement) {
   )
 }
 
-/** Whether a row at `top` within `box` is in the window. */
 function onScreen(box: HTMLElement) {
   const top = box.getBoundingClientRect().top - box.scrollTop
   return (at: number) => top + at < window.innerHeight && top + at > -100

@@ -1,5 +1,3 @@
-// G S shows the account's starred mail on a host without a Starred folder, from the inbox and Done alike, and G H an empty
-// Snoozed before anything was snoozed, rather than saying there is no such folder.
 async ({ sleep, until, $, say, press, keydown, row }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''

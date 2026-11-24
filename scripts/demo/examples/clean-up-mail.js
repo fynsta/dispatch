@@ -1,7 +1,3 @@
-// Clean up mail, an extension: turned on in Settings → Extensions, its command takes a key in Settings → Shortcuts. It
-// asks which folders of which account and which days to go through and what can go (a usual answer filled in, the last
-// one next time), has AI pick those out (the stand-in in ai-stub.mjs answers with the seed's reply), and lists them by
-// reason, each message shown beside the list as the reader shows it, to look over before they go to Trash.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, palette, shot }) => {
   const seen = []
   const rows = () => document.querySelectorAll('.list-row').length

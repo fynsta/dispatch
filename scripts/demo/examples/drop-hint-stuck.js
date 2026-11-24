@@ -1,4 +1,3 @@
-// A file dragged over the window and out again through a message's text, or a reply's quote, takes its hint with it.
 async ({ sleep, $, say, press, keydown, click, dragFile }) => {
   const seen = []
   const hint = () => $('.files-over')?.textContent ?? 'no hint'

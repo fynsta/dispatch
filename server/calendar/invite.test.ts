@@ -5,7 +5,6 @@ import { counterTo, declineCounterTo, imip, inviteText, readInvite, replyTo } fr
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
-// As Google Calendar sends one: an IANA zone, which it also defines, a guest's line folded over two, and a Drive file.
 const GOOGLE = crlf([
   'BEGIN:VCALENDAR',
   'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
@@ -109,7 +108,6 @@ describe('replyTo', () => {
   })
 
   it('answers an invitation to just one occurrence of a repeating event', () => {
-    // A single occurrence moved comes without the repeating event, only the one it changes.
     const moved = GOOGLE.replace('UID:abc123@google.com', 'UID:abc123@google.com\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261022T090000')
     expect(readInvite(moved)).toMatchObject({ method: 'REQUEST', summary: 'Q3 budget review' })
     const reply = replyTo(moved, { name: 'Me', address: 'me@example.com' }, 'accepted', NOW)
@@ -171,7 +169,6 @@ describe('counterTo and declineCounterTo', () => {
     const counter = counterTo(GOOGLE, me, 'tentative', { ...proposed, comment: 'Dentist on Thursday, sorry; Friday?' }, NOW)
     const [calendar] = components(counter)
     expect(calendar.lines.map((l) => l.raw)).toContain('METHOD:COUNTER')
-    // Its times are the proposal's, in UTC, so it needs no zone.
     expect(calendar.children.map((c) => c.name)).toEqual(['VEVENT'])
     expect(calendar.children[0].lines.map((l) => l.raw)).toEqual([
       'ORGANIZER;CN=Anna Schmidt:mailto:anna@example.com',
@@ -189,7 +186,6 @@ describe('counterTo and declineCounterTo', () => {
   })
 
   it('reads a proposal as Google Calendar mails one', () => {
-    // As Google sent one on 31 October 2026, names changed: a guest declined and proposed 02:30, with a note.
     const google = crlf([
       'BEGIN:VCALENDAR',
       'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
@@ -217,7 +213,6 @@ describe('counterTo and declineCounterTo', () => {
       comment: ':)',
       attendees: [{ name: 'Ben Weber', address: 'ben@example.com', status: 'declined' }],
     })
-    // A note another guest gave their answer to an invitation is theirs, not the invitation's.
     expect(readInvite(google.replace('METHOD:COUNTER', 'METHOD:REQUEST')).comment).toBeUndefined()
   })
 
@@ -251,7 +246,6 @@ describe('inviteText', () => {
     expect(inviteText([part('application/pdf', 'a.pdf', '')])).toBeNull()
   })
 
-  // A message with one calendar part, in the charset and transfer encoding given, as mailparser reads it.
   const ics = 'BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261101T100000Z\r\nSUMMARY:Übung für Größe\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
   const summaryIn = async (charset, body, encoding = '8bit') => {
     const head = `From: a@example.com\r\nTo: b@example.com\r\nSubject: x\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhi\r\n--b\r\nContent-Type: text/calendar; charset=${charset}; method=REQUEST\r\nContent-Transfer-Encoding: ${encoding}\r\n\r\n`

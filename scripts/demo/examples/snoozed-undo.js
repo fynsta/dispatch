@@ -1,5 +1,3 @@
-// Done in Snoozed and taken back with Z: the conversation is snoozed again and still comes back on time.
-// Run with SPEED=1, as the backend wakes it in real time.
 async ({ sleep, until, $, say, press, keydown, typeIn }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject').textContent}${r.querySelector('.date.wakes') ? ` (${r.querySelector('.date').title})` : ''}`).join(' | ')

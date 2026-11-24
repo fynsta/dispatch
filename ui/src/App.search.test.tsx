@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
 import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems, firstShown, dragTo } from '../../test/app'
 
-// Searching: the field and the palette, saved searches, the split inbox, and completing what is typed.
-
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -18,7 +16,6 @@ describe('search and the palette', () => {
     searchField()!.blur()
     press('Escape')
     expect(searchField()).toBeNull()
-    // Opened and left empty, it doesn't follow to the calendar, where Esc closes it too.
     press('/')
     go('c')
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
@@ -169,7 +166,6 @@ describe('search and the palette', () => {
     })
     press('/')
     await userEvent.type(searchField()!, 'lunch{Enter}')
-    // A message both found shows once.
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Lunch in 2024']))
     expect(server.requests('GET messages').at(-1)!.params.get('deep')).toBe('1')
   })
@@ -193,7 +189,6 @@ describe('search and the palette', () => {
 
   it('shows a message once that the servers find in two folders', async () => {
     const server = await start()
-    // Sent to oneself: the copy in Sent is on a later page than the one in the inbox, as each folder pages by itself.
     const note = mail({ subject: 'Note to self', messageId: '<note@test>', date: '2026-10-02T09:00:00.000Z' })
     const copy = mail({ subject: 'Note to self', messageId: '<note@test>', folder: 'Sent', date: '2026-10-02T09:00:00.000Z' })
     const other = mail({ subject: 'Lunch in 2024', date: '2024-05-01T09:00:00.000Z' })
@@ -218,7 +213,6 @@ describe('search and the palette', () => {
   it("suggests Gmail's syntax, and ? and words", async () => {
     await start()
     press('/')
-    // ? and words work with AI off too.
     expect(searchField()).toHaveAttribute('placeholder', 'Search mail, as in Gmail: from:, is:unread… or ? and words')
   })
 
@@ -240,7 +234,6 @@ describe('search and the palette', () => {
     expect(screen.getByPlaceholderText('Type a command or folder…')).toBeInTheDocument()
     press('k', { metaKey: true })
     expect(screen.queryByPlaceholderText('Type a command or folder…')).toBeNull()
-    // On a Mac, as the tests run, Ctrl+K is the text field's own.
     press('k', { ctrlKey: true })
     expect(screen.queryByPlaceholderText('Type a command or folder…')).toBeNull()
   })
@@ -322,7 +315,6 @@ describe('saved searches', () => {
     await toasted('Saved the search Work news')
     expect(server.settings.searches).toEqual([{ id: 's1', name: 'Work news', query: 'news', account: 'a2' }])
     expect(screen.queryByRole('button', { name: 'Save this search' })).toBeNull()
-    // Not in the sidebar.
     expect(within(sidebar()!).queryByText('Work news')).toBeNull()
   })
 
@@ -387,7 +379,6 @@ describe('saved searches', () => {
     await waitFor(() =>
       expect(server.settings.searches).toEqual([
         { id: 's1', name: 'Food', query: 'lunch OR dinner' },
-        // Without a name, its words are its name.
         { id: 's2', name: 'is:starred', query: 'is:starred' },
       ]),
     )
@@ -423,7 +414,6 @@ describe('saved searches', () => {
 describe('a split inbox', () => {
   const tabs = () => [...document.querySelectorAll('.splits [role=tab]')].map((t) => t.textContent)
   const tab = (name: string | RegExp) => within(document.querySelector('.splits') as HTMLElement).getByRole('tab', { name })
-  /** The inbox with Ben's and the shop's mail split off, Ben's first, which tells of new mail. */
   function splitInbox() {
     const server = inbox()
     server.settings.searches = [
@@ -444,7 +434,6 @@ describe('a split inbox', () => {
     expect(title()).toBe('Shopping')
     expect(server.requests('GET messages').at(-1)!.params.get('split')).toBe('s2')
     expect(document.querySelector('.split-banner code')).toHaveTextContent('from:shop.example')
-    // The sidebar's Inbox stays picked, counting what the inbox's own list has.
     expect(sidebarRow(/^Inbox/)).toHaveAttribute('aria-current', 'true')
     expect(sidebarRow(/^Inbox/)).toHaveTextContent('Inbox1')
   })
@@ -475,12 +464,10 @@ describe('a split inbox', () => {
   it('goes between splits with ⇧⌘1, ⇧⌘2 and on', async () => {
     await start(splitInbox())
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
-    // A real keyboard sends the key's code, Digit2 for ⇧⌘2 where the key is @; fireEvent sends what it is given.
     press('@', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
     press('!', { metaKey: true, shiftKey: true, code: 'Digit1' })
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
-    // No fourth tab: nothing happens.
     press('$', { metaKey: true, shiftKey: true, code: 'Digit4' })
     expect(title()).toBe('Inbox')
   })
@@ -567,7 +554,6 @@ describe('completing a search', () => {
     expect(options()).toEqual(['-is:unreadUnread mail'])
     await userEvent.keyboard('{ArrowDown}{Enter}')
     expect(searchField()).toHaveValue('lunch has:attachment -is:unread ')
-    // Completing doesn't search; ↵ then does.
     expect(server.requests('GET messages').every((r) => !r.params.get('q'))).toBe(true)
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('lunch has:attachment -is:unread'))
@@ -582,7 +568,6 @@ describe('completing a search', () => {
     await start(server)
     press('/')
     await userEvent.type(searchField()!, 'from:')
-    // Those written to most first, while no name is typed.
     await waitFor(() => expect(options()).toEqual(['from:ben@example.comBen Okafor', 'from:anna@example.comAnna Schmidt']))
     await userEvent.type(searchField()!, 'schm')
     expect(options()).toEqual(['from:anna@example.comAnna Schmidt'])

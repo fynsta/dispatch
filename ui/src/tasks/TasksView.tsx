@@ -26,15 +26,8 @@ import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import { dayKey, startOfDay } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/*
- * Tasks (see TASKS.md and design/tasks.html): the view that replaces the list and reader, with the selected task's page
- * beside it. `useTaskActions` holds the operations, shared by the view, the reader and the palette.
- */
-
-/** Drag-to-reorder state of a row: its drag handlers, and where a task dragged over it would land. */
 type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
 
-/** A task row: tick ring, title and star, the first line of the notes, and below it the due date, list, steps and source mail. A click selects it alone, ⌘ adds it to the selection, ⇧ extends the selection to it. */
 function TaskRow({
   task,
   steps,
@@ -137,7 +130,6 @@ function TaskRow({
   )
 }
 
-/** Imperative handle: `act` runs a shortcut by its keys.ts ID; `show` selects a task; `setMode` and `showList` switch the view. */
 export type TasksHandle = { act: (id: string) => boolean; show: (id: string) => void; setMode: (mode: TaskMode) => void; showList: (id: string | null) => void }
 
 const EMPTY: Record<TaskMode, string> = {
@@ -149,37 +141,28 @@ const EMPTY: Record<TaskMode, string> = {
   done: phrase('No task is done yet.'),
 }
 
-/** The Tasks view: title, actions for the selected tasks and a search in the window head; grouped tasks on the left, the selected task's page on the right. The sidebar picks the mode and, in Lists, the list shown alone. */
 export const TasksView = forwardRef<
   TasksHandle,
   {
     data: TaskData | null
-    /** Maps the temporary IDs of just-created tasks to their server IDs, so the selection follows the change. */
     renamed?: Record<string, string>
     accounts: Account[]
     actions: TaskActions
     mode: TaskMode
     onMode: (mode: TaskMode) => void
-    /** In Lists mode, the list shown alone; null for all. */
     focus: string | null
     onFocus: (id: string | null) => void
-    /** Tasks being dragged, which a sidebar list accepts; null once released. */
     onDragging: (tasks: Task[] | null) => void
     onOpenMail: (mail: TaskMail) => void
     onPickList: (tasks: Task[]) => void
-    /** Commands for a right-click on a list heading, as for a folder in the sidebar. */
     listMenu: (list: TaskList) => Command[]
-    /** Resizes the task list by its edge (see `sash` in App). */
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
-    /** Searches all mail and events for the typed text (⌘↵ in the search). */
     onSearchAll?: (text: string) => void
-    /** Shows a task's mail sender in People. */
     onPerson?: (address: string) => void
   }
 >(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onSearchAll, onPerson }, ref) {
   const key = useKey()
   const [selected, setSelected] = useState<string | null>(null)
-  // Tasks selected besides the focused one: with X, ⇧J, ⇧K, ⌘A, or a ⌘/⇧-click.
   const [marked, setMarked] = useState<Set<string>>(new Set())
   const [finding, setFinding] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
@@ -201,17 +184,13 @@ export const TasksView = forwardRef<
     return shown.map((g) => ({ ...g, tasks: g.tasks.filter((t) => matches(t, finding, lists)), done: g.done?.filter((t) => matches(t, finding, lists)) })).filter((g) => g.tasks.length || g.done?.length)
   }, [mode, grouped, lists, finding, focus])
   useRowMotion(list, ghosts, groups)
-  // Keyboard-navigable rows: each group's tasks, plus its later and done tasks while unfolded.
   const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(`${g.key}:later`) ? (g.later ?? []) : []), ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
-  // A just-created task stays selected under its server ID (`renamed`), so no render shows tasks with nothing selected.
   const pickedId = (selected && renamed?.[selected]) || selected
   const at = rows.findIndex((t) => t.id === pickedId)
   const picked = at >= 0 ? rows[at] : null
   useEffect(() => {
     if (renamed) setSelected((id) => (id && renamed[id]) ?? id)
   }, [renamed])
-  // When the selected task leaves the list (done or moved), select the one that takes its place, and the task again if
-  // it comes back (undone) while that one is still selected.
   const lastAt = useRef(0)
   const left = useRef<{ gone: string; instead: string } | null>(null)
   useEffect(() => {
@@ -224,11 +203,9 @@ export const TasksView = forwardRef<
     }
   }, [at, rows])
   useSelectedInView(list, selected)
-  // The selected task's page was closed (Esc or Close); it stays closed until another task is selected or it is reopened.
   const [shut, setShut] = useState(false)
   useEffect(() => setShut(false), [pickedId])
 
-  // What keys and buttons act on: the marked tasks in row order, else the focused task.
   const chosen = marked.size ? rows.filter((r) => marked.has(r.id)) : picked ? [picked] : []
   const withPickers: TaskActions = { ...actions, pickList: onPickList, openMail: onOpenMail }
   useEffect(() => {
@@ -246,7 +223,6 @@ export const TasksView = forwardRef<
     setMarked(new Set())
   }
 
-  /** Click on a row: selects it alone; with ⌘ toggles it in the selection; with ⇧ selects every row from the focused one to it. */
   function pick(id: string, how: 'one' | 'add' | 'range') {
     if (how === 'one') return setMarked(new Set()), setSelected(id)
     const base = new Set(marked.size ? marked : picked ? [picked.id] : [])
@@ -259,7 +235,6 @@ export const TasksView = forwardRef<
     setSelected(id)
   }
 
-  /** ⇧J and ⇧K: marks the focused task and moves to the next or previous one, marking it too. */
   function pickOn(by: number) {
     if (!picked) return move(by)
     const next = rows[stepped(at, by, rows.length)]
@@ -267,26 +242,22 @@ export const TasksView = forwardRef<
     setSelected(next.id)
   }
 
-  /** The tasks being dragged: the marked ones if the dragged row is marked, else just that row. */
   const draggedTasks = dragging ? (marked.has(dragging.id) ? chosen : all.filter((t) => t.id === dragging.id)) : null
   const draggedIds = draggedTasks?.map((t) => t.id).join() ?? ''
   useEffect(() => onDragging(draggedTasks), [draggedIds])
 
-  /** ⌥↑ and ⌥↓: moves the task up or down its group, but not past a task of another day in day-ordered modes. */
   function shift(task: Task, by: number) {
     const group = !finding?.trim() && groups.find((g) => g.tasks.some((t) => t.id === task.id))
     const ids = group && reordered(group.tasks, task.id, { by }, mode)
     if (ids) actions.order(ids)
   }
 
-  /** Drag handlers for a row, for dragging it to another place in its group and dropping a task on it. */
   function dragFor(group: TaskGroup, task: Task): RowDrag {
     if (finding?.trim() || task.done) return {}
     const { over, dragged, grip, target } = dragRow(group, task, mode)
     return { over, dragged, handlers: { ...grip, ...target } }
   }
 
-  /** Tab: makes the selected task a step of the task above it, where its list supports steps. */
   function makeStep(task: Task): boolean {
     if (lists.find((l) => l.id === task.list)?.keeps.steps === false) return false
     const above = rows.slice(0, at).findLast((t) => !t.parent && t.list === task.list && t.id !== task.id)
@@ -330,7 +301,6 @@ export const TasksView = forwardRef<
           return chosen.length > 0
         }
         case 'task-menu': {
-          // Below the selected task's title, where a right-click would open it.
           const title = list.current?.querySelector('[data-selected] .task-title')
           if (task) setMenu(title ? below(title) : { x: 0, y: 0 })
           return Boolean(task)
@@ -348,7 +318,6 @@ export const TasksView = forwardRef<
           setFinding((f) => f ?? '')
           setTimeout(() => findField.current?.focus())
           return true
-        // Esc clears the selection first, then closes the search, then the task's page.
         case 'task-close':
           if (marked.size) return setMarked(new Set()), true
           if (finding !== null) return setFinding(null), true
@@ -380,7 +349,6 @@ export const TasksView = forwardRef<
   }))
 
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
-  // A list shown alone is headed by its name.
   const alone = mode === 'lists' && focus ? lists.find((l) => l.id === focus) : undefined
   const heading = finding?.trim() ? t('Tasks') : alone ? listName(alone, accounts) : labelOf(`tasks-${mode}`)
   const subtitle =

@@ -6,10 +6,6 @@ import { Action } from './Action'
 import { below, ContextMenu, type MenuPlace } from './ContextMenu'
 import type { Command } from './Palette'
 
-/**
- * The ⋯ button at the end of an icon row that ran out of room. `of` returns the buttons the row left out; the menu lists
- * them with their keys and ticks pressed ones. A divider in the row becomes a separator.
- */
 export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLButtonElement[]; size: number; className: string }) {
   const [menu, setMenu] = useState<(MenuPlace & { items: Command[] }) | null>(null)
   const open = (e: MouseEvent<HTMLButtonElement>) => {
@@ -37,10 +33,6 @@ export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLB
   )
 }
 
-/**
- * Keeps a row of buttons fitting as it resizes or `watch`ed changes come: `reset` shows everything, then `hideOne` hides
- * one more while the row `overflows`, until it answers that nothing is left to hide. Returns the ref callback's cleanup.
- */
 export function fitRow(
   row: HTMLElement | null,
   { reset, hideOne, overflows, watch = { childList: true } }: { reset: () => void; hideOne: () => boolean; overflows?: () => boolean; watch?: MutationObserverInit },
@@ -59,10 +51,6 @@ export function fitRow(
   return () => (resized.disconnect(), changed.disconnect())
 }
 
-/**
- * Ref callback that keeps an icon row on one line: while it overflows, `.spills` buttons are marked data-spilled, last
- * first, for the ⋯ menu (`spilled`), which shows only while it holds some.
- */
 export function spilling(row: HTMLElement | null) {
   const spills = () => [...row!.querySelectorAll<HTMLElement>(':scope > .spills')]
   return fitRow(row, {
@@ -80,5 +68,4 @@ export function spilling(row: HTMLElement | null) {
   })
 }
 
-/** The buttons `spilling` moved into the ⋯ next to `more`. */
 export const spilled = (more: HTMLElement) => [...(more.parentElement?.querySelectorAll<HTMLButtonElement>(':scope > [data-spilled]') ?? [])]

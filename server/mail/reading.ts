@@ -37,10 +37,6 @@ type Bounce = Awaited<ReturnType<typeof bounceOf>>
 
 const people = (field: Field) => peopleIn(field).map(fromMail)
 
-/**
- * A message in full, parsed: from the copy's original where it keeps one, else from its server. A refusal comes in the
- * server's own words.
- */
 export async function readMessage(account: MailAccount, path: string, uid: number | string): Promise<Parsed> {
   try {
     return await messages.message(account, path, uid)
@@ -49,31 +45,16 @@ export async function readMessage(account: MailAccount, path: string, uid: numbe
   }
 }
 
-/**
- * A message `readMessage` failed to read with `error`, parsed from what the copy keeps of it: all its headers, HTML and
- * plain text if recent enough to be stored, otherwise just its first lines, without attachments; inline images as far
- * as they were stored. Throws `error` again when the copy has no headers, which say whether the sender is who it claims,
- * or has only those and the server answered.
- */
 export async function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown): Promise<Parsed> {
   const m = cache.kept(account.id, path, Number(uid))
   if (!m?.headers || !(reach.unreachable(error) || m.body || m.html)) throw error
   log.warn('message: shown from the copy', { error })
   const parsed = await parse(Buffer.from(`${m.headers}\r\n\r\n`))
-  // Must not replace the server's version, which opening the message again fetches once the server is reachable.
   return { ...parsed, html: m.html || false, text: m.body ?? m.snippet ?? '', security: null, offline: true }
 }
 
-/** What `enrich` finds in a message. */
 export type Found = Awaited<ReturnType<typeof enrich>>
 
-/**
- * What the reader shows of a parsed message besides what it says: its invitation, bounce or receipt, reasons it may not
- * be from whom it claims and links that deceive, and, where nothing says to distrust it, what it books, the code it
- * carries and the page it points to. `written` are the people the user has written to, which helps judge mail that may
- * not be from whom it claims; `inSpam` adds the reasons real mail too often has to give elsewhere. `holds` is what it
- * books, not what it cancels, by kind.
- */
 export async function enrich(parsed: Parsed, account: MailAccount, written: ReadonlyMap<string, string>, inSpam: boolean) {
   const known = new Set(written.keys())
   const invitation = inviteOf(account, parsed)
@@ -83,8 +64,6 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
   const hintsKnowing = (people: Set<string>) => checked('who sent it', () => hintsOf(parsed, { account, known: people, own }), [])
   const sender = people(parsed.from)[0]?.address?.toLowerCase()
   const hints = [...hintsKnowing(known), ...(inSpam ? checked('why it is spam', () => spamHintsOf(parsed, { account, names: written }), []) : [])]
-  // What still holds when the user trusts the sender (someone they write to): that the provider couldn't confirm the
-  // sender, and what a message the user forwarded claims.
   const whenTrusted = hints.length && sender ? hintsKnowing(new Set([...known, sender])) : []
   const deceptive = checked('its links', () => deceptiveLinks(parsed, { own, account }), [])
   const unsafeLinks = checked('its links', () => listedLinks(parsed), [])
@@ -98,7 +77,6 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
   const pages = await pagesOfEach(parsed.attachments)
   return {
     pages,
-    // A flight's own event shows as that flight.
     invite: invitation && !attachedFor(invitation, flights) ? invitation : null,
     meeting,
     bounce,
@@ -108,10 +86,8 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     unsafeLinks,
     mark,
     receipt,
-    // Without flags, as offline, whether a receipt was sent is unknown.
     asksReceipt: parsed.flags && receiptAsked(parsed, { flags: parsed.flags, own, careful: !trusted }),
     action: trusted && actionOf(parsed.html || null, people(parsed.from)[0]?.address),
-    // A cancellation number (such as a PIN) isn't a code to copy.
     code: trusted && !flights.length && !hotels.length && !Object.keys(others).length && codeOf({ subject: parsed.subject, text: parsed.text, html: parsed.html || null }),
     flights,
     hotels,
@@ -123,10 +99,8 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
   }
 }
 
-/** A parsed message as the reader shows it, with what `enrich` found in it. */
 export function messageOf(parsed: Parsed, found: Found): Message {
   const from: Person = people(parsed.from)[0] ?? {}
-  // Who actually sent it on behalf of the From address, e.g. a shared mailbox member (Sender header).
   const onBehalf = people(parsed.headers.get('sender') as Field)[0]
   const by = onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase() ? onBehalf : null
   const { invite, meeting, bounce, hints, whenTrusted, deceptive, unsafeLinks, mark, receipt, asksReceipt, action, code, flights, hotels, others, gmailAdds, language, list, pages } = found
@@ -141,11 +115,9 @@ export function messageOf(parsed: Parsed, found: Found): Message {
     date: parsed.date?.toJSON() ?? '',
     messageId: parsed.messageId,
     references: [parsed.references].flat().filter((id): id is string => Boolean(id)),
-    // mailparser has already converted cid: images to data: URIs.
     html: parsed.html || null,
     text: parsed.text ?? '',
     ...(language && { language }),
-    // mailparser gathers the List-* headers under 'list'.
     unsubscribe: Boolean((parsed.headers.get('list') as { unsubscribe?: unknown } | undefined)?.unsubscribe),
     ...(list && { list }),
     ...(invite && { invite }),
@@ -158,9 +130,7 @@ export function messageOf(parsed: Parsed, found: Found): Message {
     ...(mark && { mark }),
     ...(receipt && { receipt }),
     ...(asksReceipt && { asksReceipt }),
-    // Marks a message built from the copy's original, which must not replace the server's version.
     ...(parsed.offline && { offline: true }),
-    // The page it points to, the code to copy and what it books are never shown alongside reasons to distrust it.
     ...(action && { action }),
     ...(code && { code }),
     ...(flights.length && { flights }),
@@ -168,7 +138,6 @@ export function messageOf(parsed: Parsed, found: Found): Message {
     ...others,
     ...(gmailAdds && { gmailAdds }),
     ...(parsed.security && { security: parsed.security }),
-    // A password-protected file is flagged as such, since its contents haven't been checked.
     attachments: filesOf(parsed, invite, bounce, receipt).map(({ index, filename, contentType, size, content }) => ({
       index,
       filename,
@@ -180,12 +149,6 @@ export function messageOf(parsed: Parsed, found: Found): Message {
   }
 }
 
-/**
- * The attachments a message lists, each by its position among the parts. Inline images shown by the HTML belong to the
- * HTML, and an invitation's unnamed calendar part shows as the invitation; an attached .ics stays a file. A delivery
- * report's own part shows as the bounce, and the returned message is a file named after its subject; a read receipt's
- * parts show as the receipt. An unnamed alternative body version besides text and HTML (such as Gmail's AMP) isn't one.
- */
 export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bounce: Bounce, receipt: unknown) {
   return parsed.attachments
     .map((a, index) => ({ ...a, index }))
@@ -207,7 +170,6 @@ export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bo
     }))
 }
 
-/** A name for an attachment that has none: an attached message uses its subject (as an .eml file); others use their part position. */
 export function attachmentName(a: Pick<Attachment, 'filename' | 'contentType' | 'content'>, index: number) {
   if (a.filename) return a.filename
   if (/^message\/rfc822$/i.test(a.contentType) && a.content) {
@@ -217,7 +179,6 @@ export function attachmentName(a: Pick<Attachment, 'filename' | 'contentType' | 
   return `attachment-${index + 1}`
 }
 
-/** The attachments of a parsed message as the reader lists them, for Save all: `filesOf` with the invitation, bounce and receipt parts it finds. */
 export async function listedFiles(account: MailAccount, parsed: Parsed) {
   return filesOf(parsed, inviteOf(account, parsed), await bounceOf(parsed), await receiptOf(parsed))
 }

@@ -1,4 +1,3 @@
-// Run with PROVIDERS=1: source assertions, Unicode, local reputation and receiver-validated BIMI.
 async ({ sleep, until, $, say, press, keydown, click, row, typeIn }) => {
   const seen = []
   const note = () => $('.caution')?.innerText.replace(/\s+/g, ' ').trim() ?? 'no warning'

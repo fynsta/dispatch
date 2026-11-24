@@ -1,4 +1,3 @@
-// German, one table per file it translates (de/App.ts for App.tsx and so on), keyed by the English shown.
 import Access from './de/Access'
 import About from './de/About'
 import AddressBooks from './de/AddressBooks'
@@ -94,7 +93,6 @@ import Searches from './de/searches'
 import ServerSettings from './de/ServerSettings'
 import Voice from './de/voice'
 
-/** Each table by the file it translates; a text two of them have has the same German in both (see i18n.test.ts). */
 export const TABLES: Record<string, Record<string, string>> = {
   AddressBooks: AddressBooks,
   Availability: Availability,

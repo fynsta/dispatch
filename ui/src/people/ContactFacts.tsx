@@ -4,7 +4,6 @@ import { shownAddress, typedUrl } from '../../../server/net/hosts.ts'
 import { MapsButton } from '../components/MapsButton'
 import { locale, t, tn } from '../i18n'
 
-/** A saved contact's extra details as fact lines in the person panel: phone numbers (click to copy), postal addresses (open in Maps), birthday, websites and note. */
 export function ContactFacts({ details, onCopy }: { details: ContactDetails; onCopy: (text: string) => void }) {
   return (
     <>
@@ -65,7 +64,6 @@ export function ContactFacts({ details, onCopy }: { details: ContactDetails; onC
   )
 }
 
-/** The birthday, with the year if known, and the time until the next one when it is within a month. */
 function Birthday({ birthday }: { birthday: string }) {
   const { year, month, day } = birthdayParts(birthday)
   const date = new Date(year ?? 2000, month - 1, day).toLocaleDateString(locale(), { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }) })

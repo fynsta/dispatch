@@ -1,5 +1,3 @@
-// A meeting called off in Outlook, deleted in the calendar: the mail that called it off is marked done with it. Run with
-// PROVIDERS=1, against the Microsoft stand-ins in scripts/demo/providers/; the seed is cancelled-meeting's.
 async ({ sleep, until, $, say, press, keydown, click, pointAt, row, button }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

@@ -9,15 +9,12 @@ import * as cache from '../mail/cache.ts'
 import { learnZone } from './learnt-zones.ts'
 import { whereabouts } from './zones.ts'
 
-// This Mac is in Berlin (vitest.config.ts). Now is the 2nd of November 2026.
 const now = Date.parse('2026-11-02T12:00:00Z')
 const day = (n: number) => new Date(now - n * 86_400_000).toISOString()
 let made = 0
 let account: { id: string }
 
-// A message from `from` as mail.summaries gives it, sent at an offset from UTC.
 const sent = (from: string, date: string, zone: string, rest = {}) => ({ uid: ++made, messageId: `<z${made}@example.com>`, parents: [], threadId: null, from: { name: '', address: from }, to: [{ name: 'Me', address: 'me@work.example' }], cc: [], bcc: [], subject: 'Hello', date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', zone, ...rest })
-// An event `organizer` organizes, starting at a wall time in `tzid`.
 const organized = (href: string, organizer: string, tzid: string, wall: string) =>
   copy.data().prepare('INSERT INTO resources (calendar, href, etag, ics) VALUES (?, ?, NULL, ?)').run('a:main', href,
     ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${href}`, `ORGANIZER:mailto:${organizer}`, `DTSTART;TZID=${tzid}:${wall}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
@@ -38,7 +35,6 @@ describe('where someone seems to be', () => {
   it('takes the zone of the latest meeting they organize', () => {
     organized('old', 'anna@example.com', 'America/New_York', '20260301T090000')
     learnZone('anna@example.com', 'meetings', 'Asia/Tokyo', Date.parse('2026-10-01T00:00:00Z'))
-    // Outlook names zones its own way.
     organized('ben', 'ben@example.com', 'W. Europe Standard Time', '20261101T090000')
     expect(whereabouts(['anna@example.com', 'Ben@example.com', 'cleo@example.com'], now)).toEqual({
       'anna@example.com': { zone: 'Asia/Tokyo', by: 'meetings' },
@@ -49,11 +45,8 @@ describe('where someone seems to be', () => {
   })
 
   it('goes by their mail where it is all there is', () => {
-    // -0400 in October and -0500 since: New York's, not Bogotá's, which keeps -0500.
     cache.put(account.id, 'INBOX', [sent('ana@example.com', '2026-10-20T10:00:00.000Z', '-0400'), sent('ana@example.com', day(1), '-0500')])
-    // Offsets this Mac's clock had: they are where it is.
     cache.put(account.id, 'INBOX', [sent('jo@example.com', '2026-09-20T10:00:00.000Z', '+0200'), sent('jo@example.com', day(2), '+0100')])
-    // Mail from a list says nothing of where anyone is, nor mail sent at +0000, as Exchange sends all of it.
     cache.put(account.id, 'INBOX', [sent('news@example.com', day(1), '+0900', { bulk: true }), sent('ux@example.com', day(1), '+0000')])
     expect(whereabouts(['ana@example.com', 'jo@example.com', 'news@example.com', 'ux@example.com'], now)).toEqual({
       'ana@example.com': { zone: 'America/New_York', by: 'mail' },
@@ -66,7 +59,6 @@ describe('where someone seems to be', () => {
     cache.put(account.id, 'INBOX', [sent('kai@example.com', day(3), '+0900'), sent('kai@example.com', day(1), '+0900')])
     learnZone('lou@example.com', 'meetings', 'Europe/Paris', Date.parse('2026-06-01T00:00:00Z'))
     cache.put(account.id, 'INBOX', [sent('lou@example.com', day(3), '+0100'), sent('lou@example.com', day(1), '+0100')])
-    // One message from elsewhere is a trip, not a move.
     learnZone('max@example.com', 'meetings', 'Europe/Paris', Date.parse('2026-06-01T00:00:00Z'))
     cache.put(account.id, 'INBOX', [sent('max@example.com', day(1), '-0500')])
     expect(whereabouts(['kai@example.com', 'lou@example.com', 'max@example.com'], now)).toEqual({

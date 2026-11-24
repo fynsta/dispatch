@@ -1,7 +1,3 @@
-// Duplicate contacts across Gmail and Outlook: Anna twice in Gmail (one with a picture, in a label) and once in Outlook,
-// Jonas once in each, and two different Chris Meyers. A banner over People offers them; Anna's Gmail copies are merged
-// into one and Outlook's is kept in sync, both given the picture; the Chris Meyers are said to be different people; Jonas's
-// two are synced. Nothing is deleted from Outlook. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent}${r.querySelector('.contact-more-addresses')?.textContent ?? ''}`)

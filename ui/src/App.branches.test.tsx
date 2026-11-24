@@ -3,12 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, mail } from '../../test/fake-backend'
 import { ben, inbox, press, rows, start } from '../../test/app'
 
-// Conversations that branch, someone answering an earlier message than the newest: in the reader, laid out by time, as a
-// tree or in lanes, and in the list, a row each or with their messages, as Settings → Appearance has them.
-
 afterEach(() => vi.restoreAllMocks())
 
-/** Lunch on Friday?, with Ben answering Anna's first message after she and I had gone on. */
 function branched(appearance = {}) {
   const server = inbox()
   server.mail.push(mail({ subject: 'Re: Lunch on Friday?', messageId: '<lunch-4@test>', parents: ['<lunch-1@test>'], from: ben, date: day(15) }))
@@ -71,7 +67,6 @@ describe('the list', () => {
 
   it('opens out the selected conversation to its messages', async () => {
     await start(branched({ listing: 'messages' }))
-    // The newest conversation, selected as the list opens.
     const listed = () => [...document.querySelectorAll<HTMLElement>('.row-message .row-message-who')].map((w) => w.textContent)
     await waitFor(() => expect(listed()).toEqual(['Ben Okafor', 'Anna Schmidt', 'me', 'Anna Schmidt']))
     expect(within(lunch()).getByRole('button', { name: 'Hide its messages' })).toHaveAttribute('aria-expanded', 'true')
@@ -91,7 +86,6 @@ describe('the list', () => {
     fireEvent.click(row('me'))
     await waitFor(() => expect(messages()).toHaveLength(4))
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
-    // The oldest, Anna's first message, folded as one read and not the newest.
     fireEvent.click(row('Anna'))
     await waitFor(() => expect(messages()[0].hasAttribute('data-focused')).toBe(true))
     expect(messages()[0].querySelector('.meta') !== null).toBe(true)

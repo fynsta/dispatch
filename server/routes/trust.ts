@@ -10,7 +10,6 @@ import { keychainIdentities, keychainIdentity, readIdentity } from '../trust/smi
 import { t } from '../text/words.ts'
 import type { App } from '../api/trust.js'
 
-/** Routes for S/MIME and PGP (an account's certificate and key, Keychain identities, others' keys) and link safety. */
 export function trustRoutes(app: App) {
   app.get('/api/accounts/:id/smime', (req, res) => res.json(smimeInfo(getAccount(req.params.id).id)))
   app.post('/api/accounts/:id/smime', async (req, res) => {
@@ -20,15 +19,11 @@ export function trustRoutes(app: App) {
     log.info('smime: added', { account: account.id, expires: identity.expires })
     res.json(saveSmime(account.id, identity))
   })
-  // The macOS Keychain identities that can sign and open mail; an account may use one instead of a .p12 file, so the
-  // key stays in the Keychain. `here` says whether the Keychain is available at all.
   app.get('/api/keychain/identities', async (req, res) => {
     if (!keychain.available()) return res.json({ here: false, identities: [] })
     res.json({ here: true, identities: await keychainIdentities() })
   })
   app.patch('/api/accounts/:id/smime', (req, res) => res.json(setSmimeSigning(getAccount(req.params.id).id, req.body.sign)))
-  // The account's PGP key, which signs its mail and decrypts mail sent to it: generated here for its address or imported
-  // with its passphrase; whether new mail is signed by default; its public key; removal.
   app.get('/api/accounts/:id/pgp', (req, res) => res.json(pgpInfo(getAccount(req.params.id).id)))
   app.post('/api/accounts/:id/pgp', async (req, res) => {
     const account = getAccount(req.params.id)
@@ -45,8 +40,6 @@ export function trustRoutes(app: App) {
     res.json({})
   })
 
-  // Whether mail from the account to `addresses` can be encrypted, which the composer shows before sending: the method,
-  // the recipients it can't cover, and why.
   app.get('/api/encryption', async (req, res) => {
     const account = getAccount(String(req.query.account))
     const own = { smime: Boolean(smimeInfo(account.id)), pgp: Boolean(pgpInfo(account.id)) }
@@ -54,7 +47,6 @@ export function trustRoutes(app: App) {
     res.json({ method, missing, problem })
   })
 
-  // Looks up PGP keys for `addresses` in their domains' Web Key Directories and at keys.openpgp.org, on user request.
   app.post('/api/keys/lookup', async (req, res) => res.json({ found: await lookUpKeys(req.body.addresses ?? []) }))
   app.delete('/api/accounts/:id/smime', (req, res) => {
     removeSmime(getAccount(req.params.id).id)

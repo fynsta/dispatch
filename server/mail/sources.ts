@@ -32,12 +32,6 @@ type Paged = { messages: Summary[]; next: string | number | null; left?: number 
 
 export type MessageOptions = { whole?: boolean; writtenTo?: () => ReadonlyMap<string, string> }
 
-/**
- * Where messages come from: each mail account (via the IMAP modules and the copy in cache.ts) and the sources other
- * areas add, such as the feeds (feeds/source.ts). Routes that list, read and flag messages talk to a source whatever its
- * kind, and move them through moving.ts; mail-only features (reply, drafts, snooze, mute) stay with the accounts.
- * `email` is how errors name it.
- */
 export type Source = {
   id: string
   email: string
@@ -55,19 +49,12 @@ export type Source = {
 
 const added: Map<string, { source: Source; shown: () => boolean }> = new Map()
 
-/** Adds a source besides the mail accounts, listed while `shown` says so. */
 export const addSource = (source: Source, shown: () => boolean) => void added.set(source.id, { source, shown })
 
-/** Every source: the mail accounts, then the sources added that are shown. */
 export const all = (): Source[] => [...listAccounts().map(mailSource), ...[...added.values()].filter((a) => a.shown()).map((a) => a.source)]
 
-/** The source with this ID; throws for an account that no longer exists. */
 export const sourceOf = (id: string): Source => added.get(id)?.source ?? mailSource(getAccount(id))
 
-/**
- * Where a role is listed for an account: a folder, or a search where there is no folder (Gmail's Done, see roleSearch);
- * on other accounts Starred is the starred mail wherever it is. Null if neither applies.
- */
 export async function roleView(account: MailAccount, role: string): Promise<{ path?: string; query?: string } | null> {
   const query = roleSearch(account, role)
   if (query) return { query }
@@ -79,11 +66,6 @@ export async function roleView(account: MailAccount, role: string): Promise<{ pa
 
 const PAGE = 50
 
-/**
- * Completes conversations ({ items, ids, threadId } each) with messages beyond their `items`, in the folders the items
- * are in: the list loads a conversation a page at a time, while Done, Delete, Move and Mute act on all of it. `only`
- * is a function mapping a conversation to the folders to search instead. Where the server can't say, only the items count.
- */
 export async function restOf(threads: Conversation[], only = (t: Conversation) => t.items.map((i) => i.folder)) {
   const found: Item[] = []
   for (const thread of threads) {
@@ -110,19 +92,13 @@ function mailSource(account: MailAccount): Source {
     kind: 'mail' as const,
     account,
     folders: () => mailFolders.shownFolders(account),
-    // A folder whose cache is complete answers from it (and syncs); its cursor is then `cache:` plus the last message
-    // loaded. With `split`, the inbox's mail is that of the named splits (splits.ts), which the cache can evaluate; until
-    // the inbox is fully cached, a split is its search on the server and the inbox's own list is the whole inbox.
     async page(path: string, at?: string | number | null, split?: Split | null, oldest = false, size = PAGE) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
-      // The cache this cursor belonged to is gone (e.g. the folder was recreated and is syncing again): the list ends here.
       if (String(at ?? '').startsWith('cache:') && !cached.folder(account.id, path)?.complete)
         return { messages: [], next: null, left: 0 }
       if (cached.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:')))
         return kept(account, path, at, await onServer(account, split), oldest, size)
-      // Listed by the server (e.g. while the cache is first built): queued outbox actions run first, or the user's latest
-      // change would appear undone. Offline, the server's list fails as it normally would.
       await outbox.ready(account.id).catch(() => {})
       if (split && !split.homes.includes(-1))
         return {
@@ -154,18 +130,15 @@ function mailSource(account: MailAccount): Source {
       const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
       if (folders.length && folders.every((p) => cached.folder(account.id, p)?.complete)) {
         const kept = cachePages.conversation(account.id, folders, { threadId, ids })
-        // A folder synced later than the inbox, as Gmail's All Mail, may not hold yet what a new reply answers.
         if (!answeringMissing(kept).length) return kept
       }
       return finding.conversation(account, path, { threadId, ids })
     },
-    // The conversation's messages that are in `path` itself, from the cache where it holds the whole folder.
     async inFolder(path: string, { threadId, ids }: ConversationOf) {
       if (cached.isOpen() && cached.folder(account.id, path)?.complete)
         return cachePages.conversation(account.id, [path], { threadId, ids })
       return finding.inConversation(account, path, { threadId, ids })
     },
-    // Changes the server can't receive yet are queued in the outbox and shown as done in the cache.
     setFlag: (path: string, uids: (number | string)[], flag: keyof typeof FLAGS, value: boolean) => outbox.flag(account, path, uids, FLAGS[flag], value),
     unread: () => finding.unread(account),
     move: (folder: string, items: Item[], to: To) => outbox.move(account, folder, items, to),
@@ -173,11 +146,6 @@ function mailSource(account: MailAccount): Source {
   }
 }
 
-/**
- * A split's query as the cache can answer it: one with terms only the server can (larger:, category:, is:important…)
- * becomes the Message-IDs of the inbox mail the server finds for it, the newest SPLIT_MOST; left as written those terms
- * would match nothing. `own` is what `me` means.
- */
 async function answerable(account: MailAccount, query: string, own: string[]) {
   if (!serversOnly(query, providerOf(account))) return query
   const found = await finding.search(account, 'INBOX', `${query} in:inbox`, own, SPLIT_MOST)
@@ -185,21 +153,15 @@ async function answerable(account: MailAccount, query: string, own: string[]) {
 }
 const SPLIT_MOST = 500
 
-/** The inbox's splits (`split` as splits.ts defines it), each query `answerable`. */
 const onServer = async (account: MailAccount, split?: Split | null) =>
   split && { ...split, queries: await Promise.all(split.queries.map((q) => answerable(account, q, split.own))) }
 
-/**
- * The saved searches, those that split the account's inbox with their queries `answerable`, so what the unread counts and
- * notifications match the account's mail with is what its split lists hold; one the server can't answer now stays as written.
- */
 export const answerableSplits = (account: MailAccount, searches: SavedSearch[] = []) => {
   const splitting = new Set(splitsOf(searches, account.id))
   const own = addressesOf(account)
   return Promise.all(searches.map(async (s) => (splitting.has(s) ? { ...s, query: await answerable(account, s.query, own).catch(() => s.query) } : s)))
 }
 
-/** A page of a cached folder, newest first (or `oldest` first), starting after the cursor `at` ("cache:date uid"), with the cursor for the next page and how many messages follow. */
 function kept(account: MailAccount, path: string, at: string | number | null | undefined, split: Split | null | undefined, oldest: boolean, size = PAGE) {
   const key = at ? String(at).slice('cache:'.length) : null
   const after = key
@@ -210,19 +172,10 @@ function kept(account: MailAccount, path: string, at: string | number | null | u
   return { messages, next: left && last ? `cache:${last.woke ?? last.date} ${last.uid}` : null, left }
 }
 
-/**
- * Searches an account's mail: in the cache once its inbox is complete there (all folders except Spam and Trash unless
- * `in:` says otherwise), otherwise on the server, also for operators the cache can't answer such as larger:. The cache
- * stores plain text of recent mail only, so a word search can go `deeper`: with `deep` the server is asked too and can
- * find words in older mail. Paged from `at`, the previous page's cursor (`cache:` plus the last message shown, or the
- * server's, see `mail.searchPage`); at most `most` per page if given.
- */
 async function find(account: MailAccount, path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
-  // `me` (from:me) means any of the account's addresses.
   const own = tokens(q).some((t) => t.key && isMe(t.value))
     ? (await identities(account)).map((i) => i.email)
     : []
-  // As for a folder's list: a cursor from a cache that is gone ends the search.
   if (String(at ?? '').startsWith('cache:') && !cached.folder(account.id, 'INBOX')?.complete)
     return { messages: [], next: null, left: 0 }
   const server = () => finding.searchPage(account, path, q, at, own, most)
@@ -234,7 +187,6 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
     return server()
   const places = await finding.searchFolders(account, path, q)
   const known = places.filter((p) => cached.folder(account.id, p.path))
-  // A folder the cache doesn't hold (e.g. a Gmail label) is searched entirely on the server.
   const everywhere = known.length < places.length
   if (deep) return finding.searchPage(account, path, everywhere ? q : `${q} before:${textSince()}`, at, own, most)
   const after = at ? JSON.parse(String(at).slice('cache:'.length)) : null
@@ -250,10 +202,6 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
   }
 }
 
-/**
- * Searches each of `accounts` in turn, as `find` does, and returns the first of the newest few results for which `read`
- * returns something, as { account, m, found }; null if none does.
- */
 export async function firstFound<T>(accounts: MailAccount[], query: string, read: (account: MailAccount, m: Summary) => Promise<T | null | undefined | false>) {
   for (const account of accounts) {
     for (const m of (await find(account, 'INBOX', query, false, null, 5).catch(() => ({ messages: [] }))).messages) {
@@ -264,10 +212,6 @@ export async function firstFound<T>(accounts: MailAccount[], query: string, read
   return null
 }
 
-/**
- * The inbox mail that cancels event `id`: among the newest from its organizer naming it, in the account whose calendar
- * holds it. Only works while the calendar still holds the cancelled event.
- */
 export async function callingOff(id: string): Promise<Item | null> {
   const event = reading.event(id)
   const organizer = event?.cancelled && event.organizer?.address

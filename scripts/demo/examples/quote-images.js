@@ -1,9 +1,6 @@
-// A reply's quote shows the images the reader shows: off, they stay boxes that show one at a time on a click; shown in
-// the reader, or from a sender allowed, they show in the quote too.
 async ({ sleep, until, $, say, press, keydown, click, button, row }) => {
   const seen = []
   const quote = () => $('.quoted iframe')?.contentDocument
-  // Each picture in the quote: shown once it has loaded, or a box.
   const pictures = () => [...(quote()?.querySelectorAll('img') ?? [])].map((img) => (img.hasAttribute('data-blocked-src') ? 'box' : img.complete && img.naturalWidth ? 'shown' : 'loading')).join(', ')
   const reply = async () => {
     await press('R', () => keydown(document.body, 'r'))

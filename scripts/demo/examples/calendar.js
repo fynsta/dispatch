@@ -1,5 +1,3 @@
-// The calendar: the day beside the mail with 0, an invitation that says what it clashes with, then the calendar itself
-// with G then C: the week, the agenda with J, K and ↵, the day, and hiding a calendar in Manage calendars.
 async ({ sleep, until, $, say, press, keydown, click, button, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -42,7 +40,6 @@ async ({ sleep, until, $, say, press, keydown, click, button, row }) => {
   await until('the event’s details', () => $('.event-detail h2'), 8000).catch(() => null)
   seen.push(`opened: ${$('.event-detail h2')?.textContent}`)
   await sleep(1400)
-  // The planning meeting, with its guests and the link to join it.
   const planning = [...document.querySelectorAll('.agenda-row')].find((r) => /Q4 planning/.test(r.textContent))
   await click(planning)
   await until('the meeting', () => /Q4 planning/.test($('.event-detail h2')?.textContent ?? '') && $('.event-detail .join'), 8000).catch(() => null)

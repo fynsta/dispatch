@@ -17,20 +17,6 @@ import { ROLE_NAMES } from '../../server/mail/foldernames.ts'
 import { accountNamed, senderNamed } from '../../server/system/dispatchLinks.ts'
 import { accountName } from '../../server/accounts/names.ts'
 
-/**
- * The dispatch: links Dispatch handles (used by Shortcuts, Raycast and scripts):
- *   dispatch://compose?to=…&cc=…&bcc=…&subject=…&body=…&from=…   the composer, prefilled like a mailto: link
- *   dispatch://search?q=…&account=…                              the list, searched
- *   dispatch://open?account=…&folder=…                           an inbox or folder; without either, every inbox
- *   dispatch://message?id=…&account=…                            the conversation of the message with that Message-ID
- *   dispatch://people                                            People
- *   dispatch://feeds                                             Feeds
- *   dispatch://calendar?date=…&view=…                            the calendar at a day (default today): day, week, month or agenda
- *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the event editor with a new event prefilled
- *   dispatch://tasks?view=…                                      Tasks: today (default), upcoming, anytime, lists, starred or done
- *   dispatch://task?title=…&due=…&notes=…&list=…                 the new-task line, prefilled
- * Links can come from anywhere, so they only open things: nothing is sent, moved, deleted or created.
- */
 export type AppLink =
   | { action: 'compose'; mail: MailLink; from: string }
   | { action: 'search'; query: string; account: string }
@@ -41,30 +27,24 @@ export type AppLink =
   | { action: 'calendar'; date: Date | null; view: Mode | null }
   | { action: 'event'; draft: Partial<EventDraft> }
   | { action: 'tasks'; view: TaskMode | null }
-  // `due` is a day (YYYY-MM-DD) or an instant; `list` is a list's name as shown in Tasks.
   | { action: 'task'; title: string; due: string | null; notes: string; list: string }
 
-/** Where a link takes the window, or why it cannot. */
 type LinkTarget =
   | { compose: { accountId: string; from?: string; mail: MailLink } }
   | { view: View; search?: string }
-  // A conversation by Message-ID, in its account when that is known.
   | { message: { messageId: string; accountId?: string } }
-  // A folder that several accounts have: the palette, filtered to it, lets the user pick one.
   | { pick: string }
   | { error: string }
-  // Calendar and Tasks links are handled by the calendar and Tasks themselves.
   | { calendar: Extract<AppLink, { action: 'calendar' | 'event' }> }
   | { tasks: Extract<AppLink, { action: 'tasks' | 'task' }> }
 
+// compose reads its fields like a mailto: link, where + stays a plus; the others read them like a form, where + is a space.
 const decode = (text: string) => decodedUri(text.replace(/\+/g, ' '))
 
-/** Parses a dispatch: link; returns null if it isn't one or asks for something unsupported. */
 export function parseLink(url: string): AppLink | null {
   const match = /^dispatch:(?:\/\/)?\/?([a-z]+)\/?(?:\?(.*))?$/is.exec(url.trim())
   if (!match) return null
   const [, action, search = ''] = match
-  // compose reads its fields like a mailto: link, where + stays a plus; the others read them like a form, where + is a space.
   if (action.toLowerCase() === 'compose') {
     const params = search.split('&').filter((p) => !/^from=/i.test(p))
     const from = search.split('&').find((p) => /^from=/i.test(p))
@@ -100,22 +80,16 @@ export function parseLink(url: string): AppLink | null {
   return null
 }
 
-/** The instant a link's field names, written from a day the calendar has (2026-11-03T10:00…); null for anything else. */
 function instantIn(text: string) {
   const at = new Date(text)
   return isDay(text.slice(0, 10)) && !Number.isNaN(at.getTime()) ? at : null
 }
 
-/** Parses a link's day (YYYY-MM-DD or an instant) to the start of that day; null if empty or invalid. */
 function linkDay(text: string) {
   const date = isDay(text) ? dayOf(text) : instantIn(text)
   return date && startOfDay(date)
 }
 
-/**
- * Builds a new event from a link's fields: start and end instants, or days (YYYY-MM-DD) for an all-day event whose
- * last day is the end. Without an end, an instant start lasts an hour and a day start lasts that day.
- */
 function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   const draft: Partial<EventDraft> = { summary: params.get('title') ?? params.get('summary') ?? '', location: params.get('location') ?? '', description: params.get('notes') ?? params.get('description') ?? '' }
   const [start, end] = [params.get('start') ?? '', params.get('end') ?? '']
@@ -130,10 +104,8 @@ function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   return { ...draft, allDay: false, start: from.toISOString(), end: until.toISOString() }
 }
 
-/** Finds the role a name stands for: the role itself or the name Dispatch shows for it (Done for archive), in English or the language shown. */
 const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => sameName(r, name) || sameName(ROLE_NAMES[r], name) || sameName(roleName(r), name))
 
-/** Finds folders by role (or the name shown for it), else by path, else by name. */
 function foldersNamed(folders: Folder[], name: string) {
   const role = roleNamed(name)
   if (role) {
@@ -144,7 +116,6 @@ function foldersNamed(folders: Folder[], name: string) {
   return byPath.length ? byPath : folders.filter((f) => sameName(f.name, name))
 }
 
-/** Resolves `link` against these accounts, their folders and their send-as addresses. */
 export function resolveLink(
   link: AppLink,
   { accounts, folders, identities, current }: { accounts: Account[]; folders: Record<string, Folder[]>; identities: Record<string, Identity[]>; current?: string },
@@ -167,9 +138,7 @@ export function resolveLink(
   if (link.action === 'message') return { message: { messageId: link.id, ...(account && { accountId: account.id }) } }
   const inAccount: View = account ? { account: account.id } : {}
   if (link.action === 'search') return { view: inAccount, search: link.query }
-  // The inbox without an account means all inboxes together (what G I shows).
   if (!link.folder || (!account && sameName(link.folder, 'inbox'))) return { view: inAccount }
-  // Without an account, a role that All accounts combines resolves to the combined view, as in the sidebar.
   const together = account ? undefined : roleNamed(link.folder)
   if (together && TOGETHER.includes(together)) return { view: { role: together } }
   const found = (account ? [account] : accounts).flatMap((a) => foldersNamed(folders[a.id] ?? [], link.folder).map((f) => ({ account: a.id, folder: f })))

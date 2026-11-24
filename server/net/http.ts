@@ -1,4 +1,3 @@
-// Fetches what an address the user or a site gave holds: decodes the declared charset, reports cache headers, caps the size.
 import { hostIn, shownHost, typedWebAddresses } from './hosts.ts'
 import { fetchPublic } from './public-only.ts'
 import { notReached, retryAfter } from './reach.ts'
@@ -12,29 +11,16 @@ const LARGEST = 5 * 1024 * 1024
 const ICON_LARGEST = 256 * 1024
 export const AGENT = 'Dispatch (+https://dispatch.fynnstarke.com)'
 
-/** A response from Node's fetch or from undici's, which `fetchPublic` uses. */
 type Answer =Response | UndiciResponse
 
-/**
- * What `get` returns: the body decoded as text, `url` the final address, `moved` that address when every redirect was
- * permanent (301, 308), and `keep` how long the response may be cached in ms (Cache-Control, Expires). When the request
- * carried an etag or last-modified date and the server answered 304, `unchanged` is true. A failure's error has `status`
- * and `wait`, the ms the site asks to be left alone (Retry-After).
- */
 export type Fetched = { unchanged?: undefined; body: string; url: string; moved: string | null; keep: number; etag: string | null; lastModified: string | null }
 
 export type Unchanged = { unchanged: true; body?: undefined; url: string; moved: string | null; keep: number; etag?: string | null; lastModified?: string | null }
 
-/**
- * `accept` and `agent` are the request's headers, `largest` the most bytes taken. `own` is the address the user entered,
- * whose machine alone may be inside the user's network, on any port; every other host, and every host without `own`,
- * must be public.
- */
 export type Options = { etag?: string | null; lastModified?: string | null; accept?: string; agent?: string; largest?: number; own?: string }
 
 export type Failure = Error & { status?: number; wait?: number; unreachable?: boolean }
 
-/** Without etag or lastModified the result is never `unchanged`. */
 export function get(url: string, options?: Omit<Options, 'etag' | 'lastModified'>): Promise<Fetched>
 export function get(url: string, options?: Options): Promise<Fetched | Unchanged>
 export async function get(url: string, { etag, lastModified, accept = '*/*', agent = AGENT, largest = LARGEST, own }: Options = {}): Promise<Fetched | Unchanged> {
@@ -58,10 +44,6 @@ export async function get(url: string, { etag, lastModified, accept = '*/*', age
   return { body: decode(bytes, res.headers.get('content-type')), url: address, moved, keep, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }
 }
 
-/**
- * What `find` finds at the first of the web addresses typed text stands for (`typedWebAddresses`) where it finds
- * anything; the first address's failure when it finds nothing at any.
- */
 export async function atTyped<T>(typed: string, find: (url: string) => Promise<T>): Promise<T> {
   const urls = typedWebAddresses(typed)
   if (!urls) throw new Error(t('That is not a web address.'))
@@ -76,10 +58,6 @@ export async function atTyped<T>(typed: string, find: (url: string) => Promise<T
   throw failure
 }
 
-/**
- * The response at the end of the redirects from `url`, fetching each address with `fetchOne` (which mustn't follow
- * them itself), with the address it came from and whether every redirect was permanent; null past `most` redirects.
- */
 export async function followed<R extends Answer>(url: string, most: number, fetchOne: (address: string) => Promise<R>) {
   let address = url
   let lasting = true
@@ -94,7 +72,6 @@ export async function followed<R extends Answer>(url: string, most: number, fetc
   }
 }
 
-/** How long a response may be cached in ms, from Cache-Control or Expires; 0 when unknown or not cacheable. */
 function keepFor(res: Answer) {
   const control = res.headers.get('cache-control') ?? ''
   if (/\b(?:no-cache|no-store)\b/i.test(control)) return 0
@@ -118,7 +95,6 @@ async function capped(res: Answer, largest: number) {
   return Buffer.concat(chunks)
 }
 
-// Image types accepted as icons, detected by magic bytes rather than the server's Content-Type. SVG is excluded because it can run script.
 const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
   { type: 'image/png', is: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
   { type: 'image/x-icon', is: (b) => b.subarray(0, 4).equals(Buffer.from([0, 0, 1, 0])) },
@@ -129,7 +105,6 @@ const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
 
 const fetchFor = (own: string | undefined): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (own && hostIn(address) === hostIn(own) ? fetch(address, init) : fetchPublic(address, init))
 
-/** Fetches an image as { type, data }, an icon unless `largest` says more; null when it is not a known image type or is too large. */
 export async function getImage(url: string, { own, agent = AGENT, largest = ICON_LARGEST }: { own?: string; agent?: string; largest?: number } = {}) {
   const res = (await followed(url, 5, (address) => fetchFor(own)(address, { headers: { 'user-agent': agent, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })))?.res
   if (!res?.ok) return null
@@ -138,7 +113,6 @@ export async function getImage(url: string, { own, agent = AGENT, largest = ICON
   return type ? { type, data } : null
 }
 
-/** Decodes with the charset from Content-Type or the XML declaration; a UTF-16 byte order mark wins, as UTF-16 has no ASCII declaration to read. */
 function decode(bytes: Buffer, type?: string | null) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return textIn(bytes, 'utf-16le')
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return textIn(bytes, 'utf-16be')

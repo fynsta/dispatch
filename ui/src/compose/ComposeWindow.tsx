@@ -11,10 +11,6 @@ import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Draft, TemplateInfo } from '../../../server/api/compose.js'
 import type { Settings } from '../../../server/api/settings.js'
 
-/**
- * A draft in its own window (Mac app): just the composer. Sending hands the draft to the main window, which sends it
- * with the usual undo delay. Closing leaves the draft in Drafts. The app asks it to close through the server's events.
- */
 export function ComposeWindow({ id }: { id: string }) {
   const [opened, setOpened] = useState<{ draft: Draft; error?: string } | null>(null)
   const [failed, setFailed] = useState('')
@@ -29,7 +25,6 @@ export function ComposeWindow({ id }: { id: string }) {
       .then(([opened, accounts, settings]) => {
         setAccounts(accounts)
         setSettings(settings)
-        // The draft is kept under its own ID, or the window's if it has none.
         setOpened({ ...opened, draft: { ...opened.draft, kept: opened.draft.kept ?? id } })
       })
       .catch((e) => setFailed((e as Error).message))
@@ -79,11 +74,8 @@ export function ComposeWindow({ id }: { id: string }) {
         nudges={settings.nudges !== false}
         templates={templates}
         onSaveTemplate={saveTemplate}
-        // The window closes as it hands the draft over; the server discards the Drafts copy, including a save still
-        // in flight, by the ID the draft is kept under.
         onSend={(draft) => done({ draft })}
         onSendLater={(draft, at) => done({ draft, at: at.toISOString() })}
-        // `stored` is set when the composer has a pending save; wait for it, as closing would cut it short.
         onClose={(stored) => (stored ? stored.then(() => done({})) : done({}))}
       />
       <Tooltip />

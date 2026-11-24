@@ -1,6 +1,3 @@
-// A feed followed at another address, such as another view of the same site: its menu's Change address… starts from the
-// address it has, and the feed keeps its name, folder and what was read. The seed's feeds are served on this Mac by
-// feeds.mjs: the first followed, the second (its "curated" view) only served.
 async ({ sleep, until, $, say, press, keyHere, typeIn, click, rightClick, menu, menuItem }) => {
   const seen = []
   const input = () => $('.palette-input input')

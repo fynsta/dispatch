@@ -1,6 +1,3 @@
-// Save all: a message with several files saves them all at once into one folder, from the button after them, ⌘K or
-// ⇧⌘S. In a demo the folder is Downloads in the work folder's saved/ and nothing asks; run.sh lists what was saved there, where a
-// name saved twice is numbered rather than written over.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const seen = []
   const toast = () => $('.toast')?.textContent.trim() ?? 'none'

@@ -1,5 +1,4 @@
 #!/bin/sh
-# Puts the sign-in settings for Google and Microsoft where Dispatch finds them, and makes the AppImage runnable.
 set -eu
 cd "$(dirname "$0")"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/Dispatch"

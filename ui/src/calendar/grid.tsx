@@ -13,14 +13,6 @@ import type { EventActions } from './Events'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 
-/*
- * What the calendar's views and the day panel beside the mail both draw a day's hours with.
- */
-
-/**
- * The events of the visible calendars from `from` to `to`, as the calendar's views and the day panel show them: each
- * one's colour and calendar, which can be moved, and new ones made by a double-click, a click on an hour or a drag.
- */
 export function useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled }: {
   from: Date
   to: Date
@@ -50,8 +42,6 @@ export function useDayGrid({ from, to, calendars, accounts, version, renamed, de
   }
 }
 
-/** Loads the occurrences of the visible calendars in a span, reloading when `version` changes. A span loaded before
- * shows what it held then until it has loaded again. */
 function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
   const spans = useRef(new Map<string, Occurrence[]>())
   const [last, setLast] = useState<Occurrence[] | null>(null)
@@ -64,7 +54,6 @@ function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<
   }
   useCalled('GET /api/occurrences', [{ from: from.toISOString(), to: to.toISOString() }], [span, version], loaded, { failed: (e) => setError(e.message) })
   const found = spans.current.get(span) ?? last
-  // Until the reload finishes, list events under the IDs the server has since assigned.
   const occurrences = useMemo(
     () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.answer === 'declined')).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null),
     [found, renamed, declinedHidden],
@@ -72,7 +61,6 @@ function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<
   return { occurrences, error }
 }
 
-/** Applies server-assigned IDs (`renamed`) to the view's event state (`follow`) in the same render, so an open event never closes. */
 export function useFollow(renamed: Record<string, string> | undefined, follow: (renamed: Record<string, string>) => void) {
   const [followed, setFollowed] = useState(renamed)
   if (followed !== renamed) {
@@ -81,14 +69,12 @@ export function useFollow(renamed: Record<string, string> | undefined, follow: (
   }
 }
 
-/** Calls `onSettled` once the new event has loaded at its time, so its placeholder can be removed. */
 function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
   useEffect(() => {
     if (pending?.made && list.some((o) => msOf(o.start) === msOf(pending.start) && msOf(o.end) === msOf(pending.end))) onSettled?.()
   }, [list, pending?.made])
 }
 
-/** Each occurrence's color and calendar name, by the calendar it is in. */
 export function useCalendarLooks(calendars: CalendarInfo[], accounts: Account[]) {
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   return {
@@ -100,14 +86,12 @@ export function useCalendarLooks(calendars: CalendarInfo[], accounts: Account[])
   }
 }
 
-/** Scrolls a grid of hours to `hour`, slightly above its line so its label, centred on the line, isn't clipped by the header. */
 export function useScrolledTo(grid: RefObject<HTMLDivElement | null>, hour: number, when: unknown[]) {
   useLayoutEffect(() => {
     if (grid.current) grid.current.scrollTop = Math.max(0, hour * HOUR - HOUR / 4)
   }, when)
 }
 
-/** The hour labels down the side of the grid, with the second time zone's clock (Settings → Calendars) when one is set. */
 export function Hours({ second }: { second: ZoneHours | null }) {
   const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
   return (
@@ -122,17 +106,14 @@ export function Hours({ second }: { second: ZoneHours | null }) {
   )
 }
 
-/** An event's tooltip: its title, its time on the day it shows under, and its place. */
 export const eventTip = (o: Occurrence) => [o.summary || t('Untitled event'), spanText(o, { within: true }), o.location].filter(Boolean).join('\n')
 
-/** A right-click on a day's own space, not on what it holds, opens `onEmptyMenu` for the day. */
 export const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {
   if (!onEmptyMenu || e.target !== e.currentTarget) return
   e.preventDefault()
   onEmptyMenu(day, null, e.clientX, e.clientY)
 }
 
-/** The all-day row above a day's hours. */
 export function AllDay({
   day,
   occurrences,
@@ -153,9 +134,7 @@ export function AllDay({
   onNew?: (day: Date) => void
   onMenu?: (o: Occurrence, x: number, y: number) => void
   onEmptyMenu?: EmptyMenu
-  /** Makes an event draggable to another day (see `useDayDrag`). */
   drag?: (o: Occurrence) => HTMLAttributes<HTMLElement>
-  /** Extra content for the row, such as the day's tasks. */
   extra?: ReactNode
 }) {
   return (

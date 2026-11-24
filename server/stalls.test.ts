@@ -21,7 +21,6 @@ afterEach(() => {
   vi.mocked(log.warn).mockClear()
 })
 
-/** Keeps the process busy for `ms`, as a slow query or loop does. */
 const busy = (ms) => {
   for (const end = Date.now() + ms; Date.now() < end; );
 }

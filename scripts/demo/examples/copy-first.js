@@ -1,6 +1,3 @@
-// The copy first, the server behind (docs/COPY-FIRST.md): on Gmail, mail marked done leaves the inbox and its count at
-// once, a folder shows as soon as it is made, and a name Gmail would refuse isn't taken as it is typed. Run with
-// PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')

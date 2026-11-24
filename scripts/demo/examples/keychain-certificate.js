@@ -1,14 +1,6 @@
-// S/MIME with the key left in the Keychain: Lena's signed mail can't be vouched for, and mail encrypted to Mila can't be
-// opened, until Mila picks her certificate from her Keychain in the account's settings in place of a .p12 file. The
-// key stays in the Keychain (a stand-in for it here, as the demo never opens the user's own), Dispatch asks it to sign
-// and to open each message, and the reply goes signed, which Sent shows. Mila's certificate in keychain-certificate.seed.json's
-// `keychain` is smime.js's, a test one made by an authority of its own, valid until 2036.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, top, sent }) => {
   const seen = []
   const note = () => [...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()).join(' / ') || 'nothing'
-  // The reader shows in place of the list; Esc goes back to it.
   const open = async (re) => {
     if (!row(re)) await press('Esc', () => keydown(document.body, 'Escape'))
     await until('the mail', () => row(re)).catch(() => null)
@@ -62,7 +54,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
   await press('R', () => keydown(document.body, 'r'))
   await sleep(900)
   await typeIn(top(), 'Thanks Lena, see you there!', 40)
-  // The composer's buttons are icons, named by their labels.
   const signButton = () => $('.composer button[aria-label=Signed], .composer button[aria-label=Unsigned]')?.getAttribute('aria-label')
   seen.push(`composer: ${signButton()}`)
   await say('⌘⇧S would send it unsigned…', 1400)

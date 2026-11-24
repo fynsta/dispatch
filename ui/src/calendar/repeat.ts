@@ -4,15 +4,8 @@ import { dayKey, dayOf } from '../../../server/text/dates.ts'
 import { language, listed, locale, t, tn } from '../i18n'
 import { dayText, monthName, weekdayName } from '../times'
 
-/*
- * An event's or a task's repetition is an RRULE value ("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10"), said in words here. The
- * choices offered are derived from the start, so "every week" falls on its weekday; rules from elsewhere are described as
- * closely as possible.
- */
-
 const WORKDAYS = 'MO,TU,WE,TH,FR'
 
-/** Canonical form of a rule for an event starting `start`: no end, and parts the start already implies are dropped. */
 function plain(rule: string, start: Date) {
   const { INTERVAL, WKST: _, ...parts } = ruleParts(clamped(withoutEnd(rule), dayKey(start)))
   if (INTERVAL && INTERVAL !== '1') parts.INTERVAL = INTERVAL
@@ -23,10 +16,8 @@ function plain(rule: string, start: Date) {
   return ruleOfParts(Object.fromEntries(Object.entries(parts).sort()))
 }
 
-/** Whether two rules repeat an event starting `start` the same way, ignoring their end. */
 export const sameRule = (a: string, b: string, start: Date) => plain(a, start) === plain(b, start)
 
-/** The repeat options offered for something starting `start`, as [rule, label]. The nth weekday of the month becomes "last" when it is. */
 export function repeatChoices(start: Date): [string, string][] {
   const code = WEEKDAYS[start.getDay()]
   const { nth } = weekdayPosition(dayKey(start))
@@ -51,7 +42,6 @@ const NTH: Record<number, string> = {
 
 const nameOfDay = (code: string) => weekdayName(WEEKDAYS.indexOf(code))
 
-/** A day of the month as an ordinal: "15th", "15." in German, or "last day" for -1. */
 function dayOfMonth(n: number) {
   if (n === -1) return t('last {day}', { day: t('day') })
   if (language() === 'de') return `${n}.`
@@ -59,7 +49,6 @@ function dayOfMonth(n: number) {
   return `${n}${tens > 10 && tens < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
 }
 
-/** A rule's parts with what it takes from an event's `start` filled in: the weekday, the day of the month, the month. */
 function withStart(parts: Record<string, string>, start: Date) {
   const filled = { ...parts }
   if (filled.FREQ === 'WEEKLY' && !filled.BYDAY) filled.BYDAY = WEEKDAYS[start.getDay()]
@@ -68,20 +57,16 @@ function withStart(parts: Record<string, string>, start: Date) {
   return filled
 }
 
-/** How often a rule repeats, without its end: "Every 2 weeks on Monday and Thursday", "Every month on the last weekday". */
 function howOften(parts: Record<string, string>) {
   const freq = parts.FREQ in EVERY ? parts.FREQ : 'YEARLY'
   const n = Number(parts.INTERVAL || 1)
   const every = tn(n, ...EVERY[freq])
   const byDay = byDayOf(parts.BYDAY)
   const days = [...new Set(byDay.map((d) => WEEKDAYS[d.weekday]))]
-  // Position of the days in the month or year: "1MO" or BYSETPOS=1 is the first, -1 the last.
   const position = byDay.find((d) => d.nth)?.nth ?? Number(/^-?\d+$/.test(parts.BYSETPOS ?? '') ? parts.BYSETPOS : 0)
   const workdays = days.length === 5 && WORKDAYS.split(',').every((d) => days.includes(d))
   const month = /^\d+$/.test(parts.BYMONTH ?? '') ? Number(parts.BYMONTH) : null
   const monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
-  // Every month from the 29th or 30th (or every year from 29 February) is kept as the last of the days from the 28th up
-  // to it (`clamped`), which is just a plain "every month" (or year), described as such.
   if (parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)) return every
 
   if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
@@ -100,11 +85,6 @@ function howOften(parts: Record<string, string>) {
   return how
 }
 
-/**
- * Describes a repeat rule in words, including its end: "Every week on Monday and Wednesday, 10 times", "Every weekday",
- * "Every month on the last Friday", "Every year on March 15, until Dec 31". With an event's `start`, what the rule takes
- * from the start is named too ("Every week on Thursday"), and the end day is read on the clock of its `zone`.
- */
 export function repeatText(rule: string, { start, zone, now = new Date() }: { start?: Date; zone?: string | null; now?: Date } = {}) {
   const how = howOften(start ? withStart(ruleParts(rule), start) : ruleParts(rule))
   const end = endOf(rule, zone)

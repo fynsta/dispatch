@@ -33,7 +33,6 @@ const MINUTE = 60_000
 
 let account
 let events
-// Lets the schedule's run finish: the mail mocks answer at once, and setImmediate is left real.
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 const scheduledEvents = () => events.filter((e) => e.type === 'scheduled')
 
@@ -73,7 +72,6 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
   vi.clearAllMocks()
   reach.reset()
-  // The copy of mail, which keeps what the outbox is to do.
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-schedule-')))
   events = []
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
@@ -157,7 +155,6 @@ describe('snooze', () => {
     const [job] = jobs()
     expect(job).toMatchObject({ kind: 'snooze', from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: expect.any(Number), messageId: '<1@x>' }] })
     expect(job.messages[0].uid).toBeLessThan(0)
-    // Undone at once, the move that waits is called off; the snooze itself waits for nothing.
     expect(undo.queued).toEqual(expect.any(String))
     expect(job).not.toHaveProperty('queued')
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Move a message to Snoozed'])
@@ -462,7 +459,6 @@ describe('sending what is due', () => {
     expect(jobs()).toEqual([{ ...sendJob({ soon: true }), retry: iso(MINUTE), error: 'getaddrinfo ENOTFOUND smtp.example.com' }])
     expect(schedule.list().sends[0]).toMatchObject({ soon: true })
 
-    // Its account answering again sends it at once, not a minute on.
     schedule.resume(account.id)
     await settle()
     expect(smtp.send).toHaveBeenCalledTimes(2)
@@ -558,7 +554,6 @@ describe('sending what is due', () => {
   })
 
   it('puts one sent through an API in Drafts instead of sending it again when the connection broke', async () => {
-    // fetch's own error, as a peer that took the whole request and closed before answering gives it.
     const broke = new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })
     vi.mocked(smtp.send).mockRejectedValueOnce(broke)
     await begin([sendJob({ soon: true })])
@@ -625,7 +620,6 @@ describe('waking', () => {
     expect(jobs()).toEqual([])
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Move 2 messages back', 'Mark a message unread'])
     expect(dataFile('woken.json')).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<2@x>', at: NOW.toISOString() }])
-    // The move back can't be called off, which would leave it in Snoozed with nothing to wake it.
     expect(outbox.list().waiting[0].wakes).toBe(true)
   })
 
@@ -766,7 +760,6 @@ describe('held for Undo', () => {
   it('sends once Undo’s seconds are up', async () => {
     await holding()
     const answer = schedule.hold('h1', draft(), iso(5000))
-    // Kept with the rest, but not shown as scheduled: the app shows it as sending.
     expect(jobs()).toMatchObject([{ id: 'h1', kind: 'send', held: true, at: iso(5000) }])
     expect(schedule.list().sends).toEqual([])
     await vi.advanceTimersByTimeAsync(4900)
@@ -823,7 +816,6 @@ describe('held for Undo', () => {
         { id: 'h2', kind: 'send', at: iso(-1000), draft: { ...draft(), subject: '' }, held: true },
       ],
       undefined,
-      // Sending now says what went wrong itself, naming the message.
       async (sent) => (sent.subject ? { warning: '„Hi“ gesendet, aber die Kopie fehlt.' } : { messageId: '<sent@x>' }),
     )
     expect(events).toContainEqual({ type: 'notice', text: '„Hi“ gesendet, aber die Kopie fehlt.' })
@@ -853,7 +845,6 @@ describe('held for Undo', () => {
     await holding()
     schedule.hold('h1', draft(), iso(1000))
     schedule.release('h1')
-    // As sending at once throws it, with fetch's error as its cause.
     const broke = new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })
     deliver.mockRejectedValueOnce(new Error('It may or may not have been sent: the connection broke while it was (fetch failed). Look in Sent before sending it again.', { cause: broke }))
     await vi.advanceTimersByTimeAsync(1000)

@@ -1,5 +1,3 @@
-// Tasks in German: Settings → General → Deutsch, then a still of each of Tasks' screens, to check that the German fits.
-// Run with SHOTS=<folder>.
 async ({ sleep, until, $, say, press, keydown, click, row, typeIn, shot }) => {
   const seen = []
   const body = document.body

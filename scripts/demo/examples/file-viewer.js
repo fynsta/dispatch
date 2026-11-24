@@ -1,4 +1,3 @@
-// A message's PDF, text and pictures are shown in the window: a click or Space opens them, ← and → go between them.
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
   const viewer = () => {

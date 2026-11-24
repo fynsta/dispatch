@@ -6,7 +6,6 @@ import * as booking from './booking.ts'
 import { linkPage } from './bookpage.ts'
 import { setLanguage } from '../text/words.ts'
 
-// What DNS answers in `takesMail`'s tests, by type and domain: records, or an error's code.
 const zone = { answers: {} }
 vi.mock('node:dns/promises', { spy: true })
 const ask = (type) => async (domain) => {
@@ -15,7 +14,6 @@ const ask = (type) => async (domain) => {
   return a
 }
 
-// Wednesday 21 October 2026, 10:00 in Zurich.
 const NOW = Date.parse('2026-10-21T08:00:00Z')
 const THURSDAY_9 = '2026-10-22T07:00:00.000Z'
 const THURSDAY_10 = '2026-10-22T08:00:00.000Z'
@@ -97,7 +95,7 @@ describe('links', () => {
     const times = booking.times('fynn-abc234', 60, NOW).map((t) => t.start)
     expect(times).toContain(THURSDAY_9)
     expect(times).not.toContain('2026-10-22T09:00:00.000Z')
-    expect(times[0]).toBe('2026-10-21T12:00:00.000Z') // four hours' notice
+    expect(times[0]).toBe('2026-10-21T12:00:00.000Z')
     expect(booking.times('fynn-abc234', 45, NOW)).toEqual([])
   })
 })
@@ -106,7 +104,6 @@ describe('booking', () => {
   it('makes the event with the booker as a guest', async () => {
     const result = await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
     expect(result).toEqual({ start: THURSDAY_9, end: THURSDAY_10, address: 'anna@example.com' })
-    // The calendars that count, by what Settings → Booking keeps of Busy in: Home left out.
     expect(deps.counting).toHaveBeenCalledWith({ 'cal-home': false })
     expect(deps.refresh).toHaveBeenCalledWith(['cal-work'])
     const [{ calendar, draft }] = made
@@ -114,7 +111,6 @@ describe('booking', () => {
     expect(draft).toMatchObject({ summary: 'Anna Keller and Fynn', start: THURSDAY_9, end: THURSDAY_10, meeting: true, timeZone: 'Europe/Zurich' })
     expect(draft.guests).toEqual([{ name: 'Anna Keller', address: 'anna@example.com' }, { name: '', address: 'bo@example.com' }])
     expect(draft.description).toMatch(/^Looking forward to it\.\n\nTo cancel: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}$/)
-    // The note goes to the Mac alone, never into the event the guests are sent.
     expect(JSON.stringify(draft)).not.toContain('About the deck')
     expect(deps.notice).toHaveBeenCalledWith('Anna Keller booked Thu, Oct 22, 09:00: “About the deck”')
   })
@@ -176,12 +172,12 @@ describe('booking', () => {
         (e) => e.refused,
       )
     }
-    expect(await refusedFor({ start: '2026-10-22T05:00:00Z' })).toBe('taken') // before the hours
-    expect(await refusedFor({ start: '2026-10-24T08:00:00Z' })).toBe('taken') // Saturday
-    expect(await refusedFor({ start: '2026-10-21T09:00:00Z' })).toBe('taken') // too soon
-    expect(await refusedFor({ start: '2026-12-22T08:00:00Z' })).toBe('taken') // too far ahead
-    expect(await refusedFor({ length: '45' })).toBe('taken') // a length not offered
-    expect(await refusedFor({ start: '2026-10-22T09:00:00Z' })).toBe('taken') // busy
+    expect(await refusedFor({ start: '2026-10-22T05:00:00Z' })).toBe('taken')
+    expect(await refusedFor({ start: '2026-10-24T08:00:00Z' })).toBe('taken')
+    expect(await refusedFor({ start: '2026-10-21T09:00:00Z' })).toBe('taken')
+    expect(await refusedFor({ start: '2026-12-22T08:00:00Z' })).toBe('taken')
+    expect(await refusedFor({ length: '45' })).toBe('taken')
+    expect(await refusedFor({ start: '2026-10-22T09:00:00Z' })).toBe('taken')
     expect(await refusedFor({}, { ...SETTINGS, daysOff: [{ from: '2026-10-22' }] })).toBe('taken')
     expect(await refusedFor({ start: 'whenever' })).toBe('taken')
     expect(made).toEqual([])
@@ -198,7 +194,7 @@ describe('booking', () => {
     await expect(booking.book('fynn-abc234', form({ address: 'test@test.com' }), NOW)).rejects.toMatchObject({ refused: 'address', address: 'test@test.com' })
     await expect(booking.book('fynn-abc234', form({ guests: ['bo@example.com', 'Bo@Test.com'] }), NOW)).rejects.toMatchObject({ refused: 'address', address: 'bo@test.com' })
     expect(made).toEqual([])
-    expect(deps.takesMail.mock.calls.filter(([d]) => d === 'example.com')).toHaveLength(1) // once for the two addresses there
+    expect(deps.takesMail.mock.calls.filter(([d]) => d === 'example.com')).toHaveLength(1)
   })
 
   it('says on the page which address no mail reaches', () => {
@@ -239,7 +235,6 @@ describe('booking', () => {
     expect(booking.cleanName('Win big at https://spam.example now')).toBe('Win big at now')
     expect(booking.cleanName('Visit cheap-pills.com <b>today</b>')).toBe('Visit b today /b')
     expect(booking.cleanName('A'.repeat(80))).toHaveLength(60)
-    // The form takes 20 kB; a name that long is not read at length, which made one request take seconds.
     const start = performance.now()
     booking.cleanName('.'.repeat(19_000))
     expect(performance.now() - start).toBeLessThan(100)
@@ -305,7 +300,7 @@ describe('whether mail reaches a domain', () => {
 
   it('refuses a domain that takes no mail', async () => {
     expect(await takes({ 'mx d.example': 'ENOTFOUND', 'a d.example': 'ENOTFOUND', 'aaaa d.example': 'ENOTFOUND' })).toBe(false)
-    expect(await takes({})).toBe(false) // test.com: an answer, but no records
+    expect(await takes({})).toBe(false)
     expect(await takes({ 'mx d.example': [{ exchange: '', priority: 0 }], 'a d.example': ['192.0.2.1'] })).toBe(false)
   })
 

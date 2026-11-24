@@ -1,12 +1,8 @@
-// Stills of the calendar mid-drag: empty time being made an event, an event copied with ⌥, and the menu a right-click opens.
-//
-//   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/calendar-dragging-stills.js
 async ({ sleep, until, $, keydown, shot, menu }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const eventNamed = (re) => [...document.querySelectorAll('.week .event:not(.ghost)')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
   const columns = () => [...document.querySelectorAll('.week .day-column')]
-  // Presses at a point of `el`, moves by (dx, dy) and holds there, without letting go.
   const hold = async (el, x, y, dx, dy, modifiers = {}) => {
     const fire = (type, at) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: at[0], clientY: at[1], ...modifiers }))
     fire('pointerdown', [x, y])

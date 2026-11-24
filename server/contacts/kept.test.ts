@@ -1,5 +1,3 @@
-// What contacts' readers found is kept in contacts.db and answers at once after a restart, read again behind
-// (docs/COPY-FIRST.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import * as db from './db.ts'
@@ -7,11 +5,9 @@ import { keeper } from './kept.ts'
 import { onWrite } from './writing.ts'
 
 const KEEPING = { fresh: 60_000, retry: 60_000, fallback: 'none' }
-// Read again whenever asked, as after a restart once what was found is no longer fresh.
 const STALE = { ...KEEPING, fresh: -1 }
 let told: number
 
-/** A read that answers once `answer` is called, with what it is given. */
 function held<T>() {
   let answer!: (value: T) => void
   let refuse!: (error: Error) => void
@@ -19,7 +15,6 @@ function held<T>() {
   return { read, answer: (value: T) => answer(value), refuse: (error: Error) => refuse(error) }
 }
 
-/** As Dispatch starting again: what was in memory is gone, contacts.db is opened anew. */
 const restarted = () => {
   db.close()
   return keeper('test')

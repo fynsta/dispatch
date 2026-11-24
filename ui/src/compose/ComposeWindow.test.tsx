@@ -31,7 +31,6 @@ describe('ComposeWindow', () => {
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
     expect(screen.getByText('Mailbox full')).toBeInTheDocument()
     expect(document.querySelector('.composer.windowed')).toBeInTheDocument()
-    // The title and the theme are set by effects, which may run a moment after the body shows its text.
     await waitFor(() => expect(document.title).toBe('Lunch?'))
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
     expect(FakeEvents.current?.url).toMatch(/[?&]window=w1(&|$)/)
@@ -61,7 +60,6 @@ describe('ComposeWindow', () => {
     await waitFor(() => expect(server.closed.get('w1')).toEqual({}))
   })
 
-  // A save under way when the window closes goes on in the server, which knows the draft by the ID it is kept by.
   const savingForever = (server: FakeServer) => server.on('POST drafts', () => new Promise(() => {}))
   const kept = { ...draft, kept: 'k1' }
 

@@ -6,17 +6,8 @@ import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'
 import type { CalendarRow, OccurrenceKey, Resource } from './copy.ts'
 
-/*
- * Calendars of password accounts on a CalDAV server (RFC 4791), e.g. iCloud, Fastmail, Nextcloud. The server is found
- * from the account's mail host or an address the user gives, then via the principal and calendar home (RFC 5397, 6764).
- * Changes sync with sync-collection (RFC 6578), falling back to comparing ETags. Signs in with the account's own
- * username and password.
- */
-
-/** An account as stored in accounts.json; `calendar.url` is the CalDAV calendar home. */
 export type CalendarAccount = Omit<Account, 'calendar'> & { username?: string; imap?: Server; calendar?: { url: string } | null }
 
-/** `main`: the account's default calendar. */
 export type RemoteCalendar = { remote: string; name: string; color: string | null; writable: boolean; main?: boolean }
 
 export type Synced = Omit<CalendarRow, 'gone' | 'due' | 'main'> & { etags?: Record<string, string | null>; stored?: (href: string) => string | undefined }
@@ -25,17 +16,11 @@ export type Changes = { cursor: string | null; all?: Resource[]; changed?: Resou
 
 export type Target = OccurrenceKey & { was: { start: string; end: string }; repeats: boolean; ics: string; etag: string | null }
 
-/** Whether an account's calendars come from here: a password account that has a calendar server. */
 export const of = (account: CalendarAccount | null | undefined) => account?.kind === 'password' && Boolean(account.calendar?.url)
 
-/**
- * A request to the server signed in as the account (see dav.ts). The password is sent only to the site of the account's
- * calendar URL or, while discovering it, to the site named by `site`.
- */
 const request = (account: CalendarAccount, url: string, { site, ...options } = ({} as RequestOptions & { site?: string })) =>
   davRequest({ user: loginOf(account), password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event', site: site ?? account.calendar?.url }, url, options)
 
-/** Finds the account's calendar server at `given` or the usual places (see `discover`) and returns its calendar home, which the account stores as `calendar.url`. */
 export const find = (account: CalendarAccount, given?: string) =>
   discover('caldav', {
     email: account.email,
@@ -45,20 +30,14 @@ export const find = (account: CalendarAccount, given?: string) =>
     holds: async (home) => (await calendars({ ...account, calendar: { url: home } })).length > 0,
   })
 
-/** The event calendars in the account's calendar home; CalDAV marks no default, so the first named as servers name theirs is `main`. */
 export async function calendars(account: CalendarAccount) {
   const found = await collections(account, 'VEVENT')
   const main = found.find((calendar) => /^(calendar|kalender|home|default|personal|personal calendar)$/i.test(calendar.name))
   return found.map((calendar) => (calendar === main ? { ...calendar, main: true } : calendar))
 }
 
-/**
- * The task lists in the account's calendar home: collections that declare VTODO support, alone or beside events.
- * A collection that declares no components is treated as an event calendar (see `calendars`).
- */
 export const taskLists = (account: CalendarAccount) => collections(account, 'VTODO', { unnamed: false })
 
-/** The collections in the calendar home that support `component`; with `unnamed`, also those declaring no components. */
 async function collections(account: CalendarAccount, component: string, { unnamed = true } = {}): Promise<RemoteCalendar[]> {
   const home = (account.calendar as { url: string }).url
   const body = xml(`<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
@@ -67,15 +46,15 @@ async function collections(account: CalendarAccount, component: string, { unname
   const { url, text } = await request(account, home, { depth: 1, body })
   return responses(text)
     .filter((r) => r.props.resourcetype && 'calendar' in Object(r.props.resourcetype))
-    // A task-only collection (iCloud Reminders) has no events; a server that declares no components may hold any kind.
     .filter((r) => {
+      // A task-only collection (iCloud Reminders) has no events; a server that declares no components may hold any kind.
       const comps = r.props['supported-calendar-component-set']?.comp
       return comps ? comps.some((c: Record<string, unknown>) => String(c['@_name']).toUpperCase() === component) : unnamed
     })
     .map((r) => {
       const privileges: string[] = (r.props['current-user-privilege-set']?.privilege ?? []).flatMap((p: unknown) => Object.keys(Object(p)))
-      // Without a display name, use the last path segment; some servers also return the full path as the display name.
       const path = decodeURIComponent(new URL(r.href, url).pathname).replace(/^\/|\/$/g, '')
+      // Some servers return the path as the display name.
       const displayName = textOf(r.props.displayname).trim()
       return {
         remote: absolute(r.href, url),
@@ -86,15 +65,10 @@ async function collections(account: CalendarAccount, component: string, { unname
     })
 }
 
-/** The events at `hrefs` as [{ href, etag, ics }]. */
 const fetchEvents = async (account: CalendarAccount, remote: string, hrefs: string[]): Promise<Resource[]> =>
   (await multiget((options) => request(account, remote, options), remote, hrefs, 'calendar')).filter((r) => r.data.includes('BEGIN:VCALENDAR')).map(({ href, etag, data }) => ({ href, etag, ics: data }))
 
 
-/**
- * What changed in a calendar since its cursor. Uses sync-collection from the last token (a full fetch the first time or
- * when the server has forgotten the token), else compares ETags against `calendar.etags` ({ [href]: etag }).
- */
 export const changes = (account: CalendarAccount, calendar: Synced): Promise<Changes> =>
   syncedOrByEtags(
     calendar.cursor,
@@ -131,15 +105,8 @@ async function byEtags(account: CalendarAccount, calendar: Synced): Promise<Chan
   return { cursor: 'etags', changed: fetched, removed }
 }
 
-// --- Writing
-
-/** The URL of a new event: a file named after its UID in the calendar. */
 export const hrefFor = (remote: string, uid: string) => hrefIn(remote, `${encodeURIComponent(uid.replace(/[^\w.@-]/g, '-'))}.ics`)
 
-/**
- * PUTs an event's iCalendar at `href`. With `create`, fails if the resource already exists (If-None-Match); with `etag`,
- * fails if it changed since (If-Match). Returns the new ETag when the server sends one.
- */
 export async function put(account: CalendarAccount, href: string, ics: string, { etag, create = !etag } = ({} as { etag?: string | null, create?: boolean })): Promise<{ etag: string | null }> {
   const { headers } = await request(account, href, {
     method: 'PUT',
@@ -149,14 +116,12 @@ export async function put(account: CalendarAccount, href: string, ics: string, {
   return { etag: headers.get('etag') }
 }
 
-/** Deletes the event at `href`, only if it still has `etag`; an already-deleted event is not an error. */
 export async function remove(account: CalendarAccount, href: string, { etag } = ({} as { etag?: string | null })) {
   await request(account, href, { method: 'DELETE', headers: etag ? { 'if-match': etag } : {} })
 }
 
 const scheduling: Map<string, boolean> = new Map()
 
-/** Whether the server notifies guests itself (RFC 6638, from its DAV header); if not, Dispatch mails them. */
 export async function schedules(account: CalendarAccount, remote: string) {
   if (!scheduling.has(remote)) {
     const answer = await request(account, remote, { method: 'OPTIONS' }).catch(() => null)

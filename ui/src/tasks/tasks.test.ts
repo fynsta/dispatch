@@ -4,7 +4,6 @@ import { clock } from '../times'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 import type { Account } from '../../../server/api/accounts.js'
 
-// Thursday 22 October 2026, 13:00 in Berlin.
 const now = new Date(2026, 9, 22, 13)
 const local: TaskList = { id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
 const work: TaskList = { id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
@@ -166,7 +165,6 @@ describe('lists on this Mac', () => {
 })
 
 describe('lists on Windows and Linux', () => {
-  // The first list keeps its stored name, “On this Mac”; only how it is shown follows the system.
   it('are on this computer, in English and German', async () => {
     vi.resetModules()
     Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true })

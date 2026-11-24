@@ -1,6 +1,3 @@
-/* The composer, its editor, find, files, encryption, the notes before it goes, snippets and templates; then context menus. */
-
-/* Composer. */
 .composer {
   position: relative;
   width: min(780px, 94vw);
@@ -32,7 +29,6 @@
   gap: 2px;
 }
 
-/* A draft in a window of its own: the composer is the window, under the Mac's own title bar, which has its subject. */
 .window-scrim {
   height: 100%;
   background: var(--raised);
@@ -82,13 +78,10 @@
   min-width: 8em;
 }
 
-/* Every line of chips as tall as the field's input, so the space above the first and below the last is the same. */
 .field > .address {
   padding: 9px 0;
 }
 
-/* Many recipients scroll in three lines while another field has focus, so they never push the text out of the composer.
-   The field being typed in grows, as its suggestions would be clipped in a scrolling box. */
 .field:not(:focus-within) > .address {
   max-height: calc(3 * 24px + 2 * 6px + 18px);
   overflow-y: auto;
@@ -158,7 +151,6 @@
   color: var(--danger);
 }
 
-/* A chip opened to change its name and address: the two read as `Name <address>`, each as wide as what it holds. */
 .recipient-editing {
   padding: 0 var(--s2);
   gap: var(--s1);
@@ -253,7 +245,6 @@
   min-height: 0;
 }
 
-/* The text, formatted as it is written (Editor.tsx): the toolbar, then the text, which scrolls under it. */
 .rich {
   position: relative;
   flex: 1;
@@ -321,7 +312,6 @@
   outline: 0;
 }
 
-/* Each line is a paragraph of its own, as in the mail it becomes; a blank line one with nothing in it. */
 .rich-text p,
 .rich-text ul,
 .rich-text ol,
@@ -394,7 +384,6 @@
   color: var(--muted);
 }
 
-/* A task's or an event's notes, without the toolbar, as tall as what they hold. */
 .notes .rich-scroll {
   overflow: visible;
   scrollbar-gutter: auto;
@@ -420,7 +409,6 @@
   background: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
-/* ⌘K: the address of a link, under the words it is for. */
 .rich-link {
   position: absolute;
   z-index: 5;
@@ -464,7 +452,6 @@
   margin: 0 var(--s6) 10px;
 }
 
-/* Who mail to be encrypted can't be encrypted to, while it is written: quieter than an error, until sending finds it. */
 .composer .unencryptable {
   color: var(--muted);
   font-size: var(--text-sm);
@@ -479,7 +466,6 @@
   display: block;
 }
 
-/* What the files attached come to, after them, of what can be sent; in the danger colour once the server won't take them. */
 .composer .files-total {
   display: inline-flex;
   align-items: center;
@@ -514,7 +500,6 @@
   color: var(--danger);
 }
 
-/* A message going password-protected: the password made for it, to give its recipients some other way. */
 .composer .protected {
   display: flex;
   gap: var(--s2);
@@ -545,7 +530,6 @@
   color: var(--accent);
 }
 
-/* Asked before sending, above the buttons that send: a file the text speaks of but nothing attached, or no subject. */
 .ask {
   display: flex;
   flex-wrap: wrap;
@@ -563,7 +547,6 @@
   color: var(--accent);
 }
 
-/* The name a template is saved as, typed after its `;`. */
 .template-name {
   display: flex;
   align-items: center;
@@ -594,7 +577,6 @@
   margin-left: auto;
 }
 
-/* A reply's formatted original, below what is written and scrolling with it; it shows on asking. */
 .quoted {
   display: flex;
   flex-wrap: wrap;
@@ -620,7 +602,6 @@
   right: 0;
 }
 
-/* One line: the icons it has no room for go into the ⋯ (spilling in components/More.tsx). */
 .composer-foot {
   display: flex;
   align-items: center;
@@ -638,13 +619,11 @@
   display: none;
 }
 
-/* Below the message, a button is its icon; resting on it shows its name and key. One pressed, as Signed, is in the accent. */
 .action[aria-pressed='true'] {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-/* Snippets offered for the `;` being typed, over the bottom of the body. */
 .snippets {
   position: absolute;
   left: var(--s6);
@@ -697,7 +676,6 @@
   vertical-align: -2px;
 }
 
-/* The headings of Settings → Writing (signatures, snippets and templates) and of Settings → Shortcuts. */
 .writing h3,
 .key-settings h3 {
   margin: var(--s6) 0 var(--s1);
@@ -708,7 +686,6 @@
   color: var(--faint);
 }
 
-/* A group of shortcuts, opened and closed by its heading. */
 .settings-body .key-settings h3 {
   margin: 0;
   border-bottom: 1px solid var(--line);
@@ -785,10 +762,6 @@
   grid-column: 1 / -1;
 }
 
-/*
- * Settings → Searches: a saved search's handle, name and buttons, then its words, where it searches and whether it splits
- * the inbox. The splits come first, under a heading of their own, with a bell for whether they tell of new mail.
- */
 .searches h3 {
   margin: var(--s6) 0 var(--s1);
   font-size: var(--text-xs);
@@ -842,7 +815,6 @@
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
-/* Split the inbox, small and muted below the search, its switch at the right. */
 .settings-body .saved-search-edit .saved-where .switch {
   flex: 1;
   margin-top: 0;
@@ -876,7 +848,6 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* A sidebar folder's right-click menu. */
 .context-menu {
   position: fixed;
   z-index: 20;
@@ -890,7 +861,6 @@
   animation: pop var(--slow) var(--ease-out);
 }
 
-/* Closed, it fades where it was, the item picked still lit (ContextMenu.tsx, `fadeAway`). */
 .context-menu.leaving {
   pointer-events: none;
   animation: fade-out 160ms ease-in forwards;
@@ -917,7 +887,6 @@
   background: var(--line);
 }
 
-/* What the menu is about, below its commands, as a file's name, kind and size. */
 .context-menu-about {
   display: grid;
   gap: 2px;
@@ -942,7 +911,6 @@
   color: var(--danger);
 }
 
-/* An item's key, at its end, as a Mac's menus show them. */
 .context-menu button {
   display: flex;
   align-items: center;

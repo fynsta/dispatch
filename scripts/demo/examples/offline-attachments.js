@@ -1,10 +1,8 @@
-// Recent mail is kept as it came, so offline a message never opened here shows its files and saves them.
 async ({ sleep, until, $, say, press, keydown, click, row, network }) => {
   const seen = []
   const files = () => [...document.querySelectorAll('.conversation .file-card')].map((a) => a.textContent.trim())
   try {
     await until('the ticket in the list', () => row(/Your ticket to Hamburg/), 40000)
-    // The copy keeps recent mail whole in its sync round.
     await sleep(9000)
     await say('Now the connection is gone', 1800)
     await network(false)

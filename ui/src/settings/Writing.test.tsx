@@ -8,7 +8,6 @@ import type { TemplateInfo } from '../../../server/api/compose.js'
 
 const accounts = [{ id: 'a', kind: 'password' as const, name: 'Anna', email: 'anna@example.com' }]
 
-/** The section as Settings shows it: there until Settings closes or goes to another section. */
 function setup(settings: Settings = {}, templates: TemplateInfo[] = []) {
   const onSave = vi.fn()
   const onTemplates = vi.fn()

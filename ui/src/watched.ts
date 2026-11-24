@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 
-/** A value the whole window shares: `get` reads it, `set` changes it, and `use` draws a component again when it does. */
 export function watched<T>(initial: T) {
   let value = initial
   const listeners = new Set<() => void>()

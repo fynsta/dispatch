@@ -3,11 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { busesIn } from './buses.ts'
 import { trainsOf } from './trains.ts'
 
-/*
- * Bus mail with the markup FlixBus sends, with made-up people, numbers and trips, and the journeys busesIn reads from it
- * (test/buses/<name>.json). Bus mail books no train, and train mail no bus.
- */
-
 const read = (folder) => {
   const dir = new URL(`../../test/${folder}/`, import.meta.url)
   return readdirSync(dir)

@@ -1,5 +1,3 @@
-// The mail servers test/servers.sh starts in Docker, and test accounts on them: every test file signs in as an address
-// of its own, which Dovecot gives an empty mailbox, so files and runs never see each other's mail.
 import { ImapFlow } from 'imapflow'
 import { Client } from 'ldapts'
 import nodemailer from 'nodemailer'
@@ -9,7 +7,6 @@ import { saveAccount } from '../server/accounts/accounts.ts'
 import { setSecret } from '../server/secrets.ts'
 import { rawMessage } from './fake-imap.ts'
 
-// DISPATCH_TEST_PORTS moves every port by as much, for servers of one's own beside another's (see test/servers.sh).
 const port = (n) => n + (Number(process.env.DISPATCH_TEST_PORTS) || 0)
 export const IMAP = { host: 'localhost', port: port(31143) }
 export const SMTP = { host: 'localhost', port: port(31025) }
@@ -21,7 +18,6 @@ export const CARDDAV = CALDAV
 export const LDAP = { url: `ldap://localhost:${port(31389)}`, base: 'dc=example,dc=com', admin: 'cn=admin,dc=example,dc=com', password: 'secret' }
 export const PASSWORD = 'pass'
 
-/** A new password account on the test servers, saved with its password. */
 export function testAccount(name = 'Me Test') {
   const email = `t-${randomUUID().slice(0, 8)}@test.local`
   const account = saveAccount({ kind: 'password', name, email, username: email, imap: IMAP, smtp: SMTP })
@@ -29,7 +25,6 @@ export function testAccount(name = 'Me Test') {
   return account
 }
 
-/** A connection to Dovecot at `imap` as `user`, beside Dispatch's, to put mail in place and look at what Dispatch did. */
 export async function imapAs(user, imap = IMAP) {
   const client = new ImapFlow({ ...imap, secure: false, doSTARTTLS: false, auth: { user, pass: PASSWORD }, logger: false })
   client.on('error', () => {})
@@ -39,7 +34,6 @@ export async function imapAs(user, imap = IMAP) {
 
 export const seeder = (account) => imapAs(account.email)
 
-/** Waits for Dovecot, Mailpit, Radicale and OpenLDAP to take connections; Docker starts them in a few seconds. */
 export async function serversReady(timeout = 45_000) {
   const until = Date.now() + timeout
   for (;;) {
@@ -58,27 +52,22 @@ export async function serversReady(timeout = 45_000) {
   }
 }
 
-/** A plain message as raw MIME, sent now unless `date` says, in the conversation of the Message-IDs in `parents`. */
 export const raw = ({ id = `<${randomUUID()}@test.local>`, parents = [], date = new Date(), body = 'Hi there.', ...fields }) =>
   rawMessage({ ...fields, messageId: id, date, body: `${body}\r\n`, ...(parents.length && { inReplyTo: parents.at(-1), references: parents.join(' ') }) })
 
-/** Delivers a message to the account as its mail server would, through its Sieve script, unlike APPEND. */
 export async function deliver(account, message) {
   const transport = nodemailer.createTransport({ ...LMTP, lmtp: true, ignoreTLS: true })
   await transport.sendMail({ envelope: { from: 'sender@example.com', to: account.email }, raw: message })
 }
 
-/** Mailpit's messages, newest first, with their envelope recipients. */
 export async function delivered(query) {
   const response = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(query)}`)
   return (await response.json()).messages ?? []
 }
 
-/** One message as Mailpit received it, headers and all. */
 export async function deliveredRaw(id) {
   return (await fetch(`${MAILPIT}/api/v1/message/${id}/raw`)).text()
 }
 
-/** What `check` returns once it is truthy, asked again until `timeout`, as the servers take their time. */
 export const eventually = (check, timeout = 10_000) =>
   vi.waitFor(async () => (await check()) || Promise.reject(new Error('Not yet')), { timeout, interval: 200 })

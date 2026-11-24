@@ -1,8 +1,7 @@
-// An IMAP host in memory, and the ImapFlow client the mail modules talk to it with: just what they use, as ImapFlow answers it.
 import { EventEmitter } from 'node:events'
 import addressparser from 'nodemailer/lib/addressparser'
 
-const hosts = new Map() // host name, or host name and user for a mailbox of its own → FakeHost
+const hosts = new Map()
 
 export const IMAP_FOLDERS = [
   { path: 'INBOX', specialUse: '\\Inbox' },
@@ -26,7 +25,6 @@ export const GMAIL_FOLDERS = [
 
 let made = 0
 
-/** A Date header for `date` as a clock at `zone` ("-0400") gives it, by default this Mac's. */
 export function dateHeader(date: Date, zone?: string) {
   const pad = (n: number) => String(n).padStart(2, '0')
   const minutes = zone ? (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3))) : -date.getTimezoneOffset()
@@ -34,7 +32,6 @@ export function dateHeader(date: Date, zone?: string) {
   return `${there} ${minutes < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(minutes) / 60))}${pad(Math.abs(minutes) % 60)}`
 }
 
-/** A message's source, from a few fields; `messageId: null` leaves its Message-ID out, `contentType: null` its Content-Type, for `headers` to say. */
 export function rawMessage({
   from = 'Anna Schmidt <anna@example.com>',
   to = 'Me <me@example.com>',
@@ -69,7 +66,6 @@ export function rawMessage({
     .join('\r\n')
 }
 
-/** The header fields of a source, each with its folded lines. */
 function fieldsOf(source) {
   const text = source.toString()
   const end = text.search(/\r?\n\r?\n/)
@@ -99,7 +95,6 @@ function envelopeOf(source) {
     from: people('from'),
     to: people('to'),
     cc: people('cc'),
-    // As a server answers when there is no Reply-To: whom it is from.
     replyTo: valueOf(fields, 'reply-to') ? people('reply-to') : people('from'),
     messageId: valueOf(fields, 'message-id')?.match(/<[^>]+>/)?.[0],
     inReplyTo: valueOf(fields, 'in-reply-to'),
@@ -112,12 +107,6 @@ function bodyOf(source) {
 }
 
 export class FakeHost {
-  /**
-   * `uidplus: false` answers moves and appends without the new UIDs, and has no UID EXPUNGE; `move: false` has no MOVE;
-   * `headersEnd` is what follows fetched header fields, which some hosts leave out. With `user`, it is that user's
-   * mailbox on the host `name`, which logging in as them opens, as a shared mailbox is on Outlook's; others log in to the
-   * host's own.
-   */
   constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, move = true, headersEnd = '\r\n\r\n', greeting = 'Dovecot ready.', user = null } = {}) {
     this.name = name
     this.greeting = greeting
@@ -126,34 +115,25 @@ export class FakeHost {
     this.headersEnd = headersEnd
     this.mailboxes = new Map()
     this.clients = new Set()
-    this.connections = [] // every client made, connected or not
-    this.calls = [] // { client, name, path, args }
+    this.connections = []
+    this.calls = []
     this.refuseCreate = new Set()
-    // What the host answers every DELETE with, refusing it, if set.
     this.refuseDelete = null
     this.refuseMove = false
-    // Whether the host refuses to delete messages for good, answering EXPUNGE with NO.
     this.refuseExpunge = false
     this.failConnect = 0
     this.failOpen = 0
-    // Whether a fetch's answer also has the rows of flag changes the server sent unasked (see fetchAll).
     this.flagRows = false
-    // What the host answers every login with, refusing it, if set, as Gmail does past its connections an account may have.
+    // Gmail refuses logins past the connections an account may have.
     this.refuseLogin = null
     this.down = false
-    // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
     this.gmail = folders.some((f) => f.specialUse === '\\All')
     this.emailIds = 0
-    // Gmail tells a session of new mail in the folder it has selected only at a NOOP, and not at every one: this many NOOPs
-    // say nothing yet. Until told, it ignores a UID at or past what the session knows (its UIDNEXT at SELECT, then its EXISTS) in an action, though a search finds it.
+    // Gmail tells a session of new mail only at a NOOP, and ignores a UID the session hasn't been told of in an action.
     this.lateExists = 0
-    // Whether Gmail has yet to index a message stored from now on, as it does for a while: a search by Message-ID (or any header)
-    // misses it until `index()`, while one by its X-GM-MSGID finds it at once.
+    // Gmail takes a while to index a stored message: a header search misses it, a search by X-GM-MSGID finds it.
     this.slowIndex = false
-    // What the host answers a login with, refusing it, if it returns anything: given the client's `auth`.
     this.checkLogin = null
-    // With ACL (RFC 4314): the user's rights in each folder, by its name as IMAP4rev1 sends it (modified UTF-7), which
-    // MYRIGHTS answers; and the namespaces the host says (RFC 2342).
     this.rights = null
     this.namespaces = undefined
     for (const folder of folders) this.addFolder(folder)
@@ -161,7 +141,6 @@ export class FakeHost {
   }
 
   addFolder({ path, specialUse, flags = [] }) {
-    // `uidValidity` is the folder's generation: a folder made anew has another, and its UIDs start again from 1.
     this.mailboxes.set(path, { path, name: path.split('/').at(-1), specialUse, flags, messages: [], nextUid: 1, uidValidity: 1n })
   }
 
@@ -171,7 +150,6 @@ export class FakeHost {
     return box
   }
 
-  /** Delivers one message, or an array of them at once; a client idling in the folder hears of it. */
   add(path, fields = {}) {
     const box = this.box(path)
     const prevCount = box.messages.length
@@ -180,22 +158,16 @@ export class FakeHost {
     return Array.isArray(fields) ? added : added[0]
   }
 
-  /**
-   * `unreadable` makes a message one the host hangs up on, as Gmail does on some ("BYE System Error"): 'text' when its text
-   * is fetched, 'all' when anything beyond its flags is.
-   */
   store(box, { source, flags = [], labels = [], threadId = null, internalDate, unreadable = null, ...fields }) {
     const raw = Buffer.from(source ?? rawMessage(fields))
     const envelope = envelopeOf(raw)
     const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope, unreadable }
-    // Gmail's X-GM-MSGID, the same in every folder a message is in; copies made with `put` keep it.
     if (this.gmail) message.emailId = String(++this.emailIds)
     if (this.slowIndex) message.unindexed = true
     box.messages.push(message)
     return message
   }
 
-  /** A copy of a message in another folder, with a UID of its own there. */
   put(path, message) {
     const box = this.box(path)
     const prevCount = box.messages.length
@@ -205,7 +177,6 @@ export class FakeHost {
     return copy
   }
 
-  /** Gmail has indexed what was stored since `slowIndex`: header searches find it. */
   index() {
     for (const box of this.mailboxes.values()) for (const m of box.messages) delete m.unindexed
   }
@@ -263,7 +234,6 @@ export class FakeImapFlow extends EventEmitter {
     this.host.clients.add(this)
   }
 
-  /** A command as sent, with its arguments as they go on the wire: only MYRIGHTS. */
   async exec(command, attributes, options = {}) {
     this.record('exec', command, attributes)
     const name = attributes?.[0]?.value
@@ -278,7 +248,6 @@ export class FakeImapFlow extends EventEmitter {
     this.drop()
   }
 
-  /** The connection ends, as when the host drops it. */
   drop() {
     if (this.closed) return
     this.closed = true
@@ -309,7 +278,6 @@ export class FakeImapFlow extends EventEmitter {
 
   async mailboxOpen(path) {
     this.record('mailboxOpen', path)
-    // `failOpen` opens no folder that many times, as a host does that is signed in to but fails meanwhile.
     if (this.host.failOpen > 0) {
       this.host.failOpen -= 1
       throw new Error('Command failed')
@@ -338,12 +306,10 @@ export class FakeImapFlow extends EventEmitter {
     this.mailbox.told = this.host.box(this.mailbox.path).nextUid
   }
 
-  /** Whether the session has been told of the message: Gmail answers OK to an action on one it has not, and does nothing. */
   told(m) {
     return !this.host.gmail || m.uid < (this.mailbox.told ?? Infinity)
   }
 
-  /** With `statusQuery`, each folder's status comes with it, as from a host with LIST-STATUS (`host.listStatus`). */
   async list(options = {}) {
     this.record('list', options)
     return [...this.host.mailboxes.values()].map((b) => ({
@@ -367,7 +333,6 @@ export class FakeImapFlow extends EventEmitter {
     return { path, messages: messages.length, unseen: messages.filter((m) => !m.flags.has('\\Seen')).length, uidNext: box.nextUid, uidValidity: box.uidValidity }
   }
 
-  /** The messages a sequence set names, by UID or by sequence number. */
   resolve(range, byUid) {
     const messages = this.host.messages(this.mailbox.path)
     const max = byUid ? Math.max(0, ...messages.map((m) => m.uid)) : messages.length
@@ -386,11 +351,10 @@ export class FakeImapFlow extends EventEmitter {
     if (query.internalDate) result.internalDate = m.internalDate
     if (query.threadId && m.threadId) result.threadId = m.threadId
     if (query.emailId && m.emailId) result.emailId = m.emailId
-    // Gmail leaves out the label of the folder open, as \Draft in Drafts, where it gives no \Draft flag either.
+    // Gmail leaves out the label of the folder open, as \Draft in Drafts.
     if (query.labels && this.host.gmail) result.labels = new Set([...m.labels].filter((l) => !(l === '\\Draft' && this.host.box(this.mailbox.path).specialUse === '\\Drafts')))
     if (query.source) result.source = m.source
     if (query.size) result.size = m.source.length
-    // A message of one part, as rawMessage makes them.
     if (query.bodyStructure) result.bodyStructure = { type: valueOf(fieldsOf(m.source), 'content-type')?.split(';')[0].toLowerCase(), parameters: {}, size: bodyOf(m.source).length }
     if (query.headers) {
       const lines = fieldsOf(m.source).filter((f) => query.headers === true || query.headers.includes(f.name)).flatMap((f) => f.lines)
@@ -405,12 +369,10 @@ export class FakeImapFlow extends EventEmitter {
     const found = this.resolve(range, options.uid)
     this.hangUpOn(found, query)
     const rows = found.map((one) => this.fetched(one, query))
-    // As ImapFlow does, a FETCH the server sent unasked, of a flag changed meanwhile, is a row of the answer too: just a UID and flags.
     if (this.host.flagRows) rows.push(...found.map(({ m, seq }) => ({ seq, uid: m.uid, flags: new Set(m.flags) })))
     return rows
   }
 
-  /** Hangs up, as Gmail does ("BYE System Error"), when `query` asks for what a message it can't read has (see store). */
   hangUpOn(found, query) {
     const fails = ({ m }) =>
       m.unreadable === 'all' ? Boolean(query.envelope || query.headers || query.bodyParts || query.bodyStructure || query.source) : m.unreadable === 'text' && Boolean(query.bodyParts || query.source)
@@ -432,10 +394,8 @@ export class FakeImapFlow extends EventEmitter {
     if (query.deleted) return m.flags.has('\\Deleted')
     if (query.or) return query.or.some((q) => this.matches(m, q))
     const text = query.text ?? query.gmraw
-    // Gmail finds a message by its Message-ID, as a task names the mail it came from.
     const id = query.gmraw?.match(/^rfc822msgid:<?([^>\s]+)>?$/i)?.[1]
     if (id) return (valueOf(fieldsOf(m.source), 'message-id') ?? '').replace(/^<|>$/g, '') === id
-    // Of Gmail's words, those OR joins, "phrases", and the days after: and before: name, which every message here is within.
     if (query.gmraw && / OR |\b(?:after|before):/.test(query.gmraw)) {
       const either = query.gmraw.replace(/\b(?:after|before):\S+/g, '').split(/\s+OR\s+/).map((w) => w.trim().replace(/^"|"$/g, '')).filter(Boolean)
       return either.some((w) => m.source.toString().toLowerCase().includes(w.toLowerCase()))
@@ -471,7 +431,6 @@ export class FakeImapFlow extends EventEmitter {
         flags.forEach((f) => m.flags.add(f))
         continue
       }
-      // Gmail shows a message in a folder by its label; labelling it \Inbox brings it back to the inbox.
       for (const label of flags) {
         m.labels.add(label)
         const path = label === '\\Inbox' ? 'INBOX' : label
@@ -488,7 +447,6 @@ export class FakeImapFlow extends EventEmitter {
         flags.forEach((f) => m.flags.delete(f))
         continue
       }
-      // A label taken off takes the message out of that label's folder.
       for (const label of flags) {
         m.labels.delete(label)
         const path = label === '\\Inbox' ? 'INBOX' : label
@@ -509,8 +467,7 @@ export class FakeImapFlow extends EventEmitter {
     for (const { m } of this.resolve(range, options.uid)) {
       messages.splice(messages.indexOf(m), 1)
       if (this.host.gmail) {
-        // On Gmail a folder is a label: moving out of one takes that label off, or out of Starred the star, and the
-        // message stays wherever else it is; in All Mail, where every message already is, it gets no second copy.
+        // On Gmail a folder is a label: moving out of one takes that label off and the message stays elsewhere.
         const from = this.host.box(this.mailbox.path)
         const label = from.path === 'INBOX' ? '\\Inbox' : from.specialUse ? null : from.path
         if (label) m.labels.delete(label)
@@ -535,7 +492,6 @@ export class FakeImapFlow extends EventEmitter {
     return this.host.uidplus ? { path: this.mailbox.path, destination, uidMap } : { path: this.mailbox.path, destination }
   }
 
-  /** Marks the messages \Deleted and expunges: by UID with UIDPLUS, else every message marked \Deleted, as ImapFlow does. */
   async messageDelete(range, options = {}) {
     this.record('messageDelete', range, options)
     const messages = this.host.messages(this.mailbox.path)
@@ -554,7 +510,6 @@ export class FakeImapFlow extends EventEmitter {
     return { path, created: true }
   }
 
-  /** Renames a folder and those in it, as IMAP does; their messages go along. */
   async mailboxRename(path, newPath) {
     this.record('mailboxRename', path, newPath)
     this.host.box(path)
@@ -568,7 +523,7 @@ export class FakeImapFlow extends EventEmitter {
     return { path, newPath }
   }
 
-  /** Deletes a folder; like Dovecot, not one with others in it. */
+  // Like Dovecot, a folder with others in it isn't deleted.
   async mailboxDelete(path) {
     this.record('mailboxDelete', path)
     this.host.box(path)

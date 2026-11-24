@@ -1,7 +1,3 @@
-// A narrower window: the head's buttons it has no room for in a ⋯, the reply's icons in one of their own, the person
-// panel's picture beside the name, and a quarter-hour event a line tall.
-//
-//   WIDTH=860 HEIGHT=700 scripts/demo/run.sh scripts/demo/examples/more-menu.js
 async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -32,7 +28,6 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await sleep(1500)
   const foot = $('.composer-foot')
   seen.push(`composer foot at ${foot.clientWidth}px: ${foot.querySelectorAll('[data-spilled]').length} icons in the ⋯`)
-  // The reply here has room for all its icons; narrowed by hand, as a narrow one would be.
   $('.composer').style.width = '440px'
   await sleep(600)
   seen.push(`composer foot at ${foot.clientWidth}px: ${foot.querySelectorAll('[data-spilled]').length} icons in the ⋯, ${foot.scrollWidth <= foot.clientWidth ? 'one line' : 'overflowing'}`)
@@ -43,7 +38,6 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await sleep(1600)
   await press('Esc', () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   await sleep(600)
-  // Back out of the reply, which is empty, and to the calendar.
   await press('Esc', () => keydown(document.activeElement, 'Escape'))
   await sleep(800)
 

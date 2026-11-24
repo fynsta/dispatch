@@ -1,5 +1,3 @@
-// A flight Gmail put in the calendar says what its booking mail does, which Google keeps from other apps, and shows that
-// mail; Edit makes it an event of one's own in its place, as Google lets no other app change Gmail's. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, pointAt }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

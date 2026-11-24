@@ -1,4 +1,3 @@
-// Sent names whom the mail went to, not the user who wrote it.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, field, top, compose, sent }) => {
   const seen = []
   const senders = () => [...document.querySelectorAll('.list-row .sender')].map((s) => s.textContent)

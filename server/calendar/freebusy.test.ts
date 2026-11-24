@@ -13,7 +13,6 @@ vi.mock('./answers.ts', { spy: true })
 
 const iso = (local) => new Date(local).toISOString()
 const taken = (start, end, fields = {}) => ({ uid: 'other', start: iso(start), end: iso(end), busy: true, allDay: false, answer: null, ...fields })
-// A meeting on Thursday 5 November at 9, asked about the Sunday before.
 const meeting = { uid: 'review', start: iso('2026-11-05T09:00:00'), end: iso('2026-11-05T10:00:00') }
 const now = new Date('2026-11-01T12:00:00').getTime()
 
@@ -29,7 +28,6 @@ describe('timesFor', () => {
   it('offers one time a day on weekdays from 9 to 5', () => {
     busy = [
       taken('2026-11-02T09:00:00', '2026-11-02T10:30:00'),
-      // Declined, or the meeting itself, takes no time.
       taken('2026-11-03T09:00:00', '2026-11-03T10:00:00', { answer: 'declined', busy: false }),
       taken('2026-11-05T09:00:00', '2026-11-05T10:00:00', { uid: 'review' }),
     ]

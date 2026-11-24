@@ -11,7 +11,7 @@ import type { Moved } from '../api/mail.js'
 import type { To } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 
-/** Refreshes this connection's view of `path`; a message that the watcher connection saw arrive isn't visible here until then. */
+// A message the watcher connection saw arrive isn't visible on this connection until a NOOP.
 export const refresh = (account: MailAccount, path: string) => inMailbox(account, path, (client) => client.noop())
 
 export async function setFlag(account: MailAccount, path: string, uids: number[], flag: string, value: boolean) {
@@ -22,10 +22,6 @@ export async function setFlag(account: MailAccount, path: string, uids: number[]
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
 }
 
-/**
- * Moves `messages` ({ uid, messageId }) to the folder with role `to.role`, or to `to.path`; messages moved from Trash or
- * Spam are deleted permanently. Returns what `restore` needs to move them back, or null when they can't come back.
- */
 export async function move(account: MailAccount, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
   // Gmail has no Archive folder: moving to All Mail removes the Inbox label, which is how Gmail archives.
   const role = (to.role as string)
@@ -42,14 +38,13 @@ export async function move(account: MailAccount, path: string, messages: { uid: 
       return null
     }
     const { uidMap } = await moveOn(client, uids, destination)
-    // Hosts without UIDPLUS don't report where the messages went; restore then finds them by Message-ID.
+    // Hosts without UIDPLUS don't report where the messages went.
     const moved = messages.map((m) => ({ was: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId ?? null }))
     cache.copy(account.id, path, destination, moved.map((m) => ({ from: m.was, to: m.uid })))
     return { accountId: account.id, from: destination, to: path, messages: moved }
   })
 }
 
-/** Permanently deletes every message in `path` (Clear Trash); returns how many were deleted. */
 export async function emptyFolder(account: MailAccount, path: string) {
   return inMailbox(account, path, async (client) => {
     const uids = (await client.search({ all: true }, { uid: true })) || []
@@ -59,11 +54,6 @@ export async function emptyFolder(account: MailAccount, path: string) {
   })
 }
 
-/**
- * Adds and removes Gmail labels (by folder path) on conversations without moving them: each conversation
- * ({ threadId, ids }) is found in All Mail by Gmail's thread ID and its messages' Message-IDs, so every message of
- * it gets the label, as Gmail labels a conversation. Removing a label takes the conversation out of that label's folder.
- */
 export async function label(account: MailAccount, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
   if (!providerOf(account).labels) throw new Error(t('{account} has folders, not labels.', { account: accountName(account) }))
   const all = await folderFor(account, 'all')
@@ -86,9 +76,7 @@ export async function label(account: MailAccount, conversations: { threadId?: st
   cache.label(account.id, conversations, { add, remove })
 }
 
-/** Moves messages back to where `move` took them from; returns their UIDs there as { was, uid }. */
 export async function restore(account: MailAccount, { from, to, messages }: Omit<Moved, 'accountId'>) {
-  // On Gmail archived mail is still in All Mail, so it goes back by regaining its label rather than by leaving All Mail.
   const role = await roleOf(account, to)
   const label = providerOf(account).labels && from === (await folderFor(account, 'all')) && (role === 'inbox' || role === null) ? (role === 'inbox' ? '\\Inbox' : to) : null
   const restored = await inMailbox(account, from, async (client): Promise<{ was: number; from: number; uid?: number; messageId: string | null }[]> => {
@@ -105,22 +93,15 @@ export async function restore(account: MailAccount, { from, to, messages }: Omit
     return present.map((m) => ({ was: m.was, from: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
   })
   if (restored.some((m) => !m.uid)) {
-    // They are back: one not found (e.g. the connection fails now) is left for the next sync of `to` to bring in.
     await inMailbox(account, to, async (client) => {
       for (const m of restored) m.uid ??= await uidOf(account, client, m.messageId)
     }).catch((error) => log.warn('imap: could not find messages moved back', { ...about(account), error }))
   }
-  // With a label the message stays in All Mail as well.
   cache.copy(account.id, from, to, restored.map((m) => ({ from: m.from, to: m.uid })), { keep: Boolean(label) })
   return restored.map(({ was, uid }) => ({ was, uid: uid ?? null }))
 }
 
-/**
- * Makes sure Gmail has told this connection about the messages with `uids` in the open folder: for a message it hasn't
- * announced, Gmail answers OK to an action and does nothing, though a search finds it. This happens with mail that
- * arrived after the folder was selected, which only an EXISTS response announces (at a NOOP, not every one, and without
- * saying which UIDs), so the folder is selected again, which reveals everything.
- */
+// For a message it hasn't announced to this connection, Gmail answers OK to an action and does nothing; selecting the folder again announces everything.
 export async function toldOf(account: MailAccount, client: ImapFlow, path: string, uids: (number | string)[]) {
   if (!providerOf(account).labels || !uids.length) return
   if (Math.max(...uids.map(Number)) < opened(client).uidNext) return
@@ -128,11 +109,7 @@ export async function toldOf(account: MailAccount, client: ImapFlow, path: strin
   await client.mailboxOpen(path)
 }
 
-/**
- * Moves messages (UIDs as an IMAP set) from the folder open on `client` to `destination`; returns ImapFlow's { uidMap }
- * of the new UIDs if the host reports them. A host without MOVE gets a copy followed by our own `expunge`, instead of
- * ImapFlow's, whose EXPUNGE could remove other messages marked \Deleted.
- */
+// Without MOVE it copies and expunges itself: ImapFlow's EXPUNGE could remove other messages marked \Deleted.
 async function moveOn(client: ImapFlow, uids: string, destination: string): Promise<{ uidMap?: Map<number, number> }> {
   if (has(client, 'MOVE')) {
     const result = answered(client, await client.messageMove(uids, destination, { uid: true }))
@@ -145,11 +122,6 @@ async function moveOn(client: ImapFlow, uids: string, destination: string): Prom
   return copied
 }
 
-/**
- * Permanently deletes messages (UIDs as a list or IMAP set) from the folder open on `client`; throws if the server
- * refuses. With UIDPLUS, UID EXPUNGE removes only them. Without it, EXPUNGE removes every message marked \Deleted,
- * including ones another app marked and hasn't expunged yet: those lose the mark while it runs and get it back after.
- */
 export async function expunge(client: ImapFlow, uids: string | number[]) {
   const refused = () => new Error(t('The server would not delete the messages.'))
   if (has(client, 'UIDPLUS')) {
@@ -166,31 +138,22 @@ export async function expunge(client: ImapFlow, uids: string | number[]) {
   }
 }
 
-/** Whether the host supports an extension, also counting those built into IMAP4rev2 once enabled (MOVE, UIDPLUS). */
 const has = (client: ImapFlow, name: string) => client.capabilities.has(name) || Boolean(client.enabled?.has('IMAP4REV2'))
 
-/**
- * ImapFlow returns false for a failed command, including one whose connection dropped. A dropped connection is thrown
- * as unreachable so the action stays queued instead of passing for done (see outbox.ts).
- */
+// ImapFlow returns false for a failed command, including one whose connection dropped.
 export function answered<T>(client: ImapFlow, result: T) {
   if (result === false && !client.usable) throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
   return result
 }
 
-/** The UID of the message with `messageId` in `path`, if present. */
 export const uidFor = (account: MailAccount, path: string, messageId: string) => inMailbox(account, path, (client) => uidOf(account, client, messageId))
 
-/** Gmail's ID of a message, from the copy by its Message-ID; undefined off Gmail or when unknown. */
 function gmailIdOf(account: MailAccount, messageId: string | null | undefined) {
   if (!providerOf(account).labels) return undefined
   return cacheGmail.emailIdOf(account.id, { messageId }) ?? undefined
 }
 
-/**
- * The UID of the message in the open folder, found by its Gmail ID when known (Gmail finds that immediately); a
- * Message-ID search answers late for new mail on Gmail, which is the fallback when there's no Gmail ID.
- */
+// Gmail finds a message by its Gmail ID at once, but a Message-ID search answers late for new mail.
 export async function uidOf(account: MailAccount, client: ImapFlow, messageId: string | null | undefined) {
   const emailId = gmailIdOf(account, messageId)
   if (!messageId && !emailId) return undefined
@@ -198,7 +161,6 @@ export async function uidOf(account: MailAccount, client: ImapFlow, messageId: s
   return uids.at(-1)
 }
 
-/** Returns a message from Sent to the inbox, unread, as a reminder (a copy, or on Gmail the Inbox label); returns whether it was in Sent. */
 export async function sentToInbox(account: MailAccount, messageId: string | null | undefined) {
   const sent = await folderFor(account, 'sent')
   if (!sent || !messageId) return false

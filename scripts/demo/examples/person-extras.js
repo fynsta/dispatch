@@ -1,5 +1,3 @@
-// The person panel beside the list, following the selected conversation; the time where someone is; and recipients
-// suggested from all the mail on this Mac, an archived conversation's people too.
 async ({ sleep, until, $, say, press, keydown, typeIn, field, recipients, top }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'

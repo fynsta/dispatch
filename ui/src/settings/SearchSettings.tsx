@@ -24,32 +24,22 @@ export const searchesSection: SectionEntry = {
 
 type Props = {
   searches: SavedSearch[]
-  /** Describes the scope of a saved search: All accounts, an account, or a folder of one. */
   whereOf: (search: SavedSearch) => string
   onSave: (searches: SavedSearch[]) => void
-  /** Starts a new filter from a search. */
   onFilter: (search: SavedSearch) => void
-  /** Where the inbox splits show; saved as soon as it is picked. */
   splitsShown: NonNullable<Settings['splitsShown']>
   onSplitsShown: (shown: NonNullable<Settings['splitsShown']>) => void
 }
 
-// A search without a name is named after its query; one without a query is dropped.
 const cleaned = (list: SavedSearch[]) =>
   list.filter((s) => s.query.trim()).map((s) => ({ ...s, name: s.name.trim() || s.query.trim(), query: s.query.trim() }))
 
-/**
- * Settings → Searches: edit, remove, turn into a filter, or add saved searches (name, query, scope). Searches saved
- * in an inbox can become splits of it (server/mail/splits.ts); splits are listed first, in the order they take mail,
- * reordered by dragging or ⌥↑/⌥↓ on the handle, and each can notify or stay quiet. Saved when the section unmounts.
- */
 export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShown, onSplitsShown }: Props) {
   const [list, setList] = useState(searches)
   const hint = useKey()
   useSavedOnClose(list, cleaned, onSave)
 
   const edit = (id: string, change: Partial<SavedSearch>) => setList((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)))
-  // Splits first, in order, then the other searches.
   const splits = list.filter((s) => s.split)
   const others = list.filter((s) => !s.split)
   const ordered = (all: SavedSearch[]) => [...all.filter((s) => s.split), ...all.filter((s) => !s.split)]
@@ -62,7 +52,6 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
 
   const row = (s: SavedSearch) => {
     const { head, className, ...target } = reorder.headed({ group: s.split ? 'split' : 'other', key: s.id })
-    // Without the pointer's mark, ⌥↑ and ⌥↓ move a grip that was clicked too.
     const { onPointerDown, ...grip } = head
     return (
       <div key={s.id} className={['saved-search-edit', s.split && 'split', className].filter(Boolean).join(' ')} {...target}>

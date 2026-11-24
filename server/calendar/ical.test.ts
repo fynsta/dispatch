@@ -4,7 +4,6 @@ import { components } from '../text/contentlines.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
-// As Outlook sends one: a Windows zone name, which only the calendar's own VTIMEZONE explains.
 const OUTLOOK_ZONE = [
   'BEGIN:VTIMEZONE',
   'TZID:W. Europe Standard Time',
@@ -42,7 +41,6 @@ describe('the text of a calendar', () => {
 describe('the time zone written beside an event', () => {
   it('gives the offsets of every year by its yearly rules', () => {
     for (const zone of ['Europe/Berlin', 'America/New_York', 'Pacific/Auckland', 'Australia/Lord_Howe', 'Asia/Kolkata']) {
-      // Under a name no system knows, so that only its own parts say what it is.
       const block = zoneBlock(zone, Date.UTC(2026, 5, 1)).map((l) => (l === `TZID:${zone}` ? 'TZID:Custom' : l))
       const read = calendarOf(['BEGIN:VCALENDAR', ...block, 'END:VCALENDAR'].join('\r\n'))
       for (const wall of ['20260115T120000', '20260701T120000', '20271201T120000', '20280701T120000', '20310115T120000', '20350701T120000']) {
@@ -58,11 +56,9 @@ describe('a wall time the clocks make twice or never', () => {
   const at = (wall) => time({ name: 'DTSTART', params: { TZID: 'Europe/Berlin' }, value: wall }).at
 
   it('is the first time it happens when the clocks are put back', () => {
-    // 25 October 2026, 02:30, is 00:30 UTC in summer time and 01:30 UTC in winter time.
     expect(at('20261025T023000')).toBe('2026-10-25T00:30:00.000Z')
     expect(at('20261025T033000')).toBe('2026-10-25T02:30:00.000Z')
     expect(at('20261025T013000')).toBe('2026-10-24T23:30:00.000Z')
-    // 29 March 2026, 02:30, does not happen.
     expect(at('20260329T023000')).toBe('2026-03-29T01:30:00.000Z')
     expect(at('20260329T033000')).toBe('2026-03-29T01:30:00.000Z')
     expect(at('20260329T013000')).toBe('2026-03-29T00:30:00.000Z')
@@ -73,7 +69,6 @@ describe('time', () => {
   it('reads UTC, all-day and floating times', () => {
     expect(time(line('20261022T080000Z'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })
     expect(time(line('20261022', { VALUE: 'DATE' }))).toEqual({ at: '2026-10-22', allDay: true })
-    // Floating is this Mac's time, which the tests keep in Berlin.
     expect(time(line('20261022T100000'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })
   })
 
@@ -101,7 +96,6 @@ describe('time', () => {
   })
 
   it('reads a zone that lists its old rules by the rules in force', () => {
-    // Eastern time as older calendars give it: the rules until 2006 (April to October), and those from 2007 (March to November).
     const eastern = components(crlf([
       'BEGIN:VCALENDAR', 'BEGIN:VTIMEZONE', 'TZID:Eastern Standard Time',
       'BEGIN:STANDARD', 'DTSTART:19671029T020000', 'RRULE:FREQ=YEARLY;UNTIL=20061029T060000Z;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'END:STANDARD',
@@ -111,11 +105,9 @@ describe('time', () => {
       'END:VTIMEZONE', 'END:VCALENDAR',
     ]))[0].children
     const at = (wall) => time(line(wall, { TZID: 'Eastern Standard Time' }), eastern).at
-    // The last Sunday of October is no longer when summer time ends: it is still summer time on the 30th.
     expect(at('20261030T120000')).toBe('2026-10-30T16:00:00.000Z')
     expect(at('20261102T120000')).toBe('2026-11-02T17:00:00.000Z')
     expect(at('20260320T120000')).toBe('2026-03-20T16:00:00.000Z')
-    // Before the new rules, the old ones.
     expect(at('20050405T120000')).toBe('2005-04-05T16:00:00.000Z')
     expect(at('20051030T120000')).toBe('2005-10-30T17:00:00.000Z')
   })

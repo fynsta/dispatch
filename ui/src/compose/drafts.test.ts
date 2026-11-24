@@ -59,7 +59,6 @@ describe('signatures', () => {
   it('leaves the text alone when the old signature is gone', () => {
     expect(swapSignature('Hello\n\n-- \nEdited', 'Old', 'New')).toBe('Hello\n\n-- \nEdited')
     expect(swapSignature('Hello', undefined, 'New')).toBe('Hello')
-    // A reply with nothing written yet takes the new one above the quote, as one begun from that address would have.
     expect(swapSignature('\n\nOn Monday, Anna wrote:\n> Hi', undefined, 'New')).toBe(`${signatureBlock('New')}\n\nOn Monday, Anna wrote:\n> Hi`)
   })
 
@@ -133,7 +132,6 @@ describe('replyDraft', () => {
   it('does not stack Re: or Fwd: on German prefixes', () => {
     for (const subject of ['AW: Lunch', 'Antwort: Lunch', 'SV: Lunch', 'Re[2]: Lunch', 'Re : Lunch']) expect(replyDraft('reply', message({ subject }), account).subject).toBe(subject)
     for (const subject of ['WG: Lunch', 'FW: Lunch', 'TR: Lunch']) expect(replyDraft('forward', message({ subject }), account).subject).toBe(subject)
-    // A reply to a forward, and the other way round, still say so.
     expect(replyDraft('reply', message({ subject: 'WG: Lunch' }), account).subject).toBe('Re: WG: Lunch')
     expect(replyDraft('forward', message({ subject: 'AW: Lunch' }), account).subject).toBe('Fwd: AW: Lunch')
     expect(replyDraft('reply', message({ subject: 'Reunion' }), account).subject).toBe('Re: Reunion')
@@ -198,7 +196,6 @@ describe('replyDraft', () => {
     expect(draft.cc).toBe('')
     expect(draft.inReplyTo).toBeUndefined()
     expect(draft.references).toBeUndefined()
-    // Plain text too goes below what is written, keeping its lines, so the composer shows it as it shows formatted mail.
     expect(draft.text).toBe('\n\n-- \nSig')
     expect(draft.quote).toBe(
       `<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(m)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;</p><div style="white-space:pre-wrap">Line one\nLine two</div>`,
@@ -301,7 +298,6 @@ describe('identities', () => {
   it('copies nobody of yours on reply all, and each person once', () => {
     const alias = { name: 'Me', address: 'Me@Alias.com' }
     const sales = { name: 'Sales', address: 'sales@example.com' }
-    // Sent to the account's own address first, so the reply goes from it, and to its alias and Sales besides.
     const m = message({ to: [me, alias, ben], cc: [sales, { name: 'Ben', address: 'BEN@example.com' }, carla, carla] })
     expect(identityFor(m, account, identities)).toBeUndefined()
     const draft = replyAs('all', m, account, identities, {})

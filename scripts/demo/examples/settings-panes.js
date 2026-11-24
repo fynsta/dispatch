@@ -1,5 +1,3 @@
-// Stills of Settings' panes of sources and of Booking: Calendars, Tasks and People, each a card of SourceRows, and
-// Booking's hours and days off picked with the app's TimePicker and DatePicker. Run with SHOTS=<folder>.
 async ({ sleep, until, $, keydown, click, typeIn, button, servers, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

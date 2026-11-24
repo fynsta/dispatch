@@ -1,6 +1,3 @@
-// A feed with 68 unread posts, more than the list's first page of 50: reading them counts all 68 at the top, and J goes
-// on past the fiftieth as the rest loads. Then ⌘K turns the feed round, oldest first; Settings → Feeds is a section of
-// its own, and a right-click on a feed manages it.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, menu, paletteItems }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

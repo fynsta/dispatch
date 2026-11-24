@@ -10,7 +10,6 @@ async function pkpass(pass) {
   return Buffer.from(await (await zip.close()).arrayBuffer())
 }
 
-// A boarding pass's barcode as SWISS writes it: one leg, ZRH to LHR on LX 282, day 95 of the year, seat 12A.
 const BCBP = 'M1MORGAN/ALEX         EMWB4TD ZRHLHRLX 0282 095Y012A0045 100'
 const SENT = '2026-04-03T06:00:00Z'
 
@@ -30,7 +29,6 @@ describe('passesOf', () => {
 describe('fromBcbp', () => {
   it('reads each leg of a barcode', () => {
     expect(fromBcbp(BCBP, SENT)).toEqual([{ airline: 'LX', number: '0282', from: { code: 'ZRH' }, to: { code: 'LHR' }, departs: '2026-04-05', reference: 'MWB4TD', seat: '12A' }])
-    // Sent in late December, day 3 is the next January's.
     expect(fromBcbp(BCBP.replace('095Y', '003Y'), '2026-12-30T10:00:00Z')[0].departs).toBe('2027-01-03')
     const two = 'M2MORGAN/ALEX         EMWB4TD ZRHDOHQR 0124 095Y012A0045 100MWB4TD DOHMNLQR 0932 096Y030C0046 100'
     expect(fromBcbp(two, SENT).map((l) => `${l.airline}${l.number} ${l.from.code}-${l.to.code} ${l.departs}`)).toEqual(['QR0124 ZRH-DOH 2026-04-05', 'QR0932 DOH-MNL 2026-04-06'])
@@ -52,7 +50,6 @@ describe('fromPass', () => {
         flightNumber: 282,
         departureAirportCode: 'ZRH',
         destinationAirportCode: 'LHR',
-        // In UTC, which is 10:40 in Zürich and 11:25 in London.
         currentDepartureDate: '2026-04-05T08:40:00Z',
         currentArrivalDate: '2026-04-05T10:25:00Z',
         confirmationNumber: 'MWB4TD',

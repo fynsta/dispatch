@@ -31,7 +31,6 @@ export const calendarsSection: SectionEntry = {
   ],
 }
 
-/** Dialog to subscribe to a calendar by the URL of an .ics file or webcal:// link. */
 export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
   return (
     <SubscribeForm
@@ -50,10 +49,6 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
   )
 }
 
-/**
- * Settings list of calendars: Google and Microsoft accounts', IMAP accounts' (found on the host's CalDAV server on request)
- * and subscriptions. Each can be renamed, recolored, hidden, refetched or, for subscriptions, unfollowed.
- */
 export function CalendarSettings({
   accounts,
   calendars,
@@ -69,28 +64,20 @@ export function CalendarSettings({
   onChanged,
 }: {
   accounts: Account[]
-  /** Null until they are first fetched. */
   calendars: CalendarInfo[] | null
-  /** Second time zone shown beside the week's hours; '' for none. */
   zone?: string
   onZone: (zone: string) => void
-  /** The day weeks start on, 0 for Sunday. */
   weekStart?: number
   onWeekStart: (day: number) => void
-  /** Whether done tasks are hidden from their days; shown while Tasks are on. */
   doneHidden?: boolean
   onDoneHidden?: (hidden: boolean) => void
-  /** Whether declined events are hidden. */
   declinedHidden?: boolean
   onDeclinedHidden?: (hidden: boolean) => void
   onSubscribe: () => void
-  /** Refetches the calendars and accounts after a change. */
   onChanged: () => Promise<unknown>
 }) {
   const { busy, working, error, failure, run } = useWork(onChanged)
-  // The account whose CalDAV server address is being entered, and the typed address.
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
-  // Google or Microsoft account that must sign in again (to grant calendar access) before its calendars show.
   const needsAccess = failure?.error.access ? failure.key : null
 
   function rename(calendar: CalendarInfo, name: string) {

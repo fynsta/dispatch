@@ -1,6 +1,3 @@
-// Tasks on their days (TASKS.md, phase 3): in the calendar's week, above the hours, overdue ones on today, to tick off
-// there or open in Tasks; a reminder set from a task's page; and the day beside the mail with its tasks. The seed has a
-// list of tasks on Radicale beside the account's calendar, and tasks on this Mac.
 async ({ sleep, until, $, say, press, keydown, typeIn, click }) => {
   const seen = []
   const body = document.body

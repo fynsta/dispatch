@@ -19,7 +19,6 @@ describe('latestUnread', () => {
   it('lists a conversation once, by its newest message', () => {
     const found = latestUnread([{ account: account('a'), messages: [message(1, { threadId: 't' }), message(2, { threadId: 't' }), message(3)] }], 5, false)
     expect(found.map((m) => m.uid)).toEqual([3, 2])
-    // Without a thread ID, as on most IMAP hosts, a reply is joined by the message it answers.
     expect(latestUnread([{ account: account('a'), messages: [message(1), message(2, { parents: ['<1@x>'] })] }], 5, false).map((m) => m.uid)).toEqual([2])
   })
 

@@ -7,7 +7,6 @@ import { TaskMenu } from './TaskMenu'
 import { Tick } from './TaskPage'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 
-/** Strip above a conversation that has a task: tick ring, the task with its due date, and a link to it in Tasks. */
 export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists: TaskList[]; actions: TaskActions; onOpen: () => void }) {
   const key = useKey()
   const now = new Date()

@@ -1,6 +1,3 @@
-// What a demo left behind, printed by run.sh once it has filmed: the mail that reached Mailpit, or with PROVIDERS=1 the
-// contacts saved and files put at Google and Microsoft; what a seed's Dispatch server holds; the web's images mail
-// loaded (feeds.mjs); and the files Save all saved.
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 

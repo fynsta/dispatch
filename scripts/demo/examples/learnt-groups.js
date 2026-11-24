@@ -1,11 +1,8 @@
-// A group known from mail alone, as a Google Group is: mail from several people that came to you through one address
-// says "to Hiking", the address is suggested as a group, and ⇧L answers it.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
   await until('the inbox', () => subjects().length >= 3)
-  // The copy of mail is made as the inbox shows; the groups it shows are asked for again once it is.
   await until('“to Hiking”', () => $('.list-row .to-group'), 60000)
   await sleep(1000)
   seen.push(`rows: ${[...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent}${r.querySelector('.to-group') ? ` (${r.querySelector('.to-group').textContent})` : ''}`).join(' | ')}`)

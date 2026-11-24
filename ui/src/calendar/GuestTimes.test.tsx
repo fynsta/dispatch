@@ -8,7 +8,6 @@ import type { FreeBusy } from '../../../server/api/calendar.js'
 const me = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }
 const anna = { name: 'Anna', address: 'anna@example.com' }
 const ben = { name: '', address: 'ben@elsewhere.org' }
-// A time tomorrow, here.
 const at = (hour: number, minutes = 0) => {
   const d = new Date()
   d.setDate(d.getDate() + 1)

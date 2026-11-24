@@ -1,6 +1,3 @@
-// Stills of how days and times read after they were made one rule, and of the event editor's All day switch.
-//
-//   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/day-words-stills.js
 async ({ sleep, until, $, keydown, palette, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

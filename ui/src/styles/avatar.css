@@ -1,5 +1,3 @@
-/* A person's initials on their colour, covered by their picture once it has loaded; a feed's icon; small and large. */
-
 .avatar {
   position: relative;
   overflow: hidden;
@@ -21,7 +19,6 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-/* A site's icon shows at once, at its own size, where a person's picture waits to have loaded over their letters. */
 .avatar.feed-avatar img {
   position: static;
   width: 24px;
@@ -40,7 +37,6 @@
   font-size: 10px;
 }
 
-/* The picture stays hidden until it has loaded, so a person without one keeps the initials. */
 .avatar img {
   position: absolute;
   inset: 0;

@@ -10,13 +10,10 @@ import type { Task } from '../../../server/api/tasks.js'
 import { dayKey, on } from '../../../server/text/dates.ts'
 import { clock } from '../times'
 
-/** Tasks drawn on their days in the calendar: the data, the actions that change them, and opening one in Tasks. */
 export type CalendarTasks = { data: TaskData | null; actions: TaskActions; onOpen: (task: Task) => void }
 
-/** Drag data type carrying a task's ID, for a calendar day to accept the drop. */
 const TASK_DRAGGED = 'application/x-dispatch-task'
 
-/** Drop handlers for a calendar day: a dropped task becomes due that day, keeping its time of day. */
 export function takesTasks(day: Date, { data, actions }: CalendarTasks): Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDrop'> {
   return {
     onDragOver: (e) => e.dataTransfer.types.includes(TASK_DRAGGED) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'move')),
@@ -32,7 +29,6 @@ export function takesTasks(day: Date, { data, actions }: CalendarTasks): Pick<HT
   }
 }
 
-/** A day's tasks in the calendar or the day panel, above the hours next to the all-day events: each has a tick ring, a click shows it in Tasks, and dragging it to another day (see `takesTasks`) makes it due then. */
 export function DayTasks({ day, tasks: { data, actions, onOpen }, accounts }: { day: Date; tasks: CalendarTasks; accounts: Account[] }) {
   const now = new Date()
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)

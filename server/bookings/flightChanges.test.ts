@@ -7,7 +7,6 @@ import * as cache from '../mail/cache.ts'
 import { changesFor, historyOf, inFull, withChanges } from './flightChanges.ts'
 
 const flight = (over = {}) => ({ airline: 'LX', number: '1902', from: { code: 'ZRH' }, to: { code: 'FCO' }, departs: '2026-11-20T10:40', arrives: '2026-11-20T12:10', ...over })
-// A mail of flights as flightsBesides gives it, from SWISS unless it says otherwise.
 const said = (id, sent, { booked = [], cancelled = [], codes = [], named = [], address = 'service@swiss.test' } = {}) => ({
   mail: { messageId: id, accountId: 'a1', subject: id, from: address, date: sent },
   address,
@@ -38,7 +37,6 @@ describe('what became of a flight, as the mail after it says', () => {
     expect(of(booking, [cancel('2026-11-20')]).change).toEqual({ mail: cancel().mail, cancelled: true })
     expect(of(booking, [cancel(null)]).change?.cancelled).toBe(true)
     expect(of(booking, [cancel('2026-11-27')]).change).toBeUndefined()
-    // Booked again after, as it was, it holds.
     expect(of(booking, [cancel(null), said('rebooked', '2026-10-06', { booked: [flight()] })]).change).toBeUndefined()
   })
 
@@ -91,7 +89,6 @@ describe('mail of the same booking', () => {
   it('is mail with the code the booking’s sender gives for the flight', () => {
     const vouches = said('notice', '2026-10-05', { named: ['LX1902'], codes: ['RKTVNX'] })
     expect(of(booking, [vouches, moved({ codes: ['RKTVNX'] })]).change?.arrives).toBe('2026-11-20T12:40')
-    // Not where that mail names another flight.
     expect(of(booking, [{ ...vouches, named: ['LX1738'] }, moved({ codes: ['RKTVNX'] })]).change).toBeUndefined()
   })
 })
@@ -115,7 +112,6 @@ describe('what became of a message’s flights, from the copy of mail', () => {
     const [moved] = withChanges('a1', opened, [flight()])
     expect(moved.change).toEqual({ mail: { messageId: '<moved@swiss.test>', accountId: 'a1', subject: 'Your new departure time', from: 'SWISS', date: '2026-10-05T09:00:00.000Z' }, departs: '2026-11-20T11:40', arrives: '2026-11-20T13:10' })
     expect(moved.was).toMatchObject({ mail: { messageId: '<offer@swiss.test>' }, departs: '2026-11-20T09:00', arrives: '2026-11-20T10:30' })
-    // Once the mail that moved it is gone, it says nothing of it.
     cache.remove('a1', 'INBOX', [3])
     expect(withChanges('a1', opened, [flight()])[0].change).toBeUndefined()
   })
@@ -162,13 +158,11 @@ describe('flights Gmail’s events say a message means, in full from other mail 
   })
   afterEach(() => cache.close())
 
-  // Gotogate's mail, booking both flights in full, the first landing in Doha at `inDoha`, the second at `lands`.
   const gotogate = (uid, date, leaves, lands, inDoha = '23:30') => ({
     uid, messageId: `<gotogate-${uid}@gotogate.test>`, date, subject: 'Your Flight Schedule Has Changed', seen: true,
     from: { name: 'Gotogate', address: 'no-reply@gotogate.test' }, to: [],
     body: `QR 124\nZRH\nDOH\n11 November 2026\n15:10 - ${inDoha}\n\nQR 306\nDOH\nHKG\n12 November 2026\n${leaves} - ${lands}`,
   })
-  // What Booking.com's mail says: the flights' numbers and when the whole trip leaves and lands.
   const trip = (lands) => `Mi., 11. Nov. · 15:10 - Do., 12. Nov. · ${lands}\nQatar Airways · QR124, QR 306`
   const booking = (sent, text) => ({ messageId: `<booking-${sent}@booking.test>`, sent, text })
   const made = [

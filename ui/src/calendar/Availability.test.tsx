@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Availability } from './Availability'
 
-// Wednesday 21 October 2026, 10:00 in Berlin; free from Thursday to Friday next week, Saturdays and Sundays not.
 const NOW = new Date('2026-10-21T08:00:00Z')
 const free = ['2026-10-22', '2026-10-23', '2026-10-26', '2026-10-27'].flatMap((day) => [
   { start: `${day}T08:00:00.000Z`, end: `${day}T08:30:00.000Z` },

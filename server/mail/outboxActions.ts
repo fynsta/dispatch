@@ -5,17 +5,6 @@ import { t, tn } from '../text/words.ts'
 import type { Taken } from './gmail-copy.ts'
 import type { Folder, Moved as ApiMoved } from '../api/mail.js'
 
-/*
- * What the outbox (outbox.ts) keeps to do at the servers, and what each kind of action names: its folders, its UIDs and
- * what it is called in the list of what waits.
- * Actions that name messages by UID ('flag', 'move', 'restore', 'discard') store `uidvalidity`, the folder's
- * UIDVALIDITY in the cache at that time; if the server's value has changed by the time they run, the UIDs refer to
- * other messages and the action is refused.
- * On Gmail, where a message is in every folder of its labels at once, its other copies change with it (gmail-copy.ts),
- * and an action that names messages stores `gmail`, { roles, states }, the state before the action, to restore it if
- * cancelled.
- */
-
 export type Flag = '\\Seen' | '\\Flagged' | '\\Answered' | '$Forwarded' | '$MDNSent'
 
 export type To = { role?: string; path?: string; forGood?: boolean }
@@ -26,49 +15,26 @@ export type Moved = ApiMoved & { queued?: string }
 
 export type Back = { was: number | null; uid: number | null }
 
-/** Fields every action stores; `offline` marks one stored while the server couldn't be reached, `wake` a snoozed conversation waking, which can't be cancelled. */
 type Kept = { id: string; at: string; accountId: string; offline?: boolean; uidvalidity?: string | null; gmail?: Taken; subjects?: string[]; wake?: boolean }
-/** Flags set or cleared; a UID is null once its placeholder never got a server UID. */
 export type FlagAction = Kept & { kind: 'flag'; folder: string; uids: (number | null)[]; flag: Flag; value: boolean }
-/**
- * Messages moving from `folder` to `destination`; `to` is as mail.move takes it. In the cache each message sits in
- * `destination` under `uid`: a placeholder (a negative UID) until the server assigns one, or the existing UID where the
- * cache already has it there (`kept`, e.g. Gmail's All Mail holding inbox mail). A move to the folder they are already
- * in deletes them permanently.
- */
 export type MoveAction = Kept & { kind: 'move'; folder: string; to: To; destination: string; messages: { was: number | null; uid: number; messageId: string | null; kept?: boolean }[] }
-/** Undo of a move the server already did: the record mail.move returned, each message sitting in `to` under placeholder UID `stand`. */
 type RestoreAction = Kept & { kind: 'restore'; move: { from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null; stand: number }[] }; keep: boolean }
-/** A saved draft being deleted; with `read` it is first read from the server, for Undo, because the cache doesn't hold it. */
 type DiscardAction = Kept & { kind: 'discard'; folder: string; uid: number | null; read?: boolean }
-/** Trash cleared: everything in it on the server is permanently deleted. */
 type EmptyAction = Kept & { kind: 'empty'; folder: string }
-/** A Gmail label color set through Gmail's API; until then the folder list already shows it. */
 type ColorAction = Kept & { kind: 'color'; path: string; color: string | null }
-/** Gmail labels added to and removed from conversations, as mail.label takes them. */
 type LabelAction = Kept & { kind: 'label'; conversations: Thread[]; add: string[]; remove: string[] }
-/**
- * Folder actions: create; rename or move a folder with its subfolders (`moved` holds the path changes, as
- * mail.renameFolder returns them); or delete a folder with its subfolders (`paths` deepest first, `folders` as the
- * folder list had them, to restore on cancel). The account's stored folder list changes with the action, and the cached
- * mail moves or is removed.
- */
 type MakeAction = Kept & { kind: 'make'; path: string }
 type RenameAction = Kept & { kind: 'rename'; from: string; to: string; moved: { from: string; to: string }[] }
 type DeleteAction = Kept & { kind: 'delete'; paths: string[]; folders: Folder[] }
 export type Action = FlagAction | MoveAction | RestoreAction | DiscardAction | EmptyAction | ColorAction | LabelAction | MakeAction | RenameAction | DeleteAction
-/** An action as passed in for storing: without its ID and timestamp, which keeping gives it. */
 export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' | 'at'> : never
 
 export const changesFolders = (action: Action) => ['make', 'rename', 'delete'].includes(action.kind)
 
-/** Whether an action acts on a folder as a whole: it makes, renames, deletes or empties one. */
 export const affectsWholeFolder = (action: Action) => changesFolders(action) || action.kind === 'empty'
 
-/** Whether an action changes the folder list as it shows: the folders, or a label's color. */
 export const changesFolderList = (action: Action) => changesFolders(action) || action.kind === 'color'
 
-/** The folder paths an action acts on. */
 export function pathsOf(action: Action): string[] {
   if (action.kind === 'flag' || action.kind === 'discard' || action.kind === 'empty') return [action.folder]
   if (action.kind === 'move') return [action.folder, action.destination]
@@ -79,10 +45,6 @@ export function pathsOf(action: Action): string[] {
   return []
 }
 
-/**
- * Folders an action removed messages from in the cache; only the server can restore them once the action won't run.
- * The server's state never changed, so these folders are force-synced, which a STATUS check alone would skip as unchanged.
- */
 export function takenOut(action: Action): string[] {
   if (action.kind === 'discard' || action.kind === 'empty') return [action.folder]
   if (action.kind === 'label') return action.remove
@@ -90,7 +52,6 @@ export function takenOut(action: Action): string[] {
   return []
 }
 
-/** The UIDs in `path` of the messages an action changes there, including Gmail copies. */
 export function uidsIn(action: Action, path: string) {
   const uids: (number | null | undefined)[] = (action.gmail?.states ?? []).flatMap((s) => (s.at && path in s.at ? [s.at[path]] : []))
   if ((action.kind === 'flag' || action.kind === 'discard') && action.folder === path) uids.push(...(action.kind === 'flag' ? action.uids : [action.uid]))
@@ -101,11 +62,9 @@ export function uidsIn(action: Action, path: string) {
   return uids
 }
 
-/** The folder whose UIDVALIDITY (`uidvalidity`) applies to an action's UIDs; undefined for actions that don't name UIDs. */
 export const uidFolder = (action: Action) =>
   action.kind === 'flag' || action.kind === 'discard' || action.kind === 'move' ? action.folder : action.kind === 'restore' ? action.move.from : undefined
 
-// Placeholder UID: negative so it never matches a server UID; random so placeholders from before a restart don't collide.
 export const standIn = () => -randomInt(1, 2 ** 31)
 
 const FLAG_NAMES: Record<Flag, [string, string]> = {
@@ -117,7 +76,6 @@ const FLAG_NAMES: Record<Flag, [string, string]> = {
 }
 const ROLE_NAMES: Record<string, string> = { archive: phrase('Archive {which}'), trash: phrase('Delete {which}'), spam: phrase('Mark as spam {which}'), inbox: phrase('Move to Inbox {which}') }
 
-/** A short description of an action for the UI list and notices, in Dispatch's language. */
 export function describe(action: Action): string {
   const many = action.kind === 'restore' ? action.move.messages : action.kind === 'flag' ? action.uids : action.kind === 'move' ? action.messages : action.kind === 'label' ? action.conversations : null
   const n = many?.length ?? 1

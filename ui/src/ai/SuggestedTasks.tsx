@@ -9,10 +9,6 @@ import type { TaskSuggestion } from '../../../server/api/ai.js'
 
 const ARROW_OF: Record<string, string> = { j: 'ArrowDown', k: 'ArrowUp' }
 
-/**
- * ⌘J → Suggest tasks: tasks the AI finds in the conversation. ↑/↓ move, ↵ creates the picked task linked to the
- * conversation, Tab opens it in the new-task line for editing first, Esc closes.
- */
 export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { items: Summary[]; subject: string; onMake: (s: TaskSuggestion) => Promise<void>; onEdit: (s: TaskSuggestion) => void; onClose: () => void }) {
   const [suggestions, setSuggestions] = useState<TaskSuggestion[] | null>(null)
   const [error, setError] = useState<string | null>(null)

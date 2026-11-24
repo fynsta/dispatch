@@ -11,7 +11,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, ClosedLink, Draft } from '../../../server/api/compose.js'
 import type { Contact } from '../../../server/api/people.js'
 
-/** What to confirm before sending, and whether the send is now or at a time still to be picked; `done` also marks the conversation done. */
 export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge; then: 'send' | 'later'; done?: boolean }
 
 type Scope = {
@@ -21,9 +20,7 @@ type Scope = {
   setAsking: React.Dispatch<React.SetStateAction<Asking | null>>
   own: Account | undefined
   fromAddress: string
-  /** Every address the user sends from. */
   ownAddresses: string[]
-  /** Whether to ask before a reply reaches many people or a list, has a mistyped address or an outsider. */
   nudges: boolean
   arriving: string[]
   uploading: Attachment[]
@@ -36,27 +33,19 @@ type Scope = {
   pickFiles: () => void
 }
 
-/** The checks before sending: whether the recipients are addresses, and what to confirm, with the answers that fix it. */
 export function usePreSendQuestions(scope: Scope) {
   const { draft, setDraft, asking, setAsking, own, fromAddress, ownAddresses, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
-  // Questions the user already answered with "send anyway".
   const waived = useRef(new Set<Asking['about']>())
-  // The recipient problem found when sending; cleared when the recipients change.
   const [addressError, setAddressError] = useState('')
 
-  // Editing the message dismisses any pending question.
   useEffect(() => setAsking(null), [draft.text, draft.subject, draft.attachments])
-  // A "send anyway" for oversized files is forgotten when the attachments change.
   useEffect(() => void waived.current.delete('size'), [draft.attachments])
 
-  // Contacts used to detect mistyped addresses, loaded once.
   const [contacts, setContacts] = useState<Contact[]>([])
   useEffect(() => void (nudges && loadContacts().then(setContacts)), [nudges])
 
-  // No-reply recipients (such as a shop's noreply@), confirmed before sending.
   const noReply = useMemo(() => [...new Set(addressedTo(draft).filter(isRobot))], [draft.to, draft.cc, draft.bcc])
 
-  // Exchange refused the last send from this shared mailbox and the draft is from its own address; it may refuse again.
   const refused = own?.sendRefused && (!draft.from || draft.from.toLowerCase() === own.email) ? own : undefined
 
   function addressed() {
@@ -71,10 +60,6 @@ export function usePreSendQuestions(scope: Scope) {
     return false
   }
 
-  /**
-   * The first thing to confirm before sending, if any. Checked in order: a refused shared mailbox, no-reply recipients,
-   * nudges, oversized files, a mentioned but missing attachment, inaccessible linked documents, a missing subject.
-   */
   function concern(): Pick<Asking, 'about' | 'nudge'> | undefined {
     if (!waived.current.has('refused') && refused) return { about: 'refused' }
     if (!waived.current.has('noreply') && noReply.length) return { about: 'noreply' }
@@ -87,13 +72,11 @@ export function usePreSendQuestions(scope: Scope) {
     if (!waived.current.has('subject') && !draft.subject.trim()) return { about: 'subject' }
   }
 
-  /** Answers "send anyway": the question isn't asked again for this message. */
   const waive = (about: Asking['about']) => {
     waived.current.add(about)
     setAsking(null)
   }
 
-  /** Dismisses the question, changes the draft as `change` says and returns to writing. */
   function answer(change: (d: Draft) => Draft) {
     setAsking(null)
     setDraft(change)
@@ -107,14 +90,11 @@ export function usePreSendQuestions(scope: Scope) {
     if (largest) answer((d) => withoutFile(d, largest))
   }
 
-  // Applies the current nudge's fix; undefined when the nudge has no fix.
   const nudgeFixed = asking?.nudge && fixed(draft, asking.nudge)
   const fixNudge = nudgeFixed ? () => answer((d) => ({ ...d, ...nudgeFixed })) : undefined
 
-  /** Dismisses the question and focuses the field where the problem can be fixed (or opens the file picker). */
   function backTo(where: 'body' | 'subject' | 'files') {
     setAsking(null)
-    // Focus the body so keys keep working in the composer after the file picker closes.
     const field = where === 'subject' ? subject : body
     field.current?.focus()
     if (where === 'files') pickFiles()

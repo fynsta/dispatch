@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
-// The tests run as on a Mac; these load the UI as Windows has it, where ⌘ is Ctrl.
 async function onWindows<T>(run: () => Promise<T>) {
   vi.resetModules()
   Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true })

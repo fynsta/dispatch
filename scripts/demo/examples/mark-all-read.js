@@ -1,5 +1,3 @@
-// Today among the feeds' own views, and Mark all read from the right-click menu of a folder of feeds, of Today and of the
-// rest, or from ⌘K for what shows; Z marks them unread again. The seed's feeds are served on this Mac by feeds.mjs.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, rightClick, menu, menuItem, paletteItems }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
@@ -9,7 +7,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, rightClic
       .join(' | ')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
-  /** Right-clicks `el` and picks `choice` from its menu. */
   async function menu(el, choice, name) {
     await rightClick(el)
     await sleep(900)

@@ -14,25 +14,12 @@ import { t } from '../text/words.ts'
 import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
 import { AI_PROVIDERS } from './providers.ts'
 
-/*
- * Talks to a language model with the user's own key: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API
- * (Ollama, LM Studio). Requests go straight from here to the provider.
- * Settings → AI stores { on, provider, model, quick (a cheaper model for summaries and search, else `model`), url, style,
- * left: [account IDs never sent], usage: { 'YYYY-MM': { input, output, models: { [model]: { input, output, cost } } } } }
- * as `ai` in the settings, and the key separately as the secret `ai:<provider>`. A model may be given by family name
- * ("Opus"), which stands for the newest model the provider lists (`resolve`). AI.md has the design.
- */
-
 export type Tokens = { input: number; output: number }
 export type ModelUse = Tokens & { cost: number | null }
 export type MonthUse = Tokens & { models?: Record<string, ModelUse> }
 export type AiConfig = { on?: boolean; provider?: AiProvider; model?: string | null; quick?: string | null; url?: string; style?: string; left?: string[]; usage?: Record<string, MonthUse> }
 export type Listed = { id: string; name?: string; created: number }
 
-/**
- * Anthropic's list prices in dollars per million input and output tokens, as of October 2026. Haiku 5.5 costs more for a
- * prompt over 100,000 tokens. Other providers' prices aren't kept, so their use is counted in tokens only.
- */
 const PRICES: Record<string, [ number, number, { over: number; price: [ number, number ] }? ]> = {
   'claude-fable-5-1': [10, 50],
   'claude-fable-5': [10, 50],
@@ -56,7 +43,6 @@ const keyOf = (provider: AiProvider) => keyAt(secretId(provider))
 
 const baseFor = ({ provider, url }: Pick<AiConfig, 'provider' | 'url'>) => baseOf(url, provider && AI_PROVIDERS[provider]?.url)
 
-/** Null when AI can be asked (on, with a provider, a model, and a key or server address); else the reason, for the user. */
 function readiness(c = config()) {
   if (!c.on) return t('AI is off. Settings → AI turns it on.')
   if (!c.provider || !AI_PROVIDERS[c.provider]) return t('Pick a provider in Settings → AI.')
@@ -66,7 +52,6 @@ function readiness(c = config()) {
   return null
 }
 
-/** What Settings → AI shows. The key appears only as its last four characters. */
 export function state() {
   const c = config()
   const key = c.provider ? keyOf(c.provider) : null
@@ -85,13 +70,8 @@ export function state() {
   }
 }
 
-/**
- * The month's token use in total and per model, biggest first, with the cost at list prices. A model's `cost` is null when
- * its price is unknown; `priced` is true when every model's price is known.
- */
 function usageOf(used: Partial<MonthUse> = {}): AiState['usage'] {
   const models: AiState['usage']['models'] = Object.entries(used.models ?? {}).map(([model, m]) => ({ model, input: m.input, output: m.output, cost: m.cost ?? null }))
-  // Tokens counted before per-model counting existed have no model and no price.
   const rest = { input: (used.input ?? 0) - models.reduce((n, m) => n + m.input, 0), output: (used.output ?? 0) - models.reduce((n, m) => n + m.output, 0) }
   if (rest.input > 0 || rest.output > 0) models.push({ model: null, ...rest, cost: null })
   models.sort((a, b) => b.input + b.output - (a.input + a.output))
@@ -104,10 +84,6 @@ function usageOf(used: Partial<MonthUse> = {}): AiState['usage'] {
   }
 }
 
-/**
- * Applies changes from Settings → AI. A non-empty `key` is saved for the current provider, an empty one removes it.
- * Switching provider selects that provider's saved key and default models.
- */
 export function change({ key, ...changes }: AiChanges) {
   const before = config()
   const next = { ...before }
@@ -120,14 +96,12 @@ export function change({ key, ...changes }: AiChanges) {
   }
   for (const field of (['model', 'quick', 'url', 'style'] as const)) if (typeof changes[field] === 'string') next[field] = changes[field].trim()
   if (Array.isArray(changes.left)) next.left = changes.left.map(String)
-  // A different key or address may list different models.
   if (key !== undefined || next.url !== before.url) lists.clear()
   updateSettings({ ai: next })
   if (typeof key === 'string' && next.provider) keepKey(secretId(next.provider), key)
   return state()
 }
 
-/** Throws an error with a message for the user unless AI may be used for mail from `accountId`. */
 export function allow(accountId?: string) {
   const why = readiness()
   if (why) throw refusal(409, why)
@@ -137,19 +111,13 @@ export function allow(accountId?: string) {
   }
 }
 
-/** The accounts AI may read: all but those left out in Settings → AI. */
 export const readable = () => listAccounts().filter((account) => !config().left?.includes(account.id))
 
-/** Whose mail `items` are, once AI may read every account they are in (`allow` refuses otherwise). */
 export function ownerOf(items: { accountId: string }[]) {
   for (const id of new Set(items.map((item) => String(item.accountId)))) allow(id)
   return findAccount(items[0].accountId) ?? readable()[0] ?? { id: '', email: '' }
 }
 
-/**
- * Streams the model's text for `system` and `prompt`, using the quick model when `quick` is set and one is configured.
- * `feature` names the caller in the log, which records provider, model and token counts but never the content.
- */
 export async function* ask({ system, prompt, feature, quick = false, maxTokens = 16000 }: { system: string; prompt: string; feature: string; quick?: boolean; maxTokens?: number }, signal?: AbortSignal) {
   allow()
   const c = await modelFor(quick)
@@ -171,13 +139,11 @@ async function modelFor(quick: boolean) {
   return { ...settled, model: await resolve(settled, (quick && settled.quick?.trim()) || settled.model) }
 }
 
-/** What `tokens` would cost with the model `ask` would use, as `costOf` says. */
 export async function costFor(tokens: Tokens, quick = false) {
   allow()
   return costOf(await modelFor(quick), tokens)
 }
 
-/** Adds a request's tokens, and its cost where known, to this month's use of the model that answered. */
 function count({ provider, url, model }: AiConfig & { model: string }, { input = 0, output = 0 }: Partial<Tokens>) {
   const c = config()
   const usage = c.usage ?? {}
@@ -188,7 +154,6 @@ function count({ provider, url, model }: AiConfig & { model: string }, { input =
   updateSettings({ ai: { ...c, usage: { ...usage, [thisMonth()]: { input: monthUse.input + input, output: monthUse.output + output, models: { ...monthUse.models, [model]: modelUse } } } } })
 }
 
-/** A request's cost in dollars at list prices: 0 for a local server, null where the price is unknown. */
 export function costOf({ provider, url, model }: Pick<AiConfig, 'provider' | 'url'> & { model: string }, { input, output }: Tokens) {
   if (provider === 'other') return url && isLoopback(hostIn(url) ?? '') ? 0 : null
   if (provider !== 'anthropic') return null
@@ -198,25 +163,19 @@ export function costOf({ provider, url, model }: Pick<AiConfig, 'provider' | 'ur
   return (input * sent + output * written) / 1e6
 }
 
-/** The whole text of `ask`, once it has finished. */
 export async function answer(request: Parameters<typeof ask>[0], signal?: AbortSignal) {
   let text = ''
   for await (const part of ask(request, signal)) text += part
   return text
 }
 
-/** The IDs of the models the key may use, fetched fresh (which also proves the key works). Throws a message for the user. */
 export async function models() {
   const c = config()
   const listing = await listed(c, true)
-  // OpenAI and other servers list in no useful order, so sort alphabetically; the rest stay newest first.
+  // OpenAI and other servers list in no useful order.
   return c.provider === 'openai' || c.provider === 'other' ? listing.map((m) => m.id).sort() : listing.map((m) => m.id)
 }
 
-/**
- * What Settings → AI offers to pick from, from the list `models` fetched: display names by model ID, and each provider
- * family with the model it currently stands for.
- */
 export function catalog() {
   const c = config()
   const listing = lists.last(listKey(c)) ?? []
@@ -227,9 +186,8 @@ export function catalog() {
   return { names: (Object.fromEntries(listing.filter((m) => m.name).map((m) => [m.id, m.name])) as Record<string, string>), families, resolved: { model: known(c, c.model), quick: known(c, c.quick) } }
 }
 
-// Each provider's model list, newest first, listed again after six hours; the last one names models meanwhile.
-const LISTED_FOR = 6 * 60 * 60 * 1000
-const lists = expiring<string, Listed[]>(LISTED_FOR, { stale: true })
+const MODEL_LIST_FRESH_FOR = 6 * 60 * 60 * 1000
+const lists = expiring<string, Listed[]>(MODEL_LIST_FRESH_FOR, { stale: true })
 const listKey = (c: AiConfig) => `${c.provider} ${baseFor(c)}`
 
 async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
@@ -260,7 +218,6 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
   return found
 }
 
-/** Sort order, newest first: by creation time when both models have one, else by version number in the ID; shorter IDs first on a tie. */
 function newer(a: Listed, b: Listed) {
   if (a.created !== b.created && a.created && b.created) return b.created - a.created
   const [va, vb] = [versionOf(a.id), versionOf(b.id)]
@@ -268,13 +225,10 @@ function newer(a: Listed, b: Listed) {
   return wordsOf(a.id).length - wordsOf(b.id).length
 }
 
-// The version numbers in a model ID, ignoring dates; and the lowercase words of a name ("Claude Opus 5.5", claude-opus-5-5).
 const versionOf = (id: string) => (id.match(/\d+/g) ?? []).filter((n) => n.length < 6).map(Number)
 const wordsOf = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-// Models that don't write text or aren't meant to last. A family stands for one only when it has no other match.
-const SPECIAL = /preview|exp|image|audio|tts|embed|vision|realtime|transcri|search|live|computer|codex|instruct|moderation|whisper|dall-?e|guard/
+const NOT_PLAIN_TEXT_MODEL = /preview|exp|image|audio|tts|embed|vision|realtime|transcri|search|live|computer|codex|instruct|moderation|whisper|dall-?e|guard/
 
-/** The newest listed model whose ID or name contains every word of `name`. */
 function newest(listing: Listed[], name: string) {
   const words = wordsOf(name)
   if (!words.length) return null
@@ -283,13 +237,11 @@ function newest(listing: Listed[], name: string) {
     return words.every((w) => all.includes(w))
   }
   const matching = listing.filter(has)
-  return matching.find((m) => !SPECIAL.test(m.id)) ?? matching[0] ?? null
+  return matching.find((m) => !NOT_PLAIN_TEXT_MODEL.test(m.id)) ?? matching[0] ?? null
 }
 
-/** Whether `name` is a family name ("Opus", "Claude Opus") rather than a model ID ("claude-opus-5-5"). */
 const isFamily = (name: string) => /\s/.test(name.trim()) || !/\d/.test(name)
 
-/** The model ID to request for `name`: `name` itself if it is an ID or a listed model, else the newest model it stands for. */
 async function resolve(c: AiConfig, name: string) {
   if (!name || !isFamily(name)) return name
   const listing = await listed(c).catch(() => [])
@@ -297,7 +249,6 @@ async function resolve(c: AiConfig, name: string) {
   return newest(listing, name)?.id ?? fallbackOf(c, name) ?? name
 }
 
-/** The model ID a family name stands for, from the cached list or the built-in fallbacks; null if `name` is an ID. */
 function known(c: AiConfig, name: string | null | undefined) {
   if (!name || !isFamily(name)) return null
   const listing = lists.last(listKey(c)) ?? []
@@ -307,16 +258,12 @@ function known(c: AiConfig, name: string | null | undefined) {
 
 const fallbackOf = (c: AiConfig, name: string) => Object.entries(c.provider ? AI_PROVIDERS[c.provider].families : {}).find(([family]) => wordsOf(family).join(' ') === wordsOf(name).filter((w) => w !== 'claude').join(' '))?.[1] ?? null
 
-// One stream per provider, yielding { text } chunks and a final { usage }.
-
 export type Asking = AiConfig & { provider: AiProvider; model: string; base: string; key: string | null }
 export type Prompt = { system: string; prompt: string; maxTokens: number }
 export type Stream = (c: Asking, request: Prompt, signal?: AbortSignal) => AsyncGenerator<{ text?: string; usage?: Tokens }>
 
 const anthropic = (key: string | null, url?: string) => new Anthropic({ apiKey: key, ...(url?.trim() && { baseURL: url.trim() }), maxRetries: 0 })
 
-// Models that accept an effort setting (kept low so text starts sooner), and those whose refusals Anthropic's own API may
-// hand to another model (fallbacks: "default").
 const TAKES_EFFORT = /^claude-(opus|sonnet|haiku|fable)-5/
 const FALLS_BACK = /^claude-(opus-5|opus-5-5|sonnet-5-5|fable-5-1)$/
 
@@ -328,6 +275,7 @@ const STREAMS: Record<AiProvider, Stream> = {
       max_tokens: maxTokens,
       system,
       messages: [{ role: 'user', content: prompt }],
+      // Low effort so text starts sooner.
       ...(TAKES_EFFORT.test(model) && { output_config: { effort: 'low' } }),
       ...(fallback && { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
     }
@@ -373,7 +321,6 @@ const STREAMS: Record<AiProvider, Stream> = {
   },
 }
 
-/** OpenAI's Chat Completions API, which Ollama, LM Studio, OpenRouter and Azure also implement. */
 async function* chat({ provider, base, model, key }: Asking, { system, prompt, maxTokens }: Prompt, signal?: AbortSignal): ReturnType<Stream> {
   const response = await reach(asked(provider), base, `${base}/chat/completions`, {
     method: 'POST',
@@ -404,7 +351,6 @@ const headers = (provider: AiProvider, key: string | null): Record<string, strin
 
 const asked = (provider: AiProvider) => ({ id: provider, name: AI_PROVIDERS[provider].name, own: AI_PROVIDERS[provider].url })
 
-/** What the Anthropic SDK's `error` says to the user, as `asking.ts` words every provider's, asked at `base`. */
 function anthropicError(error: unknown, base: string) {
   if (error instanceof Anthropic.APIUserAbortError) return error
   if (error instanceof Anthropic.APIConnectionError) return unanswered(asked('anthropic'), base)

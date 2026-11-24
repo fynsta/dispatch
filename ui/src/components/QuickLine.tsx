@@ -2,14 +2,8 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { useWork } from '../useWork'
 import { PaletteFrame } from './Palette'
 
-/** How a quick line was sent: ↵, ⌘↵ or Tab. */
 export type Sent = 'enter' | 'command' | 'tab'
 
-/**
- * Something new in one line, as the palette shows it, read as it is typed (`children`, above `hint`): ↵, ⌘↵ and Tab
- * each `onSend` it, and what that throws shows in the hint's place until the line changes; Esc closes. Without `hint`
- * there is nothing to send to, and `children` say why.
- */
 export function QuickLine({
   className,
   icon,
@@ -28,9 +22,7 @@ export function QuickLine({
   label: string
   placeholder: string
   text: string
-  /** Whether what the line starts with is selected, so typing replaces it. */
   selected?: boolean
-  /** The keys that send it, given ↵'s, which turns to a spinner while it goes. */
   hint?: (enter: ReactNode) => ReactNode
   onText: (text: string) => void
   onSend: (how: Sent) => Promise<void> | void
@@ -84,7 +76,6 @@ export function QuickLine({
   )
 }
 
-/** What a quick line reads, as it is typed: a dot in the color of where it goes, what it is called, and the rest. */
 export function QuickRead({ color, what, children }: { color: string; what: ReactNode; children: ReactNode }) {
   return (
     <div className="palette-item quick-line-read" aria-live="polite">

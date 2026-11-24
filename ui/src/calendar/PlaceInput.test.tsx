@@ -5,7 +5,6 @@ import { PlaceInput } from './PlaceInput'
 
 let asked: string[]
 
-// The server answers with the places for what was typed, as the Where field asks.
 beforeEach(() => {
   asked = []
   vi.stubGlobal(
@@ -30,7 +29,6 @@ function setup() {
   return { input: screen.getByRole('textbox', { name: 'Where' }), changes }
 }
 
-// A real keyboard sends `key` and `keyCode`; the field goes by `key`.
 const key = (input: HTMLElement, name: string, keyCode: number) => fireEvent.keyDown(input, { key: name, keyCode })
 
 describe('the place field', () => {

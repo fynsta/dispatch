@@ -1,5 +1,3 @@
-// A name in a message's header shows its person in the panel; and with more than ten of a contact group in To, the
-// composer says they would see each other's addresses, and Move to Bcc puts them where they don't. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, field, recipients, compose }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)

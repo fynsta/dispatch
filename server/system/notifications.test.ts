@@ -30,9 +30,7 @@ describe('toNotify', () => {
   it('keeps quiet of mail a split of the inbox takes', () => {
     const shopping = { id: 's1', name: 'Shopping', query: 'from:shop.example', split: true }
     expect(toNotify({ searches: [shopping] }, account, [anna, shop], writtenTo).messages).toEqual([anna])
-    // And says which split it went to, for clicking it to open it there.
     expect(toNotify({ searches: [{ ...shopping, notify: true }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, { ...shop, split: 's1' }])
-    // Another account's split, and a saved search that doesn't split, leave it alone.
     expect(toNotify({ searches: [{ ...shopping, account: 'a2' }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
     expect(toNotify({ searches: [{ ...shopping, split: false }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
   })

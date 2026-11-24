@@ -104,7 +104,6 @@ describe('compose', () => {
       saveSmime(mine.id, me)
       learn(anna.certificates[0])
       learn(ben.certificates[0])
-      // A secret with hyphens, which base64 never holds, so a key or signature can't spell it by chance.
       const raw = await compose(mine, draft({ cc: 'ben@example.com', encrypt: true, sign: true, text: 'The **code** is Zebra-4711-Okapi' }))
       expect(raw.toString()).toContain('Content-Type: application/pkcs7-mime; smime-type=enveloped-data')
       expect(raw.toString()).not.toContain('Zebra-4711-Okapi')
@@ -217,11 +216,9 @@ describe('compose', () => {
         expect(toBen.envelope.to).toEqual(['ben@example.com'])
         expect(toBen.raw.toString()).not.toMatch(/^Bcc:/im)
         expect((await simpleParser(toBen.raw)).messageId).toBe((await simpleParser(toAnna.raw)).messageId)
-        // Who a copy is encrypted to can be read without its key: Ben's is not among those of Anna's copy.
         expect((await pgp.open(toAnna.raw, { keys: [ben.key] })).security.encrypted.ok).toBe(false)
         for (const own of [me, anna]) expect((await pgp.open(toAnna.raw, { keys: [own.key] })).security.encrypted.ok).toBe(true)
         expect((await simpleParser((await pgp.open(toBen.raw, { keys: [ben.key] })).source)).text.trimEnd()).toBe('The code is Zebra-4711-Okapi')
-        // Only Anna's copy goes to Sent.
         expect(saveToSent).toHaveBeenCalledTimes(1)
         expect(saveToSent.mock.calls[0][1]).toBe(toAnna.raw)
       })
@@ -287,7 +284,6 @@ describe('compose', () => {
     const parsed = await simpleParser(raw)
     expect(parsed.html).toBe(false)
     expect(parsed.text.trim()).toBe('Passt!\n\nOn Monday, Anna wrote:\n> 2. Mai, *wichtig*, __init__ and C:\\_x\n> https://example.com/_a_')
-    // A draft keeps the Markdown, which the composer reads back.
     expect((await simpleParser(await compose(account(), draft({ text }), { forDrafts: true }))).text.trim()).toBe(text)
   })
 
@@ -524,7 +520,6 @@ describe('send', () => {
   describe('Gmail', () => {
     const gmailAccount = () => account({ kind: 'google', email: 'me@gmail.com', smtp: { host: 'smtp.gmail.com', port: 465 } })
     const respond = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    // What was posted to Gmail's upload URL: its metadata and the message.
     function upload(init) {
       const boundary = init.headers['content-type'].match(/boundary=(\S+)/)[1]
       const [, metadata, message] = Buffer.from(init.body).toString().split(`--${boundary}`)
@@ -638,19 +633,15 @@ describe('send', () => {
     const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     sendMime.mockRejectedValueOnce(Object.assign(new Error('No Send As.'), { code: 'ErrorSendAsDenied' }))
     await send(shared, draft())
-    // As Send As first, then from the member's own mailbox with the shared address as From, which Exchange sends on its behalf.
     expect(sendMime.mock.calls.map(([, , from]) => from)).toEqual(['info@company.com', undefined])
-    // From another mailbox, Microsoft asks for Mail.Send.Shared, on its behalf as much as as it.
     expect(accessToken.mock.calls.map(([, scope]) => scope)).not.toContain('https://graph.microsoft.com/Mail.Send')
     expect(accessToken).toHaveBeenLastCalledWith(expect.objectContaining({ id: shared.id }), 'https://graph.microsoft.com/Mail.Send.Shared')
     expect((await simpleParser(sendMime.mock.calls[1][1])).from.value).toEqual([{ name: 'Info', address: 'info@company.com' }])
     const since = listAccounts().find((a) => a.id === shared.id)
     expect([since.sendsOnBehalf, since.sendRefused]).toEqual([expect.stringMatching(/^\d{4}-\d\d-\d\dT/), undefined])
-    // The next goes the same way, and keeps since when.
     sendMime.mockRejectedValueOnce(Object.assign(new Error('No Send As.'), { code: 'ErrorSendAsDenied' }))
     await send(shared, draft())
     expect(listAccounts().find((a) => a.id === shared.id).sendsOnBehalf).toBe(since.sendsOnBehalf)
-    // Once Send As is granted, it goes as the mailbox again.
     await send(shared, draft())
     expect(listAccounts().find((a) => a.id === shared.id).sendsOnBehalf).toBeUndefined()
   })
@@ -663,7 +654,6 @@ describe('send', () => {
     await expect(send(shared, draft())).rejects.toThrow('Your organisation hasn’t let you send from info@company.com, as it or on its behalf.')
     const refused = listAccounts().find((a) => a.id === shared.id).sendRefused
     expect(refused).toMatch(/^\d{4}-\d\d-\d\dT/)
-    // Another failure says nothing of Send As, and leaves it as it was.
     sendMime.mockRejectedValueOnce(new Error('Microsoft answered 500.'))
     await expect(send(shared, draft())).rejects.toThrow('500')
     expect(listAccounts().find((a) => a.id === shared.id).sendRefused).toBe(refused)
@@ -672,7 +662,6 @@ describe('send', () => {
   })
 
   it('sends to those the server takes, and says whom it refused', async () => {
-    // As Nodemailer resolves when the server takes some of the recipients and refuses the rest.
     const refusal = Object.assign(new Error('Recipient command failed: 550 5.1.1 No such mailbox'), { code: 'EENVELOPE', response: '550 5.1.1 No such mailbox', responseCode: 550, recipient: 'bad@example.com' })
     transport.sendMail.mockResolvedValueOnce({ accepted: ['anna@example.com'], rejected: ['bad@example.com'], rejectedErrors: [refusal] })
     const { unsaved } = await send(account(), draft({ to: 'anna@example.com, bad@example.com' }))
@@ -703,7 +692,6 @@ describe('verify', () => {
 })
 
 describe('largest', () => {
-  /** An SMTP server on this Mac whose EHLO says `extensions`, counting those who say it. */
   async function server(extensions) {
     const asked = { times: 0 }
     const listening = createServer((socket) => {

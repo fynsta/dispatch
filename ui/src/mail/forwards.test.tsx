@@ -7,7 +7,6 @@ const nobody = () => false
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
 
-/** What a marked mail shows: before its card, the card's head, and the mail in it. */
 function card(html: string | null) {
   const doc = parse(html!)
   const forwarded = doc.querySelector('.dispatch-forwarded')!

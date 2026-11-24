@@ -1,6 +1,3 @@
-// VIPs and reminders: someone made a VIP from their menu, Settings → Notifications with the VIPs and the preview, and an
-// event given a second reminder. Notifications themselves are the system's, which
-// a film made offscreen can't show; main.test.js has what they say and do.
 async ({ sleep, until, $, say, press, keydown, click, typeIn, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

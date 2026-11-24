@@ -1,5 +1,3 @@
-// Mail that came through a mailing list says which after its sender; ⇧L replies to the list rather than the sender, and
-// ⌘K mutes the whole list: its mail leaves the inbox, and what it sends later goes straight to Done.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, field, recipients, top, setValue, deliver, sent }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)

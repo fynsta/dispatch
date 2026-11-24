@@ -1,17 +1,3 @@
-// dispatch-speech: Apple's speech recognition for Dispatch's dictation, on the Mac (server/voice/voice.js runs it).
-//
-//   dispatch-speech status --locales en-US,de-DE   whether it may be used, and each language's model
-//   dispatch-speech authorize                      asks macOS once whether Dispatch may recognise speech, which
-//                                                  SFSpeechRecognizer needs and SpeechAnalyzer doesn't
-//   dispatch-speech install --locale de-DE         downloads a language's model: { progress } lines, then { done }
-//   dispatch-speech listen --locale de-DE [--words "Anna, Jonas"]
-//                                                  hears 16 kHz mono 16-bit PCM on stdin until it ends, and says what
-//                                                  it hears: { volatile } as it hears it, { final } once it is sure
-//
-// Every line on stdout is JSON; a failure is { error, code }. From macOS 26 it uses SpeechAnalyzer and SpeechTranscriber,
-// before it SFSpeechRecognizer on this Mac alone (requiresOnDeviceRecognition): audio never leaves it either way. It never
-// opens the microphone; Dispatch's page does, and its audio comes here. Built by scripts/build-helpers.sh.
-
 import AVFoundation
 import Foundation
 import Speech
@@ -41,10 +27,8 @@ func authorization() -> String {
   }
 }
 
-/// The audio the page sends: 16 kHz, mono, 16-bit.
 let pcmFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
 
-/// Reads stdin a tenth of a second at a time, handing each piece to `onAudio` as a buffer, and calls `onEnd` when it ends.
 func readInput(onAudio: @escaping (AVAudioPCMBuffer) -> Void, onEnd: @escaping () -> Void) {
   Thread.detachNewThread {
     let input = FileHandle.standardInput
@@ -68,7 +52,6 @@ func readInput(onAudio: @escaping (AVAudioPCMBuffer) -> Void, onEnd: @escaping (
   }
 }
 
-/// Converts the page's audio to the format the recogniser wants.
 final class Converter {
   let converter: AVAudioConverter
   let format: AVAudioFormat
@@ -203,8 +186,7 @@ func listenWithAnalyzer() async {
   _ = await results.result
 }
 
-/// Before macOS 26: SFSpeechRecognizer, on this Mac alone. A task ends at each pause it hears as the end of what was said;
-/// the next one starts with the audio that follows.
+/// Before macOS 26: SFSpeechRecognizer, whose task ends at each pause it hears as the end of what was said.
 func listenWithRecognizer() async {
   guard let recognizer = SFSpeechRecognizer(locale: locale) else { fail("macOS can’t recognise that language.", "unsupported") }
   guard recognizer.supportsOnDeviceRecognition else { fail("Download the language in System Settings → Keyboard → Dictation.", "settings") }
@@ -259,7 +241,6 @@ func listenWithRecognizer() async {
     defer { lock.unlock() }
     return finished >= tasks.count
   }
-  // What was said last is finished, or given up on after ten seconds.
   for _ in 0..<100 {
     if allFinished() { break }
     try? await Task.sleep(nanoseconds: 100_000_000)

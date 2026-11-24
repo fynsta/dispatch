@@ -10,90 +10,52 @@ import { DAY_MS, day, hereZone, later } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { Draft } from './sources.ts'
 
-/*
- * Writes events as iCalendar, for calendars stored that way (CalDAV, see caldav.ts): creating an event, changing it,
- * changing or removing one occurrence of a repeating event, and answering an invitation. Each operation works on the
- * whole resource (a VCALENDAR with the event and its changed occurrences) and preserves whatever it doesn't understand.
- *
- * A draft is what the user gives an event: { summary, location, description, start, end, allDay, timeZone, guests,
- * reminders, repeat }. `start` and `end` are ISO instants, or YYYY-MM-DD dates for all-day events with `end` the day
- * after the last day. `timeZone` is the IANA zone the times were given in, `endTimeZone` the end's zone if different.
- * `guests` are [{ name, address }]. `reminders` are minutes before the start (negative for after it, such as an
- * all-day event's on the day); [] means never, and missing means Dispatch's default: ten minutes before a timed event,
- * none for an all-day one. `repeat` is an RRULE value (see requested.ts), or null for no repeat.
- */
-
 export type Organizer = { name: string; address: string }
 
-// Properties that belong to the series and are not copied onto a changed occurrence.
 const SERIES = ['RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID']
-// Marks an event with no reminders; without it, an event with no VALARM gets Dispatch's default.
 export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
-// Marks an event Gmail created from a mail; other apps can't give it other reminders.
+// An event Gmail created from a mail: other apps can't give it other reminders.
 export const FROM_GMAIL = 'X-DISPATCH-FROM-GMAIL'
-// Marks a Google event whose organizer lets its guests change it.
 export const GUESTS_MODIFY = 'X-DISPATCH-GUESTS-MODIFY'
-// Marks an event of the Birthdays calendar as a birthday (the value, see contacts/details.ts) and, in BIRTHDAY_OF, whose by address.
 export const BIRTHDAY = 'X-DISPATCH-BIRTHDAY'
 export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 
-/** A line with its parameters, quoted where their value needs it. */
 const lineOf = (name: string, params: Record<string, string>, value: string) => line(`${name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${value}`)
-/** What a patch says of an event besides its time, which an event's other occurrences take too. */
 const contentPart = ({ start: _s, end: _e, allDay: _a, timeZone: _t, ...content }: Draft) => content
-/** A copy of a repeating event to stand for one of its occurrences, without what belongs to the series. */
 const occurrenceOf = (master: Component): Component => ({ name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) })
 
-/** Whether the instant is the second time the zone's clock shows that wall time when clocks go back, which a TZID can't express. */
 const isSecond = (instant: number, zone: string | null | undefined) => knownZone(zone) && instantOf(clockMs(instant, zone as string), zone as string) !== Math.floor(instant / 1000) * 1000
 
-/**
- * Where a series that starts at `from` begins once one of its occurrences moves from `was` to `now` (all ms): as far
- * on the clock in `zone` as that occurrence moved, which across a daylight saving change isn't the time elapsed, or by
- * the time elapsed without a known zone. `wall` is that shift on the clock.
- */
 export function movedSeries(from: number, was: number, now: number, zone: string | false | null | undefined) {
   if (!zone || !knownZone(zone)) return { begins: from + now - was, wall: now - was }
   const wall = clockMs(now, zone) - clockMs(was, zone)
   return { begins: instantOf(clockMs(from, zone) + wall, zone), wall }
 }
 
-/**
- * A start or end as an iCalendar line: a date, a wall time in an IANA zone, or else a UTC instant. UTC is also used for
- * the second occurrence of a wall time that repeats when clocks go back, since in the zone it would mean the first.
- */
 export function timeLine(name: string, at: string, { allDay, zone }: { allDay?: boolean; zone?: string | null }) {
   if (allDay) return `${name};VALUE=DATE:${dateValue(at)}`
   const wall = knownZone(zone) && !isSecond(Date.parse(at), zone) && wallIn(Date.parse(at), (zone as string))
   return wall ? `${name};TZID=${zone}:${wall}` : `${name}:${stamp(new Date(at))}`
 }
 
-/** An ATTENDEE line for a guest; RSVP is requested until they answer. */
 const guestLine = ({ name, address }: { name?: string; address: string }, status = 'NEEDS-ACTION') =>
   `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${status}${status === 'NEEDS-ACTION' ? ';RSVP=TRUE' : ''}${cn(name)}:mailto:${address}`
 
 const alarm = (minutes: number) => components(alarmLines(minutes).join('\r\n'))[0]
 
-/** Adds a VTIMEZONE for `zone` to the calendar when a time uses it and the calendar has none yet. */
 function needZone(calendar: Component, zone: string, around: number) {
   if (!knownZone(zone) || calendar.children.some((c) => c.name === 'VTIMEZONE' && text(c, 'TZID') === zone)) return
   const [made] = components(['BEGIN:VCALENDAR', ...zoneBlock(zone, around), 'END:VCALENDAR'].join('\r\n'))
   calendar.children.unshift(made.children[0])
 }
 
-/** The IANA zone of an event's DTSTART when the runtime knows it; kept when the event moves. */
 const zoneOf = (event: Component) => {
   const tzid = tzidOf(first(event, 'DTSTART'))
   return knownZone(tzid) ? (tzid as string) : null
 }
 
-/** The zone a repeating event's days are counted in: its start's zone, or UTC when the start is in UTC; null when floating. */
 export const seriesZone = (master: Component) => zoneOf(master) ?? (first(master, 'RRULE') && first(master, 'DTSTART')?.value.endsWith('Z') ? 'UTC' : null)
 
-/**
- * Applies a draft's fields to a VEVENT: text, time, guests and reminders. `organizer` ({ name, address }) becomes the
- * ORGANIZER once there are guests. Returns whether the time or location changed, which guests are notified about.
- */
 function apply(event: Component, calendar: Component, patch: Draft, { organizer } = ({} as { organizer?: Organizer })) {
   const set = (name: string, raw: string | null) => setLine(event, name, raw)
   let moved = false
@@ -124,7 +86,6 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
     const ownAddress = organizer?.address.toLowerCase()
     event.lines = event.lines.filter((l) => l.name !== 'ATTENDEE')
     const guests = (patch.guests.filter((g) => g.address && g.address.toLowerCase() !== ownAddress) as { name?: string, address: string }[])
-    // The organizer is added as an accepted attendee; a guest invited before keeps their answer.
     if (guests.length && organizer) {
       if (!first(event, 'ORGANIZER')) event.lines.push(line(`ORGANIZER${cn(organizer.name)}:mailto:${organizer.address}`))
       event.lines.push(before.get(organizer.address.toLowerCase()) ?? line(guestLine(organizer, 'ACCEPTED')))
@@ -148,22 +109,19 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
   return moved
 }
 
-/** A new event from a draft as its own VCALENDAR: { uid, ics }. */
 export function newEvent(draft: Draft, { organizer, uid = `${randomUUID()}@dispatch` } = ({} as { organizer?: Organizer, uid?: string })) {
   const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
   const event = calendar.children[0]
-  // A repeating timed event gets a zone (this machine's if the draft has none) so it keeps its wall-clock time.
   const zone = draft.repeat && !draft.allDay && !draft.timeZone ? hereZone() : draft.timeZone
   apply(event, calendar, { summary: '', location: '', description: '', ...draft, ...(zone && { timeZone: zone }) }, { organizer })
   event.lines.splice(1, 0, line('SEQUENCE:0'))
   if (draft.repeat) repeatAs(calendar, event, draft.repeat)
   if (draft.repeat) pinned(calendar, event, zone)
-  // VTIMEZONEs come before the events, as servers expect.
+  // Servers expect VTIMEZONEs before the events.
   calendar.children.sort((a, b) => Number(b.name === 'VTIMEZONE') - Number(a.name === 'VTIMEZONE'))
   return { uid, ics: written(calendar) }
 }
 
-/** The VEVENTs of one UID in a resource: the master (which has the rule) and the changed occurrences, keyed by occurrence key. */
 function partsOf(calendar: Component, uid: string) {
   const zones = calendar.children.filter((c) => c.name === 'VTIMEZONE')
   const events = calendar.children.filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid)
@@ -172,10 +130,6 @@ function partsOf(calendar: Component, uid: string) {
   return { zones, master, changes, repeats: Boolean(master && (first(master, 'RRULE') || first(master, 'RDATE'))) }
 }
 
-/**
- * Rewrites a timed event's UTC or floating start and end in `zone`, so a rule it later gets repeats at the same wall
- * time there. A start that already has its own zone is left alone.
- */
 function zoned(calendar: Component, event: Component, zone: string) {
   const start = first(event, 'DTSTART')
   if (!knownZone(zone) || !start || start.params.VALUE === 'DATE' || start.params.TZID) return
@@ -185,7 +139,6 @@ function zoned(calendar: Component, event: Component, zone: string) {
   event.lines = event.lines.map((l) => (l.name === 'DTSTART' ? line(timeLine('DTSTART', from.at, { zone })) : l.name === 'DTEND' && to ? line(timeLine('DTEND', to.at, { zone })) : l))
 }
 
-/** A line named `name` (RECURRENCE-ID, EXDATE) for the occurrence at `at`, written in the same form as the master's DTSTART. */
 export function likeStart(name: string, master: Component, at: string) {
   const start = (first(master, 'DTSTART') as Line)
   if (at.length === 10 || start.params.VALUE === 'DATE') return `${name};VALUE=DATE:${dateValue(at)}`
@@ -194,12 +147,6 @@ export function likeStart(name: string, master: Component, at: string) {
   return `${name}:${stamp(new Date(at))}`
 }
 
-/**
- * Handles a repeating event whose start is the second occurrence of a wall time that repeats when clocks go back in
- * `zone` (timeLine writes such a start in UTC). The rule is moved to start at the first occurrence, in the zone, so it
- * keeps its wall-clock time, and the real first occurrence becomes a changed occurrence at the second time, in UTC,
- * replacing any change made to it before.
- */
 function pinned(calendar: Component, master: Component, zone: string | null | undefined) {
   const start = first(master, 'DTSTART')
   const from = time(start)
@@ -217,10 +164,6 @@ function pinned(calendar: Component, master: Component, zone: string | null | un
   calendar.children = calendar.children.filter((c) => c !== changes.get(key)).concat(occurrence)
 }
 
-/**
- * Adds a separately changed occurrence `key` of a repeating event to its calendar: a copy of the event at the time it
- * `was`, identified (RECURRENCE-ID) by when the rule would have it start.
- */
 function apartFrom(calendar: Component, master: Component, key: string, was: { start: string; end: string | null }) {
   const occurrence = occurrenceOf(master)
   occurrence.lines.push(line(likeStart('RECURRENCE-ID', master, key)))
@@ -229,14 +172,8 @@ function apartFrom(calendar: Component, master: Component, key: string, was: { s
   return occurrence
 }
 
-// Properties in which a changed occurrence may differ from its event and still equal the occurrence the rule produces.
 const OWN = [...SERIES, 'DTSTART', 'DTEND', 'DURATION', 'DTSTAMP', 'LAST-MODIFIED', 'SEQUENCE']
 
-/**
- * Whether `change` is a changed occurrence that adds nothing to its event: same start as its key, same length, same
- * other fields and reminders. Such a leftover remains from a series whose start was the second occurrence of a repeated
- * wall time (see pinned) once the series has moved.
- */
 function needless(change: Component, master: Component, zones: Component[]) {
   const key = first(change, 'RECURRENCE-ID')
   if (change === master || !key || text(change, 'UID') !== text(master, 'UID')) return false
@@ -246,13 +183,8 @@ function needless(change: Component, master: Component, zones: Component[]) {
   return contentOf(change) === contentOf(master)
 }
 
-/** An event's content apart from timing and repetition, as a comparable string. */
 const contentOf = (event: Component) => block({ ...event, lines: event.lines.filter((l) => !OWN.includes(l.name)).sort((a, b) => a.raw.localeCompare(b.raw)) }).join('\n')
 
-/**
- * Whether `change` is the first occurrence of a series that starts at the second occurrence of a repeated wall time,
- * kept as a changed occurrence only for that reason (see pinned). It stands for the series' start when all occurrences move.
- */
 function twin(change: Component, master: Component, zones: Component[]) {
   const key = first(change, 'RECURRENCE-ID')
   const start = first(master, 'DTSTART')
@@ -263,13 +195,11 @@ function twin(change: Component, master: Component, zones: Component[]) {
   return isSecond(at, zone) && wallIn(at, zone) === start.value && contentOf(change) === contentOf(master)
 }
 
-/** A time line moved by `by` ms (whole days for a date), written in its original form: zoned, UTC or date. */
 function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = ({} as { wall?: number, zone?: string })) {
   const values = l.value.split(',').map((value) => {
     const read = wallTime(l, zones, value.trim())
     if (!read) return value
     if (read.allDay) return dateValue(read.wall + Math.round(by / DAY_MS) * DAY_MS)
-    // Moved by `wall` ms on the event's zone clock, so a daylight saving change in between doesn't shift the time.
     const instant = value.endsWith('Z') ? (zone ? instantOf(clockMs(read.wall, zone) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
     const tzid = tzidOf(l)
     if (value.endsWith('Z') || !tzid) return value.endsWith('Z') ? stamp(new Date(instant)) : wallIn(instant, hereZone())
@@ -279,10 +209,8 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
   return lineOf(l.name, !l.params.VALUE && TZID && !knownZone(tzidOf(l)) ? rest : l.params, values.join(','))
 }
 
-/** The day (midnight, ms) a time line's value falls on, as written: in its zone, in UTC, or as a date. */
 const dayOf = (l: Line, zones: Component[], value = l.value) => Math.floor((wallTime(l, zones, value) as Wall).wall / DAY_MS) * DAY_MS
 
-/** An instant as a wall time (ms) in the zone of time line `l`: its TZID, UTC, or else the local zone. */
 function wallOf(instant: number, l: Line) {
   const tzid = tzidOf(l)
   if (tzid && knownZone(tzid)) return clockMs(instant, tzid)
@@ -290,43 +218,30 @@ function wallOf(instant: number, l: Line) {
   return clockMs(instant, hereZone())
 }
 
-/** A time line moved `by` ms later in days, keeping the time of day. */
 function redated(l: Line, zones: Component[], by: number) {
   if (!by) return l
   const values = l.value.split(',').map((value) => `${dateValue(dayOf(l, zones, value.trim()) + by)}${value.trim().slice(8)}`)
   return lineOf(l.name, l.params, values.join(','))
 }
 
-/** Rewrites an event's RRULE after its start moved from line `before`: the days it picks shift by as many days as the start. */
 function rerule(event: Component, before: Line, zones: Component[]) {
   const [from, to] = [dayOf(before, zones), dayOf((first(event, 'DTSTART') as Line), zones)]
   event.lines = event.lines.map((l) => (l.name === 'RRULE' ? line(`RRULE:${movedRule(l.value, from, to)}`) : l))
 }
 
-/**
- * Rewrites a RECURRENCE-ID or EXDATE in the form of `start` (a DTSTART): each day moved `by` ms, as a date alone or at
- * the start's time of day in its zone. Used for events that changed from all-day to timed, or back.
- */
 function retimed(l: Line, start: Line, zones: Component[], by: number) {
   const values = l.value.split(',').map((value) => `${dateValue(dayOf(l, zones, value.trim()) + by)}${start.value.slice(8)}`)
   return lineOf(l.name, start.params, values.join(','))
 }
 
-/**
- * Changes an occurrence of event `uid` in a resource. With `which` 'one' only that occurrence changes (`key` is its
- * RECURRENCE-ID value, `was` its { start, end }); with 'all' the event and every occurrence change and move by the same
- * shift as this one. Returns { ics, moved }.
- */
 export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?: string; was?: { start: string; end: string | null } }, { repeat, ...patch }: Draft, { which = 'all', organizer }: { which?: string; organizer?: Organizer } = {}): { ics: string; moved: boolean } {
   const calendar = calendarOf(ics)?.calendar
   if (!calendar) throw new Error(t('That event can no longer be read.'))
   const { zones, master, changes, repeats } = partsOf(calendar, uid)
-  // The repeat rule belongs to the whole event: apply it after all occurrences have moved with this one.
   if (repeat !== undefined && which === 'all' && master) {
     const { ics: moved, ...rest } = changeEvent(ics, { uid, key, was }, patch, { which, organizer })
     const after = calendarOf(moved)?.calendar as Component
     const event = (partsOf(after, uid).master as Component)
-    // An event at the second occurrence of a repeated wall time has its start in UTC while its end is still in its zone.
     const ends = tzidOf(first(event, 'DTEND'))
     const zone = patch.timeZone ?? (ends && knownZone(ends) ? ends : hereZone())
     if (repeat) zoned(after, event, zone)
@@ -337,24 +252,19 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
   }
   const edited = changes.get(key)
   let target = edited ?? (which === 'one' && repeats ? null : master)
-  // Moving all occurrences from a changed one moves the rule itself, and that occurrence with it.
   if (which === 'all' && target && master && ((repeats && patch.start && was) || twin(target, master, zones))) target = master
   if (!target && which === 'one' && master) target = apartFrom(calendar, master, key as string, was as { start: string; end: string | null })
   if (!target) throw new Error(t('That event is no longer in the calendar.'))
   if (which === 'all' && repeats && target === master && patch.start && was) {
-    // The rule moves with the occurrence, and so do its changed occurrences and EXDATEs.
     const by = Date.parse(patch.start) - Date.parse(was.start)
     const length = Date.parse(patch.end ?? patch.start) - Date.parse(patch.start)
     const allDay = Boolean(patch.allDay)
     const start = time(first(master, 'DTSTART'), zones)
     if (start && start.allDay === allDay) {
-      // Shift by the wall-clock difference in the event's zone, not by elapsed hours, which differ by one across a
-      // daylight saving change.
       const before = (first(master, 'DTSTART') as Line)
       const zone = [patch.timeZone, tzidOf(before)].find((z) => !allDay && knownZone(z))
       const { begins: starts, wall } = movedSeries(Date.parse(start.at), Date.parse(was.start), Date.parse(patch.start), zone)
       let begins = allDay ? day(Date.parse(start.at) + Math.round(by / DAY_MS) * DAY_MS) : new Date(starts).toISOString()
-      // When moved to the second occurrence of a repeated wall time, the first occurrence is that one, not the earlier one.
       if (zone && !allDay && wallIn(Date.parse(begins), zone) === wallIn(Date.parse(patch.start), zone)) begins = patch.start
       const ends = allDay ? day(Date.parse(begins) + Math.max(DAY_MS, Math.round(length / DAY_MS) * DAY_MS)) : new Date(Date.parse(begins) + length).toISOString()
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
@@ -368,8 +278,6 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       pinned(calendar, master, zone)
       return { ics: written(calendar), moved }
     }
-    // From all-day to timed, or back: the event keeps its days, shifted by as many days as this occurrence moved, and so
-    // do its EXDATEs and changed occurrences, rewritten in the form of the new start.
     const before = (first(master, 'DTSTART') as Line)
     const firstDay = dayOf(before, zones)
     const wasDay = was.start.length === 10 ? Date.parse(was.start) : Math.floor(wallOf(Date.parse(was.start), before) / DAY_MS) * DAY_MS
@@ -381,7 +289,6 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
     rerule(master, before, zones)
     for (const change of changes.values()) {
       const key = (first(change, 'RECURRENCE-ID') as Line)
-      // A change still at its occurrence's original time follows the new time; one moved elsewhere keeps its new position.
       const kept = first(change, 'DTSTART')?.value === key.value
       const recurrence = like(key)
       change.lines = change.lines.map((l) => (l.name === 'RECURRENCE-ID' ? recurrence : l))
@@ -400,12 +307,6 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
   return { ics: written(calendar), moved }
 }
 
-// --- Repeats
-
-/**
- * Rewrites a rule's UNTIL in the form RFC 5545 requires for the event's start: a date for all-day events, else a UTC
- * instant. A date-only UNTIL on a timed event means the end of that day in `zone` (default: the local zone).
- */
 export function untilFor<R extends string | null | undefined>(rule: R, { allDay, zone }: { allDay?: boolean; zone?: string | null }): R {
   const until = rule && ruleParts(rule).UNTIL
   if (!until) return rule
@@ -418,7 +319,6 @@ export function untilFor<R extends string | null | undefined>(rule: R, { allDay,
   return (ruleOfParts({ ...ruleParts(rule), UNTIL: value }) as R)
 }
 
-/** Sets the event's RRULE (placed after its times); with a null rule it becomes a single event and its changed occurrences are removed. */
 function repeatAs(calendar: Component, event: Component, rule: string | null) {
   event.lines = event.lines.filter((l) => l.name !== 'RRULE' && (rule || !['RDATE', 'EXDATE'].includes(l.name)))
   if (rule) {
@@ -430,24 +330,17 @@ function repeatAs(calendar: Component, event: Component, rule: string | null) {
   }
 }
 
-/** How many occurrences the rule produces before `key`, counted as COUNT does (EXDATEs included). */
 function countBefore(master: Component, zones: Component[], key: string) {
   const bare = { ...master, lines: master.lines.filter((l) => !['EXDATE', 'RDATE'].includes(l.name)) }
   const start = (time(first(master, 'DTSTART'), zones) as { at: string })
   return occurrencesOf(bare, zones, Date.parse(start.at) - DAY_MS, Date.parse(key) + 2 * DAY_MS).filter((o) => o.key < key).length
 }
 
-/**
- * Splits an event's rule at occurrence `key` into `before` (ends before it) and `after` (for the occurrences from it on,
- * with COUNT reduced by the number that came before). Null when `key` is the first occurrence or there is no rule.
- */
 export function splitRule(master: Component, zones: Component[], key: string) {
   const rrule = first(master, 'RRULE')
   const start = time(first(master, 'DTSTART'), zones)
   if (!rrule || !start || key <= start.at) return null
   const { COUNT, UNTIL: _, ...rest } = ruleParts(rrule.value)
-  // A timed series ends on the previous day in its zone, as the editor's "last day" does (not one second before the
-  // occurrence, which would name the occurrence's own day).
   const zone = seriesZone(master) ?? hereZone()
   const before = dateValue(clockMs(Date.parse(key), zone) - DAY_MS)
   const until = start.allDay ? dateValue(Date.parse(key) - DAY_MS) : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
@@ -457,17 +350,11 @@ export function splitRule(master: Component, zones: Component[], key: string) {
   }
 }
 
-/** The occurrence key of an EXDATE value: the start of the occurrence it excludes, as an ISO instant or a date. */
 function keyOf(l: Line, zones: Component[], value: string) {
   const read = wallTime(l, zones, value.trim())
   return !read ? '' : read.allDay ? day(read.wall) : new Date(read.instant(read.wall)).toISOString()
 }
 
-/**
- * Ends a repeating event before occurrence `key` in the parsed `calendar`: shortens its rule and removes the EXDATEs and
- * changed occurrences from `key` on. Those are returned as { changes, exdates } for a continuing event to adopt. Null when
- * `key` is the first occurrence.
- */
 function cut(calendar: Component, uid: string, key: string) {
   const { zones, master, changes } = partsOf(calendar, uid)
   const split = master && splitRule(master, zones, key)
@@ -489,12 +376,6 @@ function cut(calendar: Component, uid: string, key: string) {
   return { split, changes: moving, exdates, master, zones }
 }
 
-/**
- * Changes an occurrence of a repeating event and all later ones: the event ends before it, and a new event (`made`, with
- * UID `newUid`) continues from it with the same rule and the later changed occurrences and EXDATEs, modified by `patch`
- * as changing all of them would. Returns { ics, made: { uid, ics }, moved }; null for the first occurrence, where
- * changing all occurrences is equivalent.
- */
 export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: string; was?: { start: string; end: string | null } }, patch: Draft, { organizer, newUid = `${randomUUID()}@dispatch` } = ({} as { organizer?: Organizer, newUid?: string })) {
   const calendar = calendarOf(ics)?.calendar
   if (!calendar) throw new Error(t('That event can no longer be read.'))
@@ -506,7 +387,6 @@ export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: s
   const length = end ? Date.parse(end.at) - Date.parse(start.at) : 0
   const ends = later(key, length)
   const renamed = (l: Line) => (l.name === 'UID' ? line(`UID:${newUid}`) : l)
-  // The continuing event is a copy of the original starting at the occurrence.
   const fresh: Component = {
     name: 'VEVENT',
     lines: master.lines.flatMap((l) => {
@@ -524,16 +404,11 @@ export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: s
   return { ics: written(calendar), made: { uid: newUid, ics: changed.ics }, moved: true }
 }
 
-/** Ends a repeating event before occurrence `key`, dropping its changed occurrences from then on; null when that is the first occurrence, leaving nothing. */
 export function endingBefore(ics: string, { uid, key }: { uid: string; key: string }) {
   const calendar = calendarOf(ics)?.calendar
   return calendar && cut(calendar, uid, key) ? written(calendar) : null
 }
 
-/**
- * Removes an occurrence of a repeating event from a resource by adding an EXDATE; for a non-repeating or single event it
- * removes the event itself. Returns the resource's iCalendar, or null when nothing is left.
- */
 export function withoutOccurrence(ics: string, { uid, key }: { uid: string; key: string }) {
   const calendar = calendarOf(ics)?.calendar
   if (!calendar) return null
@@ -548,12 +423,6 @@ export function withoutOccurrence(ics: string, { uid, key }: { uid: string; key:
   return calendar.children.some((c) => c.name === 'VEVENT') ? written(calendar) : null
 }
 
-/**
- * Sets the PARTSTAT of the attendee whose address is in `addresses` on event `uid` and each of its changed occurrences.
- * With `which` 'one', only on occurrence `key`, which becomes a separately changed occurrence (at the time it `was`) if
- * it isn't one yet. With `tell` false, ORGANIZER gets SCHEDULE-AGENT=CLIENT so the server doesn't notify the organizer
- * (RFC 6638). Null when they aren't invited.
- */
 export function answerIn(ics: string, { uid, key, was }: { uid: string; key?: string; was?: { start: string; end: string | null } }, addresses: Set<string>, answer: string, { tell = true, which = 'all' }: { tell?: boolean; which?: 'one' | 'all' } = {}) {
   const calendar = calendarOf(ics)?.calendar
   if (!calendar) return null
@@ -580,7 +449,6 @@ export function answerIn(ics: string, { uid, key, was }: { uid: string; key?: st
   return written(calendar)
 }
 
-/** The attendees of an event in a resource as [{ name, address }], excluding the user's `own` addresses. */
 export function guestsOf(ics: string, uid: string, own: Set<string>) {
   const read = calendarOf(ics)
   const event = read?.events.find((e) => text(e, 'UID') === uid && !first(e, 'RECURRENCE-ID')) ?? read?.events.find((e) => text(e, 'UID') === uid)
@@ -589,13 +457,11 @@ export function guestsOf(ics: string, uid: string, own: Set<string>) {
     .map(personOf)
 }
 
-/** Whether the calendar owner owns the event (organizes it by one of their `own` addresses, or nobody does) rather than being invited. */
 export const isMine = (event: Component, own: Set<string>) => {
   const organizer = first(event, 'ORGANIZER')
   return !organizer || own.has(addressOf(organizer))
 }
 
-/** Whether the event with `uid` in a resource is the user's own (`isMine`). */
 export function organizes(ics: string, uid: string, own: Set<string>) {
   const event = calendarOf(ics)?.events.find((e) => text(e, 'UID') === uid)
   return !event || isMine(event, own)

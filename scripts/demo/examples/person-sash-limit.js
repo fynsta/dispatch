@@ -1,7 +1,3 @@
-// The person panel's edge: dragged into the conversation it stops where the conversation keeps its room; dragged hard
-// to the right it hides, comes back while still held, and stays hidden once let go there, until I.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, drag }) => {
   const seen = []
   const edge = () => $('[role=separator][aria-label="Resize the person panel"]')

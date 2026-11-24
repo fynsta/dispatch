@@ -16,9 +16,7 @@ describe('drafts', () => {
     expect(draftOf({ start: '2026-11-11T22:55:00Z', end: '2026-11-12T06:50:00Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' }).endTimeZone).toBe('Asia/Hong_Kong')
     expect(draftOf({ start: '2026-11-11T22:55:00Z', endTimeZone: 'Mars/Olympus' }).endTimeZone).toBeUndefined()
     expect(draftOf({ start: '2026-11-03', allDay: true, endTimeZone: 'Asia/Hong_Kong' }).endTimeZone).toBeUndefined()
-    // Five at most, each once, from a day after it starts to four weeks before.
     expect(draftOf({ reminders: [10, 10, 5, 'x', -2000, 50000, 0, 60, 1440, -540, 30] }).reminders).toEqual([-540, 0, 5, 10, 30])
-    // Files linked to on the web alone.
     expect(draftOf({ files: [{ name: ' Agenda.pdf ', url: 'https://drive.google.com/file/d/a/view', type: 'application/pdf' }, { name: 'x', url: 'javascript:alert(1)' }, { url: 'https://1drv.ms/x', type: 'bad type' }] }).files).toEqual([
       { name: 'Agenda.pdf', url: 'https://drive.google.com/file/d/a/view', type: 'application/pdf' },
       { name: '', url: 'https://1drv.ms/x', type: null },

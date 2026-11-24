@@ -14,7 +14,6 @@ import type { Dispatch, Field, MessageContent, Reviewed, Values } from '../../..
 type Form = Parameters<Dispatch['ui']['form']>[0]
 type Review = Parameters<Dispatch['ui']['review']>[0]
 
-/** What an extension has asked the window to show. */
 export type Asked =
   | { kind: 'form'; form: Form; resolve: (values: Values | null) => void }
   | { kind: 'review'; review: Review; resolve: (ids: string[] | null) => void }
@@ -113,15 +112,12 @@ function FormField({ field, values, onChange }: { field: Field; values: Values; 
   )
 }
 
-/** The items in their groups, in the order the groups first come. */
 const groupsOf = <T extends { group?: string }>(items: T[]): [string, T[]][] =>
   [...new Set(items.map((i) => i.group ?? ''))].map((group) => [group, items.filter((i) => (i.group ?? '') === group)])
 
-/** `ticked` with `ids` unticked when all of them were ticked, else with all of them ticked. */
 const flipped = (ticked: string[], ids: string[]) =>
   ids.every((id) => ticked.includes(id)) ? ticked.filter((id) => !ids.includes(id)) : [...new Set([...ticked, ...ids])]
 
-/** A group's heading, ticked when all of its `ids` are, which ticks or unticks them all. */
 function GroupTick({
   label,
   ids,
@@ -156,7 +152,6 @@ function GroupTick({
 
 function ExtensionReview({ review, onDone }: { review: Review; onDone: (ids: string[] | null) => void }) {
   const grouped = groupsOf(review.rows)
-  // What ↑ and ↓ go through: each group's heading, then its rows.
   const stops = grouped.flatMap(([group, inGroup]) => [
     ...(group ? [{ ids: inGroup.map((r) => r.id), row: inGroup[0] }] : []),
     ...inGroup.map((row) => ({ ids: [row.id], row })),
@@ -232,7 +227,6 @@ function ExtensionReview({ review, onDone }: { review: Review; onDone: (ids: str
   )
 }
 
-/** What `read` gives for the row at hand, as the reader shows mail with its images held back, kept for each row once read. */
 function ReviewPreview({ row, read }: { row: Reviewed; read: (id: string) => Promise<MessageContent> }) {
   const kept = useRef(new Map<string, Promise<MessageContent>>())
   const [shown, setShown] = useState<{ id: string; content: MessageContent } | null>(null)

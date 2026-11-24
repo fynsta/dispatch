@@ -1,6 +1,3 @@
-// Save to contacts: someone you have mail with but never saved goes into a Google account's contacts or Outlook. With a
-// Google and a Microsoft account it asks which; Google hasn't allowed it yet, so it asks for the permission, and the
-// consent screen allows it. Outlook allowed it before, so it saves at once. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, click, consent, savedContacts, menu, menuItem }) => {
   const seen = []
   const choose = (label) => click(menuItem(label))

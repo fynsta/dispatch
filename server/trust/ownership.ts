@@ -4,17 +4,13 @@ import { asciiHost } from '../net/hosts.ts'
 import type { Assertion } from './identity.ts'
 import { DAY_MS } from '../text/dates.ts'
 
-// How long an ownership file holds after the day it was observed.
 const HOLDS = 90 * DAY_MS
 
 type Ownership = { assertions: Map<string, Assertion[]>; source: { observed: string; url: string } }
 
-/** What an ownership file (scripts/import-ownership.mjs) is: its version, the rights it may be used under, and its licence. */
 export const OWNERSHIP_FILE = { version: 1, permissions: ['licensed', 'noncommercial'], license: 'CC-BY-NC-SA-4.0' }
-/** Whether `id` is a Wikidata entity's, as the file's entities are keyed. */
 export const isEntityId = (id: unknown) => typeof id === 'string' && /^Q\d+$/.test(id)
 
-/** Reads the optional operator-supplied ownership file (rights and entity mappings reviewed outside the app); null when missing or invalid. Makes no network calls. */
 export function readOwnership(file: string | undefined, now = Date.now()): Ownership | null {
   try {
     if (!file || statSync(file).size > 10_000_000) return null
@@ -44,7 +40,6 @@ export function ownershipAssertions(id: string): Assertion[] {
     checked = Date.now()
     cached = readOwnership(file)
   }
-  // Check expiry on every call, since the cached file is only reread once a minute.
   if (!cached || Date.now() - Date.parse(cached.source.observed) > HOLDS) return []
   return cached.assertions.get(id) ?? []
 }

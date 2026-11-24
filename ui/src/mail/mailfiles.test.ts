@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { draggingMail, droppedMail } from './mailfiles'
 
-// What the browser hands over of a file or a folder dropped, as FileSystemEntry has it.
 const file = (name: string) => ({ isFile: true, isDirectory: false, name, file: (done: (f: File) => void) => done(new File([name], name)) })
 const folder = (name: string, children: object[]) => {
   let read = false

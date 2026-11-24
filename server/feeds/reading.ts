@@ -17,23 +17,14 @@ import type { To } from '../mail/outboxActions.ts'
 import type { Moved } from '../api/mail.js'
 import { FEEDS, listedId } from '../mail/listed.ts'
 
-/*
- * The feeds as one more message source (see mail/sources.ts) with these folders: all feeds (INBOX), Today, Unread,
- * Starred, each folder of feeds (`folder:<name>`) and each feed (by its ID). A feed folder exists only while a feed is in
- * it. An item stays in its feed and in INBOX, read or not, until it is deleted or forgotten.
- */
-
 const PAGE = 50
 const FOUND = 200
 const ACCEPT_PAGE = 'text/html, application/xhtml+xml;q=0.9, */*;q=0.1'
-// How long opening an item waits for its article before showing the feed's own content.
 const ARTICLE_WAIT = 1000
-// A fetched article at most this much longer than the feed's text adds nothing; the feed sent the whole article.
-const LONGER = 1.2
+const WHOLE_ARTICLE_RATIO = 1.2
 
 type Where = { sql: string; params: (string | number)[] }
 
-/** The folder list: All feeds (inbox), Today, Unread, Starred, then each feed folder by name, then each feed with its folder as `parent`. */
 export function folders() {
   const feeds = list()
   const named = folderNames().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
@@ -44,21 +35,17 @@ export function folders() {
   ]
 }
 
-/** SQL over `items` selecting the items of all feeds, of a feed folder or of one feed, by path. */
 function ofFeeds(path: string): Where {
   if (spansAll(path)) return { sql: 'forgotten = 0', params: [] }
   if (path.startsWith(FOLDER)) return { sql: 'forgotten = 0 AND feed IN (SELECT id FROM feeds WHERE folder = ?)', params: [path.slice(FOLDER.length)] }
   return { sql: 'forgotten = 0 AND feed = ?', params: [path] }
 }
 
-/** ISO time of local midnight at the start of today, or `ahead` days later (the end of today for 1). */
 function today(now = new Date(), ahead = 0) {
   return addDays(now, ahead).toISOString()
 }
 
-/** SQL over `items` selecting what the folder at `path` shows. */
 function inFolder(path: string): Where {
-  // Items dated in the future (feed dates can be a year off) are not today's yet.
   if (path === 'today') return { sql: 'forgotten = 0 AND date >= ? AND date < ?', params: [today(), today(new Date(), 1)] }
   if (path === 'starred') return { sql: 'forgotten = 0 AND starred = 1', params: [] }
   if (path === 'unread') return { sql: 'forgotten = 0 AND seen = 0', params: [] }
@@ -67,14 +54,8 @@ function inFolder(path: string): Where {
 
 const SELECT = 'SELECT items.*, feeds.title AS feed_title, feeds.url AS feed_url, feeds.articles AS feed_articles FROM items JOIN feeds ON feeds.id = items.feed'
 
-/** A non-deleted item joined with its feed's columns. */
 const itemOf = (uid: number | string) => (data().prepare(`${SELECT} WHERE uid = ? AND forgotten = 0`).get(Number(uid)) as ListedRow | undefined)
 
-/**
- * A page of a folder, newest first or `oldest` first, after the item `at` ("date uid"). Returns the messages, `next` (where
- * the next page starts) and `left` (how many items follow this page). Paging is keyed on the last item, not an offset:
- * in Unread, items read since the previous page leave the list, and an offset would skip that many unseen ones.
- */
 export function page(path: string, at?: string | number | null, oldest = false) {
   const where = inFolder(path)
   const after: Where = at
@@ -94,11 +75,6 @@ export function page(path: string, at?: string | number | null, oldest = false) 
   return { messages: rows.map((row) => summary(row, path)), next: left ? next : null, left }
 }
 
-/**
- * Searches one feed (or, for any other folder path, every non-deleted item) with words and the query terms items support:
- * from: and with: (feed or author), subject:, in: (feed or feed folder), is:unread, is:read, is:starred, before:, after:,
- * older_than:, newer_than:. A term only mail has, as to: or has:attachment, matches no item, as with events.
- */
 export function search(path: string, text: string, now = new Date(), most = FOUND) {
   const where = [ofFeeds(path)]
   for (const group of [...clauses(text), ...placeClauses(text)]) {
@@ -116,7 +92,6 @@ export function search(path: string, text: string, now = new Date(), most = FOUN
 
 const NOTHING: Where = { sql: '0', params: [] }
 
-/** Items with a typed word or "phrase", as mail's cache finds them. */
 function words(raw: string): Where {
   const typed = raw.replace(/^-/, '')
   const match = ftsQuery(typed, !typed.startsWith('"'))
@@ -146,10 +121,8 @@ function containsAny(columns: string[], value: string): Where {
   return { sql: `(${each.map((c) => c.sql).join(' OR ')})`, params: each.flatMap((c) => c.params) }
 }
 
-/** The Message-ID an item goes by, as feeds give none. */
 const messageIdOf = (row: Pick<ListedRow, 'uid'>) => `<${row.uid}@${FEEDS}.dispatch.invalid>`
 
-/** An item as a message list entry: sent by its feed, to nobody, in the folder it was listed in. */
 function summary(row: ListedRow, path: string) {
   return {
     id: listedId({ accountId: FEEDS, folder: path, uid: row.uid }),
@@ -176,11 +149,6 @@ function summary(row: ListedRow, path: string) {
   }
 }
 
-/**
- * An item as the reader shows a message, left unread. On first open the full article is fetched from the linked page and
- * replaces the feed's content when it is longer. If the page takes longer than ARTICLE_WAIT, the feed's content is
- * returned with `fetching` set; a later call with `whole` waits for the page.
- */
 export async function message(uid: number | string, { whole = false } = {}) {
   const find = () => itemOf(uid)
   let row = find()
@@ -215,22 +183,15 @@ export async function message(uid: number | string, { whole = false } = {}) {
   }
 }
 
-// Article fetches in progress by item UID, so opening an item meanwhile shares that fetch.
 const fetching: Map<number, Promise<void>> = new Map()
 
-/**
- * Fetches the page an item links to and stores its article (and the article's text, for search) when it is longer than
- * the feed's content and is about the same item. A page that cannot be read is not retried; an unreachable one is
- * retried the next time the item opens. `row` must have a link.
- */
 function fetchArticle(row: ListedRow) {
   if (!fetching.has(row.uid)) {
     const work = (async () => {
       try {
         const page = await getFeed((row.link as string), { accept: ACCEPT_PAGE, own: row.feed_url })
         const article = readArticle(page.body, page.url)
-        // An article from a page that is not the item's own is something else; keep the feed's content.
-        const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row) && showsMedia(article, row)
+        const more = article && article.text.length > row.text.length * WHOLE_ARTICLE_RATIO && isAbout(article, row) && showsMedia(article, row)
         const now = new Date().toISOString()
         if (more) data().prepare('UPDATE items SET article = ?, text = ?, article_checked = ? WHERE uid = ?').run(article.html, article.text, now, row.uid)
         else data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(now, row.uid)
@@ -247,7 +208,6 @@ function fetchArticle(row: ListedRow) {
   return (fetching.get(row.uid) as Promise<void>)
 }
 
-/** The icon of the page an item links to, fetched under the same network rules as its feed. */
 export async function pageIcon(uid: number | string) {
   const row = itemOf(uid)
   const address = row?.external ?? row?.link
@@ -256,7 +216,6 @@ export async function pageIcon(uid: number | string) {
   return firstImage(iconLinks(page?.body ?? '', page?.url ?? address), row.feed_url)
 }
 
-/** Sets `seen` or `starred` on items. Marking an item read starts its KEEP period at `now`, unless it was already read. */
 export function setFlag(uids: (number | string)[], flag: string, value: boolean, now = new Date()) {
   const column = ({ seen: 'seen', starred: 'starred' } as Record<string, string | undefined>)[flag]
   if (!column) throw new Error(t('Feeds have no such flag.'))
@@ -267,10 +226,6 @@ export function setFlag(uids: (number | string)[], flag: string, value: boolean,
   inTransaction(() => uids.forEach(set))
 }
 
-/**
- * Deletes items; the only move feeds support, since Starred and Unread are views and not folders. Returns the undo data
- * in the shape of `mail.move`; item UIDs do not change.
- */
 export function move(path: string, items: { uid: number; messageId?: string | null }[], to: To): Moved {
   if (to.role !== 'trash') throw new Error(t('Feed items can only be marked read or deleted.'))
   const update = data().prepare('UPDATE items SET forgotten = 1 WHERE uid = ?')
@@ -278,14 +233,12 @@ export function move(path: string, items: { uid: number; messageId?: string | nu
   return { accountId: FEEDS, from: 'trash', to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
 }
 
-/** Undoes `move`. */
 export function restore({ messages }: Moved) {
   const update = data().prepare('UPDATE items SET forgotten = 0 WHERE uid = ?')
   inTransaction(() => messages.forEach((m) => update.run(Number(m.was))))
   return messages.map((m) => ({ was: m.was, uid: m.was }))
 }
 
-/** Marks everything the folder at `path` shows as read. Returns the UIDs it marked. */
 export function markRead(path: string) {
   const where = inFolder(path)
   const uids = (data().prepare(`SELECT uid FROM items WHERE ${where.sql} AND seen = 0`).all(...where.params) as Pick<ItemRow, 'uid'>[]).map((r) => r.uid)
@@ -293,7 +246,6 @@ export function markRead(path: string) {
   return uids
 }
 
-/** Unread counts by folder path: INBOX (all feeds), today, each feed folder, and each feed by ID. */
 export function unread(now = new Date()) {
   const rows = (data().prepare('SELECT feed, folder, count(*) AS n FROM items JOIN feeds ON feeds.id = items.feed WHERE forgotten = 0 AND seen = 0 GROUP BY feed').all() as { feed: string, folder: string | null, n: number }[])
   const todays = (data().prepare('SELECT count(*) AS n FROM items WHERE forgotten = 0 AND seen = 0 AND date >= ? AND date < ?').get(today(now), today(now, 1)) as { n: number })

@@ -2,7 +2,6 @@ import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { createUpdates } from './updates.ts'
 
-/** electron-updater's autoUpdater as updates.js uses it: it says what it finds with events, once checkForUpdates runs. */
 function fakeUpdater(run) {
   const autoUpdater = Object.assign(new EventEmitter(), {
     checkForUpdates: vi.fn(async () => run(autoUpdater)),

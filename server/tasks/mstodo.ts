@@ -11,45 +11,25 @@ import { dayKey } from '../text/dates.ts'
 import { htmlToText } from '../text/html.ts'
 import type { CalendarAccount } from '../calendar/caldav.ts'
 
-/*
- * Microsoft To Do tasks through Graph, using a separate token for TASKS_SCOPE (like calendars, see mscal.ts). The
- * account consents in a sign-in that asks for it; at work or school an organisation admin may have to approve first.
- * Lists exclude Flagged email (the account's flagged mail). Tasks are fetched whole the first time, then by the list's
- * delta link. Checklist items are the task's steps and carry only a title and a checked state. To Do stores a due day
- * without a time, importance, a reminder time and a recurrence (it creates the next occurrence itself when one is done).
- *
- * A task made from mail stores the mail as a linked resource named Dispatch, with the Message-ID as its external ID, so
- * other devices find it too.
- *
- * Tasks are returned as { remote, parent, title, notes, due, important, done, created, messageId, subject, steps }.
- * A step's `remote` is its task's ID and its own ID joined by a slash.
- */
-
 const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
 
-/** Which task features a To Do list supports beyond title, notes and done. */
 export const KEEPS = { time: false, important: true, steps: true, reminder: true, repeat: true, files: true }
 
-/** Largest file Graph accepts in a single request; larger files need an upload session. */
 export const LARGEST = 3_000_000
 
-/** Whether the account is a Microsoft account that shows tasks. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'microsoft' && account.tasks === true
 
 const refused = () => needsAccess('microsoft', NO_ACCESS, 'tasks')
 
-/** Throws unless Microsoft issues a tasks token; the UI then offers to sign in again. */
 export async function checkAccess(account: CalendarAccount) {
   await graphToken(account, TASKS_SCOPE, refused)
 }
 
-/** Calls Graph at `url` (a path or a link Graph returned), requesting UTC so times are instants. */
 const graph = (account: CalendarAccount, url: string, call: Call = {}): Promise<any> =>
   askGraph(account, url, { ...call, scope: TASKS_SCOPE, refused, headers: { prefer: 'outlook.timezone="UTC"' } })
 
-/** Collects the items of every page of a listing (`params` on the first), plus the delta link the last page gives. */
 const every = (account: CalendarAccount, url: string, params?: Record<string, string>) => graphPages((next) => graph(account, next), params ? `${url}?${new URLSearchParams(params)}` : url)
 
 export async function lists(account: CalendarAccount): Promise<FoundList[]> {
@@ -57,10 +37,8 @@ export async function lists(account: CalendarAccount): Promise<FoundList[]> {
   return items.filter((l) => l.wellknownListName !== 'flaggedEmails').map((l) => ({ remote: l.id, name: l.displayName || 'Tasks', color: null, writable: l.isOwner !== false }))
 }
 
-/** Plain text of a Graph body, which is plain or HTML. */
 const textOf = (body: { content?: string; contentType?: string } | null | undefined) => (body?.contentType === 'html' ? htmlToText(body.content) : (body?.content ?? '')).trim()
 
-/** Converts a Graph task to a FoundTask whose steps are its checklist items. */
 function taskOf(task: any) {
   const mail = (task.linkedResources ?? []).find((r: { applicationName?: string; externalId?: string }) => r.applicationName === APP && r.externalId)
   return {
@@ -92,10 +70,6 @@ function taskOf(task: any) {
 
 const tasksOf = (list: ListRow) => `me/todo/lists/${encodeURIComponent((list.remote as string))}/tasks`
 
-/**
- * Fetches what changed in a list since its cursor (a delta link). Returns every task, with a fresh delta link, on the
- * first fetch or when Graph no longer recognises the link; otherwise each task the delta lists, fetched with its checklist.
- */
 export async function changes(account: CalendarAccount, list: ListRow): Promise<Changes> {
   if (list.cursor) {
     try {
@@ -121,7 +95,6 @@ export async function changes(account: CalendarAccount, list: ListRow): Promise<
   return { cursor: deltaLink, all }
 }
 
-/** Adds the task's file list, without bytes; those are fetched when a file is opened. */
 async function withFiles(account: CalendarAccount, list: ListRow, task: ReturnType<typeof taskOf>): Promise<FoundTask> {
   const { hasFiles, ...rest } = task
   return { ...rest, attachments: hasFiles ? await files(account, list, task) : [] }
@@ -134,7 +107,6 @@ export async function files(account: CalendarAccount, list: ListRow, task: Sourc
   return value.map((f: any) => ({ remote: f.id, name: f.name || 'file', type: f.contentType || 'application/octet-stream', size: f.size ?? 0 }))
 }
 
-/** Adds a file (`content` base64) to a task; returns its Graph ID. */
 export async function attach(account: CalendarAccount, list: ListRow, task: SourceTask, file: { name: string; type: string; content: string }): Promise<string> {
   const added = await graph(account, filesOf(list, task.remote), {
     method: 'POST',
@@ -147,19 +119,13 @@ export async function detach(account: CalendarAccount, list: ListRow, task: Sour
   await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`, { method: 'DELETE' })
 }
 
-/** A file's bytes as base64. */
 export async function download(account: CalendarAccount, list: ListRow, task: SourceTask, remote: string): Promise<string> {
   const file = await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`)
   return file.contentBytes ?? ''
 }
 
-/**
- * To Do's recurrence as an RRULE as repeatOf expects, or null when there is none. To Do stores a day for every
- * pattern, so a day that matches the due date is omitted: "every week", not "every Friday".
- */
 const ruleOf = (recurrence: any, due: string | undefined) => repeatOf(recurrence && ruleFrom({ ...recurrence, range: { ...recurrence.range, startDate: due } }))
 
-/** A rule as To Do's recurrence, from the due day, or today. */
 const recurrenceFor = (rule: string, due: string | null | undefined) => recurrenceOf(rule, due ? dueDayKey(due) : dayKey(new Date()), null)
 
 function bodyOf(fields: SourceFields) {
@@ -179,7 +145,6 @@ const stepPath = (list: ListRow, remote: string) => {
   return `${tasksOf(list)}/${encodeURIComponent(task)}/checklistItems${item ? `/${encodeURIComponent(item)}` : ''}`
 }
 
-/** Creates a task, or a checklist item when `fields.parent` (a Graph task ID) is given; returns its remote ID. */
 export async function create(account: CalendarAccount, list: ListRow, fields: SourceFields): Promise<string> {
   if (fields.parent) {
     const item = await graph(account, stepPath(list, fields.parent), { method: 'POST', body: { displayName: fields.title ?? '', isChecked: Boolean(fields.done) } })
@@ -190,12 +155,10 @@ export async function create(account: CalendarAccount, list: ListRow, fields: So
   return (await graph(account, tasksOf(list), { method: 'POST', body })).id
 }
 
-/** To Do can't move a task under another; tasks.ts recreates it there instead. */
 export const reparents = false
 
 export const repeatsItself = true
 
-/** Updates a task, or a step's title and checked state. */
 export async function update(account: CalendarAccount, list: ListRow, task: SourceTask, patch: SourceFields) {
   if (task.parent) {
     const body: { displayName?: string; isChecked?: boolean } = {}

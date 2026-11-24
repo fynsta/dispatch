@@ -1,5 +1,3 @@
-// Reading as Gmail does: a reply's quote behind •••, the page a GitHub notification points to, in the list and above
-// the message, and a wide newsletter shrunk to fit.
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
   const frame = () => [...document.querySelectorAll('iframe.mail')].at(-1)

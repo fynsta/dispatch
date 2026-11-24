@@ -1,5 +1,3 @@
-// Booking.com's mail that cancels a stay shows it cancelled, not its PIN as a code to copy; and the mail that booked it says
-// it is cancelled since, opening the mail that cancelled it.
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, fileOf }) => {
   const seen = []
   const card = () => $('.booked-cards')

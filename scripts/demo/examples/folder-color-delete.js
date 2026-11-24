@@ -1,4 +1,3 @@
-// The folder colors show as dots, and Delete folder asks in a dialog of its own, where ↵ keeps the folder.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')

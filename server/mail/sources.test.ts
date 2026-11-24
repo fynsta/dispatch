@@ -1,5 +1,3 @@
-// Opening a message when the server answers but won't send it, as Gmail hangs up on some ("BYE System Error"): from the
-// copy where it has the message's text or HTML, else saying why in words.
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -87,11 +85,9 @@ describe('a booking Gmail may still put in the calendar', () => {
     const came = new Date(Date.now() - 2 * 60_000)
     const until = new Date(came.getTime() + 10 * 60_000).toISOString()
     expect(gmailAddsUntil(google, came, [{ name: 'Bellavista' }])).toBe(until)
-    // Not once it has its event, nor for older mail, nor where nobody but the user puts bookings in the calendar.
     expect(gmailAddsUntil(google, came, [{ name: 'Bellavista', event: {} }])).toBeNull()
     expect(gmailAddsUntil(google, new Date(Date.now() - 11 * 60_000), [{ name: 'Bellavista' }])).toBeNull()
     expect(gmailAddsUntil({ id: 'p1', kind: 'password' }, came, [{ name: 'Bellavista' }])).toBeNull()
-    // Nor where Gmail has made no event in the account's calendars, as "Events from Gmail" is off there.
     makes.mockReturnValue(false)
     expect(gmailAddsUntil(google, came, [{ name: 'Bellavista' }])).toBeNull()
     expect(makes).toHaveBeenLastCalledWith('g1')
@@ -198,7 +194,6 @@ describe('recent mail with attachments, offline', () => {
     try {
       const message = await sourceOf(account.id).message('INBOX', 1)
       expect(message).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf', contentType: 'application/pdf' }] })
-      // What /api/attachment, Save all and Show original read.
       expect((await mailMessages.message(account, 'INBOX', 1)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
       expect(await mailMessages.source(account, 'INBOX', 1)).toBe(source)
     } finally {
@@ -209,7 +204,6 @@ describe('recent mail with attachments, offline', () => {
   it('opens in full from the copy while an offline move waits', async () => {
     host.add('INBOX', { source: ticket('Ticket') })
     await synced()
-    // The server is back, but the move hasn't reached it: the message is in Archive under a placeholder UID.
     cache.copy(account.id, 'INBOX', 'Archive', [{ from: 1, to: -7 }])
     expect(await sourceOf(account.id).message('Archive', -7)).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf' }] })
     expect((await readMessage(account, 'Archive', -7)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
@@ -264,7 +258,6 @@ describe('a message the server won’t send', () => {
       headers: ['Authentication-Results: imap.example.com; dkim=none; dmarc=fail header.from=paypal.com'],
       body: 'Your verification code is 482913',
     })
-    // Kept as text and headers alone, not as it came.
     updateSettings({ keepOriginals: 0 })
     sync.start(() => {})
     try {
@@ -319,7 +312,6 @@ describe('a message the server won’t send', () => {
 })
 
 describe('a page asked for by the copy’s cursor once the copy is gone', () => {
-  // As when the folder's UIDVALIDITY changed while the list was open, and its copy was dropped to be synced again.
   it('is the end of the list, not an error', async () => {
     host.add('INBOX', { subject: 'Hello' })
     const source = sourceOf(account.id)
@@ -406,7 +398,6 @@ describe('the rest of a conversation the list has not loaded', () => {
 })
 
 describe('a conversation', () => {
-  // As Gmail's All Mail, synced after the inbox: a reply arrives before the mail it answers is in the copy.
   it('asks the server when the copy lacks a message a reply answers', async () => {
     host.add('INBOX', [
       { subject: 'Budget', messageId: '<a@example.com>' },

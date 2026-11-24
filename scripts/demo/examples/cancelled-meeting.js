@@ -1,7 +1,3 @@
-// A meeting called off in Outlook: it stays in the calendar, hollow and struck through, and Outlook's mail about it,
-// which carries only a link, shows the meeting it calls off as Exchange tells of it, with Remove from calendar while it
-// is still there, and when it never was. Run with PROVIDERS=1, against
-// the Microsoft stand-ins in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, click, pointAt, row, button }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

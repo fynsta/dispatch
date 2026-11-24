@@ -1,7 +1,3 @@
-// Settings → General picks the Dock's badge and when mail is marked read, Notifications is a section of its own, and
-// Feeds sit with Calendar and People. Opened mail then stays unread until it has been open three seconds.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
   const section = () => $('[role=tab][aria-selected=true]')?.textContent.trim() ?? 'closed'

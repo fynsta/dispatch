@@ -14,7 +14,6 @@ function open(mail: Mail[], unread = mail.length) {
   return server
 }
 
-// A real keyboard sends keyCode, fireEvent's defaults don't; the popover reads `key`, as a page of Electron's does.
 const press = (key: string) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
 
 afterEach(() => vi.restoreAllMocks())
@@ -55,7 +54,6 @@ describe('the menu bar popover', () => {
     press('e')
     await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
     const item = { accountId: 'a1', folder: 'INBOX', uid: 2, messageId: '<2@test>' }
-    // The rest of it too, which the server finds by these, not the newest message alone.
     expect(server.requests('POST move')[0].body).toEqual({ items: [item], conversations: [{ items: [item], ids: ['<2@test>', '<1@test>'], threadId: 't1' }], to: 'archive' })
     await waitFor(() => expect(screen.queryByText('Lunch?')).toBeNull())
     expect(screen.getByText('1 unread')).toBeInTheDocument()

@@ -1,5 +1,3 @@
-// Making and changing events: a new one from one line with B, one dragged to another time, an invitation answered with Y,
-// the editor with a guest (whose invitation reaches Mailpit), and deleting, a repeating event asking which.
 async ({ sleep, until, $, say, press, keydown, click, drag, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

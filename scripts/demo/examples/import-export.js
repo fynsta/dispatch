@@ -1,12 +1,9 @@
-// Mail from another app comes in as .eml and mbox files, dropped on the window or picked from ⌘K, into the folder shown;
-// a message goes out as .eml, a conversation or a folder as mbox. The files saved are fetched again here and counted.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, act }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent}${r.matches('.unread') ? ' (unread)' : ''}`)
   const folderItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === name)
 
-  // Apple Mail's export: one mbox file, each message after its "From " line, with Status saying read (R) and X-Status flagged (F).
   const message = ([from, subject, date, text, status, more = '']) =>
     `From ${/<(.*)>/.exec(from)[1]} ${new Date(date).toUTCString()}\n${status}From: ${from}\nTo: Mila Krause <mila@test.local>\nSubject: ${subject}\nDate: ${new Date(date).toUTCString()}\nMessage-ID: <${subject.replace(/\W/g, '').toLowerCase()}@apple.test>\n${more}MIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\n${text}\n`
   const mbox = [
@@ -20,7 +17,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act }) => {
     .join('\n')
   const exported = new File([mbox], 'Inbox.mbox', { type: '' })
 
-  // A file shown being dragged in from the Finder, then dropped on the list.
   const chip = document.createElement('div')
   chip.style.cssText =
     'position:fixed;z-index:99998;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#fff;color:#11161a;font:600 15px -apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:0;transition:left 1.1s cubic-bezier(.3,.8,.3,1),top 1.1s cubic-bezier(.3,.8,.3,1),opacity .25s'
@@ -45,7 +41,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act }) => {
     chip.style.opacity = 0
   })
 
-  // What the app downloads is saved by the recorder; the same address fetched again shows what is in the file.
   const downloads = []
   const clickLink = HTMLAnchorElement.prototype.click
   HTMLAnchorElement.prototype.click = function () {

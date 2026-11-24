@@ -7,11 +7,6 @@ import { ownText } from './forgotten'
 import { urlsIn } from '../../../server/text/links.ts'
 import type { ClosedLink, Draft } from '../../../server/api/compose.js'
 
-/**
- * Shared documents linked in the user's text that some recipients can't open, or whose readers no account can see
- * (`notShared` holds the first kind); the server is asked once the links and recipients stop changing (the `files`
- * permission).
- */
 export function useClosedLinks(draft: Draft) {
   const [closed, setClosed] = useState<ClosedLink[]>([])
   const linked = useMemo(() => [...new Set(urlsIn(ownText(draft.text)))].join(' '), [draft.text])
@@ -33,7 +28,6 @@ export function useClosedLinks(draft: Draft) {
     return c.name ? t('“{name}” isn’t shared with {people}.', { people, name: c.name }) : t('The document linked to isn’t shared with {people}.', { people })
   }
 
-  /** The title of a shared document for a URL pasted alone, as visible to the sending account; null for other URLs. */
   const documentName = (url: string) =>
     call('GET /api/links/name', { account: draft.accountId, url })
       .then(({ name }) => name)

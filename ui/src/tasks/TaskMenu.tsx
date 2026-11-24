@@ -9,7 +9,6 @@ import type { Task, TaskList } from '../../../server/api/tasks.js'
 export type TaskActionId = 'task-done' | 'task-due' | 'task-remind' | 'task-repeat' | 'task-important' | 'task-list' | 'task-mail' | 'task-delete'
 type OnTasks = { label: string; available: boolean; run: () => void; why?: string }
 
-/** What may be done to `tasks`, by shortcut ID: their keys, the buttons above their page and their menu all take it from here. */
 export function onTasks(tasks: Task[], lists: TaskList[], actions: TaskActions): Record<TaskActionId, OnTasks> {
   const one = tasks.length === 1 ? tasks[0] : undefined
   const some = tasks.length > 0
@@ -35,11 +34,6 @@ export function onTasks(tasks: Task[], lists: TaskList[], actions: TaskActions):
   }
 }
 
-/**
- * Task context menu (right-click or `.`) wherever a task appears (Tasks, calendar, day panel, conversation strip), on
- * `tasks`, those picked. `onOpen` shows them in Tasks from elsewhere, where Tasks' keys do other things, so the menu
- * shows them only in Tasks.
- */
 export function TaskMenu({ tasks, lists, actions, x, y, onOpen, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; x: number; y: number; onOpen?: () => void; onClose: () => void }) {
   const key = useKey()
   const on = onTasks(tasks, lists, actions)

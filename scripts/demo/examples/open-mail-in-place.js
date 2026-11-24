@@ -1,5 +1,3 @@
-// A task's mail opens in the folder it is in, as the list there shows it, rather than as a search: one marked Done in
-// Done, one still in the inbox in the inbox.
 async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, row }) => {
   const seen = []
   const body = document.body

@@ -12,11 +12,6 @@ import { endKept } from './editorFields'
 import { addDays, dayKey, hereZone } from '../../../server/text/dates.ts'
 import type { Invite, Span } from '../../../server/api/calendar.js'
 
-/**
- * Form on an invitation card to propose another time: day and time pickers like the editor's, starting at the first free
- * time with the other free times offered; the organizer's local time when they are in another zone; a note to the
- * organizer; Cancel and Propose. ↵ in the note proposes, Esc closes.
- */
 export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onPropose: (time: Span, comment: string) => Promise<unknown>; onClose: () => void }) {
   const [time, setTime] = useState<Span>({ start: invite.start, end: invite.end! })
   const [free, setFree] = useState<Span[]>([])
@@ -38,7 +33,6 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
     const from = instantIn(date, at)
     setTime({ start: from.toISOString(), end: endKept(from, new Date(time.start), new Date(time.end)).toISOString() })
   }
-  // An end at or before the start is the next day's, as a meeting from 22:00 to 1:00 ends.
   function setEnd(at: string, date = start.date) {
     const to = instantIn(date, at)
     setTime({ ...time, end: (to.getTime() > Date.parse(time.start) ? to : instantIn(dayKey(addDays(to, 1)), at)).toISOString() })

@@ -12,20 +12,12 @@ import type { Account } from '../accounts/accounts.ts'
 import type { ContactGroup } from '../api/people.js'
 import { standIn, standsIn } from '../queue.ts'
 
-/** A place as a route passes it, before `placeOf` validates it. */
 type PlaceInput = { account?: unknown; book?: unknown } | null | undefined
 type Member = { name: string; address: string }
 type GroupAction = { place: Where; name: string; made: string }
 type MembersAction = { place: Where; group: string; add?: Member; remove?: string }
 type LabelAction = { place: Where; group: string; rename: string | null }
 
-/*
- * Contact groups (see GROUPS.md): Google labels and CardDAV groups, used to write to all members at once. `where` is the
- * account's address or the book's name, to tell same-named groups apart. A group with no addressable member is kept so
- * people can be added; suggestions and search skip it.
- */
-
-/** Every contact group of every Google account and CardDAV book, sorted by name. */
 export async function contactGroups() {
   const accounts = new Map(listAccounts().map((a) => [a.id, a]))
   const books = new Map(addressBooks.list().map((b) => [b.id, b]))
@@ -33,7 +25,6 @@ export async function contactGroups() {
   const found: (Omit<ContactGroup, 'place'> & { place: Where })[] = [
     ...google.map(({ account, ...g }) => ({ ...g, where: accounts.get(account)?.email ?? '', place: { account } })),
     ...cards.map(({ book, ...g }) => ({ ...g, where: books.get(book)?.name ?? '', place: { book } })),
-    // Queued writes (see writing.ts) show as already applied.
     ...waitingOf('group').map((a) => ({ id: a.made as string, name: a.name, members: [], where: placeName(a.place), place: a.place })),
   ]
   for (const { group, add, remove } of waitingOf('members')) {
@@ -50,7 +41,6 @@ export async function contactGroups() {
   return found.map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) })).sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Queues an empty contact group `name` in a Google account ({ account }) or CardDAV book ({ book }); returns its id, a stand-in until it is made (see writing.ts). */
 export function newGroup(given: PlaceInput, name: string) {
   name = String(name ?? '').trim()
   if (!name) throw new Error(t('A group needs a name.'))
@@ -61,7 +51,6 @@ export function newGroup(given: PlaceInput, name: string) {
   return made
 }
 
-/** Queues adding someone to a contact group, or removing an address from it. */
 export function changeGroup(given: PlaceInput, id: string, change: { add?: { address: string; name?: string }; remove?: string }) {
   const address = addressKey(change.add?.address ?? change.remove)
   if (!isAddress(address)) throw new Error(t('That isn’t an address.'))
@@ -70,7 +59,6 @@ export function changeGroup(given: PlaceInput, id: string, change: { add?: { add
   told()
 }
 
-/** Queues renaming a contact group, or deleting it when `rename` is null; its members stay contacts. */
 export function changeLabel(given: PlaceInput, id: string, rename: string | null) {
   if (rename !== null) {
     rename = String(rename ?? '').trim()
@@ -81,7 +69,6 @@ export function changeLabel(given: PlaceInput, id: string, rename: string | null
   told()
 }
 
-/** Validates a place that can hold groups ({ account } or { book }); throws for one that can't. */
 function placeOf(place: PlaceInput): Where {
   if (place?.book) {
     if (!addressBooks.list().some((b) => b.id === String(place.book))) throw new Error(t('That address book is no longer there.'))
@@ -96,7 +83,6 @@ function googleAccount(place: PlaceInput) {
   return account
 }
 
-/** Does `work` in the Google account at `place`, then reads its contacts again. */
 async function inGoogle<T>(place: Where, work: (account: Account) => Promise<T>) {
   const account = googleAccount(place)
   const done = await work(account)
@@ -108,7 +94,6 @@ doer<GroupAction>('group', {
   where: (action) => placeName(action.place),
   async run({ place, name, made }) {
     const id = place.book ? await addressBooks.newGroup(place.book, name) : await inGoogle(place, (account) => newGoogleGroup(account, name))
-    // Queued changes to the stand-in id now target the real group, which also survives a restart.
     rewrite((a) => ((a.kind === 'members' || a.kind === 'label') && a.group === made ? { ...a, group: id } : a))
     return id
   },

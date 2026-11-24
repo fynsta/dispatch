@@ -1,5 +1,3 @@
-// ⌘K finds a command by what it does, not only its name: "export" finds Save as .eml, "vacation" Auto-reply, a typo
-// still finds Snooze, and what was run after typing something comes first the next time.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, setValue }) => {
   const seen = []
   const input = () => $('.palette-input input')

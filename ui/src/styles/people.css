@@ -1,7 +1,3 @@
-/*
- * People: the field to find someone in the head, then one line each under headings, the one picked shown in the panel
- * beside; the panel's own parts for People, and the person's contact edited in it.
- */
 .contacts .list {
   flex: 1;
   min-height: 0;
@@ -13,7 +9,6 @@
 }
 
 .list-row.contact {
-  /* The box to pick them, then the numbers get the same room in every row, so the places line up. */
   grid-template-columns: 16px auto minmax(160px, 1.2fr) minmax(0, 1fr) minmax(7.5em, max-content) 26px;
 }
 
@@ -41,7 +36,6 @@
   white-space: nowrap;
 }
 
-/* A saved contact's mark, after their name. */
 .list-row.contact .contact-saved {
   flex: none;
   align-self: center;
@@ -49,7 +43,6 @@
   color: var(--faint);
 }
 
-/* How many other addresses they have, after the one shown. */
 .list-row.contact .contact-more-addresses {
   flex: none;
   padding: 0 5px;
@@ -69,13 +62,11 @@
   text-align: right;
 }
 
-/* Their last message waits for your answer: its time in the accent, as the dot before them. */
 .list-row.contact .contact-waits {
   color: var(--accent);
   font-weight: 600;
 }
 
-/* Narrow, a contact's line keeps their name, address and numbers. */
 @container (max-width: 759px) {
   .list-row.contact {
     grid-template-columns: 16px auto minmax(0, 1fr) minmax(7.5em, max-content) 26px;
@@ -86,7 +77,6 @@
   }
 }
 
-/* Where the name's cell, which the person panel narrows, is too tight, the address would be squeezed to a letter: the name is left. */
 @container contact-who (max-width: 259px) {
   .list-row.contact .contact-who span {
     display: none;
@@ -102,7 +92,6 @@
   opacity: 1;
 }
 
-/* The headings between the rows: when the last mail went, a letter, or the company directory's people. */
 .contacts-band {
   position: sticky;
   top: 0;
@@ -120,7 +109,6 @@
   padding-top: var(--s1);
 }
 
-/* While searching, after whom it found: the same words searched in all mail. */
 .contacts-search-all {
   display: flex;
   align-items: center;
@@ -143,7 +131,6 @@
   margin-left: auto;
 }
 
-/* The panel in People: meetings with them, a bar of its calendar's color before each; those past quieter. */
 .person .person-event {
   padding-left: calc(var(--s2) + 8px);
 }
@@ -171,7 +158,6 @@
   background: var(--event);
 }
 
-/* The groups they are in, each showing its people, and Add to group after them. */
 .person-chips {
   display: flex;
   flex-wrap: wrap;
@@ -204,7 +190,6 @@
   color: var(--muted);
 }
 
-/* Where their contact is kept, in each account its copies are kept in sync in, and Stop syncing. */
 .person-saved-in {
   display: flex;
   align-items: flex-start;
@@ -228,7 +213,6 @@
   font-weight: 600;
 }
 
-/* A card offering something to do with the person (save them, keep a copy). */
 .person .offer {
   justify-content: flex-start;
   margin-top: var(--s5);
@@ -258,7 +242,6 @@
   border-color: var(--accent);
 }
 
-/* Several people picked: who, and what can be done with all of them. */
 .people-picked h2 {
   margin: 0 0 var(--s3);
 }
@@ -306,7 +289,6 @@
   margin-top: var(--s4);
 }
 
-/* Edit contact, in the panel: its fields, its addresses, the main one first. */
 .contact-edit header {
   display: flex;
   align-items: center;
@@ -351,7 +333,6 @@
   padding-bottom: var(--s1);
 }
 
-/* An address's label, such as Buchhaltung: a line under the address, plain text until hovered or typed in. */
 .contact-edit-label {
   order: 1;
   flex: 1 0 100%;
@@ -403,7 +384,6 @@
   margin-top: var(--s4);
 }
 
-/* Its phone numbers, postal addresses, birthday and websites: a line each, its kind picked before it. */
 .contact-details-row {
   display: flex;
   align-items: center;

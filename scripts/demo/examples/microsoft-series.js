@@ -1,6 +1,3 @@
-// A Microsoft account's repeating events have their titles: Graph sends their occurrences with no more than their times
-// and their series, and Dispatch takes the title, place and the rest from the series. Run with PROVIDERS=1, against the
-// Microsoft stand-ins in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

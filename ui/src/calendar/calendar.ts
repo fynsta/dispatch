@@ -10,13 +10,8 @@ import { locale, t } from '../i18n'
 import { hourIn } from '../dates'
 import { stepped } from '../listKeys'
 
-// Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
-// (YYYY-MM-DD) and its end is the day after its last (iCalendar semantics).
-
-// Height of one hour in the grid, in pixels.
 export const HOUR = 64
 
-/** A calendar's name beside other accounts' calendars: the account's name alone for its default calendar, else "account · calendar". */
 export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main'>, accounts: Account[]) {
   const account = accounts.find((a) => a.id === calendar.source)
   if (!account) return calendar.name
@@ -24,10 +19,8 @@ export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'm
   return calendar.main ? owner : `${owner} · ${calendar.name}`
 }
 
-/** Sets the `--event` CSS variable the event styles draw with. */
 export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
 
-/** CSS classes for an event's state: cancelled, declined, tentative, unanswered, free. */
 export function stateOf(o: Occurrence) {
   if (o.status === 'cancelled') return ['cancelled']
   if (o.answer === 'declined') return ['declined']
@@ -38,13 +31,8 @@ export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
 const AGENDA_DAYS = 14
 
-// Drawn length of a stay's check-in and check-out entries.
 const STAY_PART = 30 * 60_000
 
-/**
- * Adds a "Check-in · hotel" and a "Check-out · hotel" entry for each stay whose mail gives those times, besides the
- * stay's all-day span. The entries share the stay's `id` and are told apart by `part` (see `keyOf`).
- */
 export function withStayTimes(list: Occurrence[]): Occurrence[] {
   return list.flatMap((o) => {
     if (!o.stay) return [o]
@@ -60,16 +48,10 @@ export function withStayTimes(list: Occurrence[]): Occurrence[] {
   })
 }
 
-/** Whether an occurrence can be dragged to another time: in a writable calendar, its time the user's to change, not a stay part. */
 export const movableIn = (writable: Set<string>) => (o: Occurrence) => !o.part && writable.has(o.calendar) && o.reschedulable
 
-/** React key of an occurrence: its ID plus the stay part, if any. */
 export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
 
-/**
- * The event J (`by` 1) or K (-1) goes to from the one `selected`, in the order of `list`, a stay's check-in and
- * check-out being the stay; from none, the first not over at `now`, else the first. Null when there is none.
- */
 export function eventAfter(list: Occurrence[], selected: string | null, by: number, now = Date.now()) {
   const ids = [...new Set(list.map((o) => o.id))]
   const at = selected ? ids.indexOf(selected) : -1
@@ -78,7 +60,6 @@ export function eventAfter(list: Occurrence[], selected: string | null, by: numb
 }
 
 
-/** The days a view shows for `anchor`: the day, its week, the whole weeks of its month, or the agenda's days from it. */
 export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
   if (mode === 'month') return monthWeeks(anchor, first)
   const start = mode === 'week' ? startOfWeek(anchor, first) : startOfDay(anchor)
@@ -86,34 +67,23 @@ export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
   return Array.from({ length: count }, (_, i) => addDays(start, i))
 }
 
-/**
- * Moves `anchor` one period back (-1) or ahead (1). A month step keeps the day of month, clamped to the month's last day;
- * `day` is the day the user started on, so 31 January -> 28 February -> 31 March.
- */
 export function step(mode: Mode, anchor: Date, by: number, day = anchor.getDate()) {
   if (mode === 'month') return startOfDay(addMonths(anchor, by, day))
   return addDays(anchor, by * (mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS))
 }
 
-/** Whether an occurrence goes in a day's all-day row: all-day, or timed but covering the whole day. */
 export const isAllDay = (o: Occurrence, day: Date) => o.allDay || (msOf(o.start) <= startOfDay(day).getTime() && msOf(o.end) >= addDays(day, 1).getTime())
 
 export type Placed = { occurrence: Occurrence; top: number; height: number; column: number; columns: number }
 
-// Minimum drawn length in minutes, so a short event still shows its title.
 const SHORTEST = 15
 
-/**
- * Places a day's timed events in its column: top and height in minutes (clipped to the day, at least `shortest` tall),
- * side by side in columns where they overlap.
- */
 export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORTEST): Placed[] {
   const minutes = (ms: number) => minuteOn(day, ms)
   const timed = occurrences
     .filter((o) => onDay(o, day) && !isAllDay(o, day))
     .map((o) => {
       const top = minutes(msOf(o.start))
-      // In the repeated hour when clocks go back, the end's wall time is not after the start's: use the real duration.
       const [from, to] = [msOf(o.start), msOf(o.end)]
       const end = minutes(to) > top || to <= from || to >= addDays(day, 1).getTime() ? minutes(to) : top + (to - from) / 60_000
       return { occurrence: o, top, bottom: Math.max(end, top + shortest) }
@@ -129,7 +99,6 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORT
   }
   for (const entry of timed) {
     if (group.length && entry.top >= groupEnd) close()
-    // Leftmost column whose last event has ended.
     const taken = new Set(group.filter((p) => p.bottom > entry.top).map((p) => p.column))
     let column = 0
     while (taken.has(column)) column++
@@ -140,39 +109,27 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORT
   return placed
 }
 
-/** Heading of a view: the date, a date range, or the month. */
 export function titleOf(mode: Mode, days: Date[]) {
   const [first, last] = [days[0], days.at(-1)!]
   if (mode === 'day') return new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(first)
-  // The first and last weeks may belong to the neighbouring months; day 14 is always in this one.
   if (mode === 'month') return new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(days[14])
   return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(first, last)
 }
 
-/** The range to fetch for a view: midnight of its first day to midnight after its last. */
 export const spanOf = (days: Date[]) => ({ from: startOfDay(days[0]), to: addDays(days.at(-1)!, 1) })
 
 export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
 
-/**
- * Minute of the day's grid at an instant, clipped to 0..1440. Uses the wall clock rather than time since midnight, so
- * 10:00 stays on the 10:00 line on days the clocks change.
- */
 export function minuteOn(day: Date, ms: number) {
   if (ms <= startOfDay(day).getTime()) return 0
   if (ms >= addDays(day, 1).getTime()) return 24 * 60
   return minutesOfDay(new Date(ms)) + (ms % 60_000) / 60_000
 }
 
-/** Hours of the grid's lines, 1:00 to 23:00. */
 export const HOUR_LINES = Array.from({ length: 23 }, (_, i) => i + 1)
 
 export type ZoneHours = { zone: string; shared: string[]; apart: (string | null)[][] }
 
-/**
- * The time in `zone` at each hour line of `days`: `shared`, what most of the days show, for the side of the grid, and
- * `apart`, each day's own where it differs from that (else null), as in a week either zone's clocks change.
- */
 export function zoneHours(days: Date[], zone: string): ZoneHours {
   const byDay = days.map((d) => HOUR_LINES.map((h) => hourIn(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h), zone)))
   const shared = HOUR_LINES.map((_, i) => mostOf(byDay.map((labels) => labels[i])))
@@ -184,10 +141,8 @@ const mostOf = (values: string[]) => {
   return values.reduce((most, v) => (count(v) > count(most) ? v : most))
 }
 
-/** The service a meeting link opens ("Google Meet", "Zoom", ...), or "the meeting" when unknown. */
 export const meetingName = (url: string) => meetingService(url) ?? t('the meeting')
 
-/** Normalises typed text to a web URL, adding https:// when no scheme is given; null when it isn't one. */
 export function linkOf(typed: string) {
   const text = typedUrl(typed)
   if (!text) return null

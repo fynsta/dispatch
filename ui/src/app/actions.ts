@@ -1,5 +1,3 @@
-// What a shortcut of server/keys.ts does, by its ID: when it can, what it is called and what it runs. Keys
-// (`shortcut`), the palette (`offer`) and the menu bar (`runPressed`, as keys) all look it up here.
 import { byId, lookup, SHORTCUTS } from '../../../server/keys.ts'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
@@ -13,7 +11,6 @@ import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import type { Acting } from './useTriage'
 
-/** What the actions read of App's scope. */
 export type ActionScope = Pick<
   AppScope,
   | 'mailOnly' | 'inFeeds' | 'inContacts' | 'answering' | 'showOriginal' | 'dictating' | 'lone'
@@ -37,14 +34,10 @@ export type ActionScope = Pick<
 }
 
 type Action = {
-  /** The palette's group, in English. */
   group: string
   label: (s: ActionScope) => string | Pick<Command, 'label' | 'shown'>
-  /** Whether it can run now: the palette lists it and buttons are enabled. */
   available: (s: ActionScope) => boolean
-  /** Whether its key and the menu bar run it, where that differs from `available`: mostly wider, for an action that says why it can't. */
   pressable?: (s: ActionScope) => boolean
-  /** Returns false when it turned out to have nothing to do, so the key goes on as if unbound. */
   run: (s: ActionScope) => unknown
 }
 
@@ -65,7 +58,6 @@ type OnConversations = {
 const mail = (list: Thread[]) => !list.some(isFeed)
 const movableMail = (list: Thread[], a: Acting) => mail(list) && a.triage.mayMove(list)
 
-/** What may be done to conversations, by shortcut ID: the palette, the header and the row menu all take them from here. */
 const ON_CONVERSATIONS = {
   read: {
     label: (list) => (list.some((thread) => !thread.seen) ? t('Mark read') : t('Mark unread')),
@@ -126,17 +118,14 @@ export type ConversationActionId = keyof typeof ON_CONVERSATIONS
 
 const availableOn = (id: ConversationActionId, list: Thread[], a: Acting) => list.length > 0 && ON_CONVERSATIONS[id].available(list, a)
 
-/** Conversation action `id` on `list`, as the header, the row's buttons and its menu show it. */
 export function onConversations(id: ConversationActionId, list: Thread[], a: Acting) {
   const said = ON_CONVERSATIONS[id].label(list, a)
   return { ...(typeof said === 'string' ? { label: said } : said), available: availableOn(id, list, a), run: () => void ON_CONVERSATIONS[id].run(list, a) }
 }
 
-/** Whether a key held down runs shortcut `id` once only, rather than again for each repeat. */
 export const runsOnce = (id: string) => id in ON_CONVERSATIONS || ONCE_ELSEWHERE.has(id)
 const ONCE_ELSEWHERE = new Set(['undo', 'task-done', 'task-important', 'task-delete', 'calendar-delete', 'people-remove'])
 
-/** A conversation action in the palette, on the conversations picked, else the open one or the one under the cursor; its key says why where it can't. */
 const onTargets = (id: ConversationActionId, group: string = ACTIONS): Action => ({
   group,
   label: (s) => ON_CONVERSATIONS[id].label(targets(s), s.triage.acting),
@@ -145,16 +134,13 @@ const onTargets = (id: ConversationActionId, group: string = ACTIONS): Action =>
   run: (s) => ON_CONVERSATIONS[id].run(targets(s), s.triage.acting),
 })
 
-/** The calendar, Tasks or People, when shortcut `id` works there alone. */
 function ownPlace(id: string) {
   const places = byId.get(id)?.places
   return places?.length === 1 && ['calendar', 'tasks', 'people'].includes(places[0]) ? places[0] : undefined
 }
 
-/** Whether shortcut `id` is one the calendar, Tasks or People run themselves while shown. */
 export const isSectionsOwn = (id: string, section: SectionId) => ownPlace(id) === section
 
-/** Runs a shortcut of the calendar's, Tasks' or People's own, as their keys do. */
 export function actInSection(id: string, s: ActionScope): boolean {
   const place = ownPlace(id)
   if (place === 'calendar') return Boolean(s.calendar.calendarView.current?.act(id))
@@ -162,19 +148,16 @@ export function actInSection(id: string, s: ActionScope): boolean {
   return s.people.actContacts(id)
 }
 
-/** For an action of the mail list, the shortcut that does the same in a section with its own: ⌘A picks tasks in Tasks. */
 const OWN_IN: Record<string, Partial<Record<SectionId, string>>> = {
   'select-all': { tasks: 'task-select-all', people: 'people-select-all' },
   search: { tasks: 'task-find', people: 'people-search' },
 }
 
-/** Runs action `id`, or what does the same in the section shown; returns whether it did something. */
 function perform(id: string, s: ActionScope): boolean {
   const own = OWN_IN[id]?.[s.section]
   return own ? actInSection(own, s) : ACTION_BY_ID[id].run(s) !== false
 }
 
-/** The first key of shortcut `id` that runs it where the window is now, for the palette to show beside it. */
 function keyHere(id: string, s: ActionScope) {
   const shown = OWN_IN[id]?.[s.section] ?? id
   const places = placesHere(s.section, Boolean(s.list.openThread), s.besideList)
@@ -216,7 +199,6 @@ const ACTION_BY_ID: Record<string, Action> = {
     available: (s) => s.dictating && Boolean(s.list.openThread) && !isFeed(s.list.openThread!),
     run: (s) => s.composer.reply('reply', true, s.answering()),
   },
-  // Without windows, ⇧C writes here.
   'compose-window': {
     group: ACTIONS,
     label: () => t('Compose in its own window'),
@@ -239,7 +221,6 @@ const ACTION_BY_ID: Record<string, Action> = {
   task: onTargets('task', TASKS),
   ...Object.fromEntries(TASK_VIEWS.map((id) => [id, tasksMode(id)])),
   'new-contact': { group: phrase('People'), label: () => t('New contact'), available: (s) => s.peopleOn, run: (s) => s.people.newContact() },
-  // C in People writes to those checked, else to the group shown, else makes a contact.
   'people-new': {
     group: phrase('People'),
     label: (s) =>
@@ -255,7 +236,6 @@ const ACTION_BY_ID: Record<string, Action> = {
   },
 
   search: { group: ACTIONS, label: () => t('Search'), available: always, pressable: (s) => !s.lone, run: (s) => s.nav.openSearch() },
-  // ⌘S also saves what is typed and not yet searched for, and says when the search is saved already.
   'save-search': {
     group: phrase('Searches'),
     label: () => t('Save this search'),
@@ -372,20 +352,17 @@ const ACTION_BY_ID: Record<string, Action> = {
   feeds: goToSection('feeds'),
 }
 
-/** Runs the action `id` for its key or the menu bar, when its key runs it now; returns whether it did something. */
 export function runPressed(id: string, s: ActionScope): boolean {
   const action = ACTION_BY_ID[id]
   return Boolean(action && (action.pressable ?? action.available)(s)) && perform(id, s)
 }
 
-/** Action `id` as a button shows it: what it is called now, whether it can run, and running it. */
 export function actionOf(id: string, s: ActionScope) {
   const action = ACTION_BY_ID[id]
   const said = action.label(s)
   return { ...(typeof said === 'string' ? { label: said } : said), available: action.available(s), run: () => void perform(id, s) }
 }
 
-/** The palette's commands for the actions `ids` that can run now, in that order, each with the key that runs it here. */
 export function offer(s: ActionScope, ...ids: string[]): Command[] {
   return ids.flatMap((id) => {
     if (!ACTION_BY_ID[id].available(s)) return []

@@ -1,5 +1,3 @@
-// Sending throws a paper plane into the toast, which fades as it goes; done rows slide away, and the inbox's stamp lands
-// once the last one is done.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top, compose }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.rows > .list-row')].map((r) => r.querySelector('.subject')?.textContent)

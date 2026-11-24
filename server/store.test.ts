@@ -18,7 +18,6 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-// A file left at `version` with `sql` in it, as another version of Dispatch would leave it.
 function made(version, sql) {
   mkdirSync(join(dir, 'in'), { recursive: true })
   const made = new DatabaseSync(file)

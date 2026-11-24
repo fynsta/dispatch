@@ -1,4 +1,3 @@
-// The Raycast commands' way to Dispatch, against Dispatch's own server (server/index.ts), as the app runs it.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { Server } from "node:http";
 import { tmpdir } from "node:os";

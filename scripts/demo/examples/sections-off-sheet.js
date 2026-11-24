@@ -1,5 +1,3 @@
-// Stills: the sheet ? shows with Calendar and Tasks turned off, what G C says then, and People's Saved list headed
-// as the sidebar names it. Run with SHOTS=<folder>.
 async ({ sleep, until, $, keydown, shot }) => {
   const seen = []
   await until('the list', () => $('.list-row'), 15000).catch(() => null)

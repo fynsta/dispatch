@@ -9,14 +9,8 @@ import { clamp } from '../../../server/numbers.ts'
 import { Kbd } from './Kbd'
 import type { Command } from './Palette'
 
-/** Where a menu opens: at `x`, `y`, or where it doesn't fit below that, ending at `above` (the top of what opened it). */
 export type MenuPlace = { x: number; y: number; above?: number }
 
-/**
- * Context menu at the pointer: ↑ ↓ move, ↵ picks, Esc or a click outside closes. `withKeys` shows each item's key at its
- * end; otherwise `keys` is only what the palette would show. A separator divides groups, and `about` what the menu
- * is about from them, below.
- */
 export function ContextMenu({ x, y, above, items, about, withKeys = false, onClose }: MenuPlace & { items: Command[]; about?: ReactNode; withKeys?: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(y)
@@ -32,7 +26,6 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
       if (menu) fadeAway(menu)
     }
   }, [])
-  // Callers pass a new onClose every render; a ref keeps the effect below from re-running and refocusing the first item.
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -50,24 +43,20 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
     const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
     buttons[stepped(buttons.indexOf(document.activeElement as HTMLButtonElement), by, buttons.length, { wrap: true })]?.focus()
   }
-  // If any item is checkable, all reserve room for the tick so names line up.
   const ticks = items.some((item) => item.checked !== undefined)
   const left = Math.min(x, window.innerWidth - 260)
-  // Portalled to body so no ancestor's transform or animation displaces it from the pointer.
   return createPortal(
     <div
       ref={ref}
       className="context-menu"
       role="menu"
-      // React portal events bubble to the opener's ancestors, whose row handlers must not fire on a menu click.
+      // React portal events bubble to the opener's ancestors, whose row handlers must not fire on a menu click
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => (e.preventDefault(), e.stopPropagation())}
-      // The open animation grows from the pointer even when the menu was shifted to fit the window.
       style={{ left, top, transformOrigin: `${x - left}px ${y - top}px` }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
         else if (stepOf(e)) step(stepOf(e))
-        // Other keys never reach the app's shortcuts; ↵ is left to the focused button.
         else return e.stopPropagation()
         e.preventDefault()
         e.stopPropagation()
@@ -101,11 +90,6 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
   )
 }
 
-/**
- * A right-click menu for what is under the pointer: `open` shows `items` there, and keeps the right-click from opening
- * the menu of what holds it as well; with no items it lets the right-click go on. `openAt` shows them at a point (from
- * a mail frame, or a key), with `about` below them. `menu` renders it while open, with each item's key when `withKeys`.
- */
 export function useContextMenu({ withKeys = false } = {}) {
   const [at, setAt] = useState<{ x: number; y: number; items: Command[]; about?: ReactNode } | null>(null)
   const openAt = (x: number, y: number, items: Command[], about?: ReactNode) => items.length > 0 && setAt({ x, y, items, about })
@@ -118,16 +102,13 @@ export function useContextMenu({ withKeys = false } = {}) {
   return { open, openAt, menu: at && <ContextMenu {...at} withKeys={withKeys} onClose={() => setAt(null)} /> }
 }
 
-/** Where a menu opened from `element` (a button, a row) goes: just below it, or above it where there is no room below. */
 export function below(element: Element): MenuPlace {
   const box = element.getBoundingClientRect()
   return { x: box.left, y: box.bottom + 4, above: box.top - 4 }
 }
 
-/** Where the menu `e` opens goes: at the pointer for a right-click, else below what was clicked. */
 export const menuPlace = (e: MouseEvent): MenuPlace => (e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : below(e.currentTarget as Element))
 
-/** Fades out a non-interactive copy of the closed menu, the picked item still lit. */
 function fadeAway(menu: HTMLElement) {
   if (!motionAllowed()) return
   const ghost = menu.cloneNode(true) as HTMLElement

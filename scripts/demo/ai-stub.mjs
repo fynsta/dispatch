@@ -1,14 +1,9 @@
-// The AI provider for scripts/demo/run.sh: test/ai-stub.ts on the port given, answering with the first of the seed's
-// `ai.replies` whose `when` (a regular expression) matches what was asked, a word every 70 ms, as a model streams.
-// It is also the Whisper that dictation hears with (DISPATCH_WHISPER), saying the seed's `voice.phrases` in turn: each
-// phrase the driver speak()s comes back whole, and while it is still being said, its first words, as many as its length so far.
 import { readFileSync } from 'node:fs'
 import { startAiStub } from '../../test/ai-stub.ts'
 
 const [port, seedFile] = process.argv.slice(2)
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, 'utf8')) : {}
 const replies = seed.ai?.replies ?? []
-// A reply's <t> pieces come back in the tag the translation's prompt made up for them.
 const reply = (body) => {
   const asked = JSON.stringify(body)
   const text = replies.find((r) => new RegExp(r.when, 'is').test(asked))?.text ?? 'Thanks, that works for me.'

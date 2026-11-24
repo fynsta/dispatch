@@ -1,5 +1,3 @@
-// A booking's flights show what mail that came after says became of them: a new time beside the old one struck through,
-// a flight cancelled, and the mail that says so, which opens from the card. Neither later mail has been opened.
 async ({ sleep, until, $, say, press, keydown, click, row, pointAt }) => {
   const seen = []
   const card = () => $('.flight-stubs')
@@ -19,7 +17,6 @@ async ({ sleep, until, $, say, press, keydown, click, row, pointAt }) => {
     await pointAt($('.flight-stubs .booked-mail .mail-card'))
     await say('The mail that says so opens from the card', 2400)
     await click($('.flight-stubs .booked-mail .mail-card'))
-    // The change mail's own card, with what it changed and the booking it changed.
     await until('the change', () => card() && /Changed from/i.test(lines().join()))
     seen.push(`opened the change mail, its card: ${lines().join(' | ')}`)
     await pointAt($('.flight-stub-moved'))

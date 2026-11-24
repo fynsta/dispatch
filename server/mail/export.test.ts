@@ -54,7 +54,6 @@ describe('exportMail', () => {
   })
 
   it('never writes one folder’s .mbox over another’s', async () => {
-    // A Mac's disk takes Work and work as one name; a colon and a space come out the same.
     const folders = [folder('Work', 'Work'), folder('work', 'work'), folder('a:b', 'a:b'), folder('a b', 'a b')]
     await exportMail(account, into, { format: 'mbox', reading: reading(folders, { Work: [message(1, 'One')], work: [message(2, 'Two')], 'a:b': [message(3, 'Three')], 'a b': [message(4, 'Four')] }) })
     const files = await readdir(join(into, 'me@example.com'))
@@ -62,12 +61,10 @@ describe('exportMail', () => {
     for (const subject of ['One', 'Two', 'Three', 'Four']) expect(held.filter((text) => text.includes(`Subject: ${subject}`))).toHaveLength(1)
   })
 
-  // Windows ignores a folder's mode, so it can't be made to refuse files this way there.
   it.skipIf(process.platform === 'win32')('fails a folder the disk refuses, and goes on, rather than stopping the server', async () => {
     const folders = [folder('INBOX', 'Inbox'), folder('Archive', 'Archive')]
     const { chmod } = await import('node:fs/promises')
     await exportMail(account, into, { format: 'mbox', reading: reading([folders[0]], {}) })
-    // Its account folder can't be written now: the next export's files can't be made in it.
     await chmod(join(into, 'me@example.com'), 0o500)
     try {
       const done = await exportMail(account, into, { format: 'mbox', reading: reading(folders, { INBOX: [message(1, 'A')], Archive: [message(2, 'B')] }) })
@@ -110,7 +107,6 @@ describe('exportMail', () => {
     expect(all).toContain('X-Gmail-Labels: Inbox,Important,Work,"Clients, big",Starred,Opened\nFrom: Anna')
     expect(all).toContain('X-Gmail-Labels: Sent,Unread\n')
     expect(await readFile(join(into, 'me@example.com', 'Spam.mbox'), 'utf8')).toContain('X-Gmail-Labels: Spam,Unread\n')
-    // Read back, as Dispatch imports Takeout's, it is starred and read, and the labels header goes.
     const back = []
     for await (const m of messagesIn((async function* () { yield Buffer.from(all) })())) back.push(m)
     expect(back.map((m) => [m.seen, m.flagged])).toEqual([[true, true], [false, false]])

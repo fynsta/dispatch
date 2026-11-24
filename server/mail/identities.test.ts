@@ -9,10 +9,8 @@ import * as oauth from '../accounts/oauth.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('./cacheReading.ts', { spy: true })
-// The folders the copy of mail has listed for each account, which show the mailboxes sharing theirs.
 const folders = new Map<string, unknown[]>()
 
-// What Gmail's settings API answers: a list of send-as addresses, or a status it refuses with; and the signatures given it.
 let sendAs
 let patched
 const fetch = vi.fn(async (url, init) => {
@@ -20,7 +18,6 @@ const fetch = vi.fn(async (url, init) => {
   if (init.method === 'PATCH') {
     const email = decodeURIComponent(url.split('/').at(-1))
     patched.push({ email, ...JSON.parse(init.body) })
-    // Gmail gives back the signature as it keeps it, its HTML its own.
     return new Response(JSON.stringify({ sendAsEmail: email, signature: JSON.parse(init.body).signature.replace(/<\/?p>/g, '') }))
   }
   expect(url).toBe('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs')

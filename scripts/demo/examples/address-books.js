@@ -1,6 +1,3 @@
-// Address books: an IMAP account's contacts on its CardDAV server (Radicale here), found once the server is given, and a
-// company LDAP directory (OpenLDAP). The contacts join People as saved ones; the directory is searched as People is
-// filtered and as a recipient is typed, and says who a colleague is in the person panel.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
   const seen = []
   const input = (label) => [...document.querySelectorAll('.address-book-form label')].find((l) => l.querySelector('span')?.textContent === label)?.querySelector('input')
@@ -22,7 +19,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, servers }
   await sleep(1200)
   await say('An IMAP account’s contacts, with its own sign-in')
   await click(button('Access its contacts'))
-  // test.local is looked up over mDNS, which takes a few seconds to say it isn't there.
   await until('the server asked for', () => input('Server'), 60000)
   seen.push(`not found where the host usually keeps them: ${$('.address-books .error')?.textContent}`)
   await say('Not where its host usually keeps them: give the server', 1600)

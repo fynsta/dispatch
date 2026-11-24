@@ -7,10 +7,6 @@ import type { Correspondent } from '../../../server/api/people.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
-/**
- * Events, tasks and people that match a mail search (`searched`, '' for none), each reading the terms it has;
- * `everyone` is People's list, which usePeople fetches while there is a search.
- */
 export function useFound({ searched, calendarOn, calendarVersion, tasksOn, tasks, lists, peopleOn, everyone }: { searched: string; calendarOn: boolean; calendarVersion: number; tasksOn: boolean; tasks: Task[] | undefined; lists: TaskList[] | undefined; peopleOn: boolean; everyone: Correspondent[] | null }): FoundElse {
   const [events, setEvents] = useState<Occurrence[]>([])
   useEffect(() => {

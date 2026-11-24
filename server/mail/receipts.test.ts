@@ -8,7 +8,6 @@ import { filesOf } from './reading.ts'
 
 afterEach(() => resetData())
 
-// Mail as messages.ts parses it.
 const parse = (source) => simpleParser(Buffer.from(source.replace(/\r?\n/g, '\r\n')), { keepDeliveryStatus: true })
 
 const asking = ({ to = 'Me <me@example.com>', returnPath = 'anna@example.org', asks = 'Anna <anna@example.org>', from = 'Anna <anna@example.org>' } = {}) =>
@@ -46,7 +45,6 @@ describe('receiptAsked', () => {
   it('sends one by itself only back to where the mail came from, and asks otherwise', async () => {
     updateSettings({ receipts: 'always' })
     expect(receiptAsked(await asking(), { own: OWN }).auto).toBe(true)
-    // Elsewhere than it came from (RFC 8098 2.1), to the user in Bcc or through a list, or with reasons to distrust it, it asks.
     expect(receiptAsked(await asking({ returnPath: 'bounces@lists.example.net' }), { own: OWN }).auto).toBe(false)
     expect(receiptAsked(await asking({ to: 'team@example.org' }), { own: OWN }).auto).toBe(false)
     expect(receiptAsked(await asking(), { own: OWN, careful: true }).auto).toBe(false)
@@ -73,7 +71,6 @@ describe('receiptFor', () => {
     expect(report).toContain('Final-Recipient: rfc822;me@example.com')
     expect(report).toContain('Original-Message-ID: <plan-1@example.org>')
     expect(report).toContain('Disposition: manual-action/MDN-sent-manually; displayed')
-    // The headers that say which message it was, but not where it went on its way.
     const headers = sent.attachments.find((a) => a.contentType === 'text/rfc822-headers').content.toString()
     expect(headers).toContain('Subject: The plan')
     expect(headers).not.toContain('Received')
@@ -89,7 +86,6 @@ describe('receiptFor', () => {
 })
 
 describe('receiptOf', () => {
-  // As Thunderbird sends one: the report, then the original's headers.
   const THUNDERBIRD = (disposition) => `From: Anna <anna@example.org>
 To: me@example.com
 Subject: Return Receipt (displayed) - The plan

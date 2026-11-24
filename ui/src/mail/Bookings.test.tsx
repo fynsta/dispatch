@@ -27,13 +27,11 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     expect(screen.getByRole('region')).toHaveAccessibleName('2 trains')
     const first = screen.getByLabelText('Train to Mannheim Hbf')
     expect(first).toHaveTextContent('ICE 571Fri, Nov 20')
-    // Whatever this Mac's time zone.
     expect(first).toHaveTextContent('Frankfurt(Main)Hbf10:58 AMPlatform 938 minMannheim Hbf11:36 AMPlatform 3')
     expect(first).toHaveTextContent('Coach 21 · Seat 72 · Booking 842163957201')
     expect(screen.getByRole('region')).toHaveTextContent('Change in Mannheim Hbf · 10 min')
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
     expect(shown).toHaveBeenCalledWith('2026-11-20T09:58:00.000Z', 'ev1')
-    // The second, which Gmail hasn't put in the calendar, is added as it would title it.
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
   })
 
@@ -109,7 +107,6 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     server.on('POST maps', () => ({}))
     render(card({ tickets: [game], appointments: [bike] }))
     expect(screen.getByLabelText(game.name)).toHaveTextContent('Section 112 · Row 10 · Seats 5, 6 · Booking 41-59324/LB7')
-    // Each card's kind before its name, as its event in the calendar has it.
     expect([...document.querySelectorAll('.booked-head svg')].map((s) => s.getAttribute('aria-label'))).toEqual(['Ticket', 'Appointment'])
     fireEvent.click(screen.getAllByRole('button', { name: 'Directions' })[1])
     await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: bike.address }))

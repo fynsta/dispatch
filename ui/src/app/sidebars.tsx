@@ -15,7 +15,6 @@ export type SidebarScope = Pick<
   | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'side' | 'together'
 >
 
-/** Sidebar of the shown section: mail accounts and folders, calendars, task lists, people, or feeds. */
 export function sectionSidebar(scope: SidebarScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
   const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, settings } = scope.data

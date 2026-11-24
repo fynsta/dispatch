@@ -1,5 +1,3 @@
-// A feed read oldest first: at its last item, the feed is fetched again, and what came joins the end of the list while
-// the item stays open, for J to go on to.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .sidebar-list .item')].find((b) => b.querySelector('.name')?.textContent === name)

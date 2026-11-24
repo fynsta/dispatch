@@ -1,5 +1,3 @@
-// Right-click menus where there were none: empty time in the calendar, events in the day beside the mail, and around
-// the lists in the Tasks and People sidebars. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, click, rightClick }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

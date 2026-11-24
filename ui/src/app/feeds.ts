@@ -14,7 +14,6 @@ import { sameName } from '../../../server/text/fold.ts'
 import { feedName, folderAt } from '../mail/folders'
 import { toClipboard } from '../clipboard'
 
-/** Feed actions: the sidebar's context menu for feeds and feed folders, mark all read, follow/unfollow. */
 export function feedActions({
   notify,
   setOverlay,
@@ -43,7 +42,6 @@ export function feedActions({
   }) {
   const feedAt = (path: string) => folderAt(folders, { account: FEEDS, folder: path })
 
-  /** Context menu for a right-click in the feeds sidebar: the head (no path), a built-in entry (All feeds, Today, Unread, Starred), a feed folder or a feed. */
   function feedMenu(path?: string): Command[] {
     const item = path ? feedAt(path) : undefined
     const read = { id: 'menu:read', label: t('Mark all read'), group: '', run: () => markAllRead(item?.path ?? 'INBOX') }
@@ -75,14 +73,12 @@ export function feedActions({
     ]
   }
 
-  /** Path of the shown feeds folder; 'INBOX' means all feeds. */
   const shownPath = () => (inFeeds && view.folder) || 'INBOX'
   const nameOf = (path: string) => {
     const f = feedAt(path)
     return f ? feedName(f) : t('All feeds')
   }
 
-  /** Marks every item in a feeds folder read (context menu, ⌘K); Z marks them unread again. */
   async function markAllRead(path: string) {
     const name = nameOf(path)
     let uids: number[]
@@ -108,7 +104,6 @@ export function feedActions({
     notify(tn(uids.length, 'Marked {n} item in {feed} read', 'Marked {n} items in {feed} read', { feed: name }), true)
   }
 
-  /** ⌘K commands in the feeds: mark the shown folder read; for a single feed, toggle whole articles. */
   const commands = (): Command[] => {
     if (!inFeeds) return []
     const shown = feedAt(shownPath())
@@ -125,7 +120,6 @@ export function feedActions({
     ]
   }
 
-  /** Chooses whether a feed's items show the whole article fetched from the page (`on`) or only what the feed sends. */
   async function setArticles(feed: Folder, on: boolean) {
     try {
       await call('PATCH /api/feeds/:id', { id: feed.path }, { articles: on })
@@ -138,7 +132,6 @@ export function feedActions({
     }
   }
 
-  /** ⌘K → New feed folder, or New folder… on the feeds head: asks for the name in the palette. */
   function newFeedFolder() {
     askName(setOverlay, {
       placeholder: t('Name of the new folder of feeds…'),
@@ -156,7 +149,6 @@ export function feedActions({
     })
   }
 
-  /** Renames a feeds folder; it stays shown (or folded) under its new name. */
   function renameFeedFolder(from: string) {
     askName(setOverlay, {
       placeholder: t('New name for {folder}…', { folder: from }),
@@ -181,7 +173,6 @@ export function feedActions({
     })
   }
 
-  /** Deletes a feeds folder; its feeds stay, outside any folder. */
   async function deleteFeedFolder(name: string) {
     try {
       await call('POST /api/feeds/folders/delete', { name })
@@ -193,7 +184,6 @@ export function feedActions({
     }
   }
 
-  /** Asks in the palette for a feed's new name or address, starting from `text`; ↵ hands what is typed to `change`. */
   function askForFeed(initial: string, placeholder: string, label: (typed: string) => Pick<Command, 'label' | 'shown'>, change: (typed: string) => Promise<void>) {
     askName(setOverlay, { initial, placeholder, label, group: t('Feed'), onName: (typed) => void change(typed).catch((e) => notify((e as Error).message)) })
   }
@@ -206,7 +196,6 @@ export function feedActions({
     })
   }
 
-  /** Follows a feed at another address, such as another view of the same site, keeping its name, folder and items. */
   function changeFeedAddress(feed: Folder) {
     askForFeed(feed.url ?? '', t('New address for {feed}…', { feed: feed.name }), (url) => named('Change the address of {feed} to {url}', { feed: feed.name, url }), async (url) => {
       await call('PATCH /api/feeds/:id', { id: feed.path }, { url })
@@ -217,7 +206,6 @@ export function feedActions({
     })
   }
 
-  /** Moves a feed (drag in the sidebar, or its menu) into the feeds folder named `folder`; '' takes it out of its folder. */
   async function moveFeed(id: string, folder: string) {
     const feed = feedAt(id)
     const from = feed?.parent ? feedAt(feed.parent)?.name : undefined
@@ -232,7 +220,6 @@ export function feedActions({
     }
   }
 
-  /** Palette to move a feed into a folder or out of its current one; typing an unused name creates that folder. */
   function chooseFeedFolder(feed: Folder) {
     const feedFolders = (folders[FEEDS] ?? []).filter((f) => f.role === 'folder')
     const from = feedFolders.find((f) => f.path === feed.parent)
@@ -261,7 +248,6 @@ export function feedActions({
 
   const copyFeedAddress = (url: string) => void toClipboard(url, t('Copied the feed’s address'))
 
-  /** Unsubscribing deletes all of a feed's items, so it always asks for confirmation in the palette. */
   function confirmUnfollow(ids: string[]) {
     if (!ids.length) return
     const name = feedAt(ids[0])?.name ?? t('the feed')
@@ -275,7 +261,6 @@ export function feedActions({
     })
   }
 
-  /** After following a feed: refreshes the folder list and shows the feed. */
   async function followed(feed: Feed) {
     await refreshFolders().catch(() => {})
     refreshUnread()
@@ -283,7 +268,6 @@ export function feedActions({
     notify(t('Subscribed to {feed}', { feed: feed.title }))
   }
 
-  /** Unfollows feeds and deletes their items; a view of one falls back to all feeds, or to the inbox after the last feed. */
   async function unfollow(ids: string[]) {
     if (!ids.length) return
     const names = ids.map((id) => feedAt(id)?.name ?? t('the feed'))
@@ -292,7 +276,6 @@ export function feedActions({
     } catch (e) {
       return notify((e as Error).message)
     }
-    // A feeds view resets once the folder list no longer holds the feed; otherwise reload the shown list now.
     if (!inFeeds) load()
     await refreshFolders().catch(() => {})
     refreshUnread()

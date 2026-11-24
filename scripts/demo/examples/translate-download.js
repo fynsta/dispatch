@@ -1,5 +1,3 @@
-// A German message, with German not downloaded for Apple's translation: Translate says so, and Download German asks for
-// it with Apple's prompt (here the stand-in in test/fake-translate.ts, which agrees), then translates. Stills: SHOTS=<folder>.
 async ({ sleep, until, $, say, click, row, shot }) => {
   const seen = []
   const button = (label) => [...document.querySelectorAll('.strip button')].find((b) => b.textContent === label)

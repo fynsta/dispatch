@@ -1,5 +1,3 @@
-// Mail that books a train, a table, a ticket or an appointment shows it in a card above it, read from the markup it carries
-// or from its text, with Show in calendar for the event Gmail made of it, else Add to calendar.
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
   const seen = []
   const card = () => $('.booked-cards')
@@ -8,7 +6,6 @@ async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, but
   const ahead = (days) => new Date(Date.now() + days * 86_400_000)
   const pad = (n) => String(n).padStart(2, '0')
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  // As Deutsche Bahn's tables give a day: "Fri, 20.11.26".
   const db = (d) => `${d.toLocaleDateString('en-GB', { weekday: 'short' })}, ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}`
   const long = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const [train, dinner, game, bike] = [ahead(9), ahead(12), ahead(14), ahead(5)]

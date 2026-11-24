@@ -1,4 +1,3 @@
-// An invitation that is the whole conversation is done with once answered: No answers Lena, and the mail leaves the inbox.
 async ({ sleep, until, $, say, click, row }) => {
   const seen = []
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()

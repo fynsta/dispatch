@@ -1,5 +1,3 @@
-// Codes: a sign-in or verification code shows above its message, a character to a box, and Copy code copies it; ⌘K has
-// Copy code too. Mail with no code, as the offsite's, shows none.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row }) => {
   const seen = []
   const card = () => $('.note.code')

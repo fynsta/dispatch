@@ -12,13 +12,10 @@ import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { Correspondent } from '../../../server/api/people.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 
-// How many items of each group show before "Show more".
-const SHOWN = 3
+const ITEMS_BEFORE_SHOW_MORE = 3
 
-/** The non-mail results of a search; a group with no results isn't shown. */
 export type FoundElse = { events: Occurrence[]; tasks: Task[]; people: Correspondent[] }
 
-/** Events, tasks and people matching a search, one group each above the mail results; clicking an item opens it in its own view. */
 export function Found({
   found,
   calendars,
@@ -94,7 +91,6 @@ export function Found({
   )
 }
 
-/** A group of search results: the first few plus a toggle for the rest; renders nothing when empty. */
 function FoundGroup<T>({ icon: Icon, label, count, items, row }: { icon: LucideIcon; label: string; count: (n: number) => string; items: T[]; row: (item: T) => ReactNode }) {
   const [all, setAll] = useState(false)
   if (!items.length) return null
@@ -103,10 +99,10 @@ function FoundGroup<T>({ icon: Icon, label, count, items, row }: { icon: LucideI
       <h2 className="found-title">
         <Icon size={14} aria-hidden /> {count(items.length)}
       </h2>
-      {(all ? items : items.slice(0, SHOWN)).map(row)}
-      {items.length > SHOWN && (
+      {(all ? items : items.slice(0, ITEMS_BEFORE_SHOW_MORE)).map(row)}
+      {items.length > ITEMS_BEFORE_SHOW_MORE && (
         <button className="link found-more" onClick={() => setAll(!all)}>
-          {all ? t('Show fewer') : tn(items.length - SHOWN, 'Show {n} more', 'Show {n} more')}
+          {all ? t('Show fewer') : tn(items.length - ITEMS_BEFORE_SHOW_MORE, 'Show {n} more', 'Show {n} more')}
         </button>
       )}
     </section>

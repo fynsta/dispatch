@@ -1,6 +1,3 @@
-// Takes a still of each section of Settings, with AI turned on, into SHOTS:
-//
-//   SHOTS=demos/settings HEIGHT=1300 scripts/demo/run.sh scripts/demo/examples/settings-stills.js
 async ({ sleep, $, keydown, shot }) => {
   const $$ = (sel) => [...document.querySelectorAll(sel)]
   const seen = []

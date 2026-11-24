@@ -1,4 +1,3 @@
-// Majestic's daily ranking is similarity evidence, never evidence of ownership or safety.
 import { sha256, textFrom, today, writeGenerated } from './data-source.mjs'
 import { domainToASCII } from 'node:url'
 import { getDomain } from 'tldts'

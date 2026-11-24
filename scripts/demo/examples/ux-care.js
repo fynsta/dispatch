@@ -1,7 +1,3 @@
-// Panels hidden by dragging their edges past their narrowest, and back while still held; a conversation dragged onto a
-// folder; and files dropped on the window starting a message.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, click, drag, pointAt }) => {
   const seen = []
   const edge = (what) => $(`[role=separator][aria-label="Resize the ${what}"]`)

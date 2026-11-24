@@ -18,7 +18,6 @@ beforeAll(() => serversReady())
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const todo = (uid, summary, extra = []) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', 'BEGIN:VTODO', `UID:${uid}`, 'DTSTAMP:20261022T090000Z', `SUMMARY:${summary}`, ...extra, 'END:VTODO', 'END:VCALENDAR'])
 
-// The test's own requests, beside Dispatch's, to put lists and tasks on the server as another app would.
 let account
 const auth = () => ({ authorization: `Basic ${Buffer.from(`${account.email}:${PASSWORD}`).toString('base64')}` })
 const dav = (path, method, body, headers = {}) => fetch(new URL(path, CALDAV), { method, body, headers: { ...auth(), ...headers } })
@@ -45,7 +44,6 @@ const onServer = async (path) => {
 
 let path
 let listId
-// Accounts made by the tests before stay saved; each test looks at its own.
 const mine = (l) => l.source === account.id || l.source === 'local'
 const ownList = () => reading.lists().find((l) => l.source === account.id).id
 beforeEach(async () => {
@@ -60,7 +58,6 @@ afterEach(() => db.close())
 describe('an account’s task lists on its CalDAV server', () => {
   it('finds the lists that hold tasks', async () => {
     await put(path, 'plants', todo('plants', 'Water the plants', ['DUE;VALUE=DATE:20261023', 'PRIORITY:1']))
-    // Done tasks are listed for 30 days, so it is done yesterday whenever the test runs.
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().replace(/[-:]|\.\d+/g, '')
     await put(path, 'old', todo('old', 'Back up the laptop', ['STATUS:COMPLETED', `COMPLETED:${yesterday}`]))
     expect(await syncing.refreshNow(account.id)).toBe(true)
@@ -97,7 +94,6 @@ describe('an account’s task lists on its CalDAV server', () => {
     ;[ics] = (await onServer(path)).filter((t) => t.includes('cost estimate'))
     expect(ics).toContain('STATUS:COMPLETED')
 
-    // A Mac that knows nothing of the mail but the server's mid: URL still links the task to it.
     db.close()
     db.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
     await syncing.refreshNow(account.id)
@@ -163,7 +159,6 @@ describe('an account’s task lists on its CalDAV server', () => {
   })
 
   describe('while a change is being put', () => {
-    /** Holds Dispatch's PUTs until `letGo()`; `reached` resolves once the first is sent. */
     function holdPuts() {
       let letGo
       let sent

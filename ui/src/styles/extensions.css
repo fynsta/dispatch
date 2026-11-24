@@ -1,10 +1,8 @@
-/* What extensions show (ui/src/extensions/ExtensionDialogs.tsx) and Settings → Extensions. */
 .sheet.extension-form,
 .sheet.extension-review {
   width: min(600px, 94vw);
 }
 
-/* The calendar of a day opens over the sheet's edge rather than scrolling it; the folders scroll instead. */
 .sheet.extension-form {
   overflow: visible;
 }
@@ -37,7 +35,6 @@
   resize: vertical;
 }
 
-/* Each account's folders in a box of their own, under its name. */
 .extension-choices {
   display: grid;
   gap: var(--s2);
@@ -46,7 +43,6 @@
   border-radius: var(--radius);
 }
 
-/* Folders and the like to tick, as chips that show a tick once on. */
 .extension-chips {
   display: flex;
   flex-wrap: wrap;
@@ -126,7 +122,6 @@
   }
 }
 
-/* A group's heading: ticks all in it, or none. */
 .extension-group {
   display: flex;
   gap: var(--s2);

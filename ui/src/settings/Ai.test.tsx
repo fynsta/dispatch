@@ -8,10 +8,8 @@ import type { AiState } from '../../../server/api/ai.js'
 const me = account('a1', 'me@example.com', 'Me')
 const work = account('a2', 'me@work.org', 'Me at work')
 
-/** Settings → AI against a server that keeps what it is sent, as /api/ai does, without the key. */
 function open(start: Partial<AiState> = {}, listed?: object) {
   const server = new FakeServer({ accounts: [me, work] }).install()
-  // What the provider lists, which the section asks for as it opens.
   if (listed) server.on('POST ai/check', () => listed)
   let state: AiState = { ...OFF, ...start }
   const onChange = vi.fn()
@@ -23,7 +21,6 @@ function open(start: Partial<AiState> = {}, listed?: object) {
     return state
   })
   const view = render(<AiSettings state={state} accounts={[me, work]} onChange={onChange} />)
-  // The section shows what the server answered, as App does.
   onChange.mockImplementation((next: AiState) => view.rerender(<AiSettings state={next} accounts={[me, work]} onChange={onChange} />))
   return { server, onChange }
 }
@@ -54,7 +51,6 @@ describe('Settings → AI', () => {
     expect(await screen.findByText('Pick a provider.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Anthropic' }))
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Anthropic' })).toHaveAttribute('aria-selected', 'true'))
-    // The key and the models are the provider's own, in the tab's panel.
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByRole('combobox', { name: 'Model' }))
     expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('Sonnet')
     fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'sk-ant-secret-4f2a' } })
@@ -94,7 +90,6 @@ describe('Settings → AI', () => {
       resolved: { model: 'claude-opus-5-5', quick: null },
     })
     expect(screen.getByText('Now claude-opus-5-5')).toBeInTheDocument()
-    // Listed as the section opens, without Check.
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'All models' })[0]).toBeEnabled())
     expect(server.requests('POST ai/check')).toHaveLength(1)
     const field = screen.getByRole('combobox', { name: 'Quick model' })

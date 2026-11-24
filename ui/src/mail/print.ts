@@ -1,4 +1,3 @@
-
 import { isFeed } from './threadFacts'
 import { formatPerson } from '../../../server/text/addresses.ts'
 import { language, t, tn } from '../i18n'
@@ -9,20 +8,12 @@ import { escapeHtml as escape } from '../../../server/text/escape.ts'
 import { keptTime } from '../times'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
-/** A message to print; `images` is whether its remote images show in the reader, in which case they print too. */
 export type Printed = { summary: Summary; message: Message; images: boolean }
 
-/**
- * The HTML page that ⌘P prints and Save as PDF saves: the subject, then each message with sender, recipients, date,
- * body in light colours, and attachment names. The Mac app renders it in a separate script-free window that loads
- * from the web only the URLs in `allowed`: those in mail whose images are shown.
- */
 export function printDocument(subject: string, printed: Printed[]): { html: string; allowed: string[] } {
-  // Trackers aren't printed, just as they aren't shown.
   printed = printed.map((p) => (p.message.html ? { ...p, message: { ...p.message, html: withoutTrackers(p.message.html, trackersIn(p.message.html)) } } : p))
   const withImages = printed.filter((p) => p.images && p.message.html)
   const allowed = [...new Set(withImages.flatMap((p) => remoteUrls(p.message.html!)))]
-  // No remote loading unless some message's images are shown; never scripts.
   const remoteSources = allowed.length ? ' http: https:' : ''
   const policy = `default-src 'none'; img-src data: blob:${remoteSources}; style-src 'unsafe-inline'${remoteSources}; font-src data:${remoteSources}`
   const title = escape(subjectOf(subject))
@@ -65,22 +56,16 @@ ${files}
 </section>`
 }
 
-/**
- * Prepares mail HTML for a shadow root, which keeps its styles contained; `<template>` tags are renamed so none can
- * end the root early. With images off, stylesheet links are removed and remote image URLs disabled so no broken
- * pictures print. The printing window loads only `allowed` URLs either way.
- */
 function inert(html: string, images: boolean) {
+  // A template tag in the mail could end the shadow root early.
   const own = html.replace(/<(\/?)template\b/gi, '<$1x-template')
   return images ? own : remoteOff(own)
 }
 
-/** URLs in the mail's HTML; the print window may load them only when the mail's images are shown. */
 function remoteUrls(html: string) {
   return [...html.matchAll(/https?:\/\/[^\s"'<>()\\]+/gi)].map(([url]) => url.replace(/&amp;/g, '&').replace(/[,;]+$/, ''))
 }
 
-// Always light regardless of the app's scheme.
 const { ink, page, link, line, muted } = MAIL_COLOURS.light
 const PAGE_STYLE = `
 :root { color-scheme: light; }

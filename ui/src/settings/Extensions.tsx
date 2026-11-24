@@ -12,7 +12,6 @@ export const extensionsSection: SectionEntry = {
   find: [{ label: phrase('Extensions'), also: 'plugins add-ons clean up' }],
 }
 
-/** Settings → Extensions: a switch for each extension found, with what it does. */
 export function ExtensionSettings({ extensions, onTurn }: { extensions: Extension[]; onTurn: (id: string, on: boolean) => void }) {
   return (
     <div className="extension-settings">

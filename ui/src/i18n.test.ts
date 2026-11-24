@@ -48,26 +48,19 @@ describe('the document’s language', () => {
   })
 })
 
-// Every text the app marks for translating, from its source: t('…'), tn(n, '…', '…'), tx('…'), named('…'), phrase('…'). Read from
-// the disk rather than through import.meta.glob, whose list Vitest's cache keeps after a file is added.
 const SRC = join(process.cwd(), 'ui/src/')
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? (e.name === 'locales' ? [] : files(join(dir, e.name))) : /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
   )
-// Named with / between folders on Windows too, as the lists below name them.
 const OWN = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length).replaceAll('\\', '/'), readFileSync(file, 'utf8')]))
-// And the server's modules the app imports, whose words it says too, as foldernames.ts's refusals; not its types alone,
-// as events.d.ts's.
 const SHARED = [...new Set(Object.entries(OWN).flatMap(([file, source]) => [...source.matchAll(/^import (?!type )[^']*from '((?:\.\.\/)+server\/[^']+\.ts)'/gm)].map((m) => join(SRC, dirname(file), m[1]))))]
 const SOURCES = { ...OWN, ...Object.fromEntries(SHARED.map((file) => [relative(SRC, file).replaceAll('\\', '/'), readFileSync(file, 'utf8')])) }
 const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\x60((?:[^\x60\\$]|\\.)*)\x60`
-// A context closing the call, as in t('Save', undefined, 'file'). A vars object with braces inside it hides one, and the table's
-// entry for it then shows as one the app no longer shows.
 const CONTEXT = String.raw`(?:\s*,\s*(?:undefined|\w+|\{[^{}]*\})\s*,\s*'(\w+)'\s*\))?`
 const unescape = (s: string) => s.replace(/\\(.)/g, '$1')
 const keyOf = (text: string, context?: string) => (context ? `${context}|${unescape(text)}` : unescape(text))
-const marked = new Map<string, string>() // text → the file that has it
+const marked = new Map<string, string>()
 for (const [file, source] of Object.entries(SOURCES)) {
   for (const m of source.matchAll(new RegExp(String.raw`\b(?:t|tx|named|phrase)\(\s*(?:${LITERAL})${CONTEXT}`, 'g')))
     marked.set(keyOf(m[1] ?? m[2] ?? m[3], m[4]), file)
@@ -84,7 +77,6 @@ describe('the German table', () => {
   })
 
   it('shows no UI text written in English alone', () => {
-    // Text between tags that isn't marked, as <h2>AI</h2> once was; names that are the same in every language are let through.
     const NAMES = new Set(['Dispatch', 'Whisper', '© 2026 Fynn Starke'])
     const bare = Object.entries(SOURCES).flatMap(([file, source]) =>
       [...source.matchAll(/<(h[1-4]|label|button|summary|legend|th|figcaption|p|span|li)(?:\s[^>]*)?>([^<>{}]*[A-Za-z]{2,}[^<>{}]*)<\/\1>/g)]
@@ -116,17 +108,14 @@ describe('the German table', () => {
     expect(bare).toEqual([])
   })
 
-  // Off the Mac, "this Mac" is "this computer" and there is no Dock: a text that names them goes through `computer`, or is
-  // the Mac's own in a by-system map ({ mac: phrase('…'), windows: …, linux: … }) or `mac ? …`, or shows only on a Mac.
   it('names the Mac and the Dock only through the platform’s words', () => {
     const MAC_ONLY = [
       'settings/Settings.tsx: Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.',
-      'voice/Dictation.tsx: {language} needs a download, once, before this Mac can hear it.', // Apple's speech
-      'settings/Dictation.tsx: This Mac', // Apple's speech, as an engine
-      'settings/Dictation.tsx: On this Mac', // a language Apple's speech has
+      'voice/Dictation.tsx: {language} needs a download, once, before this Mac can hear it.',
+      'settings/Dictation.tsx: This Mac',
+      'settings/Dictation.tsx: On this Mac',
     ]
     const throughComputer = (source: string, at: number) => {
-      // Out through the calls the text is in, to one of `computer`.
       let depth = 0
       for (let i = at - 1; i >= 0 && at - i < 3000; i--) {
         if (source[i] === ')') depth++

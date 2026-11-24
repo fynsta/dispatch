@@ -5,11 +5,6 @@ import { composingKey } from '../keys'
 
 export type Part = 'name' | 'address'
 
-/**
- * A chip opened to change its name and address in place: Tab goes between them, ↵ keeps them, Esc leaves them as they
- * were, and leaving the chip keeps them too. `onDone` gets the new entry (empty when the address was emptied), or
- * undefined when nothing is to change, and whether focus goes back to the chip.
- */
 export function RecipientEditor({ entry, part, onDone }: { entry: string; part: Part; onDone: (entry: string | undefined, back: boolean) => void }) {
   const person = personIn(entry)
   const name = useRef<HTMLInputElement>(null)

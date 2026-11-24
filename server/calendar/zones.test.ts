@@ -23,7 +23,6 @@ describe('organizersZones', () => {
       'anna@example.com': { zone: 'Asia/Tokyo', at: Date.parse('2026-11-01T00:00:00Z') },
       'ben@example.com': { zone: 'Europe/Lisbon', at: Date.parse('2026-11-01T09:00:00Z') },
     })
-    // Outlook names zones its own way.
     expect(found['cleo@example.com'].zone).toBe('Asia/Tokyo')
   })
 

@@ -2,15 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { cancelledStaysIn, hotelsOf } from './hotels.ts'
 
-/*
- * Real hotel mail, one of each layout booking sites and hotels send, with the stays it books as hotelsOf reads them
- * (test/hotels/<name>.json), and those it cancels as cancelledStaysIn does (`cancelled`, none where it leaves it out).
- * Each is a real mail with its people, addresses, codes, numbers and links swapped for others, and its HTML cut down to
- * what the parser reads, markup kept; its layout is as it came. A new one swaps its hotel, days and times as well, as
- * booking-cancelled-2026 does. Those that must read as no stay book none: a check-in done, a message's notice, and
- * cancellations, which call off a stay. So must the flights' mail (test/flights/).
- */
-
 const dir = new URL('../../test/hotels/', import.meta.url)
 const mails = readdirSync(dir)
   .filter((file) => file.endsWith('.json'))

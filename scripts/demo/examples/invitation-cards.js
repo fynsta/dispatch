@@ -1,5 +1,3 @@
-// Stills of the cards above a message and the event view, side by side in one look: an invitation, a guest's answer,
-// mail that came back, and an event called off in the calendar. Run with SHOTS=<folder>.
 async ({ sleep, until, $, press, keydown, click, row, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

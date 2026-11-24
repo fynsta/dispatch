@@ -1,20 +1,6 @@
-// The macOS Keychain's certificates for Dispatch, through the Security framework (see server/trust/keychain.js, which runs
-// this): the identities there, a certificate with the private key that goes with it, such as Apple's Mail uses, and the
-// two things Dispatch asks of the key: a signature, and opening the key an encrypted message came with. The key never
-// leaves the Keychain, so macOS decides whether Dispatch may use it: it asks the user once, with "Always Allow".
-// One command a run, its input as JSON on stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and
-// exit status 1. In the test build (-D TESTING), DISPATCH_KEYCHAIN names a keychain file to look in alone, in place of the user's own.
-//
-//   identities                              → [{ certificate }]: base64 DER, those with a key that can sign or decrypt
-//   certificates                            → [{ certificate }]: every certificate there, base64 DER, which an identity's chain is made of
-//   sign { certificate, data, algorithm }   → { signature }: `algorithm` rsa-sha256, rsa-sha384, rsa-sha512 or ecdsa-sha256
-//   decrypt { certificate, data, algorithm } → { data }: `algorithm` pkcs1, oaep-sha1 or oaep-sha256; the key a message wrapped
-
 import Foundation
 import Security
 
-// Only the build the tests use (-D TESTING, dispatch-keychain-test) looks in a keychain file of its own, which no newer
-// call opens; the one in the app has none of this.
 #if TESTING
 func limitToTestKeychain(_ query: inout [String: Any]) {
   guard let path = ProcessInfo.processInfo.environment["DISPATCH_KEYCHAIN"] else { return }
@@ -60,8 +46,7 @@ func data(_ request: [String: Any]) -> Data {
 
 func failed(_ error: Unmanaged<CFError>?) -> Never {
   let code = error.map { CFErrorGetCode($0.takeRetainedValue()) } ?? 0
-  // errSecUserCanceled, errSecAuthFailed, errSecInteractionNotAllowed
-  if code == -128 || code == -25293 || code == -25308 { refuse("macOS didn’t let Dispatch use this certificate’s key.", "denied") }
+  if [errSecUserCanceled, errSecAuthFailed, errSecInteractionNotAllowed].contains(where: { CFIndex($0) == code }) { refuse("macOS didn’t let Dispatch use this certificate’s key.", "denied") }
   refuse("The Keychain couldn’t use this certificate’s key (\(code)).")
 }
 

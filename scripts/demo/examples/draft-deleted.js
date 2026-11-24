@@ -1,4 +1,3 @@
-// A draft deleted from its conversation leaves Drafts' count and the conversation's Draft mark at once.
 async ({ sleep, until, say, click, press, keydown, button, row }) => {
   const seen = []
   const drafts = () => [...document.querySelectorAll('.sidebar button')].find((b) => b.querySelector('.name')?.textContent === 'Drafts')

@@ -24,34 +24,6 @@ import { addressesOf } from './identities.ts'
 import { ownBy } from '../text/addresses.ts'
 import * as mailDrafts from './drafts.ts'
 
-/*
- * Deferred jobs, stored in schedule.json and run on time while Dispatch runs, or as soon as it starts again:
- *   { id, kind: 'snooze', at, accountId, from, to, messages: [{ was, uid, messageId }], ids, threadId }
- *     A conversation waiting in the Snoozed folder `from`, moved to the inbox `to` at `at`. Same shape as the record
- *     `mail.move` returns, so waking it is `mail.restore`; `ids` and `threadId` recognize replies to it. When snoozed or
- *     woken offline the move waits in the outbox (outbox.ts), and a message waiting in Snoozed has a placeholder UID
- *     until the move completes.
- *   { id, kind: 'send', at, draft, soon, sending }
- *     A message to send at `at`; with `draft.remind` a reminder follows after sending. `soon` marks a message sent
- *     while its server was unreachable: it goes as soon as the server is reachable and doesn't return to Drafts.
- *     `sending` is the time sending started: the job leaves the schedule only after it was sent or is back in Drafts.
- *     One still marked `sending` at startup may or may not have gone, so it is not resent but put in Drafts and the
- *     user is told.
- *   { id, kind: 'send', at, draft, held: true }
- *     A message held for the Undo window (`hold`). It is stored here rather than in the app so it still goes out if
- *     Dispatch quits meanwhile: immediately at quit, otherwise at the next start. The app requested it under the ID it
- *     knows it by and hears what became of it; if nobody waits for the result any more the user is told, and if it
- *     couldn't be sent it is put in Drafts.
- *   { id, kind: 'remind', at, accountId, messageId, subject, to }
- *     A message sent with "remind me if no reply": it returns to the inbox at `at` unless someone has answered it.
- *   { id, kind: 'snooze-here', at, accountId, folder, messages: [{ uid, messageId }], ids, threadId }
- *     A conversation snoozed for this user only, in a mailbox others also read (a Microsoft shared mailbox, a shared
- *     folder): it stays in place for the others, this app's list hides it until `at`, and it then returns at the top
- *     like woken mail.
- * A failed job is retried a minute later.
- */
-
-/** A message identified by folder and UID or by Message-ID, since either may be all that is known. */
 export type Item = { uid?: number | null; messageId?: string | null }
 type Fields = { id: string; at: string; retry?: string; error?: string; sending?: string; soon?: boolean; held?: boolean; orphaned?: boolean }
 export type Snooze = Fields & { kind: 'snooze'; accountId: string; from: string } & Snoozing
@@ -59,14 +31,11 @@ type SnoozeHere = Fields & { kind: 'snooze-here'; accountId: string; folder: str
 export type Send = Fields & { kind: 'send'; draft: Draft }
 export type Remind = Fields & { kind: 'remind'; accountId: string; messageId: string; subject: string; to: string }
 export type Job = Snooze | SnoozeHere | Send | Remind
-/** The outcome of a message held for Undo, as reported to the app that sent it. */
 type Waiting = { resolve: (answer: Sent) => void; reject: (error: unknown) => void }
 
 export const jobs = (): Job[] => readData('schedule.json', [])
 export const saveJobs = (list: Job[]) => writeData('schedule.json', list)
 
-// IDs of jobs handed over by a linked client with the time, kept two days: if the acknowledgement was lost the client
-// hands the job over again, by which time it may already have run and left the job list.
 const taken = (): { id: string; at: string }[] => readData('taken.json', [])
 function saveTaken(list: { id: string; at: string }[]) {
   const since = new Date(Date.now() - 2 * DAY_MS).toISOString()
@@ -77,11 +46,8 @@ const RETRY = 60_000
 const retryAt = () => new Date(Date.now() + RETRY).toISOString()
 let timer: Loop | null = null
 let emit: Broadcast = () => {}
-// How a held message is sent (the same as /api/send); its result is relayed to the app.
 let deliver: ((draft: Draft) => Promise<Sent>) | null = null
-// Callers waiting for the outcome of each held message: { resolve, reject } by its ID.
 const waiting: Map<string, Waiting> = new Map()
-// Jobs left for another instance to run, e.g. the linked Dispatch server, which handedJobs.ts hands them to.
 let elsewhere: (job: Job) => boolean = (): boolean => false
 
 const changed = () => emit({ type: 'scheduled' })
@@ -90,11 +56,6 @@ const drop = (id: string) => update((list) => list.filter((j) => j.id !== id))
 const setJob = (id: string, fields: Partial<Fields>) => update((list) => list.map((j) => (j.id === id ? { ...j, ...fields } : j)))
 const matches = (items: (Item & { uid?: number | null })[]) => (m: Item) => items.some((i) => (i.uid != null && i.uid === m.uid) || (i.messageId && i.messageId === m.messageId))
 
-/**
- * Starts running due jobs. `onEvent` is called for every change, for mail woken in a folder, and for mail sent or not.
- * Jobs for which `leave(job)` is true are run by another instance and wait here until handed over. `send(draft)` sends
- * a held message.
- */
 export function start(onEvent: Broadcast, { leave, send: sender }: { leave?: (job: Job) => boolean; send?: (draft: Draft) => Promise<Sent> } = {}) {
   emit = onEvent
   elsewhere = leave ?? (() => false)
@@ -106,26 +67,22 @@ export function start(onEvent: Broadcast, { leave, send: sender }: { leave?: (jo
   run()
 }
 
-/** For the UI: when each snoozed conversation wakes and what waits to be sent (without bodies); `all` includes jobs left for another instance. */
 export function list(all = jobs()) {
   return {
     snoozed: all
       .filter((j): j is Snooze | SnoozeHere => j.kind === 'snooze' || j.kind === 'snooze-here')
       .map((j) => ({ id: j.id, at: j.at, accountId: j.accountId, folder: j.kind === 'snooze' ? j.from : j.folder, messages: j.messages.map(({ uid, messageId }: { uid?: number | null; messageId: string | null }) => ({ uid, messageId })), ...(j.kind === 'snooze-here' && { here: true as const }) })),
-    // A message held for Undo shows as sending in the app that sent it.
     sends: all
       .filter((j): j is Send => j.kind === 'send' && !j.held)
       .map((j) => ({ id: j.id, at: j.at, accountId: j.draft.accountId, to: j.draft.to, subject: j.draft.subject, error: j.error ?? null, soon: Boolean(j.soon) })),
   }
 }
 
-/** For the UI: messages that return to the inbox if nobody answers them, and when. */
 export const reminders = (all = jobs()) =>
   all
     .filter((j): j is Remind => j.kind === 'remind')
     .map(({ id, at, accountId, to, subject }) => ({ id, at, accountId, to, subject }))
 
-/** Returns the sent message with `messageId` to the inbox at `at`, unless someone answers it first. */
 export function remind(account: Account, { messageId, subject = '', to = '' }: { messageId?: string; subject?: string; to?: string }, at: string) {
   if (!messageId) return
   update((list) => [...list, { id: randomUUID(), kind: 'remind', at, accountId: account.id, messageId, subject, to }])
@@ -133,7 +90,6 @@ export function remind(account: Account, { messageId, subject = '', to = '' }: {
 }
 onSent(({ account, draft, messageId }) => draft.remind && remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind))
 
-/** Removes a reminder; returns whether there was one. */
 export function unremind(id: string) {
   const had = jobs().some((j) => j.id === id && j.kind === 'remind')
   if (had) {
@@ -143,20 +99,10 @@ export function unremind(id: string) {
   return had
 }
 
-/**
- * Moves each conversation ({ items, ids, threadId }, messages oldest first) to its account's Snoozed folder until `at`
- * and returns undo moves. A conversation already in Snoozed only gets the new time.
- *
- * Gmail lets no other app snooze: neither IMAP nor its API can set its snooze or read when one ends, and its SNOOZED
- * label can't be added. Mail snoozed in Gmail's own apps can't even be found (`in:snoozed` finds nothing through
- * either): it looks archived. So on Gmail the Snoozed folder is a label of Dispatch's own, which Gmail's apps show as
- * a plain label, and Dispatch, not Gmail, brings the mail back.
- */
 export async function snooze(threads: Conversation[], at: string) {
   const undo: Moved[] = []
   for (const { items, ids = [], threadId = null } of threads) {
     const account = getAccount(items[0].accountId)
-    // In a mailbox others also read, moving the mail would snooze it for them too.
     if (account.via || (await folders.isShared(account, items[0].folder))) {
       const id = randomUUID()
       const messages = items.map((m) => ({ uid: m.uid, messageId: m.messageId ?? null }))
@@ -175,8 +121,6 @@ export async function snooze(threads: Conversation[], at: string) {
       undo.push(moved)
       record = moved
     }
-    // Whatever folder it was snoozed from, it returns to the inbox: it is a reminder. A move queued offline is cancelled
-    // only by undoing it immediately; waking still goes to the inbox.
     const { queued, ...snoozed } = record
     const id = randomUUID()
     update((list) => [...list, { id, kind: 'snooze', at, ...snoozed, to: 'INBOX', ids, threadId }])
@@ -186,7 +130,6 @@ export async function snooze(threads: Conversation[], at: string) {
   return undo
 }
 
-/** Replaces the placeholder UID of a message moved to Snoozed offline with the UID the server assigned once the move completes. */
 function settled(accountId: string, folder: string, stand: number, uid: number | null) {
   if (!jobs().some((j) => j.kind === 'snooze' && j.accountId === accountId && j.from === folder && j.messages.some((m) => m.uid === stand))) return
   update((list) =>
@@ -197,24 +140,20 @@ function settled(accountId: string, folder: string, stand: number, uid: number |
   changed()
 }
 
-/** A cancelled offline move to Snoozed is not a snooze: the messages are back where they were. */
 function cancelled(action: Action) {
   if (action.kind === 'move') forget(action.accountId, action.destination, action.messages)
 }
 
-/** Whether a message ({ accountId, folder, uid, messageId }) is snoozed for this user only, hiding it from the list until it wakes. */
 export function snoozedHere() {
   const here = jobs().filter((j): j is SnoozeHere => j.kind === 'snooze-here')
   return (m: Item & { accountId: string; folder: string }) => here.some((j) => j.accountId === m.accountId && j.folder === m.folder && j.messages.some(matches([m])))
 }
 
-/** Cancels a user-only snooze (what undoing it does). */
 function unsnoozeHere(id: string) {
   drop(id)
   changed()
 }
 
-/** Undoes moves, returning each message's folder and its new UID there. A user-only snooze moved nothing, so its messages stay where they are. */
 export async function undoMoves(moves: Moved[]) {
   const restored: Restored[] = []
   for (const move of moves) {
@@ -229,10 +168,6 @@ export async function undoMoves(moves: Moved[]) {
   return restored
 }
 
-/**
- * `list` without the messages `items` names in the account's snoozes in `folder` (`after`), and for each snooze they
- * leave its time with the messages that left (`ended`), which `resnooze` puts back.
- */
 export function unsnoozed(list: Job[], accountId: string, folder: string, items: Item[]) {
   const gone = matches(Array.isArray(items) ? items : [])
   const ended: Snoozing[] = []
@@ -247,7 +182,6 @@ export function unsnoozed(list: Job[], accountId: string, folder: string, items:
   return { after, ended }
 }
 
-/** Messages that left `folder` (moved by hand or by undoing the snooze) are no longer snoozed; returns the snoozes they leave. */
 export function forget(accountId: string, folder: string, items: Item[]): Snoozing[] {
   const { after, ended } = unsnoozed(jobs(), accountId, folder, items)
   if (ended.length) {
@@ -258,12 +192,7 @@ export function forget(accountId: string, folder: string, items: Item[]): Snoozi
 }
 onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
 
-/**
- * Snoozes again the messages an undone move brings back to Snoozed, until the time they had, by their UIDs there now.
- * The job is this Mac's until handed to the linked server, as a new snooze is.
- */
 export function resnooze({ accountId, to: from, snoozes = [] }: Moved, back: Back[]) {
-  // The window hands the snoozes back, so a job takes only a snooze's own fields, and only with a time that is one.
   const again = snoozes.flatMap(({ at, to, messages: were, ids, threadId }): Snooze[] => {
     if (!isTime(at) || typeof to !== 'string' || !Array.isArray(were) || !Array.isArray(ids)) return []
     const messages = were.flatMap(({ was, uid, messageId }) => {
@@ -279,7 +208,6 @@ export function resnooze({ accountId, to: from, snoozes = [] }: Moved, back: Bac
 }
 onUndone(resnooze)
 
-/** A new reply to a snoozed conversation wakes it immediately; a reply to a message with a reminder cancels the reminder. */
 export function answered(account: Account, messages: Summary[]) {
   const isOwn = ownBy(addressesOf(account))
   const theirs = messages.filter((m) => !isOwn(m.from ?? {}))
@@ -303,7 +231,6 @@ export function answered(account: Account, messages: Summary[]) {
   if (woken) run()
 }
 
-/** Schedules `draft` to be sent at `at` (or, with `soon`, as soon as its server is reachable); returns the job's ID. */
 export function sendLater(draft: Draft, at: string, { soon = false } = {}) {
   const id = randomUUID()
   update((list) => [...list, { id, kind: 'send', at, draft, ...(soon && { soon }) }])
@@ -312,10 +239,6 @@ export function sendLater(draft: Draft, at: string, { soon = false } = {}) {
   return id
 }
 
-/**
- * Holds `draft` for the Undo window and sends it at `at`, under the ID the app knows it by. Resolves with the send
- * result, or { undone: true } if it was taken back.
- */
 export function hold(id: string, draft: Draft, at: string) {
   const answer = new Promise<Sent>((resolve, reject) => waiting.set(id, { resolve, reject }))
   update((list) => [...list.filter((j) => j.id !== id), { id, kind: 'send', at, draft, held: true }])
@@ -324,27 +247,21 @@ export function hold(id: string, draft: Draft, at: string) {
   return answer
 }
 
-/** Marks that nobody awaits the outcome of a held message any more (e.g. its window closed); it is still sent. */
 export const release = (id: string) => waiting.delete(id)
 
-/** Whether a message is currently held for the Undo window. */
 export const holding = () => jobs().some((j) => j.held)
 
-/** Whether the draft kept here as `kept` was sent and is held for the Undo window. */
 export const holds = (kept: string) => jobs().some((j) => j.kind === 'send' && j.held && j.draft.kept === kept)
 
-/** Sends everything held for Undo immediately as Dispatch quits; resolves when each has gone or failed. */
 export async function leaving() {
   const held = (j: Job) => j.held && !j.sending && !j.retry
   if (!jobs().some(held)) return
   const now = new Date().toISOString()
   update((list) => list.map((j) => (held(j) ? { ...j, at: now } : j)))
   log.info('schedule: sending what was held for Undo, as Dispatch quits')
-  // A run already in progress may have collected the due jobs just before.
   for (let i = 0; i < 3 && jobs().some(held); i++) await run()
 }
 
-/** Removes a message from the schedule and returns it for editing; null if it has gone or is being sent. */
 export function unschedule(id: string) {
   const job = jobs().find((j): j is Send => j.id === id && j.kind === 'send')
   if (!job || job.id === sendingNow || job.sending) return null
@@ -356,13 +273,8 @@ export function unschedule(id: string) {
   return job.draft
 }
 
-/**
- * Adopts jobs handed over complete by a linked client and runs them as its own. A job already known stays as it is, as
- * does one adopted before and done since (the client hands it over again if the acknowledgement was lost).
- */
 export function take(handed: unknown) {
   const known = new Set([...jobs(), ...taken()].map((j) => j.id))
-  // A job missing fields that running it needs would fail every time and block the jobs due after it.
   const runnable = (j: any) =>
     typeof j?.id === 'string' &&
     Number.isFinite(Date.parse(j.at)) &&
@@ -380,21 +292,18 @@ export function take(handed: unknown) {
   return fresh.length
 }
 
-/** Returns a job complete and removes it here, for a client that takes it back; null if there is none or it is being sent. */
 export function give(id: string) {
   const job = jobs().find((j) => j.id === id)
   if (!job || job.sending || job.id === sendingNow) return null
   drop(id)
-  // The client has it again and may hand it over once more.
   saveTaken(taken().filter((entry) => entry.id !== id))
   changed()
   return job
 }
 
-let running: Promise<void> | null = null // the run in progress
-let sendingNow: string | null = null // ID of the message being sent right now
+let running: Promise<void> | null = null
+let sendingNow: string | null = null
 
-/** Sends what was waiting for an account that is reachable again, and puts messages that may already have gone into Drafts. */
 export function resume(accountId: string) {
   const waiting = (j: Job) => j.kind === 'send' && (j.soon || j.sending) && j.draft.accountId === accountId
   if (!jobs().some(waiting)) return
@@ -407,23 +316,19 @@ function run(): Promise<void> {
   running = (async () => {
     for (;;) {
       const now = Date.now()
-      // Jobs for an offline account run once it is reachable again, which triggers this again. A message held for Undo is local to this instance.
       const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !(j.kind === 'send' && (j.soon || j.sending) && reach.isDown(j.draft.accountId)) && (j.held || !elsewhere(j)))
       if (!job) break
       if (job.kind === 'send') await (job.sending ? unsure(job) : job.held && deliver ? sendHeld(job) : send(job))
       else await (job.kind === 'snooze' ? wake(job) : job.kind === 'snooze-here' ? wakeHere(job) : followUp(job))
     }
   })()
-    // Nothing else would report this failure; the next run, 20 seconds later, tries again.
     .catch((error) => log.error('schedule: run failed', { error }))
     .finally(() => (running = null))
   return running
 }
 
-/** Moves a snoozed conversation back with its newest message unread, like new mail; queued if offline. */
 async function wake(job: Snooze) {
   const account = findAccount(job.accountId)
-  // A removed account has nothing left to wake.
   if (!account) {
     drop(job.id)
     log.info('schedule: dropped a snooze whose account was removed', { job: job.id, account: job.accountId })
@@ -445,7 +350,6 @@ async function wake(job: Snooze) {
   changed()
 }
 
-/** Wakes a conversation snoozed for this user only: it reappears at the top of the list (it never left for others). */
 function wakeHere(job: SnoozeHere) {
   drop(job.id)
   const newest = job.messages.at(-1)
@@ -455,7 +359,6 @@ function wakeHere(job: SnoozeHere) {
   changed()
 }
 
-/** An unanswered message returns to the top of the inbox, unread, at its reminder time; an answered one is just dropped. */
 async function followUp(job: Remind) {
   const account = findAccount(job.accountId)
   if (!account) {
@@ -477,25 +380,16 @@ async function followUp(job: Remind) {
   changed()
 }
 
-/** Puts a message that didn't go back in its account's Drafts. */
 const backInDrafts = async (account: Account, draft: Draft) => mailDrafts.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
 
-/** What to say of a message put back in Drafts after it failed with `error`, `gone` if it may have gone nonetheless. */
 const notSent = (draft: Draft, gone: boolean, error: string) =>
   gone
     ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name: draftName(draft), error })
     : t('{name} was not sent ({error}). It is in Drafts.', { name: draftName(draft), error })
 
-/**
- * Sends a scheduled message. It is marked as sending first so nothing sends it twice, and leaves the schedule once sent.
- * If sending fails it goes back to Drafts; only if that fails too does it stay scheduled and get retried. A message that
- * went out but couldn't be saved to Sent counts as sent. One that may have gone (e.g. the connection broke mid-send) is
- * not sent again but put in Drafts, as is one found still sending at startup.
- */
 async function send(job: Send) {
   const { draft } = job
   const account = findAccount(draft.accountId)
-  // Without its account it can be neither sent nor put in Drafts; it stays so it can be taken off the schedule and sent from another account.
   if (!account) return orphaned(job)
   const sending = new Date().toISOString()
   const setAside = (fields: Partial<Fields>) => setJob(job.id, fields)
@@ -509,7 +403,6 @@ async function send(job: Send) {
     } catch (e) {
       const failure = failureOf(e)
       const gone = failure === 'mayHaveGone'
-      // Sent while offline, it waits for the server rather than going back to Drafts, which also live on the server.
       if (job.soon && failure === 'later') {
         setAside({ sending: undefined, retry: retryAt(), error: reason(e) })
         log.warn('schedule: not sent yet, the server cannot take it now', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
@@ -521,7 +414,6 @@ async function send(job: Send) {
         log.warn(gone ? 'schedule: may have been sent, put back in Drafts' : 'schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
         emit({ type: 'notice', text: notSent(draft, gone, reason(e)), alert: true })
       } catch (drafts) {
-        // A message that may have gone stays marked as sending, so the next run puts it in Drafts instead of resending.
         setAside({ sending: gone ? sending : undefined, retry: retryAt(), error: reason(e) })
         log.error('schedule: not sent, nor put back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e, drafts })
       }
@@ -537,10 +429,6 @@ async function send(job: Send) {
   }
 }
 
-/**
- * Sends a message held for Undo as the app would have and reports the outcome to the waiting app. With nobody waiting
- * (e.g. after a quit) the user is notified; one that couldn't go is put in Drafts unless its Drafts copy still exists.
- */
 async function sendHeld(job: Send) {
   const { draft } = job
   const asking = waiting.get(job.id)
@@ -565,7 +453,6 @@ async function sendHeld(job: Send) {
       if (account && !draft.saved) await backInDrafts(account, draft)
       drop(job.id)
       log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
-      // An immediate send reports itself that it may have gone, with the reason as its cause.
       emit({ type: 'notice', text: notSent(draft, gone, reason(gone ? ((e as Failure).cause ?? e) : e)), alert: true })
     } catch (drafts) {
       setJob(job.id, { sending: gone ? sending : undefined, retry: retryAt(), error: reason(e) })
@@ -577,16 +464,11 @@ async function sendHeld(job: Send) {
   }
 }
 
-/**
- * A message found mid-send (Dispatch quit or crashed while sending): it may or may not have gone, so instead of
- * resending it goes back to Drafts and the user is told to check Sent; until that works it stays as it is.
- */
 async function unsure(job: Send) {
   const { draft } = job
   const account = findAccount(draft.accountId)
   if (!account) return orphaned(job)
   try {
-    // A message held for Undo still has its copy in Drafts.
     if (!(job.held && draft.saved)) await backInDrafts(account, draft)
     drop(job.id)
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
@@ -598,10 +480,6 @@ async function unsure(job: Send) {
   changed()
 }
 
-/**
- * A message whose account was removed stays on the schedule; the user is told once, to take it off and send it from
- * another account. `orphaned` marks one already reported.
- */
 function orphaned(job: Send) {
   setJob(job.id, { retry: retryAt(), error: t('its account was removed from Dispatch'), orphaned: true })
   if (!job.orphaned) {

@@ -15,21 +15,15 @@ import { refusal } from '../refusal.ts'
 import { attachmentAt, needsApp, type Context } from './shared.ts'
 import type { App } from '../api/desktop.js'
 
-/** Routes for the desktop app around the server: windows, system integration (Handoff, Spotlight, login item) and the Shortcuts actions. */
 export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, unreadCounts, withSplitMail, withTaskMail }: Context) {
-  // Draft windows by ID while open: the window reads its draft here and hands what it sends to the main window, which
-  // sends it through its own composer, including the undo delay.
   const windows = new Map()
   app.post('/api/windows', (req, res) => {
     const desk = needsApp(desktop, 'windows', t('Drafts open in windows of their own only in the app.'))
     const id = randomUUID()
-    // `kept` identifies the local copy of the draft, so closing the window can finish it here.
     windows.set(id, { draft: { ...req.body.draft, kept: req.body.draft?.kept ?? randomUUID() }, error: req.body.error })
     desk.windows.open(id)
     res.json({ id })
   })
-  // Opens another main window that goes to the dispatch: link `link` (a conversation, folder, calendar, Tasks or People)
-  // and shows only that. Without a link, it shows the whole app.
   app.post('/api/windows/main', (req, res) => {
     if (!desktop?.windows?.view) throw refusal(404, t('New windows open only in the app.'))
     const id = randomUUID()
@@ -43,7 +37,6 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     if (!opened) throw refusal(404, t('This draft is no longer open here.'))
     res.json(opened)
   })
-  // The window closed: the draft was saved to Drafts (no `draft`), or is to be sent now or at `at`.
   app.post('/api/windows/:id/close', (req, res) => {
     windows.delete(req.params.id)
     desktop?.windows?.close(req.params.id)
@@ -57,14 +50,12 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
 
-  // The menu bar popover: the last Dock count and the newest unread conversations it counts.
   app.get('/api/menubar', async (req, res) => {
     const limit = limitOf(req.query.limit, 5, 20)
     const searches = await withSplitMail(settings().searches)
     const [counts, mail] = await Promise.all([lastUnread(), menuBarMail(limit, searches)])
     res.json({ unread: counts.total, mail })
   })
-  // Opens the message in the window, brought forward, or handles a reply like a notification's: the window writes and sends it, with the undo delay.
   app.post('/api/menubar', (req, res) => {
     const { action, mail: item, text } = req.body
     if (action === 'reply') {
@@ -82,9 +73,6 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     res.json({})
   })
 
-  // Read-only data for the Shortcuts actions (shortcuts.ts): the accounts, the unread count (the Dock's total or one
-  // account's) and the newest search results across all accounts or one. An account is named by address, name or label,
-  // as in dispatch: links.
   const shortcutsAccount = (name: string | undefined) => {
     if (!name) return null
     const account = accountNamed(listAccounts(), String(name))
@@ -108,11 +96,6 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     res.json({ messages: shortcutsFound(results.filter((result) => result.messages), limit), ...(searched.length === 1 && { next: results[0].next ?? null }) })
   })
 
-  // What the app can do beyond a browser: Quick Look; whether it handles mail links ('default' if it does, 'other' if it
-  // could, null if it can't); whether it opens at login (null if it can't); printing, PDFs and draft windows; opening
-  // pages in the browser behind it; the key for mail dragged out to the Finder; whether a keyring protects the secrets'
-  // encryption key (only Linux can lack one); Spotlight indexing; Handoff of the open message; and the default
-  // browser's name (null if unknown).
   const mailApp = async () => (desktop?.mailApp ? ((await desktop.mailApp.isDefault()) ? 'default' : 'other') : null)
   app.get('/api/bug-report', (req, res) => res.json(bugReport()))
 
@@ -136,9 +119,6 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     }),
   )
 
-  // Handoff: offers the message the front window is reading (by account and Message-ID) to the user's other devices,
-  // with its webmail page (handoff.ts), or nothing when no message is open. A lookup that finishes after a newer request
-  // started is discarded.
   let handingOff = 0
   app.post('/api/reading', async (req, res) => {
     const turn = ++handingOff
@@ -162,14 +142,12 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     res.json({ login: await login.on() })
   })
 
-  // Settings → General and ⌘K: check for an update now ('check'), or restart into the downloaded one ('install').
   app.post('/api/desktop/updates', async (req, res) => {
     const { updates } = needsApp(desktop, 'updates', t('Only the app updates itself.'))
     if (req.body.action === 'install') return res.json({ installing: await updates.install(), updates: await updates.state() })
     res.json({ updates: await updates.check({ manual: true }) })
   })
 
-  // Opens a web page in the browser; with `behind`, without bringing the browser forward (used for feed items).
   app.post('/api/open', (req, res) => {
     const desk = needsApp(desktop, 'open', t('Only the app opens pages behind it.'))
     const url = String(req.body.url ?? '')
@@ -185,7 +163,6 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     res.json({})
   })
 
-  // A picture of an attachment's first page; 404 where the system has none for its kind.
   app.get('/api/thumbnail', async (req, res) => {
     const desk = needsApp(desktop, 'thumbnail', t('Only the app makes pictures of files.'))
     const { attachment, name } = await attachmentAt(req.query)
@@ -195,5 +172,4 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   })
 }
 
-/** How many a request asks for, from 1 to `most`; `fallback` where it asks for none. */
 const limitOf = (asked: unknown, fallback: number, most: number) => clamp(Number(asked) || fallback, 1, most)

@@ -1,11 +1,3 @@
-// Takes the screenshots of the reference on the website (site/reference.html and its pages in site/reference/), into SHOTS:
-//
-//   THEME=light SHOTS=site/images SCALE=2 scripts/demo/run.sh scripts/demo/examples/site-screens.js
-//   THEME=dark SHOTS=site/images/dark SCALE=2 scripts/demo/run.sh scripts/demo/examples/site-screens.js
-//
-// then turns them into the WebPs the page shows (the dark run keeps only inbox and newsletter):
-//
-//   for f in site/images/**/*.png; do cwebp -quiet -q 80 -resize 2000 0 $f -o ${f%.png}.webp && rm $f; done
 async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -82,7 +74,6 @@ async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, 
   key('g')
   key('c')
   await sleep(1500)
-  // The week opens at the hour it is filmed, which at night is before the day's events.
   $('.week-grid').scrollTop = 8 * 64 - 16
   await sleep(300)
   seen.push(`calendar: ${document.querySelectorAll('.week .event').length} events`)
@@ -103,7 +94,6 @@ async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, 
   key('i')
   await sleep(800)
 
-  // Several conversations picked at once, and the list of shortcuts.
   for (const k of ['x', 'j', 'x', 'j', 'x']) {
     key(k)
     await sleep(300)
@@ -117,7 +107,6 @@ async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, 
   await shot('shortcuts')
   await back()
 
-  // AI in a conversation.
   await open(/Team offsite/)
   keydown(document.body, 'j', { metaKey: true })
   await until('the answer', () => $('.ai-exchange') && !$('.ai-exchange[aria-busy]')).catch(() => null)
@@ -132,7 +121,6 @@ async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, 
   await back()
   await back()
 
-  // Feeds, a section of their own.
   key('g')
   key('f')
   await sleep(800)
@@ -149,7 +137,6 @@ async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, 
   key('i')
   await sleep(800)
 
-  // Settings pages.
   for (const id of ['server', 'calendars', 'ai']) {
     key(',', { metaKey: true })
     await sleep(600)
@@ -166,7 +153,6 @@ async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, 
   await sleep(500)
   keydown(field('To'), 'Enter')
   await typeIn(field('Subject'), 'Re: Q3 numbers', 10)
-  // Typed as in the composer, where ↵ in a list starts the next item and twice ends it.
   await typeIn(top(), 'Hi Jonas,\n\nthanks, these look **great**. Two things for the board:\n\n- the *new plans* on their own slide\nchurn next to revenue\n\n\nThe deck is attached.', 5)
   seen.push(`composer: ${JSON.stringify($('.composer .rich-text').value)}`)
   await sleep(400)

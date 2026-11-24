@@ -1,7 +1,5 @@
-// Characters shown on screen; past them a text slows the window down.
-const SHOWN = 500_000
+const MAX_SHOWN_CHARS = 500_000
 
-/** A text as written, cut after SHOWN characters with `more` saying how many KB were left out. */
 export function LongText({ text, more, className }: { text: string; more: (kb: number) => string; className?: string }) {
-  return <pre className={className}>{text.length > SHOWN ? `${text.slice(0, SHOWN)}\n\n${more(Math.round((text.length - SHOWN) / 1024))}` : text}</pre>
+  return <pre className={className}>{text.length > MAX_SHOWN_CHARS ? `${text.slice(0, MAX_SHOWN_CHARS)}\n\n${more(Math.round((text.length - MAX_SHOWN_CHARS) / 1024))}` : text}</pre>
 }

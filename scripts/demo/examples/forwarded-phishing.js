@@ -1,6 +1,3 @@
-// A fake tax refund in ELSTER's name, from a university's account abroad: the note above it says so, and says so too
-// when Jan's grandmother, whom he writes to, forwards it to ask whether it is real. Its button asks before it opens,
-// showing the site it really goes to; so does a link whose text is the Sparkasse's address and goes elsewhere.
 async ({ sleep, until, $, say, press, keydown, click, pointAt, row, shot }) => {
   const seen = []
   const note = () => $('.caution')?.innerText.replace(/\s+/g, ' ').trim() ?? 'no note'

@@ -1,9 +1,3 @@
-/* The cards above a message (Note.tsx): invitations, a guest's answer, meetings called off, mail that came back, codes. */
-
-/*
- * A card above a message: a tile in its colour, a label that says what kind it is, its title, lines in one size, and what
- * can be done at the right, or under the lines when the card is narrow; then, the width of the lines, what it opens.
- */
 .note {
   --tone: var(--accent);
   container-type: inline-size;
@@ -95,7 +89,6 @@
   height: 12px;
 }
 
-/* A one-time code, a character to a box, as it is typed. */
 .code-chars {
   display: inline-flex;
   flex-wrap: wrap;
@@ -118,12 +111,10 @@
   color: var(--fg);
 }
 
-/* A meeting called off, struck through. */
 .invite.cancelled .note-title strong {
   text-decoration: line-through;
 }
 
-/* An invitation's title shows its day in the calendar. */
 .invite-title {
   all: unset;
   cursor: pointer;
@@ -150,7 +141,6 @@
   gap: var(--s1);
 }
 
-/* An invitation's tile is its day as a calendar page, the month in its calendar's colour. */
 .note-tile:has(> .invite-day) {
   background: none;
 }
@@ -187,7 +177,6 @@
   line-height: 1;
 }
 
-/* An answer on a tile's or a picture's corner. */
 .invite-mark {
   position: absolute;
   right: -5px;
@@ -239,7 +228,6 @@
   font-size: 8px;
 }
 
-/* The guest whose answer this is. */
 .invite-face.answered {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--tone);
 }
@@ -256,14 +244,12 @@
   background: var(--chip);
 }
 
-/* A button that does what the card asks, as tall as the ghost ones beside it. */
 .note-actions .primary,
 .new-time .primary {
   padding: calc(var(--s2) - 1px) var(--s3);
   border: 1px solid var(--accent);
 }
 
-/* A meeting moved, or a time proposed: the time it is at struck through, then the new one, which keeps its arrow. */
 .invite-times {
   font-variant-numeric: tabular-nums;
 }
@@ -280,7 +266,6 @@
   font-weight: 600;
 }
 
-/* Proposing another time, under an invitation: the day and times as the editor picks them, free times suggested, a note, and Propose. */
 .new-time {
   display: grid;
   gap: var(--s2);
@@ -317,7 +302,6 @@
   gap: var(--s1);
 }
 
-/* Mail that came back: who it couldn't reach, and what their server said behind a click. */
 .bounce-address {
   font-weight: 600;
 }

@@ -1,14 +1,8 @@
 import { useState } from 'react'
 import type { ServerError } from './api'
 
-/** Why work failed: the server's error, and the key it was run for. */
 export type Failure<Key> = { error: ServerError; key?: Key }
 
-/**
- * Runs one piece of work at a time for a form or a pane: `busy` while it runs, `working` the key it was run for (a row's
- * ID), and why the last failed as `error`, in full as `failure`. `after` runs once work succeeds, such as fetching again
- * what it changed. `run` answers whether the work succeeded.
- */
 export function useWork<Key = string>(after?: () => unknown) {
   const [running, setRunning] = useState<{ key?: Key } | null>(null)
   const [failure, setFailure] = useState<Failure<Key> | null>(null)

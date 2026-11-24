@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-/** Whether the list `key` names was emptied while it showed, rather than loaded empty; `Empty` marks it so. */
 export function useEmptied(key: string, count: number, loading = false) {
   const [emptied, setEmptied] = useState(false)
   const last = useRef({ key, count, loading })

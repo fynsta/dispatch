@@ -4,7 +4,6 @@ import { identityOverrides } from './identity-overrides.ts'
 import { ownershipAssertions } from './ownership.ts'
 import { DAY_MS } from '../text/dates.ts'
 
-/** An entity is reached at `host` (and at its subdomains when `subdomains`), as observed on the day `observed`. */
 export type Assertion = { host: string; subdomains: boolean; observed: string; source?: string; relationship?: string }
 
 export type Entity = (typeof catalogue)[number]
@@ -22,5 +21,4 @@ export function matchesHost(assertion: Assertion, value: string, now = Date.now(
   return fresh(assertion.observed, now) && (host === assertion.host || (assertion.subdomains && host.endsWith(`.${assertion.host}`) && siteOf(host) === siteOf(assertion.host)))
 }
 export const represents: (entity: Entity, host: string, now?: number) => boolean = (entity, host, now): boolean => [...entity.assertions, ...ownershipAssertions(entity.id)].some((a) => matchesHost(a, host, now))
-// Never infer identity through a shared parent, subsidiary, historical Related Website Set or shared hosting provider.
 export const sameIdentity: (left: string, right: string, now?: number) => boolean = (left, right, now): boolean => catalogueCurrent(now) && catalogue.some((e) => represents(e, left, now) && represents(e, right, now))

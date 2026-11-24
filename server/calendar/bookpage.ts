@@ -7,23 +7,10 @@ import { allZones, dayIn, zoneText } from '../text/zones.ts'
 import { daysIn } from '../text/dates.ts'
 import { MOST_GUESTS } from './availability.ts'
 
-/*
- * The public booking pages served by a Dispatch server (see booking.ts and AVAILABILITY.md). Rendered fully server-side
- * with no external fonts or scripts: links and forms do everything, and the only script (`ZONE_SCRIPT`, served by the
- * server itself) just puts the browser's time zone into the URL. Uses Dispatch's colors, light or dark following the
- * browser, in English or German per Accept-Language.
- *
- * A link's page is one card with columns: who it's with, length and zone on the left; a month with the free days marked
- * in the middle; the day's times on the right. Once a time is picked, the left column shows the pick and the booking
- * form sits beside it. On a phone the columns stack.
- */
-
-/** The first Accept-Language entry the page supports: 'de' or 'en' (default). */
 export const languageOf = (accept = '') => systemLanguage(String(accept).split(',').map((part) => part.split(';')[0].trim()))
 
 export type Words = (key: string, vars?: Vars) => string
 
-/** The page's text in `lang`, which may be another language than the app's. */
 export const words =
   (lang: string): Words =>
   (key, vars) =>
@@ -160,10 +147,6 @@ main.small { max-width: 400px; padding: 36px 32px; display: flex; flex-direction
 }
 `
 
-/**
- * Adds the browser's time zone to the URL of a link page opened without one, and submits the zone picker as soon as
- * another zone is chosen. Pages that a form was posted to never ask.
- */
 export const ZONE_SCRIPT = `(() => {
   const here = new URL(location.href)
   if (document.querySelector('main[data-zone="ask"]') && !here.searchParams.get('tz')) {
@@ -178,7 +161,6 @@ const shell = (lang: string, title: string, body: string, { kind = 'split', zone
   `<meta name="robots" content="noindex"><title>${escape(title)}</title><style>${STYLE}</style>${zone ? '<script src="/book/zone.js" defer></script>' : ''}` +
   `<body><main class="${kind}"${zone === 'ask' ? ' data-zone="ask"' : ''}>${body}</main><a class="source-offer" href="/source">${words(lang)('Source code')}</a></body></html>`
 
-/** The top of a small page: the stamp or a round icon badge, then the title and an optional line. */
 const head = (title: string, line: string, badge: { kind: string; icon: string } | null = null) =>
   `${badge ? `<div class="badge ${badge.kind}">${badge.icon}</div>` : `<div class="stamp">${STAMP}</div>`}<h1>${escape(title)}</h1>${line ? `<p>${escape(line)}</p>` : ''}`
 
@@ -189,21 +171,17 @@ const dateText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { 
 const noon = (day: string) => new Date(`${day}T12:00:00Z`)
 const hoursText = (lang: string, zone: string, start: string, end: string) => `${timeText(lang, zone, start)}–${timeText(lang, zone, end)}`
 
-/** A meeting's time as the page shows it, e.g. "Thursday, 29 October 2026, 14:30–15:30". */
 const whenText = (lang: string, zone: string, start: string, end: string) => `${dateText(lang, zone, start)}, ${hoursText(lang, zone, start, end)}`
 
-/** The picked time as a block: day and hours, followed by any extra `lines`. */
 const pickedBlock = (lang: string, zone: string, start: string, end: string, lines: string[] = []) =>
   `<div class="picked"><div class="line">${CALENDAR}<div><strong>${escape(dateText(lang, zone, start))}</strong><span>${escape(hoursText(lang, zone, start, end))}</span></div></div>${lines.join('')}</div>`
 
-/** The days of `month` ('YYYY-MM') as a Monday-first grid; days with free times are links. */
 function monthGrid(lang: string, month: string, free: Set<string>, picked: string | null, link: (day: string) => string) {
   const [y, m] = month.split('-').map(Number)
   const lead = (noon(`${month}-01`).getUTCDay() + 6) % 7
   const count = daysIn(y, m - 1)
   const weekday = fmt(lang, 'UTC', { weekday: 'short' })
   const full = fmt(lang, 'UTC', { weekday: 'long', day: 'numeric', month: 'long' })
-  // 5 January 2026 was a Monday.
   let cells = [0, 1, 2, 3, 4, 5, 6].map((i) => `<span class="weekday">${escape(weekday.format(new Date(Date.UTC(2026, 0, 5 + i, 12))).replace(/\.$/, ''))}</span>`).join('')
   cells += '<span></span>'.repeat(lead)
   for (let d = 1; d <= count; d++) {
@@ -218,12 +196,6 @@ function monthGrid(lang: string, month: string, free: Set<string>, picked: strin
 export type Form = { name?: string; address?: string; guests?: string[]; note?: string; start?: string; length?: string; tz?: string }
 export type About = NonNullable<ReturnType<typeof about>>
 
-/**
- * The page of an open link: lengths, a month with the days that have free times, the picked day's times and, once a time
- * is picked, the booking form. `month` ('YYYY-MM') is the month shown, among those with free times: the picked day's,
- * else the first. `error` is why the last booking was refused ('taken', 'later', 'form' or 'address'); for 'address',
- * `unreached` is the address no mail reaches.
- */
 export function linkPage({ lang, id, about, tz, length, day, month, start, times, error, unreached, form = ({} as Form), askZone = false, now = Date.now() }: { lang: string; id: string; about: About; tz: string; length: number; day: string; month: string; start: string | null; times: { start: string; end: string }[]; error?: string; unreached?: string; form?: Form; askZone?: boolean; now?: number }) {
   const t = words(lang)
   const title = about.name ? t('Book time with {name}', { name: about.name }) : t('Book time')
@@ -289,7 +261,6 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
   middle +=
     `<header><h2>${escape(fmt(lang, 'UTC', { month: 'long', year: 'numeric' }).format(noon(`${shown}-01`)))}</h2>` +
     `<nav>${step(months[shownIndex - 1], phrase('Earlier month'), LEFT)}${step(months[shownIndex + 1], phrase('Later month'), RIGHT)}</nav></header>` +
-    // Day links jump to the times, which sit below the month on a phone.
     monthGrid(lang, shown, new Set(days), picked, (d) => `${here({ day: d })}#times`) +
     `<p class="key">${t('Days with free times')}</p></section>`
 
@@ -316,19 +287,16 @@ export function bookedPage({ lang, tz, start, end, address, name }: { lang: stri
   )
 }
 
-/** Page for a closed, booked or expired link; deliberately reveals nothing else, not even whose link it was. */
 export function closedPage({ lang }: { lang: string }) {
   const t = words(lang)
   return shell(lang, t('This link is closed.'), head(t('This link is closed.'), t('It can’t be booked any more.')), { kind: 'small' })
 }
 
-/** The answer to `GET /book`, which lets the app verify that a Dispatch server responds at the given address. */
 export function homePage({ lang }: { lang: string }) {
   const t = words(lang)
   return shell(lang, 'Dispatch', head('Dispatch', t('A Dispatch server answers here.')), { kind: 'small' })
 }
 
-/** Confirmation page for cancelling. Opening the link must not cancel anything, because mail scanners open every link. */
 export function cancelPage({ lang, token, booking }: { lang: string; token?: string; booking: ReturnType<typeof cancelling> }) {
   const t = words(lang)
   if (!booking || booking.gone)

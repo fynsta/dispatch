@@ -1,7 +1,3 @@
-// Apple's Reminders for a demo, which never asks macOS for the user's own: the file test/fake-reminders.ts answers from
-// in the helper's place, made from the seed's `reminders`, { access, lists: [{ name, color, reminders: [{ title, notes,
-// day, at, important, repeat, done }] }] }, `day` from the seed's day zero and `at` a time on it. Without them, one empty
-// list that macOS has not been asked about yet. Run by run.sh: node reminders.mjs <seed> <file>.
 import { readFileSync } from 'node:fs'
 import { reminderWith, remindersFile } from '../../test/fake-reminders.ts'
 import { dueOf } from './seeding.mjs'

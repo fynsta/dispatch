@@ -1,5 +1,3 @@
-// An HTML mail's frame is as tall as the mail, however the width it is shown at changes: hiding or showing the sidebar
-// rewraps the mail's text, and its frame grows or shrinks with it, never scrolling inside.
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
   const sidebar = () => press('⌃⌘S', () => keydown(document.body, 's', { metaKey: true, ctrlKey: true }))

@@ -7,7 +7,6 @@ const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offe
 
 type Offers = ReturnType<typeof useSnippets>
 
-/** The snippets and templates the name typed after ; finds, to put in with ↵ or a click. */
 export function SnippetChoices({ offers: { offered, choice, setChoice, insert } }: { offers: Offers }) {
   if (!offered.length) return null
   return (
@@ -44,7 +43,6 @@ export function SnippetChoices({ offers: { offered, choice, setChoice, insert } 
   )
 }
 
-/** Save as template: the name it is put in with after ;. */
 export function TemplateNaming({ offers: { naming, setNaming, saveTemplate } }: { offers: Offers }) {
   if (naming === null) return null
   return (

@@ -35,7 +35,6 @@ const message = (fields: Partial<Summary> = {}): Summary => {
     ...fields,
   }
 }
-/** A conversation of messages from these people, oldest first. */
 const conversation = (...from: Person[]) => {
   const first = message({ from: from[0] })
   return [first, ...from.slice(1).map((person) => message({ from: person, parents: [first.messageId!] }))]
@@ -43,7 +42,6 @@ const conversation = (...from: Person[]) => {
 
 type Props = Parameters<typeof MessageList>[0]
 
-/** Row buttons that tell `acted` which was clicked on which conversation. */
 const quickOf = (acted: (label: string, thread: Thread) => void = () => {}) => (thread: Thread) => {
   const button = (label: string) => ({ label, available: true, run: () => acted(label, thread) })
   return { done: button('Done'), read: button('Mark read'), delete: button('Delete'), star: button('Star') }
@@ -95,7 +93,6 @@ describe('MessageList', () => {
     const sheet = { name: 'Budget.xlsx', size: 1000, type: 'application/vnd.ms-excel' }
     const photo = { name: 'IMG_4821.jpg', size: 1000, type: 'image/jpeg' }
     const first = message({ files: [pdf, sheet] })
-    // The reply carries the PDF again: it counts once.
     const reply = message({ parents: [first.messageId!], files: [pdf, photo] })
     const { rows } = setup(threadsOf([first, reply]))
     const files = rows()[0].querySelector('.row-files')!
@@ -154,7 +151,6 @@ describe('MessageList', () => {
   })
 
   it('marks unread, selected and checked conversations', () => {
-    // Newest first: the unread message is the newer one.
     const threads = threadsOf([message(), message({ seen: false })])
     const { rows } = setup(threads, { index: 1, checked: (t) => t === threads[0], selecting: true })
     const [first, second] = rows()
@@ -283,12 +279,10 @@ describe('MessageList', () => {
     const github = { name: 'GitHub', address: 'notifications@github.com' }
     const pr = { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }
     const review = message({ from: github, action: pr })
-    // The answer after it names none, so the conversation keeps the review's.
     const answer = message({ from: me, parents: [review.messageId!] })
     const plain = message({ from: github, action: { name: '', url: 'https://github.com/o/r' } })
     const { rows, onOpen, user } = setup(threadsOf([review, answer, plain]))
     const [newest, older] = rows()
-    // Named nothing by its sender, it says what it is.
     expect(within(newest).getByRole('link', { name: 'View page' })).toHaveAttribute('href', 'https://github.com/o/r')
     const link = within(older).getByRole('link', { name: 'View Pull Request' })
     expect(link).toHaveAttribute('href', pr.url)
@@ -382,8 +376,6 @@ describe('MessageList', () => {
     }
   })
 
-  // The list scrolls inside the window, in `main`: a head start measured from the window's edge never reached past
-  // main's, so the next page only loaded once its spinner showed.
   it('loads the next page before the end is in sight', () => {
     const options: (IntersectionObserverInit | undefined)[] = []
     const original = globalThis.IntersectionObserver
@@ -395,7 +387,6 @@ describe('MessageList', () => {
       disconnect() {}
     } as unknown as typeof IntersectionObserver
     const main = document.body.appendChild(document.createElement('main'))
-    // As `overflow: auto` in styles.css, which jsdom doesn't spread to overflowY as Chromium does.
     main.style.overflowY = 'auto'
     try {
       render(
@@ -418,7 +409,6 @@ describe('MessageList', () => {
 
 describe('mail that came through a group', () => {
   const team = { name: 'Team', address: 'team@example.com' }
-  // The server knows team@ as a group address; the list asks for them once.
   const serve = () => {
     vi.stubGlobal(
       'fetch',

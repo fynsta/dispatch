@@ -4,24 +4,15 @@ import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { QUOTES, RULE_LINE, forwardedStart, isBlank, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
 import { forwardSubject } from './subjects.ts'
 
-/*
- * Finds the mail a forward passes on, by the header the sender's app writes above it ("Forwarded message", then From,
- * Date, Subject, To), so the reader can show it as a separate card. The header uses the forwarder's language, which
- * may differ from the mail's, so labels of every language are tried.
- */
 const FIELD = /^([^:：<>@\n]{1,30}?)\s*[:：]\s*(.*)$/
-// Elements that wrap the whole forwarded mail in Gmail, Apple Mail and Thunderbird.
 const CONTAINERS = `${QUOTES}, .moz-forward-container`
 const DEEPEST = 8
 
-/** The fields of a forward header describing the original mail. */
 export type ForwardHeader = { from: Person; date: string; subject: string; to: Person[]; cc: Person[] }
 type Field = { label: string; value: string; line: number }
 
-/** Cheap pre-check: whether the HTML or text could contain a forward, so other mail isn't searched further. */
 export const mayForward = (mail: string, subject = ''): boolean => forwardSubject(subject) || wordsFor('forward', LANGUAGES).test(mail)
 
-/** Someone a header's value names, by what it gives of their name and address. */
 export function writtenPerson(value: string): Person {
   const { name, address } = personIn(value)
   if (isAddress(address)) return { ...(name && { name }), address }
@@ -29,25 +20,16 @@ export function writtenPerson(value: string): Person {
   return named ? { name: named } : {}
 }
 
-/** Everyone in a field, read as typed recipients are, with Outlook's `[mailto:…]` as an `<address>`. */
 const peopleListed = (value: string): Person[] =>
   typedRecipients(value.replace(/\[mailto:([^\]]*)\]/gi, '<$1>'))
     .map(writtenPerson)
     .filter((p) => p.name || p.address)
 
-/**
- * Whether `line` is the wrapped rest of the field above it: an address list, or Outlook's date with its time zone's
- * cities, which only a field of the same header after it tells from the mail's first line.
- */
 const continues = (line: string, next: string) =>
   line.includes('@') ? !/[:：]/.test(line) : !!line && FIELD.test(next) && !wordsFor('from', LANGUAGES).test(next)
 
 const labelIs = (feature: string, field: Field) => wordsFor(feature, LANGUAGES).test(`${field.label}: ${field.value || '-'}`)
 
-/**
- * The forward header at the top of `lines`: after an optional "Forwarded message" line or rule, labelled fields, one of
- * which says who it was from. `end` is the index of the last field's line.
- */
 export function quotedHeaderIn(lines: string[]): (ForwardHeader & { end: number }) | null {
   let at = 0
   const blank = () => {
@@ -68,7 +50,6 @@ export function quotedHeaderIn(lines: string[]): (ForwardHeader & { end: number 
   if (!from) return null
   const date = fields.find((f) => f !== from && labelIs('sent', f))
   const subject = fields.find((f) => f !== from && labelIs('subject', f))
-  // The first remaining field is the recipient, wherever the app puts it (Gmail and Apple Mail after the subject, Outlook before).
   const cc = fields.find((f) => f !== from && labelIs('cc', f))
   const to = fields.find((f) => f !== from && f !== date && f !== subject && f !== cc)
   return {
@@ -81,23 +62,14 @@ export function quotedHeaderIn(lines: string[]): (ForwardHeader & { end: number 
   }
 }
 
-/** Whether a line may begin the header of a forward that only its subject marks, as Outlook writes: a rule, an "Original message" line, or a From field. */
 const beginsUnmarked = (line: string) =>
   /^_{10,}$|^-{10,}$/.test(line) || (/^-{3,}/.test(line) && wordsFor('original', LANGUAGES).test(line)) || (FIELD.test(line) && wordsFor('from', LANGUAGES).test(line))
 
-/**
- * The header of a forward that only its subject marks. Outlook's says when the mail was sent; its summary of a meeting it
- * forwards as a link has a sender and subject too, but no such date.
- */
 function unmarkedHeaderIn(lines: string[]) {
   const found = quotedHeaderIn(lines)
   return found?.date ? found : null
 }
 
-/**
- * Splits plain text at the forward: `note` (what the forwarder wrote), `header`, and `text` (the forwarded mail); null if
- * there is none. Outlook writes no "Forwarded message" line, so when the subject marks a forward its header suffices.
- */
 export function forwardInText(
   text: string,
   subject = '',
@@ -119,7 +91,6 @@ export function forwardInText(
   return null
 }
 
-/** Text for the list preview: the forwarder's note if any, else the forwarded mail, descending through nested forwards. */
 export function shownFirst(text: string, subject = ''): string {
   for (let depth = 0; depth < DEEPEST; depth++) {
     const forward = forwardInText(text, subject)
@@ -131,13 +102,11 @@ export function shownFirst(text: string, subject = ''): string {
   return text
 }
 
-/** The sender of the forwarded mail; null if the mail contains no forward. */
 export function originOf(text: string, subject = ''): Person | null {
   const from = forwardInText(text, subject)?.header.from
   return from?.name || from?.address ? from : null
 }
 
-/** The range of `root` a forward occupies: its container, or from its "Forwarded message" line (or Outlook's header) to the end. */
 function forwardRange(root: Element, subject: string): Range | null {
   const doc = root.ownerDocument
   const range = doc.createRange()
@@ -160,7 +129,6 @@ function forwardRange(root: Element, subject: string): Range | null {
   return range
 }
 
-/** Whether `container` shows text before `node`, as a quote holds the forwarder's signature above the forward (iPhone). */
 function textBefore(node: Node, container: Element): boolean {
   const before = container.ownerDocument.createRange()
   before.setStart(container, 0)
@@ -168,7 +136,6 @@ function textBefore(node: Node, container: Element): boolean {
   return !!before.toString().trim()
 }
 
-/** From the line that begins a header no container or rule marks (new Outlook's, at the top of a forward) to the end. */
 function unmarkedRange(root: Element, range: Range): Range | null {
   const lines = linesWithNodes(root)
   const texts = lines.map((line) => line.text)
@@ -179,16 +146,10 @@ function unmarkedRange(root: Element, range: Range): Range | null {
   return range
 }
 
-/** Removes the blank lines and empty elements that a cut-off header leaves at the top of what follows. */
 export function trimStart(element: Element) {
   for (let first = element.firstChild; first && isBlank(first); first = element.firstChild) first.remove()
 }
 
-/**
- * Replaces each forwarded mail in HTML (its header and container) with an element made by `card(header)`; the mail goes
- * into the card's `.dispatch-forwarded-body`, which is searched recursively for nested forwards. Returns whether a
- * forward was found.
- */
 export function wrapForwards(root: Element, subject: string, card: (header: ForwardHeader) => Element, depth = 0): boolean {
   const range = depth < DEEPEST && forwardRange(root, subject)
   if (!range) return false
@@ -212,7 +173,6 @@ export function wrapForwards(root: Element, subject: string, card: (header: Forw
   const body = element.querySelector('.dispatch-forwarded-body') as Element
   body.append(...mail.childNodes)
   range.insertNode(element)
-  // Remove what the cut left of the element the header started in, e.g. an empty <p> when nothing came before it.
   const before = element.previousSibling as Element | null
   if (before?.nodeType === 1 && isBlank(before)) before.remove()
   wrapForwards(body, header.subject, card, depth + 1)

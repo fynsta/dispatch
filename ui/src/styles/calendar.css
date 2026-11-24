@@ -1,7 +1,3 @@
-/* The calendar: its views, a day's hours, a month, an event opened, the day beside the mail. */
-
-/* The calendar, in place of the list: a week or day of hours, or the agenda, with the event opened beside it; its title
-   and ways about it are in the head. Each event is tinted with its calendar's color, set inline as --event. */
 .calendar-nav {
   display: flex;
   align-items: center;
@@ -29,7 +25,6 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* The views as a menu, only in a head too crowded for their row (fitting() in Toolbar.tsx). */
 .calendar-mode-menu {
   display: none;
   -webkit-app-region: no-drag;
@@ -90,7 +85,6 @@
   letter-spacing: 0.04em;
 }
 
-/* Every date is today's pill in size, so the all-day row lines up under them. */
 .week-day-date {
   display: inline-grid;
   place-items: center;
@@ -126,7 +120,6 @@
   font-size: var(--text-xs);
 }
 
-/* The second zone's hour under each, the hour here staying on its line, and the zone's name above them. */
 .hours small {
   position: absolute;
   top: 100%;
@@ -141,7 +134,6 @@
   opacity: 0.75;
 }
 
-/* A day's own time in the second zone, where its clocks differ from the rest of the week's, under the hour's line as by the side. */
 .day-column .zone-hour {
   position: absolute;
   left: var(--s1);
@@ -162,7 +154,6 @@
   padding: 0 var(--s2) var(--s1) 0;
 }
 
-/* A day's hours: a line every hour, events placed by the minute. */
 .day-column {
   position: relative;
   border-left: 1px solid var(--line);
@@ -178,7 +169,6 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  /* From the top, as an event too small for its text cuts what comes last, not its title. */
   justify-content: flex-start;
   padding: 2px 6px;
   border-left: 3px solid var(--event);
@@ -200,7 +190,6 @@
   z-index: 1;
 }
 
-/* A short one is a line: its title, then when it starts, as far as there is room. */
 .event.short {
   flex-direction: row;
   align-items: center;
@@ -226,7 +215,6 @@
   white-space: nowrap;
 }
 
-/* What kind of event it is, before its name, as a birthday's cake. */
 .event-icon {
   flex: none;
   margin-right: 4px;
@@ -241,11 +229,6 @@
   color: var(--muted);
 }
 
-/*
- * How full an event is says how sure you are, as Google's calendar draws it: filled when going, striped for maybe,
- * hollow while it waits for your answer or after you declined; grey once called off, and paler when it leaves you free.
- * A timed event in the month is a dot and a line, which keeps only its title's look.
- */
 .event.free:not(.timed) {
   background: color-mix(in srgb, var(--event) 7%, var(--bg));
 }
@@ -255,7 +238,6 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--event) 55%, var(--bg));
 }
 
-/* Before the name of an invitation not answered yet, as before an unread row. */
 .event-unanswered {
   display: inline-block;
   flex: none;
@@ -267,7 +249,6 @@
   vertical-align: 1px;
 }
 
-/* Where an event is already a dot of its calendar's colour, the dot is hollow instead. */
 .month-event.timed.unanswered::before,
 .agenda-row.unanswered .dot {
   background: transparent;
@@ -326,7 +307,6 @@
   color: var(--muted);
 }
 
-/* The time an invitation asks for, over the day it is on. */
 .event.proposed {
   --event: var(--accent);
   left: 0;
@@ -374,7 +354,6 @@
   text-overflow: ellipsis;
 }
 
-/* A month: its weeks share the height, and each day shows what is on it, as much as fits. */
 .month {
   flex: 1;
   min-width: 0;
@@ -420,7 +399,6 @@
   border-left: 0;
 }
 
-/* The days its weeks take from the months beside it. */
 .month-day.other {
   background: color-mix(in srgb, var(--chip) 45%, transparent);
 }
@@ -463,7 +441,6 @@
   padding: 0 6px;
 }
 
-/* A timed event is its time and title after a dot of its calendar's color; one all day, a bar of it. */
 .month-event.timed {
   flex-direction: row;
   align-items: center;
@@ -577,7 +554,6 @@
   font-weight: 600;
 }
 
-/* An event opened: beside the calendar, or in place of the day's hours in the day panel. */
 .event-detail {
   --event: var(--accent);
   position: relative;
@@ -616,7 +592,6 @@
   margin-left: auto;
 }
 
-/* What and when, beside a bar in the calendar's color. */
 .event-detail-head {
   padding-left: var(--s3);
   border-left: 4px solid var(--event);
@@ -670,7 +645,6 @@
   margin-left: var(--s1);
 }
 
-/* Called off: said in red over its title, struck through, as the card above its mail says it. */
 .event-detail-head .event-detail-state {
   margin: 0 0 2px;
   font-size: var(--text-xs);
@@ -701,13 +675,11 @@
   filter: brightness(1.08);
 }
 
-/* The mail that booked it, and the last that changed it. */
 .event-detail-mails {
   display: grid;
   gap: var(--s2);
 }
 
-/* Remove from calendar, where Join is for a meeting still on. */
 .event-detail .event-remove {
   display: flex;
   align-items: center;
@@ -719,7 +691,6 @@
   font-weight: 600;
 }
 
-/* Going? and the answer, in one row. */
 .event-going {
   display: flex;
   align-items: center;
@@ -742,7 +713,6 @@
   color: var(--accent-fg);
 }
 
-/* Where, who organizes, who comes and what it says, laid out as a person's facts (panels.css), a little further apart. */
 .event-facts {
   gap: var(--s4);
 }
@@ -848,7 +818,6 @@
   color: var(--accent);
 }
 
-/* The day beside the mail, with 0: where the person panel otherwise is. */
 .day-panel {
   flex: none;
   width: var(--day-width, 288px);
@@ -872,7 +841,6 @@
   flex: 1;
 }
 
-/* The day's name, as a section's title is in the head, a size down. */
 .day-panel-title {
   margin: 0 0 0 var(--s1);
   font-family: var(--font-display);
@@ -898,7 +866,6 @@
   padding: var(--s3);
 }
 
-/* Until the days keep about 120 px each beside it, an event's details show over the right edge, as the person panel does. */
 @container (max-width: 1259px) {
   .calendar-body > .sash {
     display: none;

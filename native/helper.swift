@@ -1,6 +1,3 @@
-// What every helper here shares (scripts/build-helpers.sh builds each with it): one command a run, its input as JSON on
-// stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and exit status 1.
-
 import Foundation
 
 func answer(_ value: Any) -> Never {

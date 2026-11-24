@@ -1,5 +1,3 @@
-// Settings → Advanced → Settings file: exporting the settings, a saved search removed, and the file imported again
-// bringing it back, with what the import took said beneath.
 async ({ sleep, until, $, say, press, keydown, click, act }) => {
   const seen = []
   const searches = () => [...document.querySelectorAll('.settings-body input.name')].map((i) => i.value)
@@ -18,7 +16,6 @@ async ({ sleep, until, $, say, press, keydown, click, act }) => {
   const exported = $('.settings-file-actions a')
   await click(exported)
   await sleep(1200)
-  // What Export saved, as the file picked on the other Mac.
   const text = await act(async () => (await fetch(exported.href)).text())()
   const file = JSON.parse(text)
   seen.push(`exported: ${Object.keys(file.settings).join(', ')}; accounts by address: ${file.accounts.map((a) => a.email).join(', ')}`)

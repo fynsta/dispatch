@@ -26,10 +26,8 @@ describe('the hotel stays a message books', () => {
     expect(screen.getByRole('region')).toHaveAccessibleName('Hotel')
     const stay = screen.getByLabelText('Stay at Pinecrest Inn')
     expect(stay).toHaveTextContent('Pinecrest Inn9250 Cedar Ridge Way, Seattle, WA 98188')
-    // Whatever this Mac's time zone.
     expect(stay).toHaveTextContent('Check-inThu, Dec 10from 4:00 PM1 nightCheck-outFri, Dec 11by 11:00 AM')
     expect(stay).toHaveTextContent('Booking 3846190527 · +1 310-555-0142')
-    // Maps opens as an event's place opens it, by the server's rule for which.
     fireEvent.click(screen.getByRole('button', { name: 'Directions' }))
     await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: '9250 Cedar Ridge Way, Seattle, WA 98188' }))
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))

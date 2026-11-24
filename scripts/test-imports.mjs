@@ -1,12 +1,7 @@
-// Whether the server's and the Electron app's tests import only what is there, and use no name they don't define or
-// import: modules that exist, names they export, and paths given to vi.mock and its kin that name a file. The tests are
-// written without types, so tsc's other errors in them are left out (npm run typecheck runs this).
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { listed, resolve } from './modules.mjs'
 
-// Cannot find module; has no exported member (named, default, or declared but not exported); cannot find name (with or
-// without a suggestion).
 const MISSING = /error TS(2307|2305|2724|2614|2459|1192|2304|2552):/
 
 let tsc = ''

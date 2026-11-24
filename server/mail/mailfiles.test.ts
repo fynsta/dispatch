@@ -5,7 +5,6 @@ import { setLanguage } from '../text/words.ts'
 
 const read = async (content, size = 7) => {
   const bytes = Buffer.from(content, 'latin1')
-  // In small pieces, as a request's body comes, so that lines are cut across them.
   const chunks = []
   for (let i = 0; i < bytes.length; i += size) chunks.push(bytes.subarray(i, i + size))
   const found = []
@@ -34,7 +33,6 @@ describe('reading files of mail', () => {
     const found = await read(file)
     expect(found.map((m) => m.messageId)).toEqual(['<One@example.com>', '<Two@example.com>'])
     expect(found[0].raw).toContain('\r\n\r\nFirst line\r\nFrom the start\r\n>From deeper\r\nFrom here, not a new one\r\n')
-    // The blank line between messages belongs to neither.
     expect(found[0].raw.endsWith('not a new one\r\n')).toBe(true)
     expect(found[1].raw.endsWith('Hello.\r\n')).toBe(true)
   })
@@ -51,7 +49,6 @@ describe('reading files of mail', () => {
       .map(([headers, subject]) => `From x Tue Oct 20 07:30:00 2026\n${message(subject, 'Hi.', `${headers}\n`)}`)
       .join('\n')
     const found = await read(file, 64)
-    // What the file kept them in goes.
     expect(found.filter((m) => /^(status|x-status|x-mozilla-status|x-gmail-labels):/im.test(m.raw))).toEqual([])
     expect(found[0].raw).toMatch(/^From: Ana <ana@example.com>\r\nSubject: Unread in mutt\r\n.*\r\n\r\nHi.\r\n$/s)
     expect(found.map((m) => [m.messageId, m.seen, m.flagged])).toEqual([
@@ -108,7 +105,6 @@ describe('writing mbox', () => {
   it('exports mail imported from Google with its flags now, not its old labels', async () => {
     const [imported] = await read(message('Takeout', 'Hi.', 'X-Gmail-Labels: Inbox,Unread,Starred\n'))
     expect([imported.seen, imported.flagged]).toEqual([false, true])
-    // Read and unstarred since, then exported.
     const [again] = await read(mboxEntry(Buffer.from(imported.raw, 'latin1'), new Date(), new Set(['\\Seen'])).toString('latin1'))
     expect([again.seen, again.flagged]).toEqual([true, false])
   })

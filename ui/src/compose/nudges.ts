@@ -4,23 +4,18 @@ import { oneEditApart } from '../../../server/text/typos.ts'
 import type { Contact } from '../../../server/api/people.js'
 import type { Draft } from '../../../server/api/compose.js'
 
-/** Recipient count from which a reply to all triggers a nudge. */
 export const MANY_RECIPIENTS = 8
 
-/** Contact weight (suggestions count three per message sent) from which someone counts as a frequent correspondent. */
-const OFTEN = 9
+const FREQUENT_CONTACT_WEIGHT = 9
 
-/** What a reply draft knows about the message it answers; used to find recipients the reply needn't reach. */
 export type Answering = NonNullable<Draft['answering']>
 
-/** A warning to show before sending. */
 export type Nudge =
   | { about: 'many'; count: number }
   | { about: 'list'; name: string }
   | { about: 'typo'; typed: string; suggestion: string }
   | { about: 'external'; addresses: string[] }
 
-/** Commonly mistyped domains mapped to the intended one. */
 const DOMAIN_TYPOS: Record<string, string> = {
   'gmial.com': 'gmail.com',
   'gmai.com': 'gmail.com',
@@ -44,22 +39,15 @@ const DOMAIN_TYPOS: Record<string, string> = {
   'web.ed': 'web.de',
 }
 
-/** The address probably meant if `address` looks mistyped: a misspelled known domain, or one letter off a frequent contact. */
 export function typoOf(address: string, contacts: Contact[]): string | undefined {
   if (contacts.some((c) => c.address.toLowerCase() === address)) return undefined
   const fixed = DOMAIN_TYPOS[domainOf(address)]
   if (fixed) return `${localOf(address)}@${fixed}`
   const domain = domainOf(address)
-  // Short local parts differ by one letter legitimately (ann, anna).
   if (localOf(address).length < 4) return undefined
-  return contacts.find((c) => c.weight >= OFTEN && domainOf(c.address) === domain && oneEditApart(localOf(c.address.toLowerCase()), localOf(address)))?.address.toLowerCase()
+  return contacts.find((c) => c.weight >= FREQUENT_CONTACT_WEIGHT && domainOf(c.address) === domain && oneEditApart(localOf(c.address.toLowerCase()), localOf(address)))?.address.toLowerCase()
 }
 
-/**
- * The first nudge to show before sending, if any: a reply to all reaching many people, a reply reaching a mailing
- * list, a mistyped address, or a new outsider in an internal thread.
- * `own` is the sending address plus the account's others; `waived` holds the nudge kinds already dismissed.
- */
 export function nudgeFor(
   draft: Pick<Draft, 'to' | 'cc' | 'bcc' | 'inReplyTo' | 'answering'>,
   { own, contacts, waived }: { own: string[]; contacts: Contact[]; waived: ReadonlySet<string> },
@@ -91,16 +79,11 @@ export function nudgeFor(
   }
 }
 
-/** `line` with the address `typed` replaced by `suggestion`, keeping any display name. */
 export const corrected = (line = '', typed: string, suggestion: string) =>
   entriesIn(line).map((r) => (addressIn(r) !== typed ? r : formatPerson({ ...personIn(r), address: suggestion }))).join(', ')
 
 type Lines = Pick<Draft, 'to' | 'cc' | 'bcc'>
 
-/**
- * The recipients after applying the nudge's fix: the sender alone, the list removed (the sender instead if nobody is
- * left), the corrected address, or the outsiders removed. Undefined when there is no fix, e.g. a list that sends as itself.
- */
 export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Nudge): Lines | undefined {
   const sender = draft.answering?.sender
   if (nudge.about === 'many') return sender ? { to: sender, cc: '', bcc: draft.bcc } : undefined

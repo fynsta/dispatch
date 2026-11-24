@@ -1,9 +1,6 @@
-// J and K go through the week's events past a stay whose check-in and check-out show at their times: those are the
-// stay, selected with it, and J goes on to the next event.
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, button }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
-  // This week's Wednesday, from which the seed counts its days, as the calendar's weeks begin on Sunday.
   const today = new Date()
   const on = (day) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + 3 + day)
   const pad = (n) => String(n).padStart(2, '0')

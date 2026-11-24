@@ -1,7 +1,3 @@
-// Settings → Shortcuts: a key given another, one moved from the shortcut that had it, a sequence for a command without a
-// key, and then the new keys at work, in the hints and on the sheet ? shows.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   const seen = []
   const keysOf = (label) => {
@@ -11,7 +7,6 @@ async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   const button = (name) => [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === name || b.textContent.trim() === name)
   const said = () => $('.key-said')?.textContent || '(nothing)'
   const hints = () => [...document.querySelectorAll('footer.hints span')].map((s) => s.textContent.trim()).join(' · ')
-  // A key pressed while Settings waits for one, which waits a moment more for a second key of a sequence.
   const record = async (label, k, init) => {
     await press(label, () => keyHere(k, init))
     await sleep(700)

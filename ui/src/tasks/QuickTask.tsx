@@ -12,10 +12,6 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { TaskFields, TaskList } from '../../../server/api/tasks.js'
 import { tooLong } from '../../../server/tasks/limits.ts'
 
-/**
- * Quick entry of a task as one line, parsed while typing: ↵ creates it in the list it names, ⌘↵ creates it and runs
- * `from.andDone` (marks the source conversation Done), Tab creates it and shows it in Tasks for more detail.
- */
 export function QuickTask({
   lists,
   accounts,
@@ -33,7 +29,6 @@ export function QuickTask({
   const list = (from.list && lists.find((l) => l.id === from.list && l.writable)) || listFor(lists, { accountId: from.mail?.accountId, last: lastList() })
   const line = useMemo(() => parseTask(text), [text])
   const keepsTime = list?.keeps.time !== false
-  // The day or time typed in the line, else the one the task came with.
   const due = line.due ? dueOf({ ...line, timed: line.timed && keepsTime }) : (from.due ?? null)
 
   async function send(how: Sent) {

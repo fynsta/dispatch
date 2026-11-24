@@ -21,11 +21,6 @@ const ENGINES: Record<VoiceEngine, string> = {
   provider: phrase('A speech provider'),
 }
 
-/**
- * Settings → Writing → Dictation: on/off, languages, the recognition engine (Apple's, Whisper, or a speech provider
- * with its key), Whisper's model, Tidy up, and spoken commands. Each change is saved with PUT /api/voice and
- * `onChange` receives the server's resulting state.
- */
 export function DictationSettings({ state, ai, onChange }: { state: VoiceState; ai?: AiState; onChange: (state: VoiceState) => void }) {
   const [models, setModels] = useState<string[] | null>(null)
   const [checked, setChecked] = useState<Checked | null>(null)
@@ -37,7 +32,6 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
   const fetchModel = (what: VoiceDownload) => run(async () => (await start(what)) && onChange(await call('GET /api/voice')))
   const removeModel = (model: 'turbo' | 'small') => run(async () => onChange(await call('DELETE /api/voice/models/:model', { model })))
 
-  // Ask the helper for Apple's recognition status when the section opens.
   useEffect(() => {
     call('GET /api/voice').then(onChange, () => {})
   }, [])

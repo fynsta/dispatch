@@ -12,18 +12,12 @@ import { mac } from '../platform'
 import { FilePassword, SigningKey } from './SigningKey'
 import type { Account, Certificate, KeychainIdentity } from '../../../server/api/accounts.js'
 
-/** Who gave a certificate and how long it holds: "from Sectigo, until Wed, 3 Mar 2027". */
 function validity({ issuer, expires }: { issuer?: string | null; expires: string }) {
   const date = dayText(new Date(expires), new Date(), { inSentence: true })
   if (new Date(expires) < new Date()) return issuer ? t('from {issuer}, expired {date}', { issuer, date }) : t('expired {date}', { date })
   return issuer ? t('from {issuer}, until {date}', { issuer, date }) : t('until {date}', { date })
 }
 
-/**
- * Settings for the account's S/MIME certificate: shows it and whether new mail is signed, or adds one (on a Mac from
- * the Keychain, where the key stays; otherwise from a .p12 file with its password). `onChanged` runs after a
- * certificate is added or removed, so the composer can update.
- */
 export function CertificateSettings({ account, onChanged }: { account: Account; onChanged?: () => void }) {
   const [certificate, setCertificate] = useState<Certificate | null | undefined>(undefined)
   const [chosen, setChosen] = useState<File | null>(null)
@@ -31,7 +25,6 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   const [identities, setIdentities] = useState<KeychainIdentity[]>([])
   const picker = useFilePicker(([picked]) => (setChosen(picked), setError(null)), { accept: '.p12,.pfx,application/x-pkcs12', label: t('Certificate file') })
 
-  // While there is no certificate, a Mac lists the Keychain's identities, those matching this address first.
   const hasNone = certificate === null
   useCalled(
     'GET /api/keychain/identities',

@@ -22,10 +22,6 @@ export const appearanceSection: SectionEntry = {
   ],
 }
 
-/**
- * Theme, dark HTML mail, text size, list density, where mail opens, conversation layout, and whether the sidebar has
- * All accounts (unavailable when `single`, with one account). Applied and saved on each change.
- */
 export function AppearanceSettings({ appearance, single, onChange }: { appearance: Appearance; single: boolean; onChange: (appearance: Appearance) => void }) {
   const set = (change: Appearance) => onChange({ ...appearance, ...change })
   return (

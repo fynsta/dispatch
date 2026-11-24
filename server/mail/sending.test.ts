@@ -12,7 +12,6 @@ describe('sending', () => {
     expect(mayHaveGone(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ESOCKET', originalCode: 'ECONNREFUSED' }))).toBe(false)
     expect(mayHaveGone(Object.assign(new Error('Message failed: 554 rejected'), { code: 'EMESSAGE', responseCode: 554, command: 'DATA' }))).toBe(false)
     expect(mayHaveGone(new Error('Connection refused'))).toBe(false)
-    // fetch's, for Gmail's and Microsoft's APIs, with what happened as its cause.
     const fetchFailed = (code: string) => new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) })
     expect(mayHaveGone(fetchFailed('UND_ERR_SOCKET'))).toBe(true)
     expect(mayHaveGone(fetchFailed('ECONNRESET'))).toBe(true)

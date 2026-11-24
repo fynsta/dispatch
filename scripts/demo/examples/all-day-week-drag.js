@@ -1,4 +1,3 @@
-// An all-day event in the week's all-day row, dragged from Wednesday to Friday, as in the month.
 async ({ sleep, until, $, say, press, keydown, pointAt, act }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

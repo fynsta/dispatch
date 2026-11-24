@@ -1,5 +1,3 @@
-// The shortcut sheet: ? opens it with the field to find one focused, each line starting with what it does, other keys
-// as key caps and where it works in grey; typing words or a key narrows it, Esc clears and then closes.
 async ({ sleep, $, say, press, keydown, typeIn, setValue }) => {
   const seen = []
   const field = () => $('.shortcuts .sheet-search input')

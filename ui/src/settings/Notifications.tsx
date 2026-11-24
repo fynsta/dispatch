@@ -34,11 +34,6 @@ export const notificationsSection: SectionEntry = {
   ],
 }
 
-/**
- * Notification settings, saved on each change. Mail: whether new mail notifies while Dispatch is in the background,
- * from whom (everyone, people written to, VIPs), with which sound, and for which accounts. Reminders: event reminders,
- * the morning task digest, and their own sound. The notification's look is up to the system.
- */
 export function NotificationSettings({ settings, accounts, onSave }: { settings: Settings; accounts: Account[]; onSave: (changes: Partial<Settings>) => void }) {
   const notifications = settings.notifications ?? {}
   const leftOut = notifications.left ?? []
@@ -110,10 +105,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   )
 }
 
-/**
- * Sound picker: none (the chosen tone is kept for when sound is turned back on), the system sound, or one of
- * Dispatch's tones, previewed when picked. Only macOS lets a notification carry its own sound.
- */
 function Sound({ label, sound, tone, onChange }: { label: string; sound?: boolean; tone?: string; onChange: (sound: boolean, tone: string | undefined) => void }) {
   const options: [string, string][] = [
     ['none', t('None')],
@@ -134,7 +125,6 @@ function Sound({ label, sound, tone, onChange }: { label: string; sound?: boolea
   )
 }
 
-/** Card listing the VIPs, whose mail always notifies: avatar and remove button per VIP, then an add line. */
 function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) => void }) {
   const [adding, setAdding] = useState(false)
   const [typed, setTyped] = useState('')

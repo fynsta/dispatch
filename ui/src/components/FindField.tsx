@@ -5,10 +5,6 @@ import { composingKey, keyOf } from '../keys'
 import { Action } from './Action'
 import { HeadSearch } from './SectionHead'
 
-/**
- * A section's search field in the window head. It narrows the section's list as you type; ⌘↵ or the button
- * searches all mail and events instead. Esc closes it.
- */
 export function FindField({
   text,
   onText,
@@ -24,7 +20,6 @@ export function FindField({
   label: string
   placeholder: string
   field?: RefObject<HTMLInputElement | null>
-  /** The section's own keys in the field (e.g. ↑ ↓ through its list); returns true when it handled the key. */
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => boolean
   onClose: () => void
   onSearchAll?: (text: string) => void
@@ -57,7 +52,6 @@ export function FindField({
   )
 }
 
-/** The button that opens the search, in the field's place. */
 export function FindButton({ keys, onOpen }: { keys?: string; onOpen: () => void }) {
   return (
     <HeadSearch>

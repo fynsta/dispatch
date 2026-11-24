@@ -16,10 +16,6 @@ import { GMAIL_OWN } from '../../../server/mail/foldernames.ts'
 
 type Relabelling = { add: string[]; remove: string[] }
 
-/**
- * Gmail's labels on conversations: L's palette of them, adding and taking them off with Z to undo, and how the list and
- * reader show them. `asksFirst` and `nextAfter` are triage's, so labelling asks and moves on as it does.
- */
 export function useLabels({
   isGmail,
   asksFirst,
@@ -34,17 +30,10 @@ export function useLabels({
   const { view, viewKey, latestView } = useView()
   const { latestLoad, load, hold, setMessages, setSelectedId, setChecked, setConversation, openThread, openConversation } = useList()
 
-  /** The user's own Gmail labels: folders without a role (labels on Gmail), excluding Gmail's built-in ones. */
   const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
-  /** Labels as the list and reader display them: the label path as the name, with the label's color. */
   const shownLabels = (accountId: string, paths: string[]) => paths.map((path) => ({ name: path, color: shownColor(folderAt(folders, { account: accountId, folder: path })?.color) }))
   const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
 
-  /**
-   * L: palette of the account's labels, ticked when the conversations have them. Picking one adds it, or removes it
-   * if all have it, and the palette stays open for the next. An unused name creates that label. `known` is the folder
-   * list just fetched, before it reaches `folders`.
-   */
   function chooseLabels(list: Thread[], known: Record<string, Folder[]> = folders) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'), notify)) return
     const accountIds = new Set(list.map((t) => t.accountId))
@@ -62,7 +51,6 @@ export function useLabels({
         label: f.path,
         group: nameOf(accountId),
         checked: all ? true : on ? ('some' as const) : false,
-        // Removing the label of the shown list removes the conversations from it, so the palette closes too.
         run: () => relabel(list, all ? { add: [], remove: [f.path] } : { add: [f.path], remove: [] }).then((now) => (all && view.folder === f.path) || chooseLabels(now, known)),
       }
     })
@@ -85,10 +73,6 @@ export function useLabels({
     setOverlay({ name: 'palette', commands, placeholder: t('Label as…'), typed })
   }
 
-  /**
-   * Adds and removes Gmail labels on conversations, as `applyLabels` does; Z restores each conversation's previous
-   * labels. Resolves to the conversations with their new labels.
-   */
   async function relabel(list: Thread[], change: Relabelling): Promise<Thread[]> {
     const labels = (change.add.length ? change.add : change.remove).join(', ')
     const [title, confirm] = change.add.length
@@ -103,7 +87,6 @@ export function useLabels({
     remember({
       run: async () => {
         await request
-        // Restore each conversation's previous labels: remove added labels it didn't have, re-add removed labels it had.
         const groups = Map.groupBy(list, (t) => {
           const had = before.get(t)!
           return JSON.stringify({ add: change.remove.filter((l) => had.includes(l)), remove: change.add.filter((l) => !had.includes(l)) })
@@ -130,7 +113,6 @@ export function useLabels({
     return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
   }
 
-  /** Waits for a change sent to the server; if it fails, says why and reloads the list. */
   async function settled(request: Promise<unknown>) {
     try {
       await request
@@ -140,10 +122,6 @@ export function useLabels({
     }
   }
 
-  /**
-   * Adds and takes off labels in the list and the reader at once, and sends the change to the server. Removing the
-   * label of the shown list removes the conversations from it.
-   */
   function applyLabels(list: Thread[], change: Relabelling) {
     const accountId = list[0].accountId
     const threadIds = new Set(list.map((t) => t.latest.threadId).filter(Boolean))

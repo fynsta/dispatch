@@ -1,5 +1,3 @@
-// Certificates for S/MIME tests, made with node-forge, apart from the pkijs that smime.js signs and checks with: an
-// authority, and people it gives certificates to, each with a .p12 file as they would get one.
 import { generateKeyPairSync } from 'node:crypto'
 import forge from 'node-forge'
 
@@ -26,7 +24,6 @@ function certificate({ subject, publicKey, issuer, signer, serial, from, to, ext
 
 const year = 365 * 24 * 3600_000
 
-/** An authority that makes certificates for addresses. */
 export function authority(name = 'Test Authority') {
   const { key, publicKey } = keys()
   const subject = [{ name: 'organizationName', value: name }, { name: 'commonName', value: `${name} Root` }]
@@ -43,7 +40,6 @@ export function authority(name = 'Test Authority') {
   let serial = 1
   return {
     cert,
-    /** A person's certificate, with its key, and as a .p12 file that `password` opens. */
     person(name, address, { from = new Date(Date.now() - 24 * 3600_000), to = new Date(Date.now() + year), use = { emailProtection: true } } = {}) {
       const own = keys()
       const personal = certificate({
@@ -67,13 +63,10 @@ export function authority(name = 'Test Authority') {
   }
 }
 
-/** A certificate as DER. */
 export const der = (cert) => Buffer.from(forge.asn1.toDer(pki.certificateToAsn1(cert)).getBytes(), 'binary')
 
-/** The certificate, DER, as smime.js takes the authorities of the user's own certificates. */
 export const anchor = (ca) => der(ca.cert)
 
-/** The S/MIME message forge makes of `content` (a MIME entity, CRLF) encrypted to `cert`, with the given headers. */
 export function encrypted(headers, content, cert) {
   const p7 = forge.pkcs7.createEnvelopedData()
   p7.addRecipient(cert)
@@ -85,7 +78,6 @@ export function encrypted(headers, content, cert) {
   )
 }
 
-/** The multipart/signed message forge makes of `content` (a MIME entity, CRLF), signed by `person`, as other mail apps send. */
 export function signed(headers, content, person, ca) {
   const p7 = forge.pkcs7.createSignedData()
   p7.content = forge.util.createBuffer(content.toString('binary'))

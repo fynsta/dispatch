@@ -1,12 +1,8 @@
-// Repeating events and the month: M shows the month, a line with "every" makes an event repeat, the editor sets how
-// often and how many times, a change from one occurrence on (F) splits the series there, deleting from one on ends it,
-// and dragging an event to another day of the month moves it.
 async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, act }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const keyIn = (el, k, modifiers) => keydown(el, k, modifiers)
   const texts = (selector, root = document) => [...root.querySelectorAll(selector)].map((n) => n.textContent.trim())
-  // The month's own days, and the events named on them, as "Nov 3: 7:00 AM Yoga".
   const days = () => [...document.querySelectorAll('.month-day:not(.other)')]
   const chips = (re) => days().flatMap((d) => [...d.querySelectorAll('.month-event')].filter((e) => re.test(e.textContent)).map((e) => ({ day: d.querySelector('.month-date').textContent, chip: e })))
   const said = (re) => chips(re).map(({ day, chip }) => `${day}: ${chip.textContent}`)
@@ -16,7 +12,6 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, act }) =>
     el.dispatchEvent(new Event('input', { bubbles: true }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
   }
-  // A step of the driver's own, filmed in full.
   const doing = (fn) => act(fn)()
   const answer = async (letter, label) => {
     await until('the question', () => $('[role="alertdialog"]'), 10000).catch(() => null)

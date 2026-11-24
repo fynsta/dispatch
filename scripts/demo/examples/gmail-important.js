@@ -1,5 +1,3 @@
-// Gmail's Important is among the folders with a role, after Starred, not among the labels, and can't be renamed or deleted.
-// Run with PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/.
 async ({ sleep, until, $, say, click, pointAt, row }) => {
   const seen = []
   const names = () => [...document.querySelectorAll('.sidebar-account .item .name')].map((n) => n.textContent)

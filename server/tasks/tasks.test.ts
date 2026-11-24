@@ -125,7 +125,6 @@ describe('hiding a list', () => {
     expect(titles(reading.all())).toEqual(['Book the table'])
     expect(() => tasks.changeList('gone', { hidden: true })).toThrow('That list no longer exists.')
   })
-  // The window shows what the server says as it comes.
   it('says why it can’t in the language Dispatch shows', async () => {
     setLanguage('de')
     expect(() => tasks.changeList('gone', { hidden: true })).toThrow('Diese Liste gibt es nicht mehr.')
@@ -414,7 +413,6 @@ describe('repeating tasks', () => {
   })
 
   it('keeps its reminder at the same time of day across a clock change', async () => {
-    // Berlin goes to winter time on the 25th of October 2026 and to summer time on the 28th of March 2027, at night.
     for (const [late, now, next] of [['2026-10-22', '2026-10-25T12:00:00', '2026-10-25'], ['2027-03-25', '2027-03-28T12:00:00', '2027-03-28']]) {
       vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] })
       try {
@@ -428,7 +426,6 @@ describe('repeating tasks', () => {
   })
 
   it('comes back to a time the clocks skipped, the day after', async () => {
-    // 02:30 is not a time on the 28th of March 2027 in Berlin, so that one is due at 03:30; the one after is at 02:30 again.
     const at = (day, time) => new Date(`${day}T${time}:00`).toISOString()
     const ticked = async (id, day) => {
       vi.useFakeTimers({ now: new Date(`${day}T12:00:00`), toFake: ['Date'] })
@@ -457,7 +454,6 @@ describe('repeating tasks', () => {
   })
 
   it('keeps the 31st the last of the month after a shorter month', async () => {
-    // Ticked off on the 31st of January, then on the 28th of February: the next is due on the 31st of March.
     const rent = await tasks.create('local', { title: 'Pay the rent', due: '2027-01-31', repeat: 'FREQ=MONTHLY' })
     const { next: inFebruary } = await tasks.change(rent.id, { done: true })
     expect(reading.task(inFebruary)).toMatchObject({ due: '2027-02-28' })
@@ -467,7 +463,6 @@ describe('repeating tasks', () => {
     const february = when.nextRepeat('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))
     expect(february).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' })
     expect(when.nextDue(february.due, february.repeat, new Date(2027, 1, 1))).toBe('2027-03-31')
-    // The 30th is the last of the days up to it, the 29th of February the last of February.
     const thirtieth = when.nextRepeat('2027-01-30', 'FREQ=MONTHLY', new Date(2027, 0, 1))
     expect(thirtieth).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1' })
     expect(when.nextDue(thirtieth.due, thirtieth.repeat, new Date(2027, 1, 1))).toBe('2027-03-30')
@@ -477,24 +472,20 @@ describe('repeating tasks', () => {
   })
 
   it('follows the days a rule picks, and ends where it says', async () => {
-    // Every weekday, from a Friday; Monday, Wednesday and Friday; the first Monday of the month.
     expect(when.nextDue('2027-01-08', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR', new Date(2027, 0, 1))).toBe('2027-01-11')
     expect(when.nextDue('2027-01-06', 'FREQ=WEEKLY;BYDAY=MO,WE,FR', new Date(2027, 0, 1))).toBe('2027-01-08')
     expect(when.nextDue('2027-01-04', 'FREQ=MONTHLY;BYDAY=1MO', new Date(2027, 0, 1))).toBe('2027-02-01')
     expect(when.nextDue('2027-01-04T09:30:00.000Z', 'FREQ=WEEKLY;BYDAY=MO,TH', new Date(2027, 0, 1))).toBe('2027-01-07T09:30:00.000Z')
     expect(when.nextDue('2027-01-04', 'FREQ=WEEKLY;UNTIL=20270110', new Date(2027, 0, 1))).toBeNull()
     expect(when.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=3', new Date(2027, 0, 1))).toEqual({ due: '2027-01-11', repeat: 'FREQ=WEEKLY;COUNT=2' })
-    // One done late moves on past the times it missed, as many fewer to go.
     expect(when.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=5', new Date(2027, 0, 20))).toEqual({ due: '2027-01-25', repeat: 'FREQ=WEEKLY;COUNT=2' })
     expect(when.nextDue('2027-01-04', 'FREQ=WEEKLY;COUNT=1', new Date(2027, 0, 1))).toBeNull()
-    // An UNTIL at a time in UTC ends it at that instant for a task due at a time: 08:00 here is 07:00 UTC.
     const daily = (until) => when.nextDue('2026-10-26T07:00:00.000Z', `FREQ=DAILY;UNTIL=${until}`, new Date('2026-10-26T10:00:00Z'))
     expect(daily('20261027T070000Z')).toBe('2026-10-27T07:00:00.000Z')
     expect(daily('20261027T060000Z')).toBeNull()
     expect(daily('20261027T080000')).toBe('2026-10-27T07:00:00.000Z')
     expect(daily('20261027T070000')).toBeNull()
 
-    // Ticked off, the next keeps the whole rule; the last makes none.
     const standup = await tasks.create('local', { title: 'Write the standup notes', due: inDays(1), repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=2' })
     const { next } = await tasks.change(standup.id, { done: true })
     expect(reading.task(next)).toMatchObject({ repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=1' })
@@ -535,7 +526,6 @@ describe('repeating tasks', () => {
     expect(moved).toContain('DUE;VALUE=DATE:20261028\r\n')
     expect(moved).toContain('DTSTART;VALUE=DATE:20261028\r\n')
     expect(moved).toContain('RRULE:FREQ=WEEKLY\r\n')
-    // Without a rule, a start would be wrong after the day moves.
     const once = newTodo({ title: 'Once', due: '2026-10-26' })
     const withStart = once.ics.replace('END:VTODO', 'DTSTART;VALUE=DATE:20261001\r\nEND:VTODO')
     expect(changeTodo(withStart, once.uid, { due: '2026-10-28' })).not.toContain('DTSTART')

@@ -1,4 +1,3 @@
-// Settings at the foot of the sidebar, where people look for it, and the soft halo that shows focus when moving by keyboard.
 async ({ sleep, $, say, press, keydown, click, pointAt, act }) => {
   const seen = []
   const row = () => [...document.querySelectorAll('.sidebar-foot .item')].find((b) => b.textContent.trim() === 'Settings')

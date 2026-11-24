@@ -1,4 +1,3 @@
-// The seed selects subjects, never guesses domains from their names. Domain evidence comes from current statements.
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { fetched, sha256, today, writeGenerated } from './data-source.mjs'
 import { identityOf } from './identity-import.mjs'
@@ -26,7 +25,6 @@ for (let offset = 0; offset < ids.length; offset += 40) {
 }
 if (entities.length !== ids.length || entities.filter((e) => e.assertions.length).length < 90) throw new Error('Incomplete identity catalogue')
 const manifest = { retrieved: day, license: 'CC0-1.0', terms: 'https://www.wikidata.org/wiki/Wikidata:Licensing', sources }
-// Review new assertions before shipping.
 await writeGenerated(new URL('../server/trust/data/identity-data.js', import.meta.url), 'update-identities.mjs', 'Wikidata structured data: CC0-1.0. https://www.wikidata.org/wiki/Wikidata:Licensing',
   `export const identitySource = ${JSON.stringify(manifest, null, 2)}\nexport const identities = ${JSON.stringify(entities, null, 2)}\n`)
 console.log(`Wrote ${entities.length} identities, ${entities.reduce((sum, e) => sum + e.assertions.length, 0)} exact-domain assertions.`)

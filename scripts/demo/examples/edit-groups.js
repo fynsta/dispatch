@@ -1,5 +1,3 @@
-// Changing contact groups: Add to group… on a person, a new group from ⌘K, and taking a member out of a group shown from
-// People's sidebar, as Google keeps them. Run with PROVIDERS=1; the seed is contact-groups'.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, menuItem }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)

@@ -1,4 +1,3 @@
-// Report a bug, from ⌘K or Help: a message to Dispatch's maker with the build and system below the text and the log attached.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, top, sent }) => {
   const seen = []
   const item = (text) => [...document.querySelectorAll('.palette-item')].find((i) => i.innerText.includes(text))

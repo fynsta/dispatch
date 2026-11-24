@@ -25,7 +25,6 @@ describe('clean up mail', () => {
   it('asks for the messages a few batches at once', async () => {
     const messages = Array.from({ length: 100 }, (_, i) => message(i + 1))
     const steps: number[] = []
-    // The second batch answers first, as the model may.
     const ask = async (batch: Summary[]) => (await new Promise((r) => setTimeout(r, batch[0] === messages[40] ? 0 : 5)), '1 | Old')
     const picks = await picksOf(messages, ask, (done) => steps.push(done), new AbortController().signal)
     expect(steps).toEqual([0, 40, 80, 100])

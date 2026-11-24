@@ -1,12 +1,8 @@
-// A filter in words, as Settings lists it and as Outlook names a rule Dispatch made, and a search read as a filter.
-// The words are English; each side says them through its own `t`, which it passes in.
-
 import { tokens } from '../query.ts'
 import type { Filter, FilterWhen } from '../api/mail.js'
 
 type Said = (text: string, values?: Record<string, unknown>) => string
 
-/** What a filter does, in words said with `t`; `folderName` names the folder it moves mail to by its path. */
 export function describeFilter(
   { when, then }: { when: Filter['when'] & { senders?: string[] }; then: Filter['then'] & { spam?: boolean } },
   t: Said,
@@ -32,10 +28,6 @@ export function describeFilter(
   return t('Mail {which} → {does}', { which: which.join(', '), does: does.join(', ') })
 }
 
-/**
- * Converts a search into filter conditions: from:, to:, subject:, has:attachment and plain words. Terms a filter
- * can't express (is:unread, before:, -, OR, in:, …) are returned in `left` so the user can be told.
- */
 export function filterOf(query: string): { when: FilterWhen; left: string[] } {
   const when: FilterWhen = {}
   const words: string[] = []
@@ -51,5 +43,4 @@ export function filterOf(query: string): { when: FilterWhen; left: string[] } {
   return { when, left }
 }
 
-/** The search term a filter's condition `key` came from, as `filterOf` reads it. */
 export const termOf = (key: keyof FilterWhen, when: FilterWhen) => (key === 'attachment' ? 'has:attachment' : key === 'words' ? String(when.words) : `${key}:${when[key]}`)

@@ -1,4 +1,3 @@
-/* Merge duplicate contacts: a group of contacts saved for one person, the one kept picked, and below what the merge leaves. */
 .contact-merge {
   width: min(560px, 92vw);
 }
@@ -47,7 +46,6 @@
   white-space: nowrap;
 }
 
-/* Where it is kept, and what the merge does with it. */
 .contact-merge-where {
   display: grid;
   justify-items: end;

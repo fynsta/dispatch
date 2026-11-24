@@ -19,7 +19,6 @@ beforeAll(async () => {
   await put('Archive', { subject: 'Budget for Q2', from: 'Anna Schmidt <anna@example.com>', date: new Date('2026-07-01T09:00:00Z') })
   await put('Sent', { subject: 'Re: Budget for Q3', from: `Me <${account.email}>`, to: 'Ben Okafor <ben@example.com>', date: new Date('2026-10-11T09:00:00Z') })
   await put('Trash', { subject: 'Old budget', date: new Date('2026-01-01T09:00:00Z') })
-  // A message with a file is multipart/mixed, which has:attachment looks for.
   await client.append(
     'INBOX',
     [
@@ -60,7 +59,6 @@ describe('search against Dovecot', () => {
     expect(await search('budget Q2')).toEqual(['Budget for Q2'])
   })
 
-  // Dovecot's index leaves out words such as "for", which alone then find nothing.
   it('finds words the index leaves out as typed together', async () => {
     expect(await search('budget for Q3')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
   })
@@ -91,8 +89,6 @@ describe('search against Dovecot', () => {
 
   it('pages through the folders together, newest first, listing each message once', async () => {
     const day = (d) => new Date(`2025-03-${String(d).padStart(2, '0')}T09:00:00Z`)
-    // The inbox has the newest and the oldest, Done the ones between, each as they came; one sent to myself is in the
-    // inbox and Sent.
     for (const d of [1, 2, 4, 8, 9]) await put('INBOX', { subject: `Pager ${d}`, id: `<pager-${d}@test.local>`, date: day(d) })
     for (const d of [3, 5, 6, 7]) await put('Archive', { subject: `Pager ${d}`, date: day(d) })
     await put('Sent', { subject: 'Pager 4', id: '<pager-4@test.local>', date: day(4) })

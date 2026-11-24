@@ -16,7 +16,6 @@ it('leaves the keys of an input method’s composition to it', async () => {
   expect(await screen.findByText('Lunch on Friday.')).toBeInTheDocument()
   const field = screen.getByRole('textbox', { name: 'Ask about this conversation' })
   fireEvent.change(field, { target: { value: '何時に' } })
-  // As Chromium sends them with an input method: isComposing, and keyCode 229 whatever the key (fireEvent sends neither unless told).
   for (const key of ['Enter', 'Escape']) fireEvent.keyDown(field, { key, isComposing: true, keyCode: 229 })
   expect(server.requests('POST ai/summary')).toHaveLength(1)
   expect(onClose).not.toHaveBeenCalled()

@@ -30,7 +30,6 @@ export const addressBooksSection: SectionEntry = {
   ],
 }
 
-/** Blocked addresses behind a line that opens them, each with Unblock; nothing when none are blocked. */
 export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
   const blocked = blockedOf(settings)
   if (!blocked.length) return null
@@ -45,23 +44,14 @@ type Adding = Required<Omit<NewAddressBook, 'account'>> & { account?: string }
 
 const blank = (kind: Adding['kind'], account?: string): Adding => ({ kind, url: '', username: '', password: '', base: '', account })
 
-/**
- * Settings list of address books: first the contacts that come with Google and Microsoft accounts (refetch or allow
- * access), then added books: CardDAV (iCloud, Fastmail, Nextcloud), whose people appear in People, the person panel and
- * suggestions as saved contacts, and company LDAP directories, searched as a name is typed. Each can be refetched or
- * removed. IMAP accounts' own contacts are discovered from their sign-in, like their calendars.
- */
 export function AddressBookSettings({ accounts, onChanged }: { accounts: Account[]; onChanged: () => void }) {
   const [books, setBooks] = useState<AddressBook[] | null>(null)
   const [own, setOwn] = useState<AccountContacts[]>([])
-  // Account whose contacts access is being granted by signing in to Google or Microsoft again.
   const [allowing, setAllowing] = useState<string | null>(null)
-  // The open form: a new CardDAV book or LDAP directory, or the CardDAV server address for an account's contacts.
   const [adding, setAdding] = useState<Adding | null>(null)
 
   const { busy, working, error, setError, run } = useWork(() => reload().then(onChanged))
   const reload = (): Promise<unknown> =>
-    // If the account contacts request fails, still show the address books.
     Promise.all([call('GET /api/address-books'), call('GET /api/account-contacts').catch(() => [])])
       .then(([books, own]) => (setBooks(books), setOwn(own)))
       .catch((e) => setError(e.message))
@@ -70,7 +60,6 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
   }, [])
 
   const add = (form: Adding) => run(() => call('POST /api/address-books', form), form.account).then((done) => done && setAdding(null))
-  // Tries to discover the account's contacts on its host; asks for a server address only if that fails.
   const findFor = (account: Account) =>
     run(() => call('POST /api/address-books', { kind: 'carddav', account: account.id }), account.id).then((done) => !done && setAdding(blank('carddav', account.id)))
   const refreshAccount = (account: Account) => run(() => call('POST /api/account-contacts/:id/refresh', { id: account.id }), account.id)
@@ -152,7 +141,6 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
     />
   )
 
-  // A Google or Microsoft account's built-in contacts: one line, with a sign-in prompt beneath it once the user asks to allow them.
   const accountLines = (account: Account, contacts: AccountContacts) => {
     const name = t(providerOf(account).contacts!)
     return (

@@ -10,22 +10,9 @@ import { messageLink } from './dispatchLinks.ts'
 import { keptSince } from '../mail/mailKeptSince.ts'
 import { t } from '../text/words.ts'
 
-/*
- * Mail in Spotlight (macOS, when Settings → General turns it on): the mail kept on this Mac (for as long as Settings →
- * Advanced keeps it) is indexed in Core Spotlight through native/spotlight/, built as dispatch-spotlight, by
- * subject, sender, recipients, date and plain text. Drafts, Spam and Trash are skipped. Each item is the dispatch: link
- * that opens its conversation, which Spotlight passes to the app when a result is opened (main.ts). After syncs change
- * the copy, Spotlight is updated: new mail is added, removed mail is deleted; turning it off removes everything.
- *
- * What is indexed is recorded in spotlight.json in the data folder, by link with its indexed signature, so only changes
- * are sent again. DISPATCH_SPOTLIGHT_HELPER substitutes another helper (tests and demos use test/fake-spotlight.ts), or
- * 'none' for no helper.
- */
-
 type Item = { id: string; domain: string; subject: string; from: { name: string; address: string }; to: string[]; date: string; text: string }
 
 const TIMEOUT = 60_000
-// Spotlight gets at most the newest MOST items; BATCH is how many go to the helper per call.
 const MOST = 20_000
 const BATCH = 500
 
@@ -41,20 +28,16 @@ const spotlight = helper(
   TIMEOUT,
 )
 
-/** Whether Spotlight indexing is possible here: on a Mac with the helper present (or a substitute helper configured). */
 export const available = spotlight.available
 
-/** Whether indexing is active: enabled in Settings and available. */
 const on = () => settings().spotlight === true && available()
 
 const run = spotlight.run
 
-/** What is indexed: link → its signature when indexed. */
 const indexed = () => new Map<string, unknown>(Object.entries(readData('spotlight.json', {})))
 
 const save = (state: Map<string, unknown>) => writeData('spotlight.json', Object.fromEntries(state))
 
-/** The items Spotlight should hold, by link: the mail kept for `accounts` since `since`, in the helper's format. */
 function itemsOf(accounts: Account[], since = keptSince()) {
   const byId = new Map(accounts.map((account) => [account.id, account]))
   const skip = accounts.flatMap((account) => cached.leftOut(account.id).map((path) => ({ account: account.id, path })))
@@ -69,12 +52,10 @@ function itemsOf(accounts: Account[], since = keptSince()) {
   return items
 }
 
-/** What an item was indexed as; the item is sent again when this changes (e.g. its text was fetched after it arrived). */
 const signature = (item: Item) => `${item.date} ${item.subject.length} ${item.text.length}`
 
 const chunks = <T>(list: T[]) => Array.from({ length: Math.ceil(list.length / BATCH) }, (_, i) => list.slice(i * BATCH, (i + 1) * BATCH))
 
-/** Syncs Spotlight with the copy, or empties it when off; resolves to the counts added and removed. */
 async function step() {
   const state = indexed()
   if (!on()) {
@@ -86,7 +67,6 @@ async function step() {
   const wanted = itemsOf(listAccounts())
   const gone = [...state.keys()].filter((id) => !wanted.has(id))
   const changed = [...wanted.values()].filter((item) => state.get(item.id) !== signature(item))
-  // State is saved after each batch so an interrupted run keeps its progress.
   for (const ids of chunks(gone)) {
     await run('remove', { ids })
     ids.forEach((id) => state.delete(id))
@@ -101,19 +81,16 @@ async function step() {
   return { added: changed.length, removed: gone.length }
 }
 
-/** Syncs Spotlight with the copy once the current run ends; resolves when done and never rejects. */
 export const update = scheduler.oneAtATime(() => during('spotlight', () => step().catch((error) => (log.warn('spotlight: could not update', { error }), null))))
 
 let waiting: scheduler.Loop | undefined
 
-/** Schedules an update after a sync changed the copy, waiting `wait` ms for following syncs to settle. */
 export function soon(wait = 20_000) {
   if (!on() && !indexed().size) return
   waiting?.stop()
   waiting = scheduler.after(wait, update)
 }
 
-/** Removes everything Dispatch indexed in Spotlight, e.g. when the mail copy is removed. */
 export async function clear() {
   waiting?.stop()
   if (indexed().size && available()) await run('clear').catch((error) => log.warn('spotlight: could not clear', { error }))

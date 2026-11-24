@@ -17,7 +17,6 @@ import { QUOTE_START, WRITTEN_START } from './markdown.ts'
 import { cutFrom, quoteBeginning, quoteIn } from './quoting.ts'
 import * as cachePages from './cachePages.ts'
 
-/** How many messages the account's Drafts holds: from the cache once it has all of them, else the server's count; 0 with no Drafts folder. */
 export async function draftCount(account: MailAccount) {
   const path = await folderFor(account, 'drafts')
   if (!path) return 0
@@ -26,11 +25,6 @@ export async function draftCount(account: MailAccount) {
   return ((await client.status(path, { messages: true })) || null)?.messages ?? 0
 }
 
-/**
- * The conversations the account's drafts reply to, from the cached Drafts: by the Message-IDs each draft answers and, on
- * Gmail, its thread ID. A draft that answers nothing starts its own conversation and is excluded; on Gmail, which also
- * threads drafts by subject, a draft counts as in a conversation by its thread ID alone.
- */
 export async function draftReplies(account: MailAccount) {
   const path = await folderFor(account, 'drafts')
   if (!path) return []
@@ -45,7 +39,6 @@ export async function saveToSent(account: MailAccount, raw: Buffer) {
   if (sent) await (await imap(account)).append(sent, raw, ['\\Seen'])
 }
 
-/** Saves a draft to Drafts, replacing its earlier version `previous` ({ folder, uid, uidvalidity }); returns where it is now. */
 export async function saveDraft(account: MailAccount, raw: Buffer, previous?: { folder: string; uid: number | null; uidvalidity?: number | string } | null): Promise<Omit<Saved, 'accountId'>> {
   const folder = await folderFor(account, 'drafts')
   if (!folder) throw noFolder(account, 'drafts')
@@ -61,10 +54,6 @@ export async function saveDraft(account: MailAccount, raw: Buffer, previous?: { 
   return { folder, uid: uid ?? null, ...(uid && uidValidity && { uidvalidity: String(uidValidity) }) }
 }
 
-/**
- * Deletes other copies in Drafts of the draft saved as `uid`, found by its Message-ID (kept across saves): copies from
- * saves the server accepted though the connection dropped before confirming, so no later save knew to replace them.
- */
 async function discardStrays(account: MailAccount, folder: string, raw: Buffer, uid: number) {
   const messageId = messageIdIn(raw)
   if (!messageId) return
@@ -72,10 +61,6 @@ async function discardStrays(account: MailAccount, folder: string, raw: Buffer, 
   for (const stray of strays) await discardDraft(account, { folder, uid: stray })
 }
 
-/**
- * Adds a just-saved draft to the cached Drafts (when the cache holds the whole folder), so it is counted and listed
- * immediately instead of after Drafts syncs, which may queue behind other folders; the sync then fetches its text like any other.
- */
 async function keepDraft(account: MailAccount, folder: string, uid: number, uidValidity: bigint | undefined) {
   const kept = cached.folder(account.id, folder)
   if (!kept?.complete || (uidValidity && kept.uidvalidity !== String(uidValidity))) return
@@ -83,10 +68,6 @@ async function keepDraft(account: MailAccount, folder: string, uid: number, uidV
   cache.put(account.id, folder, await summaries(account, folder, fetched, { full: true }))
 }
 
-/**
- * Deletes a saved draft; Gmail deletes it from All Mail too. With `uidvalidity`, only while the folder is still the one
- * the UID came from: in a recreated folder the UID is another message.
- */
 export async function discardDraft(account: MailAccount, { folder, uid, uidvalidity }: { folder: string; uid: number | null; uidvalidity?: number | string }) {
   if (!uid) return
   const anew = await inMailbox(account, folder, async (client) => {
@@ -99,10 +80,8 @@ export async function discardDraft(account: MailAccount, { folder, uid, uidvalid
   cache.remove(account.id, folder, [Number(uid)])
 }
 
-/** The saved draft at `uid` in `folder`, to continue writing it. */
 export async function draftAt(account: MailAccount, { folder, uid }: { folder: string; uid: number | string }): Promise<Draft> {
   const parsed = await readMessage(account, folder, uid)
-  // The UID belongs to the copy of the folder at that time; in a recreated folder it is another message's.
   const uidvalidity = cached.folder(account.id, folder)?.uidvalidity
   const list = (field: Parameters<typeof peopleIn>[0]) => peopleIn(field).filter((entry) => entry.address).map(formatPerson).join(', ')
   const from = parsed.from?.value[0]?.address?.toLowerCase()
@@ -110,7 +89,6 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
   const header = (name: string) => parsed.headers?.get(name)
   return {
     accountId: account.id,
-    // A draft written from another of the account's identities keeps that sender.
     ...(from && from !== account.email && { from }),
     to: list(parsed.to),
     cc: list(parsed.cc),
@@ -119,12 +97,10 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
     text: elsewhere ? elsewhere.text : (parsed.text ?? '').replace(/\n$/, ''),
     inReplyTo: parsed.inReplyTo,
     references: [parsed.references].flat().filter((id): id is string => Boolean(id)),
-    // A forward records which message it forwards (X-Forwarded-Message-ID, as Apple Mail does).
     ...(header('x-forwarded-message-id') && { forwarding: String(header('x-forwarded-message-id')) }),
     ...(header('disposition-notification-to') && { receipt: true }),
     ...(isTime(String(header('x-dispatch-remind') ?? '')) && { remind: String(header('x-dispatch-remind')) }),
     ...(header('x-dispatch-sign') && { sign: header('x-dispatch-sign') === 'yes' }),
-    // The images its Markdown shows; those of the quoted original are in the quote.
     attachments: parsed.attachments
       .filter((attachment) => !attachment.related || (attachment.cid && parsed.text?.includes(`cid:${attachment.cid}`)))
       .map((attachment) => ({
@@ -136,13 +112,11 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
       })),
     ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
     ...(elsewhere?.quote && { quote: elsewhere.quote }),
-    // A draft saved encrypted stays encrypted.
     ...(parsed.security?.encrypted?.ok && { encrypt: true }),
     saved: { accountId: account.id, folder, uid: Number(uid), ...(uidvalidity && { uidvalidity }) },
   }
 }
 
-/** The quoted original in a saved draft's HTML (mailparser gives `false` for a draft without HTML). */
 export function quoteOf(html: string | false | null | undefined) {
   if (typeof html !== 'string') return undefined
   const at = html.indexOf(QUOTE_START)
@@ -150,11 +124,7 @@ export function quoteOf(html: string | false | null | undefined) {
   return html.slice(at + QUOTE_START.length, html.lastIndexOf('</div>'))
 }
 
-/**
- * Converts a draft written (or edited) by another mail program for the composer: the written text as Markdown (from
- * its HTML) and the quoted original at its end. The plain-text part isn't used, since unlike Dispatch's it isn't
- * Markdown (Gmail's is wrapped and runs the quote into the text). Null for drafts Dispatch saved or without HTML.
- */
+// The plain-text part is no use: Gmail's is wrapped and runs the quote into the text.
 function draftOfHtml(html: string | false | null | undefined) {
   if (typeof html !== 'string' || html.includes(QUOTE_START) || html.trimStart().startsWith(WRITTEN_START)) return null
   const document = parseHtmlFragment(html)

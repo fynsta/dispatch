@@ -17,12 +17,10 @@ import { SectionHead } from '../components/SectionHead'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
 import type { ContactRow, ContactsShown } from './contactList'
 
-/** The heading of a list of People: the section's name over everyone, else the list's, named as its shortcut is. */
 function headingOf(shown: ContactsShown) {
   return shown === 'all' || shown === 'groups' ? t('People') : labelOf(`people-${shown}`)
 }
 
-/** The heading a row is listed under: by recency of the last mail (today, this week, ...) or by the name's first letter. */
 function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
   if (order === 'name') {
     const first = (c.name || c.address).trim().charAt(0).toLocaleUpperCase(locale())
@@ -35,57 +33,42 @@ function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
 
 
 type Props = {
-  /** null until /api/people (and, for a group, /api/groups) has answered. */
   contacts: ContactRow[] | null
   filter: string
   shown: ContactsShown
   index: number
   field: RefObject<HTMLInputElement | null>
-  /** Whether the search field in the window head is open, and the key that opens it. */
   finding: boolean
   findKey?: string
   onFinding: (open: boolean) => void
   onSearchAll?: (text: string) => void
   onFilter: (filter: string) => void
   onSelect: (index: number) => void
-  /** ↵ or double-click: open all mail with them. */
   onOpen: (contact: Correspondent) => void
   onWriteGroup: (group: ContactGroup) => void
-  /** Right-click or … on a row: opens the contact menu at the pointer. A group member row carries its group as `inGroup`. */
   onMenu: (contact: ContactRow, at: { x: number; y: number }) => void
-  /** Most recent correspondence first, or A to Z. */
   order: 'recent' | 'name'
   onOrder: (order: 'recent' | 'name') => void
-  /** Addresses marked with X or the row checkbox, which toggles one in or out. */
   marked: Set<string>
   onMark: (address: string) => void
-  /** The group shown, whose actions go in the window head, including removing a member. */
   group: ContactGroup | null
   onAddPeople: (group: ContactGroup) => void
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onTakeOut: (group: ContactGroup, contact: ContactRow) => void
-  /** Number of people saved more than once; offers merging in the everyone and saved lists. */
   duplicates?: number
   onDuplicates?: () => void
 }
 
-/**
- * The People list: everyone you have mail with (recent first or A to Z), those awaiting your answer, saved contacts or a
- * group, as the sidebar selects; the selected person shows in the person panel beside. The search filters by name,
- * address and organisation and adds matches from the company directories.
- */
 export function Contacts({ contacts, filter, shown, index, field, finding, findKey, onFinding, onSearchAll, onFilter, onSelect, onOpen, onWriteGroup, onMenu, order, onOrder, marked, onMark, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates }: Props) {
   const key = useKey()
   const list = useRef<HTMLDivElement>(null)
   const picking = marked.size > 0
-  // Headings between rows: recency or first letter, none in a group or while searching; for birthdays, the month of the next one.
   const banded = !filter.trim() && shown !== 'groups'
   const now = new Date()
   const bandFor = (c: Correspondent) => (shown === 'birthdays' ? birthdayBand(c, now) : bandOf(c, order, now))
 
   const move = useListKeys({ count: contacts?.length ?? 0, index, onIndex: onSelect, list })
 
-  // In the search field, ↑ and ↓ still move through the list and ↵ opens the selected row.
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (move(e)) return true
     if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && contacts?.[index]) onOpen(contacts[index])
@@ -105,7 +88,6 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
         title={group ? group.name : headingOf(shown)}
         subtitle={contacts && (filter ? tn(contacts.length, '{n} found', '{n} found') : tn(contacts.length, '{n} person', '{n} people'))}
       >
-        {/* Group actions, separate from the selected member's actions. */}
         {group && (
           <>
             <button className="ghost" title={titled(t('Write to {group}', { group: group.name }), key('people-new'))} onClick={() => onWriteGroup(group)}>
@@ -172,7 +154,6 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
           {contacts.map((c, i) => {
             const band = banded ? bandFor(c) : null
             const heading = band && (i === 0 || bandFor(contacts[i - 1]) !== band) ? band : null
-            // While searching, company directory results get their own heading.
             const directory = c.directory && !contacts[i - 1]?.directory ? t('In a company directory') : null
             return (
               <Fragment key={c.address}>
@@ -248,7 +229,6 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
   }
 }
 
-/** Birthday-order heading: "Today", else the month of the next birthday, with the year if it isn't this year. */
 function birthdayBand(c: Correspondent, now: Date) {
   if (!c.birthday) return ''
   const { date, days } = nextBirthday(c.birthday, now)
@@ -256,7 +236,6 @@ function birthdayBand(c: Correspondent, now: Date) {
   return monthText(date, now)
 }
 
-/** The next birthday's day, accented today and tomorrow. */
 function birthdayOf(birthday: string, now: Date) {
   const { date, days, turns } = nextBirthday(birthday, now)
   return (
@@ -266,7 +245,6 @@ function birthdayOf(birthday: string, now: Date) {
   )
 }
 
-/** Date of the last mail with someone, with an arrow when you wrote it, accented when it awaits your answer. */
 function lastOf(c: ContactRow) {
   if (!c.last) return <span className="date">{c.directory && !c.saved ? t('Directory') : t('Saved')}</span>
   const counts = t('{fromYou} from you, {fromThem} from them', { fromYou: c.fromYou, fromThem: c.fromThem })

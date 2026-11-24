@@ -5,27 +5,13 @@ import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import type { MailAccount } from './imap.ts'
 
-/*
- * Meeting details Exchange holds for a meeting message. Outlook sends invitations and cancellations between its own
- * accounts without an iCalendar part, only a link to the item. Exchange keeps the message as a meeting message with its
- * type, time and place, even after the meeting has left the calendar. Graph returns it (found by Message-ID) with
- * Mail.ReadBasic, which sign-in requests (see accounts/graph.ts).
- */
-
 export type Meeting = { type: string; subject?: string; start?: string | null; end?: string | null; allDay?: boolean; location?: string; eventId?: string | null; alone?: boolean };
 
-// A successful answer stays valid; a failure, or a request whose event may still come or go, is asked again after this long.
 const FAILED_FOR = 10 * 60_000
-const kept = expiring<string, { meeting: Meeting | null; lasting: boolean }>(({ lasting }) => (lasting ? Infinity : FAILED_FOR), { most: 500 }) // `${account id} ${Message-ID}` → its meeting
+const kept = expiring<string, { meeting: Meeting | null; lasting: boolean }>(({ lasting }) => (lasting ? Infinity : FAILED_FOR), { most: 500 })
 
-/** A Graph UTC time as an ISO instant, or as a day for an all-day meeting. */
 const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => (allDay ? (time?.dateTime?.slice(0, 10) ?? null) : fromGraph(time))
 
-/**
- * The meeting a Microsoft account's message is about, from Exchange. `type` is Graph's meetingMessageType
- * ('meetingRequest', 'meetingCancelled', …) or 'none' for a message that isn't about a meeting. Null when Graph can't
- * answer, e.g. the account's admin hasn't allowed Mail.ReadBasic.
- */
 export async function meetingOf(account: MailAccount, messageId: string): Promise<Meeting | null> {
   const key = `${account.id} ${messageId}`
   const known = kept.get(key)
@@ -62,5 +48,4 @@ export async function meetingOf(account: MailAccount, messageId: string): Promis
   return meeting
 }
 
-/** Clears the cache (for tests). */
 export const forget = () => kept.clear()

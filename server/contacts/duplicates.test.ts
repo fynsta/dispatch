@@ -86,7 +86,6 @@ describe('edits between two readings of a copy', () => {
     const result = applied(outlook, [b, a])
     expect(result.title).toBe('Lead Designer')
     expect(result.addresses).toEqual(['anna@acme.example', 'anna@home.example'])
-    // The number one took out goes, though this copy writes it its own way.
     expect(result.details.phones).toEqual([])
     expect(result.organization).toBe('Studio Weber')
   })
@@ -97,7 +96,6 @@ describe('edits between two readings of a copy', () => {
     expect(unchanged(labelled)).toBe(false)
     const later = editsOf(was, { ...was, labels: { 'anna@acme.example': 'Atelier' } }, '2026-11-02T10:00:00Z')
     expect(applied(was, [later, labelled]).labels).toEqual({ 'anna@acme.example': 'Atelier' })
-    // A label taken away goes, and so does the label of an address taken out.
     const copy = { ...was, labels: { 'anna@acme.example': 'Studio' } }
     expect(applied(copy, [editsOf(copy, { ...copy, labels: {} })]).labels).toEqual({})
     expect(applied(copy, [editsOf(copy, { ...copy, addresses: ['anna@home.example'] })]).labels).toEqual({})

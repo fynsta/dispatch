@@ -29,7 +29,6 @@ describe('a contact group’s people in To and Cc', () => {
   const club = { id: 'g1', name: 'Book club', where: 'me@example.com', place: { account: 'a1' }, members: Array.from({ length: 12 }, (_, i) => ({ name: `Reader ${i + 1}`, address: `reader${i + 1}@example.com` })) }
   const line = (n: number, from = 0) => club.members.slice(from, from + n).map((m) => `${m.name} <${m.address}>`).join(', ')
   const exposed = () => document.querySelector('.note.exposed')
-  // Who a field's chips name, by address; away from the field, what was typed in it shows as one too.
   const addressesIn = (name: string) =>
     [...([...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelectorAll('.recipient') ?? [])].map((c) => c.getAttribute('title'))
   const addresses = (n: number, from = 0) => club.members.slice(from, from + n).map((m) => m.address)
@@ -38,7 +37,6 @@ describe('a contact group’s people in To and Cc', () => {
     const onExposed = vi.fn()
     open({ to: `Anna <anna@example.com>, ${line(8)}`, cc: line(3, 8) }, { onExposed }, (s) => (s.groups = [club]))
     await waitFor(() => expect(exposed()).toHaveTextContent('11 people from Book club will see each other’s addresses.'))
-    // Said from an effect, which runs after the note shows.
     await waitFor(() => expect(onExposed).toHaveBeenLastCalledWith(true))
     fireEvent.click(within(exposed() as HTMLElement).getByRole('button', { name: 'Move to Bcc' }))
     expect(addressesIn('To')).toEqual(['anna@example.com'])
@@ -75,9 +73,7 @@ const field = (name: string) =>
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } })
 const status = () => document.querySelector('.composer-foot .muted')?.textContent
-/** Finds an attached file's card by its name, which the card shows in two parts so its extension stays when shortened. */
 const fileNamed = (name: string) => (_: string, element: Element | null) => Boolean(element?.classList.contains('file-card-name') && element.textContent === name)
-// What became of the draft the composer closed, which it hands over as it closes.
 const stored = (onClose: { mock: { calls: unknown[][] } }) => {
   expect(onClose.mock.calls).toHaveLength(1)
   return onClose.mock.calls[0][0] as Promise<unknown>
@@ -189,7 +185,6 @@ describe('saving', () => {
   it('stays open on the Esc that drops an input method’s candidate in the subject', () => {
     const { onClose } = open()
     type(field('Subject')!, '会議')
-    // As Chromium sends it with an input method: isComposing, and keyCode 229 (fireEvent sends neither unless told).
     fireEvent.keyDown(field('Subject')!, { key: 'Escape', isComposing: true, keyCode: 229 })
     expect(onClose).not.toHaveBeenCalled()
   })
@@ -276,7 +271,6 @@ describe('sending', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     expect(onSend).toHaveBeenCalledTimes(1)
     const [draft, saved] = onSend.mock.calls[0]
-    // The save under way has the older subject: what comes back from Undo is newer than its copy.
     expect(draft).toEqual({ ...blank, to: 'anna@example.com', subject: 'Plans for Friday', newer: true })
     finish()
     await expect(saved).resolves.toEqual({ accountId: 'a1', folder: 'Drafts', uid: 9 })
@@ -492,7 +486,6 @@ describe('asking for a read receipt', () => {
     const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans' })
     const receipt = () => screen.getByRole('button', { name: 'Receipt' })
     expect(receipt()).toHaveAttribute('aria-pressed', 'false')
-    // A real keyboard sends the key's code too; with ⇧ held, its key is the capital.
     fireEvent.keyDown(body(), { key: 'R', code: 'KeyR', keyCode: 82, metaKey: true, shiftKey: true })
     expect(receipt()).toHaveAttribute('aria-pressed', 'true')
     type(body(), 'Did it come?')
@@ -1011,8 +1004,6 @@ describe('templates', () => {
     await userEvent.click(body())
     await userEvent.keyboard(';pr')
     expect(offered()).toEqual([';pr', ';prices'])
-    // The i and ↵ come at once, as from a quick hand: dispatched as they are rather than through fireEvent, which would
-    // show the i first. A real keyboard's ↵ carries keyCode 13.
     body().value = ';pri'
     body().dispatchEvent(new Event('input', { bubbles: true }))
     body().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }))
@@ -1183,7 +1174,6 @@ describe('formatting', () => {
     fireEvent.submit(address)
     expect(body().value).toBe('[the plan](https://example.com/plan)')
     expect(body().querySelector('a')).toHaveAttribute('href', 'https://example.com/plan')
-    // Again on the link, the field has its address; emptied, the words are no longer a link.
     select(2)
     fireEvent.keyDown(body(), { key: 'k', metaKey: true })
     expect(screen.getByRole('textbox', { name: 'Address' })).toHaveValue('https://example.com/plan')
@@ -1248,7 +1238,6 @@ describe('formatting', () => {
     select(6)
     fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })], getData: () => '' } })
     await waitFor(() => expect(body().value).toMatch(/^Look: !\[image\.png\]\(cid:[\w-]+@dispatch\) Nice\?$/))
-    // An image in the text is not one of the files listed.
     expect(screen.queryByText(fileNamed('image.png'))).toBeNull()
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
@@ -1277,13 +1266,11 @@ describe('formatting', () => {
     expect(body().querySelector('strong')?.textContent).toBe('Agenda')
     body().value = ''
     fireEvent.input(body())
-    // From a code editor: Markdown shown as text, which is what was meant.
     fireEvent.paste(body(), clipboard({ 'text/plain': '# Notes\n*soon*', 'text/html': '<div><span># Notes</span></div><div><span>*soon*</span></div>' }))
     expect(body().value).toBe('# Notes\n*soon*')
     body().value = ''
     fireEvent.input(body())
     fireEvent.paste(body(), clipboard({ 'text/plain': 'Hello world', 'text/html': '<p>Hello <b>world</b></p><ul><li>a</li></ul>' }))
-    // A paragraph keeps the blank line after it, as it showed.
     expect(body().value).toBe('Hello **world**\n\n- a')
   })
 
@@ -1355,7 +1342,6 @@ describe('formatting', () => {
 })
 
 describe('write with AI', () => {
-  /** An answer to POST ai/write that streams the lines pushed to it. */
   function streaming() {
     let push!: (part: { text?: string; error?: string }) => void
     let end!: () => void
@@ -1450,7 +1436,6 @@ describe('write with AI', () => {
     expect(asked.text).toBe('')
     expect(asked.original).toBe('On Mon, Anna wrote:\n> Can we meet on Thursday?')
     await waitFor(() => expect(body().value).toContain('Yes.'))
-    // What it wrote goes above the signature, the quote stays below.
     expect(body().value).toBe('Yes.\n\n-- \nFynn\n\nOn Mon, Anna wrote:\n> Can we meet on Thursday?')
   })
 
@@ -1466,8 +1451,6 @@ describe('write with AI', () => {
     expect(asked.replying).toBe(false)
   })
 
-  // The server refuses to write with mail of an account left out of AI, which it knows by these; without them a reply
-  // from another account sent that mail's quote to the model.
   it('names the mail a reply answers and a forward passes on', async () => {
     const { server } = open({ text: '', inReplyTo: '<m1@work.org>', quote: '<p>The budget is 5 million</p>' }, { ai: true })
     server.on('POST ai/write', () => new Response('{"text":"Thanks."}\n'))
@@ -1570,7 +1553,6 @@ describe('attachments', () => {
     const files = (name: string) => ({ dataTransfer: { types: ['Files'], files: [new File(['x'], name, { type: 'application/pdf' })] } })
     fireEvent.dragOver(composer, files('dropped.pdf'))
     expect(composer).toHaveClass('taking-files')
-    // Text dragged over it is the text's to take.
     fireEvent.dragLeave(composer, { relatedTarget: null })
     fireEvent.dragOver(composer, { dataTransfer: { types: ['text/plain'] } })
     expect(composer).not.toHaveClass('taking-files')
@@ -1601,7 +1583,6 @@ describe('attachments', () => {
 describe('a forward’s attachments, on their way', () => {
   const q3: Attachment = { filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }
 
-  /** A forward's file that comes in, or fails to, when `arrive` says. */
   function onTheWay() {
     let arrive!: (files: Attachment[] | Error) => void
     const files = new Promise<Attachment[] | Error>((resolve) => (arrive = resolve))
@@ -1646,7 +1627,6 @@ describe('a forward’s attachments, on their way', () => {
     expect(screen.getByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
     expect(document.querySelector('.file-card')).toBeNull()
     expect(onSend).not.toHaveBeenCalled()
-    // Asked again, it sends without them.
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0].attachments).toEqual([])
@@ -1689,7 +1669,6 @@ describe('asking before sending', () => {
     expect(asked()).toHaveAccessibleName('No attachment')
     expect(asked()).toHaveTextContent('The message mentions an attachment, but nothing is attached.')
     expect(onSend).not.toHaveBeenCalled()
-    // Send anyway has focus, so ↵ presses it.
     const anyway = screen.getByRole('button', { name: /Send anyway/ })
     expect(anyway).toHaveFocus()
     await userEvent.keyboard('{Enter}')
@@ -1817,7 +1796,6 @@ describe('asking before sending', () => {
     const file = (filename: string, size: number): Attachment => ({ filename, contentType: 'application/pdf', size, content: 'AAAA' })
     const total = () => document.querySelector('.files-total')
     const note = () => document.querySelector('.too-large')
-    // A server that says it takes 10 MB, which in files is 7 MB once they are encoded.
     const tenMegabytes = (server: FakeServer) => (server.largest.a1 = 10_000_000)
 
     it('shows what the files come to after them, of what the account can send', async () => {
@@ -1970,7 +1948,6 @@ describe('asking before sending', () => {
       await waitFor(() => expect(note()).not.toBeNull())
       send()
       expect(asked()).not.toBeNull()
-      // Esc rather than Send anyway: sending would close the composer.
       fireEvent.keyDown(screen.getByRole('button', { name: /Send anyway/ }), { key: 'Escape' })
       send()
       expect(asked()).toHaveAccessibleName('Attachments too large')

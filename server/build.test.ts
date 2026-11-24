@@ -9,7 +9,6 @@ const made = []
 afterEach(() => made.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
 const folder = () => (made.push(mkdtempSync(join(tmpdir(), 'dispatch-build-'))), made.at(-1))
 
-/** A checkout with one commit of the UI and a README. */
 function checkout() {
   const dir = folder()
   const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim()

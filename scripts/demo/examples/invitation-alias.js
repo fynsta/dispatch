@@ -1,5 +1,3 @@
-// An invitation sent to another of the account's addresses, one it sends as: Yes answers from that address, as the
-// organizer invited it (the answer reaching Mailpit says from whom).
 async ({ sleep, until, $, say, click, row }) => {
   const seen = []
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()

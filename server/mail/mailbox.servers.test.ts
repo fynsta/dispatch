@@ -1,5 +1,3 @@
-// Filters and the auto-reply against Dovecot: kept in a Sieve script through ManageSieve and run by Dovecot on delivery,
-// or, for a host without Sieve, kept and run by Dispatch.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,7 +16,6 @@ import * as connections from './connections.ts'
 let account
 let client
 
-/** The messages in a folder, as subject and flags. */
 async function inFolder(path) {
   const lock = await client.getMailboxLock(path)
   try {
@@ -85,7 +82,6 @@ describe('Sieve on Dovecot', () => {
     block('ben@company.com')
     await settled()
     expect(await sieve.script(account, 'dispatch')).toContain('address :all :is "from" ["anne@company.com", "ben@company.com"]')
-    // Blocking's filter is listed as who is blocked, not among the user's own.
     expect((await mailbox.filters(account)).rules.filter((r) => r.then.trash)).toEqual([])
     await deliver(account, raw({ from: 'Anne <ANNE@company.com>', to: account.email, subject: 'From Anne' }))
     await deliver(account, raw({ from: 'Ben <ben@company.com>', to: account.email, subject: 'From Ben' }))
@@ -111,7 +107,6 @@ describe('filters Dispatch runs, for a host without Sieve', () => {
   let otherClient
 
   beforeAll(async () => {
-    // Nothing takes Sieve scripts on this port.
     other = saveAccount({ ...testAccount(), sieve: { host: 'localhost', port: 1 } })
     otherClient = await seeder(other)
     await otherClient.mailboxCreate('Receipts')
@@ -126,7 +121,6 @@ describe('filters Dispatch runs, for a host without Sieve', () => {
     expect((await mailbox.capabilities(other)).filters.where).toBe('dispatch')
     await mailbox.saveFilter(other, { when: { from: 'shop.example' }, then: { folder: 'Receipts', star: true } })
     await otherClient.append('INBOX', raw({ from: 'orders@shop.example', to: other.email, subject: 'Before' }), [])
-    // The first time, they start from what arrives next.
     expect(await filing.sweep(other)).toBe(0)
     await otherClient.append('INBOX', raw({ from: 'orders@shop.example', to: other.email, subject: 'After' }), [])
     await otherClient.append('INBOX', raw({ from: 'ben@example.com', to: other.email, subject: 'Hello' }), [])

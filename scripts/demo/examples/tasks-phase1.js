@@ -1,6 +1,3 @@
-// What phase 1 of Tasks left for later (TASKS.md): has:task finding the mail a task was made from; ⌥↑, ⌥↓ and dragging
-// putting tasks in order; another list on this Mac from ⌘K, renamed and colored from its menu as a folder is; and changes to a CalDAV list made while its server is away,
-// which wait and go once it is back. The seed has a list of tasks on Radicale and tasks on this Mac.
 async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, rightClick, pointAt, row, act, network }) => {
   const seen = []
   const body = document.body
@@ -17,7 +14,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, rightCli
     await click(taskRow(title))
     await sleep(400)
   }
-  // Drags a task onto another, as the mouse would: picked up, carried over it, and dropped.
   const dragOnto = act(async (from, to) => {
       await pointAt(from, 500)
       const carried = new DataTransfer()
@@ -40,7 +36,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, rightCli
     await press('↵', () => keydown(palette(), 'Enter'))
   }
 
-  // has:task
   await say('Tasks: what phase 1 left for later', 1800)
   await until('the Contract renewal row', () => row(/Contract renewal/), 45000).catch(() => null)
   await click(row(/Contract renewal/))
@@ -75,7 +70,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, rightCli
   await press('Esc', () => keydown(search(), 'Escape'))
   await sleep(500)
 
-  // Order
   await say('⌥↑ and ⌥↓ put tasks in your order')
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
   await until('the tasks', () => rows().length, 45000).catch(() => null)
@@ -94,7 +88,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, rightCli
   await sleep(900)
   seen.push(`after dragging: ${rows().join(' | ')}`)
 
-  // Lists on this Mac
   await say('⌘K → New task list makes another on this Mac')
   await command('New task list')
   await until('the new list prompt', () => palette()?.placeholder.includes('new list'), 45000).catch(() => null)
@@ -124,7 +117,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, rightCli
   await sleep(1400)
   seen.push(`after Rename and Color: ${groups().join(' / ')}; tag color ${getComputedStyle(heading('Errands & groceries').querySelector('.list-tag')).getPropertyValue('--list')}`)
 
-  // Offline
   await say('Offline, what you change waits')
   await network(false)
   await sleep(600)

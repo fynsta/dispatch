@@ -1,13 +1,3 @@
-// Real mail turned into test fixtures (test/codes/, test/flights/, test/hotels/), with what would say whose it was swapped.
-//
-//   node scripts/mail-fixtures.mjs <cases.json> <out dir> --names <names.json> [--db <copy of Cache/mail.db>]
-//
-// Each case is { name, id } for a message in a copy of the cache (sqlite3 "file:mail.db?mode=ro" ".backup copy.db"), or
-// { name, file } for a JSON file with its { subject, text, html }, plus what the test expects of it, which is written
-// beside: `code`, the one-time code as the mail shows it (or null), is swapped like the rest and kept where the code goes.
-// names.json is [["Real Name", "Other Name"], …], the user's names, address and those of people writing, kept out of the
-// repository. Addresses, links, digits (but years and counts of two) and identifiers of capitals with digits take others
-// of their shape; the HTML keeps its markup and how it sets text out (styles, classes, alignment, sizes), not its links.
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -16,15 +6,11 @@ import { gunzipSync } from 'node:zlib'
 import { parseHTML } from 'linkedom'
 import { escapeRegExp } from '../server/text/patterns.ts'
 
-// Attributes that point elsewhere, track or script; the rest, how the mail sets its text out, stays.
 const DROPPED = /^(?:href|src|srcset|background|action|ping|on\w+|data-[\w-]*|xmlns(?::\w+)?)$/i
-// Attributes that hold words a reader sees, swapped as the text is.
 const WORDS = /^(?:alt|title|aria-label|placeholder|value|content)$/i
-// What codes.ts reads of a mail's HTML; the bookings' parsers read all of it.
 const CODES_READ = 60_000
 const TEXT = 8000
 
-/** Bytes from `seed`, the same each time, so a fixture written again comes out the same. */
 function bytes(seed) {
   let hash = createHash('sha256').update(seed).digest()
   let i = 0
@@ -34,7 +20,6 @@ function bytes(seed) {
   }
 }
 
-/** A function that swaps what says whose a text is, the same way for the same thing, and the code `code` became. */
 export function anonymizer(seed, names, code = null) {
   const next = bytes(seed)
   const digit = () => String(next() % 10)
@@ -47,12 +32,10 @@ export function anonymizer(seed, names, code = null) {
   }
   const replacements = names.map(([from, to]) => [new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(from)}(?![\\p{L}\\p{N}])`, 'giu'), to])
   const fake = code && swap(code)
-  // The code as the mail may show it, with spaces or hyphens between its characters.
   const shown = code && new RegExp([...code.replace(/[ -]/g, '')].map(escape).join('[ -]?'), 'g')
   const rest = (s) => {
     for (const [from, to] of replacements) s = s.replace(from, to)
     s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, 'alex@example.com')
-    // Links, with a scheme in any case or none ("www.…", "zoom.us/j/…"), go to example.com.
     s = s.replace(/(?:https?:\/\/|www\.|(?<![\w@.-])[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\/)[^\s<>"')\]]*/giu, (m) =>
       `https://example.com/${once(m.replace(/\D/g, '').slice(0, 12), swap)}`,
     )
@@ -76,7 +59,6 @@ export function anonymizer(seed, names, code = null) {
 }
 
 
-/** The HTML with its words swapped by `text`, without its links, scripts and comments. */
 export function cleanHtml(html, text) {
   const { document } = parseHTML(html)
   for (const el of document.querySelectorAll('script, noscript, link, meta, base')) el.remove()

@@ -1,5 +1,3 @@
-// A conversation read from a search: the toolbar leaves out what doesn't fit beside the search field, in turns, and ×
-// closes the search without closing the conversation, which goes back to the inbox once left.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   const seen = []
   const header = () => $('header.top')

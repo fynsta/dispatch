@@ -1,6 +1,3 @@
-// The composer asks before sending a message that mentions an attachment but has none, or has no subject.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, pickFiles, compose, sent }) => {
   const seen = []
   const asked = () => $('.ask')?.getAttribute('aria-label') ?? 'nothing'

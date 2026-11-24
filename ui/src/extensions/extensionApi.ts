@@ -8,7 +8,6 @@ import type { Asked } from './ExtensionDialogs'
 import type { Toasting } from '../app/toast'
 import type { Screen } from '../app/screen'
 
-/** What the window lends an extension's `Dispatch`. */
 export type Host = {
   addCommand: (command: Command) => void
   ask: (asked: Asked | null) => void
@@ -17,7 +16,6 @@ export type Host = {
   aiReady: () => boolean
 }
 
-/** The `dispatch` given to the extension `id`'s main.js, and what turning it off runs. */
 export function extensionApi(id: string, host: Host): { dispatch: Dispatch; unloaders: (() => void)[] } {
   const unloaders: (() => void)[] = []
   const ask = <T>(make: (resolve: (value: T) => void) => Asked) => new Promise<T>((resolve) => host.ask(make(resolve)))

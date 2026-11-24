@@ -64,7 +64,6 @@ export default {
   then: 'dann',
   'Change shortcuts': 'Kurzbefehle ändern',
   'Send password-protected / as it is': 'Mit Passwort geschützt / so senden, wie sie ist',
-  // Tasks.
   'Next / previous task': 'Nächste / vorherige Aufgabe',
   'Make it a step of the task above': 'Zum Schritt der Aufgabe darüber machen',
   'Today / upcoming / anytime / starred / done / all lists': 'Heute / demnächst / irgendwann / mit Stern / erledigt / alle Listen',

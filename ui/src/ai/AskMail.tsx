@@ -13,11 +13,9 @@ import { computer } from '../platform'
 import type { Found } from '../../../server/api/ai.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 
-/** Renders one answer line: **bold** and `code` formatted, [1]-style citations as buttons that open that message. */
 function Cited({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
   return (
     <>
-      {/* Streamed bold without its closing ** already renders bold. */}
       {text.split(/(\[\d+\]|\*\*[^*\n]+(?:\*\*|$)|`[^`\n]+`)/).map((piece, i) => {
         const n = Number(piece.match(/^\[(\d+)\]$/)?.[1])
         if (n >= 1 && n <= count)
@@ -34,7 +32,6 @@ function Cited({ text, count, onCite }: { text: string; count: number; onCite: (
   )
 }
 
-/** Renders model Markdown: paragraphs and lists, with headings shown as bold lines; each line goes through `Cited`. */
 function Answer({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
   const blocks: { list?: 'ul' | 'ol'; lines: string[] }[] = []
   for (const line of text.split('\n')) {
@@ -78,13 +75,11 @@ function Answer({ text, count, onCite }: { text: string; count: number; onCite: 
   )
 }
 
-/** Status text while the answer is being written: counts the messages being read, or the events when there is no mail. */
 function reading(sources: Found[]) {
   const messages = sources.filter((s) => 'summary' in s).length
   return messages ? tn(messages, 'Reading {n} message…', 'Reading {n} messages…') : tn(sources.length, 'Reading {n} event…', 'Reading {n} events…')
 }
 
-/** Renders search queries as `code`, separated by dots. */
 const searchList = (queries: string[]) =>
   queries.map((q, i) => (
     <code key={q}>
@@ -93,16 +88,11 @@ const searchList = (queries: string[]) =>
     </code>
   ))
 
-/**
- * ⌘J from the list: asks a question of all mail, answered from the searches it runs, with the sources below numbered
- * to match the citations. ↑/↓ move through them, ↵ or a click on a source or its number opens it.
- */
 export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => void; onClose: () => void; voice?: VoiceState }) {
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
   const [answer, setAnswer] = useState('')
   const [queries, setQueries] = useState<string[] | null>(null)
-  // Follow-up searches run for leads found in the mail it read.
   const [followed, setFollowed] = useState<string[]>([])
   const [sources, setSources] = useState<Found[]>([])
   const [picked, setPicked] = useState(-1)
@@ -165,7 +155,6 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
         )}
         {queries && (
           <div className="palette-item muted small">
-            {/* A single span keeps the row's flex gap from splitting the text and queries. */}
             <span>{followed.length ? tx('Searched for {queries}, then {followed}', { queries: searchList(queries), followed: searchList(followed) }) : tx('Searched for {queries}', { queries: searchList(queries) })}</span>
           </div>
         )}

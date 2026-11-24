@@ -1,6 +1,3 @@
-// A Daring Fireball post put right after it went out: open in the reader, it takes the correction when the feed is
-// fetched again, and its ★ permalink, which the feed ends each post with, isn't shown. Then a post quoting a prompt in a
-// <pre> with long lines, which wrap rather than shrinking the post to fit them.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, shot }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .sidebar-list .item')].find((b) => b.querySelector('.name')?.textContent === name)

@@ -1,5 +1,3 @@
-// On Gmail, E in a label's view takes the conversation out of the inbox and leaves its label: it stays in Work's list.
-// Run with PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/.
 async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')

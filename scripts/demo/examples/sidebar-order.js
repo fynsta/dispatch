@@ -1,5 +1,3 @@
-// Things in the sidebars are dragged into another order among those beside them: Mail's accounts, the list scrolling
-// while one is held near its edge; Calendar's calendars, apart from Mail's order; and Tasks' lists.
 async ({ sleep, $, say, press, keydown, pointAt }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
@@ -13,14 +11,13 @@ async ({ sleep, $, say, press, keydown, pointAt }) => {
     const r = el.getBoundingClientRect()
     return [r.left + r.width / 2, r.top + r.height / 2]
   }
-  /** Holds what is dragged at `at` for `ms`, as Chromium repeats dragover there while the pointer rests. */
+  // Chromium repeats dragover while the pointer rests.
   async function hold(at, ms) {
     for (let t = 0; t < ms; t += 50) {
       fire(document.elementFromPoint(...at) ?? list(), 'dragover', at)
       await sleep(50)
     }
   }
-  /** Drags `from` onto the upper half of `to`, which puts it before `to`. */
   async function dragBefore(from, to) {
     await pointAt(from)
     fire(from, 'dragstart', middleOf(from))

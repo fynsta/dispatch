@@ -1,5 +1,3 @@
-// Dragging a repeating event in the month asks which occurrences it moves: T this one, F this one and those after it, A
-// all of them, the choices one under another inside the dialog. This one alone moves.
 async ({ sleep, until, $, say, press, keydown, pointAt, act, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -10,7 +8,6 @@ async ({ sleep, until, $, say, press, keydown, pointAt, act, shot }) => {
   await until('the week', () => $('.week .event'), 10000).catch(() => null)
   await press('⌘4', () => key('4', { metaKey: true }))
   await until('the month', () => $('.month .month-event'), 10000).catch(() => null)
-  // Today's standup, dragged to the weekend after it, which has none.
   const today = $('.month-day.today')
   const from = days().find((d) => d === today && standupsOn(d)) ?? days().find((d) => standupsOn(d))
   const to = days().slice(days().indexOf(from)).find((d) => !standupsOn(d))

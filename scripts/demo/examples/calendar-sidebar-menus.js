@@ -1,5 +1,3 @@
-// The calendar's sidebar has a right-click menu on every calendar, task list and group: Show only this and Show all,
-// Hide all from an account's head, and New event in it… on a calendar. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, click, rightClick }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)

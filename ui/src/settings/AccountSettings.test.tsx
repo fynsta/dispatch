@@ -8,7 +8,6 @@ import type { Account } from '../../../server/api/accounts.js'
 const work: Account = { id: 'a2', kind: 'microsoft', name: 'Me Myself', email: 'me@work.org' }
 const home: Account = { id: 'a1', kind: 'password', name: '', email: 'me@example.com' }
 
-// The server, as fetch sees it: answers by method and path, and what was sent.
 let answers: Record<string, unknown>
 let sent: { key: string; body: unknown }[]
 beforeEach(() => {
@@ -124,7 +123,6 @@ describe('AccountSettings', () => {
     const user = userEvent.setup()
     await user.click(within(screen.getByText('Change the auto-reply and filters').closest('li')!).getByRole('button', { name: 'Ask' }))
     expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['settings'] })
-    // Only the button that asked waits; the others can't ask meanwhile.
     expect(await screen.findByRole('button', { name: 'Waiting for Microsoft…' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Allow everything' })).toBeDisabled()
   })
@@ -181,7 +179,6 @@ describe('AccountSettings', () => {
       setupKeys()
       const uses = await screen.findAllByRole('button', { name: 'Use' })
       expect(uses).toHaveLength(2)
-      // The one for this account's address comes first.
       await user.click(uses[0])
       expect(await screen.findByLabelText('Sign new mail with it')).toBeChecked()
       expect(sent.find((s) => s.key === 'POST accounts/a2/smime')?.body).toEqual({ keychain: 'def' })
@@ -230,7 +227,6 @@ describe('AccountSettings', () => {
     it('copies the public key, and asks before removing the key', async () => {
       answers['GET accounts/a2/pgp'] = key
       answers['GET accounts/a2/pgp/public'] = { key: '-----BEGIN PGP PUBLIC KEY BLOCK-----' }
-      // user-event stands in for the clipboard.
       const user = userEvent.setup()
       setupKeys()
       await user.click(await screen.findByRole('button', { name: 'Copy public key' }))

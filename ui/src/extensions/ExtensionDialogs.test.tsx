@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExtensionDialog } from './ExtensionDialogs'
 
-// fireEvent sends `key` alone, where a keyboard sends keyCode too; the dialogs read only `key`.
 const press = (key: string, more = {}) => fireEvent.keyDown(screen.getByRole('dialog'), { key, ...more })
 
 describe('what extensions show', () => {
@@ -55,7 +54,6 @@ describe('what extensions show', () => {
     ]
     render(<ExtensionDialog asked={{ kind: 'review', review: { title: '3 to delete', rows, action: (n) => `Move ${n} to Trash`, empty: 'Nothing' }, resolve }} onClose={() => {}} />)
     expect(screen.getByRole('button', { name: /Move 3 to Trash/ })).toBeEnabled()
-    // ↓ goes to the row below as shown, grouped, not to the next one the extension gave.
     press('ArrowDown')
     press('ArrowDown')
     press(' ')

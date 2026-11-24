@@ -1,4 +1,3 @@
-// What calendars, task lists and feeds share in being fetched (syncing.js), over a table of their shape in memory.
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stopAll } from './scheduler.ts'

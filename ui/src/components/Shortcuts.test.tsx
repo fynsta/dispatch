@@ -4,7 +4,6 @@ import { SHORTCUTS } from '../../../server/keys.ts'
 import { Keys, keymapOf } from '../keys'
 import { GROUPS, Shortcuts } from './Shortcuts'
 
-/** The keys shown on the first line that does `label`. */
 const keys = (label: string) => screen.getAllByText(label)[0].closest('.shortcuts-line')!.querySelector('.shortcuts-caps, code')
 
 describe('Shortcuts', () => {
@@ -22,7 +21,6 @@ describe('Shortcuts', () => {
     expect(caps('Trash')).toEqual(['G', '#'])
     expect(keys('Mute / unmute')?.textContent).toBe('⇧M')
     expect(keys('Quote')?.textContent).toBe('⇧⌘9')
-    // What search takes is written as it is typed, not as keys.
     expect(keys('With files')).toEqual(screen.getByText('has:attachment', { selector: 'code' }))
   })
 
@@ -66,7 +64,6 @@ describe('Shortcuts', () => {
     fireEvent.change(find, { target: { value: 'calendar today' } })
     expect(screen.getByText('Today')).toBeInTheDocument()
     fireEvent.change(find, { target: { value: '' } })
-    // Typed a letter at a time, as the lines with the same label come and go.
     for (let i = 1; i <= 'calendar new'.length; i++) fireEvent.change(find, { target: { value: 'calendar new'.slice(0, i) } })
     expect(screen.getAllByText('New event')).toHaveLength(2)
     fireEvent.change(find, { target: { value: '⇧M' } })
@@ -81,7 +78,6 @@ describe('Shortcuts', () => {
 
   it('lists every shortcut', () => {
     const listed = new Set(GROUPS.flatMap(([, lines]) => lines.flatMap(([ids]) => (typeof ids === 'string' ? [] : ids))))
-    // The split inbox's line shows its first three tabs' keys for all of them.
     const missing = SHORTCUTS.filter((s) => !listed.has(s.id) && !/^split-\d$/.test(s.id))
     expect(missing.map((s) => s.id)).toEqual([])
   })

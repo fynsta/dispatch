@@ -19,8 +19,6 @@ let module: Module
 let fetch: ReturnType<typeof vi.fn>
 const fetchesOf = (url: string) => fetch.mock.calls.filter(([asked]) => asked === url).length
 
-// The directories answer whom they have for what was typed: none, unless a test gives them people; and there are no
-// contact groups unless a test gives some.
 function serve(list: Contact[] | Error, directory: DirectoryPerson[] = [], groups: ContactGroup[] = [], groupAddresses: GroupAddress[] = []) {
   fetch = vi.fn(async (url: string) => {
     if (url === '/api/groups') return { ok: true, status: 200, statusText: 'OK', json: async () => groups }
@@ -36,7 +34,6 @@ function serve(list: Contact[] | Error, directory: DirectoryPerson[] = [], group
   vi.stubGlobal('fetch', fetch)
 }
 
-/** The field with its value kept, as the composer keeps it. */
 function setup(initial = '') {
   const changes: string[] = []
   const { AddressInput } = module
@@ -46,7 +43,6 @@ function setup(initial = '') {
   }
   const { container } = render(<Field />)
   const input = within(container).getByRole('textbox')
-  // Each recipient shows as a chip with their name, or their address when they have none; what is typed after them stays in the field.
   const chips = () => [...container.querySelectorAll('.recipient')].map((c) => c.querySelector('.recipient-name')?.textContent)
   const options = () => screen.queryAllByRole('option').map((o) => o.textContent)
   const selected = () => screen.queryAllByRole('option').find((o) => o.getAttribute('aria-selected') === 'true')?.textContent
@@ -55,10 +51,8 @@ function setup(initial = '') {
 
 const nameOf = (chip: Element | null | undefined) => chip?.querySelector('.recipient-name')?.textContent
 
-/** The chip that has focus, by its name. */
 const selectedChip = () => nameOf(document.activeElement?.closest('.recipient'))
 
-/** To and Cc, each able to move a chip to the other, as the composer has them. */
 function pair(to: string, cc: string) {
   const { AddressInput } = module
   function Fields() {
@@ -88,7 +82,6 @@ const chipsIn = (label: string) => [...document.querySelectorAll(`[data-field="$
 
 beforeEach(async () => {
   serve(people)
-  // The module keeps the people it fetched for ten minutes; each test starts without them.
   vi.resetModules()
   module = await import('./AddressInput')
 })
@@ -140,7 +133,6 @@ describe('AddressInput', () => {
     const { input, chips, changes, options, user } = setup()
     await user.type(input, 'ann')
     await screen.findByText('Anneliese Brandt')
-    // Anna is known from mail already, and isn't suggested twice.
     expect(options()).toEqual(['Annabel Leeannabel@example.org', 'Anna Schmidtanna@example.com', 'hannah@example.net', 'Anneliese Brandta.brandt@example.com'])
     await user.keyboard('{ArrowUp}{Enter}')
     expect(chips()).toEqual(['Anneliese Brandt'])

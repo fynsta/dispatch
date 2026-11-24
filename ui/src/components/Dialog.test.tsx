@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { focusBack } from '../focusBack'
 import { Dialog } from './Dialog'
 
-// A button behind, and a dialog it opens with nothing in it that takes focus by itself.
 function Screen() {
   const [open, setOpen] = useState(false)
   useEffect(() => focusBack(), [])

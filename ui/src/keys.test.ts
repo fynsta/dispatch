@@ -8,14 +8,12 @@ describe('a key pressed', () => {
   it('is its capital letter, with ⇧ when shifted', () => {
     expect(down('e')).toBe('E')
     expect(down('U', { shiftKey: true })).toBe('⇧U')
-    // A capital is shifted, whatever the event says.
     expect(down('J')).toBe('⇧J')
   })
 
   it('is the letter itself with Caps Lock on', () => {
     const caps: Partial<KeyboardEvent> = { getModifierState: (m) => m === 'CapsLock' }
     expect(down('J', { ...caps, code: 'KeyJ' })).toBe('J')
-    // ⇧ with Caps Lock on sends a small letter, with ⇧ up.
     expect(down('j', { ...caps, shiftKey: true })).toBe('⇧J')
     expect(lookup(DEFAULT_KEYMAP, down('J', { ...caps, code: 'KeyJ' })!, 'list')).toBe('next')
   })
@@ -35,7 +33,6 @@ describe('a key pressed', () => {
 
   it('is the character ⌥ types where needed', () => {
     expect(down('[', { altKey: true, code: 'Digit5' })).toBe('[')
-    // ⌥ with a letter that starts an accent is the letter.
     expect(down('Dead', { altKey: true, code: 'KeyU' })).toBe('⌥U')
     expect(down('ø', { altKey: true, code: 'KeyO' })).toBe('⌥O')
   })
@@ -46,7 +43,6 @@ describe('a key pressed', () => {
     const command = keyOf({ key: 'к', code: 'KeyK', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)
     expect(command).toBe('⌘K')
     expect(lookup(DEFAULT_KEYMAP, command!, 'list')).toBe('palette')
-    // A Latin letter is what it says, on Dvorak as anywhere.
     expect(down('j', { code: 'KeyC' })).toBe('J')
   })
 
@@ -89,7 +85,6 @@ describe('the keymap', () => {
   it('says which shortcuts a key would clash with', () => {
     expect(clashes(DEFAULT_KEYMAP, 'done', 'S')).toEqual(['star'])
     expect(clashes(DEFAULT_KEYMAP, 'star', 'G')).toEqual(expect.arrayContaining(['inbox', 'go-trash']))
-    // The calendar's A and reply all's are never pressed in the same place.
     expect(clashes(DEFAULT_KEYMAP, 'reply-all', 'A')).toEqual([])
   })
 
@@ -98,7 +93,6 @@ describe('the keymap', () => {
     expect(asCommand('⌃⇧P', false)).toBe('⇧⌘P')
     expect(asCommand('⌃⌘S', false)).toBeUndefined()
     expect(asCommand('K', false)).toBeUndefined()
-    // On a Mac ⌃K is the text field's kill-line, ⌃N and ⌃P its lines: not the palette, a window or print.
     expect(asCommand('⌃K', true)).toBeUndefined()
   })
 
@@ -106,12 +100,9 @@ describe('the keymap', () => {
     expect(refused('Esc')).toBe('Esc always does what it does')
     expect(refused('⌘Q')).toBe('⌘Q is the Mac’s')
     expect(refused('⌘⌫')).toBeUndefined()
-    // Tab is Dispatch's; ⌘Tab switches apps, and that is the Mac's.
     expect(refused('⇧Tab')).toBe('⇧Tab always does what it does')
     expect(refused('⌘Tab')).toBe('⌘Tab is the Mac’s')
-    // In a sequence, whichever key it is.
     expect(refused('Q ⌘Q')).toBe('⌘Q is the Mac’s')
-    // Zoom, in the View menu.
     expect(refused('⌘0')).toBe('⌘0 always does what it does')
     expect(refused('⌘-')).toBe('⌘- always does what it does')
   })

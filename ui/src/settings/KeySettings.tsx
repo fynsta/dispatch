@@ -15,20 +15,12 @@ export const shortcutsSection: SectionEntry = {
   find: [{ label: phrase('Shortcuts'), also: 'keys keyboard bindings rebind' }],
 }
 
-// How long a key waits for a second key to form a sequence such as G I.
 const SEQUENCE_WAIT = 1000
 
-/** A shortcut an extension's command adds, under its extension's name. */
 type Added = { id: string; label: string; group: string }
 
-/** The key being recorded: the shortcut it is for, the key it replaces (if any), and the first key of a sequence. */
 type Recording = { id: string; replacing?: string; first?: string }
 
-/**
- * Settings → Shortcuts: every shortcut and its keys, with rebinding, in groups that open when clicked or when the
- * filter finds something in them. Clicking a key or + records the next keypress; a key already bound elsewhere moves
- * here, with a notice. Saved on each change.
- */
 export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Keymap; extensions?: Added[]; onSave: (keys: Keymap) => void }) {
   const keymap = useMemo(() => keymapOf(keys), [keys])
   const keysOf = (id: string) => keymap[id] ?? []
@@ -40,22 +32,17 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
   const [filter, setFilter] = useState('')
   const [open, setOpen] = useState<string[]>([])
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined)
-  // Keys that shortcuts took from others while Settings is open: the previous owner and the new one, so they can be given back.
   const lent = useRef<{ key: string; from: string; to: string }[]>([])
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => () => clearTimeout(wait.current), [])
-  // Focus the button that is recording.
   useEffect(() => {
     if (recording && !recording.first) list.current?.querySelector<HTMLElement>('[data-recording]')?.focus()
   }, [recording])
 
-  // The translated label, which is what the list shows and the filter matches.
   const label = (id: string) => all.find((s) => s.id === id)?.label ?? id
-  /** Joins names for the sentences about taking a key: “Star’s or Snooze’s”. */
   const either = (ids: string[]) => ids.map(label).join(t('’s or '))
 
-  /** Removes `key` from the shortcuts in `next` that clash with it when `id` takes it, remembering the previous owners. */
   function take(next: Keymap, id: string, key: string) {
     const others = clashes(next, id, key)
     for (const other of others) {
@@ -66,7 +53,6 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     return others
   }
 
-  /** Returns the keys `id` released (`dropped`) to the shortcuts they were taken from, unless something else uses them now. */
   function giveBack(next: Keymap, id: string, dropped: string[]) {
     const back: string[] = []
     lent.current = lent.current.filter((l) => {
@@ -79,23 +65,19 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     return [...new Set(back)]
   }
 
-  /** Notice text for shortcuts that got a key back. */
   const gotBack = (ids: string[]) => (ids.length ? t('{others}’s key is back', { others: either(ids) }) : '')
 
-  /** Binds `key` to the shortcut being recorded, replacing its old key, and takes it from any shortcut it clashes with. */
   function give({ id, replacing }: Recording, key: string) {
     setRecording(null)
     const why = refused(key)
     if (why) return setNotice(why)
     const mine = keysOf(id)
     if (mine.includes(key) && key !== replacing) return setNotice(t('{key} is already {name}’s', { key: spokenKey(key), name: label(id) }))
-    // E with E X, or E X with E: the first would run before the second key of the other came.
     const own = mine.find((k) => k !== replacing && clash(k, key))
     if (own) return setNotice(t('{name} can’t have both {own} and {key}', { name: label(id), own: spokenKey(own), key: spokenKey(key) }))
     const next: Keymap = { ...keymap }
     const others = take(next, id, key)
     next[id] = replacing ? mine.map((k) => (k === replacing ? key : k)) : [...mine, key]
-    // The replaced key goes back to the shortcut it was originally taken from.
     const back = replacing ? giveBack(next, id, [replacing]) : []
     onSave(changesOf(next, DEFAULT_KEYMAP))
     setNotice([others.length ? t('{key} is {name}’s now, no longer {others}’s', { key: spokenKey(key), name: label(id), others: either(others) }) : '', gotBack(back)].filter(Boolean).join(' '))
@@ -103,7 +85,6 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
 
   function onRecordKey(e: KeyboardEvent) {
     if (!recording) return
-    // While recording, no other handler gets the key, not even ⌘K or ⌘,.
     e.preventDefault()
     e.stopPropagation()
     clearTimeout(wait.current)
@@ -111,10 +92,8 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     const key = keyOf(e.nativeEvent)
     if (!key) return
     if (recording.first) return give(recording, `${recording.first} ${key}`)
-    // A key without ⌘, ⌃ or ⌥ may start a sequence; a second key soon after completes it.
     if (commanded(key) || key.includes('⌥') || key.length > 2) return give(recording, key)
     setRecording({ ...recording, first: key })
-    // A key that already starts sequences (such as G) always waits for a second key, or it would take over all of them.
     if (!Object.values(keymap).flat().some((k) => k.startsWith(`${key} `))) wait.current = setTimeout(() => give(recording, key), SEQUENCE_WAIT)
   }
 
@@ -125,7 +104,6 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     setNotice([keysOf(id).length > 1 ? t('{name} has one key less', { name: label(id) }) : t('{name} has no key now, only the palette runs it', { name: label(id) }), gotBack(back)].filter(Boolean).join(' '))
   }
 
-  /** Restores a shortcut's default keys, taking them from any other shortcut that has them since. */
   function reset(id: string) {
     const next: Keymap = { ...keymap, [id]: defaultsOf(id) }
     const taken = defaultsOf(id).flatMap((key) => take(next, id, key))

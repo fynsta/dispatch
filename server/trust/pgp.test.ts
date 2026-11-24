@@ -72,7 +72,6 @@ describe('sign', () => {
     const opened = await open(first)
     expect(opened.security.signed.ok).toBe(true)
     expect(opened.autocrypt.address).toBe('alice@example.test')
-    // Mallory, saying he is Alice, with a key of his own.
     const forged = await withHeader(carol.publicKey)(await sign(plain, carol.key))
     expect((await open(forged, { keysFor: alices })).security.signed.ok).toBe(false)
   })

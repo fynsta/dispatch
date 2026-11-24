@@ -33,10 +33,6 @@ type Step =
   | { name: 'password'; email: string; discovery: Discovery }
   | { name: 'settings'; id: string }
 
-/**
- * How to create an app password for hosts where Dispatch knows the steps, and the expected format, so a wrong
- * password is flagged before the host rejects it. iCloud's is four groups of four letters, shown with dashes.
- */
 const APP_PASSWORDS: Partial<Record<HostId, { name: string; heading: string; why: string; steps: string[]; shape: RegExp; example: string }>> = {
   icloud: {
     name: phrase('App-specific password'),
@@ -54,26 +50,18 @@ const APP_PASSWORDS: Partial<Record<HostId, { name: string; heading: string; why
 
 type Props = {
   accounts: Account[]
-  /** Opens at adding an account or one account's settings; otherwise at the account list. */
   start?: Extract<Step, { name: 'email' | 'settings' }>
   signatures?: Record<string, string>
   onSave?: (accountId: string, changes: AccountChanges) => void
-  /** Opens the account's auto-reply or filters. */
   onMailbox?: (accountId: string, sheet: 'autoreply' | 'filters') => void
   onChanged: () => void
-  /** Runs when an account's certificate or key is added or removed, or signing is switched on or off. */
   onCertificate?: () => void
 }
 
-/**
- * Settings → Accounts, also used to add the first account. Adding starts from the address alone: Google and Microsoft
- * sign in through the browser, other hosts take a password. The new account's settings then open so it can be named.
- */
 export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged, onCertificate }: Props) {
   const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
   const work = useWork()
   const { busy, error } = work
-  // When the server is missing or doesn't answer, the server settings open so they can be checked.
   const [serversWrong, setServersWrong] = useState(false)
 
   const run = (task: () => Promise<void>) => {
@@ -89,7 +77,6 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
   useSignInEnd(
     step.name === 'oauth' ? step.state : undefined,
     async (accountId) => {
-      // Google was asked for all permissions at once; enable calendar and tasks now. If one was refused, Calendars or Tasks asks again later.
       if (accountId && step.name === 'oauth' && step.provider === 'google') {
         await Promise.allSettled([call('POST /api/accounts/:id/calendar', { id: accountId }), call('POST /api/accounts/:id/tasks', { id: accountId })])
       }
@@ -206,7 +193,6 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
             />
           </>
         ) : (
-          // The new account isn't in `accounts` until the list reloads.
           <div className="empty empty-small">
             <span className="spinner" />
           </div>
@@ -220,7 +206,6 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
 function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy: boolean; onBack?: () => void; onSubmit: (email: string) => void }) {
   const [email, setEmail] = useState('')
   const submit = (e: FormEvent) => (e.preventDefault(), onSubmit(email.trim()))
-  // First run: only the illustration and the address field; the rest follows once the host is known.
   if (welcome)
     return (
       <form className="welcome-start" onSubmit={submit}>
@@ -343,7 +328,6 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   )
 }
 
-/** Header showing the address's service icon and name above the address. */
 const ServiceHead = ({ service, email }: { service: Service; email: string }) => (
   <div className="service-head">
     <ServiceIcon service={service} />

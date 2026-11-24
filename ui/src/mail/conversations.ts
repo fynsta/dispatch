@@ -3,42 +3,26 @@ import { queued, touched } from './prefetch'
 import { idsOf, oldestFirst, sameMessage, type Thread } from './threads'
 import type { Summary } from '../../../server/api/mail.js'
 
-/**
- * Whole conversations, with the replies kept in Sent and the like, fetched ahead so the reader opens with all of a
- * conversation at once rather than drawing the folder's part of it first.
- */
 export type Conversations = {
-  /** What the server found of `thread`'s conversation, if it has been fetched; `withOwn` adds the thread's messages. */
   ready: (thread: Thread) => Summary[] | undefined
-  /** What the server found, as fetched before, else fetched now; none where it can't be looked up. */
   get: (thread: Thread) => Promise<Summary[]>
-  /** What the server finds now, in place of what was fetched before, which stays `ready` until then. */
   refresh: (thread: Thread) => Promise<Summary[]>
-  /** Fetches conversations one at a time in this order, replacing any earlier queue that hasn't started. */
   ahead: (threads: Thread[]) => void
-  /** Drops every conversation fetched, as mail changed. */
   forget: () => void
 }
 
 type Entry = { loading: Promise<Summary[]>; found?: Summary[] }
 
-// Conversations kept, beyond which the least recently used are dropped.
-const MOST = 200
+const MAX_CONVERSATIONS_KEPT = 200
 
-/** A thread's conversation is fetched again once a message arrives in the thread, which gives it a newer latest message. */
 const keyOf = (thread: Thread) => `${thread.id} ${thread.latest.id}`
 
-/**
- * The conversation `found`, with the thread's messages that it lacks, oldest first. They come from the list as it is
- * now, so a list refreshed since (a feed item corrected) shows.
- */
 export function withOwn(thread: Thread, found: Summary[]) {
   const missing = thread.messages.filter((m) => !found.some((c) => sameMessage(c, m)))
   return [...found, ...missing].sort(oldestFirst)
 }
 
-export function conversationStore(most = MOST): Conversations {
-  // Least recently used first.
+export function conversationStore(most = MAX_CONVERSATIONS_KEPT): Conversations {
   const kept = new Map<string, Entry>()
 
   function fetchNow(thread: Thread) {

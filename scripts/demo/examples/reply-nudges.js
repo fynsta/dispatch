@@ -1,5 +1,3 @@
-// Before a reply goes, the composer asks when it reaches many people or a mailing list, an address looks mistyped, or an
-// outsider joins a thread inside the company. A driver is one async function given window.demo (scripts/demo/helpers.js).
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, compose }) => {
   const seen = []
   const asked = () => $('.ask')?.textContent.replace(/\s+/g, ' ').trim() ?? 'nothing'
@@ -10,7 +8,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
     await press(key.toUpperCase(), () => keydown(document.body, key))
     await sleep(900)
   }
-  // Esc closes the composer, and once more goes back from the conversation to the list.
   const close = async () => {
     keyHere('Escape')
     await sleep(900)

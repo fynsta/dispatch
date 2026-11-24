@@ -11,16 +11,13 @@ import type * as React from 'react'
 import type { Draft, Template, TemplateInfo } from '../../../server/api/compose.js'
 import type { Snippet } from '../../../server/api/settings.js'
 
-/** A `;` plus the start of a snippet's or template's name typed in the body, from `start` to the caret at `end`. */
 export type Typing = { start: number; end: number; name: string }
 export type Offer = { snippet: Snippet } | { template: TemplateInfo }
 
-/** Snippets and templates: typing `;` and the start of a name at the start of a word offers matching ones. */
 export function useSnippets(scope: SnippetsScope) {
   const { snippets, templates, draft, setDraft, caret, setError, latest, showCopies, onSaveTemplate, body, signatures, setStatus } = scope
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
-  // The template name being typed in Save as template; null when that prompt is closed.
   const [naming, setNaming] = useState<string | null>(null)
   const offersFor = (typed: Typing | null): Offer[] => {
     const startsWith = (name: string) => typed && fold(name).startsWith(fold(typed.name))
@@ -30,7 +27,6 @@ export function useSnippets(scope: SnippetsScope) {
   }
   const offered = offersFor(typing)
 
-  /** The `;name` being typed just before the caret in `area`, if any. */
   function typedIn(area: RichText): Typing | null {
     const at = area.selectionStart
     const typed = at === area.selectionEnd && (snippets.length || templates.length) ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
@@ -46,14 +42,12 @@ export function useSnippets(scope: SnippetsScope) {
   function insert(offer: Offer, at = typing) {
     if (!at) return
     if ('template' in offer) return applyTemplate(offer.template.id, at)
-    // {first_name} stays unfilled until there is a recipient.
     const text = draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text
     setDraft((d) => ({ ...d, text: d.text.slice(0, at.start) + text + d.text.slice(at.end) }))
     caret.current = [at.start + text.length, at.start + text.length]
     setTyping(null)
   }
 
-  /** Replaces the typed `;name` with a template's text, adds its files, and fills recipients and subject if still empty. */
   async function applyTemplate(id: string, at: Typing) {
     setTyping(null)
     let template: Template
@@ -77,7 +71,6 @@ export function useSnippets(scope: SnippetsScope) {
     caret.current = [at.start + text.length, at.start + text.length]
   }
 
-  /** Saves the draft as a template, without the signature (a message made from it gets one as usual). */
   async function saveTemplate(name: string) {
     if (!onSaveTemplate || !name.trim()) return
     setNaming(null)
@@ -91,7 +84,6 @@ export function useSnippets(scope: SnippetsScope) {
     }
   }
 
-  /** Keys while offers show: arrows pick one, ↵ or ⇥ inserts it, Esc hides them. Re-reads the typed `;name`, as fast typing can outrun the rendered offers. */
   function onOfferKey(e: globalThis.KeyboardEvent, area: RichText) {
     const now = typedIn(area)
     const offers = offersFor(now)

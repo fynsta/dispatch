@@ -1,15 +1,9 @@
-// Dispatch's actions in Shortcuts: an App Intents extension inside Dispatch.app (Contents/Extensions), built by
-// scripts/build-shortcuts.sh. As dispatch: links do, they open something or read; none of them sends, moves or deletes
-// mail. How they reach Dispatch is in Dispatch.swift.
-
 import AppIntents
 import ExtensionFoundation
 import Foundation
 
 @main
 struct DispatchActions: AppIntentsExtension {}
-
-// MARK: Opening
 
 struct NewMessage: AppIntent {
   static let title: LocalizedStringResource = "New Message"
@@ -89,8 +83,6 @@ struct OpenMessage: AppIntent {
   }
 }
 
-// MARK: Reading
-
 struct GetUnreadCount: AppIntent {
   static let title: LocalizedStringResource = "Get Unread Count"
   static let description = IntentDescription("How many unread messages the inboxes have, as the Dock's count says, or one account's.")
@@ -132,13 +124,10 @@ struct FindMessages: AppIntent {
 
 struct Found: Decodable { let messages: [Message] }
 
-// MARK: What they take and give
-
 struct Account: AppEntity, Decodable {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "Account"
   static let defaultQuery = AccountQuery()
 
-  /// The address, which dispatch: links and the server take.
   let id: String
   @Property(title: "Name") var name: String
 
@@ -172,7 +161,6 @@ struct Message: AppEntity, Decodable {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "Message"
   static let defaultQuery = MessageQuery()
 
-  /// Its dispatch: link, which opens its conversation.
   let id: String
   @Property(title: "Subject") var subject: String
   @Property(title: "From") var from: String
@@ -209,7 +197,6 @@ struct Message: AppEntity, Decodable {
   private enum Keys: String, CodingKey { case link, subject, from, address, to, date, preview, unread, starred, account, messageId }
 }
 
-/// A message passed from one action to the next is found again by its link, which names its Message-ID and account.
 struct MessageQuery: EntityQuery {
   func entities(for identifiers: [String]) async throws -> [Message] {
     var found: [Message] = []

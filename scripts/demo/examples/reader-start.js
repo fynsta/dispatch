@@ -1,7 +1,5 @@
-// A conversation opens at its newest message, below the folded ones before it, also from far down the inbox.
 async ({ sleep, $, say, click, row, keydown, press }) => {
   const seen = []
-  // Each list and reader scrolls in a page of its own.
   const pane = (el) => el.closest('.kept-page')
   const where = () => {
     const focused = $('section.reader-message[data-focused]') ?? $('section.reader-message')
@@ -10,7 +8,6 @@ async ({ sleep, $, say, click, row, keydown, press }) => {
     const top = Math.round(focused.getBoundingClientRect().top - box.getBoundingClientRect().top)
     return `reader at ${Math.round(box.scrollTop)} of ${box.scrollHeight - box.clientHeight}, the newest message ${top} from the top in ${box.clientHeight}`
   }
-  // Where the reader is in the first frame it is painted in.
   let painted = null
   ;(function watch() {
     if (painted === null && $('section.reader-message[data-focused]')) painted = where()
@@ -22,7 +19,6 @@ async ({ sleep, $, say, click, row, keydown, press }) => {
   row(/Mietwohnung/).scrollIntoView({ block: 'end' })
   await sleep(800)
   seen.push(`list at ${Math.round(pane(row(/Mietwohnung/)).scrollTop)}`)
-  // The conversation takes a moment to arrive, so the reader opens when it does rather than on the click.
   const fetched = window.fetch
   window.fetch = (url, init) => (String(url).includes('/api/conversation') ? new Promise((done) => setTimeout(done, 1500)).then(() => fetched(url, init)) : fetched(url, init))
   await click(row(/Mietwohnung/))

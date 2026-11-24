@@ -4,7 +4,6 @@ import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { Action } from './Action'
 
-/** A sheet's own search field. Esc clears what is typed before it closes the sheet. */
 export function SheetSearch({
   query,
   onQuery,

@@ -1,7 +1,6 @@
 import { Confirm } from '../components/Confirm'
 import { t, tn } from '../i18n'
 
-/** Confirmation before deleting a list kept on this Mac, saying how many tasks go with it. */
 export function DeleteTaskList({ name, tasks, onConfirm, onClose }: { name: string; tasks: number; onConfirm: () => void; onClose: () => void }) {
   return (
     <Confirm

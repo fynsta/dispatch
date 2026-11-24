@@ -1,5 +1,3 @@
-// Mail that cancels a booking shows what it cancels on its card: TAP's flights, written "Flight Nr. 238" without the
-// airline's code, and Trip.com's train, whose PIN is no code to copy.
 async ({ sleep, until, $, click, press, keydown, row, shot }) => {
   const seen = []
   const cards = () => [...document.querySelectorAll('.flight-stub, .booked')].map((c) => c.getAttribute('aria-label'))

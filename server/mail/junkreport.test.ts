@@ -14,7 +14,6 @@ const account = { id: 'm', kind: 'microsoft', email: 'me@work.example' }
 const AADSTS = 'AADSTS65001: The user or administrator has not consented to use the application.'
 let asked
 
-/** Graph as it answers: the message by its Message-ID wherever it is, and its report. */
 function graphHas(messages) {
   asked = []
   vi.stubGlobal(

@@ -23,7 +23,6 @@ describe('Markdown read and written back', () => {
     '\n\n',
   ])('%j', (text) => {
     const written = md(parseMarkdown(text))
-    // What is written reads back as the same document, and the second time is written the same.
     expect(parseMarkdown(written).eq(parseMarkdown(text))).toBe(true)
     expect(md(parseMarkdown(written))).toBe(written)
   })
@@ -45,7 +44,6 @@ describe('formatting written as Markdown', () => {
     expect(written(t('so '), t('bold ', strong.create()), t('here'))).toBe('so **bold** here')
     expect(written(t('so', em.create()), t(' it'))).toBe('*so* it')
     expect(written(t('un'), t('believ', em.create()), t('able'))).toBe('un*believ*able')
-    // Beside each other, where *so* and **so** would read back otherwise, the other marks.
     expect(written(t('a '), t('b', strong.create()), t('c', strong.create(), em.create()), t(' d'))).toBe('a __b*c*__ d')
     expect(written(t('a '), t('b', strong.create(), em.create()), t(' d'))).toBe('a ***b*** d')
     expect(written(t('a '), t('b', em.create()), t('c', em.create(), strong.create()), t(' d'))).toBe('a *b**c*** d')
@@ -63,7 +61,6 @@ describe('formatting written as Markdown', () => {
 
   it('escapes nothing in a web address typed in plain text', () => {
     expect(written(t('see https://example.com/a*b*c/_d_/e~~f~~ now, 5*3'))).toBe('see https://example.com/a*b*c/_d_/e~~f~~ now, 5\\*3')
-    // Its words in a link are no address of their own: there they would format.
     expect(written(t('https://example.com/a*b*c', link.create({ href: 'https://other.example' })))).toBe('[https://example.com/a\\*b\\*c](https://other.example)')
   })
 
@@ -107,7 +104,6 @@ describe('positions', () => {
     const d = parseMarkdown('Hi **Anna**,\n- one')
     const { anchors, text } = serialize(d)
     expect(text).toBe('Hi Anna,\none')
-    // "Hi |" is 3 in both; "Anna|" is after the opening marks; the list item's text is after "- ".
     expect(toOffset(anchors, 1 + 3)).toBe(3)
     expect(toOffset(anchors, 1 + 4)).toBe(6)
     expect(toOffset(anchors, 1 + 7)).toBe(9)
@@ -130,7 +126,6 @@ describe('pasting', () => {
   it('reads formatted HTML', () => {
     expect(pasted('<p>One <b>two</b></p><p>Three<br>four</p>')).toBe('One **two**\n\nThree\nfour')
     expect(pasted('<ul><li>a</li><li>b</li></ul><h4>Deep</h4>')).toBe('- a\n- b\n### Deep')
-    // Google Docs: a <b> around it all that isn't bold, and spans that are.
     expect(pasted('<b style="font-weight:normal"><span style="font-weight:700">Bold</span> <span style="font-style:italic">it</span></b>')).toBe('**Bold** *it*')
     expect(pasted('<div>line</div><div><br></div><div>after</div>')).toBe('line\n\nafter')
   })

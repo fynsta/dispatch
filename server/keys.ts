@@ -1,21 +1,8 @@
-// The keyboard shortcuts: which exist, where each works and its default keys. The window handles key presses
-// (ui/src/keys.ts); the menu bar shows and forwards its commands' keys (desktop/menu.ts). A key is written as displayed:
-// modifiers in the Mac's order (⌃ ⌥ ⇧ ⌘), then a capital letter, the typed character, or a name such as Space or ←:
-// "E", "⇧U", "⌘⌫", "#". Two keys separated by a space ("G I") form a sequence. Settings → Shortcuts stores changes in
-// the settings as `keys`, by shortcut id; unchanged shortcuts keep their defaults.
-//
-// On Windows and Linux ⌘ is Ctrl and ⌃ is the Windows/Super key, so a keymap means the same keys everywhere.
-//
-// Labels and groups are English, marked with `phrase` for the window's translation tests; only the window displays them.
-
 import { phrase } from './text/i18n.ts'
 import type { Switched } from './sections.ts'
 
-/** Where a shortcut works: the mail list, a conversation being read, the calendar, Tasks or People. */
 export type Place = 'list' | 'reading' | 'calendar' | 'tasks' | 'people'
-/** `section`: the one it is for, whose switch in Settings → Sections turns it off too. */
 export type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched }
-/** Keys by shortcut id. */
 export type Keymap = Record<string, string[]>
 
 const MAIL: Place[] = ['list', 'reading']
@@ -40,12 +27,10 @@ const more = shortcut(phrase('More'), MAIL)
 const moreAnywhere = shortcut(phrase('More'), ANYWHERE)
 const moreReading = shortcut(phrase('More'), ['reading'])
 
-/** Every shortcut with its default keys on a Mac (`OFF_MAC` lists the differences). Those without keys run only from the palette until given some. */
 export const SHORTCUTS: Shortcut[] = [
   move('next', phrase('Next'), 'J'),
   move('previous', phrase('Previous'), 'K'),
   inList('open', phrase('Open'), 'O'),
-  // For Settings → Appearance's option to list conversations with their messages.
   inList('open-out', phrase('Show a conversation’s messages in the list'), '→'),
   inList('fold-in', phrase('Hide a conversation’s messages in the list'), '←'),
   move('back', phrase('Back to the list'), 'U'),
@@ -61,7 +46,6 @@ export const SHORTCUTS: Shortcut[] = [
   reading('recipients', phrase('Show all recipients, reading'), '⇧R'),
   reading('files', phrase('Go to the attachments, reading'), '⇧A'),
   reading('find-in', phrase('Find in the conversation, reading'), '⌘F'),
-  // In Tasks and People, / searches their list (task-find, people-search).
   shortcut(phrase('Move around'), ['list', 'reading', 'calendar'])('search', phrase('Search'), '/'),
   anywhere('palette', phrase('Commands and folders'), '⌘K'),
   anywhere('sidebar', phrase('Show / hide the sidebar'), '⌃⌘S'),
@@ -69,11 +53,9 @@ export const SHORTCUTS: Shortcut[] = [
   move('person-into', phrase('Into the person panel, and out'), '⇧I'),
   move('person-previous', phrase('Previous person'), '['),
   move('person-next', phrase('Next person'), ']'),
-  // . opens the menu for the picked item, as in Tasks and People; in the person panel (after ⇧I) it is for the person.
   move('person-menu', phrase('What to do with the person shown')),
   move('menu', phrase('What to do with a conversation'), '.'),
   shortcut(phrase('Move around'), MAIL, 'calendar')('day-panel', phrase('Show / hide the day'), 'D'),
-  // The tabs of a split inbox: its own list, then each split. ⇧⌘1 and up switch views within each section.
   ...[
     phrase('Inbox tab'),
     phrase('Second tab'),
@@ -86,7 +68,6 @@ export const SHORTCUTS: Shortcut[] = [
     phrase('Ninth tab'),
   ].map((label, i) => inList(`split-${i + 1}`, label, `⇧⌘${i + 1}`)),
   anywhere('settings', phrase('Settings'), '⌘,'),
-  // Desktop app only: windows.
   anywhere('window-new', phrase('New window'), '⌘N'),
   anywhere('window-open', phrase('Open in a new window'), '⇧⌘O'),
   anywhere('shortcuts', phrase('Keyboard shortcuts'), '?'),
@@ -103,7 +84,6 @@ export const SHORTCUTS: Shortcut[] = [
   act('unsubscribe', phrase('Unsubscribe'), '⌘U'),
   act('browser', phrase('Open in the browser: a feed item’s page, or the page a message points to'), '⇧O'),
   actAnywhere('undo', phrase('Undo'), 'Z', '⌘Z'),
-  // In the calendar, C creates an event instead.
   act('compose', phrase('Compose'), 'C'),
   shortcut(phrase('Act'), ANYWHERE, 'calendar')('new-event', phrase('New event'), 'B'),
   shortcut(phrase('Act'), ANYWHERE, 'tasks')('new-task', phrase('New task'), '⇧T'),
@@ -125,7 +105,6 @@ export const SHORTCUTS: Shortcut[] = [
   goTo('inbox', phrase('Inbox'), 'G I'),
   goToSection('people')('contacts', phrase('People'), 'G P'),
   goToSection('feeds')('feeds', phrase('Feeds'), 'G F'),
-  // ⌘1 and up: the enabled sections in the rail's order.
   ...[phrase('First section'), phrase('Second section'), phrase('Third section'), phrase('Fourth section'), phrase('Fifth section')].map((label, i) =>
     goTo(`section-${i + 1}`, label, `⌘${i + 1}`),
   ),
@@ -183,7 +162,6 @@ export const SHORTCUTS: Shortcut[] = [
   tasks('task-up', phrase('Move a task up'), '⌥↑'),
   tasks('task-down', phrase('Move a task down'), '⌥↓'),
   tasks('task-find', phrase('Search tasks'), '/'),
-  // In sidebar order.
   tasks('tasks-today', phrase('Today'), '⇧⌘1'),
   tasks('tasks-upcoming', phrase('Upcoming'), '⇧⌘2'),
   tasks('tasks-anytime', phrase('Anytime'), '⇧⌘3'),
@@ -206,7 +184,6 @@ export const SHORTCUTS: Shortcut[] = [
   people('people-remove', phrase('Take out of the group shown'), '⌫'),
   people('people-rename', phrase('Rename the group shown'), 'R'),
   people('people-order', phrase('Recent or A–Z'), '⇧O'),
-  // In sidebar order.
   people('people-all', phrase('Everyone'), '⇧⌘1'),
   people('people-unanswered', phrase('Unanswered'), '⇧⌘2'),
   people('people-saved', phrase('Saved'), '⇧⌘3'),
@@ -228,7 +205,6 @@ export const SHORTCUTS: Shortcut[] = [
   shortcut(phrase('More'), ANYWHERE, 'calendar')('subscribe-calendar', phrase('Subscribe to a calendar')),
 ]
 
-/** The composer's keys, fixed like the editor's: the composer, its buttons, the tours and the shortcuts sheet read them here. */
 export const COMPOSING = {
   send: '⌘↵',
   'send-done': '⌥⌘↵',
@@ -248,7 +224,6 @@ export const COMPOSING = {
   'dictate-language': '⇧⌘D',
 } as const
 
-/** The editor's formatting keys, fixed too. */
 export const EDITING = {
   bold: '⌘B',
   italic: '⌘I',
@@ -260,7 +235,6 @@ export const EDITING = {
   quote: '⇧⌘9',
 } as const
 
-/** Fixed keys per place; they work alongside the shortcuts and can't be assigned to one. */
 const FIXED: Record<Place, Record<string, string>> = {
   list: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   reading: { '↓': 'next', '↑': 'previous', '↵': 'open' },
@@ -269,14 +243,12 @@ const FIXED: Record<Place, Record<string, string>> = {
   people: { '↓': 'people-next', '↑': 'people-previous', '↵': 'people-open' },
 }
 
-/** Defaults that differ off the Mac: Ctrl+Windows is reserved by the system, so the sidebar uses Ctrl+Shift+S, which frees it from Save all (no default there). */
+// Ctrl+Windows is reserved by the system.
 const OFF_MAC: Keymap = { sidebar: ['⇧⌘S'], 'save-attachments': [] }
 
-/** An extension's command as a shortcut's ID: it has no key until one is given, and works anywhere. */
 export const extensionShortcut = (extension: string, command: string) => `extension ${extension} ${command}`
 export const isExtensionShortcut = (id: string) => id.startsWith('extension ')
 
-/** Every shortcut's keys: the platform's defaults overridden by `changed`, and the keys given to extensions' commands. */
 export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
   const defaults: Keymap = onMac ? {} : OFF_MAC
   const extensions = Object.entries(changed).filter(([id]) => isExtensionShortcut(id))
@@ -285,10 +257,6 @@ export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
 
 type Modifier = '⌃' | '⌥' | '⇧' | '⌘'
 
-/**
- * A key ("⇧⌘S") in words joined by `+` ("Shift+Ctrl+S"), for whoever reads it: `modifiers` names those held, in the
- * order written there, and `names` the keys not written as themselves, besides ↵, ⌫ and ⌦.
- */
 export function spelledKey(key: string, modifiers: Record<Modifier, string>, names: Record<string, string> = {}) {
   const held = /^[⌃⌥⇧⌘]*/u.exec(key)![0]
   const rest = key.slice(held.length)
@@ -298,21 +266,17 @@ export function spelledKey(key: string, modifiers: Record<Modifier, string>, nam
 
 export const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])
 
-/** What `keymap` was given to make `all` from `defaults`: the shortcuts whose keys differ, which the settings store. */
 export const changesOf = (all: Keymap, defaults: Keymap): Keymap => Object.fromEntries(Object.entries(all).filter(([id, keys]) => !sameKeys(keys, defaults[id] ?? [])))
 
 export const byId: Map<string, Shortcut> = new Map(SHORTCUTS.map((s) => [s.id, s]))
 const placesOf = (id: string) => byId.get(id)?.places ?? ANYWHERE
 const overlap = (a: Place[], b: Place[]) => a.some((p) => b.includes(p))
-/** Whether keys `a` and `b` clash: identical, or one starts the other's sequence. */
 export const clash = (a: string, b: string): boolean => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)
 
-/** The ids of other shortcuts that would clash if `id` were given `key`: same key or sequence start, in a shared place. */
 export function clashes(keymap: Keymap, id: string, key: string): string[] {
   return Object.keys(keymap).filter((other) => other !== id && overlap(placesOf(other), placesOf(id)) && keymap[other].some((k) => clash(k, key)))
 }
 
-/** The id of the shortcut `key` runs in `place`, or "sequence" when it starts one and the next key decides. */
 export function lookup(keymap: Keymap, key: string, place: Place): string | 'sequence' | undefined {
   let starts = false
   for (const [id, keys] of Object.entries(keymap)) {
@@ -325,5 +289,4 @@ export function lookup(keymap: Keymap, key: string, place: Place): string | 'seq
   return FIXED[place][key] ?? (starts ? 'sequence' : undefined)
 }
 
-/** Whether a key includes ⌘ or ⌃, which lets it work while a text field has focus. */
 export const commanded = (key: string): boolean => /[⌘⌃]/.test(key)

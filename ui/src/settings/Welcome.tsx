@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
 
-/** The welcome illustration: a letter with Dispatch's stamp and postmark. Both match the splash (ui/index.html), so the splash settles into it. */
 export function WelcomeArt() {
   return (
     <div className="welcome-art" aria-hidden="true">

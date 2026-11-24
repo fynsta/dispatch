@@ -1,5 +1,3 @@
-// Each section is shown again as it was left: Mail with its search and the conversation open in it, after the calendar
-// and Tasks.
 async ({ sleep, $, say, press, keydown, typeIn, pointAt }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)

@@ -1,5 +1,3 @@
-// People's card for someone not saved: Save opens their contact to fill in, and Add to contact… makes the address one
-// of a saved contact's instead. The contacts are a CardDAV address book's (Radicale).
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => r.querySelector('strong').textContent)

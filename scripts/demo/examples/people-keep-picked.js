@@ -1,5 +1,3 @@
-// The one picked in People stays picked when the list moves around them: renamed in A–Z, and blocked then let back with Z,
-// when they go back where their mail puts them. The contacts are a CardDAV address book's (Radicale).
 async ({ sleep, until, $, say, press, keydown, setValue, menuItem }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact')].map((r) => r.querySelector('strong').textContent)

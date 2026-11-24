@@ -41,12 +41,6 @@ export const OFF: AiState = {
   usage: { input: 0, output: 0, cost: 0, priced: true, models: [] },
 }
 
-/**
- * Settings → AI: the on/off switch, then provider tabs, each with its own settings (server address for `other`, the
- * key, shown only as its last four characters, and the models), plus the user's writing style, which accounts' mail
- * may be sent, and this month's usage. Each change is saved immediately with PUT /api/ai and `onChange` receives the
- * server's resulting state. `onTour` starts the AI tour, which is offered until it has been taken once.
- */
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
   const [catalog, setCatalog] = useState<AiCatalog | null>(null)
   const [checked, setChecked] = useState<Checked | null>(null)
@@ -56,14 +50,11 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   const provider = state.provider ? AI_PROVIDERS[state.provider] : null
   const reachable = state.on && !!state.provider && (state.provider === 'other' ? !!state.url : !!state.key)
 
-  // A different provider has different models and its own key to check.
   useEffect(() => {
     setCatalog(null)
     setChecked(null)
   }, [state.provider])
 
-  // Lists the provider's models as soon as it can be queried, which also verifies the key (or shows why it fails),
-  // and selects the first model if none is set. Listing models sends no mail.
   useCalled(
     'POST /api/ai/check',
     reachable ? [] : null,
@@ -77,12 +68,10 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
     { failed: (e) => (setCatalog(null), setChecked({ ok: false, text: e.message })) },
   )
 
-  // The model a family name currently stands for: the server's answer after each change, else looked up in the catalog.
   const resolvedOf = (value: string | null, which: 'model' | 'quick') =>
     state.resolved[which] ?? catalog?.families.find((f) => f.name.toLowerCase() === value?.trim().toLowerCase())?.id ?? null
   const order = Object.keys(AI_PROVIDERS) as AiProvider[]
 
-  // ← and → move between tabs.
   function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
@@ -210,11 +199,9 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   )
 }
 
-/** Formats dollars for the locale; amounts below one cent get two significant digits. */
 const dollars = (amount: number) =>
   new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', ...(amount > 0 && amount < 0.01 && { maximumSignificantDigits: 2 }) }).format(amount)
 
-/** This month's usage: cost at list prices and token counts, in total and per model. */
 function Usage({ usage }: { usage: AiState['usage'] }) {
   if (!usage.input && !usage.output)
     return (

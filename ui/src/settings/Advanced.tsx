@@ -20,14 +20,9 @@ export const advancedSection: SectionEntry = {
   ],
 }
 
-/** How long the text and HTML of mail stay in the local copy, in days; 0 keeps everything. */
 const KEEP_MAIL: [number, string][] = [[90, phrase('3 months')], [180, phrase('6 months')], [365, phrase('12 months')], [730, phrase('2 years')], [0, phrase('All')]]
 const KEEP_ORIGINALS: [number, string][] = [[0, phrase('Off')], [30, phrase('1 month')], [90, phrase('3 months')], [365, phrase('12 months')]]
 
-/**
- * Advanced: how much mail the local copy keeps (disk space in exchange for offline reading and search), settings file
- * import/export and mail export.
- */
 export function AdvancedSettings({
   settings,
   accounts,
@@ -39,9 +34,7 @@ export function AdvancedSettings({
   settings: Settings
   accounts: Account[]
   onSave: (changes: Partial<Settings>) => void
-  /** Whether the app can ask for an export folder: in the app. */
   canExport?: boolean
-  /** Whether to open directly at Export mail (⌘K → Export mail and backup). */
   exporting?: boolean
   onImported?: (shown: Settings) => void
 }) {
@@ -86,10 +79,6 @@ export function AdvancedSettings({
   )
 }
 
-/**
- * Export and import of the settings as a file, for moving to another Mac. An import reports what it took and which
- * accounts it names that aren't here; their part is skipped until they are added and the file is imported again.
- */
 function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
   const { busy, error, imported, button } = useImport({ label: t('Import'), kind: t('Settings file'), accept: '.json,application/json' }, async (text) => {
     const result = await call('POST /api/settings/file', { text })

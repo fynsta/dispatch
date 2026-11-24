@@ -20,70 +20,44 @@ import type { Reminder, Scheduled } from '../../../server/api/later.js'
 import type { Settings } from '../../../server/api/settings.js'
 import type { Desktop } from '../../../server/api/desktop.js'
 
-/*
- * Server data as the window shows it: accounts, folders, counts, settings and queued sends, with the toast's notify. Read through
- * `useData`; each kind has its own `refresh…` to refetch it.
- */
-
-/** Unread counts for the sidebar, from GET /api/unread. */
 export type Counts = {
-  /** Unread mail per account. */
   unread: Record<string, number>
-  /** Unread feed items: all feeds under INBOX, and each feed by ID. */
   feedUnread: Record<string, number>
   draftCounts: Record<string, number>
-  /** Conversations each account's drafts reply to, by Message-IDs and the host's thread ID, so the list can mark them. */
   draftReplies: Record<string, DraftReply[]>
-  /** Unread mail per account and split; '' is the inbox's own list. */
   splitUnread: Record<string, Record<string, number>>
-  /** Unread mail per account and folder path in folders others share. */
   sharedUnread: Record<string, Record<string, number>>
 }
 
 export type Data = Counts & {
-  /** Accounts in sidebar order; null until loaded. */
   accounts: Account[] | null
-  /** Which accounts exist, as one string: a changed label or color leaves it, and what depends on it, unchanged. Null until loaded. */
   accountIds: string | null
   accountOf: (id?: string | null) => Account | undefined
   setAccounts: Dispatch<SetStateAction<Account[] | null>>
-  /** Refetches accounts and their folders. */
   refreshAccounts: () => Promise<void>
   folders: Record<string, Folder[]>
   foldersLoaded: boolean
-  /** Refetches every account's folders; resolves to them by account. */
   refreshFolders: () => Promise<Record<string, Folder[]>>
-  /** Makes a folder (on Gmail a label) in `parent`, or at the top; resolves to its path and the folders refetched. */
   makeFolder: (accountId: string, name: string, parent?: string | null) => Promise<{ path: string; folders: Record<string, Folder[]> }>
-  /** An account's sidebar name; '' when unknown. */
   nameOf: (id?: string) => string
   roleOf: (accountId: string, path: string) => string | null
   folderLabelOf: (accountId: string, path: string) => string
-  /** Whether the person is the user: at one of their accounts' or send-as addresses. */
   isOwn: (p: Person) => boolean
-  /** Every address the user has: the accounts' and those they send as, lowercased. */
   ownAddresses: string[]
-  /** Message bodies, prefetched ahead of the reader and cached. */
   bodies: Bodies
-  /** Whole conversations, fetched ahead of the reader and cached. */
   conversations: Conversations
   settings: Settings
   settingsLoaded: boolean
   setSettings: Dispatch<SetStateAction<Settings>>
-  /** Changes settings at once and saves them; `saved` runs once the server has them. */
   saveSettings: (changes: Partial<Settings>, saved?: () => void) => void
-  /** Takes the server's `keys` of the settings, which it changes itself (blocking, renaming a folder, Gmail's signatures). */
   refreshSettings: (...keys: (keyof Settings)[]) => Promise<void>
   keymap: Keymap
-  /** A shortcut's first key, for hints. */
   k: (id: string) => string | undefined
   desktop: Desktop
   setDesktop: Dispatch<SetStateAction<Desktop>>
-  /** Addresses each account can send from. */
   identities: Record<string, Identity[]>
   refreshIdentities: () => void
   refreshUnread: () => void
-  /** Adjusts an account's unread count by `by` immediately, until the server's count arrives. */
   countUnread: (accountId: string, by: number) => void
   setDraftCounts: Dispatch<SetStateAction<Record<string, number>>>
   setDraftReplies: Dispatch<SetStateAction<Record<string, DraftReply[]>>>
@@ -95,13 +69,10 @@ export type Data = Counts & {
   refreshOutbox: () => void
   muted: Muted[]
   refreshMuted: () => void
-  /** Adds `value` to the settings' list `key` unless it is there, and saves them as `saveSettings` does. */
   addToSetting: (key: ListSetting, value: string, saved?: () => void) => void
-  /** Says each account's error, by its address. */
   notifyEach: (errors: { email: string; error: string }[]) => void
 } & Toasting
 
-/** The settings that are lists of words. */
 type ListSetting = { [K in keyof Settings]-?: NonNullable<Settings[K]> extends string[] ? K : never }[keyof Settings]
 
 const DataContext = createContext<Data | null>(null)
@@ -137,7 +108,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
   const k = useCallback((id: string) => keymap[id]?.[0], [keymap])
-  // Accounts in the order the user dragged them into in the sidebar; Tab and the palette follow it too.
   const accountOrder = settings.sidebar?.accounts
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   useWindowLooks(settings)
@@ -198,7 +168,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [refreshFolders],
   )
 
-  // Notifies once, when the first message goes out, that an Exchange shared mailbox sends only on its behalf.
   const sendingOnBehalf = useRef<Map<string, string | undefined> | null>(null)
   useEffect(() => {
     if (!accounts) return
@@ -209,7 +178,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
         notify(t('Sent on behalf of {mailbox}; its copy is in your own Sent.', { mailbox: a.email }), false, 9000)
   }, [accounts])
 
-  // A request while one is under way shares it: the event for a change and the window's own refresh after it come together.
   const refreshingAccounts = useRef<Promise<void> | null>(null)
   const refreshAccounts = useCallback(() => {
     refreshingAccounts.current ??= (async () => {
@@ -217,7 +185,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setAccounts(await call('GET /api/accounts'))
         await refreshFolders()
       } catch (e) {
-        // Nothing else will show, so hide the splash to reveal the error.
         hideSplash()
         notify((e as Error).message)
       }
@@ -225,8 +192,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return refreshingAccounts.current
   }, [notify, refreshFolders])
 
-  // Send-from addresses per account. For Gmail they come from the server along with Gmail's signatures, which
-  // replace the ones kept here.
   const hasGoogle = useRef(false)
   hasGoogle.current = Boolean(accounts?.some((a) => a.kind === 'google'))
   const refreshIdentities = useCallback(() => {
@@ -262,7 +227,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [])
 
-  // Only the latest request's answer is applied, even if an older one arrives later.
   const unreadAsked = useRef(0)
   const refreshUnread = useCallback(() => {
     const asked = ++unreadAsked.current
@@ -289,7 +253,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
 
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
-  // And which mailboxes share folders with them; their addresses are among the send-from addresses.
   const sharingIds = Object.values(folders).flatMap((list) => list.flatMap((f) => (f.shared?.owner ? [f.shared.owner] : []))).sort().join(' ')
   useEffect(() => {
     if (accountIds) refreshIdentities()

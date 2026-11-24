@@ -12,7 +12,6 @@ import type { useComposerFiles } from './useComposerFiles'
 import type { useMessageSecurity } from './useMessageSecurity'
 import type { Draft } from '../../../server/api/compose.js'
 
-/** A button below the message, which moves into the ⋯ menu when space runs out. */
 const Spills = (props: ActionProps) => <Action className="action spills" {...props} />
 
 type Props = {
@@ -21,25 +20,18 @@ type Props = {
   files: ReturnType<typeof useComposerFiles>
   security: ReturnType<typeof useMessageSecurity>
   d: ReturnType<typeof useDictation>
-  /** Send; with `done`, also mark the conversation answered done. */
   onSend: (done?: boolean) => void
-  /** Present for replies and forwards of a conversation that can be marked done. */
   sendsAndDone: boolean
   onLater: () => void
   onPick: (what: 'later' | 'remind') => void
   onReceipt: () => void
-  /** Present once the user has a booking link to share. */
   onShare?: () => void
-  /** Present where templates can be saved. */
   onTemplate?: () => void
-  /** Present when Write with AI is available. */
   onWrite?: () => void
-  /** What the composer is waiting for or has done, beside Discard. */
   status: string
   onDiscard: () => void
 }
 
-/** The buttons below the message: Send first, the rest spilling into ⋯ as room runs out, Discard last. */
 export function ComposerFoot({ draft, setDraft, files, security, d, onSend, sendsAndDone, onLater, onPick, onReceipt, onShare, onTemplate, onWrite, status, onDiscard }: Props) {
   const { keyHere, attachedKey, toggleKey, canSign, signing, toggleSign, protecting, toggleProtect, encrypting, toggleEncrypt } = security
   return (

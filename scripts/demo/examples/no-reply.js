@@ -1,4 +1,3 @@
-// Sending asks first when a recipient is an address nobody reads, and Remove it takes it out.
 async ({ sleep, $, say, press, keydown, keyHere, click, button, row, top, typeIn, sent }) => {
   const seen = []
   const asked = () => $('.ask')?.textContent.trim() ?? 'nothing'

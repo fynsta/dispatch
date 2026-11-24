@@ -62,7 +62,6 @@ describe('withGroups', () => {
   it('leaves addresses and other terms as they are', () => {
     expect(withGroups('from:board@example.com subject:Board from:Nobody', [board])).toBe('from:board@example.com subject:Board from:Nobody')
     expect(withGroups('from:Board', [])).toBe('from:Board')
-    // A group of no one yet stands for nobody.
     expect(withGroups('from:Hiking', [{ name: 'Hiking', members: [] }])).toBe('from:Hiking')
   })
 })
@@ -92,7 +91,6 @@ describe('serversOnly', () => {
   it('names the operators the copy on this Mac cannot answer', () => {
     for (const q of ['larger:5M', 'smaller:1M', 'category:promotions', 'is:important', 'has:drive', 'list:news', 'deliveredto:me', 'budget -is:snoozed']) expect(serversOnly(q)).toBe(true)
     for (const q of ['budget', 'from:me', 'is:unread', 'has:attachment', 'filename:pdf', 'http://example.com', 'subject:"re: lunch"']) expect(serversOnly(q)).toBe(false)
-    // Labels are Gmail's, which the copy keeps; elsewhere the server's keywords.
     expect(serversOnly('label:work', { labels: true })).toBe(false)
     expect(serversOnly('label:work')).toBe(true)
   })
@@ -131,7 +129,6 @@ describe('matches', () => {
     const to = (address) => ({ ...message, to: [{ name: '', address }], cc: [] })
     expect(matches('to:me', message, now, own)).toBe(true)
     expect(matches('to:me', to('FYNN@alias.example'), now, own)).toBe(true)
-    // Not anyone with "me" in their address.
     expect(matches('to:me', to('james@example.org'), now, own)).toBe(false)
     expect(matches('from:me', message, now, own)).toBe(false)
     expect(matches('from:me', { ...message, from: { name: 'Me', address: 'me@example.com' } }, now, own)).toBe(true)
@@ -167,7 +164,6 @@ describe('matches', () => {
     expect(finds('cafe romer')).toBe(true)
     expect(finds('"new café"')).toBe(true)
     expect(finds('dinner')).toBe(false)
-    // A phrase's words together, in order, as the copy on this Mac finds them.
     expect(finds('"café new"')).toBe(false)
     expect(finds('"a new"')).toBe(true)
     expect(finds('-"cafe near"')).toBe(false)
@@ -241,7 +237,6 @@ describe('has:task', () => {
 
 describe('matchesEvent', () => {
   const at = (local) => new Date(local).toISOString()
-  // A week of events around Wednesday 21 October, as calendars.js reads them.
   const EVENTS = {
     standup: { summary: 'Daily standup', calendar: 'Work', start: at('2026-10-21T09:30'), organizer: { name: 'Ben Okafor', address: 'ben@example.com' }, attendees: [{ name: 'Me', address: 'me@example.com' }, { name: 'Anna Schmidt', address: 'anna@northwind.com' }] },
     review: { summary: 'Q3 review', start: at('2026-10-22T14:00'), location: 'Room Moon', description: 'Bring the quarterly numbers.\nJoin: https://meet.example.com/q3', organizer: { name: 'Anna Schmidt', address: 'anna@northwind.com' }, attendees: [{ name: 'Carla', address: 'carla@lawfirm.it' }] },
@@ -255,7 +250,6 @@ describe('matchesEvent', () => {
       .map(([name]) => name)
 
   it.each([
-    // Words: each, in the title, place, notes or people, also as the start of a longer word, without accents
     ['standup', ['standup']],
     ['stand', ['standup']],
     ['review moon', ['review']],
@@ -274,10 +268,8 @@ describe('matchesEvent', () => {
     ['"quarterly numbers"', ['review']],
     ['"numbers quarterly"', []],
     ['"room moon"', ['review']],
-    // A phrase is whole words, as in mail
     ['"ly stand"', []],
     ['nothing here', []],
-    // Who
     ['from:ben', ['standup']],
     ['from:anna', ['review']],
     ['from:anna@northwind.com', ['review']],
@@ -291,21 +283,17 @@ describe('matchesEvent', () => {
     ['subject:review', ['review']],
     ['subject:moon', []],
     ['title:review', ['review']],
-    // When it starts
     ['after:2026-10-21', ['standup', 'review', 'holiday']],
     ['after:2026-10-22 before:2026-10-23', ['review']],
     ['before:2026-10-01', ['party']],
     ['after:2026-10-26 before:2026-10-27', ['holiday']],
     ['newer_than:3d', ['standup', 'review', 'holiday', 'cafe']],
     ['older_than:2w', ['party']],
-    // A date it can't read is words, as in mail
     ['after:tomorrow', []],
-    // Turned around, and either
     ['-standup after:2026-10-19', ['review', 'holiday', 'cafe']],
     ['-with:anna before:2026-10-25', ['cafe', 'party']],
     ['standup OR kaffee', ['standup', 'cafe']],
     ['from:ben OR from:anna', ['standup', 'review']],
-    // What only mail has finds no events, and turned around finds all of them
     ['is:unread', []],
     ['is:starred review', []],
     ['has:attachment', []],
@@ -313,16 +301,13 @@ describe('matchesEvent', () => {
     ['rfc822msgid:x@y', []],
     ['-is:bulk review', ['review']],
     ['-has:attachment', ['standup', 'review', 'holiday', 'cafe', 'party']],
-    // in: is the calendar; a folder's name matches none, anywhere all
     ['in:work', ['standup']],
     ['-in:work after:2026-10-21', ['review', 'holiday']],
     ['in:sent review', []],
     ['in:inbox', []],
     ['in:anywhere review', ['review']],
     ['-in:spam review', ['review']],
-    // What only tasks have
     ['is:done', []],
-    // Unknown terms are words, all of them
     ['label:work', []],
     ['foo:review', []],
     ['review:', ['review']],

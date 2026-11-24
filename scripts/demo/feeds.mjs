@@ -1,28 +1,3 @@
-// The feeds of a demo, for scripts/demo/run.sh: the seed's `feeds` served as RSS on the port given, each with a page per
-// item that its link goes to, so that opening an item finds the whole article there, as on a real site.
-//
-//   node scripts/demo/feeds.mjs <port> <seed.json>
-//
-// A feed is at /<n>/feed.xml (n from 0, in the seed's order), its site at /<n>/ and its items' pages at /<n>/<i>.
-// Items are dated `minutesAgo` before the server started; one with `html` gives its article as HTML, else `text`.
-// One `later` is left out of its feed the first time it is fetched, so that it arrives as new, as many items can: a feed
-// followed anew leaves only its newest few unread. A number of times in place of true leaves it out that many times
-// (feed-arrivals.seed.json).
-// One with `corrected` ({ html or text }) says that in its feed from the feed's second fetch on, as a post put right
-// after it went out, and its page says what the feed said last (feed-corrections.seed.json).
-// One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
-// that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
-// Daring Fireball's does.
-// A feed's `also`, the numbers of other feeds, are named on its site's pages beside its own (feed-finder.seed.json).
-// One with `page` has that HTML as its page, whole, in place of one made of what the item says (feed-items.seed.json).
-// One with `slow` sends its page that many milliseconds late, as Techmeme's large pages come (feed-slow-article.seed.json).
-// One with `enclosure` ({ url, type }) sends that episode or video, as a podcast's do; one with `media`
-// ({ thumbnail, description }) says no more than Media RSS does, as YouTube's do, and has no page of its own. Their
-// addresses may be relative to the server, as /web/<name>, and `html` may say relative ones, which stay so in the feed.
-//
-// It also stands in for the web that mail loads images from: /web/<name> is a picture named so, and /web/requested lists
-// the paths asked for under /web, which run.sh prints at the end, to show which images loaded and which never did. A seed's mail gets
-// this address for `{web}` (seed.mjs).
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
@@ -31,15 +6,12 @@ import { escapeHtml as escape } from '../../server/text/escape.ts'
 const [port, seedFile] = process.argv.slice(2)
 const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []
 const started = Date.now()
-// How many times each feed was fetched before, which lists its `later` items once they have been waited out.
 const fetched = new Map()
 const listed = (n) => (item) => !item.later || (fetched.get(n) ?? 0) >= Number(item.later)
-// The paths under /web asked for, in order.
 const requested = []
 const base = `http://127.0.0.1:${port}`
 const paragraphs = (text = '') => text.split(/\n{2,}/).map((p) => `<p>${escape(p)}</p>`).join('\n')
 const articleOf = (item) => item.html ?? paragraphs(item.text)
-// What each item's feed said of it last, which its page says too.
 const last = new Map()
 function said(n, item) {
   const now = item.corrected && fetched.get(n) ? { ...item, html: undefined, text: undefined, ...item.corrected } : item
@@ -112,7 +84,6 @@ ${body}
 <footer>© ${escape(feeds[n].title)}</footer></body></html>
 `
 
-// A picture for an image of mail, its name on a colour of its own.
 function picture(name) {
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
   const [width, height] = name.startsWith('banner') ? [560, 180] : [260, 180]
@@ -122,7 +93,6 @@ function picture(name) {
 </svg>`
 }
 
-// A site's icon, a PNG (an SVG never shows as a feed's icon): a round dot on a colour of the feed's own, n-th in the seed.
 function icon(n) {
   const size = 32
   const hue = (Number(n) * 67 + 20) % 360

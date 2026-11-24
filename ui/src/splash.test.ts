@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-/** The module as the page loads it, under the splash index.html draws. */
 async function load() {
   vi.resetModules()
   return import('./splash')
 }
 
-/** An animation as the browser reports it, finished once `end` is called; with no end time it runs for ever. */
 function animation(endTime = 500) {
   let end = () => {}
   const finished = new Promise<void>((resolve) => (end = resolve))
@@ -32,7 +30,6 @@ describe('hideSplash', () => {
     const intro = animation()
     const waitingLight = animation(Infinity)
     const fade = animation()
-    // Its parts' animations are the intro; once it is leaving, its own is the fade.
     splash.getAnimations = (options) => (options?.subtree ? [intro, waitingLight] : [fade]) as unknown as Animation[]
     const { hideSplash } = await load()
 
@@ -58,8 +55,8 @@ describe('hideSplash', () => {
   it('leaves by itself when the first page of mail takes too long', async () => {
     vi.useFakeTimers()
     vi.spyOn(performance, 'now').mockReturnValue(200)
-    const { LONGEST } = await load()
-    await vi.advanceTimersByTimeAsync(LONGEST - 201)
+    const { SPLASH_LONGEST_STAY } = await load()
+    await vi.advanceTimersByTimeAsync(SPLASH_LONGEST_STAY - 201)
     expect(splash.isConnected).toBe(true)
     await vi.advanceTimersByTimeAsync(1)
     expect(splash.isConnected).toBe(false)

@@ -5,14 +5,12 @@ import { isIP } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
 
-// DNS as the tests set it: `answers` for a lookup by callback, as a connection makes, and `earlier` for one by promise.
 const answers = new Map()
 const earlier = new Map()
 const answer = (found, options) => (options?.all ? [found] : [found[0].address, found[0].family])
 vi.mock('node:dns', { spy: true })
 vi.mock('node:dns/promises', { spy: true })
 
-// Spying on node:dns reaches Node's own listen() too, which looks its address up through it.
 const answered = (host) => answers.get(host) ?? [{ address: host, family: isIP(host) }]
 
 beforeEach(() => {
@@ -31,14 +29,12 @@ describe('addresses inside a network', () => {
     ['::1', 6],
     ['::ffff:10.0.0.1', 6],
     ['fd00::1', 6],
-    // Ranges for no one on the internet.
     ['192.0.0.8', 4],
     ['198.19.0.1', 4],
     ['224.0.0.251', 4],
     ['255.255.255.255', 4],
     ['fec0::1', 6],
     ['ff02::fb', 6],
-    // The internet's IPv4 addresses behind a gateway, which a private one cannot hide in.
     ['64:ff9b::7f00:1', 6],
     ['64:ff9b::10.0.0.1', 6],
     ['2002:7f00:1::', 6],
@@ -91,7 +87,6 @@ describe('fetching from the internet only', () => {
   afterAll(() => server.close())
   beforeEach(() => (asked = []))
 
-  // A name that rebinds: it answers a public address to a lookup made first, as a check would make, and this Mac's to the connection's.
   it('refuses a name by the address it is connected to', async () => {
     answers.set('localhost.', [{ address: '127.0.0.1', family: 4 }])
     earlier.set('localhost.', [{ address: '93.184.216.34', family: 4 }])

@@ -12,11 +12,9 @@ import { useCompose } from './useCompose'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 
-// After the selection moves on its own (the selected conversation left the list), keys that run once are ignored for this long.
 const SETTLING = 600
 const CONTROLS = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"]'
 
-/** Window-wide key handling: maps key presses (and sequences like G I) to shortcuts for the current place. */
 export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people }: UseKeyboardScope) {
   const { openThread, checked, setChecked, movedUnder } = useList()
   const { keymap, accounts } = useData()
@@ -27,15 +25,12 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
   const { personThread } = people
   const calendarOpen = section === 'calendar'
   const tasksOpen = section === 'tasks'
-  // The first key of a pending sequence (such as G), and until when the second is awaited.
   const sequence = useRef<{ key: string; until: number } | null>(null)
-  // Layout effect, so the handler is replaced before paint and a key pressed as new mail appears acts on what is shown.
   useLayoutEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (composingKey(e)) return
       const pressed = keyOf(e)
       if (!pressed) return
-      // The second key of a sequence (I after G) completes it, whatever it is.
       const key = sequence.current && Date.now() < sequence.current.until ? `${sequence.current.key} ${pressed}` : pressed
       sequence.current = null
       const places = placesHere(section, Boolean(openThread), besideList)
@@ -44,13 +39,11 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
       const found = places.map(keyIn).find((id) => id != null)
       const typing = inField(e.target)
-      // With ⌘ or ⌃: the palette opens over anything, settings over anything but the composer, the sidebar toggles from a field too.
       if (found === 'palette' && (commanded(key) || !(composing || typing))) {
         e.preventDefault()
         runShortcut(found)
         return
       }
-      // The composer and dialogs handle their own keys (also nothing to do before accounts exist).
       if (composing || !accounts?.length) return
       if (found === 'settings' && commanded(key)) {
         e.preventDefault()
@@ -61,12 +54,9 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         if (e.key === 'Escape' || (found === 'shortcuts' && overlay?.name === 'shortcuts')) setOverlay(null)
         return
       }
-      // ⌘S saves the typed search, even from its field.
       if (typing && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
-      // A control focused by keyboard (not click) keeps the keys that press it or move on from it.
       const target = e.target as HTMLElement
       if (['Tab', '⇧Tab', '↵', 'Space'].includes(key) && target?.matches?.(':focus-visible') && target.closest(CONTROLS)) return
-      // Where Dispatch has no use for Tab (an open conversation, a folder), it moves focus as usual.
       if (key === 'Tab' || key === '⇧Tab') {
         const handled = tasksOpen ? key === 'Tab' && tasksView.current?.act('task-step') : !openThread && !calendarOpen && cycleInbox(e.shiftKey ? -1 : 1)
         if (handled) e.preventDefault()
@@ -95,7 +85,6 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         if (key === 'Esc' ? people.actContacts('people-close') || runShortcut('back') : found && runShortcut(found)) e.preventDefault()
         return
       }
-      // With the person panel open (⇧I), its keys take precedence.
       if (personThread && people.personRow !== null && people.onPersonKey(found, key)) {
         e.preventDefault()
         return

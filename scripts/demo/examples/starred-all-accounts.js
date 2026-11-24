@@ -1,5 +1,3 @@
-// G S in All accounts shows every account's starred mail together: Gmail's Starred folder, and the starred mail of an
-// Outlook account, which has no such folder. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, row }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')

@@ -3,7 +3,6 @@ import { t } from '../i18n'
 import { clamp } from '../../../server/numbers.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** Aria labels by `label`, as whole phrases so each language can word them freely. */
 const NAMES: Record<string, string> = {
   sidebar: phrase('Resize the sidebar'),
   list: phrase('Resize the list'),
@@ -14,35 +13,22 @@ const NAMES: Record<string, string> = {
 }
 
 type Props = {
-  /** What it sizes, used for its aria label: "sidebar", "list"… */
   label: string
-  /** Horizontal sash that sizes a panel's height; otherwise vertical, sizing its width. */
   down?: boolean
-  /** Which neighbour it sizes: the one before it (left or above) or after it (right or below). */
   sizes: 'before' | 'after'
   min: number
   max: number
-  /** Dragging below `below` snaps the panel to `to` (e.g. the sidebar to its icons); the first match wins, so list
-   * narrowest first. A `to` of 0 hides the panel until it is dragged back out. */
   snap?: { below: number; to: number }[]
-  /** Called with the size while dragging, and with null on double-click to restore the standard size. */
   onSize: (size: number | null) => void
-  /** Called when the drag ends, with the final size to keep. */
   onDone: (size: number | null) => void
 }
 
-/**
- * Draggable edge between two panels that resizes one of them; double-click restores the standard size. Drawn in the
- * accent color on hover and throughout a drag; after a drag it stays plain until the pointer leaves, because the edge
- * has moved under the pointer.
- */
 export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Props) {
   const drag = useRef<{ from: number; size: number; now: number } | null>(null)
   const [state, setState] = useState<'hovered' | 'dragged' | 'settled' | null>(null)
   const at = (e: PointerEvent) => (down ? e.clientY : e.clientX)
   const done = useRef(onDone)
   done.current = onDone
-  // If unmounted mid-drag, finish the drag so the drag cursor and half-applied size don't linger.
   useEffect(
     () => () => {
       const d = drag.current

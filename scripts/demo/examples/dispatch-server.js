@@ -1,5 +1,3 @@
-// Settings → Dispatch server: linking this Mac to a Dispatch server of one's own, which then holds the account, and
-// takes what is snoozed here, to wake it while the Mac sleeps.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, button, row, servers }) => {
   const seen = []
   const items = () => [...document.querySelectorAll('.palette-item')]

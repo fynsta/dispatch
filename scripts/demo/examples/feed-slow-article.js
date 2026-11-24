@@ -1,5 +1,3 @@
-// An item whose page is slow to come, as Techmeme's are: it opens at once with what the feed sent, and the whole article
-// takes its place once the page has come. The seed's page answers seven seconds late (feeds.mjs `slow`).
 async ({ sleep, until, $, say, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

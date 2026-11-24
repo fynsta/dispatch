@@ -1,4 +1,3 @@
-// A feed item's embeds as links: a YouTube video as its thumbnail under a play button, a chart as a card.
 async ({ sleep, until, $, click, shot }) => {
   const seen = []
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))

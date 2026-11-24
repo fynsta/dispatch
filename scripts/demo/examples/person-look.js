@@ -1,4 +1,3 @@
-// Stills of the person panel: beside the list, beside an open conversation, and in German.
 async ({ sleep, until, $, press, keydown, click, shot }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
@@ -13,7 +12,6 @@ async ({ sleep, until, $, press, keydown, click, shot }) => {
   await sleep(2000)
   seen.push(`open: ${shown()}, ${$('aside.person')?.innerText.replace(/\s+/g, ' ')}`)
   await shot('person-open')
-  // And in German, whose words are longer.
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
   await sleep(800)
   await click([...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === 'Deutsch'))

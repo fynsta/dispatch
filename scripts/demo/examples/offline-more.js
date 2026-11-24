@@ -1,5 +1,3 @@
-// Offline, more of it: formatted mail reads from the copy as it shows online, the unread count comes from the copy, and
-// snoozing, muting and making and renaming a folder wait with the rest, and are done once the servers are back.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, network, paletteItems, menuItem }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
@@ -21,7 +19,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   }
 
   await say('Dispatch, online', 1800)
-  // The first sync keeps the HTML of recent mail on this Mac.
   await sleep(2500)
   seen.push(`online: ${subjects().join(', ')}; inbox unread ${inboxCount()}`)
 

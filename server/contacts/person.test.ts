@@ -15,11 +15,8 @@ import * as groups from './groupAddresses.ts'
 import { contactsOf, mostMailedWith, personOf, suggestionsOf } from './person.ts'
 import * as saved from './saved.ts'
 
-// Who people are comes from saved.js, and what the user sends from from identities.js; both ask Google and Microsoft.
 vi.mock('./saved.ts', { spy: true })
-// The group addresses known, and who is in each where a directory says (see groupAddresses.ts).
 vi.mock('./groupAddresses.ts', { spy: true })
-// The events a search of the calendars finds (see calendar/reading.js).
 vi.mock('../calendar/reading.ts', { spy: true })
 vi.mock('../mail/identities.ts', { spy: true })
 
@@ -27,7 +24,6 @@ let made = 0
 let work
 let home
 
-// A message as mail.summaries gives it with `full`.
 function record({ uid = ++made, from = { name: 'Anna Weber', address: 'anna@acme.de' }, to = [{ name: 'Me', address: 'me@work.example' }], ...rest } = {}) {
   return { uid, messageId: `<p${uid}@example.com>`, parents: [], threadId: null, from, to, cc: [], bcc: [], subject: 'Hello', date: '2026-10-01T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', ...rest }
 }
@@ -82,7 +78,6 @@ describe('a person, as the panel shows them', () => {
       record({ uid: 1, messageId: '<a@x>', subject: 'Plans', date: '2026-10-01T10:00:00.000Z' }),
       record({ uid: 2, messageId: '<c@x>', parents: ['<a@x>', '<b@x>'], subject: 'Re: Plans', date: '2026-10-03T10:00:00.000Z' }),
       record({ uid: 3, messageId: '<d@x>', subject: 'Lunch', date: '2026-10-02T10:00:00.000Z' }),
-      // A reply that names only the message it answers.
       record({ uid: 5, messageId: '<e@x>', parents: ['<b@x>'], subject: 'Re: Plans', date: '2026-10-02T14:00:00.000Z' }),
     ])
     cache.put(work.id, 'Sent', [record({ uid: 4, messageId: '<b@x>', parents: ['<a@x>'], subject: 'Re: Plans', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }], date: '2026-10-02T12:00:00.000Z' })])
@@ -154,7 +149,6 @@ describe('a person, as the panel shows them', () => {
     cache.put(work.id, 'INBOX', [record({ uid: 50, subject: 'Lunch?', date: '2026-10-20T10:00:00.000Z' })])
     expect((await personOf('anna@acme.de')).unanswered).toMatchObject({ subject: 'Lunch?', folder: 'INBOX', uid: 50 })
 
-    // Answered since, from here or elsewhere.
     cache.put(work.id, 'Sent', [record({ date: '2026-10-21T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }] })])
     expect((await personOf('anna@acme.de')).unanswered).toBeNull()
   })
@@ -249,7 +243,6 @@ describe('a person, as the panel shows them', () => {
       record({ date: '2026-09-10T10:00:00.000Z', zone: '+0200' }),
     ])
     cache.put(work.id, 'Sent', [record({ date: '2026-10-21T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }], zone: '+0100' })])
-    // Sent from two zones, the newest says where they are: -0400 in October is New York's.
     expect(await personOf('anna@acme.de')).toMatchObject({ whereabouts: { zone: 'America/New_York', by: 'mail' } })
     expect((await personOf('ben@acme.de')).whereabouts).toBeNull()
   })

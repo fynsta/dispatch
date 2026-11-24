@@ -13,41 +13,27 @@ import { phrase } from '../../../server/text/i18n.ts'
 type Props = {
   text: string
   onText: (text: string) => void
-  /** True while AI is turning text after ? into a search; the field is read-only until it finishes. */
   asking: boolean
   placeholder: string
   searches: SavedSearch[]
-  /** Recent searches, newest first. */
   recent: string[]
-  /** The saved search currently shown in the list (excluded from the suggestions). */
   shown?: SavedSearch
-  /** Whether there is a search to save. */
   savable: boolean
   saveKey?: string
-  /** Runs the search for the field's text, or for a picked recent search. */
   onSubmit: (text?: string) => void
   onPick: (search: SavedSearch) => void
   onSave: () => void
-  /** In an inbox: splits it by this search, moving its mail into a list of its own. */
   onSplit?: () => void
   onClose: () => void
 }
 
-/** A suggestion below the field: a completion of the term being typed, a saved search, or a recent one. */
 type Item = { kind: 'complete'; completion: Completion } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
 const HEADS = { complete: null, saved: phrase('Saved'), recent: phrase('Recent') }
 
-/**
- * The toolbar's search field. While focused it suggests: completions of the term being typed (an operator, or a person
- * after from:, to:, cc: or with:), then saved and recent searches containing the typed text (all of them while nothing
- * is typed). ↓/↑ move through them; ↵ or a click completes the term or runs the search; ↵ with none picked searches
- * the typed text. Tab completes with the picked or first completion. The bookmark saves the search, like ⌘S.
- */
 export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose }: Props) {
   const id = useId()
   const [focused, setFocused] = useState(true)
   const [at, setAt] = useState(-1)
-  // Contacts for completing names, fetched once a term needs them while the field is open.
   const [people, setPeople] = useState<Contact[] | null>(null)
   const asked = useRef(false)
   const wanted = wantsPeople(text)
@@ -68,10 +54,8 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
   const picked = items[at]
   const move = useListKeys({ count: items.length, index: at, onIndex: setAt, wrap: true, field: true })
   const type = (value: string) => (setAt(-1), onText(value))
-  /** A completion is put into the field (which keeps focus for further typing); a search is run. */
   function choose(item: Item) {
     setAt(-1)
-    // Setting the whole value leaves the caret at its end.
     if (item.kind === 'complete') return onText(item.completion.text)
     if (item.kind === 'saved') return onPick(item.search)
     onText(item.query)
@@ -106,7 +90,6 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         onKeyDown={(e) => {
           if (composingKey(e)) return
           if (e.key === 'Escape') return picked ? setAt(-1) : onClose()
-          // Tab completes the typed term with the picked or first completion; with none it keeps its default behaviour.
           if (e.key === 'Tab' && !e.shiftKey) {
             const completion = picked?.kind === 'complete' ? picked : items.find((i) => i.kind === 'complete')
             if (completion) (e.preventDefault(), choose(completion))
@@ -135,7 +118,6 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                   role="option"
                   aria-selected={i === at}
                   className={[item.kind, i === at && 'on'].filter(Boolean).join(' ')}
-                  // Prevents the click from taking focus out of the field.
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setAt(i)}
                   onClick={() => choose(item)}

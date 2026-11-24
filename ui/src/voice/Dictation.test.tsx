@@ -9,7 +9,6 @@ import { Composer } from '../compose/Composer'
 import type { Draft } from '../../../server/api/compose.js'
 import type { Heard, VoiceState } from '../../../server/api/voice.js'
 
-// The audio layer stands in for itself: no microphone, and each test says what the engine hears.
 const ear = {
   started: [] as { language: string; names: string[] }[],
   hear: (_line: Heard) => {},
@@ -51,7 +50,6 @@ function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof C
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const strip = () => document.querySelector('.dictation') as HTMLElement | null
 const dictate = (modifiers: { shiftKey?: boolean; repeat?: boolean } = {}) => fireEvent.keyDown(body(), { key: 'd', metaKey: true, ...modifiers })
-// Async, so a line that ends the dictation ends it inside act too.
 const hear = (line: Heard) => act(async () => ear.hear(line))
 
 beforeEach(() => {

@@ -1,16 +1,9 @@
-// What web pages say for feeds: the feeds and icons a page names in its head, its addresses made absolute, and its
-// embeds and srcsets as the reader shows them.
 import { decodeEntities, parseHtmlFragment } from '../text/html.ts'
 import { shownHost, webUrl } from '../net/hosts.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 
-/** `href` made absolute against `base`, when it is a web address. */
 export const absolute = (href: unknown, base?: string) => (href ? (webUrl(href, base)?.href ?? null) : null)
 
-/**
- * The feeds a page advertises in its head as <link rel="alternate" type="application/rss+xml" href="…">, with titles.
- * `subscribe` separately tries common paths for pages that advertise none.
- */
 export function feedLinks(html: string, url: string) {
   const found: { url: string; title: string }[] = []
   for (const attribute of linkTags(html)) {
@@ -22,10 +15,6 @@ export function feedLinks(html: string, url: string) {
   return found
 }
 
-/**
- * The icons a page names in its head, best candidates first: apple-touch-icon, then other icons by size descending, then
- * /favicon.ico, where browsers look when a page names none.
- */
 export function iconLinks(html: string, url: string) {
   const found = []
   for (const attribute of linkTags(html)) {
@@ -40,17 +29,12 @@ export function iconLinks(html: string, url: string) {
   return [...new Set([...listed, ...(fallback ? [fallback] : [])])]
 }
 
-/** Yields each <link> tag of a page as a function that reads an attribute by name. */
 function* linkTags(html: string): Generator<(name: string) => string | undefined> {
   for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
     yield (name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined)
   }
 }
 
-/**
- * The HTML with each embed as a link, as the reader loads no embeds: a YouTube video as its thumbnail (the frame's
- * `dispatch-video` puts a play button on it), anything else as a card named by its title or host (`dispatch-embed`).
- */
 export function withEmbedsLinked(html: string) {
   if (!/<iframe\b/i.test(html)) return html
   const document = parseHtmlFragment(html)
@@ -67,22 +51,15 @@ function embedLink(src: URL, title?: string) {
   return `<a class="dispatch-embed" href="${escape(src.href)}">${escape(title || shownHost(src))}</a>`
 }
 
-/** `src` as an http(s) URL, a protocol-relative one taken as https; null for anything else. */
 const webAddress = (src: string) => webUrl(src.startsWith('//') ? `https:${src}` : src)
 
-/**
- * Parses a srcset into [URL passed through `resolve`, descriptor (" 2x"), leading whitespace] entries. Like browsers, a
- * URL runs to the next whitespace, commas included (Substack's do), and only a comma after the URL or after its
- * descriptor starts the next entry.
- */
 export function srcset(value: string, resolve: (address: string) => string) {
   const pictures: [ string, string, string ][] = []
   let rest = value
   while (rest) {
-    // The pattern matches any string, including the empty one.
+    // Like browsers, a URL runs to the next whitespace, commas included (Substack's do).
     const [, before, word] = (rest.match(/^,*(\s*),*(\S*)/) as RegExpMatchArray)
     if (!word) break
-    // A URL ending in commas has no descriptor; otherwise the descriptor runs to the next comma.
     const address = word.replace(/,+$/, '')
     rest = rest.slice(rest.indexOf(word) + word.length)
     const size = address === word ? (rest.match(/^[^,]*/) as RegExpMatchArray)[0] : ''

@@ -1,6 +1,3 @@
-// The copy first, the server behind (docs/COPY-FIRST.md), for people: with the mail server away, blocking someone shows at
-// once and her mail goes to Trash; the filter waits for the account, which the sidebar shows offline, and is made once it
-// is back.
 async ({ sleep, until, $, say, press, keydown, click, network, menu, menuItem }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
@@ -9,7 +6,6 @@ async ({ sleep, until, $, say, press, keydown, click, network, menu, menuItem })
   const choose = (label) => click(menuItem(label))
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
 
-  // Every toast that shows, as one may replace another before it is read.
   const toasts = new Set()
   new MutationObserver(() => toast() && toasts.add(toast())).observe(document.body, { subtree: true, childList: true, characterData: true })
 
@@ -28,7 +24,6 @@ async ({ sleep, until, $, say, press, keydown, click, network, menu, menuItem })
   await until('the offline sign', () => sign())
   seen.push(`offline: ${sign().getAttribute('aria-label')}`)
 
-  // E opens the next conversation, Mira's.
   await until('“Logo drafts”', () => /Logo drafts/.test($('.reader h1, .reader h2')?.textContent ?? '') || rowOf(/Logo drafts/))
   if (rowOf(/Logo drafts/)) await click(rowOf(/Logo drafts/))
   await say('Mira keeps sending logo drafts', 1600)
@@ -45,7 +40,6 @@ async ({ sleep, until, $, say, press, keydown, click, network, menu, menuItem })
 
   await say('The server is back')
   await network(true)
-  // Unless it noticed by itself already, the cloud by the account tries again now.
   if (sign()) {
     await click(sign())
     await sleep(700)

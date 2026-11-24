@@ -1,5 +1,3 @@
-// The editor's Where field suggesting places as one is typed (the seed's `places` stand in for Photon), taking one with ↵,
-// and the event made with it.
 async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)

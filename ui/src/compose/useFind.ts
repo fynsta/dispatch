@@ -7,7 +7,6 @@ import { matchesIn, nearest, replaceOne } from '../find'
 import { textOf } from './rich'
 import type { Draft } from '../../../server/api/compose.js'
 
-/** Find and replace in the text: ⌘F finds, ⌥⌘F also replaces. The query is kept when the bar is reopened. */
 export function useFind(scope: UseFindScope) {
   const {
     draft, body, running
@@ -18,16 +17,13 @@ export function useFind(scope: UseFindScope) {
   const [replaced, setReplaced] = useState<number | null>(null)
   const findField = useRef<HTMLInputElement>(null)
   const replaceField = useRef<HTMLInputElement>(null)
-  // Caret offset when the bar opened; matching starts from there.
   const findFrom = useRef(0)
   const focusing = useRef<'find' | 'replace' | null>(null)
-  // Searches the displayed text, not the stored Markdown.
   const shownText = useMemo(() => (findBar ? textOf(draft.text) : ''), [findBar, draft.text])
   const matches = useMemo(() => (findBar ? matchesIn(shownText, finding.query, finding.matchCase) : []), [findBar, shownText, finding.query, finding.matchCase])
   const match = matches.length ? Math.min(current, matches.length - 1) : -1
   const found = useMemo(() => (findBar ? { ranges: matches, current: match } : null), [findBar, matches, match])
 
-  /** Opens or focuses the bar, using the selection as the query if it is on a single line. */
   function openFind(bar: 'find' | 'replace') {
     const area = body.current
     const text = area?.text ?? ''
@@ -36,7 +32,6 @@ export function useFind(scope: UseFindScope) {
     const query = selected && !selected.includes('\n') && document.activeElement === area ? selected : finding.query
     if (!findBar) findFrom.current = selectionStart
     setFinding((f) => ({ ...f, query }))
-    // If the bar is already open with the same query, stay on the current match.
     if (!findBar || query !== finding.query) setCurrent(nearest(matchesIn(text, query, finding.matchCase), findFrom.current))
     setReplaced(null)
     setFindBar((open) => (open === 'replace' ? open : bar))
@@ -58,20 +53,17 @@ export function useFind(scope: UseFindScope) {
     if ('query' in change || 'matchCase' in change) setCurrent(nearest(matchesIn(shownText, next.query, next.matchCase), findFrom.current))
   }
 
-  /** ⌘G and ↵ go to the next match, ⇧⌘G and ⇧↵ to the previous one, wrapping at the ends. */
   function go(step: 1 | -1) {
     if (!matches.length) return
     setCurrent(stepped(match, step, matches.length, { wrap: true }))
   }
 
-  // Selects the current match in the editor (which scrolls to it) while the bar keeps keyboard focus.
   useEffect(() => {
     const area = body.current
     if (!area || match < 0 || document.activeElement === area) return
     area.selectText(...matches[match])
   }, [matches, match])
 
-  /** Replaces the current match and moves to the next. */
   function replace() {
     if (match < 0 || running) return
     const edit = replaceOne(matches, match, finding.replacement)
@@ -81,7 +73,6 @@ export function useFind(scope: UseFindScope) {
     replaceField.current?.focus()
   }
 
-  /** ⌥↵: replaces every match, keeping each one's formatting; a single ⌘Z undoes all. */
   function replaceEvery() {
     if (running || !matches.length) return
     body.current?.replaceText(matches.map(([from, to]) => ({ from, to, insert: finding.replacement })))
@@ -89,7 +80,6 @@ export function useFind(scope: UseFindScope) {
     replaceField.current?.focus()
   }
 
-  /** Esc: returns to the text with the current match selected. */
   function closeFind() {
     const at = matches[match]
     setFindBar(null)
@@ -98,7 +88,6 @@ export function useFind(scope: UseFindScope) {
     if (at) body.current?.selectText(...at)
   }
 
-  /** In the Replace field, ↵ replaces the match and ⌥↵ every one. Other keys (⌘↵, ⌘G, ...) fall through to the composer. */
   function onReplaceKey(e: KeyboardEvent<HTMLInputElement>) {
     if (composingKey(e)) return
     if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) (e.altKey ? replaceEvery : replace)()

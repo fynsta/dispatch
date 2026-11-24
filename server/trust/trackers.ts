@@ -1,8 +1,3 @@
-/**
- * Tracking services mail goes through. `clicks`: a link through `host` counts the visit and hides where it goes.
- * `pixel`: an image from `host` at that path only tells the sender the mail was opened (`EVERY_IMAGE` for all of its
- * images; a host of /./ is any host, for a pixel's path that is the service's alone).
- */
 export type Tracking = { host: RegExp; by: string; pixel?: RegExp; clicks?: true }
 
 const EVERY_IMAGE = /^/
@@ -50,8 +45,6 @@ export const TRACKING: Tracking[] = [
   { host: /./, by: 'Oracle Responsys', pixel: /^\/ee\/v1\/open\?|^\/pub\/as\?_ri_=/ },
 ]
 
-/** Who counts the opens of an image at `host` (lower case) and `path` (with its query), if a known service. */
 export const pixelOf = (host: string, path: string) => TRACKING.find((t) => t.pixel?.test(path) && t.host.test(host))?.by
 
-/** Whether `host` (lower case) is a known click tracker's. */
 export const clicksThrough = (host: string) => TRACKING.some((t) => t.clicks && t.host.test(host))

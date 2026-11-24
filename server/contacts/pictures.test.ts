@@ -11,9 +11,6 @@ import * as db from './db.ts'
 import { noDetails } from './details.ts'
 import { OUTLOOK_DETAILS } from './contactfields.ts'
 
-// Google's token is the one for mail; Microsoft's for pictures and profiles are refused to the addresses in `refused`
-// (by scope, in `refused` too), as before an admin allows them. Outlook contacts are allowed only to the addresses in
-// `contactsAllowed`, as before people allow Contacts.Read.
 let refused
 let contactsAllowed
 const tokenFor = async (account, scope) => {
@@ -30,14 +27,10 @@ const tokenFor = async (account, scope) => {
 vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('../net/public-only.ts', { spy: true })
 
-// What Google's People API knows, by the address of the account asking: { me, connections, contactGroups, otherContacts }, or a refusal for a path.
 let people
 let requests
-// What Microsoft Graph has, by the address of the account asking and the path of the person: a picture { type, text },
-// a user { json }, or a status. A search by address has the path `users where <filter>`.
 let graph
 let graphRequests
-// Google's pictures, served at https://photos/<who> unless `offline`, each the version `versions` gives (1 if none).
 let offline
 let versions = {}
 const jpeg = (text) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(text)])
@@ -56,7 +49,6 @@ const fetch = vi.fn(async (url, init) => {
     const filter = searchParams.get('$filter')
     const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '') + (filter ? ` where ${filter}` : '') + (searchParams.get('$skip') ? ` skip ${searchParams.get('$skip')}` : '')
     graphRequests.push({ asker, path, select: searchParams.get('$select') })
-    // A folder's delta it doesn't have is answered as a Graph without delta would, for the folder to be listed whole.
     const known = graph[asker]?.[path] ?? ((filter || path.startsWith('me/contactFolders')) && !path.endsWith('/delta') ? { json: { value: [] } } : 404)
     if (typeof known === 'number') return new Response(JSON.stringify({ error: { code: 'Failed', message: `Graph answers ${known}.` } }), { status: known })
     if (known.json) return new Response(JSON.stringify(known.json), { headers: { 'content-type': 'application/json' } })
@@ -88,7 +80,6 @@ beforeEach(() => {
   offline = false
   versions = {}
   standIn(oauth, { accessToken: tokenFor })
-  // The public internet is the stubbed fetch, and the user's network is what `pointsInside` says.
   standIn(publicOnly, { fetchPublic: async (url, init) => (publicOnly.pointsInside(url) ? Promise.reject(Object.assign(new Error(), { code: 'PRIVATE' })) : fetch(url, init)) })
   vi.stubGlobal('fetch', fetch)
 })
@@ -129,7 +120,6 @@ describe('pictures from Google', () => {
     expect(asked.contactGroups.get('groupFields')).toBe('name,groupType')
     expect(asked['people/me/connections'].get('pageSize')).toBe('1000')
     expect(asked.otherContacts.get('readMask')).toBe('names,emailAddresses,photos,metadata')
-    // Each with a sync token to come, to ask only what changed next.
     expect(asked['people/me/connections'].get('requestSyncToken')).toBe('true')
     expect(asked.otherContacts.getAll('sources')).toEqual(['READ_SOURCE_TYPE_CONTACT', 'READ_SOURCE_TYPE_PROFILE'])
   })
@@ -320,7 +310,6 @@ describe('pictures from Google', () => {
     expect(await pictureOf('kai@example.com')).toBeUndefined()
     const asked = fetch.mock.calls.filter(([url]) => String(url).includes('//photos/'))
     expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('https://10.0.0.1/gus')
-    // Redirects are the downloader's to follow, or fetch would follow them anywhere.
     expect(asked.every(([, init]) => init?.redirect === 'manual')).toBe(true)
   })
 
@@ -509,7 +498,6 @@ describe('who people are', () => {
         connections: [
           {
             names: [{ displayName: 'Anna Weber' }],
-            // A type Google offers is no label; one typed in is.
             emailAddresses: [{ value: 'Anna.Weber@acme.de', type: 'work' }, { value: 'anna@weber-studio.de', type: 'Studio' }],
             organizations: [{ name: 'Old Job' }, { name: 'Acme GmbH', title: 'Product Lead', department: 'Product', metadata: { primary: true } }],
           },
@@ -614,7 +602,6 @@ describe('Outlook contacts', () => {
     graph['mila@northwind.test'] = {
       'me/contacts': {
         json: {
-          // Outlook names an address by the contact's name, or by the address itself; Dispatch writes its label after the name.
           value: [{ id: 'AAMk1', displayName: 'Mara Köhler', companyName: 'Northwind', jobTitle: 'Designer', emailAddresses: [{ address: 'Mara@northwind.test', name: 'Mara Köhler - Studio' }, { address: 'mara@home.test', name: 'Mara Köhler (mara@home.test)' }] }],
           '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/contacts?$skip=500',
         },
@@ -636,7 +623,6 @@ describe('Outlook contacts', () => {
     })
     expect(await profileOf('tom@becker.test')).toEqual({ name: 'Tom Becker' })
     expect(oauth.accessToken).toHaveBeenCalledWith(me, CONTACTS_SCOPE)
-    // First what folder its contacts are in, for Graph's delta, then them.
     expect(graphRequests.map((r) => r.select).slice(0, 2)).toEqual(['parentFolderId', `id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}`])
   })
 
@@ -656,7 +642,6 @@ describe('Outlook contacts', () => {
               businessPhones: [],
               homeAddress: {},
               businessAddress: { street: 'Torstraße 1', city: 'Berlin', postalCode: '10119', countryOrRegion: 'Germany' },
-              // Midnight in Berlin, as an older Outlook wrote it.
               birthday: '1990-05-16T22:00:00Z',
               businessHomePage: 'northwind.test',
               personalNotes: 'Tea',

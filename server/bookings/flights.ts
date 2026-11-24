@@ -10,27 +10,18 @@ import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import type { Flight } from '../api/mail.js'
 
-/*
- * Reads the flights a mail books from its schema.org markup, its Wallet passes and its text. A flight needs an airline,
- * a number and a day. Times are the airport's local clock ('2026-04-03T10:40', or just the day); a UTC offset in the
- * markup is dropped.
- */
-
 const CODE = new RegExp(`^(?:${AIRLINE})$`)
 const NUMBER = /^\d{1,4}$/
 const AIRPORT = /^[A-Z]{3}$/
 const DAY = /^\d{4}-\d{2}-\d{2}/
 const LONGEST = 80
 
-/** A flight as the mail writes it, before `clean` checks it. */
 export type Found = { airline?: any; number?: any; name?: any; from?: { code?: any; name?: any }; to?: { code?: any; name?: any }; departs?: any; arrives?: any; reference?: any; seat?: any }
 
-/** An event attached to the mail. */
 export type Attached = { method: string; summary: string; description: string; start: string; end: string | null; allDay: boolean }
 
 type Read = Pick<Mail, 'html' | 'text' | 'subject' | 'date' | 'sender'> & { passes?: any[]; events?: Attached[] }
 
-/** The flights the mail books and cancels. Markup and passes win over the text; the text fills in what they leave out. */
 function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
   const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
   const fromPasses = passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))
@@ -51,7 +42,6 @@ export const cancelledFlightsIn = (mail: Read) => flightsRead(mail).cancelled
 
 const numberOf = (f: Found) => flightNumber({ airline: String(f.airline).toUpperCase(), number: String(Number(f.number)) })
 
-/** Takes the time from the text when markup or a pass gives only the day, as SWISS's passes do. */
 function filledFrom(marked: Found, read: Found[]) {
   const textFlight = String(marked.departs ?? '').length < 16 && read.find((r) => numberOf(r) === numberOf(marked) && String(r.departs).startsWith(marked.departs ?? ''))
   return textFlight ? merge(marked, textFlight) : marked
@@ -64,7 +54,6 @@ function withReference(flights: Flight[], mail: Pick<Mail, 'html' | 'text'>) {
 
 const PNR = /^(?=[A-Z0-9]*[A-Z])[A-Z0-9]{5,8}(?![\p{L}\p{N}])/u
 
-/** The booking code after a label such as "Booking code:"; '' when none. */
 export function referenceIn({ html, text }: Pick<Mail, 'html' | 'text'>): string {
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n') })
@@ -77,7 +66,6 @@ type Reservation = { flights: Found[]; cancelled: boolean }
 const cancels = ({ html, text, subject }: Pick<Mail, 'html' | 'text' | 'subject'>, markup: Reservation[]) =>
   callsOff(markup.map((r) => r.cancelled), subject, languagesOf({ html, text, subject }))
 
-/** The flights the mail cancels; `departs` is null when the mail doesn't say. */
 export function cancelledIn({ html, text, subject, date, sender }: Mail): { airline: string; number: string; departs: string | null }[] {
   const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
   if (markup.length)
@@ -95,10 +83,6 @@ export type FlightEvent = { number: string; event: BookingEvent }
 
 export type FlightEventsFor = (numbers: string[], from: number, to: number) => FlightEvent[]
 
-/**
- * The flights a message books or cancels, each with its calendar event if it has one. A flight the mail only mentions
- * by number comes from its event, unless it had already landed when the mail was sent.
- */
 export function flightsIn(
   { html, text, subject, date, sender, passes, events: attached }: Read,
   eventsFor: FlightEventsFor = () => [],
@@ -114,13 +98,11 @@ export function flightsIn(
     const matches = events.filter(
       (e) => !used.has(e) && e.number === flightNumber(flight) && sameDay(flight, e.event),
     )
-    // The user may have added their own event as well.
     const found = matches.find((e) => e.event.fromGmail) ?? matches[0]
     if (!found) return flight
     used.add(found)
     return { ...flight, event: eventOf(found.event) }
   })
-  // An unmatched event for a flight the mail gives is another booking of it.
   const readNumbers = new Set(read.map(flightNumber))
   const seenKeys = new Set()
   const fromEvents = events
@@ -134,14 +116,12 @@ export function flightsIn(
 
 const calledOffFlight = (flight: Flight): Flight => ({ ...flight, cancelled: true })
 
-/** Whether the event starts on the flight's day, at its airport. */
 function sameDay(flight: Flight, event: BookingEvent) {
   const zone = airportZone(flight.from.code)
   if (zone) return localTimeIn(event.start, zone).slice(0, 10) === flight.departs.slice(0, 10)
   return Math.abs(Date.parse(event.start) - Date.parse(`${flight.departs.slice(0, 10)}T12:00Z`)) <= 1.5 * DAY_MS
 }
 
-/** A flight from a Gmail event such as "Flight to Doha (QR 124)" at "Zürich ZRH"; null without a known airport. */
 function flightOfEvent({ number, event }: FlightEvent): Flight | null {
   const [, airline, digits] = (number.match(/^([A-Z0-9]{2})(\d+)$/) as RegExpMatchArray)
   const code = event.location.match(/(?:^|\s)([A-Z]{3})$/)?.[1]
@@ -170,17 +150,14 @@ function dedupe(flights: Flight[]) {
     const earlier = seen.get(key)
     seen.set(key, earlier ? merge(earlier, flight) : flight)
   }
-  // Not sorted: local times at different airports don't compare.
   return [...seen.values()]
 }
 
-/** `primary` completed by `other`, with the fuller of their departures (a time beats a day alone). */
 const merge = <F extends Found>(primary: F, other: F): F => ({
   ...completedBy(primary, other),
   departs: String(primary.departs ?? '').length >= String(other.departs ?? '').length ? primary.departs : other.departs,
 })
 
-/** Null when the airline, number or day is unclear. */
 function clean(flight: Found): Flight | null {
   const airline = String(flight.airline ?? '')
     .trim()
@@ -226,15 +203,13 @@ function place(value: Found['from'] = {}) {
   }
 }
 
-// Anything longer is a misread date.
-const LONGEST_FLIGHT = 20 * 60
+const LONGEST_FLIGHT_MINUTES = 20 * 60
 
-/** Minutes in the air; null when an airport or time is unknown. */
 function duration(departs: string, from: string | undefined, arrives: string, to: string | undefined) {
   const [fromZone, toZone] = [airportZone(from), airportZone(to)]
   if (!fromZone || !toZone || departs.length < 16 || arrives.length < 16) return null
   const minutes = (instantOf(arrives, toZone) - instantOf(departs, fromZone)) / 60_000
-  return minutes > 0 && minutes <= LONGEST_FLIGHT ? minutes : null
+  return minutes > 0 && minutes <= LONGEST_FLIGHT_MINUTES ? minutes : null
 }
 
 export function spanned(flight: Flight): Flight {
@@ -244,7 +219,6 @@ export function spanned(flight: Flight): Flight {
   return { ...flight, span: { start: new Date(start).toISOString(), end: new Date(start + flight.minutes * 60_000).toISOString(), timeZone, endTimeZone } }
 }
 
-/** Whether an attached event is the flight's own, as Lufthansa attaches ("Your flight from SFO to FCO"). */
 function isEventOf(flight: Flight, event: Attached) {
   const zone = airportZone(flight.from.code)
   const said = `${event.summary} ${event.description}`
@@ -259,7 +233,6 @@ function isEventOf(flight: Flight, event: Attached) {
   )
 }
 
-/** The flight at its own event's times, which beat the text's. */
 function timedBy(flight: Flight, events: Attached[]): Flight {
   const event = events.find((e) => isEventOf(flight, e))
   const toZone = airportZone(flight.to.code)
@@ -272,8 +245,6 @@ function timedBy(flight: Flight, events: Attached[]): Flight {
 }
 
 export const attachedFor = (invite: Attached, flights: Flight[]) => flights.some((f) => isEventOf(f, invite))
-
-// --- Markup
 
 const reservationsIn = (html: string): Reservation[] =>
   itemsOf(html, 'FlightReservation').map((item) => ({
@@ -290,7 +261,6 @@ function reservation(item: Item): Found[] {
     .map((flight) => {
       const airline = first(flight.airline) ?? first(flight.provider) ?? {}
       const raw = String(first(flight.flightNumber) ?? '').replace(/\s+/g, '')
-      // "LX1902" carries its airline's code.
       const [, prefix, number] = raw.toUpperCase().match(new RegExp(`^(${AIRLINE})?(\\d{1,4})$`)) ?? []
       const code = (typeof airline === 'object' && first(airline.iataCode)) || prefix
       return {

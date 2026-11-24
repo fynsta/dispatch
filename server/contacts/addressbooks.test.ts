@@ -9,8 +9,6 @@ import * as ldap from './ldap.ts'
 vi.mock('./carddav.ts', { spy: true })
 vi.mock('./ldap.ts', { spy: true })
 
-// The servers answer from a stand-in: a CardDAV server's home is under /dav/ on its host, a directory has the base it is given.
-// Its cards are `server.cards`, and a card is written only from the ETag it has there.
 const server = { cards: [], groups: [] }
 const written = (card) => {
   if ([...server.cards, ...server.groups].find((c) => c.href === card.href)?.etag !== card.etag) throw Object.assign(new Error('It was changed elsewhere meanwhile.'), { status: 412 })
@@ -56,7 +54,6 @@ describe('writing to a CardDAV book', () => {
     const anna = { name: 'Anna', addresses: ['anna@acme.example'] }
     await expect(books.editContact(id, 'anna@acme.example', anna)).rejects.toThrow('changed elsewhere')
     await books.editContact(id, 'anna@acme.example', anna)
-    // A group too, deleted.
     const group = { href: 'https://cloud.example/dav/a/club.vcf', etag: '"1"', uid: 'g1', name: 'Club', members: [], card: '' }
     server.groups = [group]
     await books.refresh(id)

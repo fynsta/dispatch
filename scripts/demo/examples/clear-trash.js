@@ -1,5 +1,3 @@
-// In All inboxes each conversation's account is a dot in its color before its name, not a pill like a label; over an
-// account's Trash, Clear Trash asks in a dialog, then deletes what is there for good.
 async ({ sleep, until, $, say, click, button }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row')]

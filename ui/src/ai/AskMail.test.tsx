@@ -53,7 +53,6 @@ describe('Ask your mail', () => {
     expect(screen.getByRole('button', { name: /Seat confirmation/ })).toHaveTextContent(/^2/)
   })
 
-  // Models answer in Markdown, which showed as it was written: "- **Alaska Airlines AS 612, LAX → SFO:** Fri Dec 4 [1]".
   it('shows the answer’s Markdown formatted, its [1]s still opening what they name', async () => {
     const { server, onOpen, ask } = open()
     const answer = 'You have two flights:\n\n- **Alaska AS 612:** Fri Dec 4 [1].\n- **United UA 415:** Thu Dec 3 [2], on `FPTX3M`.\n\nSafe travels.'
@@ -85,7 +84,6 @@ describe('Ask your mail', () => {
   it('asks nothing on the ↵ that takes an input method’s candidate', () => {
     const { server, field } = open()
     fireEvent.change(field, { target: { value: '契約は' } })
-    // As Chromium sends it with an input method: isComposing, and keyCode 229 (fireEvent sends neither unless told).
     fireEvent.keyDown(field, { key: 'Enter', isComposing: true, keyCode: 229 })
     expect(server.requests('POST ai/ask')).toHaveLength(0)
   })

@@ -14,10 +14,6 @@ function Host({ start = '' }: { start?: string }) {
 
 const text = () => screen.getByPlaceholderText('Write') as RichText
 
-/**
- * An editor with the rules for Markdown typed, which `typed` types into a character at a time, as ProseMirror hands
- * what is typed to them; its Markdown is `written()`.
- */
 function typing(start = '') {
   const view = new EditorView(document.createElement('div'), { state: EditorState.create({ doc: parseMarkdown(start), plugins: [rules] }) })
   view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)))
@@ -39,7 +35,6 @@ describe('Editor', () => {
     expect(html()).toContain('<em>new</em>')
     typed(', **bold** and ~~gone~~ `code` _so_')
     expect(written()).toBe('the *new* plan, **bold** and ~~gone~~ `code` *so*')
-    // A star in a sum is not italic.
     typed(' 2*3*4')
     expect(written()).toBe('the *new* plan, **bold** and ~~gone~~ `code` *so* 2\\*3\\*4')
   })
@@ -68,7 +63,6 @@ describe('Editor', () => {
 
   it('opens the link field with ⌘K on a Cyrillic layout', () => {
     render(<Host start="Hi" />)
-    // A Russian layout reports the letter typed (л) as the key, and K as the physical key.
     fireEvent.keyDown(text(), { key: 'л', code: 'KeyK', keyCode: 75, metaKey: true })
     expect(screen.getByRole('form', { name: 'Link' })).toBeInTheDocument()
   })
@@ -76,7 +70,6 @@ describe('Editor', () => {
   it('marks an empty editor with a class of its own', () => {
     render(<Host />)
     expect(text()).toHaveClass('rich-blank')
-    // `empty` is the app's empty state, which would center the line and leave the caret nowhere to be seen.
     expect(text()).not.toHaveClass('empty')
     text().value = 'Hi'
     fireEvent.input(text())
@@ -99,7 +92,6 @@ describe('Editor', () => {
     render(<Host start="Hello Anna. See you on Thursday." />)
     text().setSelectionRange(12, 31)
     fireEvent.focus(text())
-    // Write with AI's text arrives while the selection waits to be put back.
     text().value = 'Dear Anna. See you on Thursday.'
     fireEvent.input(text())
     expect(() => vi.advanceTimersByTime(30)).not.toThrow()

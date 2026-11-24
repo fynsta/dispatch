@@ -1,6 +1,3 @@
-// A conversation you have answered shows an arrow before who is in it, and one you have forwarded an arrow the other way:
-// one answered in another mail app already does, and one answered or forwarded here gets it once it has gone. The number
-// after who is in it counts your answers in Sent too.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, top, field, sent }) => {
   const seen = []
   const marks = () =>

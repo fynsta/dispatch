@@ -1,7 +1,4 @@
 #!/bin/zsh
-# Puts this checkout's Dispatch server on a server without Docker, set up once as the README's "Without Docker" says:
-# bundles it (server/rolldown.config.ts), copies the bundle to /opt/dispatch-server over SSH and restarts it.
-#   scripts/deploy-server.sh <ssh host>
 set -euo pipefail
 cd "${0:A:h}/.."
 host=${1:?Usage: scripts/deploy-server.sh <ssh host>}

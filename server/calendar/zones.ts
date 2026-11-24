@@ -2,13 +2,8 @@ import { data, UNFOLDED, type ResourceRow } from './copy.ts'
 import { addressOf, calendarOf, first, ianaZone, time, tzidOf } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'
 
-// UTC and Etc/GMT±n name an offset, not a place someone is in.
 const placeless = (zone: string) => zone === 'UTC' || zone.startsWith('Etc/')
 
-/**
- * The organizer's address, the IANA zone of the event's DTSTART (most likely where the organizer is) and its start in ms.
- * Null without an organizer or without a known place zone (Outlook's zone names are mapped too).
- */
 export function organizerZone(event: Component, zones: Component[] = []) {
   const line = first(event, 'ORGANIZER')
   const organizer = line && addressOf(line)
@@ -18,10 +13,6 @@ export function organizerZone(event: Component, zones: Component[] = []) {
   return organizer && zone && !placeless(zone) && !Number.isNaN(at) ? { address: organizer, zone, at } : null
 }
 
-/**
- * Guesses where each of `addresses` is from the zone of the latest event they organize in the local calendar copy,
- * keyed by lowercased address, with that event's start. Addresses without such an event are left out.
- */
 export function organizersZones(addresses: string[]): Record<string, { zone: string; at: number }> {
   const latest: Record<string, { zone: string; at: number }> = {}
   for (const address of new Set(addresses.map((a) => a.toLowerCase()))) {

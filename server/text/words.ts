@@ -1,14 +1,6 @@
-/*
- * Translations for text shown outside the window (menu bar, notifications, window titles) and for what the server says
- * itself (sign-in failures, notices the window shows), in the language Settings → General picks, or the system's, by
- * the rules the window's text follows too (i18n.ts). words.test.ts checks that every text marked in main.ts and the
- * server has an entry and that every notice goes through `t`.
- */
 import { isLanguage, pickedLocale, say, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
 
-/** German translations, keyed by the English text, or `context|text` where a context sets one apart. */
 export const GERMAN = {
-  // main.ts: notifications, alerts and windows.
   'New message': 'Neue E-Mail',
   '{n} new messages': '{n} neue E-Mails',
   '(no subject)': '(kein Betreff)',
@@ -18,10 +10,8 @@ export const GERMAN = {
   '“{subject}” could not be marked done: {error}': '„{subject}“ konnte nicht als erledigt markiert werden: {error}',
   '“{subject}” could not be snoozed: {error}': '„{subject}“ konnte nicht zurückgestellt werden: {error}',
   '“{subject}” could not be deleted: {error}': '„{subject}“ konnte nicht gelöscht werden: {error}',
-  // main.ts: spelling, on a right-click.
   'No Guesses Found': 'Keine Vorschläge',
   'Learn Spelling': 'Schreibweise lernen',
-  // main.ts: reminders of events.
   Today: 'Heute',
   Yesterday: 'Gestern',
   today: 'heute',
@@ -33,7 +23,6 @@ export const GERMAN = {
   '{day}, {time}': '{day}, {time}',
   'Untitled event': 'Ereignis ohne Titel',
   Join: 'Teilnehmen',
-  // system/glance.ts: what a new-mail notification makes of a message, in the words of the reader's cards.
   Cancelled: 'Abgesagt',
   'Copy code': 'Code kopieren',
   'Find message': 'Nachricht finden',
@@ -65,12 +54,10 @@ export const GERMAN = {
   'Opened by {address}': 'Geöffnet von {address}',
   'Deleted unopened by {address}': 'Ungeöffnet gelöscht von {address}',
   'Received by {address}': 'Empfangen von {address}',
-  // main.ts: the tray's menu and its tooltip, on Windows and Linux.
   'Open Dispatch': 'Dispatch öffnen',
   'Quit Dispatch': 'Dispatch beenden',
   'Unread mail': 'Ungelesene E-Mails',
   '{n} unread': '{n} ungelesen',
-  // main.ts: reminders of tasks, and each morning's.
   'Untitled task': 'Aufgabe ohne Titel',
   'Due {time}': 'Fällig {time}',
   Reminder: 'Erinnerung',
@@ -79,7 +66,6 @@ export const GERMAN = {
   '1 task due today': '1 Aufgabe heute fällig',
   '{n} tasks due today': '{n} Aufgaben heute fällig',
   ' and {n} more': ' und {n} weitere',
-  // colors.ts and tones.ts: names of account colors and notification sounds, which the window displays.
   Blue: 'Blau',
   Teal: 'Türkis',
   Green: 'Grün',
@@ -93,11 +79,9 @@ export const GERMAN = {
   Bell: 'Glocke',
   Drop: 'Tropfen',
   Rise: 'Aufstieg',
-  // main.ts and routes/files.ts: picking the folder Save all or an export saves into.
   'Save All Attachments': 'Alle Anhänge speichern',
   'Export Mail': 'E-Mails exportieren',
   Save: 'Speichern',
-  // main.ts: the menu bar, its own commands.
   'Settings…': 'Einstellungen…',
   'Appearance…': 'Erscheinungsbild…',
   'Signatures, Snippets and Templates…': 'Signaturen, Textbausteine und Vorlagen…',
@@ -135,7 +119,6 @@ export const GERMAN = {
   '{folder} is not on your PATH. Add it to run dispatch in a terminal.': '{folder} liegt nicht im PATH. Füge den Ordner hinzu, um dispatch im Terminal zu verwenden.',
   'The dispatch command could not be installed.': 'Der Befehl dispatch konnte nicht installiert werden.',
   '{file} is there already, and not from Dispatch, so it was left alone.': '{file} gibt es schon, nicht von Dispatch, und wurde deshalb nicht ersetzt.',
-  // main.ts: the standard menus, whose labels Electron gives in English only.
   'About {name}': 'Über {name}',
   Services: 'Dienste',
   'Hide {name}': '{name} ausblenden',
@@ -164,7 +147,6 @@ export const GERMAN = {
   'Minimize Window': 'Fenster minimieren',
   Zoom: 'Zoomen',
   'Bring All to Front': 'Alle nach vorne bringen',
-  // main.ts: windows of their own.
   'New Window': 'Neues Fenster',
   'Open in New Window': 'In neuem Fenster öffnen',
   'Calendar in New Window': 'Kalender in neuem Fenster',
@@ -172,7 +154,6 @@ export const GERMAN = {
   'People in New Window': 'Personen in neuem Fenster',
   'Feeds in New Window': 'Feeds in neuem Fenster',
   Help: 'Hilfe',
-  // discover.js: signing in to a host by password, and what went wrong.
   'Enter your full email address.': 'Gib deine vollständige E-Mail-Adresse ein.',
   'iCloud takes an app-specific password here, not your Apple Account’s, which Apple lets no other mail app use, Outlook’s included: make one in your Apple Account, under Sign-In and Security → App-Specific Passwords.':
     'iCloud nimmt hier ein app-spezifisches Passwort, nicht das deines Apple Accounts, das Apple keine andere Mail-App nutzen lässt, auch Outlook nicht: Erstelle eines in deinem Apple Account unter „Anmeldung und Sicherheit“ → „App-spezifische Passwörter“.',
@@ -201,7 +182,6 @@ export const GERMAN = {
     '{host} hat auf Port {port} nicht geantwortet. Prüfe {name}-Server und Port unter „Servereinstellungen“ oder versuch es gleich noch einmal.',
   '{host} would not let Dispatch in: {error}': '{host} hat Dispatch nicht hereingelassen: {error}',
   '{host} would not let Dispatch in.': '{host} hat Dispatch nicht hereingelassen.',
-  // link.ts: linking to a Dispatch server, and its address for booking.
   'That isn’t an address.': 'Das ist keine Adresse.',
   'People book through it from anywhere, so it needs an https:// address.': 'Gebucht wird darüber von überall, darum braucht er eine https://-Adresse.',
   'That address is this machine’s own, which nobody else reaches.': 'Diese Adresse gehört diesem Rechner selbst, niemand sonst erreicht sie.',
@@ -216,7 +196,6 @@ export const GERMAN = {
   'No Dispatch server answers at {host}.': 'Unter {host} antwortet kein Dispatch-Server.',
   'What answers at {host} isn’t a Dispatch server.': 'Was unter {host} antwortet, ist kein Dispatch-Server.',
   'The server can’t be reached to take back what it runs ({error}).': 'Der Server ist nicht erreichbar, um zurückzuholen, was er erledigt ({error}).',
-  // outbox.js: what was done offline, once the server answers.
   '{account} is back, but would not do all you did offline: {refused}.': '{account} ist wieder da, hat aber nicht alles angenommen, was du offline getan hast: {refused}.',
   '{account} is back. What you did offline is done.': '{account} ist wieder da. Was du offline getan hast, ist erledigt.',
   '{account} can’t be reached. Dispatch does what you do once it can.': '{account} ist nicht erreichbar. Dispatch erledigt, was du tust, sobald es geht.',
@@ -251,7 +230,6 @@ export const GERMAN = {
   'Move {which} back': '{which} zurückbewegen',
   'Delete {which} for good': '{which} endgültig löschen',
   'Move {which} to {folder}': '{which} nach {folder} bewegen',
-  // schedule.js and index.js: mail sent later, followed up, or kept as Dispatch quit.
   'your message': 'deine E-Mail',
   'A message without a subject': 'Eine E-Mail ohne Betreff',
   'No reply yet to {name}.': 'Noch keine Antwort auf {name}.',
@@ -271,12 +249,10 @@ export const GERMAN = {
   '{name}, still open when Dispatch quit, is in Drafts, not sent.': '{name}, beim Beenden von Dispatch noch offen, ist in „Entwürfe“, nicht gesendet.',
   '{name} is in Drafts now.': '{name} ist jetzt in „Entwürfe“.',
   'its account was removed from Dispatch': 'ihr Konto wurde aus Dispatch entfernt',
-  // index.js: an import, a signature.
   'Importing… {n} messages so far': 'Import läuft … bisher {n} E-Mails',
   'Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.':
     'Google hat Dispatch nicht erlaubt, die Einstellungen von Gmail zu ändern; die Einstellungen des Kontos fragen noch einmal.',
   '{account}’s signature is saved in Dispatch, not in Gmail. {why}': 'Die Signatur von {account} ist in Dispatch gespeichert, nicht in Gmail. {why}',
-  // tasks.js: changes to tasks that wait for their server.
   Reminders: 'Erinnerungen',
   'An account': 'Ein Konto',
   '{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.': '{owner} ist nicht erreichbar. Dispatch nimmt deine Änderungen an den Aufgaben vor, sobald es geht.',
@@ -288,25 +264,21 @@ export const GERMAN = {
   'Delete “{title}”': '„{title}“ löschen',
   'Move “{title}”': '„{title}“ verschieben',
   'The last list on this Mac can’t be deleted.': 'Die letzte Liste auf diesem Mac kann nicht gelöscht werden.',
-  // contacts/writing.js, block.ts, save-contact.js and groups.js: blocking, saving and groups, done behind the windows.
   '{place} can’t be reached. Dispatch makes your change once it can.': '{place} ist nicht erreichbar. Dispatch nimmt deine Änderung vor, sobald es geht.',
   '{place} is back. What you changed meanwhile is done.': '{place} ist wieder da. Was du inzwischen geändert hast, ist erledigt.',
   '{account} would not change its filters for blocked senders: {error}': '{account} hat seine Filter für blockierte Absender nicht geändert: {error}',
   'Couldn’t save {name} to {place}: {error}': '{name} konnte nicht in {place} gespeichert werden: {error}',
   'Couldn’t make the group {group} in {place}: {error}': 'Die Gruppe {group} konnte in {place} nicht angelegt werden: {error}',
   'Couldn’t change who is in a group in {place}: {error}': 'Wer in einer Gruppe in {place} ist, konnte nicht geändert werden: {error}',
-  // writing.ts: changes to events, done at their server behind the copy.
   'A calendar': 'Ein Kalender',
   '{owner} can’t be reached. Dispatch makes your changes to its calendar once it can.': '{owner} ist nicht erreichbar. Dispatch nimmt deine Änderungen am Kalender vor, sobald es geht.',
   '{owner} is back. What you changed in its calendar meanwhile is done.': '{owner} ist wieder da. Was du inzwischen am Kalender geändert hast, ist erledigt.',
   '“{event}” is changed, but its mail could not be sent: {error}': '„{event}“ ist geändert, aber die E-Mail dazu konnte nicht gesendet werden: {error}',
   'Answer “{title}”': '„{title}“ beantworten',
   'it was never made': 'es wurde nie angelegt',
-  // booking.ts: a time booked or cancelled, told on the Mac.
   '{name} booked {when}: “{note}”': '{name} hat {when} gebucht: „{note}“',
   '{name} booked {when}.': '{name} hat {when} gebucht.',
   '{name} cancelled {when}.': '{name} hat {when} abgesagt.',
-  // booking.ts: the mail to the user of a time booked or cancelled.
   'Booked: {event}, {when}': 'Gebucht: {event}, {when}',
   '{name} ({address}) booked {span}.': '{name} ({address}) hat {span} gebucht.',
   'Guests: {guests}': 'Gäste: {guests}',
@@ -319,8 +291,6 @@ export const GERMAN = {
   'Cancelled: {event}, {when}': 'Abgesagt: {event}, {when}',
   '{name} ({address}) cancelled {span}. It is gone from your calendar.': '{name} ({address}) hat {span} abgesagt. Der Termin ist aus deinem Kalender entfernt.',
   '{name} cancelled {span}. It is gone from your calendar.': '{name} hat {span} abgesagt. Der Termin ist aus deinem Kalender entfernt.',
-  // Errors the server returns when something can't be done; the window shows them as they arrive.
-  // Any file: a host or provider that is unreachable or answers unexpectedly.
   '{host} took too long to answer.': '{host} hat zu lange nicht geantwortet.',
   'Couldn’t reach {host}.': '{host} war nicht erreichbar.',
   '{host} answered {status}.': '{host} hat mit {status} geantwortet.',
@@ -343,12 +313,10 @@ export const GERMAN = {
   'It was changed after it was signed.': 'Sie wurde nach dem Signieren verändert.',
   'Its signature can’t be read.': 'Ihre Signatur kann nicht gelesen werden.',
   'Only part of it is signed: the words around the signed block are not.': 'Nur ein Teil ist signiert: die Worte um den signierten Block herum sind es nicht.',
-  // accounts.ts
   'That account no longer exists.': 'Dieses Konto gibt es nicht mehr.',
   'No password or sign-in is saved for this account.': 'Für dieses Konto ist kein Passwort und keine Anmeldung gespeichert.',
   'This account has no certificate.': 'Dieses Konto hat kein Zertifikat.',
   'This account has no PGP key.': 'Dieses Konto hat keinen PGP-Schlüssel.',
-  // addressbooks.js, carddav.js, caldav.js, dav.js, ldap.js: address books and calendars on their servers.
   'An address book is CardDAV or LDAP.': 'Ein Adressbuch ist CardDAV oder LDAP.',
   'Give the directory’s server, such as ldaps://ldap.example.com.': 'Gib den Server des Verzeichnisses an, etwa ldaps://ldap.example.com.',
   'Give the username and password the contacts server signs in with.': 'Gib den Benutzernamen und das Passwort an, mit denen du dich beim Kontakteserver anmeldest.',
@@ -384,7 +352,6 @@ export const GERMAN = {
   '{host} has no entries under that base.': '{host} hat unter dieser Basis keine Einträge.',
   '{host}: {error}': '{host}: {error}',
   'The directory names no base to search under; give one.': 'Das Verzeichnis nennt keine Basis, unter der gesucht wird; gib eine an.',
-  // ai.ts and speech.js: AI and dictation's providers.
   'the server': 'der Server',
   'AI is off. Settings → AI turns it on.': 'KI ist aus. Einstellungen → KI schaltet sie ein.',
   'Pick a provider in Settings → AI.': 'Wähl unter Einstellungen → KI einen Anbieter.',
@@ -406,7 +373,6 @@ export const GERMAN = {
   'Settings → Writing needs the address of the speech server.': 'Einstellungen → Schreiben braucht die Adresse des Sprachservers.',
   'Settings → Writing needs your {name} key.': 'Einstellungen → Schreiben braucht deinen Schlüssel für {name}.',
   'Pick a speech model in Settings → Writing.': 'Wähl unter Einstellungen → Schreiben ein Sprachmodell.',
-  // apis.js, cloudfiles.js, gcal.js, gtasks.js, mscal.js, mstodo.js, save-contact.js, send.js: what Google or Microsoft haven't allowed.
   'Google hasn’t allowed Dispatch to change this account’s Gmail settings.': 'Google hat Dispatch nicht erlaubt, die Gmail-Einstellungen dieses Kontos zu ändern.',
   'Microsoft hasn’t allowed Dispatch to see or change this mailbox’s settings.': 'Microsoft hat Dispatch nicht erlaubt, die Einstellungen dieses Postfachs zu sehen oder zu ändern.',
   'Google hasn’t allowed Dispatch to put files in this account’s Drive.': 'Google hat Dispatch nicht erlaubt, Dateien im Drive dieses Kontos abzulegen.',
@@ -425,10 +391,8 @@ export const GERMAN = {
     'Microsoft hat Dispatch nicht erlaubt, von diesem Konto zu senden. Seine Einstellungen in Dispatch fragen noch einmal.',
   'Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.':
     'Microsoft sendet nicht von dieser Adresse: Dein Postfach hat keine „Senden als“-Rechte dafür. Ein Exchange-Admin kann sie erteilen.',
-  // booking.ts
   'Booking isn’t set up on the server yet.': 'Buchen ist auf dem Server noch nicht eingerichtet.',
   'That isn’t a length a meeting can have.': 'So lang kann ein Termin nicht sein.',
-  // calendars.js, events.js, invite.js: calendars, events and invitations.
   'That calendar no longer exists.': 'Diesen Kalender gibt es nicht mehr.',
   'You already follow {name}.': 'Du folgst {name} schon.',
   'You already follow that calendar.': 'Du folgst diesem Kalender schon.',
@@ -451,7 +415,6 @@ export const GERMAN = {
   'An event cannot end before it starts.': 'Ein Ereignis kann nicht enden, bevor es beginnt.',
   'There is no invitation to answer.': 'Es gibt keine Einladung zu beantworten.',
   'There is no event to invite to.': 'Es gibt kein Ereignis, zu dem eingeladen werden kann.',
-  // feeds.ts and rss.js
   'The feeds were saved by a newer Dispatch.': 'Die Feeds wurden von einem neueren Dispatch gespeichert.',
   'The tasks were saved by a newer Dispatch.': 'Die Aufgaben wurden von einem neueren Dispatch gespeichert.',
   'The contacts were saved by a newer Dispatch.': 'Die Kontakte wurden von einem neueren Dispatch gespeichert.',
@@ -469,7 +432,6 @@ export const GERMAN = {
   'Feeds have no such flag.': 'Feeds haben keine solche Markierung.',
   'Feed items can only be marked read or deleted.': 'Beiträge von Feeds können nur als gelesen markiert oder gelöscht werden.',
   'That is not an OPML file.': 'Das ist keine OPML-Datei.',
-  // identities.js, keychain.js, keys.ts, pgp.js, smime.js, send.js: signing and encrypting.
   '{address} is not an address {account} can send from.': '{address} ist keine Adresse, von der {account} senden kann.',
   'Couldn’t ask the Keychain: {error}': 'Der Schlüsselbund konnte nicht gefragt werden: {error}',
   'The Keychain took too long to answer.': 'Der Schlüsselbund hat zu lange nicht geantwortet.',
@@ -537,13 +499,11 @@ export const GERMAN = {
   'The certificate is for {addresses}, so it can’t sign mail from {address}. Send it unsigned.':
     'Das Zertifikat ist für {addresses}, darum kann es keine E-Mails von {address} signieren. Sende sie unsigniert.',
   'Add at least one recipient.': 'Füge mindestens einen Empfänger hinzu.',
-  // protect.js: the line that goes in the clear with a password-protected message.
   'The message is in the attached Message.pdf, and the files with it.': 'Die Nachricht steht in der angehängten Message.pdf, die Dateien dazu im Anhang.',
   'The message is in the attached Message.pdf.': 'Die Nachricht steht in der angehängten Message.pdf.',
   'They open with the password I’m sending you another way.': 'Sie öffnen sich mit dem Passwort, das ich dir auf anderem Weg schicke.',
   'It opens with the password I’m sending you another way.': 'Sie öffnet sich mit dem Passwort, das ich dir auf anderem Weg schicke.',
   'Files.zip opens with 7-Zip or The Unarchiver; the Mac’s and Windows’ own can’t open it.': 'Files.zip öffnet sich mit 7-Zip oder The Unarchiver; die von Mac und Windows können es nicht öffnen.',
-  // index.js: the window's own requests, and signing in, in a tab of the browser.
   'An IMAP account’s tasks show with its calendars.': 'Die Aufgaben eines IMAP-Kontos stehen bei seinen Kalendern.',
   'You are signed in': 'Du bist angemeldet',
   'Not everything Dispatch asked for was allowed. The account’s settings in Dispatch list what is missing, and ask for it again:':
@@ -596,7 +556,6 @@ export const GERMAN = {
   'Saving as PDF is only in the app.': 'Als PDF speichern geht nur in der App.',
   'There is no conversation to summarize.': 'Es gibt keine Konversation zum Zusammenfassen.',
   'There is no text to translate.': 'Es gibt keinen Text zum Übersetzen.',
-  // translation/apple.ts: Apple's translation on this Mac.
   'Couldn’t ask Apple’s translation: {error}': 'Apples Übersetzung konnte nicht gefragt werden: {error}',
   'Apple’s translation took too long.': 'Apples Übersetzung hat zu lange gebraucht.',
   'Apple’s translation gave no answer.': 'Apples Übersetzung hat keine Antwort gegeben.',
@@ -611,9 +570,7 @@ export const GERMAN = {
   'The server can’t be reached.': 'Der Server ist nicht erreichbar.',
   'Something went wrong.': 'Etwas ist schiefgegangen.',
   'That certificate isn’t in the Keychain any more.': 'Dieses Zertifikat ist nicht mehr im Schlüsselbund.',
-  // kept.js
   'A kept draft needs an ID.': 'Ein aufbewahrter Entwurf braucht eine ID.',
-  // mail.ts, mailbox.js, mailfiles.js, outbox.js, sieve.js, sources.js, sync.js: mail, its folders, filters and auto-reply.
   '{host} has too many connections open for {account} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.':
     '{host} hat gerade zu viele Verbindungen für {account} offen, von Dispatch und den anderen Apps und Geräten, die es lesen. Versuch es in ein paar Minuten noch einmal.',
   '{host} has a passing problem and didn’t send this message. Try again in a few minutes.':
@@ -701,10 +658,8 @@ export const GERMAN = {
   'The Sieve server answered {status}.': 'Der Sieve-Server hat mit {status} geantwortet.',
   'The Sieve server did not answer.': 'Der Sieve-Server hat nicht geantwortet.',
   '{account} can’t be reached.': '{account} ist nicht erreichbar.',
-  // sealing.js: a Dispatch server, as the Docker image runs it.
   'A password was sealed elsewhere, as on a Mac, and doesn’t open here: add the account again.':
     'Ein Passwort wurde anderswo versiegelt, etwa auf einem Mac, und öffnet sich hier nicht: Füg das Konto noch einmal hinzu.',
-  // oauth.js: signing in with Google or Microsoft.
   '{provider} sign-in is not set up yet; the README says how.': 'Die Anmeldung bei {provider} ist noch nicht eingerichtet; die README sagt, wie.',
   'This sign-in has expired. Start it again in Dispatch.': 'Diese Anmeldung ist abgelaufen. Starte sie in Dispatch noch einmal.',
   '{provider} hasn’t allowed it. At work or school, your organisation’s admin may have to approve it first.':
@@ -716,7 +671,6 @@ export const GERMAN = {
   'The sign-in was refused.': 'Die Anmeldung wurde abgelehnt.',
   'Called off': 'Abgebrochen',
   '{provider} has signed Dispatch out of this account. Sign in again.': '{provider} hat Dispatch von diesem Konto abgemeldet. Melde dich noch einmal an.',
-  // reminders.ts and spotlight.js: the helpers that ask macOS.
   'Couldn’t ask Reminders: {error}': 'Erinnerungen konnten nicht gefragt werden: {error}',
   'Reminders took too long to answer.': 'Erinnerungen haben zu lange nicht geantwortet.',
   'Reminders gave no answer.': 'Erinnerungen haben keine Antwort gegeben.',
@@ -725,14 +679,11 @@ export const GERMAN = {
   'Spotlight took too long to answer.': 'Spotlight hat zu lange nicht geantwortet.',
   'Spotlight gave no answer.': 'Spotlight hat keine Antwort gegeben.',
   'Spotlight refused.': 'Spotlight hat abgelehnt.',
-  // save-contact.js
   'That isn’t an address to save.': 'Das ist keine Adresse, die gespeichert werden kann.',
   'Only Google and Microsoft accounts have contacts Dispatch can add to.': 'Nur Google- und Microsoft-Konten haben Kontakte, zu denen Dispatch hinzufügen kann.',
   '{name} is among your contacts already.': '{name} ist schon unter deinen Kontakten.',
-  // settings-file.ts
   'This isn’t a settings file Dispatch exported.': 'Das ist keine Einstellungsdatei, die Dispatch exportiert hat.',
   'This file is from a newer Dispatch. Update Dispatch to import it.': 'Diese Datei stammt von einem neueren Dispatch. Aktualisiere Dispatch, um sie zu importieren.',
-  // tasks.js and todos.js
   'That list no longer exists.': 'Diese Liste gibt es nicht mehr.',
   '{list} is deleted where it is kept.': '{list} wird dort gelöscht, wo sie geführt wird.',
   'Give the list a name.': 'Gib der Liste einen Namen.',
@@ -768,16 +719,12 @@ export const GERMAN = {
   'the task it is a step of is not there': 'die Aufgabe, deren Schritt sie ist, ist nicht da',
   'it is no longer there': 'sie ist nicht mehr da',
   'That task is no longer in its list.': 'Diese Aufgabe ist nicht mehr in ihrer Liste.',
-  // templates.js
   'A template needs a name.': 'Eine Vorlage braucht einen Namen.',
   'There is a template called ;{name} already.': 'Es gibt schon eine Vorlage namens ;{name}.',
-  // public-only.js
   'That address is inside your own network.': 'Diese Adresse liegt in deinem eigenen Netzwerk.',
-  // unsubscribe.js
   'Its unsubscribe link points into your own network, so Dispatch did not follow it.': 'Ihr Abmeldelink zeigt in dein eigenes Netzwerk, darum ist Dispatch ihm nicht gefolgt.',
   'The sender refused the unsubscribe ({status}).': 'Der Absender hat die Abmeldung abgelehnt ({status}).',
   'The sender did not answer the unsubscribe.': 'Der Absender hat auf die Abmeldung nicht geantwortet.',
-  // voice.ts and whisper.js: dictation.
   'Speech recognition couldn’t start: {error}': 'Die Spracherkennung konnte nicht starten: {error}',
   'Dictation stopped.': 'Das Diktieren wurde beendet.',
   'Dispatch doesn’t know that speech provider.': 'Dispatch kennt diesen Sprachanbieter nicht.',
@@ -795,7 +742,6 @@ export const GERMAN = {
   'Whisper stopped ({code}).': 'Whisper wurde beendet ({code}).',
   'Whisper couldn’t start: {error}': 'Whisper konnte nicht starten: {error}',
   'Whisper took too long to start.': 'Whisper hat zu lange zum Starten gebraucht.',
-  // Groups and shared mailboxes.
   'Microsoft hasn’t allowed Dispatch to open shared mailboxes for this account.': 'Microsoft hat Dispatch nicht erlaubt, für dieses Konto geteilte Postfächer zu öffnen.',
   'Microsoft hasn’t allowed Dispatch to open shared mailboxes for this account yet.': 'Microsoft hat Dispatch noch nicht erlaubt, für dieses Konto geteilte Postfächer zu öffnen.',
   'Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.': 'Deine Organisation lässt dich nicht von {address} senden. Ein Exchange-Admin kann dir dafür „Senden als“ oder „Senden im Auftrag von“ erlauben.',
@@ -847,7 +793,6 @@ export const GERMAN = {
   'Spam folder': 'Spam',
   'Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.': 'Dispatch darf die Kalender geteilter Postfächer noch nicht lesen. Melde dich dafür erneut bei dem Konto an, über das es geöffnet wird.',
   'A shared mailbox has no tasks of its own in Dispatch.': 'Ein geteiltes Postfach hat in Dispatch keine eigenen Aufgaben.',
-  // trust/phishing.ts: why a message may not be from whom it claims.
   This: 'Diese E-Mail',
   'The message forwarded here': 'Die hier weitergeleitete E-Mail',
   'The message attached here': 'Die hier angehängte E-Mail',
@@ -866,7 +811,6 @@ export const GERMAN = {
   'The password is in the message.': 'Das Passwort steht in der E-Mail.',
   'You write to {name} at {addresses}, not at {address}.': 'Du schreibst {name} an {addresses}, nicht an {address}.',
   'Nothing confirms that this came from {domain}.': 'Nichts bestätigt, dass sie von {domain} kommt.',
-  // calendar/bookpage.ts: the booking page, in its visitor's language.
   'Book time': 'Termin buchen',
   'Book time with': 'Termin buchen mit',
   'Book time with {name}': 'Termin mit {name} buchen',
@@ -920,7 +864,6 @@ const TABLES: Record<Language, Table> = { en: {}, de: GERMAN }
 let current: Language = 'en'
 let picked: string | undefined
 
-/** Sets the language: 'en' or 'de', else the system's chosen from `preferred` (for 'system' or undefined). Returns it. */
 export function setLanguage(language: string | undefined, preferred: string[] = []) {
   picked = language
   current = isLanguage(language) ? language : systemLanguage(preferred)
@@ -931,8 +874,6 @@ export const language = () => current
 
 export const locale = () => pickedLocale(picked)
 
-/** Translates `text` into the current language and fills `{name}` placeholders from `vars`; a `context` picks its translation there. */
 export const t = (text: string, vars?: Vars, context?: string) => say(TABLES[current], text, vars, context)
 
-/** Translates `one` or `other` depending on `n`, filling `{n}` and `vars`. */
 export const tn = (n: number, one: string, other: string, vars?: Vars, context?: string) => t(n === 1 ? one : other, { n, ...vars }, context)

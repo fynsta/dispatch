@@ -1,7 +1,3 @@
-/*
- * Dispatch's styles, in the order they apply: a file for each part of the app, which a rule later in the list wins over
- * one before it of the same weight. base.css has the design language: its tokens, and the dark scheme.
- */
 @import './styles/base.css';
 @import './styles/head.css';
 @import './styles/rail.css';

@@ -1,11 +1,6 @@
-// Dictation, ⌘D: a reply said rather than typed, in the conversation's language, Anna's name spelled as she spells it
-// though heard as "Ana", a spoken command, "lösch das", and Tidy up. Dictation hears the tone speak() sounds, and the
-// seed's `voice.phrases` say what each phrase is heard as.
-// Film it with SPEED=1: the audio keeps real time, which the page's faster clock would outrun.
 async ({ sleep, $, say, press, keydown, keyHere, click, row, speak, sent }) => {
   const seen = []
   const strip = () => $('.dictation')?.textContent.replace(/\s+/g, ' ').trim() ?? 'no strip'
-  // What is written above the signature, read without moving the caret, as top() would.
   const text = () => $('.composer .rich-text').value.split('\n\n--')[0]
 
   await say('Dictation: say a reply instead of typing it', 2000)

@@ -1,6 +1,3 @@
-// Finding a site's feeds: its address pasted into Subscribe follows its only feed at once, or lists every feed it
-// offers, those followed already marked, for ↵ to follow the one picked. The seed's feeds are served on this Mac by
-// feeds.mjs; the first's site names all three, the second's only its own.
 async ({ sleep, until, $, say, press, keyHere, servers, paletteItems }) => {
   const seen = []
   const input = () => $('.palette-input input')

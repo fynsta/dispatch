@@ -1,5 +1,3 @@
-// People with a head like the calendar's and Tasks': the title with how many, the field that finds someone, All or only
-// the saved contacts (Google's and Outlook's), and the address books' settings beside them.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, shot }) => {
   const seen = []
   const contacts = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)

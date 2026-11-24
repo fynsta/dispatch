@@ -19,42 +19,21 @@ import { dayKey } from '../../../server/text/dates.ts'
 import { eventDraft, movable } from '../../../server/calendar/drafted.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/*
- * Creating and changing events: quick entry from a typed line ("Lunch with Anna tomorrow 12:30 at Café Rosa"), the full
- * editor, and the confirmations before changing or deleting (for repeating events: this one, this and following, or all).
- * `useEventActions` holds the dialogs, shared by the calendar, the day panel beside the mail and the palette.
- */
-
-/** An event opened for editing or copying, with its booking mail if any. */
 type Opened = CalendarEvent & { booked?: Booking }
 
 export type EventActions = {
-  /** Creates an event from a typed line, or opens the editor prefilled from `draft`. */
   create: (draft?: Partial<EventDraft> & { calendar?: string }, editor?: boolean) => void
   edit: (id: string) => void
-  /**
-   * Deletes an event after confirming. `now` skips the confirmation (as Outlook removes a cancelled meeting) and, for a
-   * repeating event, deletes only this occurrence; `then` runs afterwards. Without `then`, the mail that cancelled a
-   * meeting is marked done with it.
-   */
   remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, how?: { now?: boolean; then?: () => void }) => void
-  /** Answers an invitation; `tell` false skips notifying the organizer. */
   answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: Rsvp, tell?: boolean) => void
-  /** Moves or resizes an occurrence by dragging; `allDay` moves an all-day event to other days. */
   move: (o: Occurrence, start: Date, end: Date, allDay?: boolean) => Promise<boolean>
-  /** Makes a timed occurrence end at `end` by dragging its bottom edge. */
   resize: (o: Occurrence, end: Date) => Promise<boolean>
-  /** Copies an event to another time (⌥-drag) as a one-off, in its own calendar if writable. */
   copy: (o: Pick<Occurrence, 'id'>, start: Date, end: Date) => Promise<boolean>
-  /** Opens the editor prefilled with a copy of the event. */
   duplicate: (id: string) => void
-  /** Asks which other calendar to move the event, all of it, into. */
   moveTo: (id: string) => void
-  /** Makes events from `drafts` at once, without the editor, in the main calendar of `account` (whose mail booked them). */
   makeAll: (drafts: Partial<EventDraft>[], account: string) => void
 }
 
-// Confirmation prompts for changing or answering repeating events, by action.
 const ASKS = {
   delete: phrase('Delete {event}?'),
   move: phrase('Move {event}?'),
@@ -64,7 +43,6 @@ const ASKS = {
   tentative: phrase('Say maybe to {event}?'),
   declined: phrase('Say no to {event}?'),
 }
-// How it repeats is never one occurrence's alone, and an answer is to one or all.
 const OFFERED: Partial<Record<keyof typeof ASKS, Which[]>> = {
   repeat: ['following', 'all'],
   accepted: ['all', 'one'],
@@ -72,7 +50,6 @@ const OFFERED: Partial<Record<keyof typeof ASKS, Which[]>> = {
   declined: ['all', 'one'],
 }
 
-/** Asks which occurrences of a repeating event to change or delete: T this one, F this and following, A all, Esc none. `offered` limits the choices (the rule itself can't change for one occurrence only). */
 function AskWhich({
   title,
   question,
@@ -113,15 +90,11 @@ type Dialog =
   | { name: 'which'; title: string; question: string; offered?: Which[]; onPick: (which: Which) => void; onCancel: () => void }
   | { name: 'confirm'; title: string; detail: string; confirm: string; onConfirm: () => void }
 
-/** The calendar's event operations and their dialogs; `notify` reports results and errors. The calendar reloads on the server's change event. */
 export function useEventActions({ calendars, accounts, notify, choose }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void; choose: (commands: Command[], placeholder: string) => void }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  // The time of a new event, drawn while the editor is open and, once `made`, until the calendar has loaded it (`settle`),
-  // so the event doesn't vanish in between (e.g. after dragging over empty time).
   const [pending, setPending] = useState<Pending | null>(null)
   useEffect(() => {
     if (!pending?.made) return
-    // Give up if the event never loads (e.g. its calendar is hidden).
     const timer = setTimeout(() => setPending(null), 8000)
     return () => clearTimeout(timer)
   }, [pending?.made])
@@ -133,10 +106,6 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
   const named = (o: { summary: string }) => t('“{summary}”', { summary: o.summary || t('Untitled event') })
   const failed = (what: string) => (e: unknown) => notify(`${what}: ${(e as Error).message}`)
 
-  /**
-   * Runs `act` for the occurrences the user picks from those OFFERED (this, following, all), asking first for a
-   * repeating event; returns its result, or false if cancelled.
-   */
   const which = <T,>(o: { summary: string; repeats: boolean }, ask: keyof typeof ASKS, act: (which: Which) => T): Promise<T | false> =>
     o.repeats
       ? new Promise((resolve) =>
@@ -161,7 +130,6 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     notify(name ? t('Made {event} in {calendar}', { event, calendar: name }) : t('Made {event}', { event }))
   }
 
-  /** A new-event draft copied from an event, in the event's calendar while writable. */
   const copyOf = (event: Opened): Partial<EventDraft> & { calendar?: string } => ({
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
     ...eventDraft(event, event.booked),
@@ -174,7 +142,6 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .catch(() => event),
     )
 
-  /** Gives an occurrence another time, asking first which occurrences (`ask`) for a repeating one, and says `done`; resolves to whether it did. */
   const retime = (o: Occurrence, ask: 'move' | 'change', time: { start: string; end: string; allDay: boolean }, done: string) =>
     which(o, ask, (w) =>
       call('PATCH /api/event', { id: o.id, which: w, ...time })
@@ -195,7 +162,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .then((event) =>
           !event.writable
             ? notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
-            : // Google doesn't let other apps change Gmail-made events: edit a new event of the user's own in its place.
+            :
               event.fromGmail
               ? setDialog({ name: 'editor', event: null, draft: copyOf(event), replaces: event })
               : setDialog({ name: 'editor', event, draft: null }),
@@ -205,7 +172,6 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
       call('GET /api/event', { id: o.id })
         .then((event) => {
           if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
-          // Deleting an invitation declines it instead, unless it was cancelled.
           if (!event.mine && !event.cancelled) {
             if (event.answer === 'declined') return notify(t('You already said no to {event}. Only {organizer} can delete it.', { event: named(event), organizer: organizerOf(event) }))
             return setDialog({
@@ -316,7 +282,6 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         onSave={async (calendar, draft, patch) => {
           const event = dialog.event
           const replaced = dialog.replaces
-          // A copy keeps the link to its source mail, which the editor doesn't show.
           const made = { ...draft, ...(dialog.draft?.mail && { mail: dialog.draft.mail }) }
           if (replaced) {
             await make(calendar, made)
@@ -326,7 +291,6 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           const changed = { ...patch, ...(calendar !== event.calendar && { calendar }) }
           if (!Object.keys(changed).length) return
           const save = (w: Which) => call('PATCH /api/event', { id: event.id, which: w, ...changed }).then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
-          // Ask after the editor closes (it closes on save). Moving takes the whole series, so needs no asking.
           if (event.repeats && Object.keys(patch).length && !changed.calendar) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', (w) => save(w).catch(failed(t('The event was not saved')))))
           else await save('all')
         }}

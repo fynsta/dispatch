@@ -11,7 +11,6 @@ const files = shownFiles(summary, [
   { index: 3, filename: 'beach.jpg', contentType: 'image/jpeg', size: 4096 },
 ])
 
-/** A picture 2000 by 1000 pixels in a box 800 by 600, laid out as Chromium would: fitted, it is 800 wide. */
 function laidOut(img: HTMLElement) {
   const box = img.parentElement!
   Object.defineProperties(img, { naturalWidth: { value: 2000 }, naturalHeight: { value: 1000 } })

@@ -5,10 +5,6 @@ import { repeatOf } from '../typedTimes'
 import { endOf } from '../../../server/calendar/rrule.ts'
 import { repeatChoices, repeatText, sameRule } from './repeat'
 
-/**
- * Picks how an event or a task starting `start` repeats: the usual rules from its start, none, or one typed such as "every
- * 3 days". What it does now (`rule`) comes first, so ↵ keeps it.
- */
 export function RepeatPicker({ title, start, rule, onPick, onClose }: { title: string; start: Date; rule: string | null; onPick: (rule: string | null) => void; onClose: () => void }) {
   const option = (value: string | null, label = value ? repeatText(value, { start }) : t('Doesn’t repeat')): Option<string | null> => ({ label, value })
   const usual = [...repeatChoices(start).map(([value, label]) => option(value, label)), option(null)]

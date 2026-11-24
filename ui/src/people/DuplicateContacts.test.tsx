@@ -26,7 +26,6 @@ function setup(groups: DuplicateGroup[]) {
   render(<DuplicateContacts accounts={[gmail]} version={0} onMerged={onMerged} onClose={() => {}} />)
   return { server, onMerged }
 }
-// fireEvent sends `key` alone, where a keyboard sends keyCode too; the sheet reads only `key`.
 const key = (k: string) => fireEvent.keyDown(screen.getByRole('dialog'), { key: k })
 const fates = () => [...document.querySelectorAll('.contact-merge-where > :last-child')].map((f) => f.textContent)
 const kept = () => document.querySelector('.contact-merge-kept strong')?.textContent

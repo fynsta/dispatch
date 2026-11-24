@@ -1,18 +1,9 @@
 #!/usr/bin/env node
-/*
- * A stand-in for dispatch-keychain (native/keychain/), for tests and demos, which may not open the user's own
- * Keychain: the same commands, answered from a JSON file that DISPATCH_FAKE_KEYCHAIN names, { identities: [{
- * certificate: base64 DER, key: base64 PKCS#8 DER }], others: [base64 DER], deny } where `deny` makes every use of a key fail as macOS does
- * when the user says no. It counts uses in `uses`, which tests read.
- *
- * DISPATCH_KEYCHAIN_HELPER=test/fake-keychain.ts runs it in place of the helper; `keychainFile` makes such a file.
- */
 import { constants, createPrivateKey, createSign, privateDecrypt } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import forge from 'node-forge'
 import { answer, refuse, request } from './helper-stand-in.ts'
 
-/** Writes a file the stand-in answers from, with `identities`, each { certificate, key } as DER buffers. */
 export function keychainFile(file, identities = [], { deny = false, others = [] } = {}) {
   writeFileSync(file, JSON.stringify({ identities: identities.map((i) => ({ certificate: i.certificate.toString('base64'), key: i.key.toString('base64') })), others: others.map((c) => c.toString('base64')), deny, uses: 0 }, null, 2))
   return file
@@ -37,7 +28,6 @@ function main() {
   }
   if (command === 'decrypt') {
     if (asked.algorithm === 'pkcs1') {
-      // Node refuses PKCS #1 v1.5 decryption where its OpenSSL is old.
       const rsa = forge.pki.privateKeyFromAsn1(forge.asn1.fromDer(forge.util.createBuffer(Buffer.from(identity.key, 'base64').toString('binary'))))
       return answer({ data: Buffer.from(rsa.decrypt(data.toString('binary'), 'RSAES-PKCS1-V1_5'), 'binary').toString('base64') })
     }

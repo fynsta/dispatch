@@ -1,6 +1,3 @@
-// A link in a feed's item shows what its page says of itself once the pointer rests on it: Wikipedia's articles and a
-// GitHub repository load from the web; a link through a click tracker only says where it goes, as loading it would
-// count as a click.
 async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const frame = () => $('.reader iframe')

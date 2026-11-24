@@ -1,4 +1,3 @@
-// Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
 import { calendarOf, text } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
@@ -23,19 +22,16 @@ export async function subscriptionChanges(subscription: Subscription, calendar: 
   return { ...fromFile(fetched, read), cursor: fetched.etag }
 }
 
-/** Follows a subscription that moved for good at its new address, unless that address is followed already. */
 function follow(subscription: Subscription, moved: string) {
   const { subscriptions } = calendarChoices()
   if (subscriptions.some((s) => s.url === moved)) return
   saveCalendarChoices({ subscriptions: subscriptions.map((s) => (s.id === subscription.id ? { ...s, url: moved } : s)) })
 }
 
-/** A subscription's calendar is a single resource; the file may carry its own name and color. */
 export function fromFile(fetched: Pick<Fetched, 'body' | 'etag'>,{ calendar }: { calendar: Component }) {
   return { name: text(calendar, 'X-WR-CALNAME') || null, color: hexColor(text(calendar, 'X-APPLE-CALENDAR-COLOR')), all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
 }
 
-/** Fetches a calendar the user subscribed to as text. With the previous `etag`, returns `unchanged` on a 304. */
 export function get(url: string, { etag }: { etag?: string | null } = {}) {
   return getPage(url, { etag, accept: 'text/calendar, */*;q=0.1', agent: AGENT, largest: LARGEST, own: url })
 }

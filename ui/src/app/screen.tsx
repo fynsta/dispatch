@@ -5,19 +5,11 @@ import { useData } from './data'
 import type { Overlay, Shared, Undo } from './shared'
 import { useToasting } from './toast'
 
-/*
- * The open dialog, menu or palette (`overlay`) and the undo stack (newest last) that Z pops.
- * Read through `useScreen`.
- */
-
 export type Screen = {
   overlay: Overlay
   setOverlay: Dispatch<SetStateAction<Overlay>>
-  /** Opens Settings on a section; `start` picks the Accounts page for adding an account or one account's settings. */
   openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) => void
-  /** Pushes an undo for Z. */
   remember: (undo: Undo) => void
-  /** Drops an undo that can no longer run, e.g. for a message that was sent. */
   forget: (undo: Undo) => void
   undoLast: () => Promise<void>
 }
@@ -30,7 +22,6 @@ export function useScreen(): Screen {
   return screen
 }
 
-/** The accounts, settings, notify, overlay and undo helpers that most screen parts need. */
 export function useShared(): Shared {
   const { accounts, accountOf, settings, setSettings, saveSettings, notify, k } = useData()
   const { setOverlay, openSettings, remember } = useScreen()

@@ -1,5 +1,3 @@
-// Esc ends a tour, once nothing else takes it: Esc first goes back from the conversation the tour had opened, then
-// ends the tour.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, pointAt }) => {
   const seen = []
   const card = () => ($('.tour-card') ? `${$('.tour-card .muted')?.textContent} ${$('.tour-card h3')?.textContent}` : 'no tour')

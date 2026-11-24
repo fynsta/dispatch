@@ -8,25 +8,19 @@ import { failsWith, linesOf, streamed, type Context } from './shared.ts'
 import type { App, Routes } from '../api/voice.js'
 import type { Handler } from '../api/routes.js'
 
-/** Routes for dictation: settings, engines and models, and listening sessions. */
 export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
-  // Dictation (⌘D): Settings → Writing → Dictation, its prerequisites and the sessions that transcribe the page's audio
-  // (voice.ts). GET first refreshes Apple's recognition status where the helper exists.
   app.get('/api/voice', async (req, res) => {
     await voice.appleStatus()
     res.json(voice.state())
   })
   app.put('/api/voice', (req, res) => res.json(voice.change(req.body)))
 
-  // The speech provider's models; a successful listing shows the key works.
   app.post('/api/voice/check', async (req, res) => res.json({ models: await failsWith(400, voice.providerModels) }))
 
-  // Requests microphone access (the system prompts the first time where it prompts), then, for Apple's recognition before
-  // macOS 26 (SFSpeechRecognizer), speech-recognition access, which macOS also asks once; SpeechAnalyzer needs neither.
-  // Each result is 'granted', 'denied', 'restricted' or 'not-determined'.
   app.post('/api/voice/microphone', async (req, res) => {
     const microphone = desktop?.microphone ? await desktop.microphone() : 'granted'
     let recognition = null
+    // SpeechAnalyzer (macOS 26) needs no speech-recognition access, only SFSpeechRecognizer does.
     if (microphone === 'granted' && voice.state().engine === 'apple') {
       const status = await voice.appleStatus()
       if (status?.engine === 'recognizer') recognition = status.authorized === 'notDetermined' ? await voice.authorize() : status.authorized
@@ -34,20 +28,17 @@ export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
     res.json({ microphone, recognition })
   })
 
-  // Opens the system settings for the microphone, or (on a Mac) for speech recognition, after access was refused.
   app.post('/api/voice/system-settings', (req, res) => {
     const pane = privacyPane(req.body?.what === 'recognition' ? 'recognition' : 'microphone')
     if (pane) openExternal?.(pane)
     res.json({})
   })
 
-  // Removes one of Whisper's models from this computer.
   app.delete('/api/voice/models/:model', (req, res) => {
     whisper.remove(req.params.model)
     res.json(voice.state())
   })
 
-  // Downloads Whisper's model ({ model }) or Apple's model for a language ({ language }); streams { progress } lines, then { done }.
   app.post('/api/voice/download', (req, res) =>
     streamed(res, 'voice: could not download', async (say, signal) => {
       let last = 0
@@ -56,9 +47,6 @@ export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
     }),
   )
 
-  // A session streams { id, engine, language }, then one line per result ({ volatile }, { final }, { notice }, { error }),
-  // and { stopped } at the end. The page posts audio to /api/voice/:id/audio as it records and calls /stop when done;
-  // dropping this request ends the session.
   app.post('/api/voice/listen', async (req, res) => {
     const say = linesOf(res)
     const started = voice.listen(req.body ?? {}, say)
@@ -70,7 +58,7 @@ export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
     res.end()
   })
 
-  // Express's body parser is typed for Express's own request type, so cast it to the route's handler type.
+  // Express's body parser is typed for Express's own request type.
   const audioBody = express.raw({ type: () => true, limit: '4mb' }) as unknown as Handler<'/api/voice/:id/audio', Routes['POST /api/voice/:id/audio']>
   app.post('/api/voice/:id/audio', audioBody, (req, res) => {
     const session = voice.sessionOf(req.params.id)

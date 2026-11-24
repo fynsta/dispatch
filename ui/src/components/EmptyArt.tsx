@@ -1,15 +1,11 @@
 import type { ReactNode } from 'react'
 
-/** What a list is empty of; each kind has a small drawing in the welcome screen's style. */
 export type EmptyKind = 'inbox' | 'drafts' | 'sent' | 'done' | 'spam' | 'trash' | 'snoozed' | 'starred' | 'folder' | 'search' | 'people' | 'calendar' | 'tasks'
 
-/** Drawing kind for a folder role; custom and unknown folders get the open folder. */
 export const emptyKindOf = (role: string | null | undefined): EmptyKind => ({ inbox: 'inbox', sent: 'sent', drafts: 'drafts', archive: 'done', spam: 'spam', trash: 'trash', snoozed: 'snoozed', starred: 'starred' } as Record<string, EmptyKind>)[role ?? ''] ?? 'folder'
 
-/** Path of a four-pointed sparkle centred on x, y; r is the distance to each point. */
 const sparkle = (x: number, y: number, r: number) => `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`
 
-/** Path of a five-pointed star centred on x, y with outer radius R and inner radius r. */
 function star(x: number, y: number, R: number, r: number) {
   const points = Array.from({ length: 10 }, (_, i) => {
     const angle = ((-90 + i * 36) * Math.PI) / 180
@@ -19,7 +15,6 @@ function star(x: number, y: number, R: number, r: number) {
   return `M${points.join('L')}Z`
 }
 
-/** Sparkles that twinkle in turn; each entry is [x, y, r]. */
 const Sparks = ({ at }: { at: [number, number, number][] }) => (
   <>
     {at.map(([x, y, r], i) => (
@@ -31,7 +26,6 @@ const Sparks = ({ at }: { at: [number, number, number][] }) => (
 const Ground = ({ rx = 42 }: { rx?: number }) => <ellipse className="ground" cx="80" cy="106" rx={rx} ry="6" />
 
 const ART: Record<EmptyKind, ReactNode> = {
-  // An envelope with a Dispatch stamp on its corner.
   inbox: (
     <>
       <Ground />
@@ -52,7 +46,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[26, 40, 5], [138, 74, 4], [44, 20, 3]]} />
     </>
   ),
-  // A page with a few lines and a dotted one still to write, and a pencil leaning on it.
   drafts: (
     <>
       <Ground />
@@ -70,7 +63,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[30, 36, 4], [134, 30, 3]]} />
     </>
   ),
-  // A paper plane, off, with a dotted loop behind it.
   sent: (
     <>
       <Ground rx={34} />
@@ -84,7 +76,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[134, 78, 4], [24, 40, 3]]} />
     </>
   ),
-  // The archive box, tidy, with a check on its corner.
   done: (
     <>
       <Ground />
@@ -98,7 +89,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[28, 44, 4], [140, 76, 3], [50, 18, 3]]} />
     </>
   ),
-  // A shield with a check: nothing slipped through.
   spam: (
     <>
       <Ground rx={36} />
@@ -109,7 +99,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[30, 46, 4], [132, 36, 5], [126, 84, 3]]} />
     </>
   ),
-  // A bin with its lid just off, and everything shining.
   trash: (
     <>
       <Ground />
@@ -124,7 +113,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[34, 34, 5], [130, 60, 4], [122, 26, 3]]} />
     </>
   ),
-  // A moon, asleep.
   snoozed: (
     <>
       <Ground rx={34} />
@@ -136,7 +124,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[30, 30, 4], [24, 84, 3], [140, 96, 3]]} />
     </>
   ),
-  // A star, in the star's gold.
   starred: (
     <>
       <Ground rx={34} />
@@ -146,7 +133,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[30, 36, 5], [134, 40, 4], [128, 90, 3]]} />
     </>
   ),
-  // A folder, open and empty.
   folder: (
     <>
       <Ground />
@@ -157,7 +143,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[28, 30, 4], [136, 36, 4], [96, 22, 3]]} />
     </>
   ),
-  // A magnifying glass with a question in it, finding nothing.
   search: (
     <>
       <Ground rx={34} />
@@ -172,7 +157,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[28, 34, 4], [136, 44, 3], [120, 20, 3]]} />
     </>
   ),
-  // Two people, one drawn only in dashes: who is yet to write to.
   people: (
     <>
       <Ground />
@@ -189,7 +173,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[30, 30, 4], [138, 36, 3]]} />
     </>
   ),
-  // A calendar page on its rings, one day marked.
   calendar: (
     <>
       <Ground />
@@ -203,7 +186,6 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[28, 40, 4], [138, 70, 4], [128, 18, 3]]} />
     </>
   ),
-  // A list with its first task ticked off and the last still to write.
   tasks: (
     <>
       <Ground />
@@ -231,10 +213,6 @@ export function EmptyArt({ kind, emptied }: { kind: EmptyKind; emptied?: boolean
   )
 }
 
-/**
- * An empty list or view: the drawing with a line of text under it, then an optional `detail` line and `action` button.
- * `emptied` marks a list the user just emptied.
- */
 export function Empty({ kind, emptied, children, detail, action, className }: { kind: EmptyKind; emptied?: boolean; children: ReactNode; detail?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={className ? `empty ${className}` : 'empty'}>

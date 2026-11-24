@@ -6,7 +6,6 @@ import { dueText, remindTimes, snoozes } from './tasks'
 import type { Task } from '../../../server/api/tasks.js'
 import { dayKey } from '../../../server/text/dates.ts'
 
-/** Picker for a due date: today, tomorrow, the weekend, next week, none, or a typed day or time such as "fri 10:00". */
 export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {
   const now = new Date()
   return (
@@ -26,13 +25,11 @@ export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (
   )
 }
 
-/** A due or remind time to pick, with its full date and time as the hint, or as the label for a typed one. */
 const timeOption = (label: string, value: string | null, now: Date): Option<string | null> => {
   const full = value ? dueText(value, now) : undefined
   return { label: label || full!, value, hint: full }
 }
 
-/** Picker for a reminder: at the due time (if timed), that day's morning, this evening, tomorrow morning, none, or a typed time such as "fri 9:00". */
 export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: string | null) => void; onClose: () => void }) {
   const now = new Date()
   return (

@@ -7,7 +7,6 @@ import { fetchFrom, retryAfter, UPLOADING } from '../net/reach.ts'
 
 const UPLOAD = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart'
 
-/** Gmail's thread ID for the message with Message-ID `id`; null if the account has no such message. */
 async function threadOf(account: Account, id: string): Promise<string | null> {
   const q = idQuery(id)
   const { messages } = await gmail(account, `messages?${new URLSearchParams({ q, maxResults: '1', includeSpamTrash: 'true' })}`)
@@ -15,13 +14,7 @@ async function threadOf(account: Account, id: string): Promise<string | null> {
 }
 
 
-/**
- * Sends `raw` MIME from the Gmail account over HTTPS, which works on networks that block SMTP ports. Gmail reads the
- * recipients (Bcc included) from the headers, strips the Bcc line from delivered copies and files a copy in Sent. A reply
- * (`inReplyTo`) joins the original's conversation, which requires its thread ID. The message is sent as multipart raw
- * MIME, up to Gmail's 35 MB; a JSON body would need base64. Gmail replaces the message's Message-ID with one of its
- * own, which this resolves to, or to undefined when it can't be read.
- */
+// Gmail replaces the message's Message-ID with one of its own.
 export async function sendGmail(account: Account, raw: Buffer, { inReplyTo }: { inReplyTo?: string } = {}): Promise<string | undefined> {
   const threadId = inReplyTo ? await threadOf(account, inReplyTo).catch(() => null) : null
   const boundary = `dispatch-${randomUUID()}`

@@ -1,14 +1,10 @@
-// A forward shows the mail it passes on as a card: who it was from, to whom and when, then the mail as it was; a forward
-// in a forward nests. The card's sender opens their panel. A message you forward yourself shows the same way in Sent.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, top, field, pointAt, sent }) => {
   const seen = []
   const frame = () => $('.reader-message iframe.mail')?.contentDocument
-  // Each card's head as it reads, in the frame (HTML mail) or the reader (plain text).
   const cardIn = (root) => {
     const heads = [...(root?.querySelectorAll('.dispatch-forwarded-head, .forwarded-card-head') ?? [])]
     return heads.map((h) => h.textContent.replace(/\s+/g, ' ').trim()).join(' › ') || 'no card'
   }
-  // Each row as the list shows it: subject, whom the forwarded mail is from, and its line.
   const rows = () => [...document.querySelectorAll('.list-row')].map((r) => [r.querySelector('.subject'), r.querySelector('.list-origin'), r.querySelector('.snippet')].map((e) => e?.textContent ?? '–').join(' | '))
   try {
     await until('the mail', () => row(/Room booking/))
@@ -20,7 +16,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, top,
     seen.push(`Lea's forward: ${cardIn(frame())}; header text left: ${/Forwarded message/.test(frame()?.body.textContent ?? '') ? 'yes' : 'no'}`)
     await say('Lea’s note, then Anna’s mail: never folded away like a quote', 3200)
     await say('Anna’s name opens her panel', 1400)
-    // The helpers' pointer can't reach into the mail's frame, so the click goes to the link itself.
     frame().querySelector('a.dispatch-forwarded-from').click()
     await sleep(1400)
     seen.push(`panel: ${$('aside.person h2')?.textContent ?? 'none'}`)

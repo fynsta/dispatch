@@ -6,12 +6,10 @@ import { AutoReplySheet } from './Mailbox'
 import { TaskListSettings } from '../tasks/TaskLists'
 import type { Account } from '../../../server/api/accounts.js'
 
-// What Microsoft lets no app change in a shared mailbox shows where it would be, rather than a button that fails.
 const work: Account = { id: 'w', kind: 'microsoft', name: 'Fynn', email: 'fynn@work.org' }
 const info: Account = { id: 'i', kind: 'microsoft', via: 'w', name: 'Info', email: 'info@work.org' }
 
 beforeEach(() => {
-  // No calendars, lists or auto-reply anywhere: what the shared mailbox shows doesn't depend on them.
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => new Response(JSON.stringify(url.startsWith('/api/autoreply') ? null : []))),

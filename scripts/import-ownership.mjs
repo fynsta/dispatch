@@ -1,4 +1,3 @@
-// Optional, local enrichment. No Tracker Radar data is downloaded or bundled by the normal build.
 import { readFile, writeFile } from 'node:fs/promises'
 import { scopeOf } from './identity-import.mjs'
 import { sha256, today } from './data-source.mjs'

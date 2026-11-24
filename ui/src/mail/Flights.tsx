@@ -7,21 +7,17 @@ import type { EventDraft } from '../../../server/api/calendar.js'
 import { daysBetween } from '../../../server/text/dates.ts'
 import { lengthText } from '../times'
 
-/** Days between departure and arrival by the local clocks at the airports: "+1" for the next day, '' for the same day. */
 function later(flight: Flight) {
   if (!flight.arrives) return ''
   const days = daysBetween(dayOf(flight.departs), dayOf(flight.arrives))
   return days > 0 ? `+${days}` : ''
 }
 
-/** Minutes of layover between `flight` and `next` at the connecting airport (by that airport's clock); null if not a connection or times are unknown. */
 function change(flight: Flight, next: Flight) {
   const same = flight.to.code ? flight.to.code === next.from.code : city(flight.to) === city(next.from)
-  // Use the current times: those from later mail where it changed them.
   return same ? layover(flight.change?.arrives ?? flight.arrives, next.change?.departs ?? next.departs, flight.span?.endTimeZone, next.span?.timeZone) : null
 }
 
-/** A changed time: the old one struck through and the new one below it, each with its day if the day moved. */
 function Moved({ was, now }: { was?: string; now?: string }) {
   if (!now || !was) return <>{at(now ?? was)}</>
   const dated = (time: string) => [now.slice(0, 10) !== was.slice(0, 10) && dayIn(time), at(time)].filter(Boolean).join(' ')
@@ -32,10 +28,6 @@ function Moved({ was, now }: { was?: string; now?: string }) {
   )
 }
 
-/**
- * For a flight's number, departure and arrival, a [was, is] pair: this mail's value and the later mail's, or the
- * earlier mail's value and this mail's; [undefined, is] when nothing changed.
- */
 function changesOf(flight: Flight) {
   const pair = (key: 'number' | 'departs' | 'arrives') => {
     if (flight.change?.[key]) return [flight[key], flight.change[key]]
@@ -45,7 +37,6 @@ function changesOf(flight: Flight) {
   return { number: pair('number'), departs: pair('departs'), arrives: pair('arrives') }
 }
 
-/** One flight as a ticket-stub row: the day at the left, origin and destination with the duration between, and whose flight it is. */
 function Stub({ flight }: { flight: Flight }) {
   const day = dayOf(flight.departs)
   const change = flight.change
@@ -90,7 +81,6 @@ function Stub({ flight }: { flight: Flight }) {
   )
 }
 
-/** A flight's calendar event. The title matches Gmail's, which is how an existing event is found again. */
 const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<EventDraft> => ({
   summary: t('Flight to {city} ({number})', { city: city(flight.to), number: `${flight.airline} ${flight.number}` }),
   location: [city(flight.from), flight.from.code].filter((p, k) => p && (k === 0 || p !== city(flight.from))).join(' '),
@@ -102,18 +92,11 @@ const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<Eve
   ...(span.endTimeZone !== span.timeZone && { endTimeZone: span.endTimeZone }),
 })
 
-/**
- * The flights a message books, as stub rows in one card with the layover between connecting flights, links to earlier
- * mail this one changes and later mail that changed or cancelled them, and a foot with the booking code, Show in
- * calendar (for the first flight that has an event) and Add to calendar for those that have none.
- */
 export function FlightsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: BookedCardProps) {
   const flights = useBooked('flights', message, summary, version)
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
-  // A changed or cancelled flight is never added, since this mail's details no longer hold.
   const missing = flights.filter((f) => !f.event && f.span && !f.change && !f.cancelled)
-  // The mails that changed the flights (later ones via `change`, earlier ones via `was`), each listed once.
   const mails = (of: 'change' | 'was') => [...new Map(flights.flatMap((f) => (f[of] ? [[f[of]!.mail.messageId, f[of]!.mail] as const] : []))).values()]
   const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
   const adds = missing.length > 0 && onAddEvents

@@ -7,12 +7,6 @@ import { bracketed } from '../text/addresses.ts'
 import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
 
-/**
- * Sends `raw` MIME from the signed-in mailbox, or with `shared` from that shared mailbox. Graph reads the recipients (Bcc
- * included) from the headers and files a copy in Sent Items of the sending mailbox. A From of another mailbox goes out as
- * that mailbox where Exchange gives the user Send As or Send on Behalf rights; the copy then lands in the user's own
- * Sent Items.
- */
 export async function sendMime(token: string, raw: Buffer, shared?: string) {
   const from = shared ? graphUser(shared) : 'me'
   const response = await fetchFrom('Microsoft', `${GRAPH}${from}/sendMail`, {
@@ -35,7 +29,6 @@ export async function sendMime(token: string, raw: Buffer, shared?: string) {
   throw graphRefusal(response.status, answer, undefined, retryAfter(response.headers))
 }
 
-/** The account's messages with Message-ID `messageId`, in `folder` (a Graph ID or well-known name such as `junkemail`) or anywhere, with the fields in `select`; other `options` go to graph(). */
 export async function graphMessages(account: Account, messageId: string, { folder, select = 'id', ...options }: { folder?: string; select?: string } & Parameters<typeof graph>[2] = {}) {
   const filter = `internetMessageId eq ${odataText(bracketed(messageId))}`
   const found = await graph(account, `me/${folder ? `mailFolders/${folder}/` : ''}messages?$filter=${encodeURIComponent(filter)}&$select=${select}`, options)
@@ -45,11 +38,6 @@ export async function graphMessages(account: Account, messageId: string, { folde
 export type GraphFolders = { byPath: Map<string, string>; byId: Map<string, string>; builtIn: Map<string, string>; archive: string | null }
 const graphFolderCache = expiring<string, GraphFolders>(10 * 60_000)
 
-/**
- * Graph folder IDs by IMAP folder path, and the reverse, plus Outlook's built-in folders (`builtIn`: ID to Graph's
- * name). Graph lists only mail folders, whereas Outlook's IMAP also lists the mailbox's calendars, contacts, tasks and
- * notes. `fresh` bypasses the ten-minute cache.
- */
 export async function graphFolders(account: Account, { fresh = false } = {}): Promise<GraphFolders> {
   const known = graphFolderCache.get(account.id)
   if (!fresh && known) return known
@@ -67,7 +55,6 @@ export async function graphFolders(account: Account, { fresh = false } = {}): Pr
     }
   }
   await walk('me/mailFolders', [''])
-  // A mailbox may lack some of Outlook's built-in folders.
   const builtIn: Map<string, string> = new Map()
   await Promise.all(
     Object.keys(OUTLOOK_ROLES).map(async (name) => {
@@ -81,5 +68,4 @@ export async function graphFolders(account: Account, { fresh = false } = {}): Pr
   return found
 }
 
-/** Drops the cached Graph folder listing, e.g. after folders changed. */
 export const forgetGraphFolders = (accountId: string) => graphFolderCache.delete(accountId)

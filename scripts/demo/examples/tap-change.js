@@ -1,5 +1,3 @@
-// TAP's notice of a schedule change lists the previous itinerary above the new one: the card shows the new times with the
-// e-ticket's struck through beside them, the e-ticket's card what changed since, and the flight's event both mails.
 async ({ sleep, until, $, press, keydown, click, row, button, pointAt, shot }) => {
   const seen = []
   const text = (el) => el?.innerText.replace(/\s+/g, ' ').trim() ?? 'none'

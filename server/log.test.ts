@@ -18,10 +18,8 @@ const file = join(dir, 'dispatch.log')
 const account = { id: 'acc-1', imap: { host: 'imap.example.com' } }
 platform.version = '1.2.3'
 
-/** The log's lines, without their time. */
 const lines = () => (existsSync(file) ? readFileSync(file, 'utf8') : '').split('\n').filter(Boolean).map((line) => line.replace(/^\S+ /, ''))
 
-/** Opens an empty log. */
 function fresh() {
   writeFileSync(file, '')
   log.openLog(dir)
@@ -49,7 +47,6 @@ describe('the log', () => {
 
   it('starts with the version Dispatch is', () => {
     fresh()
-    // Electron's version is missing only here, outside Electron.
     expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 (electron=\S+ )?(darwin|win32|linux)=\S+$/)
   })
 
@@ -205,7 +202,6 @@ describe('the AI search trace', () => {
 describe('the SMTP trace', () => {
   let server
 
-  // Just enough of an SMTP server to take one message.
   beforeEach(async () => {
     server = createServer((socket) => {
       let buffer = ''
@@ -253,7 +249,6 @@ describe('the SMTP trace', () => {
     const text = lines().join('\n')
     expect(text).toContain('TRACE smtp: C: MAIL FROM:<me@example.com> account=acc-1')
     expect(text).toContain('TRACE smtp: S: 250 Queued account=acc-1')
-    // An answer of several lines goes on indented under its entry.
     expect(text).toContain('TRACE smtp: S: 250-test.local\n    250 AUTH PLAIN account=acc-1')
     expect(text).toContain(`TRACE smtp: C: AUTH PLAIN ${Buffer.from('\0me\0/* secret */').toString('base64')} account=acc-1`)
     expect(text).not.toContain(Buffer.from('\0me\0hunter2-secret').toString('base64'))

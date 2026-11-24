@@ -1,4 +1,3 @@
-// Popular-site lookalikes, private hosting boundaries, and a legitimate declared company service.
 async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const note = () => $('.caution')?.innerText.replace(/\s+/g, ' ').trim() ?? 'no warning'

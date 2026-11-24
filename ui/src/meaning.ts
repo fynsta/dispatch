@@ -1,20 +1,6 @@
-/**
- * Search by meaning rather than exact name, for the palette and Settings search: "export" finds Save as .eml, "trash"
- * finds Delete, "snoze" finds Snooze. Every typed word must match, ranked best to worst by:
- *
- * 1. a name word that starts with it, or a name containing it;
- * 2. the item's group (an account, a section);
- * 3. its meaning: a word in `also` (search words the name doesn't show), or a synonym from the same group in `WORDS`
- *    (English and German alike, so either finds it in the language shown);
- * 4. a word of five letters or more with one letter wrong, missing, extra or swapped, in the name, group or `also`.
- *
- * A name that starts with the whole query ranks first, and an exact name before a longer one.
- */
-
 import { fold, foldedWords, variants } from '../../server/text/fold.ts'
 import { oneEditApart } from '../../server/text/typos.ts'
 
-/** Synonym groups (English and German): typing one word finds the others in its group. */
 const WORDS: string[][] = [
   ['export', 'save', 'download', 'backup', 'exportieren', 'sichern', 'speichern', 'herunterladen', 'export'],
   ['import', 'upload', 'importieren', 'hochladen'],
@@ -70,23 +56,19 @@ const WORDS: string[][] = [
 ]
 
 const GROUPS = WORDS.map((group) => group.map(fold))
-// A known word is never fuzzy-matched against hidden words: "print" must not match "paint".
 const KNOWN = new Set(GROUPS.flat())
 
-/** Synonyms of `word`: the other words of each group that has it (or has a word it prefixes, from three letters). */
 function matesOf(word: string): string[] {
   const named = GROUPS.filter((group) => group.some((w) => w === word || (word.length >= 3 && w.startsWith(word))))
   return [...new Set(named.flat())].filter((w) => w !== word)
 }
 
-/** Returns a word of `words` that `word` is one letter off from, whole or as far as it has been typed. */
 const nearIn = (word: string, words: string[]) =>
   word.length >= 5 && words.find((w) => [w, w.slice(0, word.length - 1), w.slice(0, word.length), w.slice(0, word.length + 1)].some((part) => oneEditApart(word, part)))
 
 export type Fields = { name: string; group?: string; also?: string }
 type Fit = { score: number; via?: string }
 
-/** Score of one typed word: lower is better, null means no match; `via` is the hidden word that matched. */
 function fit(word: string, name: string, nameWords: string[], group: string, groupWords: string[], alsoWords: string[]): Fit | null {
   if (nameWords.some((w) => w.startsWith(word))) return { score: 0 }
   if (name.includes(word)) return { score: 1 }
@@ -95,7 +77,6 @@ function fit(word: string, name: string, nameWords: string[], group: string, gro
   if (also) return { score: 3, via: also }
   const mates = matesOf(word)
   if (mates.some((m) => nameWords.includes(m) || groupWords.includes(m))) return { score: 3 }
-  // A synonym of a name word ranks above a synonym of an `also` word: "dark" finds Appearance before Search.
   const mate = mates.find((m) => alsoWords.includes(m))
   if (mate) return { score: 3.5, via: mate }
   if (nearIn(word, nameWords) || nearIn(word, groupWords)) return { score: 4 }
@@ -105,9 +86,7 @@ function fit(word: string, name: string, nameWords: string[], group: string, gro
 
 export type Found<T> = { item: T; score: number; via?: string }
 
-/** The items that every word of `query` matches, best first, each with the hidden word that matched (if any). */
 export function rank<T>(items: T[], query: string, fields: (item: T) => Fields): Found<T>[] {
-  // Split on whitespace only, so "b@example" stays whole and can match an address.
   const typed = fold(query).split(/\s+/).filter(Boolean)
   if (!typed.length) return items.map((item) => ({ item, score: 0 }))
   const whole = typed.join(' ')
@@ -117,14 +96,12 @@ export function rank<T>(items: T[], query: string, fields: (item: T) => Fields):
     const name = fold(f.name)
     const group = fold(f.group ?? '')
     const [nameWords, groupWords, alsoWords] = [f.name, f.group ?? '', f.also ?? ''].map(foldedWords)
-    // ae, oe and ue match ä, ö and ü, as in the mail search.
     const fits = typed.map((w) =>
       variants(w)
         .map((v) => fit(v, name, nameWords, group, groupWords, alsoWords))
         .reduce<Fit | null>((best, x) => (x && (!best || x.score < best.score) ? x : best), null),
     )
     if (!fits.every(Boolean)) continue
-    // An exact name ranks before a longer name that starts with the query.
     const score = fits.reduce((sum, x) => sum + x!.score, 0) - (name.startsWith(whole) ? 10 : 0) - (name === whole ? 5 : 0)
     found.push({ item, score, via: fits.find((x) => x!.via)?.via })
   }

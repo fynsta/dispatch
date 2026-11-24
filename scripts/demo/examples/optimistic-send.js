@@ -1,4 +1,3 @@
-// Send, Esc and Discard close the composer at once, and saving to Drafts shows nothing.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, field, top, compose, sent }) => {
   const seen = []
   const words = () => $('.composer-foot .muted')?.textContent ?? 'no words'

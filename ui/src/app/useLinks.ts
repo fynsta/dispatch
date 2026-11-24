@@ -13,10 +13,6 @@ import type { useCompose } from './useCompose'
 import type { useNavigation } from './useNavigation'
 import type { useTasks } from './useTasks'
 
-/**
- * dispatch: links (from Shortcuts or a script), and the window a link opened at one thing (see focusedWindow): it shows
- * nothing until its link `arrived`, and is `lone` when that is a single conversation, closing once the conversation leaves.
- */
 export function useLinks({ composer, calendar, tasks, nav }: {
   composer: Pick<ReturnType<typeof useCompose>, 'composing' | 'writeLink'>
   calendar: Pick<ReturnType<typeof useCalendar>, 'openLink'>
@@ -29,10 +25,8 @@ export function useLinks({ composer, calendar, tasks, nav }: {
   const { openThread, setReading } = useList()
   const [arrived, setArrived] = useState(!focusedWindow)
   const [lone, setLone] = useState(false)
-  // The ID of a message of the conversation a lone window shows.
   const loneOpened = useRef<string | null>(null)
 
-  // The list may advance to the next conversation once this one is done, deleted or moved, which isn't this window's.
   useEffect(() => {
     if (!lone) return
     const shown = loneOpened.current
@@ -40,7 +34,6 @@ export function useLinks({ composer, calendar, tasks, nav }: {
     else if (!openThread?.messages.some((m) => m.id === shown)) window.close()
   }, [lone, openThread])
 
-  /** Opens the composer, a search, a folder, the calendar, Tasks or a conversation, but leaves a message being written alone. */
   function openLink(url: string) {
     setArrived(true)
     const link = parseLink(url)

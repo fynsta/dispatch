@@ -12,15 +12,11 @@ import { t } from '../text/words.ts'
 import { failsWith, streamed, type Context } from './shared.ts'
 import type { App } from '../api/ai.js'
 
-/** Routes for AI: settings, writing, summaries, translating, task suggestions, and asking the mail. */
 export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
-  // Settings → AI: provider, key, model and what may be sent (ai.ts).
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
 
-  // The models the key may use (which shows it works), with their names and the model families.
   app.post('/api/ai/check', async (req, res) => res.json({ models: await failsWith(400, ai.models), ...ai.catalog() }))
 
-  // Write with AI (⌘J in the composer): the model rewrites the draft or the selected part of it (write.ts).
   app.post('/api/ai/write', async (req, res) => {
     const prompt = await writingFor(req.body ?? {})
     await streamed(res, 'ai: could not write', async (say, signal) => {
@@ -28,8 +24,6 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     })
   })
 
-  // A summary of a conversation (⌘J while reading), or the answer to a question about it (summary.ts). A summary is
-  // cached and returned again with `kept` until the conversation gets another message.
   app.post('/api/ai/summary', async (req, res) => {
     const { items = [], subject = '', question = '', before = [] } = req.body ?? {}
     if (!items.length) throw refusal(400, t('There is no conversation to summarize.'))
@@ -55,8 +49,6 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     })
   })
 
-  // Translates the pieces of a message, as the window shows them, into the language the user reads, answering each by
-  // its index: with Apple's translation (translation/apple.ts) or AI (translate.ts), as Settings → General picks.
   app.post('/api/translate', async (req, res) => {
     const { accountId, texts, language = 'en', from } = req.body ?? {}
     if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) throw refusal(400, t('There is no text to translate.'))
@@ -82,7 +74,6 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     res.json({ cost: await ai.costFor({ input: Number(req.body.input), output: Number(req.body.output) }, req.body.quick) })
   })
 
-  // Suggests tasks from a conversation (⌘J → Suggest tasks) as [{ title, due }], for the user to accept or not (summary.ts).
   app.post('/api/ai/tasks', async (req, res) => {
     const { items = [], subject = '' } = req.body ?? {}
     if (!items.length) throw refusal(400, t('There is no conversation to find tasks in.'))
@@ -97,9 +88,6 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     res.json({ suggestions: tasksIn(text) })
   })
 
-  // Ask your mail (⌘J from the list). Streams the searches the question became, the messages found ({ sources }), those
-  // again with the follow-up searches derived from them ({ followed }), then the answer, citing sources by number
-  // (ask.ts). Accounts excluded from AI aren't searched.
   app.post('/api/ai/ask', async (req, res) => {
     const question = String(req.body?.question ?? '')
     if (!question.trim()) throw refusal(400, t('Ask something.'))
@@ -108,9 +96,6 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     await streamed(res, 'ai: could not ask', (say, signal) => askMail(question, say, { ...searching, signal }))
   })
 
-  // Search in plain words (`?` plus words in the search field), turned into one search in Dispatch's query syntax that
-  // the model writes from the results of the searches it tries (searchesFor). With AI off, or its provider unreachable,
-  // said.ts interprets the words locally instead.
   app.post('/api/ai/query', async (req, res) => {
     res.json(await searchOf(String(req.body?.text ?? ''), { accounts: ai.readable(), expand: withTaskMail, languages: req.acceptsLanguages() }))
   })

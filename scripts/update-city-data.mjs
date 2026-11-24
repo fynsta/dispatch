@@ -1,4 +1,3 @@
-// The cities places.ts finds in a station's name, with their time zones, kept separate from Dispatch's code license.
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,16 +6,10 @@ import { foldedWords } from '../server/text/fold.ts'
 import { fetched, sha256, today, writeGenerated } from './data-source.mjs'
 
 const CITIES = 'https://download.geonames.org/export/dump/cities15000.zip'
-// A city this large keeps its names in other languages ("München", "Milano", "桂林"); a smaller one only its own.
 const NAMED_WIDELY = 100_000
 const LATIN = /^[\p{Script=Latin}\s'’.\-()]+$/u
 const EAST_ASIAN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+$/u
 
-/**
- * GeoNames' cities (its tab-separated dump) as the zones they lie in and a line a city: its name, country code, the index
- * of its zone, its population and its names folded as places.ts folds a station's ("frankfurt am main|frankfurt"),
- * split by '|'.
- */
 export function parseCities(text) {
   const zones = []
   const lines = []

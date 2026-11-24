@@ -1,18 +1,4 @@
 #!/bin/sh
-# Throwaway mail servers in Docker for trying and testing Dispatch, reachable from this Mac only:
-#   Dovecot, IMAP on localhost:31143, where any address logs in with the password "pass" and sees what others share with it
-#   (SETACL) under Shared/<their address>/, ManageSieve on localhost:34190
-#   and LMTP on localhost:31124, which delivers mail through the account's Sieve script;
-#   Mailpit, SMTP on localhost:31025 (any login), its web view and API on http://localhost:31080;
-#   Radicale, CalDAV and CardDAV on http://localhost:31232, where any address signs in with any password;
-#   OpenLDAP, a directory on ldap://localhost:31389 under dc=example,dc=com, built from test/ldap, which anyone may read and
-#   cn=admin,dc=example,dc=com signs in to with "secret".
-#
-#   test/servers.sh          starts them, runs the tests against them and removes them (npm run test:servers)
-#   test/servers.sh start    starts them and leaves them running, to try the app against
-#   test/servers.sh stop     removes them
-#
-# DISPATCH_TEST_PORTS=1000 moves every port by 1000, for a set of one's own beside another's; the tests read it too.
 set -eu
 cd "$(dirname "$0")/.."
 

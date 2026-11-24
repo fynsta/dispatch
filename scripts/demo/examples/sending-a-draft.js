@@ -1,5 +1,3 @@
-// A draft in a conversation, sent with its Send button or from the composer, is outlined as sending while Undo can call
-// it back, and once sent shows as the message sent.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top }) => {
   const seen = []
   const states = () =>

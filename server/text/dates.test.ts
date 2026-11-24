@@ -12,7 +12,6 @@ describe('a day here', () => {
 
 describe('the month it is', () => {
   it('is this clock’s month just after midnight on the 1st', () => {
-    // Berlin (the tests' zone) is an hour ahead of UTC, where it is still 30 November.
     vi.useFakeTimers({ now: new Date(2026, 11, 1, 0, 30) })
     expect(thisMonth()).toBe('2026-12')
   })

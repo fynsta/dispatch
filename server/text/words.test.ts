@@ -46,22 +46,17 @@ describe('words', () => {
     }
   })
 
-  // What main.ts, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'), bookpage.ts's
-  // through a `t` of its own; keys.ts's shortcuts, foldercolors.ts's colours, mail/providers.ts's contacts, voice/providers.ts's labels
-  // and feeds/spanning.ts's folders are named by the window alone.
   const SOURCES = [
     ['main.ts', readFileSync(new URL('../../main.ts', import.meta.url), 'utf8')],
     ...readdirSync(new URL('../../desktop', import.meta.url))
       .filter((file) => !file.endsWith('.test.ts'))
       .map((file) => [`desktop/${file}`, readFileSync(new URL(`../../desktop/${file}`, import.meta.url), 'utf8')]),
-    // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('..', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
       .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|rolldown\.config)\.ts$|^keys\.ts$|^mail\/foldercolors\.ts$|^(mail|voice)\/providers\.ts$|^feeds\/spanning\.ts$|\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
-  // A context closing the call, as in t('Save', undefined, 'file'), as ui/src/i18n.test.ts reads it.
   const CONTEXT = String.raw`(?:\s*,\s*(?:undefined|\w+|\{[^{}]*\})\s*,\s*'(\w+)'\s*\))?`
   const keyOf = (text: string, context?: string) => (context ? `${context}|${text}` : text)
   const said = new Set(
@@ -87,7 +82,6 @@ describe('words', () => {
     expect(differing).toEqual([])
   })
 
-  // Windows and Linux have no Dock: the Window menu there, which macOS's German names for it, says its own.
   it('names the Dock only in the Mac’s menu', () => {
     const offMac = new Map(SOURCES).get('desktop/menu.ts').match(/\n\s*: \[standard\('minimize', '([^']+)'\)/)?.[1]
     expect(offMac).toBeDefined()
@@ -95,7 +89,6 @@ describe('words', () => {
     expect(t(offMac)).not.toMatch(/Dock/)
   })
 
-  // A notice shows in the window, and an alert as a notification, as the server words it: never in English alone.
   it('words every notice through t', () => {
     const bare = SOURCES.flatMap(([file, source]) =>
       [...source.matchAll(/(?:type: 'notice', text: |\b(?:tell|notice)\(\s*)(['"`])/g)].map((m) => `${file}: ${source.slice(m.index, m.index + 80)}`),
@@ -103,26 +96,16 @@ describe('words', () => {
     expect(bare).toEqual([])
   })
 
-  // An Error's message, and the error a route answers with, reach the window: the UI shows them as they come, so they are
-  // said through t too. What is written as it stands is a sentence or a phrase with a space in it; a single word is a code
-  // (`{ error: 'taken' }`). The few left in English are listed here, with why.
   const INTERNAL = new Set([
-    // Startup errors of the Docker image's server, for whoever runs it, in its log.
     'sealing.ts: No key to seal passwords with',
     'sealing.ts: The key is ${bytes.length} bytes',
-    // A server started without what runs it, or called for what it hasn't, mistakes in Dispatch's own code.
     'platform.ts: The server was started without its platform',
     'remote.ts: Nothing called ${message.call} here.',
     'mail/cacheDb.ts: The copy of mail is closed',
-    // The server's process gone, which the app quits for, saying so in its log.
     'desktop/server.ts: The server stopped',
-    // What ImapFlow says for a connection gone, which reach.ts knows it by.
     'mail/changes.ts: Connection not available',
-    // Caught where it is thrown.
     'trust/smime.ts: not signed data',
-    // A sync of an account taken away ends with it, caught in the syncer, and never shown.
     'mail/syncConnection.ts: The sync was stopped.',
-    // The page people book through asks for its times; bookpage.ts speaks to them, in their browser's language.
     'calendar/bookingapp.ts: This link is closed.',
   ])
   it('words every error the server gives through t', () => {

@@ -1,19 +1,9 @@
 #!/usr/bin/env node
-/*
- * A stand-in for dispatch-reminders (native/reminders/), for tests and demos, which may not ask macOS for the
- * user's own Reminders: the same commands, answered from a JSON file that DISPATCH_FAKE_REMINDERS names,
- * { access, grant, lists: [{ remote, name, color, writable, reminders: [{ remote, title, notes, due, important, done,
- * created, remind, repeat, url }] }] }. `access` is what macOS has said ('notDetermined' before it asked), `grant` what
- * the user says when asked ('full' unless given). `watch` says "changed" whenever the file does.
- *
- * DISPATCH_REMINDERS_HELPER=test/fake-reminders.ts runs it in place of the helper; `remindersFile` makes such a file.
- */
 import { randomUUID } from 'node:crypto'
 import { readFileSync, watchFile, writeFileSync } from 'node:fs'
 import { dayKey } from '../server/text/dates.ts'
 import { answer, refuse, request } from './helper-stand-in.ts'
 
-/** Writes a file the stand-in answers from, with `lists`, and with `access` macOS's answer so far. */
 export function remindersFile(file, { access = 'full', grant = 'full', lists = [] } = {}) {
   writeFileSync(file, JSON.stringify({ access, grant, lists }, null, 2))
   return file
@@ -28,7 +18,6 @@ function apply(r, fields) {
   if ('done' in fields) r.done = fields.done ? (r.done ?? new Date().toISOString()) : null
 }
 
-/** A reminder as Reminders keeps it, made now with `fields` as `create` takes them. */
 export function reminderWith(fields, remote = randomUUID().toUpperCase()) {
   const reminder = { remote, title: '', notes: '', due: null, important: false, done: null, created: new Date().toISOString(), remind: null, repeat: null, url: null }
   apply(reminder, fields)

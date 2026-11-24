@@ -1,4 +1,3 @@
-/** Whether `a` and `b` differ by one insertion, deletion, substitution or adjacent swap: one typo apart. */
 export function oneEditApart(a: string, b: string) {
   if (a === b || Math.abs(a.length - b.length) > 1) return false
   let i = 0

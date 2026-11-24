@@ -13,9 +13,7 @@ function body(fields: Partial<Message> = {}): Message {
   return { subject: 'Lunch?', from: anna, replyTo: [], to: [me], cc: [], date: '2026-10-01T09:00:00Z', references: [], html: null, text: '', attachments: [], unsubscribe: false, ...fields }
 }
 const printed = (message: Partial<Message>, summary: Partial<Summary> = {}, images = false): Printed => ({ summary: mail(summary), message: body(message), images })
-/** The page as a document, to look at as the window that prints it would. */
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')
-/** The text of each message's mail, from inside its shadow root's template as written. */
 const mailOf = (html: string) => [...html.matchAll(/<template shadowrootmode="open">([\s\S]*?)<\/template><\/div>/g)].map((m) => m[1])
 const policyOf = (html: string) => parse(html).querySelector('meta[http-equiv="Content-Security-Policy"]')!.getAttribute('content')!
 
@@ -114,7 +112,6 @@ describe('HTML mail on the page', () => {
     const [own] = mailOf(html)
     expect(own).not.toMatch(/\s(src|srcset|background)=["']?(https?:)?\/\//)
     expect(own).not.toContain('<link')
-    // What it carries itself still shows.
     expect(own).toContain('<img src="data:image/png;base64,AAAA">')
   })
 

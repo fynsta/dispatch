@@ -13,29 +13,23 @@ import type { VoiceState } from '../../../server/api/voice.js'
 type Scope = {
   voice?: VoiceState
   ai: boolean
-  /** Starts listening on open. */
   listen: boolean
   draft: Draft
   latest: React.RefObject<Draft>
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   body: React.RefObject<RichText | null>
   subject: React.RefObject<HTMLInputElement | null>
-  /** Whether the caret was placed in the body yet. */
   placed: React.RefObject<boolean>
-  /** The quoted conversation's text, whose language dictation expects. */
   quoteText: string
   names: () => string[]
   apply: (edit: Edit) => void
   tidyUp: (given: Writing) => void
 }
 
-/**
- * Dictation (⌘D): heard text is inserted at the caret in the body or subject, one phrase at a time, so ⌘Z undoes a
- * phrase while listening; after stopping, ⌘Z undoes all of it, like AI-written text.
- */
+const AFTERWORD_SHOWN_MS = 12_000
+
 export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, body, subject, placed, quoteText, names, apply, tidyUp }: Scope) {
   const into = useRef<'body' | 'subject'>('body')
-  // Each phrase's inserted text and position; "delete that" removes the latest while it is still there.
   const said = useRef<{ from: number; text: string }[]>([])
   const dictated = useRef<{ before: string; start: number; end: number; words: number } | null>(null)
   const undictate = useUndoText(draft.text, setDraft)
@@ -71,10 +65,9 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
     },
   })
 
-  // The post-dictation summary stays for 12 seconds, then disappears.
   useEffect(() => {
     if (!afterword) return
-    const timer = setTimeout(() => setAfterword(null), 12_000)
+    const timer = setTimeout(() => setAfterword(null), AFTERWORD_SHOWN_MS)
     return () => clearTimeout(timer)
   }, [afterword])
 
@@ -107,21 +100,18 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
     if (dictated.current) dictated.current.end = at - remove + insert.length
   }
 
-  /** ⌘J right after dictating: sends the dictated text to Write with AI to clean up (fillers like "ähm") in the user's style. */
   function tidy(done: { start: number; end: number } | null = undictate.standsIn(latest.current.text) ? afterword : null) {
     if (!ai || !done || done.end <= done.start) return
     setAfterword(null)
     tidyUp({ mode: 'selection', start: done.start, end: done.end, tidy: true })
   }
 
-  /** ⌘Z after dictation has stopped: undoes everything it wrote, while the text is still as dictation left it. */
   function undoDictation() {
     if (d.phase !== 'idle' || !undictate.undo()) return false
     setAfterword(null)
     return true
   }
 
-  // A reply by voice starts listening on open, once the caret is placed.
   useEffect(() => {
     if (listen) d.start()
   }, [])

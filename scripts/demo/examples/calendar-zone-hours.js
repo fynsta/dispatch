@@ -1,11 +1,8 @@
-// The second zone's hours in the week New York's clocks went back (1 November 2026): by the side what most days show,
-// and Sunday's own, before the change, in its column.
 async ({ sleep, until, $, press, keydown, shot }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
   await press('G C', () => (key('g'), key('c')))
   await until('the week', () => $('.week .day-column'), 10000).catch(() => null)
-  // To the week of 1 November 2026 from whenever this is filmed.
   const back = new Date() > new Date(2026, 10, 7)
   for (let i = 0; i < 520 && !/November 1 – 7, 2026/.test($('h1')?.textContent ?? ''); i++) {
     key(back ? 'ArrowLeft' : 'ArrowRight')

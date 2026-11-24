@@ -16,12 +16,6 @@ import { dueDayKey } from '../tasks/due.ts'
 
 type Sound = ReturnType<typeof soundOf>
 
-/**
- * Fires event and task reminders every 20 seconds, independent of whether mail notifies. Event reminders need the calendar
- * on and event notifications not disabled; reminders that came due while Dispatch was closed aren't fired later. A
- * snoozed reminder repeats after five minutes while Dispatch runs. `onReminder`, `onTaskReminder` and `onTasksDue` are
- * the app's callbacks (see startServer).
- */
 export function startReminding({
   onReminder,
   onTaskReminder,
@@ -44,14 +38,12 @@ export function startReminding({
       if (isOn('calendar') && notifications.events !== false) {
         const due = [...calendars.due(since, now), ...snoozedReminders.filter((snoozed) => snoozed.at <= now).map((snoozed) => snoozed.occurrence)]
         snoozedReminders = snoozedReminders.filter((snoozed) => snoozed.at > now)
-        // Each carries its calendar's color, which the notification icon is drawn in.
         const shown = due.length ? copy.list() : []
         for (const occurrence of due) onReminder?.({ ...occurrence, color: ownedColor(shown.find((calendar) => calendar.id === occurrence.calendar), listAccounts()) }, sound)
       }
     } catch (error) {
       log.warn('calendars: could not look for reminders', { error })
     }
-    // Tasks remind at their time; each morning (unless turned off) the tasks due today are announced.
     if (!isOn('tasks')) return
     try {
       const due = when.due(since, now)
@@ -69,7 +61,6 @@ export function startReminding({
   return { snoozeReminder }
 }
 
-/** A task reminder's button: 'done' marks the task done, anything else moves its due day and reminder one day on. */
 export async function answerTaskReminder(id: string, action: string) {
   const task = reading.task(id)
   if (!task) return

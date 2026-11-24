@@ -1,5 +1,3 @@
-// A feed's items show the whole article from their pages where the feed sends less; a feed's right-click keeps it to
-// what it sends, and back. The seed's feed is served on this Mac by feeds.mjs, its item's page holding the whole review.
 async ({ sleep, until, say, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)

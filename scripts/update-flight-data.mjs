@@ -1,23 +1,14 @@
-// The airports and airlines flights.js checks what it reads against, kept separate from Dispatch's code license.
 import { foldedWords } from '../server/text/fold.ts'
 import { sha256, textFrom, today, writeGenerated } from './data-source.mjs'
 
 const AIRPORTS = 'https://raw.githubusercontent.com/mwgg/Airports/master/airports.json'
-// Each airport's size, whether airlines fly there, and its name and town as OurAirports gives them, which mwgg's data doesn't have.
 const SIZES = 'https://davidmegginson.github.io/ourairports-data/airports.csv'
 const SIZE = { large_airport: 2, medium_airport: 1 }
 const AIRPORTS_LICENSE = 'https://raw.githubusercontent.com/mwgg/Airports/master/LICENSE'
 const WIKIDATA = 'https://query.wikidata.org/sparql'
-// Airlines with an IATA designator (P229) that haven't ceased (P576), with their English names.
 const AIRLINES_QUERY = 'SELECT ?code ?name ?end WHERE { ?a wdt:P229 ?code . OPTIONAL { ?a wdt:P576 ?end } OPTIONAL { ?a rdfs:label ?name FILTER(lang(?name) = "en") } }'
-// Names of an airline's other arms, which share its code.
 const ARM = /\b(cargo|express|regional|shuttle|executive|connect|charter|virtual)\b/i
 
-/**
- * Each airport with an IATA code: [name, city, country, time zone, size, served, also], its size 2 for a large airport, 1
- * for a medium one and 0 for others, `served` 1 where airlines fly, and `also` the words of OurAirports' name and town for it
- * that mwgg's don't have, as "Haneda" of Tokyo International.
- */
 export function parseAirports(json, csv) {
   const sizes = new Map()
   for (const row of parseCsv(csv)) if (/^[A-Z]{3}$/.test(row.iata_code)) sizes.set(row.iata_code, [SIZE[row.type] ?? 0, row.scheduled_service === 'yes' ? 1 : 0, `${row.name} ${row.municipality}`])
@@ -34,7 +25,6 @@ export function parseAirports(json, csv) {
 }
 
 
-/** The rows of a CSV with a header, as objects; fields may be quoted, with "" for a quote. */
 function parseCsv(text) {
   const rows = []
   let row = []
@@ -56,7 +46,6 @@ function parseCsv(text) {
   return rest.map((r) => Object.fromEntries(head.map((name, k) => [name, r[k] ?? ''])))
 }
 
-/** Each airline code in use: its name, or '' where airlines that are not one share it. */
 export function parseAirlines(results) {
   const names = new Map()
   for (const b of results.results.bindings) {

@@ -1,5 +1,3 @@
-// Hovering a conversation: its buttons take the place of everything at the row's end, the Star button's star where
-// the row's star was, and the line keeps its width, so the page it points to stays clear of the buttons.
 async ({ $, say, pointAt, row }) => {
   const seen = []
   const x = (el) => {

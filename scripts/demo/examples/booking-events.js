@@ -1,5 +1,3 @@
-// A flight or a hotel stay that Gmail put in no calendar offers Add to calendar on its card, which makes its event at
-// once, named as Gmail names them, and the card then shows it with Show in calendar.
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button }) => {
   const seen = []
   const foot = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? 'none'
@@ -20,7 +18,6 @@ async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, but
     })
     await deliver({
       to: 'mila@test.local',
-      // Not "Booking.com", which from another domain is a brand claimed, and shows no card.
       from: 'Stays <noreply@stays.test>',
       subject: '🛄 Thanks! Your booking is confirmed at Pinecrest Inn Los Angeles Airport',
       html: cells(

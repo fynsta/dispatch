@@ -13,12 +13,10 @@ import type { Message, Summary } from '../../../server/api/mail.js'
 
 type File = Message['attachments'][number]
 
-/** Whether a card above `message` already shows `file`: its invitation, or its boarding pass. */
 export function shownAbove(file: File, message: Message) {
   return Boolean((message.invite && isCalendarFile(file)) || (message.flights?.length && isPass(file)))
 }
 
-/** Arrows move between a message's files, Esc leaves them for the message. */
 function moveAmongFiles(e: KeyboardEvent<HTMLElement>) {
   if (e.key === 'Escape') return void (e.preventDefault(), e.stopPropagation(), e.currentTarget.blur())
   const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -28,10 +26,8 @@ function moveAmongFiles(e: KeyboardEvent<HTMLElement>) {
   all[all.indexOf(e.currentTarget) + step]?.focus()
 }
 
-/** Room "+N more" takes at the end of a row that doesn't hold every card. */
 const MORE_WIDTH = 96
 
-/** How many cards to show on the row's one line, leaving room for "+N more" when some are left out; all while nothing is laid out. */
 function useFit(count: number) {
   const row = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(count)
@@ -50,7 +46,6 @@ function useFit(count: number) {
   return { row, fit }
 }
 
-/** A message's files in one line above its text; a message of only pictures shows them as thumbnails. */
 export function MessageFiles({ summary, message, thumbnails, quickLook, onSaveAll, onMenu }: { summary: Summary; message: Message; thumbnails?: boolean; quickLook?: QuickLook; onSaveAll?: (summary: Summary) => void; onMenu: (file: File, x: number, y: number) => void }) {
   const key = useKey()
   const files = message.attachments

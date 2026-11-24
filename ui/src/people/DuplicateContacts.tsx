@@ -17,22 +17,13 @@ import type { DuplicateGroup } from '../../../server/api/people.js'
 
 type Contact = DuplicateGroup['records'][number]
 
-/**
- * Merge duplicate contacts: one group of saved contacts that are probably the same person at a time. ↑ and ↓ pick the
- * one to keep, Space excludes the picked one, ↵ merges, → skips to the next group, D marks them as different people.
- * Each row says what the merge does with it: copies in one account or address book merge into one there; copies in other
- * accounts stay in sync. Below is the merged contact and what it gains.
- */
 export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   accounts: Account[]
-  /** Changes with the contacts, to trigger a reload. */
   version: number
-  /** Called after a merge with the merged name and an ID used to undo it. */
   onMerged: (name: string, id: string) => void
   onClose: () => void
 }) {
   const [groups, setGroups] = useState<DuplicateGroup[] | null>(null)
-  // Groups skipped with →, until the sheet closes.
   const [skipped, setSkipped] = useState<string[]>([])
   const [keep, setKeep] = useState<string | null>(null)
   const [left, setLeft] = useState<string[]>([])
@@ -53,7 +44,6 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   const plan = planOf(merging)
   const deleted = plan.flatMap((p) => p.gone)
   const synced = plan.map((p) => p.stays).filter((r) => r !== kept)
-  // The account that hasn't allowed Dispatch to change its contacts.
   const asking = failure?.error.access ? accounts.find((a) => a.id === failure.error.accountId) : undefined
   const act = (work: () => Promise<unknown>) => !busy && run(work)
 
@@ -189,7 +179,6 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
     )
   }
 
-  /** One-line summary of what the kept contact gains from the others. */
   function gained() {
     if (!kept || !merged) return null
     const g = gains(kept, merged)

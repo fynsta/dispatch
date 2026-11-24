@@ -1,4 +1,3 @@
-// The whole backend over HTTP, as the window uses it, against Dovecot and Mailpit.
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -36,11 +35,9 @@ beforeAll(async () => {
   await serversReady()
   const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-ui-'))
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
-  // As the app does, the server has a copy of mail, which keeps what waits in the outbox.
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-copy-')))
   const { url } = await startServer({ port: 0, token: TOKEN, staticDir, openExternal() {} })
   base = new URL(url).origin
-  // The server's news, as the window hears it.
   const response = await fetch(`${base}/api/events`, { headers: { 'x-dispatch-token': TOKEN } })
   stream = response.body.getReader()
   ;(async () => {
@@ -102,7 +99,6 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect((await folder('Archive')).map((m) => m.messageId)).toEqual(['<lunch@test.local>'])
 
     const { restored } = await api('restore', { moves: undo })
-    // Its UID back in the inbox is a stand-in until the server has moved it (outbox.js).
     expect(restored).toEqual([{ accountId: account.id, folder: 'INBOX', was: message.uid, uid: expect.any(Number) }])
     expect((await inbox()).map((m) => m.messageId)).toEqual(['<lunch@test.local>'])
     expect(await folder('Archive')).toEqual([])
@@ -115,7 +111,6 @@ describe('the backend against Dovecot and Mailpit', () => {
   })
 
   it('finds a conversation with the replies in Sent', async () => {
-    // An hour on, so its arrival orders it after the message it answers.
     const later = new Date(Date.now() + 3_600_000)
     await client.append('Sent', raw({ from: email, to: 'anna@example.com', subject: 'Re: Lunch on Friday?', id: '<lunch-reply@test.local>', parents: ['<lunch@test.local>'] }), ['\\Seen'], later)
     const [message] = await inbox()
@@ -129,7 +124,6 @@ describe('the backend against Dovecot and Mailpit', () => {
   it('lists every account’s folder with a role, and nothing for a role none has', async () => {
     const { messages } = await api(`messages?${query({ role: 'sent' })}`)
     expect(messages).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: account.id, folder: 'Sent', messageId: '<lunch-reply@test.local>' })]))
-    // A role no account has a folder for lists nothing, rather than every inbox.
     expect((await api(`messages?${query({ role: 'history' })}`)).messages).toEqual([])
   })
 
@@ -161,7 +155,6 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(sent.Attachments).toBe(1)
     expect(await deliveredRaw(sent.ID)).toContain('Plans attached.')
 
-    // Mailpit writes the envelope's Bcc into what it keeps (send.test.js has what went out); the copy in Sent shows it.
     const copy = (await folder('Sent')).find((m) => m.subject === subject)
     const lock = await client.getMailboxLock('Sent')
     try {
@@ -266,7 +259,6 @@ describe('the backend against Dovecot and Mailpit', () => {
       lock.release()
     }
     expect((await open()).asksReceipt).toBeUndefined()
-    // A receipt isn't kept in Sent, as other mail apps don't keep one.
     expect((await folder('Sent')).map((m) => m.subject)).not.toContain(`Read: ${subject}`)
 
     const draft = { accountId: account.id, to: 'anna@example.com', cc: '', bcc: '', subject: `Asking ${subject}`, text: 'Did it come?', attachments: [], receipt: true }
@@ -312,7 +304,6 @@ describe('the backend against Dovecot and Mailpit', () => {
     const { snoozed } = await api('scheduled')
     expect(snoozed).toEqual([expect.objectContaining({ accountId: account.id, folder: 'Snoozed', messages: [expect.objectContaining({ messageId: '<lunch@test.local>' })] })])
 
-    // The inbox watcher sees the reply, which wakes the conversation.
     await client.append('INBOX', raw({ to: email, subject: 'Re: Lunch on Friday?', id: '<lunch-again@test.local>', parents: ['<lunch@test.local>', '<lunch-reply@test.local>'] }))
     await eventually(async () => (await api('scheduled')).snoozed.length === 0, 45_000)
     const back = (await inbox()).find((m) => m.messageId === '<lunch@test.local>')
@@ -325,11 +316,8 @@ describe('the backend against Dovecot and Mailpit', () => {
     const subject = `Later ${Date.now()}`
     const { id } = await api('schedule', { draft: { accountId: account.id, to: 'carla@example.com', cc: '', bcc: '', subject, text: 'Sent later.', attachments: [] }, at: new Date(Date.now() + 1000).toISOString() })
     expect((await api('scheduled')).sends).toEqual([expect.objectContaining({ id, subject, to: 'carla@example.com' })])
-    // The schedule looks for what is due every 20 seconds.
     await eventually(() => delivered(`subject:"${subject}"`).then((list) => list.length), 30_000)
-    // It leaves the schedule once sending has returned, a moment after Mailpit has it.
     await eventually(() => api('scheduled').then(({ sends }) => sends.length === 0))
-    // The notice follows once the copy is filed in Sent, a moment after Mailpit has the message.
     await eventually(() => events.some((e) => e.type === 'notice' && e.text === `Sent “${subject}”`))
   })
 

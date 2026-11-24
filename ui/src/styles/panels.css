@@ -1,7 +1,3 @@
-/* The panels: sashes, mail beside or below the list, the person panel, and People. */
-
-/* Under the toolbar: the list or the reader, with the list beside the reader where mail opens there, and beside them the
-   person panel or the day. */
 .beside {
   flex: 1;
   min-height: 0;
@@ -20,7 +16,6 @@
   min-height: 0;
 }
 
-/* The edge between two panels, which a drag sizes; it shows as a line under the pointer. */
 .sash {
   flex: none;
   position: relative;
@@ -75,7 +70,6 @@
   transition: none;
 }
 
-/* While a sash is dragged, the pointer keeps its shape, and mail in its frame doesn't take it. */
 :root[data-dragging] * {
   user-select: none;
 }
@@ -92,8 +86,6 @@
   pointer-events: none;
 }
 
-/* Where mail opens to the right of the list: the list keeps a column of its own, each row the sender and date over the
-   subject and, unless compact, a line of the newest message. */
 .split.right .listed {
   flex: none;
   width: var(--list-width, 380px);
@@ -147,7 +139,6 @@
   display: none;
 }
 
-/* Where mail opens below the list: the list keeps its rows as they are, above the conversation. */
 .split.below .panes {
   flex-direction: column;
 }
@@ -162,7 +153,6 @@
   flex: 1;
 }
 
-/* A sender's picture in the reader, which shows them in the person panel. */
 .person-name {
   border: 0;
   background: none;
@@ -174,7 +164,6 @@
 .person-name:hover {
   text-decoration: underline;
 }
-/* The header's lines cut off what overflows them, the halo's top and bottom among it: the name lights up within its line. */
 .person-name:focus-visible {
   outline: none;
   border-radius: 3px;
@@ -186,7 +175,6 @@
   border-radius: 50%;
 }
 
-/* The person panel: who the other person in the conversation is, on the sidebar's surface. */
 .person {
   flex: none;
   width: var(--person-width, 288px);
@@ -196,7 +184,6 @@
   border-left: 1px solid var(--line);
 }
 
-/* Where the conversation would get narrower than 640 px, the panel shows only on I, over its right edge, as the day does. */
 .cramped .person {
   display: none;
 }
@@ -218,7 +205,6 @@
   animation: slide-in var(--slow) var(--ease-out);
 }
 
-/* Dragged past its narrowest, the panel goes, until it is let go there or dragged back. */
 .sidebar-hiding .sidebar,
 .list-hiding .listed,
 .day-hiding .day-panel,
@@ -226,7 +212,6 @@
   display: none;
 }
 
-/* An invitation's event, in the person's place. */
 .person-event {
   padding: 0;
 }
@@ -237,12 +222,10 @@
   border-left: 0;
 }
 
-/* Beside People, the panel gives way to the list only where the list would have too little room left. */
 .squeezed .person.always {
   display: none;
 }
 
-/* Above them, the others in the conversation, the one shown ringed, and what can be done with them, as an event's tools. */
 .person-tools {
   display: flex;
   align-items: center;
@@ -287,7 +270,6 @@
   color: var(--faint);
 }
 
-/* Their picture, name and address, as an event's title and time. */
 .person-head .profile {
   display: block;
   max-width: 100%;
@@ -306,8 +288,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Beside the mail, the picture is smaller and their name and address stand beside it, so what is known of them starts
-   higher; in People, where they are all there is, it stays above. */
 .person:not(.always) .person-head {
   position: relative;
   min-height: 48px;
@@ -363,7 +343,6 @@
   opacity: 1;
 }
 
-/* Write, filled as an event's Join, and all mail with them; each as wide as its words, which never wrap. */
 .person-actions {
   display: flex;
   flex-wrap: wrap;
@@ -401,7 +380,6 @@
   filter: brightness(1.08);
 }
 
-/* What is known of a person or an event, a line each beside its icon. */
 .person-facts,
 .event-facts {
   display: flex;
@@ -436,10 +414,6 @@
   overflow-wrap: anywhere;
 }
 
-/*
- * Their addresses, a click writing to one, with when it was last used; their phone numbers, a click copying one, and postal
- * addresses, a click showing one in Maps, each with its kind.
- */
 .person-lines {
   display: grid;
   gap: 2px;
@@ -497,7 +471,6 @@
   font-weight: 600;
 }
 
-/* Their last message waits for your answer, in the accent, with Done for one that needs none. */
 .person-waits {
   display: flex;
   flex-wrap: wrap;
@@ -509,7 +482,6 @@
   font-size: var(--text-sm);
 }
 
-/* Buttons that read as the text they are, underlined when pointed at: a message waiting, an event's place and guests. */
 .person-waits-open,
 .event-place,
 button.attendee-name,
@@ -579,7 +551,6 @@ button.attendee-name:hover,
   font-variant-numeric: tabular-nums;
 }
 
-/* A conversation or file, marked as the list's rows are while the keys are in the panel. */
 .person .entry {
   position: relative;
   display: grid;
@@ -646,7 +617,6 @@ button.attendee-name:hover,
   white-space: nowrap;
 }
 
-/* Someone in a group address, with their picture beside their name and address. */
 .entry.member {
   grid-template-columns: auto 1fr;
   align-items: center;
@@ -693,7 +663,6 @@ button.attendee-name:hover,
   opacity: 1;
 }
 
-/* Their time, which picks their zone. */
 .their-time-pick {
   display: inline-block;
   margin-left: -4px;

@@ -1,5 +1,3 @@
-// Making events by dragging over empty time, the time showing as it goes; an event copied with ⌥ held; what a right-click
-// on an event offers; and ⌘D, which duplicates one into the editor.
 async ({ sleep, until, $, say, press, keydown, click, drag, typeIn }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
@@ -11,12 +9,10 @@ async ({ sleep, until, $, say, press, keydown, click, drag, typeIn }) => {
 
   await press('G C', () => (key('g'), key('c')))
   await until('the event', () => eventNamed(/Design review/), 10000).catch(() => null)
-  // The grid scrolled so that noon, where the drags start, is in view.
   $('.week-grid').scrollTop = 9 * 64
   await sleep(400)
 
   await say('Drag over empty time to make an event then')
-  // Wednesday's column, from noon an hour and a half down; its time shows as it goes.
   const wednesday = columns()[3]
   await drag(wednesday, 0, 96)
   await until('the new event form', () => $('form[aria-label="New event"]'), 10000).catch(() => null)

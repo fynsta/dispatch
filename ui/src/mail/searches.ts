@@ -7,21 +7,13 @@ import type { Contact } from '../../../server/api/people.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** The view a saved search runs in: the one it was saved in. */
 export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s.folder, role: s.role })
 
-/** Whether the view is an inbox that can be split: all accounts' or one account's, not feeds or contacts. */
 export const splittable = (view: View) => !view.folder && (!view.role || view.role === 'inbox') && sectionOf(view) === 'mail'
 
-/** The splits of the inbox `view` shows, in order; the all-accounts inbox shows every account's splits. */
 export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] => (splittable(view) ? splitsOf(searches, view.account) : [])
 
-/**
- * The unread count of a split ('' is the inbox's own list) from each account's counts: one account's, or the sum
- * over all accounts; undefined while no account has a count.
- */
 export function unreadIn(counts: Record<string, Record<string, number>>, view: View, split = '', unread: Record<string, number> = {}): number | undefined {
-  // An account that no split touches has its whole inbox in the inbox's own list, so its plain unread count applies.
   const ids = view.account ? [view.account] : [...new Set([...Object.keys(counts), ...Object.keys(unread)])]
   const perAccount = ids.map((id) => counts[id]?.[split] ?? (split === '' && !counts[id] && !view.account ? unread[id] : undefined)).filter((n) => n !== undefined)
   return perAccount.length ? perAccount.reduce((sum, n) => sum + n, 0) : undefined
@@ -29,11 +21,9 @@ export function unreadIn(counts: Record<string, Record<string, number>>, view: V
 
 const sameView = (a: View, b: View) => (a.account ?? '') === (b.account ?? '') && (a.folder ?? '') === (b.folder ?? '') && (a.role ?? '') === (b.role ?? '')
 
-/** The saved search matching the current query and view, if any. */
 export const savedShown = (searches: SavedSearch[], view: View, search: string): SavedSearch | undefined =>
   search ? searches.find((s) => s.query === search && sameView(viewOf(s), view)) : undefined
 
-/** A new saved search named `name` for `query` in `view`, with an unused ID and only the view parts that are set. */
 export function savedOf(searches: SavedSearch[], name: string, query: string, view: View): SavedSearch {
   let n = searches.length + 1
   while (searches.some((s) => s.id === `s${n}`)) n++
@@ -41,13 +31,11 @@ export function savedOf(searches: SavedSearch[], name: string, query: string, vi
   return { id: `s${n}`, name, query, ...(account && { account }), ...(folder && { folder }), ...(role && { role }) }
 }
 
-/** Saved searches to suggest under the search field: those whose name or query contains the typed text, or all when nothing is typed. */
 export function suggested(searches: SavedSearch[], typed: string, shown?: string, most = 8): SavedSearch[] {
   const text = typed.trim()
   return searches.filter((s) => s.id !== shown && (!text || has(s.name, text) || has(s.query, text))).slice(0, most)
 }
 
-/** The search operators offered as completions, with a hint of what each finds (English; translated when shown). */
 const OPERATORS: { term: string; hint: string }[] = [
   { term: 'from:', hint: phrase('Mail from someone') },
   { term: 'to:', hint: phrase('Mail to someone, or copied to them') },
@@ -79,20 +67,12 @@ const OPERATORS: { term: string; hint: string }[] = [
   { term: 'older_than:', hint: phrase('Older than 3d, 2w, 6m or 1y') },
   { term: 'newer_than:', hint: phrase('Newer than 3d, 2w, 6m or 1y') },
 ]
-/** Operators whose value is a person. */
 const PEOPLE = /^(from|to|cc|bcc|with):(.*)$/i
 
-/** One completion: the full text with the term completed, its label, and a hint (English) for an operator or the person's name. */
 export type Completion = { text: string; label: string; hint?: string; name?: string }
 
-/**
- * Completions for the term being typed at the end of `text`: operators it starts, or, after from:, to:, cc: or with:,
- * correspondents (most written to first while nothing follows the colon). A person's term uses their address; a
- * completed term with a value ends in a space so the next one can be typed.
- */
 export function completions(text: string, people: Contact[] | null, most = 6): Completion[] {
   const [, before, minus, term] = text.match(/^(.*?)(-?)([^\s"]*)$/s) ?? []
-  // Inside an unclosed "phrase", a word isn't a term.
   if (!term || (text.match(/"/g)?.length ?? 0) % 2) return []
   const done = (value: string) => `${before}${minus}${value}${value.endsWith(':') ? '' : ' '}`
   const person = term.match(PEOPLE)
@@ -106,14 +86,11 @@ export function completions(text: string, people: Contact[] | null, most = 6): C
   return OPERATORS.filter((o) => o.term.startsWith(lower) && o.term !== lower).slice(0, most).map((o) => ({ text: done(o.term), label: `${minus}${o.term}`, hint: o.hint }))
 }
 
-/** Whether the term being typed takes a person, i.e. whether contacts are needed for completions. */
 export const wantsPeople = (text: string) => PEOPLE.test(text.match(/-?([^\s"]*)$/)?.[1] ?? '')
 
-/** Recent searches, newest first, excluding the shown or saved ones, and only those containing the typed text. */
 export function recentOf(recent: string[], typed: string, searches: SavedSearch[], most = 5): string[] {
   const text = typed.trim()
   return recent.filter((q) => q.toLowerCase() !== text.toLowerCase() && (!text || has(q, text)) && !searches.some((s) => s.query === q)).slice(0, most)
 }
 
-/** `recent` with `query` moved to the front, without duplicates. */
 export const withRecent = (recent: string[], query: string, most = 8) => [query, ...recent.filter((q) => q !== query)].slice(0, most)

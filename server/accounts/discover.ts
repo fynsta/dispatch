@@ -14,12 +14,10 @@ const GOOGLE: Discovery = { kind: 'google', imap: { host: 'imap.gmail.com', port
 const MICROSOFT_WORK: Discovery = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
 const MICROSOFT_PERSONAL: Discovery = { ...MICROSOFT_WORK, smtp: { host: 'smtp-mail.outlook.com', port: 587 } }
 
-/** Whether `email` is a personal Microsoft (Outlook.com) account, which belongs to no organisation. */
 export const isPersonalMicrosoft = (email: string) => PERSONAL_MICROSOFT_DOMAINS.includes(domainOf(email))
 export const microsoftServers = (email: string) => (isPersonalMicrosoft(email) ? MICROSOFT_PERSONAL : MICROSOFT_WORK)
 export const googleServers = () => GOOGLE
 
-/** How to sign in to `email`: Google or Microsoft (detected by domain or MX), otherwise a password plus the host's servers. */
 export async function discover(email: string): Promise<Discovery> {
   const domain = email.includes('@') && domainOf(email.trim())
   if (!domain) throw new Error(t('Enter your full email address.'))
@@ -28,7 +26,6 @@ export async function discover(email: string): Promise<Discovery> {
   const mx = (await resolveMx(domain).catch(() => [])).map((record) => record.exchange.toLowerCase())
   if (mx.some((host) => host.endsWith('google.com') || host.endsWith('googlemail.com'))) return GOOGLE
   if (mx.some((host) => host.endsWith('.protection.outlook.com'))) return MICROSOFT_WORK
-  // Thunderbird's provider database lists most hosts' servers, by the address's domain or its mail server's domain.
   const mxDomain = siteOf(mx[0])
   const known = (await providerServers(domain)) ?? (mxDomain ? await providerServers(mxDomain) : null)
   const imap = known?.imap ?? { host: `imap.${domain}`, port: 993 }
@@ -48,7 +45,6 @@ async function providerServers(domain: string): Promise<{ imap: Server; smtp: Se
   const response = await fetchFrom('Thunderbird', `https://autoconfig.thunderbird.net/v1.1/${domain}`).catch(() => null)
   if (!response?.ok) return null
   const provider = new XMLParser({ ignoreAttributes: false }).parse(await response.text())?.clientConfig?.emailProvider
-  // `servers` is Thunderbird's parsed XML: one server or a list.
   const pick = (servers: any, type: string) => {
     const server = [servers].flat().find((candidate) => candidate?.['@_type'] === type && candidate.socketType !== 'plain')
     return server && { host: server.hostname, port: Number(server.port) }
@@ -58,7 +54,6 @@ async function providerServers(domain: string): Promise<{ imap: Server; smtp: Se
   return imap && smtp ? { imap, smtp } : null
 }
 
-// What mail apps must sign in with at each known host, when it isn't the website password.
 const NOTES: Record<HostId, string> = {
   icloud: phrase('iCloud takes an app-specific password here, not your Apple Account’s, which Apple lets no other mail app use, Outlook’s included: make one in your Apple Account, under Sign-In and Security → App-Specific Passwords.'),
   yahoo: phrase('Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.'),
@@ -70,13 +65,11 @@ const NOTES: Record<HostId, string> = {
 
 const hostIdOf = (host: string | undefined) => (Object.keys(HOSTS) as HostId[]).find((id) => HOSTS[id].imap.includes(host?.trim().toLowerCase() ?? ''))
 
-/** The service ({ id, name }) running the IMAP server `host`, if Dispatch knows it. */
 export function serviceOf(host: string | undefined): HostService | null {
   const id = hostIdOf(host)
   return id ? { id, name: HOSTS[id].name } : null
 }
 
-/** What to know about the password before signing in to the IMAP server `host`, as { note, url?, appPassword? } (note translated), or null. */
 export function passwordNote(host: string | undefined) {
   const id = hostIdOf(host)
   if (!id) return null
@@ -84,11 +77,6 @@ export function passwordNote(host: string | undefined) {
   return { note: t(NOTES[id]), ...(url && { url }), ...(appPassword && { appPassword: true }) }
 }
 
-/**
- * Turns the ImapFlow or Nodemailer error from signing in to an account's IMAP or SMTP server (`which`) into a readable,
- * translated one: a refused password, a missing or unresponsive server, or no TLS on that port. `servers` is set on the
- * result when the server settings are what to check.
- */
 export function loginError(error: { code?: string; message?: string; authenticationFailed?: boolean }, account: Pick<NewAccount, 'email' | 'username' | 'imap' | 'smtp'>, which: 'imap' | 'smtp') {
   const { host, port } = account[which]
   const name = which === 'imap' ? 'IMAP' : 'SMTP'

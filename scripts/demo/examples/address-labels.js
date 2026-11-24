@@ -1,6 +1,3 @@
-// A label for one of a contact's addresses: Prestige writes from info@ and buchhaltung@; Edit contact labels the second
-// Buchhaltung, written to Outlook, and from then on mail, the person panel and the suggestions in To name it
-// "Prestige - Buchhaltung". Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'

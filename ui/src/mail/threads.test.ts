@@ -87,7 +87,6 @@ describe('threadsOf', () => {
     const loaded = threadsOf([third])
     const more = threadsOf([second, third])
     expect(loaded[0].id).not.toBe(more[0].id)
-    // So that a conversation picked stays picked: the one that has the messages it had is it.
     expect(pickedAfter(new Set([loaded[0].id]), loaded, more)).toEqual(new Set([more[0].id]))
     expect(pickedAfter(new Set([loaded[0].id]), loaded, threadsOf([third])).has(loaded[0].id)).toBe(true)
     expect(pickedAfter(new Set([loaded[0].id]), loaded, threadsOf([first]))).toEqual(new Set())

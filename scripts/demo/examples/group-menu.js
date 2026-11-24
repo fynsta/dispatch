@@ -1,5 +1,3 @@
-// A group's menu: a right-click on it in People's sidebar, or its … in the head, opens a menu at it, as Google keeps
-// groups. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, pointAt }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)

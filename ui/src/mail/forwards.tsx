@@ -1,9 +1,3 @@
-/*
- * Renders a forwarded message as a card below the forwarder's own text: sender, recipients and date replace the header
- * the forwarding app wrote, and the content is never folded away like a quote. HTML mail gets the card inside its
- * frame; plain text gets it in the reader.
- */
-
 import { Forward } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { displayName } from '../../../server/text/addresses.ts'
@@ -21,16 +15,14 @@ type Own = (person: Person) => boolean
 
 const toOf = (to: Person[], own: Own) => (to.length ? t('to {name}', { name: to.map((p) => recipientName(p, own)).join(', ') }) : '')
 
-/** The header's date formatted for the UI if it parses; otherwise as the forwarding app wrote it. */
 function shownDate(date: string) {
   const time = Date.parse(date.replace(/\s+at\s+/i, ' '))
   return Number.isNaN(time) ? date : describe(new Date(time))
 }
 
-// Lucide's forward icon as raw SVG, since the frame has no React.
-const FORWARD = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg>'
+// The frame has no React, so Lucide's forward icon is raw SVG.
+const FORWARD_ICON_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg>'
 
-/** The HTML with each forwarded mail turned into a card (styled by frameStyle); null if it forwards none. */
 export function markForwards(html: string, subject: string, own: Own): string | null {
   if (!mayForward(html, subject)) return null
   const doc = new DOMParser().parseFromString(html, 'text/html')
@@ -41,8 +33,7 @@ export function markForwards(html: string, subject: string, own: Own): string | 
     const avatar = make('span', 'dispatch-forwarded-avatar', initialsOf(displayName(from)))
     avatar.style.setProperty('--hue', String(hueFor(from.address ?? displayName(from))))
     const kind = make('span', 'dispatch-forwarded-kind', t('Forwarded'))
-    kind.insertAdjacentHTML('afterbegin', FORWARD)
-    // The sender link opens the person panel (handled in MailFrame).
+    kind.insertAdjacentHTML('afterbegin', FORWARD_ICON_SVG)
     const name = from.address && !own(from) ? Object.assign(make('a', 'dispatch-forwarded-from', senderName(from, own)), { href: `mailto:${from.address}`, title: t('About {name}', { name: displayName(from) }) }) : make('strong', 'dispatch-forwarded-from', senderName(from, own))
     if (from.name) name.dataset.name = from.name
     const line = make('span', 'dispatch-forwarded-line')
@@ -58,12 +49,10 @@ export function markForwards(html: string, subject: string, own: Own): string | 
   return wrapForwards(doc.body, subject, card) ? doc.documentElement.outerHTML : null
 }
 
-/** The person a card's sender link in the frame refers to. */
 export const forwardSenderOf = (link: HTMLAnchorElement): Person => ({ name: link.dataset.name, address: parseMailto(link.href).to })
 
 type Actions = { own: Own; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 
-/** Plain text with each forwarded mail as a card; a forward inside a forward gets its own nested card. */
 export function ForwardedText({ text, subject, ...actions }: Actions & { text: string; subject: string }): ReactNode {
   const forward = forwardInText(text, subject)
   if (!forward) return linkify(text)

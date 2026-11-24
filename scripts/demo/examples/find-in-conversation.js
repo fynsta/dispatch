@@ -1,11 +1,8 @@
-// ⌘F in the reader finds in the whole conversation: folded messages open, matches are marked in the plain text and in the
-// HTML mail's frame alike, ↵ and ⇧↵ go from match to match, and Esc closes find before it leaves the conversation.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, row }) => {
   const seen = []
   const bar = () => $('.reader-find')
   const count = () => bar()?.querySelector('[aria-live]')?.textContent ?? 'no bar'
   const opened = () => document.querySelectorAll('.reader-message:not(.folded)').length
-  // What is marked, in the page and in each frame, as the CSS Custom Highlight API holds it.
   const marked = () =>
     [document, ...[...document.querySelectorAll('iframe.mail')].map((f) => f.contentDocument)].flatMap((doc) =>
       [...(doc?.defaultView?.CSS?.highlights?.get('find-current') ?? [])].map((r) => `${doc === document ? 'page' : 'frame'}: “${r.toString()}”`),

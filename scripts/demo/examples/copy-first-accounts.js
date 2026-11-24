@@ -1,5 +1,3 @@
-// The copy first, the server behind (docs/COPY-FIRST.md), for accounts: removing one in Settings → Accounts takes it out
-// of the sidebar at once, while its sync stops and its mail goes from this Mac behind.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const accounts = () => [...document.querySelectorAll('.sidebar .account-name, .sidebar .account .name, .sidebar [data-account] .name')].map((n) => n.textContent.trim())

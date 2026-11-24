@@ -1,9 +1,7 @@
-// Unicode CLDR's names for Windows' time zones, kept separate from Dispatch's code license.
 import { fetched, sha256, textFrom, writeGenerated } from './data-source.mjs'
 
 const RELEASE = 'release-48'
 
-/** Each Windows zone's name with the IANA zone CLDR gives it for the world (territory 001). */
 export function parseWindowsZones(xml) {
   const zones = {}
   for (const [, other, type] of xml.matchAll(/<mapZone other="([^"]+)" territory="001" type="([^"\s]+)"\/>/g)) zones[other] = type

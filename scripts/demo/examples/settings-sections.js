@@ -1,8 +1,3 @@
-// A still of every section of Settings, and of one account's settings, to check that they are laid out alike:
-//
-//   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/settings-sections.js
-//
-// It uses notification-accounts.seed.json's three accounts, so the lists of accounts show.
 async ({ sleep, $, keydown, shot }) => {
   const seen = []
   keydown(document.body, ',', { metaKey: true })

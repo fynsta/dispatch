@@ -1,6 +1,3 @@
-// What a link in a feed's item leads to, for the card shown while the pointer is on it: its page's title, description
-// and picture. A feed is the same for everyone who follows it, so its links carry no one's key to sign in or unsubscribe;
-// mail's do, and its links are never loaded.
 import { parseHtml } from '../text/html.ts'
 import { get } from '../net/http.ts'
 import { expiring } from '../expiring.ts'
@@ -15,20 +12,17 @@ const LARGEST = 2 * 1024 * 1024
 
 const known = expiring<string, Promise<LinkPreview | null>>(KEPT)
 
-/** Whether a link may be loaded to preview it: a web page, not through a tracker that would count it as a click. */
 export function mayLoad(link: string) {
   if (!URL.canParse(link)) return false
   const url = new URL(link)
   return /^https?:$/.test(url.protocol) && !url.username && !url.password && !throughTracker(link)
 }
 
-/** A picture's address on the public web; none inside the user's network, as the window loads it as it is. */
 function outside(href: string | null | undefined, base: string) {
   const at = absolute(href, base)
   return at && !pointsInside(at) ? at : null
 }
 
-/** What a page's head says of it, or null when it has no title. */
 function headOf(html: string, url: string): LinkPreview | null {
   const document = parseHtml(html)
   const meta = (...names: string[]) => names.map((name) => document.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content')?.trim()).find(Boolean) ?? null
@@ -43,7 +37,6 @@ function headOf(html: string, url: string): LinkPreview | null {
   }
 }
 
-/** A Wikipedia article as Wikipedia sums it up: its opening and picture, which its page doesn't say for sharing. */
 async function article(url: URL): Promise<LinkPreview | null> {
   const title = url.pathname.slice('/wiki/'.length)
   const summary = await get(`${url.origin}/api/rest_v1/page/summary/${title}`, { accept: 'application/json', largest: LARGEST })
@@ -61,7 +54,6 @@ async function load(link: string): Promise<LinkPreview | null> {
   return page && headOf(page.body, page.url)
 }
 
-/** A link's preview, kept a while. */
 export function preview(link: string) {
   const kept = known.get(link)
   if (kept) return kept

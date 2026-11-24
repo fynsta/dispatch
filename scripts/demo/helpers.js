@@ -1,14 +1,7 @@
-// What a driver acts with, put in the page as window.demo before it runs: captions and the keys pressed drawn over
-// the app, a pointer that moves to what it clicks, typing a character at a time, and the composer's fields.
-// Keys are dispatched as KeyboardEvents; ↵ on a focused button is a click, as synthetic keys don't press buttons.
-// A draft's window of its own shows over the app as the Mac would show it (nextWindow, showWindow); inWindow(win) gives
-// the same helpers for the page in it.
-// While a helper acts, record.cjs films every frame; in the driver's other waits, a picture that stays still for long is cut.
 window.demo = (() => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const $ = (selector) => document.querySelector(selector)
 
-  /** What `ready()` gives once it gives something, asked every 100 ms; after `ms` it fails, saying it waited in vain for `what`. */
   async function until(what, ready, ms = 20000) {
     for (const end = Date.now() + ms; ; await sleep(100)) {
       const value = await ready()
@@ -18,7 +11,6 @@ window.demo = (() => {
   }
 
   let acting = 0
-  /** `fn`, filmed in full while it runs, as a caption held to be read is. */
   const act =
     (fn) =>
     async (...args) => {
@@ -43,7 +35,6 @@ window.demo = (() => {
   layer.append(caption, key, pointer)
   document.documentElement.append(layer)
 
-  /** Shows a caption along the bottom (an empty one hides it), then waits `hold` ms. */
   async function say(text, hold = 0) {
     caption.style.opacity = 0
     if (text) await sleep(250)
@@ -52,7 +43,6 @@ window.demo = (() => {
     await sleep(hold)
   }
 
-  /** Shows `label` (such as ⌘↵) as the key pressed, and does `fire` while it shows. */
   async function press(label, fire) {
     key.textContent = label
     key.style.opacity = 1
@@ -63,27 +53,16 @@ window.demo = (() => {
     await sleep(250)
   }
 
-  /** The window, this one or a draft's, that `node` is in, for its own kinds of event. */
   const realm = (node) => (node.ownerDocument ?? node).defaultView ?? window
-  /** A keydown on `target`, as typed: keydown(document.body, 'c'), keydown(el, 'Enter', { metaKey: true }). */
   const keydown = (target, k, modifiers = {}) => target.dispatchEvent(new (realm(target).KeyboardEvent)('keydown', { key: k, bubbles: true, cancelable: true, ...modifiers }))
 
-  /**
-   * Sets an input's value so React sees the change, with the caret at `caret` by then, as typing leaves it. The composer's
-   * text (Editor.tsx) takes a value as a text area does, its Markdown.
-   */
   function setValue(el, value, caret) {
     if (el.isContentEditable) el.value = value
     else Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
-    // An email field has no caret to set, and throws when asked to.
     if (caret !== undefined && el.type !== 'email') el.setSelectionRange?.(caret, caret)
     el.dispatchEvent(new (realm(el).Event)('input', { bubbles: true }))
   }
 
-  /**
-   * Types `text` into an input or text area at its caret, a character at a time. In the composer's text each goes in as
-   * typed there, so Markdown typed formats as it would (**so** turns bold), and ↵ is the key.
-   */
   async function typeIn(el, text, speed = 40) {
     el.focus()
     if (el.isContentEditable) {
@@ -94,7 +73,6 @@ window.demo = (() => {
       }
       return
     }
-    // Each at the caret as it is by then: a field may take what was typed away, as a recipients field makes it a chip.
     for (const c of text) {
       const start = el.selectionStart ?? el.value.length
       setValue(el, el.value.slice(0, start) + c + el.value.slice(el.selectionEnd ?? start), start + c.length)
@@ -102,7 +80,6 @@ window.demo = (() => {
     }
   }
 
-  /** Runs a command from ⌘K: opens the palette, types `command` and presses ↵ on what it finds first. */
   async function palette(command) {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
     const input = await until('the palette', () => $('.palette-input input'), 5000)
@@ -111,7 +88,6 @@ window.demo = (() => {
     await press('↵', () => keydown(input, 'Enter'))
   }
 
-  /** Pastes into `el` what the clipboard would hold, by type: { 'text/plain': …, 'text/html': … }, as ⌘V would. */
   function paste(el, data) {
     const view = realm(el)
     const clipboard = new view.DataTransfer()
@@ -120,14 +96,12 @@ window.demo = (() => {
     el.dispatchEvent(new view.ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
   }
 
-  /** Scrolls `el` into view where a list (the sidebar, say) has it below the fold of the window filmed. */
   async function reveal(el) {
     const before = el.getBoundingClientRect().top
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     if (el.getBoundingClientRect().top !== before || before < 0 || before > innerHeight) await sleep(500)
   }
 
-  /** Where `el` is in this page, also in a draft's window over it. */
   function rectOf(el) {
     const r = el.getBoundingClientRect()
     const frame = realm(el).frameElement
@@ -136,9 +110,7 @@ window.demo = (() => {
     return { left: r.left + f.left, top: r.top + f.top, width: r.width, height: r.height }
   }
 
-  /** The drawn pointer alone moves no real mouse, so what shows on hover wouldn't: this moves the real one with it (see record.cjs). */
   const mouseTo = (x, y) => console.log(`demo-mouse:${x} ${y}`)
-  /** Shows the drawn pointer with its tip at (x, y). */
   function placePointer(x, y) {
     pointer.style.opacity = 1
     pointer.style.left = `${x - 4}px`
@@ -150,10 +122,6 @@ window.demo = (() => {
     return [r.left + r.width / 2, r.top + r.height / 2]
   }
 
-  /**
-   * Moves the pointer onto `el`, scrolled into view, and the mouse with it, and rests there for `hold` ms: pointing alone
-   * shows what shows on hover. `pointAt(null)` takes both away.
-   */
   async function pointAt(el, hold = 900) {
     if (!el) {
       pointer.style.opacity = 0
@@ -165,13 +133,8 @@ window.demo = (() => {
     await sleep(hold)
   }
 
-  /**
-   * Scrolls with the wheel over `el`, `dy` down and `dx` across, as a trackpad gesture of its own does: a real wheel event
-   * (see record.cjs), which scrolls what the browser picks under the pointer, where a synthetic one would scroll nothing.
-   */
   async function wheel(el, dy, dx = 0) {
     const r = rectOf(el)
-    // The middle of what shows of it, as a frame taller than the window has its own middle below it.
     const x = r.left + r.width / 2
     const y = (Math.max(r.top, 0) + Math.min(r.top + r.height, innerHeight)) / 2
     pointerTo(x, y)
@@ -180,10 +143,6 @@ window.demo = (() => {
     await sleep(600)
   }
 
-  /**
-   * Presses the pointer down on `el`'s middle with `more` (a button, keys held), as a click starts. Gives the mouse
-   * event's fields, and whether mousedown went on, which a page cancels to keep focus where it is.
-   */
   async function pressOn(el, more) {
     pointer.style.transform = 'scale(.85)'
     await sleep(120)
@@ -194,15 +153,12 @@ window.demo = (() => {
     return { at, pressed: el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', at)) }
   }
 
-  /** Moves the pointer onto `el` and clicks it; `hold` ({ altKey: true, label: '⌥' }, say) holds keys, as `drag` does. */
   async function click(el, hold = {}) {
     const { label, ...modifiers } = hold
     if (!el) throw new Error('Nothing to click')
     await pointAt(el)
     if (label) (key.textContent = label), (key.style.opacity = 1), await sleep(400)
     const { at, pressed } = await pressOn(el, modifiers)
-    // A real click moves focus to what it clicks, so a focus ring follows it, unless pressing it says not to, as the
-    // composer's toolbar does to keep the caret in the text.
     if (pressed) el.focus?.()
     if (Object.keys(modifiers).length) el.dispatchEvent(new (realm(el).MouseEvent)('click', at))
     else el.click()
@@ -211,7 +167,6 @@ window.demo = (() => {
     pointer.style.opacity = 0
   }
 
-  /** Moves the pointer onto `el` and right-clicks it, which opens its menu. */
   async function rightClick(el) {
     if (!el) throw new Error('Nothing to right-click')
     await pointAt(el)
@@ -220,16 +175,11 @@ window.demo = (() => {
     await sleep(500)
   }
 
-  /**
-   * Presses on `el` and drags it `dx` across and `dy` down with the pointer, as a sash between panels is dragged. `hold`
-   * ({ altKey: true, label: '⌥' }, say) holds keys through the drag, its label showing as a key pressed.
-   */
   async function drag(el, dx, dy = 0, hold = {}) {
     const { label, ...modifiers } = hold
     if (!el) throw new Error('Nothing to drag')
     await pointAt(el)
     const [x, y] = middleOf(el)
-    // `dx` may be a list of stops, gone through in one hold: [260, 0, 260] drags out, back and out again.
     const stops = Array.isArray(dx) ? dx : [dx]
     let at = [0, 0]
     const fire = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x + at[0], clientY: y + at[1], ...modifiers }))
@@ -257,11 +207,6 @@ window.demo = (() => {
     pointer.style.opacity = 0
   }
 
-  /**
-   * Drags a file of this checkout in from outside the window, as from Finder, over each of `stops` (an element, or [x, y]),
-   * and ends it: `'drop'` on the last, `'leave'` out past the window's right edge, or `'cancel'` where it is. Chromium
-   * hit-tests it as a real drag, into a message's frame too (see record.cjs).
-   */
   async function dragFile(path, stops, end = 'drop') {
     const points = stops.map((stop) => (Array.isArray(stop) ? stop : middleOf(stop)))
     const send = (type, [x, y]) => console.log(`demo-filedrag:${type} ${x} ${y} ${path}`)
@@ -283,23 +228,15 @@ window.demo = (() => {
     await sleep(400)
   }
 
-  /** The helpers that look for things in a page, for this one or the page in a draft's window. */
   function scoped(doc) {
     const view = doc.defaultView
     const $ = (selector) => doc.querySelector(selector)
-    /** The first button whose text, or label for an icon's, matches. */
     const button = (re) => [...doc.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
-    /** The conversation row whose text matches. */
     const row = (re) => [...doc.querySelectorAll('.list-row')].find((r) => re.test(r.textContent))
-    /** What the menu open (a right-click's) offers, as its buttons say it. */
     const menu = () => [...doc.querySelectorAll('.context-menu button')].map((b) => b.textContent.trim())
-    /** The open menu's item that says `label` first, or whose text matches it as a regular expression. */
     const menuItem = (label) => [...doc.querySelectorAll('.context-menu button')].find((b) => (label instanceof RegExp ? label.test(b.textContent) : b.textContent.startsWith(label)))
-    /** What ⌘K offers now, each item's text. */
     const paletteItems = () => [...doc.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
-    /** A composer field by its label: To, Cc, Bcc, Subject. */
     const field = (label) => [...doc.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === label)?.querySelector('input')
-    /** The recipients in To, Cc or Bcc as a line: each chip's name and address, then what is typed after them. */
     const recipients = (label) => {
       const input = field(label)
       const chips = [...(input?.parentElement.querySelectorAll('.recipient') ?? [])].map((c) => {
@@ -308,22 +245,15 @@ window.demo = (() => {
       })
       return [...chips, input?.value].filter(Boolean).join(', ')
     }
-    /** The composer's text. */
     const body = () => $('.composer .rich-text')
-    /** Puts the caret at the top of the composer's text, above the signature and any quote. */
     function top() {
       const b = body()
       b.focus()
       b.setSelectionRange(0, 0)
       return b
     }
-    /** A keydown where focus is. */
     const keyHere = (k, modifiers) => keydown(doc.activeElement ?? doc.body, k, modifiers)
 
-    /**
-     * The file picker can't open offscreen (and a native dialog would land on the user's screen): from now on, a click
-     * that opens the composer's picker chooses these files instead, as picking them would.
-     */
     function pickFiles(...names) {
       const input = $('.composer input[type=file]')
       input.click = () => {
@@ -337,20 +267,15 @@ window.demo = (() => {
   }
   const { button, row, menu, menuItem, paletteItems, field, recipients, body, top, keyHere, pickFiles } = scoped(document)
 
-  /** Starts a new message with C, and gives its text once the composer shows. */
   async function compose() {
     await press('C', () => keydown(document.body, 'c'))
     return until('the composer', body, 5000)
   }
 
-  /** Waits out Undo send's five seconds after sending, and a moment for the message to go. */
   const sent = () => sleep(6500)
 
-  // Drafts' windows of their own, and more main windows, as the backend opens and closes them in a demo
-  // (DISPATCH_WINDOWS=page): each shows over the app as the Mac would show it, with its title bar, and the page in it is the window's.
   const token = sessionStorage.getItem('token') ?? ''
   const opened = []
-  // Main windows, by ID: whether each was opened at something, which it shows alone.
   const mains = new Map()
   let given = 0
   const shown = new Map()
@@ -366,16 +291,11 @@ window.demo = (() => {
     else hideWindow(event.id)
   }
 
-  /** The ID of the next window opened, a draft's or a main one, that this has not returned yet, once it is. */
   async function nextWindow(timeout = 10000) {
     await until('a window to open', () => opened.length > given, timeout)
     return opened[given++]
   }
 
-  /**
-   * Shows the window `id` at `place` ({ left, top, width, height }, in pixels), and returns its page's window once it
-   * shows its composer, or a main window its list.
-   */
   async function showWindow(id, { left, top, width, height }) {
     const dark = matchMedia('(prefers-color-scheme: dark)').matches
     const frame = document.createElement('div')
@@ -406,8 +326,6 @@ window.demo = (() => {
     entry.frame.style.transform = 'scale(.96)'
     setTimeout(() => entry.frame.remove(), 300)
   }
-  // Notifications as the backend shows them in a demo run with NOTIFY=1, stacked in the top right corner as the Mac
-  // stacks its banners; `notified` keeps each one's text, for the driver to return.
   const notified = []
   const banners = new Map()
   const stack = document.createElement('div')
@@ -445,29 +363,22 @@ window.demo = (() => {
     setTimeout(() => banner.remove(), 300)
   }
 
-  /** The notifications shown so far, each { title, subtitle, body, actions }, oldest first. */
   const notifications = () => [...notified]
 
-  /** Takes every notification away, as dismissing them would. */
   const dismissNotifications = () => [...banners.keys()].forEach(hideNotification)
 
-  /** Whether the draft window `id` still shows. */
   const showing = (id) => shown.has(id)
-  /** The helpers for the page in a draft's window, as showWindow returns it. */
   const inWindow = (win) => scoped(win.document)
 
-  /** Saves what shows now as <name>.png, when run.sh is given DEMO_SHOTS, after letting it settle. */
   async function shot(name) {
     await sleep(600)
     console.log(`demo-shot:${name}`)
     await sleep(300)
   }
 
-  // The PDFs printing and Save as PDF made, as record.cjs hands them over: their name, size and first page as an image.
   const pdfs = []
   let taken = 0
   const saved = (pdf) => pdfs.push(pdf)
-  /** The next PDF made that this has not returned yet, once it is. */
   async function nextPdf(timeout = 15000) {
     await until('a PDF', () => pdfs.length > taken, timeout)
     return pdfs[taken++]
@@ -479,14 +390,12 @@ window.demo = (() => {
   paper.style.cssText = 'max-height:84%;max-width:70%;background:#fff;box-shadow:0 12px 48px rgba(0,0,0,.5);border-radius:2px;margin-bottom:40px'
   sheet.append(paper)
   layer.prepend(sheet)
-  /** Shows a PDF's first page over the app, as on paper; `null` takes it away. */
   async function showPage(pdf) {
     if (pdf) paper.src = pdf.image
     sheet.style.opacity = pdf ? 1 : 0
     await sleep(350)
   }
 
-  // What the page can't do itself (Docker, the stand-ins, files of this checkout), asked of record.cjs, which `answer`s.
   const asked = new Map()
   let asks = 0
   function ask(kind, payload = null) {
@@ -501,9 +410,7 @@ window.demo = (() => {
     else waiting?.resolve(value)
   }
 
-  /** Cuts the mail servers off, as a lost connection would (`false`), or brings them back (`true`), and waits until it is so. */
   const network = (on) => ask('network', on)
-  /** Delivers a message to `to`'s inbox on the test servers, as another mail server would: { to, from, subject, text or html, headers }. */
   const deliver = (message) => ask('deliver', message)
 
   function provider(path, method = 'GET') {
@@ -511,24 +418,15 @@ window.demo = (() => {
     return ask('providers', { path, method })
   }
 
-  /**
-   * Reminders' lists as they are now, [{ name, reminders: [{ title, due, done, … }] }]; with `add`, { list, title, day },
-   * after adding a reminder to the list named, as the iPhone would through iCloud.
-   */
   const reminders = (add = null) => ask('reminders', add)
-  /** The items Spotlight holds whose subject or text has `query` in it: [{ id, subject, from, text, … }]. */
   const spotlight = (query) => ask('spotlight', query)
-  /** What a Shortcuts action reads: shortcut('unread'), shortcut('find', { q: 'is:unread', limit: '5' }), shortcut('accounts'). */
   const shortcut = (what, query = {}) => ask('shortcut', { what, query })
 
-  /** A file of this checkout, by its path from the top, as a File named `name`, to drop or pick: an archive to import, say. */
   async function fileOf(path, name = path.split('/').at(-1), type = '') {
     const content = await ask('file', path)
     return new File([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))], name, { type })
   }
 
-  // Google's or Microsoft's consent page, which signing in again opens in the browser: with PROVIDERS=1 the stand-ins in
-  // providers/ keep it, and this draws it over the app, as the browser would show it, for the driver to allow.
   const WORDS = {
     'https://mail.google.com/': 'Read, compose, send, and permanently delete all your email from Gmail',
     'https://outlook.office.com/IMAP.AccessAsUser.All': 'Read and write access to your mail using IMAP',
@@ -545,10 +443,6 @@ window.demo = (() => {
     'https://www.googleapis.com/auth/tasks': 'Create, edit, organize, and delete all your tasks',
     'https://graph.microsoft.com/Tasks.ReadWrite': 'Create, read, update, and delete your tasks and task lists',
   }
-  /**
-   * Waits for Dispatch to open a provider's sign-in page, shows its consent screen over the app, and clicks Allow (or,
-   * with `allow: false`, Cancel, which leaves it waiting). Returns what was asked: { provider, email, scopes }.
-   */
   async function consent({ allow = true, timeout = 15000 } = {}) {
     const signIn = await until('Dispatch to open a sign-in page', () => provider('/pending'), timeout)
     const google = signIn.provider === 'google'
@@ -582,10 +476,6 @@ window.demo = (() => {
     page.remove()
     return { provider: signIn.provider, email: signIn.email, scopes: signIn.scopes }
   }
-  /**
-   * Speaks for `seconds`, then pauses `after` seconds, as dictation hears it: the tone record.cjs puts in the page, in place
-   * of a microphone. The seed's `voice.phrases` say what each phrase is heard as, in turn.
-   */
   async function speak(seconds, after = 1.2) {
     window.dispatchSpeaking(true)
     await sleep(seconds * 1000)
@@ -593,16 +483,9 @@ window.demo = (() => {
     await sleep(after * 1000)
   }
 
-  /**
-   * Does in someone else's browser, which record.cjs keeps offscreen, what `action` says: { go: address }, { fill: {
-   * selector: value } } or { click: selector }. Returns { url, text, image } of the page then, whose picture
-   * showPage(saw) shows over the app.
-   */
   const guest = (action) => ask('guest', action)
 
-  /** The contacts saved at the providers' stand-ins so far: { account, provider, name, email, organization } each. */
   const savedContacts = () => provider('/created')
-  /** Changes a contact at a provider's stand-in as a phone would: the one with `email` in `account`, given a `title` or a `mobile` number. */
   const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
 
   return {

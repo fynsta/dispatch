@@ -11,7 +11,6 @@ import type { LinkSafety } from '../../../server/api/trust.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** The senders whose images show without asking: none while all images show. */
 const imagesAllowedFrom = (settings: Settings) => ((settings.images ?? 'ask') === 'ask' ? (settings.imagesFrom ?? []) : [])
 
 export const readingSection: SectionEntry = {
@@ -32,12 +31,7 @@ export const readingSection: SectionEntry = {
   ],
 }
 
-/**
- * Settings → Reading: when mail is marked read, which way lists run, translation, and what mail may learn about being
- * read (images, read receipts), with checking its links against PhishTank. Saved on each change.
- */
 export function ReadingSettings({ settings, onSave }: { settings: Settings; onSave: (changes: Partial<Settings>) => void }) {
-  // The current key for Mark read / unread, which Settings → Shortcuts may have changed.
   const readKey = useKey()('read')
   const allowed = imagesAllowedFrom(settings)
   return (

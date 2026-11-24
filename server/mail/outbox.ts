@@ -32,36 +32,21 @@ import * as mailMessages from './messages.ts'
 import * as drafts from './drafts.ts'
 import * as imap from './imap.ts'
 
-/*
- * User actions on mail (copy-first, see docs/COPY-FIRST.md): the cache changes immediately, every window is told, and
- * the action is kept as an Action (below) in the cache's `waiting` table, in the same transaction as the cache's
- * change, to run against the server in order, right away or, while the server is unreachable, once it is back.
- * What each kind of action holds is in outboxActions.ts.
- * Because the cache (cache.ts) changes immediately, lists, search and conversations show the action as done. sync.ts
- * runs everything waiting for an account before syncing it, and leaves alone what is stored while it syncs (watch), or
- * the server's older state would come back. Actions run in the order they were made. What the server refuses is
- * restored in the cache, the folders it named are synced again, and a notice says so.
- * Snoozing and muting are moves to Snoozed and Done here; the extra state they keep is already local. A move into or
- * out of a Microsoft account's Junk is reported to Microsoft once done (junkreport.ts).
- */
-
-const PROBE = 30_000 // how often an offline account, or one with queued actions, is retried
+const RETRY_WAITING_EVERY = 30_000
 
 type OutboxEvent = ServerEvent | { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] } | { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
 let emit: (event: OutboxEvent) => void = (): void => {}
 let stop = () => {}
 export type Settled = (accountId: string, folder: string, stand: number, uid: number | null) => void
-const settling: Set<Settled> = new Set() // listeners told when a placeholder UID gets its real UID (e.g. snoozes in schedule.ts)
-const calledOff: Set<(action: Action) => void> = new Set() // listeners told when a queued action is cancelled (e.g. the snoozes and mutes made with it)
-const discarding: Set<(id: string, raw: Buffer) => void> = new Set() // listeners given a draft read from the server just before deletion, for Undo
-// Placeholder UIDs that have since received real UIDs, by account, folder and placeholder, for undoing an offline move after it ran.
+const settling: Set<Settled> = new Set()
+const calledOff: Set<(action: Action) => void> = new Set()
+const discarding: Set<(id: string, raw: Buffer) => void> = new Set()
 const replaced: Map<string, number | null> = new Map()
-const watchers: Set<{ accountId: string; path: string; kept: Action[]; settled: Set<number> }> = new Set() // syncs in progress, told of actions stored and settled meanwhile (see watch)
+const watchers: Set<{ accountId: string; path: string; kept: Action[]; settled: Set<number> }> = new Set()
 
 const waiting = waitingTable<Action, { seq: number; account: string; action: string }>(data, 'account')
 const keptFor = (accountId: string): Action[] => waiting.of(accountId).map((row) => row.action)
 const keptAs = (id: string) => waiting.all().find((row) => row.action.id === id)
-/** Changes what waits for an account by `change`, which gives an action unchanged or anew. */
 function rewrite(accountId: string, change: (action: Action) => Action) {
   inTransaction(() => {
     for (const { seq, action } of waiting.of(accountId)) {
@@ -73,10 +58,6 @@ function rewrite(accountId: string, change: (action: Action) => Action) {
 const changed = () => emit({ type: 'outbox' })
 const key = (accountId: string, folder: string, uid: number) => `${accountId}\n${folder}\n${uid}`
 
-/**
- * Snapshots the Gmail messages `emailIds` names (gmail-copy.ts) before an action changes the copy. Returns what to call
- * after the change: it applies `change` to their other copies and gives the snapshot the action stores for restoring.
- */
 async function onGmail(account: Account, emailIds: string[], change: (state: State, roles: Roles) => State) {
   const before = await gmailCopy.taken(account, emailIds)
   return (): { gmail?: Taken } => {
@@ -85,38 +66,25 @@ async function onGmail(account: Account, emailIds: string[], change: (state: Sta
   }
 }
 
-/** Calls `listener(accountId, folder, stand, uid)` once a placeholder UID gets its real server UID (or null); returns an unsubscribe function. */
 export function onSettled(listener: Settled) {
   settling.add(listener)
   return () => settling.delete(listener)
 }
 
-/** Calls `listener(action)` when a queued action is cancelled, so state stored alongside it (a snooze, a mute) can be removed too; returns an unsubscribe function. */
 export function onCancelled(listener: (action: Action) => void) {
   calledOff.add(listener)
   return () => calledOff.delete(listener)
 }
 
-/** Calls `listener(id, raw)` with a draft read from the server just before action `id` deleted it; returns an unsubscribe function. */
 export function onDiscarded(listener: (id: string, raw: Buffer) => void) {
   discarding.add(listener)
   return () => discarding.delete(listener)
 }
 
-/** Whether any action is queued for the account. */
 export const waits = waiting.has
 
-/** Whether a new action on the account's mail would be queued rather than run: the account is offline or has earlier queued actions. */
 export const holding = (accountId: string) => reach.isDown(accountId) || waits(accountId)
 
-/**
- * Starts retrying offline accounts and running queued actions once they are reachable. `onEvent` receives:
- * { type: 'outbox' } when the queue changes or an account goes offline or comes back;
- * { type: 'mail', accountId } once its cache changed;
- * { type: 'folders', accountId, moved } once its folder list changed (`moved` is [{ from, to }] after the server renamed or deleted folders);
- * { type: 'refused', accountId, folders } with the folders to sync again after a refusal or cancellation;
- * { type: 'notice', text } describing what was done or failed.
- */
 export function start(onEvent: (event: OutboxEvent) => void) {
   stop()
   emit = onEvent
@@ -124,26 +92,20 @@ export function start(onEvent: (event: OutboxEvent) => void) {
     changed()
     if (up && waits(accountId)) flush(accountId).catch(() => {})
   })
-  const timer = scheduler.every(PROBE, probe)
+  const timer = scheduler.every(RETRY_WAITING_EVERY, probe)
   stop = () => (unlisten(), timer.stop())
   probe()
 }
 
 onWaiting(() => changed())
 
-/**
- * For the UI: which accounts are offline and what waits for a server, mail's and every other area's, oldest first in
- * each, each described briefly with the `place` it waits for; `wakes` ones can't be called off.
- */
 export function list(): Outbox {
   const mail = waiting.all().map(({ action: a }) => ({ id: a.id, accountId: a.accountId, place: findAccount(a.accountId)?.email ?? a.accountId, what: describe(a), ...(a.wake && { wakes: true }) }))
   return { offline: reach.downList(), waiting: [...mail, ...waitingEverywhere().map(({ line, ...listed }) => listed)] }
 }
 
-/** Calls off what `list` says waits as `id`, mail's or another area's; false when it no longer waits. */
 export const callOff = async (id: string) => Boolean(cancel(id)) || (await callOffAnywhere(id))
 
-/** Queued Gmail label colors by path; null means the color is being removed. */
 export function colors(accountId: string) {
   return Object.fromEntries(keptFor(accountId).flatMap((a) => (a.kind === 'color' ? [[a.path, a.color]] : [])))
 }
@@ -159,11 +121,6 @@ export async function flag(account: Account, path: string, uids: (number | strin
   })
 }
 
-/**
- * Marks the message with `messageId` answered, or with `mark` $Forwarded forwarded, in every folder the cache has it in,
- * now or once the server is reachable (the standard flags other mail apps set after replying or forwarding). A failure
- * here doesn't undo the already-sent reply.
- */
 export async function markOriginal(account: Account, messageId: string, mark: Flag = '\\Answered') {
   const byFolder = Map.groupBy(cached.copiesOf(account.id, messageId), (c) => c.folder)
   for (const [path, copies] of byFolder) {
@@ -171,14 +128,8 @@ export async function markOriginal(account: Account, messageId: string, mark: Fl
   }
 }
 
-/**
- * Moves messages like mail.move and returns an undo record in the same shape, with the placeholder UIDs the messages
- * hold meanwhile and the queued action (`queued`) that can be cancelled while it waits.
- */
 export async function move(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
-  // On Gmail, Done removes the Inbox label wherever it is done from: moving out of a label's folder would remove that
-  // label instead (and out of Starred the star), leaving the mail in the inbox. So the inbox copies are the ones moved,
-  // found in the copy; if there are none, the mail is already done. Snoozed mail is done by leaving Snoozed.
+  // On Gmail, Done removes the Inbox label wherever it is done from: moving out of a label's folder would remove that label instead, leaving the mail in the inbox.
   const gmailDone = providerOf(account).labels && to.role === 'archive' && !to.path && path !== 'INBOX'
   if (gmailDone && path !== (await mailFolders.folderFor(account, 'snoozed'))) {
     const inInbox = messages.flatMap((m) => {
@@ -215,31 +166,19 @@ export async function move(account: Account, path: string, messages: { uid: numb
   return { accountId: account.id, from: destination, to: path, messages: moved.map(({ was, uid, messageId }) => ({ was, uid, messageId })), queued: id }
 }
 
-/**
- * Undoes a move: a queued one is cancelled and its messages return as they were; one the server did (or is doing)
- * is reversed by a move of its own. Returns each message's restored UID, as mail.restore does. A snoozed conversation
- * waking (`wake`) can't be cancelled: it would stay in Snoozed with nothing left to wake it.
- */
 export async function restore(account: Account, move: Moved, { wake = false } = {}): Promise<Back[] | null> {
   const queued = move.queued && keptAs(move.queued)
-  // A move the server is running right now is allowed to finish so its placeholders get their real UIDs.
   if (queued && accounts.doing(account.id) === queued.seq) await doneWith(account.id, queued.action.id)
   if (queued && keptAs(queued.action.id)) return cancel(queued.action.id)
-  // A move completed since: its placeholders now have UIDs, or are found by Message-ID. One still queued (a snooze's
-  // wake may be) keeps its placeholder, which gets the real UID when that move completes.
   const resolved: { from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null }[] } = { ...move, messages: move.messages.map((m) => (m.uid != null && m.uid < 0 && replaced.has(key(account.id, move.from, m.uid)) ? { ...m, uid: replaced.get(key(account.id, move.from, m.uid)) } : m)) }
-  // Waking belongs to the schedule, not the user: while the server is reachable it waits for it, and the schedule
-  // retries anything it refuses, rather than leave the conversation in Snoozed with nothing to wake it.
   if (wake && !holding(account.id)) {
     try {
       return await changes.restore(account, { ...resolved, messages: resolved.messages.map((m) => (m.uid != null && m.uid < 0 ? { ...m, uid: null } : m)) })
     } catch (error) {
       if (!reach.unreachable(error)) throw error
-      // Nothing is queued for it (otherwise it wouldn't have been tried); falling through queues the move back and marks the account offline.
       reach.wentDown(account.id)
     }
   }
-  // On Gmail, mail archived to All Mail is still there once it has its label back.
   const keepThere = providerOf(account).labels && resolved.from === (await mailFolders.folderFor(account, 'all'))
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
   const uids = (back.map((m) => m.uid).filter(Boolean) as number[])
@@ -252,7 +191,6 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
   return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
 }
 
-/** Adds and removes Gmail labels on conversations, like mail.label. */
 export async function label(account: Account, conversations: Thread[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }, subjects: string[] = []) {
   if (!conversations.length || (!add.length && !remove.length)) return
   const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { conversations }), (state, roles) => gmailCopy.labelled(state, roles, { add, remove }))
@@ -262,7 +200,6 @@ export async function label(account: Account, conversations: Thread[], { add = [
   })
 }
 
-/** Deletes a saved draft ({ folder, uid }) and returns the queued action, which can be cancelled. With `read` the draft is read from the server just before deletion, for onDiscarded listeners. */
 export async function discard(account: Account, saved: { folder: string; uid: number | string | null; uidvalidity?: string } | null | undefined, { read = false } = {}) {
   if (!saved?.uid) return null
   const uid = Number(saved.uid)
@@ -274,7 +211,6 @@ export async function discard(account: Account, saved: { folder: string; uid: nu
   })
 }
 
-/** Permanently clears an account's Trash folder `path`; returns how many messages the cache had in it. */
 export function empty(account: Account, path: string) {
   const uids = cache.uids(account.id, path)
   keep(() => {
@@ -284,20 +220,16 @@ export function empty(account: Account, path: string) {
   return uids.length
 }
 
-/** Sets a Gmail label's color (one of FOLDER_COLORS, or null for none). */
 export function color(account: Account, path: string, color: string | null) {
   keep(() => ({ kind: 'color', accountId: account.id, path, color }))
 }
 
-/** The account's Snoozed folder as mail.snoozeFolder finds or creates it; a missing folder is created on the server afterwards. */
 export async function snoozeFolder(account: Account): Promise<string> {
   return (await mailFolders.folderFor(account, 'snoozed')) || make(account, (tree) => ({ ...mailFolders.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }))
 }
 
-/** Creates a folder like mail.makeFolder; returns its path. */
 export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => mailFolders.newFolder(account, tree, name, parent))
 
-/** Adds the folder `folderIn` gives to the copy's folder list and queues creating it on the server; returns its path. */
 async function make(account: Account, folderIn: (tree: Tree) => Folder) {
   const tree = await mailFolders.folderTree(account)
   const made = folderIn(tree)
@@ -308,7 +240,6 @@ async function make(account: Account, folderIn: (tree: Tree) => Folder) {
   return made.path
 }
 
-/** Renames or moves a folder like mail.renameFolder, with the same return value. */
 export async function renameFolder(account: Account, path: string, change: { name?: string; parent?: string | null } = {}) {
   const tree = await mailFolders.folderTree(account)
   const renamed = mailFolders.renamedFolder(account, tree, path, change)
@@ -321,7 +252,6 @@ export async function renameFolder(account: Account, path: string, change: { nam
   return { path: renamed.path, moved: renamed.moved }
 }
 
-/** Deletes a folder and its subfolders like mail.deleteFolder; returns the paths deleted. */
 export async function deleteFolder(account: Account, path: string) {
   const tree = await mailFolders.folderTree(account)
   const paths: string[] = mailFolders.doomedFolders(account, tree, path)
@@ -333,19 +263,11 @@ export async function deleteFolder(account: Account, path: string) {
   return paths
 }
 
-/**
- * The folder list with the folders in `moved` ([{ from, to }]) at their new paths; the renamed folder, `path`, gets the
- * name and parent given by `renamed`, and its subfolders get their parent's new path.
- */
 function renameIn(list: Folder[], moved: { from: string; to: string }[], path: string, renamed: { path: string; name: string; parent: string | null }) {
   const after = folderPaths.pathAfter(moved)
   return list.map((f) => (f.path === path ? { ...f, ...renamed } : { ...f, path: after(f.path) as string, parent: after(f.parent) }))
 }
 
-/**
- * Cancels a queued action and restores the cache to how it was before. For a move, returns each message's restored UID
- * as mail.restore does; null if the action is no longer queued (done or in progress).
- */
 export function cancel(id: string) {
   const queued = keptAs(id)
   if (!queued || queued.action.wake || accounts.doing(queued.action.accountId) === queued.seq) return null
@@ -358,7 +280,6 @@ export function cancel(id: string) {
   return back
 }
 
-/** Notifies the listeners holding state stored alongside an action, and the windows, that the action was undone. */
 function calledOffWith(action: Action) {
   for (const listener of calledOff) listener(action)
   copyChanged(action)
@@ -370,15 +291,12 @@ function copyChanged(action: Action) {
   if (changesFolderList(action)) emit({ type: 'folders', accountId: action.accountId })
 }
 
-// Queued folder changes wait for an account's server, which lists the old folders until it has them.
 holdFolders((accountId: string) => keptFor(accountId).some(changesFolders))
 
-/** Restores the cache to its state before an action that will not run (cancelled or refused). For a move, returns each message's restored UID. */
 function putBackInCopy(action: Action) {
   const { accountId } = action
   let back: Back[] = []
   if (action.kind === 'flag') {
-    // The cache shows the value from the last queued flag action for the message; with none left it reverts to the original.
     const flags = (keptFor(accountId).filter((a) => a.kind === 'flag' && a.folder === action.folder && a.flag === action.flag) as FlagAction[])
     for (const uid of action.uids.filter((u): u is number => u != null)) cache.setFlag(accountId, action.folder, [uid], action.flag, flags.findLast((a) => a.uids.includes(uid))?.value ?? !action.value)
   }
@@ -394,9 +312,7 @@ function putBackInCopy(action: Action) {
     cache.copy(accountId, to, from, messages.filter((m) => m.uid).map((m) => ({ from: m.stand, to: m.uid })))
     if (action.keep) cache.remove(accountId, to, messages.map((m) => m.stand))
   }
-  // On Gmail, restore every copy of the changed messages to the earlier state.
   if (action.gmail) gmailCopy.putBack(getAccount(accountId), action.gmail)
-  // Restore the folder list.
   if (changesFolders(action)) {
     const account = getAccount(accountId)
     const list = mailFolders.keptFolders(account)
@@ -412,7 +328,6 @@ function putBackInCopy(action: Action) {
   return back
 }
 
-/** Drops the queued actions of a removed account; with the copy closed there are none to drop, as for the copy itself. */
 export function forget(accountId: string) {
   if (!database() || !waits(accountId)) return
   waiting.forget(accountId)
@@ -420,17 +335,10 @@ export function forget(accountId: string) {
 }
 onForget(forget)
 
-/** Runs the account's queued actions, if any, before its cache is synced; throws while the account is still offline. */
 export async function ready(accountId: string) {
   if (waits(accountId)) await flush(accountId)
 }
 
-/**
- * Called by a folder sync before it asks the server: changes the user makes to the folder meanwhile are in the cache
- * before the server has them, so the sync leaves them alone. `untouched(uids)` drops the UIDs named by queued actions
- * (or by actions stored or completed since the watch began), and placeholder UIDs while any action is queued;
- * `whole()` says whether such an action affects the whole folder (clear, rename or delete). `stop` ends the watch.
- */
 export function watch(accountId: string, path: string) {
   const watcher = { accountId, path, kept: keptFor(accountId), settled: (new Set() as Set<number>) }
   watchers.add(watcher)
@@ -446,20 +354,12 @@ export function watch(accountId: string, path: string) {
   }
 }
 
-/** Resolves once action `id` is no longer queued (done or refused), while the running flush continues. */
 async function doneWith(accountId: string, id: string) {
   while (keptAs(id) && accounts.running(accountId)) await accounts.running(accountId)!.catch(() => {})
 }
 
-/** Whether the account is offline, or has queued actions that were stored while it was. */
 const wasOffline = (accountId: string) => reach.isDown(accountId) || keptFor(accountId).some((a) => a.offline)
 
-/**
- * The queued actions per account, run in order by queue.ts once the server is reachable. An action the server refuses
- * is dropped, restored in the cache and reported; a connection failure stops the run until next time. If the server
- * refuses to create or rename a folder, queued actions on the folder's new path are refused with it, since that folder
- * doesn't exist.
- */
 export type Entry = { id: number; action: Action }
 export type Run = { account: Account; check: ReturnType<typeof validities>; missing: string[] }
 const accounts = queue({
@@ -475,13 +375,11 @@ const accounts = queue({
     try {
       account = getAccount(accountId)
     } catch (error) {
-      // Only an account missing from a successful read is gone; its queue stays while the accounts can't be read.
       if ((error as { code?: string }).code !== 'NO_ACCOUNT') throw error
       return (forget(accountId), null)
     }
     await connections.reconnect(account)
     reach.cameBack(accountId)
-    // `missing`: paths of folders that were to be created or renamed but weren't.
     return { account, check: validities(account), missing: [] }
   },
   async apply({ action }: Entry, { account, check, missing }: Run) {
@@ -518,8 +416,6 @@ const accounts = queue({
     refused: phrase('{account} would not do this: {refused}.'),
     backRefused: phrase('{account} is back, but would not do all you did offline: {refused}.'),
   },
-  // Offline status is reach.ts's, shared with sync.ts and the windows; actions stored while offline are marked, so they
-  // are reported together once the account is back.
   reach: {
     isDown: wasOffline,
     wentDown(accountId: string) {
@@ -530,10 +426,6 @@ const accounts = queue({
   },
 })
 
-/**
- * Does what waits for an account, in order, once its server answers; resolves to how many were done, and throws once it
- * can't be reached, or can't do it just now.
- */
 export function flush(accountId: string): Promise<number> {
   return accounts.start(accountId).then(({ done, stopped }: { done: Entry[]; stopped: { error: Error } | null }) => {
     if (stopped) throw stopped.error
@@ -541,12 +433,10 @@ export function flush(accountId: string): Promise<number> {
   })
 }
 
-/** Tries the accounts that are offline, or have something waiting, again. */
 function probe() {
   for (const account of offline()) retry(account).catch(() => {})
 }
 
-/** Tries the offline accounts, and what waits in every area, now instead of at the next probe; resolves to the IDs of those still offline. */
 export async function retryNow() {
   resumeEvery()
   const accounts = offline()
@@ -557,10 +447,6 @@ export async function retryNow() {
 const offline = () => (listAccounts() as Account[]).filter((account) => holding(account.id))
 const retry = (account: Account) => (waits(account.id) ? flush(account.id) : connections.reconnect(account))
 
-/**
- * Handles an action the server refused: drops it and restores the cache in one transaction, removes state stored
- * alongside the action, re-syncs the folders it named so the cache matches the server, and notifies the windows.
- */
 function refuse(account: Account, seq: number, action: Action) {
   inTransaction(() => (waiting.drop(seq), putBackInCopy(action)))
   const gmail = (action.gmail?.states ?? []).flatMap((s) => Object.keys(s.at ?? {}))
@@ -570,10 +456,6 @@ function refuse(account: Account, seq: number, action: Action) {
   calledOffWith(action)
 }
 
-/**
- * Changes the cache by `change` and queues the action it gives to run against the server, in one transaction, so that
- * neither is kept without the other; returns the action's ID.
- */
 function keep(change: () => Unkept<Action>) {
   const { action, down, first } = inTransaction(() => {
     const unkept = change()
@@ -591,10 +473,8 @@ function keep(change: () => Unkept<Action>) {
   return action.id
 }
 
-/** Whether a UID is a real server UID: not a placeholder and not the null of one that never got a UID. */
 const given = (uid: number | null | undefined): uid is number => uid != null && uid > 0
 
-/** Runs a queued action against the server and updates the cache with the server's answer. */
 async function replay(account: Account, action: Action) {
   if (action.kind === 'flag') {
     const uids = action.uids.filter(given)
@@ -613,14 +493,11 @@ async function replay(account: Account, action: Action) {
   } else if (action.kind === 'color') {
     await folderPaths.setFolderColor(account, action.path, action.color)
   } else if (action.kind === 'move') {
-    // Messages whose placeholders never got UIDs (e.g. the move that put them there was refused) are gone from here.
     const present = action.messages.filter((m): m is MoveAction['messages'][number] & { was: number } => given(m.was))
     if (!present.length) return
     const items = present.map((m) => ({ uid: m.was, messageId: m.messageId }))
     if (action.destination === action.folder) return void (await changes.move(account, action.folder, items, action.to))
     const record = await changes.move(account, action.folder, items, { path: action.destination })
-    // The server has moved them: one not found afterwards (e.g. the connection fails now) is left for the next sync to
-    // bring in, since retrying the move would find nothing to move.
     const find = (messageId: string) => changes.uidFor(account, action.destination, messageId).catch((error) => (log.warn('outbox: could not find a message moved', { account: account.id, error }), null))
     for (const m of present) {
       const uid = record?.messages.find((r) => r.was === m.was)?.uid ?? (m.messageId ? await find(m.messageId) : null)
@@ -644,13 +521,8 @@ async function replay(account: Account, action: Action) {
   }
 }
 
-/** The cached UIDVALIDITY of a folder, which UIDs read from it now are valid for; null for a never-synced folder. */
 const validity = (accountId: string, path: string) => cached.folder(accountId, path)?.uidvalidity ?? null
 
-/**
- * Asks the server for folders' UIDVALIDITY over a dedicated connection, opened on first use; `close` logs it out. Null
- * for a folder the server can't give a value for.
- */
 function validities(account: Account) {
   let client: Promise<ImapFlow> | null = null
   return {
@@ -670,7 +542,6 @@ function validities(account: Account) {
   }
 }
 
-/** Throws if the folder an action names UIDs in has a different UIDVALIDITY now, since its UIDs then refer to other messages. */
 async function unchanged(check: Run['check'], action: Action) {
   const folder = uidFolder(action)
   if (!folder || !action.uidvalidity) return
@@ -678,10 +549,6 @@ async function unchanged(check: Run['check'], action: Action) {
   if (now && now !== String(action.uidvalidity)) throw new Error(t('“{folder}” was made anew on the server since, so its messages are no longer the ones you chose', { folder: mailFolders.nameIn(folder, action.accountId) }))
 }
 
-/**
- * Replaces a placeholder UID in a cached folder with the UID the server gave the message, both in the cache and in the
- * queued actions after it; without a UID, the message is removed and the folder's next sync brings it in.
- */
 function settle(accountId: string, folder: string, stand: number, uid: number | null) {
   if (!(stand < 0)) return
   const swap = <U>(u: U) => (u === stand ? uid : u)

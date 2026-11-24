@@ -1,13 +1,8 @@
-// Walkthrough for Google's OAuth verification: each permission Dispatch asks of a Google account, and what it does with
-// it, in the order the consent screen lists them. The consent screen itself is Google's, and recorded apart.
-// Run with PROVIDERS=1, against the Google stand-ins in scripts/demo/providers/. The consent screen is Google's own, recorded apart.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, button, row, field, top, act, savedContacts, menuItem }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  // A callout in the Tour's manner: the thing is ringed in the accent color, and a card with an arrow to it names the
-  // permission, in the accent color too, and what Dispatch does with it.
   let callout = null
   const unmark = () => (callout?.remove(), (callout = null))
   const mark = (el, scopes, what, hold = 4200) =>
@@ -26,7 +21,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
       const W = 380
       const GAP = 54
       const H = 60 + scopes.length * 26 + Math.ceil(what.length / 46) * 22
-      // A tall thing, a panel beside the mail, has the card to its side, the arrow pointing across.
       const aside = at.height > innerHeight * 0.5 && at.left > W + GAP + 40
       const below = at.bottom + GAP + H < innerHeight
       const left = aside ? at.left - 6 - GAP - W : Math.min(Math.max(at.left + at.width / 2 - W / 2, 16), innerWidth - W - 16)
@@ -39,7 +33,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
         ...scopes.map((x) => make('div', { marginTop: '8px', font: `800 15px/1.35 ${get('--font-display')}`, color: accent, wordBreak: 'break-all' }, x)),
         make('div', { marginTop: '10px', font: `500 15px/1.5 ${get('--font')}`, color: get('--fg') }, what),
       )
-      // The arrow runs from the card to the ring, in the accent color: a line, and a head where it lands.
       const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
       if (aside) {
         arrow.setAttribute('width', String(GAP + 4))
@@ -64,7 +57,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
       await sleep(350)
       unmark()
     })()
-  // A message opens over the list; Esc goes back to it.
   const open = async (re) => {
     if (!row(re)) (await press('Esc', () => key('Escape')), await until('the list', () => row(re)))
     await click(row(re))
@@ -80,7 +72,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
 
   await say('Dispatch: a mail client for Mac. Here is what it does with each Google permission', 3600)
 
-  // 1. Signing in. The page's requests for it are answered here: the browser, and Google's page in it, never open.
   const real = window.fetch.bind(window)
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   window.fetch = async (url, init = {}) => {
@@ -110,7 +101,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await press('Esc', () => key('Escape'))
   await sleep(600)
 
-  // 2. The account's permissions, as Settings lists them, each with its scopes on hover.
   await say('Once allowed, the account’s settings list each permission and what it covers')
   await press('⌘,', () => key(',', { metaKey: true }))
   await sleep(700)
@@ -130,7 +120,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await press('Esc', () => key('Escape'))
   await sleep(700)
 
-  // 3. https://mail.google.com/ : reading, organising and sending mail.
   await say('')
   await until('the inbox', () => row(/Northwind kickoff/))
   seen.push(`inbox: ${texts('.list-row .subject').join('; ')}`)
@@ -152,7 +141,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await sleep(7000)
   seen.push(`composer after send: ${$('.composer') ? 'still open' : 'closed'}`)
 
-  // 4. gmail.settings.basic: the auto-reply, filters and signatures.
   await palette('Auto-reply')
   await until('the auto-reply', () => document.querySelector('.sheet textarea'))
   await mark($('.sheet'), ['https://www.googleapis.com/auth/gmail.settings.basic'], 'Dispatch reads the account’s Gmail auto-reply, and saves changes to it when asked.', 4800)
@@ -188,7 +176,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await press('Esc', () => key('Escape'))
   await sleep(500)
 
-  // 5. Contacts: pictures and who people are.
   await say('')
   await open(/Northwind kickoff/)
   await sleep(1500)
@@ -202,7 +189,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await sleep(600)
   await mark(row(/Northwind kickoff/).querySelector('img') ?? row(/Northwind kickoff/), ['contacts.readonly', 'contacts.other.readonly'], 'The same pictures stand in for senders in the message list.', 4200)
 
-  // 5b. https://www.googleapis.com/auth/contacts : saving someone to the account's contacts.
   await press('Esc', () => key('Escape'))
   await open(/Invoice for October/)
   await until('Mia in the panel', () => $('aside.person h2')?.textContent === 'Mia Fischer')
@@ -220,9 +206,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await press('Esc', () => key('Escape'))
   await sleep(500)
 
-  // 6. Calendars.
   await palette('Manage calendars')
-  // They show by themselves where the account allows them.
   await until('the calendars sheet', () => $('.sheet .calendars .source-row') || inSheet(/Access its calendars/))
   if (inSheet(/Access its calendars/)) await click(inSheet(/Access its calendars/))
   await until('the calendars', () => document.querySelectorAll('.sheet .calendars .source-row, .sheet li').length > 0)
@@ -242,13 +226,11 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await press('Esc', () => key('Escape'))
   await sleep(600)
 
-  // 7. Tasks: the account's Google Tasks.
   await say('')
   await press('G K', () => (key('g'), key('k')))
   await until('the tasks', () => document.querySelector('.tasks-view'))
   await sleep(800)
   await click(button(/^Manage task lists$/))
-  // They show by themselves where the account allows them.
   await until('the lists or the offer', () => $('input[aria-label="Show My Tasks"]') || button(/Access its tasks/))
   if (button(/Access its tasks/)) await click(button(/Access its tasks/))
   await until('the lists', () => $('input[aria-label="Show My Tasks"]'))

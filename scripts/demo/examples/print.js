@@ -1,5 +1,3 @@
-// ⌘P prints the conversation being read as a clean page, and Save as PDF saves it. In a demo neither opens a dialog:
-// the backend writes what it would print to a PDF, and the PDF downloads where record.cjs says; their first pages show.
 async ({ sleep, $, say, press, keydown, click, row, typeIn, nextPdf, showPage }) => {
   const seen = []
   const palette = async (text) => {

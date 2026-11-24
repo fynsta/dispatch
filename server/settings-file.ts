@@ -5,18 +5,6 @@ import { saveTemplates, templates } from './mail/templates.ts'
 import { settings, updateSettings } from './settings.ts'
 import { t } from './text/words.ts'
 
-/*
- * Settings → Advanced → Export settings / Import settings: a file to move settings to another Mac. It holds user-level
- * data, not machine-level: the settings in `PORTABLE`, templates, Dispatch's own filters, calendar choices, each account's
- * label, colour and name, and the followed feeds as OPML. It never holds a password, key or sign-in, so it is safe to
- * keep, nor machine-specific settings such as panel sizes, Spotlight or mail retention.
- *
- * Settings refer to accounts by ID, which differs per Mac. The file uses `[account:<address>]` instead, and import maps
- * the address to the local account's ID. Data for accounts that aren't present is skipped and the import reports them, so
- * the user can add the account and import again.
- */
-
-/** The settings that travel. Add new user-level (not machine-level) settings here. */
 export const PORTABLE = [
   'images',
   'imagesFrom',
@@ -68,10 +56,8 @@ export const PORTABLE = [
 
 const KIND = 'dispatch-settings'
 const VERSION = 1
-// The brackets, which no address contains, end the placeholder where an ID continues (a calendar's is `<account id>:<hash>`).
 const PLACEHOLDER = /\[account:[^\]]+\]/
 
-/** The file's content; `opml` is the followed feeds. */
 export function exportSettings({ opml = '' } = {}) {
   const accounts: Account[] = listAccounts()
   const kept = settings()
@@ -91,11 +77,6 @@ export function exportSettings({ opml = '' } = {}) {
   return text
 }
 
-/**
- * Imports a file made by `exportSettings`: its settings replace this Mac's; its templates and filters are added (same
- * name or account replaces); its calendar names, colours and hidden calendars are merged. Returns counts, `missing` (the
- * addresses of accounts in the file that this Mac lacks) and `opml` (the feeds to follow).
- */
 export function importSettings(text: string) {
   let file
   try {
@@ -116,7 +97,6 @@ export function importSettings(text: string) {
     if (id) json = json.replaceAll(`[account:${email}]`, () => id)
   }
   const given = JSON.parse(json)
-  // A hand-edited file may hold the wrong type anywhere; anything of the wrong type is dropped before anything is applied.
   const objectOf = (value: unknown): Record<string, any> => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
   const listOf = (value: unknown): any[] => (Array.isArray(value) ? value : [])
   const fileAccounts = listOf(given.accounts).filter((account) => account && typeof account === 'object')
@@ -127,8 +107,6 @@ export function importSettings(text: string) {
   const { feeds } = given
 
   const changes = Object.fromEntries(Object.entries(fileSettings).filter(([key]) => PORTABLE.includes(key)).map(([key, value]) => [key, prune(value)]))
-  // The booking link already given to people belongs to this Mac: the file's booking settings are imported but its link
-  // doesn't replace an existing one. Without one (a new Mac) the file's link is taken so it keeps working.
   const ownBooking = settings().booking?.personal
   if (ownBooking && changes.booking && typeof changes.booking === 'object') changes.booking = { ...changes.booking, personal: ownBooking }
   updateSettings(changes)
@@ -138,7 +116,6 @@ export function importSettings(text: string) {
     if (id) updateAccount(id, { label, color, name })
   }
 
-  // A template from an account that isn't here is kept, without its account, so it uses the composer's starting account.
   const imported = fileTemplates.map((template) => (unmatched(template.accountId) ? (({ accountId: _, from: __, ...rest }) => rest)(template) : template))
   const importedNames = new Set(imported.map((template) => template.name.toLowerCase()))
   saveTemplates([...templates().filter((template) => !importedNames.has(template.name.toLowerCase())), ...imported])
@@ -160,7 +137,6 @@ export function importSettings(text: string) {
 
 const unmatched = (value: unknown) => typeof value === 'string' && PLACEHOLDER.test(value)
 
-/** `value` without anything belonging to an account that isn't here: keys, array items and fields containing its placeholder. */
 function prune(value: any): any {
   if (Array.isArray(value)) return value.filter((item) => !JSON.stringify(item ?? null).match(PLACEHOLDER)).map(prune)
   if (value && typeof value === 'object')

@@ -91,7 +91,6 @@ export default {
   'Save this search': 'Diese Suche speichern',
   '{key} is the system’s': '{key} ist für das System reserviert',
   '{first} then {second}': '{first}, dann {second}',
-  // Tasks.
   'New task': 'Neue Aufgabe',
   'Next task': 'Nächste Aufgabe',
   'Previous task': 'Vorherige Aufgabe',
@@ -126,7 +125,6 @@ export default {
   Birthdays: 'Geburtstage',
   'What to do with a person': 'Aktionen für eine Person',
   'All mail with them, or write to a group': 'Alle E-Mails mit ihnen, oder einer Gruppe schreiben',
-  // Windows, in the app.
   'New window': 'Neues Fenster',
   'Open in a new window': 'In neuem Fenster öffnen',
   'What to do with a task': 'Aktionen für eine Aufgabe',

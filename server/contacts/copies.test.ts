@@ -12,7 +12,6 @@ import { onWrite, reset, settled, waitingOf } from './writing.ts'
 vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('./saved.ts', { spy: true })
 
-// What Google's People API and Graph were sent; Graph answers a new contact with its id.
 let requests: { method: string; host: string; path: string; body?: any }[]
 const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
   const { host, pathname } = new URL(url)
@@ -62,7 +61,6 @@ describe('a copy of a contact in another account their mail comes to', () => {
 
   it('is written and linked to the contact to be kept in sync', async () => {
     await keepCopy('Anna@acme.example', outlook.id)
-    // Offered no more while it waits.
     expect(waitingOf('copy')).toHaveLength(1)
     expect(await copyPlaces('anna@acme.example', addresses, [outlook.id])).toEqual([])
     await vi.waitFor(() => expect(waitingOf('copy')).toEqual([]))

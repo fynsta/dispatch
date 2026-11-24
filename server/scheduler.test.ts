@@ -69,7 +69,6 @@ describe('scheduler', () => {
     expect(fn).toHaveBeenCalledTimes(2)
     vi.advanceTimersByTime(3999)
     expect(fn).toHaveBeenCalledTimes(2)
-    // Stopped while it waits, and once its step under way asks for another.
     const again = fn.mock.calls[0][0]
     stopAll()
     expect(signals.every((s) => s.aborted)).toBe(true)

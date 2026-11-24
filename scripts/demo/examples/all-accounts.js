@@ -1,5 +1,3 @@
-// All accounts at the top of the sidebar: every account's inbox, Sent, Done and Trash together, clearing all their Trash, the G keys going there, the +
-// that adds an account beside it, Calendar and People at the foot, and Settings → Appearance turning it off and on.
 async ({ sleep, until, $, say, press, keydown, click, button }) => {
   const seen = []
   const section = (name) => [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head .name')?.textContent === name)

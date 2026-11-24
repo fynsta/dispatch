@@ -9,16 +9,9 @@ import { Strip } from '../components/Strip'
 import type { Message, Receipt, Summary } from '../../../server/api/mail.js'
 import { receivedBy } from '../../../server/mail/reportWords.ts'
 
-/** Read-receipt requests answered during this run, by message ID (cached message bodies still say they ask until refetched). */
 const answered = new Map<string, 'sent' | 'refused'>()
-// Receipts sent automatically, so a message shown twice at once sends only one.
-const sentAlone = new Set<string>()
+const autoSent = new Set<string>()
 
-/**
- * The line shown when a message asks for a read receipt: who asks, with Send receipt and Don’t send; either answer
- * is final (see server/mail/receipts.ts). With receipts set to Always, a request the server marks `auto` is sent
- * as soon as it shows. Once sent, the line says so.
- */
 export function ReceiptAsk({ summary, message }: { summary: Summary; message: Message }) {
   const asks = message.asksReceipt!
   const [how, setHow] = useState(answered.get(summary.id))
@@ -41,8 +34,8 @@ export function ReceiptAsk({ summary, message }: { summary: Summary; message: Me
   }
 
   useEffect(() => {
-    if (!asks.auto || answered.has(summary.id) || sentAlone.has(summary.id)) return
-    sentAlone.add(summary.id)
+    if (!asks.auto || answered.has(summary.id) || autoSent.has(summary.id)) return
+    autoSent.add(summary.id)
     void answer(true, true)
   }, [summary.id])
 
@@ -75,7 +68,6 @@ export function ReceiptAsk({ summary, message }: { summary: Summary; message: Me
   )
 }
 
-/** A read receipt that came back: who opened or deleted unopened which of the user's messages, with a button to find it. */
 export function ReceiptCard({ receipt, onFind }: { receipt: Receipt; onFind?: (messageId: string) => void }) {
   const { by, disposition, original } = receipt
   const label = disposition === 'displayed' ? t('Opened') : disposition === 'deleted' ? t('Deleted unopened') : t('Received')
@@ -104,7 +96,6 @@ export function ReceiptCard({ receipt, onFind }: { receipt: Receipt; onFind?: (m
   )
 }
 
-/** The line naming the user's message that a receipt or a bounce is about: its subject and when it went. */
 export function YourMessage({ original: { subject, date } }: { original: { subject: string; date: string | null } }) {
   if (!subject && !date) return null
   const named = subjectOf(subject)

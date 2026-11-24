@@ -1,5 +1,3 @@
-// A travel agency’s mail giving the hotel’s confirmation number, as Trip.com’s, changes the booking rather than making one: the mail that booked
-// the stay shows the hotel’s new number in place of its own, opening the mail that gave it, and that mail the one it changed from.
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, shot }) => {
   const seen = []
   const card = () => $('.booked-cards')

@@ -1,5 +1,3 @@
-// Keep a copy: Anna is saved in Gmail, and her mail also comes to the Outlook account, which has no contact for her.
-// Her panel in People offers a copy there; kept, the two are linked and kept in sync. Run with PROVIDERS=1.
 async ({ sleep, until, $, say, press, keydown, click }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)

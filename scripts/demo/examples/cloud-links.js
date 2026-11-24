@@ -1,6 +1,3 @@
-// Files too large to send go as links to the account's Drive, above the signature, and a pasted link to a document the
-// recipients may not open says so before sending. Run with PROVIDERS=1, for the Google account whose Drive the stand-in
-// answers.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act, compose }) => {
   const seen = []
   const markdown = () => body().value.split('\n\n-- \n')[0]
@@ -13,7 +10,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   await typeIn(field('Subject'), 'Pitch rehearsal')
   await typeIn(top(), 'Hi Anna,\n\nhere is the recording of the rehearsal.', 40)
 
-  // In place of the file picker: a 40 MB video and the notes.
   const input = $('.composer input[type=file]')
   input.click = () => {
     const picked = new DataTransfer()

@@ -1,4 +1,3 @@
-// The rail's mail badge while an account's server can't be reached: the unread count, and a cloud apart from it.
 async ({ sleep, until, $, network, click, shot }) => {
   const mail = () => document.querySelector('.section-rail-item')
   const seen = []

@@ -1,29 +1,15 @@
-/*
- * Settings → Notifications and the Dock badge, stored in settings.json as `notifications` ({ on, sound, tone, from, left,
- * preview, vips, reminderSound, reminderTone }) and `badge`. By default mail from anyone in any account notifies with a
- * sound and a preview; `vips` are addresses that always notify. `on` applies to mail only.
- */
-
 import { notifies, splitOf } from '../mail/splits.ts'
 import { toneFile } from './tones.ts'
 import { laterToday, MORNING, on } from '../text/dates.ts'
 import type { SavedSearch, Settings } from '../api/settings.js'
 import type { Matched } from '../query.ts'
 
-/** How many new messages notify one by one; more notify together as one. */
 export const ONE_BY_ONE = 3
 
-/** Whether `account` is left out of notifications, and so out of the Dock's, the menu bar's and Shortcuts' counts too. */
 export const isQuiet = ({ notifications = {} }: Settings, account: { id: string }) => Boolean(notifications.left?.includes(account.id))
 
 export const isVip =({ notifications = {} }: Settings, address?: string) => Boolean(address && (notifications.vips ?? []).includes(address.toLowerCase()))
 
-/**
- * Selects the new messages that notify, and whether with a sound. None when notifications are off; VIPs always; others
- * not when the account is in `left`, with `from` 'people' only from addresses in `writtenTo()`, and with 'vips' never.
- * Mail that an inbox split takes notifies only if the split is set to (splits.js), VIPs excepted. Each message gets its
- * `split` id so clicking the notification opens it there. `own` is the account's addresses, which `me` in a split means.
- */
 export function toNotify<M extends Matched>(
   settings: Settings,
   account: { id: string },
@@ -50,15 +36,12 @@ export function toNotify<M extends Matched>(
   }
 }
 
-/** Whether notifications make a sound, and the tone file from tones.ts for mail or, with `reminder`, events and tasks; without a tone, the system sound. */
 export function soundOf({ notifications = {} }: Settings, { reminder = false }: { reminder?: boolean } = {}) {
   const sound = reminder ? notifications.reminderSound !== false : notifications.on !== false && notifications.sound !== false
   const tone = sound ? toneFile(reminder ? notifications.reminderTone : notifications.tone) : undefined
   return { sound, ...(tone && { tone }) }
 }
 
-/** When a notification's Snooze ends: later today, else tomorrow morning, as the window's first two snoozes. */
 export const snoozeUntil = (now = new Date()) => laterToday(now) ?? on(now, 1, MORNING)
 
-/** The Dock badge text: the unread count, or a dot / nothing when `badge` is 'dot' / 'none'. */
 export const badgeOf = ({ badge }: Settings, unread: number) => (!unread || badge === 'none' ? '' : badge === 'dot' ? '•' : String(unread))

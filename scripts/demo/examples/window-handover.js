@@ -1,11 +1,7 @@
-// A draft's window closes at once on Send, Esc and Discard: the main window sends, and the server keeps the draft or lets
-// its copy in Drafts go, the newest one, even one the window was still saving (which the tests show; the test servers
-// save too quickly to catch here). Drafts holds the one closed with Esc, and nothing left over by the others.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, nextWindow, showWindow, showing, inWindow, sent }) => {
   const seen = []
   const place = { left: innerWidth * 0.29, top: innerHeight * 0.1, width: innerWidth * 0.42, height: innerHeight * 0.74 }
 
-  /** A new message in a window of its own, written and saved to Drafts. */
   async function write(subject, text) {
     await press('⇧C', () => keydown(document.body, 'C', { shiftKey: true }))
     const id = await nextWindow()
@@ -15,7 +11,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, nextWindow, showWi
     await press('↵', () => keydown(w.field('To'), 'Enter'))
     await typeIn(w.field('Subject'), subject)
     await typeIn(w.top(), text, 30)
-    // A save starts two seconds after the last change.
     await sleep(2200)
     return { id, win, w }
   }

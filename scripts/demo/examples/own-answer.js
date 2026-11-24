@@ -1,7 +1,3 @@
-// Stills of an invitation the calendar asks again, whose mail says the user accepted: the card and the event agree, and
-// the user's own line among the guests says Me.
-//
-//   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/own-answer.js
 async ({ sleep, until, $, keydown, row, shot }) => {
   const seen = []
   const text = (selector) => $(selector)?.textContent.replace(/\s+/g, ' ').trim()

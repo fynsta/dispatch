@@ -9,10 +9,6 @@ import type { VoiceState } from '../../../server/api/voice.js'
 
 type Exchange = { question: string; answer: string; running: boolean; error: string | null; kept?: boolean }
 
-/**
- * ⌘J while reading: a panel at the top of the conversation with its summary (topic, status, what is asked of the user)
- * and a line for follow-up questions, each answer kept above the next. Esc in the line, or ⌘J, closes it.
- */
 export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { items: Summary[]; subject: string; onTasks?: () => void; onClose: () => void; voice?: VoiceState }) {
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [question, setQuestion] = useState('')
@@ -22,7 +18,6 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
   const dictation = useSpokenLine({ voice, value: question, setValue: setQuestion, onAsk: (said) => !running && (ask(said.trim()), setQuestion('')) })
 
   async function ask(asked: string) {
-    // Earlier exchanges go along as context; the initial summary counts as the answer to "Summarize the conversation."
     const before = exchanges.filter((e) => e.answer && !e.error).map(({ question, answer }) => ({ question: question || 'Summarize the conversation.', answer }))
     const at = exchanges.length
     const stop = (stopper.current = new AbortController())
@@ -38,7 +33,6 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
     }
   }
 
-  // Opening the panel requests the summary, which returns immediately when one is cached.
   useEffect(() => {
     ask('')
     field.current?.focus()

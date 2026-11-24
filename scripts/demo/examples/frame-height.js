@@ -1,5 +1,3 @@
-// A mail whose own style makes it as tall as its frame, with a body that hides what is wider (as an Immowelt alert has
-// it), opens as tall as it is: the reader scrolls it, with no scrollbar of the mail's own.
 async ({ sleep, $, say, click, row, wheel }) => {
   const seen = []
   await click(row(/12 new flats/))

@@ -7,21 +7,16 @@ import { SheetSearch } from './SheetSearch'
 import { SECTIONS } from '../app/sections'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** `then` when the IDs' keys are pressed one after the other; `also`, fixed keys that do the same; `where` it works. */
 type More = { then?: true; also?: string; where?: string }
 
-// A line of the sheet: [shortcut IDs from keys.ts, or fixed keys written out, label, more]. Texts are English; `t`
-// translates.
 type Line = [string[] | string, string, More?]
 
 const READING: More = { where: phrase('reading') }
 const IN_APP: More = { where: phrase('in the app') }
 const ANYWHERE: More = { where: phrase('anywhere') }
 
-/** The line of one shortcut, named as Settings → Shortcuts names it. */
 const one = (id: string, more?: More): Line => [[id], byId.get(id)!.label, more]
 
-/** [title, lines, 'typed' when the "keys" are search words typed into the search field rather than keys]. */
 export const GROUPS: [string, Line[], 'typed'?][] = [
   [
     phrase('Move around'),
@@ -181,16 +176,10 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
   ],
 ]
 
-/** Key presses, one list per alternative way, with what goes `between` the ways. */
 type KeySet = { ways: string[][]; between: string }
 
 const written = (keys: string): KeySet => ({ ways: shown(t(keys)).split(' / ').map((key) => [key]), between: '/' })
 
-/**
- * The keys of a line, empty when no shortcut has one. Several IDs show their first keys joined by "/" ("J / K"), or
- * one after the other for a `then` line ("⇧I then ."); a single ID shows all its keys joined by "or" ("# or ⌘⌫"); fixed
- * keys show as written. The `also` keys follow, after "or".
- */
 function keysOf(keymap: Keymap, [ids, , more]: Line): KeySet[] {
   const steps = (key: string) => shown(key).split(' ')
   const firsts = typeof ids === 'string' ? [] : ids.map((id) => keymap[id]?.[0])
@@ -207,17 +196,14 @@ function keysOf(keymap: Keymap, [ids, , more]: Line): KeySet[] {
 }
 
 const ofShortcuts = ([ids]: Line) => typeof ids !== 'string'
-/** Whether a line is only for sections that are turned off: each of its shortcuts is for a section not `on`. */
 const turnedOff = ([ids]: Line, on: string[]) => typeof ids !== 'string' && ids.every((id) => !on.includes(byId.get(id)?.section ?? 'mail'))
 
-/** Whether the filter finds a line: by its group's title, what it does and where, what search takes, or its keys. */
 function found(query: string, keymap: Keymap, title: string, [ids, label, more]: Line, typed?: 'typed') {
   const text = [t(title), t(label), more?.where && t(more.where), typed && t(ids as string)].join(' ')
   const keys = typed ? [] : typeof ids === 'string' ? ids.split(' / ') : ids.flatMap((id) => keymap[id] ?? [])
   return findsShortcut(query, text, [...keys, ...(more?.also?.split(' / ') ?? [])])
 }
 
-/** Renders keys as key caps: `between` the ways, "or" between the sets and "then" between the keys of a sequence. */
 function Caps({ sets }: { sets: KeySet[] }) {
   const gap = (text: string) => <span className="shortcuts-between"> {text} </span>
   return (
@@ -242,12 +228,10 @@ function Caps({ sets }: { sets: KeySet[] }) {
   )
 }
 
-/** Cheat sheet of the current keys (customizable in Settings → Shortcuts), for the sections that are `on`. */
 export function Shortcuts({ on = SECTIONS.map((s) => s.id), onClose, onChange }: { on?: string[]; onClose: () => void; onChange?: () => void }) {
   const keymap = useContext(Keys)
   const [query, setQuery] = useState('')
   const columns = useRef<HTMLDivElement>(null)
-  // A group whose shortcuts are all for sections turned off goes, with the fixed keys it lists beside them.
   const listed = GROUPS.filter(([, lines]) => !lines.some(ofShortcuts) || lines.some((line) => ofShortcuts(line) && !turnedOff(line, on)))
     .map(([title, lines, typed]) => ({
       title,
@@ -259,7 +243,6 @@ export function Shortcuts({ on = SECTIONS.map((s) => s.id), onClose, onChange }:
     }))
     .filter((group) => group.lines.length)
 
-  // The field keeps the focus, so it scrolls the sheet as the sheet itself would.
   function scroll(e: KeyboardEvent<HTMLInputElement>) {
     const sheet = columns.current
     const by = sheet && { ArrowDown: 40, ArrowUp: -40, PageDown: sheet.clientHeight, PageUp: -sheet.clientHeight }[e.key]

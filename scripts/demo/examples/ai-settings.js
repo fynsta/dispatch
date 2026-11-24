@@ -1,7 +1,3 @@
-// AI made easier to find and to set up: ⌘K → Take the AI tour, which goes on as each key is pressed, and Settings → AI,
-// with Enable AI features at its top, the providers as tabs over their own key and models, a model named by its family
-// with suggestions as it is typed, and what this month has cost, by model. The provider is a stand-in for Anthropic
-// (scripts/demo/ai-stub.mjs), which lists Opus, Sonnet and Haiku 5.5.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const card = () => $('.tour-card h3')?.textContent

@@ -2,11 +2,6 @@ import { helper } from '../system/helper.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 
-/*
- * Apple's translation on this Mac, through the dispatch-translate helper (native/translate/), which needs macOS 26.
- * DISPATCH_TRANSLATE_HELPER replaces the helper, as tests and demos do (test/fake-translate.ts), or is 'none'.
- */
-
 const translator = helper(
   'dispatch-translate',
   'DISPATCH_TRANSLATE_HELPER',
@@ -19,10 +14,8 @@ const translator = helper(
   120_000,
 )
 
-// By the helper asked, which tests change.
 const known = new Map<string | undefined, Promise<string[]>>()
 
-/** The languages Apple's translator has here, asked once; none off a Mac, before macOS 26, or when it fails. */
 export function languages(): Promise<string[]> {
   if (!translator.available()) return Promise.resolve([])
   const which = process.env.DISPATCH_TRANSLATE_HELPER
@@ -30,7 +23,6 @@ export function languages(): Promise<string[]> {
   return known.get(which) as Promise<string[]>
 }
 
-/** Each of `texts` translated into `to`, from `from` or else the language they are told to be in. */
 export async function translate(texts: string[], to: string, from?: string): Promise<string[]> {
   try {
     return (await translator.run('translate', { texts, to, ...(from && { from }) })).texts
@@ -42,10 +34,6 @@ export async function translate(texts: string[], to: string, from?: string): Pro
   }
 }
 
-/**
- * Asks to download what translating `from` into `to` needs, with Apple's prompt shown over `frame` (Dispatch's window), and
- * waits for the download. Resolves false when the prompt is cancelled.
- */
 export async function download(from: string, to: string, frame: { x: number; y: number; width: number; height: number } | null): Promise<boolean> {
   try {
     await translator.run('prepare', { from, to, ...(frame && { frame }) }, 15 * 60_000)

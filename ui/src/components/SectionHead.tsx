@@ -7,7 +7,6 @@ type Slots = Record<Place, HTMLElement | null> & { set: (place: Place, el: HTMLE
 
 const Slots = createContext<Slots | null>(null)
 
-/** Provides the window head's slots; the visible section portals its title, actions, controls and search into them. */
 export function SectionHeads({ children }: { children: ReactNode }) {
   const [slots, setSlots] = useState<Record<Place, HTMLElement | null>>({ title: null, actions: null, controls: null, search: null })
   const set = useCallback((place: Place, el: HTMLElement | null) => setSlots((s) => (s[place] === el ? s : { ...s, [place]: el })), [])
@@ -20,10 +19,6 @@ export function HeadSlot({ place }: { place: Place }) {
   return <div className={`section-head-${place}`} ref={ref} />
 }
 
-/**
- * A section's title with a muted subtitle, plus its controls. Portals into the window head when there is one; a page
- * kept hidden puts nothing there.
- */
 export function SectionHead({ title, subtitle, children }: { title: ReactNode; subtitle?: ReactNode; children?: ReactNode }) {
   const slots = useContext(Slots)
   if (!usePageShown()) return null
@@ -42,7 +37,6 @@ export function SectionHead({ title, subtitle, children }: { title: ReactNode; s
   )
 }
 
-/** Toolbar of actions on the selected task, event or person; portals into the window head, else renders in place. */
 export function HeadActions({ label, children }: { label: string; children: ReactNode }) {
   const slot = useContext(Slots)?.actions
   if (!usePageShown()) return null
@@ -54,7 +48,6 @@ export function HeadActions({ label, children }: { label: string; children: Reac
   return slot ? createPortal(actions, slot) : actions
 }
 
-/** Portals a section's search field into the window head, else renders in place. */
 export function HeadSearch({ children }: { children: ReactNode }) {
   const slot = useContext(Slots)?.search
   if (!usePageShown()) return null

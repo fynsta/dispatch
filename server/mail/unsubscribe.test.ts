@@ -10,7 +10,6 @@ vi.mock('node:https', { spy: true })
 vi.mock('node:dns', { spy: true })
 vi.mock('./send.ts', { spy: true })
 
-// A stand-in for the sender's web server: it resolves the host through the lookup the request is given, as Node does.
 const sender = { status: 200, error: null, hang: false, posts: [] }
 const addresses = {}
 const request = https.request

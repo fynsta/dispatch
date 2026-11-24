@@ -119,7 +119,6 @@ export default {
   Taskbar: 'Taskleiste',
   Launcher: 'Starter',
   'Dispatch server': 'Dispatch-Server',
-  // Tasks.
   'Tasks due today': 'Heute fällige Aufgaben',
   'Never': 'Nie',
   'Each morning at {time}': 'Jeden Morgen um {time}',

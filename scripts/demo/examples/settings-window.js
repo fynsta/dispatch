@@ -1,5 +1,3 @@
-// The Settings window: every section in the list down the side, the section's title and × staying put as it scrolls,
-// and a line between one setting and the next.
 async ({ sleep, $, say, press, keydown, click, typeIn, act }) => {
   const seen = []
   const body = () => $('.settings-body')

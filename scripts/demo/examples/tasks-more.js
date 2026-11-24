@@ -1,6 +1,3 @@
-// Tasks, phase 4: ⌘J suggests the tasks a conversation asks of you, ↵ making each, linked to it; and a task that
-// repeats, read from the line ("every week"), whose next one is made as it is ticked off. The seed turns on AI, with a
-// stand-in that answers as the seed says.
 async ({ sleep, until, $, say, press, keydown, typeIn, click, row, button }) => {
   const seen = []
   const body = document.body

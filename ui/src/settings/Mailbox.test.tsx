@@ -14,7 +14,6 @@ const folders: Folder[] = [
   { path: 'Receipts', name: 'Receipts', role: null },
 ]
 
-// The server, as fetch sees it: answers by method and path, and what was sent.
 let answers: Record<string, unknown>
 let sent: { key: string; body: unknown }[]
 const fetch = vi.fn(async (url: string, init: RequestInit) => {
@@ -67,7 +66,6 @@ describe('AutoReplySheet', () => {
     answers['GET autoreply'] = replyState()
     answers['PUT autoreply'] = (body: Record<string, unknown>) => replyState(body)
     const onSaved = vi.fn()
-    // Gmail has one; the other host answers null.
     fetch.mockImplementationOnce(async () => new Response(JSON.stringify(replyState({ text: 'Gina is away.' })))).mockImplementationOnce(async () => new Response('null'))
     render(<AutoReplySheet accounts={[gmail, imap]} onSaved={onSaved} onClose={() => {}} />)
     const user = userEvent.setup()
@@ -92,7 +90,6 @@ describe('AutoReplySheet', () => {
     render(<AutoReplySheet accounts={[gmail]} onSaved={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Save' }))
-    // With one account, the error doesn't name it.
     expect(await screen.findByText('Google hasn’t allowed Dispatch to change this account’s Gmail settings.')).toBeInTheDocument()
     expect(screen.getByText('Signing in to Google again asks for it.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sign in to Google again' }))

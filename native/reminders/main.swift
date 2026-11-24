@@ -1,20 +1,3 @@
-// Apple's Reminders for Dispatch, through EventKit (see server/tasks/reminders.js, which runs this): the lists this Mac's
-// Reminders has, iCloud's among them, and their reminders, to read and write. One command a run, its input as JSON on
-// stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and exit status 1. `watch` runs on, saying
-// "changed" on a line whenever Reminders changes, until stdin closes.
-//
-//   status              → { access }: "full", "denied", "restricted", "writeOnly" or "notDetermined"; asks nothing
-//   access              → { access }, once macOS has asked the user, the first time
-//   lists               → [{ remote, name, color, writable }]
-//   reminders { list, since } → [{ remote, title, notes, due, important, done, created, remind, repeat, url }], those
-//                         not done and those done since `since`
-//   create { list, fields } → { remote }
-//   update { remote, patch } → {}
-//   remove { remote }   → {}
-//
-// `due` is a day (YYYY-MM-DD) or an instant (ISO, UTC); `remind` an instant; `repeat` an RRULE: its FREQ, INTERVAL,
-// BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS and WKST, and its UNTIL or COUNT.
-
 import EventKit
 import Foundation
 
@@ -35,8 +18,6 @@ func needAccess() {
   if accessName() != "full" { refuse("Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.", "access") }
 }
 
-// --- Dates
-
 let instants: ISO8601DateFormatter = {
   let f = ISO8601DateFormatter()
   f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -51,7 +32,6 @@ func date(_ text: Any?) -> Date? {
   return ISO8601DateFormatter().date(from: text)
 }
 
-/// A reminder's due day, or the instant it is due at where it has a time.
 func dueOf(_ components: DateComponents?) -> Any {
   guard let c = components, let year = c.year, let month = c.month, let day = c.day else { return NSNull() }
   if c.hour != nil {
@@ -62,7 +42,6 @@ func dueOf(_ components: DateComponents?) -> Any {
   return String(format: "%04d-%02d-%02d", year, month, day)
 }
 
-/// A due day or instant as Reminders keeps it: a day alone, or a day with a time in this Mac's zone.
 func componentsOf(_ due: String) -> DateComponents? {
   let parts = due.split(separator: "-").compactMap { Int($0) }
   if due.count == 10, parts.count == 3 { return DateComponents(year: parts[0], month: parts[1], day: parts[2]) }
@@ -74,13 +53,9 @@ func componentsOf(_ due: String) -> DateComponents? {
   return c
 }
 
-// --- Repeats
-
 let frequencies: [EKRecurrenceFrequency: String] = [.daily: "DAILY", .weekly: "WEEKLY", .monthly: "MONTHLY", .yearly: "YEARLY"]
-// iCalendar's weekdays in EKWeekday's order, Sunday its 1.
 let weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
 
-/// An UNTIL as iCalendar writes one, in UTC.
 func untilOf(_ date: Date) -> String {
   let format = DateFormatter()
   format.locale = Locale(identifier: "en_US_POSIX")
@@ -89,14 +64,13 @@ func untilOf(_ date: Date) -> String {
   return format.string(from: date)
 }
 
-/// The end an UNTIL gives: a day alone ends at its last second here, a time as it says.
 func untilDate(_ text: String) -> Date? {
   let format = DateFormatter()
   format.locale = Locale(identifier: "en_US_POSIX")
   if text.count == 8 {
     format.timeZone = .current
     format.dateFormat = "yyyyMMdd"
-    // The day's last second by the clock, not 86 399 s on, which is an hour out on the days the clocks change.
+    // The day's last second by the clock: 86 399 s on is an hour out on the days the clocks change.
     return format.date(from: text).flatMap { Calendar.current.date(byAdding: .day, value: 1, to: $0) }.map { $0.addingTimeInterval(-1) }
   }
   format.timeZone = text.hasSuffix("Z") ? TimeZone(identifier: "UTC") : .current
@@ -104,7 +78,6 @@ func untilDate(_ text: String) -> Date? {
   return format.date(from: text)
 }
 
-/// A reminder's rule as an RRULE: how often, the days it picks, and when it ends, as server/calendar/ical.js's repeatOf keeps one.
 func ruleOf(_ rules: [EKRecurrenceRule]?) -> Any {
   guard let rule = rules?.first, let freq = frequencies[rule.frequency] else { return NSNull() }
   var parts = ["FREQ=\(freq)"]
@@ -126,7 +99,6 @@ func ruleOf(_ rules: [EKRecurrenceRule]?) -> Any {
   return parts.joined(separator: ";")
 }
 
-/// An RRULE as Reminders' rule: FREQ and INTERVAL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS, and an UNTIL or COUNT.
 func recurrenceOf(_ text: String) -> EKRecurrenceRule? {
   var freq: EKRecurrenceFrequency?
   var interval = 1
@@ -161,8 +133,6 @@ func recurrenceOf(_ text: String) -> EKRecurrenceRule? {
     recurrenceWith: freq, interval: max(1, interval), daysOfTheWeek: days, daysOfTheMonth: monthDays, monthsOfTheYear: months,
     weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: positions, end: end)
 }
-
-// --- Lists and reminders
 
 func hex(_ color: CGColor?) -> Any {
   guard let color, let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -201,7 +171,6 @@ func shape(_ r: EKReminder) -> [String: Any] {
     "title": r.title ?? "",
     "notes": r.notes ?? "",
     "due": dueOf(r.dueDateComponents),
-    // Reminders' high priority is 1, as iCalendar's; 1 to 4 are high.
     "important": (1...4).contains(r.priority),
     "done": r.isCompleted ? instant(r.completionDate ?? Date()) : NSNull(),
     "created": instant(r.creationDate),
@@ -211,7 +180,6 @@ func shape(_ r: EKReminder) -> [String: Any] {
   ]
 }
 
-/// Takes the fields given into a reminder; those not given stay as they are.
 func apply(_ fields: [String: Any], to r: EKReminder) {
   if let title = fields["title"] as? String { r.title = title }
   if let notes = fields["notes"] as? String { r.notes = notes.isEmpty ? nil : notes }
@@ -298,7 +266,6 @@ case "watch":
     print("changed")
     fflush(stdout)
   }
-  // Dispatch closing stdin, or quitting, ends the watch.
   Thread.detachNewThread {
     _ = FileHandle.standardInput.readDataToEndOfFile()
     exit(0)

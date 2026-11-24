@@ -1,5 +1,3 @@
-// A mailbox that shares its folders with the account: its inbox lists with its own unread count under Shared, and a reply
-// to its mail goes out as that mailbox, which the From line offers among the account's addresses.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, top, shot }) => {
   const seen = []
   const nav = () => [...document.querySelectorAll('nav .item')]

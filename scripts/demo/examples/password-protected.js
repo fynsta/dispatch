@@ -1,7 +1,3 @@
-// Password-protected files: an invoice from a stranger, in a ZIP with its password in the mail, which the reader warns of;
-// then an answer to Mira, who has no certificate or key, sent password-protected with its budget attached.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, top, pickFiles, sent }) => {
   const seen = []
   const open = async (re) => {

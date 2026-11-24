@@ -13,18 +13,14 @@ import * as reading from '../tasks/reading.ts'
 import * as syncing from '../tasks/syncing.ts'
 import * as files from '../tasks/files.ts'
 
-/** Routes for tasks: lists, tasks, their files and reminders. */
 export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
-  // Lists and tasks (tasks.ts): listing, creating, changing, deleting and fetching. `reminders`: whether Apple's Reminders
-  // can be shown here (a Mac) and whether they are.
   app.get('/api/tasks', (req, res) =>
     res.json({ lists: reading.lists(), tasks: reading.all(), reminders: { here: appleReminders.available(), shown: appleReminders.shown() } }),
   )
 
-  // Shows Apple's Reminders once the user allows access when macOS asks. If refused, `privacy` is set: macOS asks only
-  // once, after which only System Settings can allow it, which /api/tasks/reminders/privacy opens.
   app.post('/api/tasks/reminders', async (req, res) => {
     if (!appleReminders.available()) throw refusal(400, t('Apple’s Reminders show only on a Mac.'))
+    // macOS asks only once; after a refusal only System Settings can allow it.
     if ((await appleReminders.ask()) !== 'full') throw refusal(403, t('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.'), { privacy: true })
     updateSettings({ reminders: true })
     log.info('tasks: Reminders shown')
@@ -58,7 +54,6 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json(task as Task)
   })
 
-  // A task's files: add one (filename, contentType, bytes in base64), remove one, or fetch one to open or save.
   app.post('/api/tasks/:id/files', async (req, res) => {
     const task = await files.attach(req.params.id, req.body)
     broadcast({ type: 'tasks' })
@@ -83,7 +78,6 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({ gone })
   })
 
-  // Undoes a delete, given what DELETE returned.
   app.post('/api/tasks/restore', async (req, res) => {
     if (!Array.isArray(req.body.gone) || !req.body.gone.length) throw refusal(400, t('There is nothing to make again.'))
     const task = await tasks.restore(req.body.gone)
@@ -91,13 +85,10 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json(task as Task)
   })
 
-  // Shows a Google or Microsoft account's tasks once it allows them; an IMAP account's come with its calendars.
   app.post('/api/accounts/:id/tasks', async (req, res) => res.json(shown(await showTasks(getAccount(req.params.id)))))
 
   app.delete('/api/accounts/:id/tasks', (req, res) => res.json(shown(hideTasks(req.params.id))))
 
-  // Shows or hides a list in the views (Dispatch only). Lists local to this Mac can also be renamed, recolored, created
-  // and deleted.
   app.patch('/api/tasks/lists/:id', (req, res) => {
     const list = tasks.changeList(req.params.id, req.body)
     broadcast({ type: 'tasks' })
@@ -114,7 +105,6 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({ deleted })
   })
 
-  // Reorders tasks (⌥↑, ⌥↓ or dragging).
   app.post('/api/tasks/order', (req, res) => {
     tasks.order(req.body.ids)
     broadcast({ type: 'tasks' })

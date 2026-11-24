@@ -21,7 +21,6 @@ describe('inboxOf', () => {
   it('names a split by its place among the splits', () => {
     expect(inboxOf(searches, 'a')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [-1], own: [] })
     expect(inboxOf(searches, 'a', 's2')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [1], own: [] })
-    // Another account's split has nothing of this one.
     expect(inboxOf(searches, 'a', 's4').homes).toEqual([])
     expect(inboxOf([files], 'a')).toBeNull()
     expect(inboxOf([files], 'a', 's4')).toEqual({ queries: [], homes: [], own: [] })

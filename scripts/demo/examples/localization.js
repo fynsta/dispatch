@@ -1,5 +1,3 @@
-// Settings → General shows Dispatch in German: the sidebar, Settings, the list, the reader, the composer and the
-// palette, the calendar and an event typed in German, and back in English. (Exchange's own folders follow it too, but the test server doesn't greet as Exchange.)
 async ({ sleep, $, say, press, keydown, click, row, typeIn, compose, paletteItems }) => {
   const seen = []
   const sidebar = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent).join(' | ')

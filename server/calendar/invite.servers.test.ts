@@ -19,7 +19,6 @@ afterAll(async () => {
   await client.logout()
 })
 
-// An invitation as Google Calendar mails one: text, and the calendar beside it, and the same again as an attached file.
 const calendar = [
   'BEGIN:VCALENDAR',
   'VERSION:2.0',

@@ -1,8 +1,3 @@
-// AI about mail: ⌘J while reading summarizes the conversation and answers questions about it, ⌘J from the list asks all
-// the mail, answering from what its searches find, and ? in search turns words into a search. The provider is a stand-in
-// for Anthropic (scripts/demo/ai-stub.mjs) answering with the seed's replies.
-// A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
-// returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const seen = []
   const answers = () => [...document.querySelectorAll('.ai-answer')].map((a) => a.textContent.trim())
@@ -51,7 +46,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) =>
   await sleep(2400)
   await press('U', () => keydown(document.body, 'u'))
   await sleep(700)
-  // Opening it searched for what found it; Esc closes that search.
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(500)
 

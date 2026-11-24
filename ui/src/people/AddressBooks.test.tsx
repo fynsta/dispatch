@@ -35,7 +35,6 @@ describe('address books', () => {
     expect([...document.querySelectorAll('.source-row strong')].map((s) => s.textContent)).toEqual(['Google contacts', 'Outlook contacts', 'ldap.example.com'])
     expect(screen.getByText(/^412 addresses/)).toBeTruthy()
     expect(screen.getByText('The account hasn’t allowed Dispatch its contacts')).toBeTruthy()
-    // They go with their account, never from here.
     expect(screen.queryByRole('button', { name: /Remove Google|Remove Outlook/ })).toBeNull()
 
     server.on('POST account-contacts/a2/refresh', () => ({}))
@@ -77,7 +76,6 @@ describe('address books', () => {
       if (!found && !body.url) throw new Refusal('There is no contacts server at icloud.com.', 400)
       return book({ id: 'b1', kind: 'carddav', name: 'me@icloud.com', url: 'https://contacts.icloud.com/', account: 'a1' })
     })
-    // Google's contacts come with the account.
     expect(screen.queryByRole('button', { name: /me@gmail.com/ })).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: 'Access its contacts' }))
     await screen.findByText('There is no contacts server at icloud.com.')
@@ -101,7 +99,6 @@ describe('address books', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'LDAP directory' }))
     type('Server', 'ldaps://ldap.example.com')
-    // A password is asked for only to sign in.
     expect(screen.queryByLabelText('Password')).toBeNull()
     type('Sign in as', 'cn=reader,dc=example,dc=com')
     type('Password', 'secret')
