@@ -1,5 +1,6 @@
 import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, PhoneKind, PlaceKind } from './details.ts'
+import { day } from '../text/dates.ts'
 
 export const GOOGLE_DETAILS = 'phoneNumbers,addresses,birthdays,urls,biographies'
 
@@ -62,7 +63,7 @@ export const OUTLOOK_DETAILS = 'mobilePhone,homePhones,businessPhones,homeAddres
 const outlookDay = (instant: string | null | undefined) => {
   const at = instant && new Date(instant)
   if (!at || Number.isNaN(at.getTime())) return null
-  return new Date(at.getTime() + (at.getUTCHours() >= 12 ? 12 * 3600_000 : 0)).toISOString().slice(0, 10)
+  return day(at.getTime() + (at.getUTCHours() >= 12 ? 12 * 3600_000 : 0))
 }
 
 type OutlookAddress = { street?: string; city?: string; state?: string; postalCode?: string; countryOrRegion?: string }

@@ -14,6 +14,7 @@ import type { Security } from '../api/trust.js'
 import * as keychain from './keychain.ts'
 import { base64Lines, contentOf, contentTypeOf, decoded, entity, senderOf, signedParts, withContent } from '../text/mime.ts'
 import { computer } from '../text/system.ts'
+import { day } from '../text/dates.ts'
 import { refusal } from '../refusal.ts'
 import { locale, t } from '../text/words.ts'
 
@@ -68,7 +69,7 @@ const trustedBefore: Map<string, boolean> = new Map()
 
 async function trusts(chain: Buffer[], at: Date, anchors: Buffer[] = []): Promise<boolean> {
   if (process.platform !== 'darwin') return trustedByRoots(chain, at, anchors)
-  const key = `${chain.map((c) => createHash('sha256').update(c).digest('hex')).join()} ${at.toISOString().slice(0, 10)} ${anchors.length}`
+  const key = `${chain.map((c) => createHash('sha256').update(c).digest('hex')).join()} ${day(at)} ${anchors.length}`
   const before = trustedBefore.get(key)
   if (before !== undefined) return before
   const folder = await mkdtemp(join(tmpdir(), 'dispatch-smime-'))
@@ -119,7 +120,7 @@ const ANY_USE = '2.5.29.37.0'
 const forMail = (cert: X509Certificate) => !cert.keyUsage || cert.keyUsage.includes(EMAIL_PROTECTION) || cert.keyUsage.includes(ANY_USE)
 
 const outOfDate = (cert: X509Certificate, at: Date) =>
-  at > new Date(cert.validTo) ? t('expired on {day}', { day: day(new Date(cert.validTo)) }) : at < new Date(cert.validFrom) ? t('isn’t valid yet') : null
+  at > new Date(cert.validTo) ? t('expired on {day}', { day: longDate(new Date(cert.validTo)) }) : at < new Date(cert.validFrom) ? t('isn’t valid yet') : null
 
 export async function trustedByRoots(chain: Buffer[], at: Date, anchors: Buffer[] = [], trusted?: Buffer[]) {
   if (!forMail(new X509Certificate(chain[0]))) return false
@@ -135,7 +136,7 @@ export async function trustedByRoots(chain: Buffer[], at: Date, anchors: Buffer[
   }
 }
 
-const day = (date: Date) => date.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+const longDate = (date: Date) => date.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 
 type Checked = { result: NonNullable<Security['signed']>; content?: Buffer; leaf?: Buffer }
 
@@ -164,7 +165,7 @@ async function checkSignature(der: Buffer, content: Buffer | null, from: string 
   if (!verified.signatureVerified) return problem(t('It was changed after it was signed.'))
   const cert = new X509Certificate(leaf)
   const at = signingTime(signed.signerInfos[0]) ?? new Date()
-  if (at > new Date(cert.validTo)) return problem(t('Its certificate had expired, on {day}.', { day: day(new Date(cert.validTo)) }))
+  if (at > new Date(cert.validTo)) return problem(t('Its certificate had expired, on {day}.', { day: longDate(new Date(cert.validTo)) }))
   if (at < new Date(cert.validFrom)) return problem(t('Its certificate wasn’t valid yet when it was signed.'))
   if (from && !addresses.includes(from)) return problem(addresses[0] ? t('It was signed by {signer}, not by {from}.', { signer: addresses[0], from }) : t('It was signed by someone else, not by {from}.', { from }))
   const others = (signed.certificates ?? []).filter((c) => c instanceof pkijs.Certificate).map((c) => Buffer.from(c.toSchema().toBER())).filter((c) => !c.equals(leaf))

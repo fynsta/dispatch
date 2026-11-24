@@ -38,9 +38,9 @@ export const later = (at: string, by: number) => (at.length === 10 ? day(Date.pa
 
 export const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
 
-export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
+export const nextDay = (of: string) => later(of, DAY_MS)
 
-export const previousDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
+export const previousDay = (of: string) => later(of, -DAY_MS)
 
 export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
 

@@ -1,4 +1,4 @@
-import { DAY_MS, isDayOf, namesIn } from './dates.ts'
+import { DAY_MS, day, isDayOf, namesIn } from './dates.ts'
 
 const cache: Map<string, Map<string, number>> = new Map()
 export const monthKey = (name: string) =>
@@ -79,7 +79,7 @@ export function datesIn(line: string, sent: Date, languages: string[]) {
       if (!d || !isDayOf(null, d.m, d.d)) continue
       const y = d.y ?? yearAfter(d, sent)
       if (!isDayOf(y, d.m, d.d)) continue
-      found.push({ iso: new Date(Date.UTC(y, d.m - 1, d.d)).toISOString().slice(0, 10), index: m.index, length: m[0].length })
+      found.push({ iso: day(Date.UTC(y, d.m - 1, d.d)), index: m.index, length: m[0].length })
     }
   }
   return found
