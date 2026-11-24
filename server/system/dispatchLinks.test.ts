@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { dispatchLink, queryOf } from './dispatchLinks.ts'
 
 describe('queryOf', () => {
-  it('builds a query without the parameters left out', () => {
-    expect(queryOf({ account: 'a', folder: undefined, uid: 7, q: 'a b&c' })).toBe('account=a&uid=7&q=a+b%26c')
+  it('builds a query without the parameters left out or empty', () => {
+    expect(queryOf({ account: 'a', folder: undefined, label: '', uid: 7, q: 'a b&c' })).toBe('account=a&uid=7&q=a+b%26c')
     expect(queryOf({})).toBe('')
   })
 })

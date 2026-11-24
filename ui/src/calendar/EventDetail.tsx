@@ -10,18 +10,17 @@ import { useCalled } from '../useCalled'
 import { eventStyle, meetingName } from './calendar'
 import { msOf } from '../../../server/text/dates.ts'
 import { repeatText } from './repeat'
-import { ANSWERS, GUEST_ANSWERS } from './answers'
+import { ANSWERS, answeredBy, COUNTED, GUEST_ANSWERS } from './answers'
 import { EventFileCards } from './EventFiles'
-import { dayDraft, slotDraft } from './eventDrafts'
+import { dayDraft, notesOf, slotDraft } from './eventDrafts'
 import { clock, dayText, spanText } from '../times'
 import { type EventActions } from './Events'
-import { bookingText } from '../mail/bookingText'
 import { t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import { MailCard } from '../components/MailCard'
 import { named, type Command } from '../components/Palette'
-import { titled, useKey } from '../keys'
+import { labelOf, titled, useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../components/Action'
 import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
@@ -127,8 +126,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   const organizes = (a: { address?: string }) => !!a.address && a.address === event?.organizer?.address
   const guests = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
   const listed = guests.some(organizes)
-  const going = guests.filter((a) => a.status === 'accepted').length
-  const { notes, dialIn } = splitNotes(event?.description || (booking ? bookingText(booking) : ''))
+  const { notes, dialIn } = splitNotes(event ? notesOf(event, booking) : '')
   return (
     <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
       <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
@@ -230,7 +228,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
                 <dd>
                   <span className="event-guests-count">
                     {tn(guests.length, '{n} guest', '{n} guests')}
-                    <span className="muted"> · {t('{n} going', { n: going })}</span>
+                    <span className="muted"> · {t(COUNTED.accepted, { n: answeredBy(guests, 'accepted') })}</span>
                   </span>
                   <ul className="attendees">
                     {guests.map((a) => (
@@ -325,9 +323,9 @@ function EventMenu({
     ...item('calendar-move'),
     ...item('calendar-duplicate'),
     ...(answerable(event)
-      ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, going, key: answerKey }) => ({
+      ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, key: answerKey }) => ({
           id: `event-${value}`,
-          label: t(going),
+          label: labelOf(answerKey),
           group: 'Event',
           keys: keys(answerKey),
           run: () => actions.answer(event, value),

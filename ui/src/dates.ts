@@ -1,4 +1,4 @@
-import { dayOf, daysBetween, hereZone } from '../../server/text/dates.ts'
+import { dayOf, daysBetween, hereZone, minutesOfWall } from '../../server/text/dates.ts'
 import { instantOf, localTimeIn, zoneText } from '../../server/text/zones.ts'
 import { locale, t } from './i18n'
 import { clock } from './times'
@@ -27,7 +27,7 @@ const UP = [8 * 60, 20 * 60]
 export function clockIn(at: Date, zone: string, from = hereZone()) {
   const wall = wallOf(at, zone)
   const here = wallOf(at, from)
-  const minutes = Number(wall.time.slice(0, 2)) * 60 + Number(wall.time.slice(3))
+  const minutes = minutesOfWall(wall.time)
   const days = daysBetween(dayOf(here.date), dayOf(wall.date))
   return { wall, text: hourIn(at, zone), up: minutes >= UP[0] && minutes <= UP[1], days, same: wall.date === here.date && wall.time === here.time }
 }

@@ -117,7 +117,7 @@ describe('Shortcuts', () => {
   it('closes on a click beside it, not in it', () => {
     const onClose = vi.fn()
     const { container } = render(<Shortcuts onClose={onClose} />)
-    fireEvent.mouseDown(screen.getByText('Keyboard shortcuts'))
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Keyboard shortcuts' }))
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.mouseDown(container.querySelector('.scrim')!)
     expect(onClose).toHaveBeenCalledOnce()

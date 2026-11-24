@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readData, writeData } from '../files.ts'
 import { snippetName } from './snippetnames.ts'
 import { t } from '../text/words.ts'
+import { sameName } from '../text/fold.ts'
 import type { Draft, Template, TemplateInfo } from '../api/compose.js'
 
 /*
@@ -18,8 +19,6 @@ function nameOf(name: unknown) {
   if (!named) throw new Error(t('A template needs a name.'))
   return named
 }
-
-const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /** Every template with attachment metadata only (name, type, size), without file contents. */
 export const list = (): TemplateInfo[] =>

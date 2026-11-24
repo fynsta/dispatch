@@ -1,11 +1,12 @@
 import { getAccount } from '../accounts/accounts.ts'
 import { hideTasks, showTasks } from '../allowed.ts'
 import { refusal } from '../refusal.ts'
-import { tasksOn, updateSettings } from '../settings.ts'
+import { isOn, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import * as tasks from '../tasks/tasks.ts'
 import * as appleReminders from '../tasks/reminders.ts'
 import { t } from '../text/words.ts'
+import { privacyPane } from '../system/privacy.ts'
 import { inert, shown, type Context } from './shared.ts'
 import type { App, Task } from '../api/tasks.js'
 import * as reading from '../tasks/reading.ts'
@@ -27,7 +28,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     if ((await appleReminders.ask()) !== 'full') throw refusal(403, t('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.'), { privacy: true })
     updateSettings({ reminders: true })
     log.info('tasks: Reminders shown')
-    await syncing.showReminders(tasksOn())
+    await syncing.showReminders(isOn('tasks'))
     broadcast({ type: 'tasks' })
     res.json({ lists: reading.lists() })
   })
@@ -38,7 +39,8 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json({ lists: reading.lists() })
   })
   app.post('/api/tasks/reminders/privacy', (req, res) => {
-    openExternal?.('x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders')
+    const pane = privacyPane('reminders')
+    if (pane) openExternal?.(pane)
     res.json({})
   })
 

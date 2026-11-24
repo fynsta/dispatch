@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { has } from '../../../server/text/fold.ts'
-import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
-import { Dialog } from './Dialog'
+import { PaletteFrame } from './Palette'
 
 /** One of the answers `Choose` offers; `hint` shows after the label, such as the time "Tomorrow" stands for. */
 export type Option<T> = { label: string; value: T; hint?: string }
@@ -46,21 +45,15 @@ export function Choose<T>({
     onPick(option.value)
   }
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (e.key === 'Enter') pick(listed[index])
-    else if (e.key === 'Escape') onClose()
-    else if (!move(e)) return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
   return (
-    <Dialog high className="palette" label={label} onClose={onClose} onKeyDown={onKeyDown}>
-      <label className="palette-input">
-        {icon}
-        <input autoFocus aria-label={label} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} />
-      </label>
+    <PaletteFrame
+      label={label}
+      icon={icon}
+      field={{ value: text, onChange: (e) => setText(e.target.value), placeholder }}
+      move={move}
+      onKey={(e) => e.key === 'Enter' && (pick(listed[index]), true)}
+      onClose={onClose}
+    >
       <div className="palette-list" ref={list}>
         {listed.map((o, i) => (
           <div key={'typed' in o ? 'typed' : o.label} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => pick(o)}>
@@ -70,6 +63,6 @@ export function Choose<T>({
         ))}
         {!listed.length && <div className="palette-item muted">{typeof nothing === 'string' ? nothing : nothing(term)}</div>}
       </div>
-    </Dialog>
+    </PaletteFrame>
   )
 }

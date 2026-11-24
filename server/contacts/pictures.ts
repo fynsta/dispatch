@@ -4,11 +4,12 @@ import { t } from '../text/words.ts'
 import * as scheduler from '../scheduler.ts'
 import { photoAt } from './photos.ts'
 import type { Photo, PhotoData } from './photos.ts'
-import { keeper } from './kept.ts'
-import { everyonesPeople, lookedUp, peopleOf, RETRY, savedContacts, savedInBooks } from './saved.ts'
+import { CONTACTS_EVERY, keeper, RETRY } from './kept.ts'
+import { everyonesPeople, lookedUp, peopleOf, savedContacts, savedInBooks } from './saved.ts'
 import { withSources } from './sources.ts'
 import { mayRead, whenShownAgain } from '../onScreen.ts'
 import { DAY_MS } from '../text/dates.ts'
+import { addressKey } from '../text/addresses.ts'
 
 // People's pictures by address, for mail and the person panel, from what the contacts read (saved.ts) know: a Google
 // contact's link, Outlook's and CardDAV's bytes, a Microsoft colleague's or a directory's. Linked ones are downloaded and
@@ -45,7 +46,7 @@ export async function downloadPictures() {
 
 /** The picture of whoever has `address` as its source gives it: { url } from Google, { type, data } from Microsoft and CardDAV. */
 export async function photoOf(address: string): Promise<Photo | undefined> {
-  address = address.toLowerCase()
+  address = addressKey(address)
   if (!address.includes('@')) return
   for (const { pictures } of await Promise.all(withSources().filter(({ source }) => source.listsPictures).map(peopleOf))) {
     const photo = pictures?.get(address)
@@ -67,6 +68,6 @@ export function keepContactsCurrent() {
     await downloadPictures().catch((error) => log.warn('contacts: could not download the pictures', { error }))
   }
   void read()
-  scheduler.every(addressBooks.CONTACTS_EVERY, () => mayRead('contacts') && void read())
+  scheduler.every(CONTACTS_EVERY, () => mayRead('contacts') && void read())
   whenShownAgain('contacts', read)
 }

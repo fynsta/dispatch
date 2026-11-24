@@ -1,9 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import libqp from 'libqp'
 import addressparser from 'nodemailer/lib/addressparser'
-import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as openpgp from 'openpgp'
-import { contentOf, crlfText, crlfWhereBare, decoded, entity, partsOf, signedParts, valueOf, valuesOf, withContent } from '../text/mime.ts'
+import { base64Lines, contentOf, contentTypeOf, crlfText, crlfWhereBare, decoded, entity, partsOf, senderOf, signedParts, valueOf, valuesOf, withContent } from '../text/mime.ts'
 import { t } from '../text/words.ts'
 import type { Security } from '../api/trust.js'
 
@@ -113,8 +111,7 @@ export async function autocryptOf(value: string): Promise<Carried | null> {
 /** The folded value of an Autocrypt-style header carrying the public key `armored` for `address`. */
 async function keyHeader(address: string, armored: string, attributes: string) {
   const key = await openpgp.readKey({ armoredKey: armored })
-  const data = Buffer.from(key.toPacketList().write()).toString('base64')
-  return `addr=${address};${attributes} keydata=\r\n ${(data.match(/.{1,76}/g) ?? []).join('\r\n ')}`
+  return `addr=${address};${attributes} keydata=\r\n ${base64Lines(key.toPacketList().write()).join('\r\n ')}`
 }
 
 /** Autocrypt header value for mail from `address`, carrying the public key `armored`. */
@@ -156,11 +153,7 @@ const parsed = (armored: string[]) => Promise.all(armored.map((a) => openpgp.rea
 
 const ARMOURED = /-----BEGIN PGP (MESSAGE|SIGNED MESSAGE)-----[\s\S]*?-----END PGP (?:MESSAGE|SIGNATURE)-----/
 
-/** A plain text body decoded from its transfer encoding, read as UTF-8 (inline PGP mail is mostly UTF-8 or ASCII). */
-function textOf(headers: string[], body: Buffer) {
-  const encoding = valueOf(headers, 'content-transfer-encoding').toLowerCase()
-  return encoding === 'quoted-printable' ? libqp.decode(body.toString('latin1')).toString('utf8') : decoded(headers, body).toString('utf8')
-}
+const unreadable = (from: string | undefined) => ({ address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') })
 
 /** A text/plain part holding `text`, replacing a body that had inline PGP. */
 const plainPart = (text: string) => Buffer.from(`Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${crlfText(text)}`, 'utf8')
@@ -179,7 +172,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
   let raw = source
   const security: Security = {}
   const outer = entity(source).headers
-  const from = addressparser(valueOf(outer, 'from'), { flatten: true })[0]?.address?.toLowerCase()
+  const from = senderOf(outer)
   const header = valueOf(outer, 'autocrypt')
   const autocrypt = header ? await autocryptOf(header).catch(() => null) : null
   const carried = autocrypt && autocrypt.address === from ? autocrypt : null
@@ -211,7 +204,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
 
   for (let layer = 0; layer < 4; layer++) {
     const { headers, body } = entity(raw)
-    const type = parseHeaderValue(valueOf(headers, 'content-type') || 'text/plain')
+    const type = contentTypeOf(headers)
     const kind = type.value.toLowerCase()
     if (kind === 'multipart/encrypted' && /pgp-encrypted/i.test(type.params.protocol ?? '')) {
       if (security.encrypted) break
@@ -236,12 +229,12 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
           })
           security.signed = (await checked(verified.signatures, from, senders)).result
         } catch {
-          security.signed = { address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') }
+          security.signed = unreadable(from)
         }
       }
       raw = withContent(headers, parts.content)
     } else if (kind === 'text/plain') {
-      const text = textOf(headers, body)
+      const text = decoded(headers, body).toString('utf8')
       const block = text.match(ARMOURED)
       if (!block) break
       if (block[1] === 'MESSAGE') {
@@ -259,7 +252,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
           security.signed ??= result.ok && text.replace(block[0], '').trim() ? { ...result, ok: false, problem: t('Only part of it is signed: the words around the signed block are not.') } : result
           raw = withContent(headers, plainPart(text.replace(block[0], () => message.getText())))
         } catch {
-          security.signed ??= { address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') }
+          security.signed ??= unreadable(from)
         }
       }
       // Inline PGP is the whole part, so there is nothing further to unwrap.

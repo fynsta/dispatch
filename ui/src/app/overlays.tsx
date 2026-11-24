@@ -33,7 +33,6 @@ import { ContextMenu } from '../components/ContextMenu'
 import { Source } from '../mail/Source'
 import { FileViewer } from '../mail/FileViewer'
 import { Subscribe } from '../mail/Subscribe'
-import { MAIL_ACCEPT } from '../mail/mailfiles'
 import { mac } from '../platform'
 import { Tooltip } from '../components/Tooltip'
 import { Tour } from '../components/Tour'
@@ -43,7 +42,7 @@ import { TaskListSettings } from '../tasks/TaskLists'
 import { ClearTrash, DeleteFolder } from '../mail/FolderDialogs'
 import { DeleteTaskList } from '../tasks/DeleteTaskList'
 import { listName } from '../tasks/tasks'
-import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour } from './tours'
+import { TOURS } from './tours'
 import type { AppScope } from './scope'
 import { ToastLine } from './toast'
 import { useKeyHints } from './keyHints'
@@ -75,41 +74,32 @@ function tourOverlay(scope: AppOverlaysScope) {
   const { kb, peopleOn, pane } = scope
   const { calendarOn } = calendar
   const { tasksOn } = tasks
+  // A step button that opens Settings or a sheet ends the tour, which would otherwise wait behind it.
+  const leaving = (go: () => void) => () => (setTouring(null), go())
   return (
     <>
       {touring && (
         <Tour
           key={touring}
-          steps={(() => {
-            // A step button that opens Settings or a sheet ends the tour, which would otherwise wait behind it.
-            const leaving = (go: () => void) => () => (setTouring(null), go())
-            const setUpAi = leaving(() => openSettings('ai'))
-            switch (touring) {
-              case 'ai':
-                return aiTour({ kb, aiReady: settings.ai?.ready === true, setUp: setUpAi })
-              case 'triage':
-                return triageTour({ kb })
-              case 'writing':
-                return writingTour({ kb })
-              // Setting up what the tour needs to show (a calendar, an address book) keeps the tour running; it waits for it.
-              case 'planning':
-                return planningTour({ kb, calendar: calendarOn, tasks: tasksOn, live: tourLive, addCalendar: () => openSettings('calendars'), reminders: leaving(() => openSettings('tasks')) })
-              case 'search':
-                return searchTour({ kb, aiReady: settings.ai?.ready === true, live: tourLive, setUpAi, searches: leaving(() => openSettings('searches')) })
-              case 'people':
-                return peopleTour({ kb, people: peopleOn, live: tourLive, addressBooks: () => openSettings('address-books') })
-              case 'yours':
-                return yoursTour({
-                  kb,
-                  beside: pane !== 'off',
-                  toggleBeside: () => placeReader(pane === 'off' ? 'right' : 'off'),
-                  newFolder: () => folderOps.newFolder(),
-                  settings: (section) => leaving(() => openSettings(section))(),
-                })
-              default:
-                return windowTour({ kb, makeDefault: desktop.mailApp === 'other' ? makeDefaultMailApp : undefined })
-            }
-          })()}
+          steps={TOURS.find((tour) => tour.name === touring)!.steps({
+            kb,
+            aiReady: settings.ai?.ready === true,
+            setUpAi: leaving(() => openSettings('ai')),
+            makeDefault: desktop.mailApp === 'other' ? makeDefaultMailApp : undefined,
+            calendar: calendarOn,
+            tasks: tasksOn,
+            people: peopleOn,
+            live: tourLive,
+            // Setting up what a tour needs to show (a calendar, an address book) keeps it running; it waits for it.
+            addCalendar: () => openSettings('calendars'),
+            addressBooks: () => openSettings('address-books'),
+            reminders: leaving(() => openSettings('tasks')),
+            searches: leaving(() => openSettings('searches')),
+            settings: (section) => leaving(() => openSettings(section))(),
+            beside: pane !== 'off',
+            toggleBeside: () => placeReader(pane === 'off' ? 'right' : 'off'),
+            newFolder: () => folderOps.newFolder(),
+          })}
           onClose={() => setTouring(null)}
         />
       )}
@@ -203,7 +193,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onCopyOwn={() => (setOverlay(null), booking.copyBookingLink())}
           onInsert={(text) => {
             setOverlay(null)
-            void toClipboard(text).then((copied) => copied && notify(t('Copied a booking link')))
+            void toClipboard(text, t('Copied a booking link'))
           }}
           onClose={() => setOverlay(null)}
         />
@@ -374,7 +364,7 @@ function writingOverlays(scope: AppOverlaysScope) {
   const { doable, rowMenu } = scope.triage
   const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow, bccRequest, setExposed } = scope.composer
   const { filesOver } = scope.fileDrop
-  const { importFolder, importInput, importFiles } = scope.files
+  const { importFolder, importInput } = scope.files
   const { settings, desktop, setSettings, identities } = scope.data
   const { openSettings, undoLast } = scope.screen
   const { bookable } = booking
@@ -386,18 +376,7 @@ function writingOverlays(scope: AppOverlaysScope) {
           {filesOver === 'import' ? t('Drop to import into {folder}', { folder: importFolder()?.name ?? '' }) : t('Drop to attach to a new message')}
         </div>
       )}
-      <input
-        ref={importInput}
-        type="file"
-        multiple
-        hidden
-        accept={MAIL_ACCEPT}
-        aria-label={t('Mail to import')}
-        onChange={(e) => {
-          importFiles([...(e.target.files ?? [])])
-          e.target.value = ''
-        }}
-      />
+      {importInput}
       {composing && (
         <Composer
           key={composing.draft.kept}

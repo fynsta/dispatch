@@ -8,7 +8,7 @@ import { fromMail } from '../contacts/saved-names.ts'
 import { dataDir } from '../platform.ts'
 import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
 import { summary, type MessageRow } from './cachePages.ts'
-import { copiesOf, keptFolderFor, recipientsOf } from './cacheReading.ts'
+import { copiesOf, keptFolderFor, recipientsOf, recipientsText } from './cacheReading.ts'
 import { addWoken } from './woken.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
@@ -276,11 +276,9 @@ export function uids(accountId: string, path: string) {
   return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ?').all(accountId, path))
 }
 
-const people = (list: Person[] = []) => list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).filter(Boolean).join(', ')
-
 /** The columns that hold who a message is from and to: sender, recipients, from_text, to_text, cc_text, bcc_text, people. */
 function peopleColumns(m: { from?: Person; to?: Person[]; cc?: Person[]; bcc?: Person[] }) {
-  const fields = [people([m.from ?? {}]), people(m.to), people(m.cc), people(m.bcc)]
+  const fields = [recipientsText([m.from ?? {}]), recipientsText(m.to), recipientsText(m.cc), recipientsText(m.bcc)]
   return [JSON.stringify(m.from ?? {}), JSON.stringify(m.to ?? []), ...fields, fields.filter(Boolean).join(', ')]
 }
 
@@ -514,11 +512,14 @@ export const putZones = putting('zone', (zone: string) => zone)
 export const wantingMeetings = (accountId: string, path: string, limit: number) => lacking('meeting IS NULL')(accountId, path, '', limit)
 export const putMeetings = putting('meeting', (meeting: boolean) => (meeting ? 1 : 0))
 
-const FLAGS: Record<string, string> = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft', '\\Answered': 'answered', $Forwarded: 'forwarded' }
+/** The IMAP flags a message's summary carries as booleans, by the field (and the cache's column) of each. */
+export const FLAG_FIELDS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft', '\\Answered': 'answered', $Forwarded: 'forwarded' } as const
+
+export type FlagField = (typeof FLAG_FIELDS)[keyof typeof FLAG_FIELDS]
 
 /** Sets or clears a flag on messages, mirroring the server; returns how many changed. */
 export function setFlag(accountId: string, path: string, uids: number[], flag: string, value: boolean) {
-  const column = FLAGS[flag]
+  const column = (FLAG_FIELDS as Record<string, FlagField>)[flag]
   if (!db || !column || !uids.length) return 0
   const set = db.prepare(`UPDATE messages SET ${column} = ? WHERE account = ? AND folder = ? AND uid = ? AND ${column} != ?`)
   return inTransaction(() => uids.reduce((sum, uid) => sum + Number(set.run(value ? 1 : 0, accountId, path, uid, value ? 1 : 0).changes), 0))
@@ -527,13 +528,14 @@ export function setFlag(accountId: string, path: string, uids: number[], flag: s
 /** Updates flags from the server's FETCH FLAGS (`flags` maps UID to a Set of flags); returns how many changed. */
 export function putFlags(accountId: string, path: string, flags: Map<number, Set<string>>) {
   if (!db || !flags.size) return 0
+  const columns = Object.values(FLAG_FIELDS)
   const set = db.prepare(
-    'UPDATE messages SET seen = ?, starred = ?, draft = ?, answered = ?, forwarded = ? WHERE account = ? AND folder = ? AND uid = ? AND (seen, starred, draft, answered, forwarded) IS NOT (?, ?, ?, ?, ?)',
+    `UPDATE messages SET ${columns.map((c) => `${c} = ?`).join(', ')} WHERE account = ? AND folder = ? AND uid = ? AND (${columns.join(', ')}) IS NOT (${columns.map(() => '?').join(', ')})`,
   )
   return inTransaction(() => {
     let changed = 0
     for (const [uid, list] of flags) {
-      const values = ['\\Seen', '\\Flagged', '\\Draft', '\\Answered', '$Forwarded'].map((f) => (list.has(f) ? 1 : 0))
+      const values = Object.keys(FLAG_FIELDS).map((f) => (list.has(f) ? 1 : 0))
       changed += Number(set.run(...values, accountId, path, uid, ...values).changes)
     }
     return changed

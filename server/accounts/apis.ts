@@ -159,6 +159,13 @@ export async function gmail(account: Account, path: string, { settings = false, 
   return askGoogle(account, `${GMAIL}${path}`, { ...call, name: 'Gmail', refused, ...(settings && { scope: GMAIL_SETTINGS_SCOPE }) })
 }
 
+/** The Message-ID of the Gmail message at `path` (`messages/…`), or of a thread's last one (`threads/…`); null if it can't be read. */
+export async function gmailMessageId(account: Account, path: string): Promise<string | null> {
+  const found = await gmail(account, `${path}?format=metadata&metadataHeaders=Message-ID`).catch(() => null)
+  const headers: { name: string; value: string }[] = (found?.messages?.at(-1) ?? found)?.payload?.headers ?? []
+  return headers.find((h) => h.name.toLowerCase() === 'message-id')?.value ?? null
+}
+
 /**
  * Calls Microsoft Graph at `path` with a token for MAILBOX_SCOPES or `scope`; `body` is sent as JSON along with extra
  * `headers`; `beta` uses Graph's beta API for what v1.0 lacks. Until the account (or its admin) has consented to the

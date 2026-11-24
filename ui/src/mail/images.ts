@@ -6,43 +6,11 @@
 
 import { useMemo, useState } from 'react'
 import { siteOf } from '../../../server/net/hosts.ts'
+import { pixelOf } from '../../../server/trust/trackers.ts'
 
 /** A tracking image: its URL and who counts the opens (the company, or the site when unknown). */
 export type Tracker = { url: string; by: string }
 
-// Known open-tracking services by host and, where the host also serves other images, by the path of their pixel.
-const KNOWN: [host: RegExp, by: string, path?: RegExp][] = [
-  [/(?:^|\.)list-manage\.com$/, 'Mailchimp', /\/track\/open/],
-  [/(?:^|\.)mcusercontent\.com$/, 'Mailchimp', /\/track\/open/],
-  [/(?:^|\.)sendgrid\.net$/, 'SendGrid', /\/wf\/open|\/trk/],
-  [/(?:^|\.)(?:hubspot|hubspotemail|hubspotlinks|hs-analytics|sidekickopen\d*)\.(?:com|net)$/, 'HubSpot', /\/(?:__ptq\.gif|e\d*\/|o\/|Ctc\/|track)/],
-  [/(?:^|\.)mailtrack\.io$/, 'Mailtrack'],
-  [/(?:^|\.)superhuman\.com$/, 'Superhuman', /^\/[^/]+$/],
-  [/(?:^|\.)yesware\.com$/, 'Yesware'],
-  [/(?:^|\.)mailfoogae\.appspot\.com$/, 'Streak'],
-  [/(?:^|\.)mixmax\.com$/, 'Mixmax', /\/(?:api\/)?track/],
-  [/(?:^|\.)exct\.net$/, 'Salesforce', /open/i],
-  [/(?:^|\.)rs6\.net$/, 'Constant Contact', /\/on\.jsp/],
-  [/(?:^|\.)(?:createsend\d*|cmail\d+)\.com$/, 'Campaign Monitor', /\/t\//],
-  [/(?:^|\.)(?:intercom-mail\.com|intercom\.io)$/, 'Intercom', /\/(?:o|open|q)\//],
-  [/(?:^|\.)customer\.io$/, 'Customer.io', /\/e\/o\//],
-  [/(?:^|\.)pstmrk\.it$/, 'Postmark'],
-  [/(?:^|\.)awstrack\.me$/, 'Amazon SES', /\/I0\//],
-  [/(?:^|\.)klaviyomail\.com$|(?:^|\.)klclick\d*\.com$/, 'Klaviyo', /open|\/o\//],
-  [/(?:^|\.)(?:sendibt\d*|sendibw\d*|sendibm\d*)\.com$/, 'Brevo'],
-  [/(?:^|\.)mailgun\.(?:org|net)$/, 'Mailgun', /\/o\//],
-  [/(?:^|\.)substack\.com$/, 'Substack', /\/o\//],
-  [/(?:^|\.)mlsend\.com$/, 'MailerLite', /\/o\//],
-  [/(?:^|\.)google-analytics\.com$/, 'Google Analytics'],
-  [/(?:^|\.)facebook\.com$/, 'Facebook', /email_open_log_pic/],
-  [/(?:^|\.)linkedin\.com$/, 'LinkedIn', /\/emimp\//],
-  [/(?:^|\.)github\.com$/, 'GitHub', /\/notifications\/beacon\//],
-  [/(?:^|\.)zendesk\.com$/, 'Zendesk', /\/tracking\/open/],
-  [/(?:^|\.)salesloft\.com$/, 'Salesloft', /\/t\//],
-  [/(?:^|\.)outreach\.io$/, 'Outreach', /\/(?:api\/)?(?:t|o)\//],
-  [/./, 'SendGrid', /^\/wf\/open\?upn=/],
-  [/./, 'Oracle Responsys', /^\/ee\/v1\/open\?|^\/pub\/as\?_ri_=/],
-]
 // Path patterns of open-tracking pixels, whichever host serves them.
 const OPEN_PATH = /\/(?:track(?:ing)?\/open|wf\/open|open\.(?:php|aspx|gif)|e\/o\/|beacon|pixel(?:\.gif|\.png)?)(?:[/?.]|$)/i
 // Images at most this many px on a side show nothing, so they are only there to be loaded.
@@ -144,8 +112,8 @@ function trackerOf(src: string, img?: HTMLImageElement, ownSite?: string) {
   const url = urlOf(src)
   if (!url) return null
   const host = url.hostname.toLowerCase()
-  const known = KNOWN.find(([name, , path]) => name.test(host) && (!path || path.test(url.pathname + url.search)))
-  if (known) return known[1]
+  const known = pixelOf(host, url.pathname + url.search)
+  if (known) return known
   const site = siteOf(host)
   const hiddenTracker = img && hidden(img) && site !== ownSite && identifies(url)
   return OPEN_PATH.test(url.pathname) || (img && tiny(img)) || hiddenTracker ? site : null

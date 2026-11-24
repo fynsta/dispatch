@@ -1,4 +1,4 @@
-import { apiBytes, apiLines, call } from '../api'
+import { apiBytes, apiLines, call, type ServerError } from '../api'
 import { t } from '../i18n'
 // A file of its own, never inlined as a data: address, which the page's script-src 'self' would refuse.
 import worklet from './pcm-worklet.js?url&no-inline'
@@ -73,7 +73,7 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
   const done = apiLines('POST /api/voice/listen', { language, names }, dropped.signal, (line) => {
     if (line.id) opened(line as VoiceSession)
     else onLine(line)
-  }).catch((e: Error & { needs?: string }) => {
+  }).catch((e: ServerError) => {
     refused(e.needs ? new VoiceError(e.message, 'needs', e.needs) : e)
     if (!dropped.signal.aborted) throw e
   })

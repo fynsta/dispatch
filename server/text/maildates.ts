@@ -1,4 +1,4 @@
-import { DAY_MS, namesIn } from './dates.ts'
+import { DAY_MS, isDayOf, namesIn } from './dates.ts'
 
 /* The days and times a mail's text names. Month names come from the runtime's locale data, including the form used
  * beside a day (Russian and Polish inflect it). English abbreviations also appear in international tickets. Numeric date
@@ -94,11 +94,10 @@ export function datesIn(line: string, sent: Date, languages: string[]) {
   for (const [pattern, read] of DATES) {
     for (const m of line.matchAll(pattern)) {
       const d = read(m, languages, sent)
-      if (!d || d.m < 1 || d.m > 12 || d.d < 1 || d.d > 31) continue
+      if (!d || !isDayOf(null, d.m, d.d)) continue
       const y = d.y ?? yearAfter(d, sent)
-      const at = new Date(Date.UTC(y, d.m - 1, d.d))
-      if (at.getUTCDate() !== d.d) continue
-      found.push({ iso: at.toISOString().slice(0, 10), index: m.index, length: m[0].length })
+      if (!isDayOf(y, d.m, d.d)) continue
+      found.push({ iso: new Date(Date.UTC(y, d.m - 1, d.d)).toISOString().slice(0, 10), index: m.index, length: m[0].length })
     }
   }
   return found

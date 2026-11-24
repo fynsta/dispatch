@@ -5,7 +5,7 @@ import { sameName } from '../../../server/text/fold.ts'
 import { folderName } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { isFeed, threadFacts } from '../mail/threadFacts'
+import { feedsCannot, isFeed, threadFacts } from '../mail/threadFacts'
 import { conversationOf, many, newestWith, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
 import { browse } from '../browser'
@@ -49,7 +49,7 @@ export function useTriage({
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole, viewKey, latestView } = useView()
   // `bulk`: every conversation of the view or search, selected with ⌘A; actions on it ask for confirmation first.
-  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, openThread, alone, close } = useList()
+  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, pickedWith, setMessages, setSelectedId, setConversation, openThread, alone, close } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
   const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   /** Desktop capabilities: opening pages (behind Dispatch where asked) and saving mail dragged out to the Finder. */
@@ -322,7 +322,7 @@ export function useTriage({
 
   /** ⇧M: mutes conversations (marks them done, and later replies go straight to Done), or unmutes muted ones. */
   function toggleMute(list: Thread[]) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'))) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'), notify)) return
     if (isShared(list)) return notify(t('Mail others share with you can’t be muted.'))
     if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
     if (asksFirst(list, tn(list.length, 'Unmute {n} conversation?', 'Unmute {n} conversations?', { n: many(list) }), t('Unmute'), () => toggleMute(list))) return
@@ -385,21 +385,15 @@ export function useTriage({
   }
 
   function spam(list: Thread[]) {
-    if (feedsCannot(list, t('Feed items can’t be marked spam.'))) return
+    if (feedsCannot(list, t('Feed items can’t be marked spam.'), notify)) return
     if (viewRole === 'spam') move(list, 'inbox', tn(list.length, 'Moved to Inbox', '{n} moved to Inbox'))
     else move(list, 'spam', tn(list.length, 'Marked spam', '{n} marked spam'))
   }
 
   /** Returns true, after notifying `saying`, when `list` contains feed items, which can't take the action. */
-  function feedsCannot(list: Thread[], saying: string) {
-    if (!list.some(isFeed)) return false
-    notify(saying)
-    return true
-  }
-
   /** H: snoozes conversations until a picked or typed time; in Snoozed it changes when they wake. */
   function snooze(list: Thread[]) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'))) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'), notify)) return
     if (list.some(goesForGood)) return notify(t('Mail in Spam or Trash isn’t snoozed.'))
     if (isShared(list) && !snoozesHere(list)) return notify(t('Pick mail of one kind to snooze: yours, or what others read too.'))
     const pick = (at: Date) => {
@@ -477,7 +471,7 @@ export function useTriage({
 
   /** V: palette of the conversations' account's folders to move them to. */
   function chooseFolder(list: Thread[]) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'))) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'), notify)) return
     if (!mayMove(list)) return readOnly(list)
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
@@ -510,7 +504,7 @@ export function useTriage({
     setOverlay({ name: 'palette', commands, placeholder: t('Move to folder…'), typed })
   }
 
-  const { shownLabels, chooseLabels } = useLabels({ isGmail, asksFirst, nextAfter, feedsCannot })
+  const { shownLabels, chooseLabels } = useLabels({ isGmail, asksFirst, nextAfter })
 
   // ——— The list's context menu for a conversation: the key actions, on the one under the pointer. ———
   const { openAt, menu: rowMenu } = useContextMenu({ withKeys: true })
@@ -522,7 +516,7 @@ export function useTriage({
   function openRowMenu(i: number, x: number, y: number) {
     const row = threads[i]
     if (!row) return
-    const list = checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row]
+    const list = pickedWith(row)
     if (!checked.has(row.id)) {
       setChecked(new Set())
       setSelectedId(row.latest.id)
@@ -591,7 +585,6 @@ export function useTriage({
     chooseLabels,
     rowMenu,
     openRowMenu,
-    feedsCannot,
     acting,
     /** Whether the conversation can be marked done, as Done in the header says. */
     doable: (thread: Thread) => onConversations('done', [thread], acting).available,

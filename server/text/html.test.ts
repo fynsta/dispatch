@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { htmlToMarkdown, htmlToText, notesToMarkdown } from './html.ts'
 import { quoteOf } from '../mail/drafts.ts'
-import { firstLineOf, inline, isFormatted, markdownToHtml, messageHtml, plainOf } from '../mail/markdown.ts'
+import { firstLineOf, inline, isFormatted, linkMarkdown, markdownToHtml, messageHtml, pictureMarkdown, plainOf } from '../mail/markdown.ts'
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {
@@ -90,6 +90,13 @@ describe('markdownToHtml', () => {
 
   it('keeps the spaces that indent a line', () => {
     expect(markdownToHtml('  one\n    two')).toBe('<p>&nbsp;&nbsp;one<br>\n&nbsp;&nbsp;&nbsp;&nbsp;two</p>')
+  })
+})
+
+describe('linkMarkdown and pictureMarkdown', () => {
+  it('keep an address with a space or parenthesis whole', () => {
+    expect(markdownToHtml(linkMarkdown('a [b]', 'https://drive.example/a (1)'))).toBe('<p><a href="https://drive.example/a%20(1%29">a [b]</a></p>')
+    expect(markdownToHtml(pictureMarkdown('x', 'https://example.com/a b.png'))).toBe('<p><img src="https://example.com/a%20b.png" alt="x" style="max-width:100%"></p>')
   })
 })
 

@@ -1,6 +1,7 @@
 import { TextWriter, Uint8ArrayReader, ZipReader } from '@zip.js/zip.js'
 import { knownZone, localTimeIn } from '../text/zones.ts'
 import { BEFORE } from '../text/maildates.ts'
+import { day } from '../text/dates.ts'
 import { airportZone } from './airports.ts'
 import { isPass } from '../mail/filekinds.ts'
 import type { Found } from './flights.ts'
@@ -102,6 +103,6 @@ function dayOfYear(n: number, sent: Date | string | number) {
   const from = new Date(sent).getTime() - BEFORE
   for (let y = new Date(sent).getUTCFullYear() - 1; ; y++) {
     const at = Date.UTC(y, 0, n)
-    if (n <= (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 366 : 365) && at >= from) return new Date(at).toISOString().slice(0, 10)
+    if (n <= (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 366 : 365) && at >= from) return day(at)
   }
 }

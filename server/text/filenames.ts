@@ -1,5 +1,6 @@
 // Names for the files Dispatch writes or hands to the system (attachments, exported mail, PDFs), which the server and
 // the window name alike.
+import { phrase } from './i18n.ts'
 
 // File systems allow 255 bytes per name; leaves room for a copy number.
 const LONGEST = 200
@@ -33,8 +34,8 @@ export function safeName(name: string | null | undefined, fallback = 'attachment
   return cleaned || fallback
 }
 
-/** A file name for a message, from its subject, with `ext`; `untitled` (as each side's `t` says "Message") without one. */
-export const fileName = (subject: string | null | undefined, ext: string, untitled: string): string => `${safeName(subject, untitled)}.${ext}`
+/** A file name for a message, from its subject, with `ext`; "Message", as each side's `say` translates it, without one. */
+export const messageFileName = (subject: string | null | undefined, ext: string, say: (text: string) => string): string => `${safeName(subject, say(phrase('Message')))}.${ext}`
 
 /** The name with ` n` inserted before the extension ("report 2.pdf"); the first copy keeps the plain name. */
 export function numbered(name: string, n: number): string {

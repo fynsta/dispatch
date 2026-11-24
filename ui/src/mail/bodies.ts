@@ -1,4 +1,4 @@
-import { call } from '../api'
+import { call, messageAsked } from '../api'
 import { queued, touched } from './prefetch'
 import { isQuoted, quotedMessage } from './quoted'
 import { BOOKED } from '../../../server/bookings/kinds.ts'
@@ -62,7 +62,7 @@ export function bodyStore(limit = LIMIT): Bodies {
   function get(m: Summary): Promise<Message> {
     if (isQuoted(m)) return get(m.quoted.in).then((reply) => quotedMessage(m, reply))
     if (keptFor(m)) return touched(kept, m.id)!.loading
-    const loading = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid) })
+    const loading = call('GET /api/message', messageAsked(m))
     const fresh: Entry = { loading, size: 0, feed: m.feed, version: m.version }
     kept.set(m.id, fresh)
     loading.then(
@@ -73,7 +73,7 @@ export function bodyStore(limit = LIMIT): Bodies {
         fresh.message = message
         // A feed item whose article is still being fetched is requested again with `whole`; the article replaces the entry when it arrives.
         if (message.fetching) {
-          fresh.whole = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), whole: '1' }).then(
+          fresh.whole = call('GET /api/message', { ...messageAsked(m), whole: '1' }).then(
             (article) => {
               if (kept.get(m.id) !== fresh) return article
               const size = sizeOf(article)

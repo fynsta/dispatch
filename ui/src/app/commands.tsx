@@ -2,11 +2,11 @@
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { named, type Command } from '../components/Palette'
-import { TOURS } from '../components/Tour'
+import { TOURS } from './tours'
 import { translatableOf } from '../ai/Translation'
 import { t } from '../i18n'
 import { toClipboard } from '../clipboard'
-import { folderName, hasRole, roleName, TOGETHER } from '../mail/folders'
+import { feedName, folderName, hasRole, roleName, TOGETHER } from '../mail/folders'
 import { computer } from '../platform'
 import { offer, TASK_VIEWS, type ActionScope } from './actions'
 import { addressed } from './outbox'
@@ -123,11 +123,11 @@ function conversationCommands(scope: CommandsScope): Command[] {
 function readingCommands(scope: CommandsScope): Command[] {
   const { openThread, oldestOnTop } = scope.list
   const { print, savePdf } = scope.files
-  const { saveSettings, desktop, bodies, notify } = scope.data
+  const { saveSettings, desktop, bodies } = scope.data
   const { mailOnly, inContacts, inFeeds, openConversationLength, reader } = scope
   // The one-time code of the focused message, else of the newest message in the conversation that has one.
   const code = () => {
-    const codeOf = (m?: Summary) => (m && m.accountId !== FEEDS ? bodies.ready(m)?.code : undefined)
+    const codeOf = (m?: Summary) => (m && !isFeed(m) ? bodies.ready(m)?.code : undefined)
     return codeOf(reader.current?.focused()) ?? reader.current?.printable().messages.map(codeOf).findLast(Boolean)
   }
   return [
@@ -137,7 +137,7 @@ function readingCommands(scope: CommandsScope): Command[] {
     ...(openThread && desktop.pdf && openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF'), group: t('Actions'), run: () => savePdf(true) }] : []),
     ...offer(scope, 'save-eml'),
     ...(mailOnly && openThread && code()
-      ? [{ id: 'copy-code', label: t('Copy code'), group: t('Actions'), run: () => void toClipboard(code()!).then((copied) => copied && notify(t('Copied the code'))) }]
+      ? [{ id: 'copy-code', label: t('Copy code'), group: t('Actions'), run: () => void toClipboard(code()!, t('Copied the code')) }]
       : []),
     ...offer(scope, 'save-attachments', 'save-mbox', 'import-mail', 'export-folder', 'browser', 'refresh'),
     ...(inContacts
@@ -260,7 +260,13 @@ function helpCommands(scope: CommandsScope): Command[] {
     ...offer(scope, 'shortcuts'),
     { id: 'about', label: t('About Dispatch'), group: t('Help'), run: () => setOverlay({ name: 'about' }) },
     { id: 'report-bug', label: t('Report a bug'), group: t('Help'), run: scope.composer.reportBug },
-    ...TOURS.map(([tour, label]) => ({ id: tour === 'window' ? 'tour' : `tour-${tour}`, label: t(label), group: t('Help'), run: () => setTouring(tour) })),
+    ...TOURS.map(({ name, label, words }) => ({
+      id: name === 'window' ? 'tour' : `tour-${name}`,
+      label: t(label),
+      group: t('Help'),
+      also: `help tutorial intro guide rundgang ${words}`,
+      run: () => setTouring(name),
+    })),
   ]
 }
 
@@ -311,7 +317,7 @@ function goToCommands(scope: CommandsScope): Command[] {
     ]),
     ...(folders[FEEDS] ?? []).map((f) => ({
       id: `${FEEDS}:${f.path}`,
-      label: f.name,
+      label: feedName(f),
       group: t('Feeds'),
       run: () => setView(f.role === 'inbox' ? { account: FEEDS } : { account: FEEDS, folder: f.path }),
     })),

@@ -1,4 +1,4 @@
-import { askGoogle, gmail, googlePages, needsAccess } from '../accounts/apis.ts'
+import { askGoogle, gmailMessageId, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { hasScope } from '../accounts/oauth.ts'
 import { GOOGLE_TASKS_SCOPE } from '../accounts/google.ts'
@@ -56,11 +56,7 @@ async function messageIdOf(account: CalendarAccount, link: string) {
   const thread = String(link).match(/[#/]([0-9a-f]{12,})(?:[?#]|$)/i)?.[1]
   if (!thread) return null
   const key = `${account.id} ${thread}`
-  if (!threads.has(key)) {
-    const found = await gmail(account, `threads/${thread}?format=metadata&metadataHeaders=Message-ID`).catch(() => null)
-    const headers: { name: string; value: string }[] = found?.messages?.at(-1)?.payload?.headers ?? []
-    threads.set(key, headers.find((h) => h.name.toLowerCase() === 'message-id')?.value ?? null)
-  }
+  if (!threads.has(key)) threads.set(key, await gmailMessageId(account, `threads/${thread}`))
   return threads.get(key) ?? null
 }
 

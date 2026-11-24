@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { composingKey } from '../keys'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useListKeys } from '../listKeys'
-import { Dialog } from './Dialog'
+import { useWork } from '../useWork'
+import { PaletteFrame } from './Palette'
 import { shownAddress } from '../../../server/net/hosts.ts'
 
 /** Something `find` offers to subscribe to: its address, its title and, muted beside it, `note`. */
@@ -36,9 +36,7 @@ export function SubscribeForm({
   onClose: () => void
 }) {
   const [url, setUrl] = useState('')
-  // How many lookups and subscriptions are under way.
-  const [busy, setBusy] = useState(0)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, run } = useWork()
   const [found, setFound] = useState<{ for: string; choices: Choice[] } | null>(null)
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
@@ -77,16 +75,11 @@ export function SubscribeForm({
     return () => clearTimeout(pause.current)
   }, [address])
 
-  async function attempt(work: () => Promise<unknown>) {
-    setBusy((n) => n + 1)
-    setError(null)
-    try {
-      await work()
-    } catch (e) {
-      if (latest.current === address) setError((e as Error).message)
-    } finally {
-      setBusy((n) => n - 1)
-    }
+  /** Runs `work`, showing its error unless the address has changed since. */
+  function attempt(work: () => Promise<unknown>) {
+    return run(() => work().catch((e) => {
+      if (latest.current === address) throw e
+    }))
   }
 
   function submit(e: FormEvent) {
@@ -97,20 +90,8 @@ export function SubscribeForm({
     void attempt(() => offer(address))
   }
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (e.key === 'Escape') onClose()
-    else if (!move(e)) return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
   return (
-    <Dialog as="form" high className="palette" label={label} onClose={onClose} onKeyDown={onKeyDown} onSubmit={submit}>
-      <label className="palette-input">
-        {icon}
-        <input autoFocus aria-label={label} value={url} onChange={(e) => (setUrl(e.target.value), setError(null))} placeholder={placeholder} />
-      </label>
+    <PaletteFrame label={label} icon={icon} field={{ value: url, onChange: (e) => (setUrl(e.target.value), setError(null)), placeholder }} move={move} onClose={onClose} onSubmit={submit}>
       <div className="palette-list" ref={list} role={choices ? 'listbox' : undefined} aria-label={choices ? label : undefined}>
         {busy ? (
           <div className="palette-item muted">
@@ -139,6 +120,6 @@ export function SubscribeForm({
           <div className="palette-item muted">{hint}</div>
         )}
       </div>
-    </Dialog>
+    </PaletteFrame>
   )
 }

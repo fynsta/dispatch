@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { focusedWindow } from '../api'
-import { FEEDS } from '../../../server/mail/listed.ts'
 import { t } from '../i18n'
 import { parseLink, resolveLink } from '../links'
 import { sectionOn } from '../../../server/sections.ts'
-import { offNotice, sectionOf } from './sections'
+import { mailAccountOf, offNotice, sectionOf } from './sections'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -46,7 +45,7 @@ export function useLinks({ composer, calendar, tasks, nav }: {
     setArrived(true)
     const link = parseLink(url)
     if (!link) return notify(t('Dispatch does not know the link {url}.', { url }), false, 6000)
-    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: view.account === FEEDS ? undefined : view.account })
+    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: mailAccountOf(view) })
     if ('error' in target) return notify(target.error, false, 6000)
     if ('compose' in target) return composer.writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     const to = 'calendar' in target ? 'calendar' : 'tasks' in target ? 'tasks' : 'view' in target ? sectionOf(target.view) : 'mail'

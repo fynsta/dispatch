@@ -14,13 +14,13 @@ import { t, tn } from '../i18n'
 import { clock, fixedDay } from '../times'
 import { timed } from '../../../server/tasks/due.ts'
 import { firstLineOf } from '../../../server/mail/markdown.ts'
-import { commandHeld, titled, useKey } from '../keys'
+import { commandHeld, labelOf, titled, useKey } from '../keys'
 import { stepOf, stepped, useSelectedInView } from '../listKeys'
 import { DueIcon, listStyle, Picked, TaskPage, TaskTools, Tick } from './TaskPage'
-import { dueDay, dueText, groupsOf, late, listName, matches, reordered, repeatsOf, starrable, stepsOf, TASK_MODES, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueText, groupsOf, late, listName, matches, reordered, repeatsOf, starrable, stepsOf, WAITING, type TaskGroup, type TaskMode } from './tasks'
 import type { TaskActions, TaskData } from './taskActions'
 import { onTasks, TaskMenu } from './TaskMenu'
-import { colorOf } from '../calendar/calendar'
+import { colorOf } from '../placing'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import { dayKey, startOfDay } from '../../../server/text/dates.ts'
@@ -382,7 +382,7 @@ export const TasksView = forwardRef<
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
   // A list shown alone is headed by its name.
   const alone = mode === 'lists' && focus ? lists.find((l) => l.id === focus) : undefined
-  const heading = finding?.trim() ? t('Tasks') : alone ? listName(alone, accounts) : t(TASK_MODES.find((m) => m.mode === mode)!.label)
+  const heading = finding?.trim() ? t('Tasks') : alone ? listName(alone, accounts) : labelOf(`tasks-${mode}`)
   const subtitle =
     finding?.trim() ? tn(groups.reduce((n, g) => n + g.tasks.length + (g.done?.length ?? 0), 0), '{n} found', '{n} found')
     : mode === 'today' ? fixedDay(now)
@@ -450,7 +450,7 @@ export const TasksView = forwardRef<
                     )}{' '}
                     <span className="muted">{g.detail ?? (g.tasks.length || '')}</span>
                     {g.list?.waiting ? (
-                      <span className="muted" title={t('What you change in it waits until its server can be reached.')}>
+                      <span className="muted" title={t(WAITING)}>
                         {' '}
                         {t('changes waiting')}
                       </span>

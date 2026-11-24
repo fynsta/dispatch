@@ -1,10 +1,10 @@
-import { domainToASCII, domainToUnicode } from 'node:url'
+import { domainToUnicode } from 'node:url'
 import libmime from 'libmime'
 import type { ParsedMail } from 'mailparser'
 import { parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Person } from '../api/mail.js'
-import { forwardInText, personIn } from '../mail/forwarded.ts'
+import { forwardInText, writtenPerson } from '../mail/forwarded.ts'
 import { bareSubject } from '../mail/quoting.ts'
 import { domainOf, peopleIn } from '../text/addresses.ts'
 import { linksIn } from '../text/html.ts'
@@ -16,7 +16,7 @@ import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
 import { home, labelOf, related } from './domains.ts'
 import { destinationOf, isTracker } from './links.ts'
-import { siteOf } from '../net/hosts.ts'
+import { asciiHost, siteOf } from '../net/hosts.ts'
 import { escapeRegExp } from '../text/patterns.ts'
 import { catalogue, catalogueCurrent, represents } from './identity.ts'
 import type { Entity } from './identity.ts'
@@ -74,7 +74,7 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
   const address = from?.address?.toLowerCase()
   if (!address?.includes('@')) return []
   // mailparser returns internationalized domains as Unicode; compare their ASCII (punycode) form.
-  const domain = domainToASCII(domainOf(address)) || domainOf(address)
+  const domain = asciiHost(domainOf(address)) || domainOf(address)
   const hints: string[] = []
   // Failed authentication is reported for any sender; the other checks skip addresses the user has written to.
   const failed = unauthenticated(parsed, account, domain)
@@ -99,7 +99,7 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
   // A trusted contact may forward a fake to ask if it is real, so the forwarded sender is checked regardless of who forwarded it.
   for (const inner of forwardedSenders(parsed)) {
     if (known.has(inner.address) || own.some((o) => o.toLowerCase() === inner.address)) continue
-    const at = domainToASCII(domainOf(inner.address)) || domainOf(inner.address)
+    const at = asciiHost(domainOf(inner.address)) || domainOf(inner.address)
     const what = inner.attached ? MESSAGE.attached : MESSAGE.forwarded
     const claimed = claimedSender(inner.name, at)
     if (claimed) hints.push(saysItsFrom(what, claimed, at))
@@ -124,7 +124,7 @@ export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: 
   const from = senderOf(parsed)
   const address = from?.address?.toLowerCase()
   if (!address?.includes('@') || names.has(address)) return []
-  const domain = domainToASCII(domainOf(address)) || domainOf(address)
+  const domain = asciiHost(domainOf(address)) || domainOf(address)
   const hints: string[] = []
   const elsewhere = addressesNamed(from.name ?? '', names)
   if (elsewhere.length) hints.push(t('You write to {name} at {addresses}, not at {address}.', { name: from.name, addresses: new Intl.ListFormat(language()).format(elsewhere), address }))
@@ -180,7 +180,7 @@ export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?
     if (!parts.isIcann || !parts.domain) continue
     // Text like README.md or report.zip that matches the link's file name is a file, not a site.
     if (namesFile(text, href, parts.publicSuffix)) continue
-    const says = home(domainToASCII(textHost) || textHost)
+    const says = home(asciiHost(textHost) || textHost)
     const destination = destinationOf(href), goes = home(new URL(destination).hostname)
     if (says === goes || says === sender || isTracker(destination)) continue
     if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
@@ -223,7 +223,7 @@ function forwardedSenders(parsed: ParsedMail) {
   for (const a of parsed.attachments ?? []) {
     if (a.contentType !== 'message/rfc822' || !a.content) continue
     const from = headerIn(headOf(a.content.toString('utf8')), 'from')
-    if (from !== undefined) add(personIn(libmime.decodeWords(from)), true)
+    if (from !== undefined) add(writtenPerson(libmime.decodeWords(from)), true)
   }
   return found
 }
@@ -273,7 +273,7 @@ function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
   if (!address || !own.some((o) => o.toLowerCase() === address)) return false
   const lines = parsed.headerLines ?? []
   const domain = domainOf(address)
-  if (trustedResults(lines, account)) return !unauthenticated(parsed, account, domainToASCII(domain) || domain)
+  if (trustedResults(lines, account)) return !unauthenticated(parsed, account, asciiHost(domain) || domain)
   return account?.kind === 'google' || account?.kind === 'microsoft' || !lines.some((l) => l.key === 'return-path' || l.key === 'delivered-to')
 }
 
@@ -384,7 +384,7 @@ export function validatedMark(parsed: ParsedMail, account?: Receiver) {
   // Header position on an unknown provider is good enough for a warning but not for positive evidence.
   const known = (account?.kind && PROVIDERS[account.kind]) || Object.keys(CHECKERS).some((d) => home(account?.imap?.host) === d)
   if (!known) return null
-  const domain = domainToASCII(domainOf(senderOf(parsed)?.address ?? ''))
+  const domain = asciiHost(domainOf(senderOf(parsed)?.address ?? ''))
   if (!domain) return null
   const results = trustedResults(parsed.headerLines ?? [], account) ?? []
   const dmarc = results.find((r) => r.method === 'dmarc')
@@ -528,7 +528,7 @@ const looksLikeHint = (what: string, site: string, other: string) => t('{what} w
  */
 function lookalike(domain: string, others: string[], subject: Subject = MESSAGE.self) {
   const what = t(subject)
-  domain = domainToASCII(domain.toLowerCase().replace(/\.$/, '')) || domain
+  domain = asciiHost(domain) || domain
   const at = siteOf(domain)
   const label = labelOf(at)
   if (!label) return null
@@ -623,7 +623,7 @@ function posedPopular(before: string, at: string) {
     const hyphenated = POSED_BY_LOOK.get(skeleton(parts[i]))
     if (hyphenated && !related(at, hyphenated)) return hyphenated
     for (let end = i + 2; end <= parts.length; end++) {
-      const named = domainToASCII(parts.slice(i, end).join('.'))
+      const named = asciiHost(parts.slice(i, end).join('.'))
       if (POPULAR.has(named) && !related(at, named)) return named
     }
   }

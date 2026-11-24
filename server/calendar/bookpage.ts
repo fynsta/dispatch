@@ -1,8 +1,11 @@
 import { CHECK_PATH, icon, PAGE_STYLE, STAMP } from '../pages.ts'
 import type { about, cancelling } from './booking.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
-import { say, systemLanguage, type Vars } from '../text/i18n.ts'
+import { phrase, say, systemLanguage, type Vars } from '../text/i18n.ts'
+import { GERMAN } from '../text/words.ts'
 import { allZones, dayIn, zoneText } from '../text/zones.ts'
+import { daysIn } from '../text/dates.ts'
+import { MOST_GUESTS } from './availability.ts'
 
 /*
  * The public booking pages served by a Dispatch server (see booking.ts and AVAILABILITY.md). Rendered fully server-side
@@ -14,56 +17,6 @@ import { allZones, dayIn, zoneText } from '../text/zones.ts'
  * in the middle; the day's times on the right. Once a time is picked, the left column shows the pick and the booking
  * form sits beside it. On a phone the columns stack.
  */
-
-const GERMAN: Record<string, string> = {
-  'Book time': 'Termin buchen',
-  'Book time with': 'Termin buchen mit',
-  'Book time with {name}': 'Termin mit {name} buchen',
-  'How long': 'Dauer',
-  'Time zone': 'Zeitzone',
-  '{n} minutes': '{n} Minuten',
-  '1 hour': '1 Stunde',
-  '{n} hours': '{n} Stunden',
-  Change: 'Ändern',
-  'Earlier month': 'Früherer Monat',
-  'Later month': 'Späterer Monat',
-  'Days with free times': 'Tage mit freien Zeiten',
-  'No times are free in the weeks ahead.': 'In den nächsten Wochen ist keine Zeit frei.',
-  'Pick a day.': 'Wähle einen Tag.',
-  'Your details': 'Deine Angaben',
-  'Your name': 'Dein Name',
-  'Your email': 'Deine E-Mail',
-  'Guests (optional)': 'Gäste (optional)',
-  'Up to two, who get the invitation too.': 'Bis zu zwei, die die Einladung auch bekommen.',
-  'A note (optional)': 'Eine Notiz (optional)',
-  'Only {name} reads it.': 'Nur {name} liest sie.',
-  Book: 'Buchen',
-  'The invitation comes by email.': 'Die Einladung kommt per E-Mail.',
-  Back: 'Zurück',
-  'You’re booked.': 'Du bist gebucht.',
-  'with {name}': 'mit {name}',
-  'The invitation is on its way to {address}.': 'Die Einladung ist unterwegs an {address}.',
-  'That time was just taken.': 'Diese Zeit wurde gerade vergeben.',
-  'Pick another.': 'Wähle eine andere.',
-  'Try again later.': 'Versuche es später noch einmal.',
-  'Please give your name and an email address, and at most two guests.': 'Bitte gib deinen Namen und eine E-Mail-Adresse an, und höchstens zwei Gäste.',
-  'No mail reaches {address}.': 'An {address} kommt keine E-Mail an.',
-  'Is it spelt right?': 'Ist sie richtig geschrieben?',
-  'This link is closed.': 'Dieser Link ist geschlossen.',
-  'It can’t be booked any more.': 'Darüber kann nicht mehr gebucht werden.',
-  'Cancel this meeting?': 'Diesen Termin absagen?',
-  'Cancel meeting': 'Termin absagen',
-  'Everyone invited is told.': 'Alle Eingeladenen erfahren es.',
-  'Cancelled.': 'Abgesagt.',
-  '{name} has been told.': '{name} weiß Bescheid.',
-  'The guests have been told.': 'Die Gäste wissen Bescheid.',
-  'Book another time': 'Eine andere Zeit buchen',
-  'This meeting can’t be cancelled here any more.': 'Dieser Termin kann hier nicht mehr abgesagt werden.',
-  'It was cancelled or moved already, or is over.': 'Er wurde schon abgesagt, verschoben, oder ist vorbei.',
-  'Booking by Dispatch': 'Buchung mit Dispatch',
-  'Source code': 'Quellcode',
-  'A Dispatch server answers here.': 'Hier antwortet ein Dispatch-Server.',
-}
 
 /** The first Accept-Language entry the page supports: 'de' or 'en' (default). */
 export const languageOf = (accept = '') => systemLanguage(String(accept).split(',').map((part) => part.split(';')[0].trim()))
@@ -247,7 +200,7 @@ const pickedBlock = (lang: string, zone: string, start: string, end: string, lin
 function monthGrid(lang: string, month: string, free: Set<string>, picked: string | null, link: (day: string) => string) {
   const [y, m] = month.split('-').map(Number)
   const lead = (noon(`${month}-01`).getUTCDay() + 6) % 7
-  const count = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const count = daysIn(y, m - 1)
   const weekday = fmt(lang, 'UTC', { weekday: 'short' })
   const full = fmt(lang, 'UTC', { weekday: 'long', day: 'numeric', month: 'long' })
   // 5 January 2026 was a Monday.
@@ -308,7 +261,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
         `<label>${t('Your email')}<input name="address" type="email" required maxlength="254" autocomplete="email" value="${escape(form.address ?? about.to)}"${addressError ? ' aria-invalid="true" aria-describedby="unreached"' : ''}>` +
         (addressError ? `<span class="error" id="unreached">${t('No mail reaches {address}.', { address: escape(unreached) })} ${t('Is it spelt right?')}</span>` : '') +
         `</label></div>` +
-        `<label>${t('Guests (optional)')}<small>${t('Up to two, who get the invitation too.')}</small><span class="pair"><input name="guests" type="email" maxlength="254" value="${escape(form.guests?.[0])}"><input name="guests" type="email" maxlength="254" value="${escape(form.guests?.[1])}"></span></label>` +
+        `<label>${t('Guests (optional)')}<small>${t('Up to two, who get the invitation too.')}</small><span class="pair">${Array.from({ length: MOST_GUESTS }, (_, i) => `<input name="guests" type="email" maxlength="254" value="${escape(form.guests?.[i])}">`).join('')}</span></label>` +
         `<label>${t('A note (optional)')}${named}<textarea name="note" maxlength="1000">${escape(form.note)}</textarea></label>` +
         `<div class="send"><button type="submit">${t('Book')}</button><p>${t('The invitation comes by email.')}</p></div></form>`,
       { kind: 'split form', zone: zoneKind },
@@ -335,7 +288,7 @@ export function linkPage({ lang, id, about, tz, length, day, month, start, times
   const step = (to: string | undefined, label: string, arrow: string) => (to ? `<a href="${escape(here({ month: to }))}" aria-label="${t(label)}">${arrow}</a>` : `<span aria-hidden="true">${arrow}</span>`)
   middle +=
     `<header><h2>${escape(fmt(lang, 'UTC', { month: 'long', year: 'numeric' }).format(noon(`${shown}-01`)))}</h2>` +
-    `<nav>${step(months[shownIndex - 1], 'Earlier month', LEFT)}${step(months[shownIndex + 1], 'Later month', RIGHT)}</nav></header>` +
+    `<nav>${step(months[shownIndex - 1], phrase('Earlier month'), LEFT)}${step(months[shownIndex + 1], phrase('Later month'), RIGHT)}</nav></header>` +
     // Day links jump to the times, which sit below the month on a phone.
     monthGrid(lang, shown, new Set(days), picked, (d) => `${here({ day: d })}#times`) +
     `<p class="key">${t('Days with free times')}</p></section>`

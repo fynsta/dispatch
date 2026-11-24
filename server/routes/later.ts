@@ -34,7 +34,11 @@ export function laterRoutes(app: App) {
 
   // Removes a message from the schedule and returns it as a draft to keep editing.
   app.post('/api/unschedule', async (req, res) => {
-    const draft = schedule.unschedule(req.body.id) ?? (await handedJobs.take(req.body.id))?.draft
+    const taken = async () => {
+      const job = await handedJobs.take(req.body.id)
+      return job?.kind === 'send' ? job.draft : undefined
+    }
+    const draft = schedule.unschedule(req.body.id) ?? (await taken())
     if (!draft) throw refusal(404, t('That message has been sent already.'))
     res.json(draft)
   })

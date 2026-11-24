@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
-import { at, BookedCard, bookingCode, Between, dayIn, detailLine, End, useBooked, type BookedCardProps } from './Booked'
-import { appointmentText, journeyText, platformOf, seated, stopLocation, tableText, ticketText } from './bookingText'
+import { BookedCard, bookingCode, Between, detailLine, End, useBooked, type BookedCardProps } from './Booked'
+import { appointmentText, at, dayIn, journeyText, layover, minutesBetween, platformOf, seated, stopLocation, tableText, ticketText } from './bookingText'
 import { lengthText } from '../times'
 import type { Appointment, Booked, Journey, Restaurant, Ticket } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -10,13 +10,6 @@ import { hereZone } from '../../../server/text/dates.ts'
 import { instantOf } from '../../../server/text/zones.ts'
 
 type Props = Omit<BookedCardProps, 'onOpenMail'>
-
-/** Duration between two times, each on the clock in its zone (this Mac's when unknown), e.g. "3 h 16"; '' if either has no time of day. */
-function between(from: string, to: string | undefined, fromZone = hereZone(), toZone = fromZone) {
-  if (!to || from.length <= 10 || to.length <= 10) return ''
-  const minutes = Math.round((instantOf(to, toZone) - instantOf(from, fromZone)) / 60_000)
-  return minutes > 0 ? lengthText(minutes) : ''
-}
 
 type Clocks = { timeZone?: string; endTimeZone?: string }
 
@@ -50,6 +43,7 @@ const JOURNEYS: Record<JourneyKind, { one: string; many: string; to: string }> =
 /** One train or bus card: origin and destination with times and platforms, the duration between, the line, coach and seat. */
 function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   const to = t(JOURNEYS[kind].to, { station: journey.to.name })
+  const minutes = minutesBetween(journey.departs, journey.arrives, journey.from.timeZone, journey.to.timeZone)
   return (
     <BookedCard
       kind={kind}
@@ -63,7 +57,7 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
       {...props}
     >
       <End label={journey.from.name} main={at(journey.departs)} sub={platformOf(journey.from.platform)} />
-      <Between>{between(journey.departs, journey.arrives, journey.from.timeZone, journey.to.timeZone)}</Between>
+      <Between>{minutes ? lengthText(minutes) : ''}</Between>
       <End label={journey.to.name} main={at(journey.arrives) || '–'} sub={platformOf(journey.to.platform)} out />
     </BookedCard>
   )
@@ -71,8 +65,7 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
 
 /** Layover between one leg's arrival and the next one's departure; null if they aren't at the same stop or the time is unknown. */
 function change(journey: Journey, next: Journey) {
-  if (journey.to.name !== next.from.name || !journey.arrives) return null
-  return between(journey.arrives, next.departs, journey.to.timeZone, next.from.timeZone) || null
+  return journey.to.name === next.from.name ? layover(journey.arrives, next.departs, journey.to.timeZone, next.from.timeZone) : null
 }
 
 /** A card for each train or bus a message books, with the layover shown between connecting legs. */
@@ -85,7 +78,7 @@ function JourneysCard({ kind, message, summary, version, ...props }: Props & { k
         const waits = journeys[k + 1] && change(journey, journeys[k + 1])
         return [
           <Leg key={`${journey.departs}${journey.from.name}`} kind={kind} journey={journey} gmailAdds={message.gmailAdds} {...props} />,
-          waits && <div key={`change${k}`} className="booked-change">{t('Change in {city} · {length}', { city: journey.to.name, length: waits })}</div>,
+          waits && <div key={`change${k}`} className="booked-change">{t('Change in {city} · {length}', { city: journey.to.name, length: lengthText(waits) })}</div>,
         ]
       })}
     </section>

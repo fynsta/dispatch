@@ -41,6 +41,9 @@ export const formatPerson = (p: { name?: string; address?: string }): string =>
 /** An address as given (typed, posted, read from a card), trimmed and lower-cased, as addresses are compared and kept. */
 export const addressKey = (value: unknown): string => String(value ?? '').trim().toLowerCase()
 
+/** The address of a value written as `mailto:…` or bare, as iCalendar and vCard name people: trimmed and in lower case. */
+export const mailtoAddress = (value: string) => addressKey(value.trim().replace(/^mailto:/i, ''))
+
 /** The lower-cased address of a recipient entry, either `Name <address>` or a bare address. */
 export const addressIn = (entry: string): string => addressKey(entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry)
 
@@ -55,17 +58,38 @@ function afterAddress(entry: string): string[] {
   return [entry]
 }
 
-/**
- * The entries of a To, Cc or Bcc line, split at commas and semicolons outside quotes. A line writes a name with a comma
- * in quotes ("Weber, Jonas" <…>), as `formatPerson` does.
- */
-export const entriesIn = (line: string): string[] =>
-  (line.match(/(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
+// An entry: text up to a comma, semicolon or line break outside quotes and <…>; a quote or <…> still open runs to the end.
+const ENTRY = /(?:"(?:[^"\\]|\\.)*(?:"|$)|<[^>]*(?:>|$)|[^,;\n])+/g
 
-/** The name and address of an entry: `Name <address>`, `"Name" <address>` or a bare address. */
-export function personIn(entry: string) {
-  const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/)
-  return named ? { name: named[1], address: named[2].trim() } : { name: '', address: entry.trim() }
+/**
+ * The entries of a To, Cc or Bcc line, split at commas, semicolons and line breaks outside quotes. A line writes a name
+ * with a comma in quotes ("Weber, Jonas" <…>), as `formatPerson` does.
+ */
+export const entriesIn = (line: string): string[] => (line.match(ENTRY)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
+
+/** Where the complete entries of a line being typed end: just after its last separator, or 0 before the first. */
+export function entriesEnd(line: string): number {
+  let end = 0
+  let at = 0
+  for (const entry of line.matchAll(ENTRY)) {
+    if (entry.index > at) end = entry.index
+    at = entry.index + entry[0].length
+  }
+  return line.length > at ? line.length : end
+}
+
+const BRACKETED = /[<[](?:mailto:)?([^\s<>[\]]+@[^\s<>[\]]+)[>\]]/i
+const BARE = /[^\s<>"',;:[\]]+@[^\s<>"',;[\]]+/
+const BRACKETS = /[<[][^<>[\]]*[>\]]/g
+
+/**
+ * The name and lower-cased address in an entry or a header's value: `Name <address>`, Outlook's `Name [mailto:address]`,
+ * or an address in the text, with the name as `nameOf` gives it. Text with no address is all address, as a chip shows it.
+ */
+export function personIn(entry: string): { name: string; address: string } {
+  const text = entry.trim()
+  const address = (text.match(BRACKETED)?.[1] ?? text.match(/<([^<>]*)>$/)?.[1] ?? text.match(BARE)?.[0])?.trim().toLowerCase()
+  return address ? { name: nameOf(text.replace(BRACKETS, ''), address), address } : { name: '', address: text }
 }
 
 /**
@@ -104,8 +128,14 @@ export const lineWithout = (line: string | null | undefined, leave: Iterable<str
 export const addressedTo = (d: { to?: string | null; cc?: string | null; bcc?: string | null }): string[] =>
   [d.to, d.cc, d.bcc].flatMap((line) => entriesIn(line ?? '')).filter(isRecipient).map(addressIn)
 
+const TITLE = /^(?:dr|doktor|prof|professor|professorin|mag|dipl|ing|med|herr|herrn|frau|mr|mrs|ms|mx|miss|mister|sir)\.?$|^(?:dr|prof)\.[\p{L}.]*$/iu
+
+/** Whether a word is a title before a name: "Dr.", "Herr", "Mrs", "Dr.med.". */
+export const isTitle = (word: string): boolean => TITLE.test(word)
+
 // What follows a comma in a name that isn't a first name: "Acme, Inc.", "King, Jr.", "Steinhauer Melissa, Frau".
-const NOT_FIRST_NAME = /^(?:inc|ltd|llc|plc|corp|co|gmbh|ag|kg|se|sa|bv|nv|ug|e\.?\s?v|jr|sr|i{2,3}|iv|phd|md|esq|frau|herr|mr|mrs|ms|mx|dr|prof)\.?$/i
+const SUFFIX = /^(?:inc|ltd|llc|plc|corp|co|gmbh|ag|kg|se|sa|bv|nv|ug|e\.?\s?v|jr|sr|i{2,3}|iv|phd|md|esq)\.?$/i
+const isFirstName = (word: string) => !SUFFIX.test(word) && !isTitle(word)
 const WORD = String.raw`\p{L}[\p{L}\p{M}'’.\- ]*`
 const LAST_FIRST = new RegExp(`^(${WORD}),\\s*(${WORD})$`, 'u')
 // What follows the person's own name: the group or service that sent it on, or the organisation they are at.
@@ -133,7 +163,7 @@ const spellings = (word: string) => [fold(word), spelledOut(word)].map((w) => w.
  */
 function namesThem(last: string, first: string, address: string): boolean {
   const local = fold(localOf(address)).replace(/[^a-z]/g, '')
-  const words = [first.replace(/^(?:dr|prof)\.?\s+/i, '').split(/\s/)[0], ...last.split(/[\s-]/)]
+  const words = [first.split(/\s/).find((word) => !isTitle(word)) ?? '', ...last.split(/[\s-]/)]
   return words.some((word) => spellings(word).some((spelled) => spelled.length > 2 && local.includes(spelled)))
 }
 
@@ -141,7 +171,7 @@ function namesThem(last: string, first: string, address: string): boolean {
 function firstNameFirst(text: string, address?: string): string {
   const [, own = text, added = ''] = text.match(ADDED) ?? []
   const [, last, first] = own.match(LAST_FIRST) ?? []
-  const flips = first && !NOT_FIRST_NAME.test(first.trim()) && (!address || namesThem(last, first, address))
+  const flips = first && isFirstName(first.trim()) && (!address || namesThem(last, first, address))
   return flips ? `${first.trim()} ${last.trim()}${added}` : text
 }
 
@@ -157,8 +187,6 @@ export function nameOf(name: string | undefined, address?: string): string {
   return firstNameFirst(text, address)
 }
 
-const TITLE = /^(?:dr|prof|mag|dipl|ing|med|herr|frau|mr|mrs|ms|mx|sir)\.?$|^(?:dr|prof)\.[\p{L}.]*$/iu
-
 // Address local parts that name a role, not a person.
 const ROLES = new Set('info kontakt contact hello hallo hi mail office team support service help sales admin newsletter news billing invoice invoices rechnung post buero büro jobs hr press presse'.split(' '))
 
@@ -173,9 +201,22 @@ export function firstNameOf(p: { name?: string | null; address?: string | null }
   if (!p.name?.trim() && p.address && isRoleAddress(p.address)) return p.address
   const name = p.name?.trim() ? firstNameFirst(p.name.trim(), p.address ?? undefined) : localOf(p.address ?? '').split(/[._-]/)[0]
   const words = name.split(/[\s,]+/).filter(Boolean)
-  while (words.length > 1 && TITLE.test(words[0])) words.shift()
+  while (words.length > 1 && isTitle(words[0])) words.shift()
   const word = words[0] ?? ''
   return word && word[0].toUpperCase() + word.slice(1)
+}
+
+/** Splits a full name as Outlook and Apple show it: first word given name, the rest family name. A Western-name guess, so an unchanged name keeps its existing parts. */
+export const givenAndFamily = (name: string) => {
+  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
+  return { given, family: rest.join(' ') }
+}
+
+/** The name given most often, or ''. */
+export function mostOften(names: (string | null | undefined)[]) {
+  const counts = new Map<string, number>()
+  for (const name of names) if (name?.trim()) counts.set(name.trim(), (counts.get(name.trim()) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
 }
 
 /** Someone from a mail header with their name as `nameOf` gives it. */
@@ -203,10 +244,16 @@ export function localOf(address: string): string {
 export const isRobot = (address: string): boolean =>
   /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)|^(mailer-daemon|postmaster|bounces?|notifications?)\b/i.test(address)
 
+export const GMAIL_DOMAINS = ['gmail.com', 'googlemail.com']
+/** Outlook.com's domains, whose accounts are personal Microsoft ones, of no organisation. */
+export const PERSONAL_MICROSOFT_DOMAINS = ['outlook.com', 'outlook.de', 'hotmail.com', 'hotmail.de', 'live.com', 'live.de', 'msn.com']
+
 /** Consumer mail domains, which say nothing about where someone works. */
-const FREE_MAIL = new Set(
-  'gmail.com googlemail.com outlook.com hotmail.com hotmail.de live.com live.de msn.com icloud.com me.com mac.com yahoo.com yahoo.de aol.com gmx.de gmx.net gmx.at gmx.ch gmx.com web.de t-online.de freenet.de posteo.de posteo.net mailbox.org proton.me protonmail.com pm.me tutanota.com tuta.io fastmail.com hey.com bluewin.ch'.split(' '),
-)
+const FREE_MAIL = new Set([
+  ...GMAIL_DOMAINS,
+  ...PERSONAL_MICROSOFT_DOMAINS,
+  ...'icloud.com me.com mac.com yahoo.com yahoo.de aol.com gmx.de gmx.net gmx.at gmx.ch gmx.com web.de t-online.de freenet.de posteo.de posteo.net mailbox.org proton.me protonmail.com pm.me tutanota.com tuta.io fastmail.com hey.com bluewin.ch'.split(' '),
+])
 
 export const isFreeMail = (domain: string): boolean => FREE_MAIL.has(domain.toLowerCase())
 
@@ -215,6 +262,9 @@ export function workDomain(address: string): string | null {
   const domain = address.includes('@') && domainOf(address)
   return domain && !isFreeMail(domain) ? domain : null
 }
+
+/** The mail addresses among Exchange's `proxyAddresses`, those written `smtp:`, as its directory and Graph give them. */
+export const mailProxies = (proxies: string[]): string[] => proxies.filter((p) => /^smtp:/i.test(p)).map((p) => p.slice(5))
 
 /** A Message-ID (or Content-ID) without its angle brackets. */
 export const bareId = (messageId: string): string => messageId.replace(/^<|>$/g, '')

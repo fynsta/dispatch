@@ -23,7 +23,7 @@ import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder } from '../api/mail.js'
 import type { ServerEvent } from '../events.js'
 import type { ImapFlow } from 'imapflow'
-import { changesFolderList, changesFolders, describe, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
+import { affectsWholeFolder, changesFolderList, changesFolders, describe, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
 import * as mailFolders from './folders.ts'
@@ -338,12 +338,8 @@ export async function deleteFolder(account: Account, path: string) {
  * name and parent given by `renamed`, and its subfolders get their parent's new path.
  */
 function renameIn(list: Folder[], moved: { from: string; to: string }[], path: string, renamed: { path: string; name: string; parent: string | null }) {
-  const after: Map<string | null | undefined, string> = new Map(moved.map((m) => [m.from, m.to]))
-  return list.map((f) => {
-    if (f.path === path) return { ...f, path: renamed.path, name: renamed.name, parent: renamed.parent }
-    const to = after.get(f.path)
-    return to !== undefined ? { ...f, path: to, parent: after.get(f.parent) ?? f.parent } : f
-  })
+  const after = folderPaths.pathAfter(moved)
+  return list.map((f) => (f.path === path ? { ...f, ...renamed } : { ...f, path: after(f.path) as string, parent: after(f.parent) }))
 }
 
 /**
@@ -445,7 +441,7 @@ export function watch(accountId: string, path: string) {
       const named = new Set([...watcher.settled, ...all.flatMap((a) => uidsIn(a, path))])
       return uids.filter((uid) => (uid < 0 ? !all.length : !named.has(uid)))
     },
-    whole: () => actions().some((a) => ['empty', 'make', 'rename', 'delete'].includes(a.kind) && [...pathsOf(a), ...(a.kind === 'rename' ? a.moved : []).flatMap((m) => [m.from, m.to])].includes(path)),
+    whole: () => actions().some((a) => affectsWholeFolder(a) &&[...pathsOf(a), ...(a.kind === 'rename' ? a.moved : []).flatMap((m) => [m.from, m.to])].includes(path)),
     stop: () => void watchers.delete(watcher),
   }
 }

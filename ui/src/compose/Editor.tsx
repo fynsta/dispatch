@@ -14,7 +14,8 @@ import { EditorState, Plugin, PluginKey, TextSelection, type Command, type Selec
 import { liftTarget } from 'prosemirror-transform'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { BARE_ADDRESS, linkTarget } from '../../../server/mail/markdown.ts'
+import { linkTarget } from '../../../server/mail/markdown.ts'
+import { URL_PATTERN } from '../../../server/text/links.ts'
 import { t } from '../i18n'
 import { keyOf } from '../keys'
 import { EDITING } from '../../../server/keys.ts'
@@ -140,7 +141,7 @@ function markRule(pattern: RegExp, type: MarkType) {
 }
 
 /** Turns a URL followed by a space into a link. */
-const autolink = new InputRule(new RegExp(String.raw`(?:^|\s)(${BARE_ADDRESS})[.,;:!?)\]']*\s$`), (state, match, start, end) => {
+const autolink = new InputRule(new RegExp(String.raw`(?:^|\s)(${URL_PATTERN})[.,;:!?)\]']*\s$`), (state, match, start, end) => {
   const url = match[1]
   const at = start + match[0].indexOf(url)
   if (state.doc.rangeHasMark(at, at + url.length, link) || state.doc.rangeHasMark(at, at + url.length, code)) return null

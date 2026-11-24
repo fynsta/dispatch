@@ -1,7 +1,8 @@
 import { day as dayOf, tokens } from '../query.ts'
-import { addDays, dayKey, namesIn, startOfDay, startOfWeek } from '../text/dates.ts'
+import { addDays, dayKey, isDayOf, namesIn, startOfDay, startOfWeek } from '../text/dates.ts'
 import { settings } from '../settings.ts'
 import { fold, spelledOut } from '../text/fold.ts'
+import { TIME_WORDS, type TimeWords } from '../text/vocabulary.ts'
 
 /*
  * Parses natural-language search (`?` in the search field, English or German) into Dispatch's query syntax (query.ts)
@@ -34,13 +35,26 @@ const FILLER = set(
 const ARTICLES = set('the a an any dem der den die einem einer einen ein eine')
 const ME = set('me myself mir mich')
 
-const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, ein: 1, eine: 1, einem: 1, einer: 1, einen: 1, two: 2, zwei: 2, three: 3, drei: 3, four: 4, vier: 4, five: 5, funf: 5, six: 6, sechs: 6, seven: 7, sieben: 7, eight: 8, acht: 8, nine: 9, neun: 9, ten: 10, zehn: 10, twelve: 12, zwolf: 12 }
-const UNITS = {
-  ...Object.fromEntries('day days tag tage tagen tages'.split(' ').map((w) => [w, 'd'])),
-  ...Object.fromEntries('week weeks woche wochen'.split(' ').map((w) => [w, 'w'])),
-  ...Object.fromEntries('month months monat monate monaten monats'.split(' ').map((w) => [w, 'm'])),
-  ...Object.fromEntries('year years jahr jahre jahren jahres'.split(' ').map((w) => [w, 'y'])),
+/** Both spellings `plain` may give a word with an umlaut: März as marz and maerz. */
+const plainly = (word: string) => [plain(word), plain(spelledOut(word))]
+
+/** Whether a word, as `plain` gives it, is one of the English or German TIME_WORDS `pick` picks. */
+function timeWord(pick: (words: TimeWords) => string | undefined) {
+  const sources = Object.values(TIME_WORDS).flatMap((words) => pick(words) ?? [])
+  const pattern = new RegExp(`^(?:${[...new Set(sources.flatMap(plainly))].join('|')})$`)
+  return (word: string | null | undefined) => word != null && pattern.test(word)
 }
+
+const isOne = timeWord((w) => w.one)
+const NUMBERS = new Map(Object.values(TIME_WORDS).flatMap((w) => Object.entries(w.numbers).flatMap(([name, n]) => plainly(name).map((p) => [p, n] as const))))
+const UNITS = (['day', 'week', 'month', 'year'] as const).map((unit) => [unit[0], timeWord((w) => w[unit])] as const)
+const unitOf = (word: string | null) => UNITS.find(([, is]) => is(word))?.[0]
+const [isToday, isTonight, isTomorrow, isDayAfterTomorrow, isYesterday, isDayBeforeYesterday] = (['today', 'tonight', 'tomorrow', 'dayAfterTomorrow', 'yesterday', 'dayBeforeYesterday'] as const).map((day) => timeWord((w) => w[day]))
+const [isLast, isNext, isComing, isThis] = (['last', 'next', 'coming', 'this'] as const).map((which) => timeWord((w) => w[which]))
+// "Heute morgen" is this morning, though "morgen" alone is tomorrow.
+const PARTS_OF_DAY = new Set(['morgen', ...Object.values(TIME_WORDS).flatMap((w) => Object.keys(w.parts).flatMap(plainly))])
+const isPartOfDay = (word: string | null) => PARTS_OF_DAY.has(word ?? '')
+const TIME = [...UNITS.map(([, is]) => is), isToday, isTonight, isTomorrow, isDayAfterTomorrow, isYesterday, isDayBeforeYesterday, isLast, isNext, isComing, isThis]
 // Month and weekday names in English and German, as the other words here are, also with "ae" for "ä" ("Maerz").
 const namesOf = (kind: 'month' | 'weekday', full = false) =>
   new Map(['en', 'de'].flatMap((language) => [...namesIn(language, kind, { full })].flatMap(([name, i]) => [plain(name), plain(spelledOut(name))].map((folded) => [folded, i] as const))))
@@ -49,13 +63,7 @@ const MONTHS = namesOf('month')
 const PLAIN_MONTHS = new Set([...namesOf('month', true).keys()].filter((name) => name !== 'may'))
 // Weekdays only by their full names, as short ones are common words ("do", "sun").
 const WEEKDAYS = namesOf('weekday', true)
-const LAST = set('last letzte letzten letzter letztes letztem vergangene vergangenen vergangener vergangenes vergangenem previous vorige vorigen voriger voriges vorigem')
-const NEXT = set('next nachste nachsten nachster nachstes nachstem naechste naechsten coming upcoming kommende kommenden kommender kommendes bevorstehende anstehende')
-// Words that on their own mean "from today on".
-const COMING = set('coming upcoming kommende kommenden bevorstehende anstehende')
-const THIS = set('this diese dieser diesen diesem dieses current')
 const PAST = set('past recent')
-const PART_OF_DAY = set('morning afternoon evening night morgen fruh vormittag mittag nachmittag abend nacht')
 
 const ATTACHED = set('attachment attachments attached anhang anhangen anhange angehangt pdf pdfs')
 const FILES = new Set([...ATTACHED, ...set('file files datei dateien document documents dokument dokumente photo photos foto fotos picture pictures image images bild bilder')])
@@ -92,7 +100,8 @@ const SENT = set('sent wrote emailed mailed send gesendet geschickt verschickt g
 const TOWARDS = set('sent mail mails email emails message messages wrote written forwarded replied reply replies invitation invitations invite invites')
 const SUBJECT = set('subject betreff titled called named')
 // Words that end a name: any word this parser knows.
-const KNOWN = new Set([...FILLER, ...ATTACHED, ...BULK, ...UNREAD, ...STARRED, ...LAST, ...NEXT, ...THIS, ...PAST, ...Object.keys(PLACES), ...Object.keys(UNITS), ...MONTHS.keys(), ...WEEKDAYS.keys(), ...set('today heute yesterday gestern tomorrow morgen vorgestern ubermorgen since seit before after until till bis vor nach ago')])
+const KNOWN = new Set([...FILLER, ...ATTACHED, ...BULK, ...UNREAD, ...STARRED, ...PAST, ...Object.keys(PLACES), ...MONTHS.keys(), ...WEEKDAYS.keys(), ...set('since seit before after until till bis vor nach ago')])
+const known = (word: string | null | undefined) => KNOWN.has(word) || TIME.some((is) => is(word))
 // The operators of query.ts; anything else before a colon is an ordinary word.
 const OPERATORS = set('from to cc bcc with subject has is before after since older_than newer_than in rfc822msgid label filename larger smaller size list deliveredto category')
 
@@ -133,7 +142,8 @@ export function understood(text: string, now = new Date()) {
     const w = word(i)
     if (w == null) return null
     if (/^\d{1,3}$/.test(w)) return { n: +w, next: i + 1 }
-    return NUMBERS[w] ? { n: NUMBERS[w], next: i + 1 } : null
+    const n = isOne(w) ? 1 : NUMBERS.get(w)
+    return n ? { n, next: i + 1 } : null
   }
 
   /** The weekday number (0 is Sunday) at `i`, or -1. */
@@ -149,7 +159,7 @@ export function understood(text: string, now = new Date()) {
   }
   const yearAt = (i: number) => (/^(19|20)\d\d$/.test(word(i) ?? '') ? Number(word(i)) : null)
   /** Whether the month name at `i` is a first name (April, May, Jan, August, Mai) because a capitalised name follows. */
-  const namedMonth = (i: number) => MONTHS.has(word(i) ?? '') && Boolean(items[i + 1]?.orig) && !used.has(i + 1) && /^\p{Lu}\p{L}*$/u.test((items[i + 1].orig as string)) && !KNOWN.has(items[i + 1].word) && yearAt(i + 1) == null
+  const namedMonth = (i: number) => MONTHS.has(word(i) ?? '') && Boolean(items[i + 1]?.orig) && !used.has(i + 1) && /^\p{Lu}\p{L}*$/u.test((items[i + 1].orig as string)) && !known(items[i + 1].word) && yearAt(i + 1) == null
 
   /**
    * Reads a time expression starting at `i`: { from, to } (`to` the day after its end), or { newer } / { older } in
@@ -171,33 +181,33 @@ export function understood(text: string, now = new Date()) {
       if (word(i + 2) === 'after' && word(i + 3) === 'tomorrow') return { from: addDays(today, 2), to: addDays(today, 3), next: i + 4 }
     }
     if (w === 'day' && word(i + 1) === 'before' && word(i + 2) === 'yesterday') return { from: addDays(today, -2), to: addDays(today, -1), next: i + 3 }
-    const partOfDay = (n: number) => (PART_OF_DAY.has(word(n)) ? n + 1 : n)
-    if (w === 'today' || w === 'heute' || w === 'tonight') return { from: today, to: addDays(today, 1), next: partOfDay(i + 1) }
-    if (THIS.has(w) && PART_OF_DAY.has(word(i + 1))) return { from: today, to: addDays(today, 1), next: i + 2 }
-    if (w === 'yesterday' || w === 'gestern') return { from: addDays(today, -1), to: today, next: partOfDay(i + 1) }
-    if (w === 'vorgestern') return { from: addDays(today, -2), to: addDays(today, -1), next: partOfDay(i + 1) }
-    if (w === 'tomorrow' || w === 'morgen') return { from: addDays(today, 1), to: addDays(today, 2), next: partOfDay(i + 1) }
-    if (w === 'ubermorgen') return { from: addDays(today, 2), to: addDays(today, 3), next: i + 1 }
+    const partOfDay = (n: number) => (isPartOfDay(word(n)) ? n + 1 : n)
+    if (isToday(w) || isTonight(w)) return { from: today, to: addDays(today, 1), next: partOfDay(i + 1) }
+    if (isThis(w) && isPartOfDay(word(i + 1))) return { from: today, to: addDays(today, 1), next: i + 2 }
+    if (isYesterday(w)) return { from: addDays(today, -1), to: today, next: partOfDay(i + 1) }
+    if (isDayBeforeYesterday(w)) return { from: addDays(today, -2), to: addDays(today, -1), next: partOfDay(i + 1) }
+    if (isTomorrow(w)) return { from: addDays(today, 1), to: addDays(today, 2), next: partOfDay(i + 1) }
+    if (isDayAfterTomorrow(w)) return { from: addDays(today, 2), to: addDays(today, 3), next: partOfDay(i + 1) }
 
     // N days ago, vor N Tagen: that day, week, month or year.
     const count = number(w === 'vor' ? i + 1 : i)
     if (count) {
-      const unit = UNITS[word(count.next) ?? '']
+      const unit = unitOf(word(count.next))
       if (unit && (w === 'vor' || word(count.next + 1) === 'ago')) return { ...ago(count.n, unit), next: count.next + (w === 'vor' ? 1 : 2) }
     }
     // "older than N days", "more than / over N days ago", "älter als N Tage".
     if ((w === 'older' && word(i + 1) === 'than') || (w === 'alter' && word(i + 1) === 'als') || ((w === 'more' || w === 'over') && word(i + 1) === 'than') || (w === 'over' && number(i + 1))) {
       const from = w === 'over' && word(i + 1) !== 'than' ? i + 1 : i + 2
       const n = number(from)
-      const unit = n && UNITS[word(n.next) ?? '']
+      const unit = n && unitOf(word(n.next))
       if (unit) return { older: `${n.n}${unit}`, next: word(n.next + 1) === 'ago' ? n.next + 2 : n.next + 1 }
     }
     // "last/past/next/this" followed by a week, month, year, weekday or month name, or by N units.
-    const which = LAST.has(w) ? 'last' : NEXT.has(w) ? 'next' : THIS.has(w) ? 'this' : PAST.has(w) ? 'past' : null
+    const which = isLast(w) ? 'last' : isNext(w) || isComing(w) ? 'next' : isThis(w) ? 'this' : PAST.has(w) ? 'past' : null
     if (which) {
       const n = number(i + 1)
       const unitAt = n ? n.next : i + 1
-      const unit = UNITS[word(unitAt) ?? '']
+      const unit = unitOf(word(unitAt))
       if (unit && n && which !== 'this') {
         const k = n.n
         if (which === 'next') return { from: today, to: ahead(k, unit), next: unitAt + 1 }
@@ -225,7 +235,7 @@ export function understood(text: string, now = new Date()) {
         const year = which === 'next' ? (m > today.getMonth() ? today.getFullYear() : today.getFullYear() + 1) : which === 'last' ? (m < today.getMonth() ? today.getFullYear() : today.getFullYear() - 1) : today.getFullYear()
         return { from: monthStart(year, m), to: monthStart(year, m + 1), next: i + 2 }
       }
-      return COMING.has(w) ? { from: today, to: null, next: i + 1 } : null
+      return isComing(w) ? { from: today, to: null, next: i + 1 } : null
     }
     // A bare weekday means its most recent occurrence, today included.
     const d = weekday(i)
@@ -250,7 +260,7 @@ export function understood(text: string, now = new Date()) {
     if (exact) return { from: exact, to: addDays(exact, 1), next: i + 1 }
     // German short date "3.10." means its latest occurrence. Only after a time word (vom, am, seit), since 12.50 alone is an amount.
     const short = plainly && items[i].orig?.match(/^(\d{1,2})\.(\d{1,2})$/)
-    if (short && +short[2] >= 1 && +short[2] <= 12 && new Date(2000, +short[2] - 1, +short[1]).getMonth() === +short[2] - 1) return dayIn(+short[2] - 1, +short[1], i + 1)
+    if (short && isDayOf(null, +short[2], +short[1])) return dayIn(+short[2] - 1, +short[1], i + 1)
     return null
 
     function dayIn(m: number, on: number, next: number) {
@@ -299,10 +309,10 @@ export function understood(text: string, now = new Date()) {
     const orig = (items[i].orig as string).replace(/['’]s$/i, '')
     if (/@|^[\w-]+(\.[\w-]+)+$/.test(orig) && !/^\d/.test(orig)) return { value: orig.toLowerCase(), next: i + 1 }
     // A month name followed by a surname is a person; a date such as 3.10.2026 is not.
-    if ((KNOWN.has(w) && !namedMonth(i)) || /^\d+$/.test(w) || dayOf(orig)) return null
+    if ((known(w) && !namedMonth(i)) || /^\d+$/.test(w) || dayOf(orig)) return null
     const names = [orig]
     let next = i + 1
-    while (word(next) != null && /^\p{Lu}\p{L}*$/u.test((items[next].orig as string).replace(/['’]s$/i, '')) && !KNOWN.has(word(next))) {
+    while (word(next) != null && /^\p{Lu}\p{L}*$/u.test((items[next].orig as string).replace(/['’]s$/i, '')) && !known(word(next))) {
       names.push((items[next].orig as string).replace(/['’]s$/i, ''))
       next++
     }
@@ -432,7 +442,7 @@ export function understood(text: string, now = new Date()) {
     // "subject", "betreff", "with the subject": the word or phrase after it.
     if (SUBJECT.has(w) || (['with', 'mit'].includes(w) && SUBJECT.has(word(i + 1)))) {
       const at = SUBJECT.has(w) ? i + 1 : i + 2
-      const value = items[at]?.phrase ?? (word(at) != null && !KNOWN.has(word(at)) ? items[at].orig : null)
+      const value = items[at]?.phrase ?? (word(at) != null && !known(word(at)) ? items[at].orig : null)
       if (value) {
         take(at + 1, `subject:${value}`)
         continue
@@ -463,7 +473,7 @@ export function understood(text: string, now = new Date()) {
       }
     }
     // "Carla sent", "Ben wrote": from that person.
-    if (/^\p{Lu}/u.test(orig) && !KNOWN.has(w) && ['sent', 'wrote', 'emailed', 'mailed', 'forwarded'].includes(word(i + 1) ?? '')) {
+    if (/^\p{Lu}/u.test(orig) && !known(w) && ['sent', 'wrote', 'emailed', 'mailed', 'forwarded'].includes(word(i + 1) ?? '')) {
       take(i + 2, `from:${orig}`)
       continue
     }

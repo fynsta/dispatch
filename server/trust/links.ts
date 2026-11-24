@@ -3,11 +3,8 @@
 import { siteOf } from '../net/hosts.ts'
 import { home, labelOf } from './domains.ts'
 import { catalogue, represents } from './identity.ts'
+import { clicksThrough } from './trackers.ts'
 
-// Click-tracking domains used by newsletters; a link through one doesn't reveal its final destination.
-const TRACKERS = new Set(
-  'list-manage.com mailchimp.com sendgrid.net mandrillapp.com mailgun.org mailgun.net sparkpostmail.com hubspotlinks.com hs-analytics.net exacttarget.com mailjet.com mjt.lu sendibt2.com sendibt3.com brevo.com klclick.com klclick1.com klclick2.com klclick3.com rs6.net awstrack.me cmail19.com cmail20.com createsend.com convertkit-mail.com convertkit-mail2.com inflection.io mlsend.com urldefense.com mimecast.com mimecastprotect.com'.split(' '),
-)
 // Newsletter platforms where anyone can publish a page: only their click addresses count as trackers.
 const PLATFORM_CLICKS = /^(?:substack\.com\/redirect\/|[\w-]+\.mg[\w-]*\.substack\.com\/|link\.mail\.beehiiv\.com\/)/
 
@@ -17,7 +14,7 @@ const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
 export function isTracker(href: string) {
   if (!URL.canParse(href)) return false
   const { hostname, pathname } = new URL(href)
-  return TRACKERS.has(home(hostname)) || PLATFORM_CLICKS.test(hostname + pathname)
+  return clicksThrough(hostname) || PLATFORM_CLICKS.test(hostname + pathname)
 }
 
 /** Whether a link goes through a known click tracker, which counts the visit. */

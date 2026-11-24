@@ -1,6 +1,7 @@
 export default {
   AI: 'KI',
   Other: 'Andere',
+  'the server': 'der Server',
   'It answers, with {n} model.': 'Er antwortet, mit {n} Modell.',
   'It answers, with {n} models.': 'Er antwortet, mit {n} Modellen.',
   'The key works, with {n} model.': 'Der Schlüssel funktioniert, mit {n} Modell.',

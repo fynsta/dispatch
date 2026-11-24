@@ -7,8 +7,7 @@ import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tn, tx } from '../i18n'
 import { subjectOf } from '../mail/threads'
 import { dayText, shortDate } from '../times'
-import { Dialog } from '../components/Dialog'
-import { composingKey } from '../keys'
+import { PaletteFrame } from '../components/Palette'
 import { useListKeys } from '../listKeys'
 import { computer } from '../platform'
 import type { Found } from '../../../server/api/ai.js'
@@ -138,25 +137,24 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
 
   const move = useListKeys({ count: sources.length, index: picked, onIndex: setPicked, field: true })
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
-    if (dictation.phase !== 'idle' && e.key === 'Escape') dictation.stop()
-    else if (move(e)) return e.preventDefault(), e.stopPropagation()
-    else if (e.key === 'Enter' && picked >= 0) onOpen(sources[picked])
+  function onKey(e: KeyboardEvent) {
+    if (dictation.key(e)) return true
+    if (e.key === 'Enter' && picked >= 0) onOpen(sources[picked])
     else if (e.key === 'Enter' && question.trim() && (question.trim() !== asked || !running)) ask()
-    else if (e.key === 'Escape') onClose()
-    else return
-    e.preventDefault()
-    e.stopPropagation()
+    else return false
+    return true
   }
 
   return (
-    <Dialog high className="palette ask-mail" label={t('Ask your mail')} onClose={onClose} onKeyDown={onKeyDown}>
-      <label className="palette-input">
-        <Sparkles size={16} />
-        <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder={t('Ask your mail: when does my lease end?')} aria-label={t('Ask your mail')} />
-      </label>
+    <PaletteFrame
+      className="ask-mail"
+      label={t('Ask your mail')}
+      icon={<Sparkles size={16} />}
+      field={{ value: question, onChange: (e) => (setQuestion(e.target.value), setPicked(-1)), placeholder: t('Ask your mail: when does my lease end?') }}
+      move={move}
+      onKey={onKey}
+      onClose={onClose}
+    >
       <DictationStrip d={dictation} voice={voice} onVoice={() => {}} />
       <div className="palette-list">
         {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail and calendars on this Mac; only what they find goes to the model.'))}</div>}
@@ -203,6 +201,6 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
           </button>
         ))}
       </div>
-    </Dialog>
+    </PaletteFrame>
   )
 }

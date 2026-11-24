@@ -1,20 +1,19 @@
 // Fetches task lists (accounts' and Reminders') and merges what they hold into the local copy.
 import { createHash, randomUUID } from 'node:crypto'
 import { listAccounts } from '../accounts/accounts.ts'
-import { applyChanges, fetched, fetchInto, keepRows, listEach } from '../syncing.ts'
+import { applyChanges, fetched, fetchInto, keepRows, listEach, rowId } from '../syncing.ts'
 import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waiting, type FileRow, type ListRow, type TaskRow } from './db.ts'
 import { accountOf, remindersAccount, sourceOf, type Changes, type FoundFile, type FoundList, type FoundTask } from './sources.ts'
 
 const hash = (text: string) => createHash('sha1').update(text).digest('hex').slice(0, 16)
-const listIdFor = (source: string, remote: string) => `${source}:${hash(remote)}`
 /** A task's local ID from its remote ID, stable while the task stays in its list. */
 export const taskIdFor = (list: string, remote: string) => `t${hash(`${list}\n${remote}`)}`
 
 /** Upserts a row per list the account has and drops the rest; returns whether any list was added or removed. */
 function ensureRows(source: string, found: FoundList[]) {
   const { gone, came } = inTransaction((db) => {
-    const kept = keepRows(db, LISTS, source, found, (list) => listIdFor(source, list.remote))
-    for (const list of found) db.prepare('UPDATE lists SET stamp = ? WHERE id = ?').run(list.stamp ?? null, listIdFor(source, list.remote))
+    const kept = keepRows(db, LISTS, source, found)
+    for (const list of found) db.prepare('UPDATE lists SET stamp = ? WHERE id = ?').run(list.stamp ?? null, rowId(source, list.remote))
     return kept
   })
   gone.forEach(dropList)

@@ -1,4 +1,4 @@
-import { fold, variants } from '../../../server/text/fold.ts'
+import { fold, foldedWords, variants } from '../../../server/text/fold.ts'
 import { call } from '../api'
 import { cached } from '../cached'
 import type { Contact, ContactGroup } from '../../../server/api/people.js'
@@ -15,7 +15,7 @@ export const forgetGroups = groups.forget
 export const isTaken = (taken: Set<string>, address: string) => taken.has(address.toLowerCase())
 
 /** How well a folded name fits a typed term: 0 when it starts with it, 1 when one of its words does, -1 not at all. */
-const nameRank = (name: string, term: string) => (name.startsWith(term) ? 0 : name.split(/[\s.,'-]+/).some((word) => word.startsWith(term)) ? 1 : -1)
+const nameRank = (name: string, term: string) => (name.startsWith(term) ? 0 : foldedWords(name).some((word) => word.startsWith(term)) ? 1 : -1)
 
 /** The best rank `by` gives the typed text or its ae/oe/ue variant for ä/ö/ü; -1 for none. */
 function bestRank(text: string, by: (term: string) => number) {

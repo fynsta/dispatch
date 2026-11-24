@@ -1,8 +1,9 @@
 import { hasSecret } from '../secrets.ts'
-import { baseOf, keepKey, keyAt, keyId, reach, refused } from '../net/asking.ts'
+import { baseOf, bearer, keepKey, keyAt, keyId, listModels, reach, refused } from '../net/asking.ts'
 import { t } from '../text/words.ts'
+import { SPEECH_PROVIDERS } from './providers.ts'
+import { OTHER } from '../ai/providers.ts'
 import type { SpeechProvider } from '../api/voice.js'
-import { phrase } from '../text/i18n.ts'
 
 /*
  * Speech providers using the user's own key, like AI (ai.ts): audio goes from here to the chosen provider, phrase by
@@ -12,15 +13,8 @@ import { phrase } from '../text/i18n.ts'
  * VOICE.md has the design.
  */
 
-const PROVIDERS: Record<SpeechProvider, { name: string; url?: string; model: string }> = {
-  groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo' },
-  mistral: { name: 'Mistral', url: 'https://api.mistral.ai/v1', model: 'voxtral-mini-latest' },
-  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-transcribe' },
-  other: { name: phrase('the server'), model: 'whisper-1' },
-}
-
-/** The provider config for a name from a request or settings; undefined for names not in PROVIDERS (such as "constructor"). */
-export const known =(provider?: string | null) => (provider && Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[(provider as SpeechProvider)] : undefined)
+/** The provider config for a name from a request or settings; undefined for names not in SPEECH_PROVIDERS (such as "constructor"). */
+export const known = (provider?: string | null) => (provider && Object.hasOwn(SPEECH_PROVIDERS, provider) ? SPEECH_PROVIDERS[provider as SpeechProvider] : undefined)
 
 const secretId = (provider?: string | null) => keyId('speech', String(provider))
 const AI_OPENAI = keyId('ai', 'openai')
@@ -48,8 +42,6 @@ export function readiness({ provider, url, model }: Provider = {}) {
   return null
 }
 
-const headers = (key: string | null): Record<string, string> => (key ? { authorization: `Bearer ${key}` } : {})
-
 /**
  * Transcribes `audio` (a WAV) with the provider in `config` ({ provider, url, model }). `language` is a hint, `prompt`
  * lists words to expect (such as names in a conversation), and `path` is the transcription endpoint on a server. A
@@ -64,7 +56,7 @@ export async function transcribe(config: Provider, audio: Buffer, { language, pr
   if (prompt) form.append('prompt', prompt)
   if (partial) form.append('partial', 'true')
   const base = baseFor(config)
-  const response = await reach(asked(config.provider), base, `${base}${path}`, { method: 'POST', body: form, headers: headers(keyOf(config.provider)), signal })
+  const response = await reach(asked(config.provider), base, `${base}${path}`, { method: 'POST', body: form, headers: bearer(keyOf(config.provider)), signal })
   if (!response.ok) throw await refused(asked(config.provider), response)
   const body = await response.json().catch(() => ({}))
   return String(body.text ?? '').trim()
@@ -74,12 +66,9 @@ export async function transcribe(config: Provider, audio: Buffer, { language, pr
 export async function models(config: Provider) {
   const why = readiness({ ...config, model: config.model || 'any' })
   if (why) throw new Error(why)
-  const base = baseFor(config)
-  const response = await reach(asked(config.provider), base, `${base}/models`, { headers: headers(keyOf(config.provider)) })
-  if (!response.ok) throw await refused(asked(config.provider), response)
-  const ids: string[] = ((await response.json()).data ?? []).map((model: { id: string }) => model.id).sort()
+  const ids = (await listModels(asked(config.provider), baseFor(config), keyOf(config.provider))).map((model) => model.id).sort()
   const speech = (id: string) => /whisper|transcri|voxtral|scribe|speech/i.test(id)
   return [...ids.filter(speech), ...ids.filter((id) => !speech(id))]
 }
 
-const asked = (provider: Provider['provider']) => ({ id: provider ?? '', name: known(provider)?.name ?? PROVIDERS.other.name })
+const asked = (provider: Provider['provider']) => ({ id: provider ?? '', name: (known(provider) ?? OTHER).name })

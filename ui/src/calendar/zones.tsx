@@ -1,13 +1,17 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { zoneHours } from './calendar'
+import { placeName } from '../dates'
 import { hereZone } from '../../../server/text/dates.ts'
 import type { Settings } from '../../../server/api/settings.js'
 import type { Whereabouts } from '../../../server/api/people.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** The user's zone settings: the week view's second zone, and the zone picked per person (keyed by lowercased address). */
-type Zones = { gutter: string | null; picked: Record<string, string>; pick: (address: string, zone: string | null) => void }
+/**
+ * The user's zone settings: the week view's second zone, and the zone picked per person (keyed by lowercased address).
+ * Picking the zone a person shows in without a pick (`unpicked`) clears their pick.
+ */
+type Zones = { gutter: string | null; picked: Record<string, string>; pick: (address: string, zone: string, unpicked?: string) => void }
 
 const ZonesContext = createContext<Zones>({ gutter: null, picked: {}, pick: () => {} })
 
@@ -37,8 +41,8 @@ const WHY: Record<Whereabouts['by'], string> = {
   meetings: phrase('By the meetings they organize'),
   mail: phrase('By when their mail was sent'),
 }
-/** The reason for a person's location, for the time tooltip. */
-export const whyThere = (where: Whereabouts) => t(WHY[where.by])
+/** The tooltip of a person's time: where they are at `at`, and why Dispatch thinks so. */
+export const whereTip = (where: Whereabouts, at: Date) => `${placeName(where, at)}\n${t(WHY[where.by])}`
 
 /** Provides the zones in `settings` to the calendar views, editor, proposed times and person panel, and saves a person's pick. */
 export function ZonesProvider({ settings, onSave, children }: { settings: Settings; onSave: (changes: Partial<Settings>) => void; children: ReactNode }) {
@@ -46,9 +50,9 @@ export function ZonesProvider({ settings, onSave, children }: { settings: Settin
     () => ({
       gutter: settings.calendarZone ?? null,
       picked: settings.peopleZones ?? {},
-      pick: (address, zone) => {
+      pick: (address, zone, unpicked) => {
         const { [address.toLowerCase()]: _, ...rest } = settings.peopleZones ?? {}
-        onSave({ peopleZones: zone ? { ...rest, [address.toLowerCase()]: zone } : rest })
+        onSave({ peopleZones: zone === unpicked ? rest : { ...rest, [address.toLowerCase()]: zone } })
       },
     }),
     [settings.calendarZone, settings.peopleZones],

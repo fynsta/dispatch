@@ -1,5 +1,5 @@
 import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
-import { commanded, keymap, partsOf } from '../server/keys.ts'
+import { commanded, keymap, spelledKey } from '../server/keys.ts'
 import { language, t } from '../server/text/words.ts'
 import type { ServerEvent } from '../server/events.js'
 import type { Abilities } from '../server/api/desktop.js'
@@ -14,9 +14,7 @@ export type Item = MenuItemConstructorOptions
  */
 function accelerator(key: string | undefined) {
   if (!key || key.includes(' ')) return undefined
-  const named: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' }
-  const { control, alt, shift, command, key: rest } = partsOf(key)
-  return [control && (mac ? 'Ctrl' : 'Super'), alt && 'Alt', shift && 'Shift', command && (mac ? 'Cmd' : 'Ctrl'), named[rest] ?? rest].filter(Boolean).join('+')
+  return spelledKey(key, { '⌃': mac ? 'Ctrl' : 'Super', '⌥': 'Alt', '⇧': 'Shift', '⌘': mac ? 'Cmd' : 'Ctrl' }, { '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' })
 }
 
 /**

@@ -1,5 +1,5 @@
 import { listAccounts } from '../accounts/accounts.ts'
-import { settings } from '../settings.ts'
+import { isOn, settings } from '../settings.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { ownedColor } from '../colors.ts'
 import { soundOf } from './notifications.ts'
@@ -20,20 +20,16 @@ type Sound = ReturnType<typeof soundOf>
  * Fires event and task reminders every 20 seconds, independent of whether mail notifies. Event reminders need the calendar
  * on and event notifications not disabled; reminders that came due while Dispatch was closed aren't fired later. A
  * snoozed reminder repeats after five minutes while Dispatch runs. `onReminder`, `onTaskReminder` and `onTasksDue` are
- * the app's callbacks (see startServer); `calendarOn` and `tasksOn` say which parts are enabled.
+ * the app's callbacks (see startServer).
  */
 export function startReminding({
   onReminder,
   onTaskReminder,
   onTasksDue,
-  calendarOn,
-  tasksOn,
 }: {
   onReminder?: (occurrence: Occurrence & { color?: string | null }, sound: Sound) => void
   onTaskReminder?: (task: Task & { color?: string | null }, sound: Sound) => void
   onTasksDue?: (due: Task[], sound: Sound) => void
-  calendarOn: () => boolean
-  tasksOn: () => boolean
 }): { snoozeReminder: (occurrence: Occurrence, minutes?: number) => void } {
   let remindedTo = Date.now()
   let snoozedReminders: { occurrence: Occurrence; at: number }[] = []
@@ -45,7 +41,7 @@ export function startReminding({
     const notifications = settings().notifications ?? {}
     const sound = soundOf(settings(), { reminder: true })
     try {
-      if (calendarOn() && notifications.events !== false) {
+      if (isOn('calendar') && notifications.events !== false) {
         const due = [...calendars.due(since, now), ...snoozedReminders.filter((snoozed) => snoozed.at <= now).map((snoozed) => snoozed.occurrence)]
         snoozedReminders = snoozedReminders.filter((snoozed) => snoozed.at > now)
         // Each carries its calendar's color, which the notification icon is drawn in.
@@ -56,7 +52,7 @@ export function startReminding({
       log.warn('calendars: could not look for reminders', { error })
     }
     // Tasks remind at their time; each morning (unless turned off) the tasks due today are announced.
-    if (!tasksOn()) return
+    if (!isOn('tasks')) return
     try {
       const due = when.due(since, now)
       const lists = due.length ? reading.lists() : []

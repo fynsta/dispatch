@@ -1,4 +1,5 @@
-import type { Dispatch, SetStateAction } from 'react'
+import type { Data } from './data'
+import type { Screen } from './screen'
 import { FOLDER_COLORS, type FolderColor } from '../../../server/mail/foldercolors.ts'
 import { named, type Command } from '../components/Palette'
 import { computer } from '../platform'
@@ -9,9 +10,8 @@ import type { Shown } from '../mail/FileViewer'
 import type { Choice } from '../times'
 import { t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
-import type { ServerError } from '../useWork'
+import type { ServerError } from '../api'
 import type { Folder, FolderSize, Summary } from '../../../server/api/mail.js'
-import type { Settings } from '../../../server/api/settings.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
 export type Overlay =
@@ -44,20 +44,7 @@ export type Overlay =
 export type Undo = { run: () => Promise<void> | void }
 
 /** What most screen parts need: accounts, settings, notify, overlay and undo helpers. */
-export type Shared = {
-  /** Accounts in sidebar order; null until loaded. */
-  accounts: Account[] | null
-  accountOf: (id?: string | null) => Account | undefined
-  settings: Settings
-  setSettings: Dispatch<SetStateAction<Settings>>
-  saveSettings: (changes: Partial<Settings>) => void
-  notify: (text: string, undo?: boolean, duration?: number) => void
-  setOverlay: Dispatch<SetStateAction<Overlay>>
-  openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) => void
-  remember: (undo: Undo) => void
-  /** A shortcut's first key, for hints. */
-  k: (id: string) => string | undefined
-}
+export type Shared = Pick<Data, 'accounts' | 'accountOf' | 'settings' | 'setSettings' | 'saveSettings' | 'notify' | 'k'> & Pick<Screen, 'setOverlay' | 'openSettings' | 'remember'>
 
 type Asking = {
   placeholder: string

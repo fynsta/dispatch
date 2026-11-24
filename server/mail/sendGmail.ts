@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Account } from '../accounts/accounts.ts'
-import { gmail, googleRefusal } from '../accounts/apis.ts'
+import { gmail, gmailMessageId, googleRefusal } from '../accounts/apis.ts'
 import { idQuery } from '../text/addresses.ts'
 import { accessToken } from '../accounts/oauth.ts'
 import { fetchFrom, retryAfter, UPLOADING } from '../net/reach.ts'
@@ -14,11 +14,6 @@ async function threadOf(account: Account, id: string): Promise<string | null> {
   return messages?.[0]?.threadId ?? null
 }
 
-/** The Message-ID of the account's Gmail message `id`; undefined if it can't be read. */
-async function messageIdOf(account: Account, id: string): Promise<string | undefined> {
-  const found = await gmail(account, `messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=Message-ID`).catch(() => null)
-  return found?.payload?.headers?.find((header: { name: string }) => header.name.toLowerCase() === 'message-id')?.value
-}
 
 /**
  * Sends `raw` MIME from the Gmail account over HTTPS, which works on networks that block SMTP ports. Gmail reads the
@@ -41,6 +36,6 @@ export async function sendGmail(account: Account, raw: Buffer, { inReplyTo }: { 
     body,
   }, UPLOADING)
   const answer = await response.json().catch(() => ({}))
-  if (response.ok) return answer.id ? messageIdOf(account, answer.id) : undefined
+  if (response.ok) return answer.id ? ((await gmailMessageId(account, `messages/${encodeURIComponent(answer.id)}`)) ?? undefined) : undefined
   throw googleRefusal('Gmail', response.status, answer, retryAfter(response.headers))
 }

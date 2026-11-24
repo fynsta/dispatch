@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { keymap, partsOf, type Keymap } from '../../server/keys.ts'
+import { byId, keymap, spelledKey, type Keymap } from '../../server/keys.ts'
 import { hasWords } from '../../server/text/fold.ts'
 import { t } from './i18n'
 import { mac, system } from './platform'
@@ -8,6 +8,9 @@ import { mac, system } from './platform'
  * The window's keyboard: turns a keydown into a key name and formats keys for display. The shortcut list and default
  * keys live in server/keys.ts, shared with the menu bar. `shown` writes a key the way the system does (Ctrl+K for ⌘K).
  */
+
+/** What shortcut `id` does, as Settings → Shortcuts names it, in the language shown: also the name of a view it shows. */
+export const labelOf = (id: string) => t(byId.get(id)!.label)
 
 /**
  * Keys that can't be shortcuts. Esc goes back or closes, Tab goes through the inboxes, ⌘+, ⌘− and ⌘0 zoom (in the View
@@ -103,18 +106,14 @@ export function composerKey(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 
   return keyOf({ key: e.key, code: e.code, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: mac && command, ctrlKey: !mac && command, getModifierState: (k) => e.getModifierState(k) })
 }
 
-const WORDS: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete' }
-
 /**
  * Rewrites keys in `text` (a hint, or words such as "⌘K → New folder") for this system: unchanged on a Mac, else spelled
  * out with Ctrl, Alt, Shift and Win/Super before the key, "Ctrl+Shift+S" for "⇧⌘S".
  */
 export function shown(text: string, on = system): string {
   if (on === 'mac') return text
-  return text.replace(/[⌃⌥⇧⌘]+(?:Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.)/gu, (written) => {
-    const { command, control, alt, shift, key } = partsOf(written)
-    return [command && 'Ctrl', control && (on === 'windows' ? 'Win' : 'Super'), alt && 'Alt', shift && 'Shift', WORDS[key] ?? key].filter(Boolean).join('+')
-  })
+  const modifiers = { '⌘': 'Ctrl', '⌃': on === 'windows' ? 'Win' : 'Super', '⌥': 'Alt', '⇧': 'Shift' }
+  return text.replace(/[⌃⌥⇧⌘]+(?:Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.)/gu, (written) => spelledKey(written, modifiers))
 }
 
 /** Spoken form of a key sequence: "G I" becomes "G then I", with modifiers named as the system names them. */
@@ -129,16 +128,15 @@ export function findsShortcut(query: string, text: string, keys: string[]) {
   return hasWords(text, typed) || keys.some((key) => key.toLowerCase() === typed || spokenKey(key).toLowerCase() === typed)
 }
 
-const ARIA: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', Esc: 'Escape', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' }
 
 /**
  * A key in aria-keyshortcuts format: "Shift+U" for ⇧U, "Meta+Backspace" for ⌘⌫ (Control+Backspace off the Mac, where
  * Ctrl is ⌘). Returns undefined for a sequence such as G I, which that format can't express.
  */
 export function ariaKey(key: string, onMac = mac): string | undefined {
-  const { control, alt, shift, command, key: name } = partsOf(key)
-  if (!name || key.includes(' ')) return
-  return [control && (onMac ? 'Control' : 'Meta'), alt && 'Alt', shift && 'Shift', command && (onMac ? 'Meta' : 'Control'), ARIA[name] ?? name].filter(Boolean).join('+')
+  if (/^[⌃⌥⇧⌘]*$/u.test(key) || key.includes(' ')) return
+  const modifiers = { '⌃': onMac ? 'Control' : 'Meta', '⌥': 'Alt', '⇧': 'Shift', '⌘': onMac ? 'Meta' : 'Control' }
+  return spelledKey(key, modifiers, { Esc: 'Escape', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' })
 }
 
 /**
@@ -164,5 +162,5 @@ export const useKey = () => {
 
 /** A button title with its key after two spaces, which the tooltip styles apart: "Done  E", or just "Done". */
 export const titled = (label: string, key: string | undefined) => (key ? `${label}  ${key}` : label)
-/** The key part of a title made by `titled`, or undefined when there is none. */
-export const untitled = (title: string): string | undefined => title.split(/\s{2,}/)[1]
+/** A title made by `titled` taken apart: [label, key], the key undefined when there is none. */
+export const untitled = (title: string) => title.split(/\s{2,}/) as [string, string | undefined]

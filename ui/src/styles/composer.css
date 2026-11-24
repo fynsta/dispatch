@@ -818,7 +818,15 @@
 }
 
 .saved-search-edit.dragged {
-  opacity: 0.5;
+  opacity: 0.4;
+}
+
+.saved-search-edit.drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.saved-search-edit.drop-after {
+  box-shadow: 0 2px 0 var(--accent);
 }
 
 .saved-search-edit .grip {

@@ -1,5 +1,5 @@
 
-import { FEEDS } from '../../../server/mail/listed.ts'
+import { isFeed } from './threadFacts'
 import { formatPerson } from '../../../server/text/addresses.ts'
 import { language, t, tn } from '../i18n'
 import { remoteOff, trackersIn, withoutTrackers } from './images'
@@ -44,7 +44,7 @@ ${printed.map(messageHtml).join('\n')}
 }
 
 function messageHtml({ summary, message, images }: Printed) {
-  const feed = summary.accountId === FEEDS
+  const feed = isFeed(summary)
   const date = keptTime(new Date(message.date || summary.date))
   const line = (label: string, people: Person[]) => (people.length ? `<div class="line"><span>${label}</span> ${people.map((p) => escape(formatPerson(p))).join(', ')}</div>` : '')
   const body = message.html

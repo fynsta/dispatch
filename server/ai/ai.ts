@@ -6,12 +6,13 @@ import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import { thisMonth } from '../text/dates.ts'
 import { eventData } from '../text/lines.ts'
-import { baseOf, keepKey, keyAt, keyId, reach, refused, refusedWith, unanswered } from '../net/asking.ts'
-import { hostIn, isLoopback } from '../net/public-only.ts'
+import { baseOf, bearer, keepKey, keyAt, keyId, lastFour, listModels, reach, refused, refusedWith, unanswered } from '../net/asking.ts'
+import { isLoopback } from '../net/public-only.ts'
+import { hostIn } from '../net/hosts.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
-import { phrase } from '../text/i18n.ts'
+import { AI_PROVIDERS } from './providers.ts'
 
 /*
  * Talks to a language model with the user's own key: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API
@@ -26,17 +27,7 @@ export type Tokens = { input: number; output: number }
 export type ModelUse = Tokens & { cost: number | null }
 export type MonthUse = Tokens & { models?: Record<string, ModelUse> }
 export type AiConfig = { on?: boolean; provider?: AiProvider; model?: string | null; quick?: string | null; url?: string; style?: string; left?: string[]; usage?: Record<string, MonthUse> }
-export type Provider = { name: string; url?: string; model?: string; quick?: string; families: Record<string, string | null> }
 export type Listed = { id: string; name?: string; created: number }
-
-// `families` are model names that stand for the newest model of that family; Settings suggests them. For Anthropic the
-// values are the IDs used when the model list can't be fetched.
-const PROVIDERS: Record<AiProvider, Provider> = {
-  anthropic: { name: 'Anthropic', model: 'Sonnet', quick: 'Haiku', families: { Opus: 'claude-opus-5-5', Sonnet: 'claude-sonnet-5-5', Haiku: 'claude-haiku-5-5', Fable: 'claude-fable-5-1' } },
-  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', families: {} },
-  gemini: { name: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta', families: { Pro: null, Flash: null, 'Flash-Lite': null } },
-  other: { name: phrase('the server'), families: {} },
-}
 
 /**
  * Anthropic's list prices in dollars per million input and output tokens, as of October 2026. Haiku 5.5 costs more for a
@@ -63,14 +54,14 @@ const secretId = (provider: AiProvider) => keyId('ai', provider)
 
 const keyOf = (provider: AiProvider) => keyAt(secretId(provider))
 
-const baseFor = ({ provider, url }: Pick<AiConfig, 'provider' | 'url'>) => baseOf(url, provider && PROVIDERS[provider]?.url)
+const baseFor = ({ provider, url }: Pick<AiConfig, 'provider' | 'url'>) => baseOf(url, provider && AI_PROVIDERS[provider]?.url)
 
 /** Null when AI can be asked (on, with a provider, a model, and a key or server address); else the reason, for the user. */
 function readiness(c = config()) {
   if (!c.on) return t('AI is off. Settings → AI turns it on.')
-  if (!c.provider || !PROVIDERS[c.provider]) return t('Pick a provider in Settings → AI.')
+  if (!c.provider || !AI_PROVIDERS[c.provider]) return t('Pick a provider in Settings → AI.')
   if (c.provider === 'other' && !c.url?.trim()) return t('Settings → AI needs the address of the server.')
-  if (c.provider !== 'other' && !hasSecret(secretId(c.provider))) return t('Settings → AI needs your {name} key.', { name: PROVIDERS[c.provider].name })
+  if (c.provider !== 'other' && !hasSecret(secretId(c.provider))) return t('Settings → AI needs your {name} key.', { name: AI_PROVIDERS[c.provider].name })
   if (!c.model?.trim()) return t('Pick a model in Settings → AI.')
   return null
 }
@@ -87,7 +78,7 @@ export function state() {
     url: c.url ?? null,
     style: c.style ?? '',
     left: c.left ?? [],
-    key: key ? key.slice(-4) : null,
+    key: lastFour(key),
     ready: readiness(c) === null,
     resolved: { model: known(c, c.model), quick: known(c, c.quick) },
     usage: usageOf(c.usage?.[thisMonth()]),
@@ -122,10 +113,10 @@ export function change({ key, ...changes }: AiChanges) {
   const next = { ...before }
   if (typeof changes.on === 'boolean') next.on = changes.on
   if (changes.provider !== undefined && changes.provider !== before.provider) {
-    if (!changes.provider || !Object.hasOwn(PROVIDERS, changes.provider)) throw new Error(t('Dispatch doesn’t know that provider.'))
+    if (!changes.provider || !Object.hasOwn(AI_PROVIDERS, changes.provider)) throw new Error(t('Dispatch doesn’t know that provider.'))
     next.provider = changes.provider
-    next.model = PROVIDERS[changes.provider].model ?? null
-    next.quick = PROVIDERS[changes.provider].quick ?? null
+    next.model = AI_PROVIDERS[changes.provider].model ?? null
+    next.quick = AI_PROVIDERS[changes.provider].quick ?? null
   }
   for (const field of (['model', 'quick', 'url', 'style'] as const)) if (typeof changes[field] === 'string') next[field] = changes[field].trim()
   if (Array.isArray(changes.left)) next.left = changes.left.map(String)
@@ -229,7 +220,7 @@ export async function models() {
 export function catalog() {
   const c = config()
   const listing = lists.last(listKey(c)) ?? []
-  const families = Object.keys(c.provider ? PROVIDERS[c.provider].families : {}).flatMap((name) => {
+  const families = Object.keys(c.provider ? AI_PROVIDERS[c.provider].families : {}).flatMap((name) => {
     const id = newest(listing, name)?.id
     return id ? [{ name, id }] : []
   })
@@ -242,9 +233,9 @@ const lists = expiring<string, Listed[]>(LISTED_FOR, { stale: true })
 const listKey = (c: AiConfig) => `${c.provider} ${baseFor(c)}`
 
 async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
-  if (!c.provider || !PROVIDERS[c.provider]) throw new Error(t('Pick a provider first.'))
+  if (!c.provider || !AI_PROVIDERS[c.provider]) throw new Error(t('Pick a provider first.'))
   const key = keyOf(c.provider)
-  if (c.provider !== 'other' && !key) throw new Error(t('Add your {name} key first.', { name: PROVIDERS[c.provider].name }))
+  if (c.provider !== 'other' && !key) throw new Error(t('Add your {name} key first.', { name: AI_PROVIDERS[c.provider].name }))
   const kept = lists.get(listKey(c))
   if (kept && !fresh) return kept
   const base = baseFor(c)
@@ -256,14 +247,13 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
     } catch (error) {
       throw anthropicError(error, base)
     }
-  } else {
-    const response = await reach(asked(c.provider), base, c.provider === 'gemini' ? `${base}/models?pageSize=1000` : `${base}/models`, { headers: headers(c.provider, key) })
+  } else if (c.provider === 'gemini') {
+    const response = await reach(asked(c.provider), base, `${base}/models?pageSize=1000`, { headers: headers(c.provider, key) })
     if (!response.ok) throw await refused(asked(c.provider), response)
-    const data: { models?: { name: string; displayName?: string; supportedGenerationMethods?: string[] }[]; data?: { id: string; created?: number }[] } = await response.json()
-    found =
-      c.provider === 'gemini'
-        ? (data.models ?? []).filter((m) => m.supportedGenerationMethods?.includes('generateContent')).map((m) => ({ id: m.name.replace(/^models\//, ''), name: m.displayName, created: 0 }))
-        : (data.data ?? []).map((m) => ({ id: m.id, created: (m.created ?? 0) * 1000 }))
+    const data: { models?: { name: string; displayName?: string; supportedGenerationMethods?: string[] }[] } = await response.json()
+    found = (data.models ?? []).filter((m) => m.supportedGenerationMethods?.includes('generateContent')).map((m) => ({ id: m.name.replace(/^models\//, ''), name: m.displayName, created: 0 }))
+  } else {
+    found = (await listModels(asked(c.provider), base, key)).map((m) => ({ id: m.id, created: (m.created ?? 0) * 1000 }))
   }
   found.sort(newer)
   lists.set(listKey(c), found)
@@ -315,7 +305,7 @@ function known(c: AiConfig, name: string | null | undefined) {
   return newest(listing, name)?.id ?? fallbackOf(c, name)
 }
 
-const fallbackOf = (c: AiConfig, name: string) => Object.entries(c.provider ? PROVIDERS[c.provider].families : {}).find(([family]) => wordsOf(family).join(' ') === wordsOf(name).filter((w) => w !== 'claude').join(' '))?.[1] ?? null
+const fallbackOf = (c: AiConfig, name: string) => Object.entries(c.provider ? AI_PROVIDERS[c.provider].families : {}).find(([family]) => wordsOf(family).join(' ') === wordsOf(name).filter((w) => w !== 'claude').join(' '))?.[1] ?? null
 
 // One stream per provider, yielding { text } chunks and a final { usage }.
 
@@ -410,9 +400,9 @@ async function* chat({ provider, base, model, key }: Asking, { system, prompt, m
   }
 }
 
-const headers = (provider: AiProvider, key: string | null): Record<string, string> => (!key ? {} : provider === 'gemini' ? { 'x-goog-api-key': key } : { authorization: `Bearer ${key}` })
+const headers = (provider: AiProvider, key: string | null): Record<string, string> => (key && provider === 'gemini' ? { 'x-goog-api-key': key } : bearer(key))
 
-const asked = (provider: AiProvider) => ({ id: provider, name: PROVIDERS[provider].name, own: PROVIDERS[provider].url })
+const asked = (provider: AiProvider) => ({ id: provider, name: AI_PROVIDERS[provider].name, own: AI_PROVIDERS[provider].url })
 
 /** What the Anthropic SDK's `error` says to the user, as `asking.ts` words every provider's, asked at `base`. */
 function anthropicError(error: unknown, base: string) {

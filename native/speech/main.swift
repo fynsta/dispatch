@@ -10,7 +10,7 @@
 //
 // Every line on stdout is JSON; a failure is { error, code }. From macOS 26 it uses SpeechAnalyzer and SpeechTranscriber,
 // before it SFSpeechRecognizer on this Mac alone (requiresOnDeviceRecognition): audio never leaves it either way. It never
-// opens the microphone; Dispatch's page does, and its audio comes here. Built by scripts/build-speech.sh.
+// opens the microphone; Dispatch's page does, and its audio comes here. Built by scripts/build-helpers.sh.
 
 import AVFoundation
 import Foundation

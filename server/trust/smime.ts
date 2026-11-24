@@ -9,12 +9,10 @@ import { promisify } from 'node:util'
 import * as asn1js from 'asn1js'
 import forge from 'node-forge'
 import type { Asn1 } from 'node-forge'
-import addressparser from 'nodemailer/lib/addressparser'
-import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as pkijs from 'pkijs'
 import type { Security } from '../api/trust.js'
 import * as keychain from './keychain.ts'
-import { contentOf, decoded, entity, signedParts, valueOf, withContent } from '../text/mime.ts'
+import { base64Lines, contentOf, contentTypeOf, decoded, entity, senderOf, signedParts, withContent } from '../text/mime.ts'
 import { computer } from '../text/system.ts'
 import { refusal } from '../refusal.ts'
 import { locale, t } from '../text/words.ts'
@@ -287,9 +285,9 @@ export async function open(source: Buffer, { keys = [], anchors = [] }: { keys?:
   let signer: Buffer | null = null
   for (let layer = 0; layer < 4; layer++) {
     const { headers, body } = entity(raw)
-    const type = parseHeaderValue(valueOf(headers, 'content-type') || 'text/plain')
+    const type = contentTypeOf(headers)
     const kind = type.value.toLowerCase()
-    const from = addressparser(valueOf(headers, 'from'), { flatten: true })[0]?.address?.toLowerCase()
+    const from = senderOf(headers)
     if (kind === 'multipart/signed' && /pkcs7-signature/i.test(type.params.protocol ?? '')) {
       const parts = type.params.boundary && signedParts(body, type.params.boundary)
       if (!parts) break
@@ -379,7 +377,7 @@ export async function sign(raw: Buffer | string, { certificates, key }: Identity
         'Content-Disposition: attachment; filename="smime.p7s"',
         'Content-Description: S/MIME Cryptographic Signature',
         '',
-        der.toString('base64').match(/.{1,76}/g)!.join('\r\n'),
+        ...base64Lines(der),
         `--${boundary}--`,
         '',
       ].join('\r\n'),
@@ -424,7 +422,7 @@ export function encrypt(raw: Buffer | string, recipients: Buffer[]) {
       'Content-Disposition: attachment; filename="smime.p7m"',
       'Content-Description: S/MIME Encrypted Message',
       '',
-      der.toString('base64').match(/.{1,76}/g)!.join('\r\n'),
+      ...base64Lines(der),
       '',
     ].join('\r\n'),
     'latin1',

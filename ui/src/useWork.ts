@@ -1,7 +1,5 @@
 import { useState } from 'react'
-
-/** The server's error, with what it says beyond its message: `access`, the provider to sign in to again for `permission` with the account `accountId`. */
-export type ServerError = Error & { access?: string; permission?: string; accountId?: string; privacy?: boolean }
+import type { ServerError } from './api'
 
 /** Why work failed: the server's error, and the key it was run for. */
 export type Failure<Key> = { error: ServerError; key?: Key }

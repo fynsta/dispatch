@@ -25,10 +25,10 @@ describe('templates', () => {
 
   it('replaces the template of the same name', () => {
     const first = templates.save('prices', draft())
-    const second = templates.save('Prices', draft({ subject: 'New prices', attachments: [] }))
+    const second = templates.save('Prïces', draft({ subject: 'New prices', attachments: [] }))
     expect(second.id).toBe(first.id)
     expect(templates.list()).toEqual([second])
-    expect(second).toMatchObject({ name: 'Prices', subject: 'New prices', attachments: [] })
+    expect(second).toMatchObject({ name: 'Prïces', subject: 'New prices', attachments: [] })
   })
 
   it('keeps an image in the text as one', () => {

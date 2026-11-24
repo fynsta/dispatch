@@ -102,15 +102,6 @@
   cursor: pointer;
 }
 
-/* A task list's color, beside its name in Settings → Tasks. */
-.list-dot {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  margin: 0 5px;
-  border-radius: 50%;
-}
-
 .calendar-color::-webkit-color-swatch-wrapper {
   padding: 0;
 }

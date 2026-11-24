@@ -43,6 +43,12 @@ export function dayAt(zero, day, at = '00:00') {
   return date
 }
 
+/** When a seed's task or reminder is due: never without a `day`; its day zero's `day` days on, as YYYY-MM-DD, or at `at` (HH:MM) here as an ISO time. */
+export function dueOf(seed, day, at) {
+  if (day == null) return null
+  return at ? dayAt(dayZero(seed), day, at).toISOString() : dayKey(addDays(dayZero(seed), day))
+}
+
 const crlf = (text = '') => text.replace(/\r?\n/g, '\r\n')
 const icsDay = (date) => dayKey(date).replaceAll('-', '')
 

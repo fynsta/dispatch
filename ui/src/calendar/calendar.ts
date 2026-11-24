@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { Account } from '../../../server/api/accounts.js'
 import { accountName } from '../../../server/accounts/names.ts'
-import { ownedColor } from '../../../server/colors.ts'
-import { addDays, addMonths, daysBetween, msOf, onDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
+import { addDays, addMonths, msOf, onDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
+import { monthWeeks } from '../components/DatePicker'
 import { meetingService } from '../../../server/calendar/meetings.ts'
 import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { locale, t } from '../i18n'
@@ -15,19 +15,6 @@ import { stepped } from '../listKeys'
 
 // Height of one hour in the grid, in pixels.
 export const HOUR = 64
-
-/**
- * Where something new goes among the calendars or task lists that can take it: the `preferred` one, else the one used
- * `last`, else the first; among the shown ones while there are any.
- */
-export function placeFor<P extends { id: string; hidden?: boolean }>(places: P[], preferred: (place: P) => boolean, last: string | null | undefined) {
-  const shown = places.filter((p) => !p.hidden)
-  const among = shown.length ? shown : places
-  return among.find(preferred) ?? among.find((p) => p.id === last) ?? among[0] ?? null
-}
-
-/** A calendar's or task list's color: its own, else its account's, else the accent. */
-export const colorOf = (owned: Parameters<typeof ownedColor>[0], accounts: Account[] | null) => ownedColor(owned, accounts) ?? 'var(--accent)'
 
 /** A calendar's name beside other accounts' calendars: the account's name alone for its default calendar, else "account · calendar". */
 export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main'>, accounts: Account[]) {
@@ -93,12 +80,7 @@ export function eventAfter(list: Occurrence[], selected: string | null, by: numb
 
 /** The days a view shows for `anchor`: the day, its week, the whole weeks of its month, or the agenda's days from it. */
 export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
-  if (mode === 'month') {
-    const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
-    const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
-    const weeks = Math.ceil((daysBetween(start, last) + 1) / 7)
-    return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
-  }
+  if (mode === 'month') return monthWeeks(anchor, first)
   const start = mode === 'week' ? startOfWeek(anchor, first) : startOfDay(anchor)
   const count = mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS
   return Array.from({ length: count }, (_, i) => addDays(start, i))

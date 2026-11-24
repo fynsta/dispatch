@@ -66,6 +66,11 @@ export function failing(key: string, text: string, fields: Fields) {
 /** Clears the `failing` state for `key`; returns true if it was failing. */
 export const recovered = (key: string) => failures.delete(key)
 
+/** Clears the `failing` state for `key` and, if it was failing, logs that `area` is working again. */
+export function workingAgain(key: string, area: string, fields: Fields) {
+  if (recovered(key)) info(`${area}: working again`, fields)
+}
+
 function write(level: string, text: string, fields: Fields = {}) {
   if (!file) return
   const stacks = Object.values(fields)

@@ -3,8 +3,8 @@
 import { byId, lookup, SHORTCUTS } from '../../../server/keys.ts'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
-import { TASK_MODES, type TaskMode } from '../tasks/tasks'
-import { keyPlace } from './sections'
+import { labelOf } from '../keys'
+import { placesHere } from './sections'
 import type { AppScope } from './scope'
 import { phrase } from '../../../server/text/i18n.ts'
 import { displayName } from '../../../server/text/addresses.ts'
@@ -177,23 +177,21 @@ function perform(id: string, s: ActionScope): boolean {
 /** The first key of shortcut `id` that runs it where the window is now, for the palette to show beside it. */
 function keyHere(id: string, s: ActionScope) {
   const shown = OWN_IN[id]?.[s.section] ?? id
-  const place = keyPlace(s.section, Boolean(s.list.openThread))
-  // With the list beside the conversation, the list's keys work too.
-  const places = place === 'reading' && s.besideList ? [place, 'list' as const] : [place]
+  const places = placesHere(s.section, Boolean(s.list.openThread), s.besideList)
   return s.data.keymap[shown]?.find((key) => places.some((p) => lookup(s.data.keymap, key, p) === shown))
 }
 
-const calendarMode = (id: string, label: string): Action => ({
+const calendarMode = (id: string): Action => ({
   group: CALENDAR,
-  label: () => t(label),
+  label: () => labelOf(id),
   available: (s) => s.section === 'calendar',
   run: (s) => actInSection(id, s),
 })
-const tasksMode = (mode: TaskMode): Action => ({
+const tasksMode = (id: string): Action => ({
   group: TASKS,
-  label: () => t('Tasks: {view}', { view: t(TASK_MODES.find((m) => m.mode === mode)!.label) }),
+  label: () => t('Tasks: {view}', { view: labelOf(id) }),
   available: (s) => s.section === 'tasks',
-  run: (s) => actInSection(`tasks-${mode}`, s),
+  run: (s) => actInSection(id, s),
 })
 export const TASK_VIEWS = SHORTCUTS.map((shortcut) => shortcut.id).filter((id) => id.startsWith('tasks-'))
 const goToSection = (id: string): Action => ({
@@ -227,11 +225,7 @@ const ACTION_BY_ID: Record<string, Action> = {
     run: (s) => s.composer.composeInWindow(),
   },
 
-  'calendar-today': calendarMode('calendar-today', phrase('Today')),
-  'calendar-day': calendarMode('calendar-day', phrase('Day')),
-  'calendar-week': calendarMode('calendar-week', phrase('Week')),
-  'calendar-month': calendarMode('calendar-month', phrase('Month')),
-  'calendar-agenda': calendarMode('calendar-agenda', phrase('Agenda')),
+  ...Object.fromEntries(['calendar-today', 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'].map((id) => [id, calendarMode(id)])),
   'day-panel': {
     group: CALENDAR,
     label: (s) => (s.calendar.dayShown ? t('Hide the day') : t('Show the day')),
@@ -243,7 +237,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   'subscribe-calendar': { group: CALENDAR, label: () => t('Subscribe to a calendar'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'subscribe-calendar' }) },
   'new-task': { group: TASKS, label: () => t('New task'), available: (s) => s.tasks.tasksOn, run: (s) => s.tasks.actions.create() },
   task: onTargets('task', TASKS),
-  ...Object.fromEntries(TASK_VIEWS.map((id) => [id, tasksMode(id.slice('tasks-'.length) as TaskMode)])),
+  ...Object.fromEntries(TASK_VIEWS.map((id) => [id, tasksMode(id)])),
   'new-contact': { group: phrase('People'), label: () => t('New contact'), available: (s) => s.peopleOn, run: (s) => s.people.newContact() },
   // C in People writes to those checked, else to the group shown, else makes a contact.
   'people-new': {

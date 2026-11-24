@@ -1,6 +1,6 @@
-import { BARE_ADDRESS, linkableTexts } from '../../../server/mail/markdown.ts'
+import { linkableTexts, URL_PATTERN } from '../../../server/text/links.ts'
 
-const ADDRESS = new RegExp(`(${BARE_ADDRESS})`, 'g')
+const ADDRESS = new RegExp(`(${URL_PATTERN})`, 'g')
 
 /** Turns URLs written as plain text in HTML mail into links. */
 export function linkText(doc: Document) {

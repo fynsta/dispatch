@@ -30,6 +30,7 @@ import * as calendarReading from './calendar/reading.ts'
 import * as db from './tasks/db.ts'
 import * as store from './feeds/store.ts'
 import { FEEDS } from './mail/listed.ts'
+import { privacyPane } from './system/privacy.ts'
 
 const { mail, smtp, oauth, pictures, saved, identities, caller, schedule, calendarAccess } = mocks
 
@@ -2430,7 +2431,7 @@ describe('tasks', () => {
       expect(await api('tasks/reminders', {})).toEqual({ status: 403, body: { error: expect.stringContaining('System Settings'), privacy: true } })
       expect(settings().reminders).toBeUndefined()
       await api('tasks/reminders/privacy', {})
-      expect(caller.openExternal).toHaveBeenCalledWith('x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders')
+      if (process.platform === 'darwin') expect(caller.openExternal).toHaveBeenCalledWith(privacyPane('reminders'))
 
       remindersFile(file, { access: 'full', lists: [{ remote: 'CAL', name: 'Home', reminders: [] }] })
       const { body } = await api('tasks/reminders', {})

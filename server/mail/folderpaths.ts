@@ -53,9 +53,9 @@ export async function setFolderColor(account: Account, path: string, color: stri
 type Moved = { from: string; to: string | null }[]
 
 /** Where each path is after `moved`: its new path, null for a folder deleted, or itself. */
-function pathAfter(moved: Moved) {
-  const changed: Map<string | undefined, string | null> = new Map(moved.map((m) => [m.from, m.to]))
-  return (path: string | undefined) => (changed.has(path) ? changed.get(path) : path)
+export function pathAfter(moved: Moved) {
+  const changed: Map<string | null | undefined, string | null> = new Map(moved.map((m) => [m.from, m.to]))
+  return (path: string | null | undefined) => (changed.has(path) ? changed.get(path) : path)
 }
 
 /**

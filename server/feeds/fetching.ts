@@ -7,8 +7,7 @@ import { readFeed, type Feed as Read, type Item } from './rss.ts'
 import { iconLinks } from './pages.ts'
 import { pool, type Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
-import { FOLDER } from './folders.ts'
-import { spansAll } from './spanning.ts'
+import { folderPath, spansAll } from './spanning.ts'
 import { data, feedOf, FEEDS, inTransaction, type FeedRow, type ItemRow } from './store.ts'
 import { mayRead } from '../onScreen.ts'
 import { DAY_MS } from '../text/dates.ts'
@@ -174,7 +173,7 @@ export function stop() {
 
 /** The feeds the feeds folder `path` shows: every feed, the feed itself, or those in the folder. */
 export const feedsIn = (path: string) =>
-  (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => spansAll(path) || f.id === path || (f.folder && FOLDER + f.folder === path))
+  (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => spansAll(path) || f.id === path || (f.folder && folderPath(f.folder) === path))
 
 /**
  * Refreshes the feeds a folder shows when it is opened (one feed or several, four at a time), skipping feeds fetched

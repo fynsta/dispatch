@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { t } from '../i18n'
@@ -20,7 +21,7 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
   const [time, setTime] = useState<Span>({ start: invite.start, end: invite.end! })
   const [free, setFree] = useState<Span[]>([])
   const [comment, setComment] = useState('')
-  const [sending, setSending] = useState(false)
+  const { busy: sending, run } = useWork()
   const row = useRef<HTMLDivElement>(null)
   const start = wallOf(new Date(time.start))
   const end = wallOf(new Date(time.end))
@@ -43,15 +44,7 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
     setTime({ ...time, end: (to.getTime() > Date.parse(time.start) ? to : instantIn(dayKey(addDays(to, 1)), at)).toISOString() })
   }
 
-  async function propose() {
-    if (sending) return
-    setSending(true)
-    try {
-      await onPropose(time, comment)
-    } finally {
-      setSending(false)
-    }
-  }
+  const propose = () => sending || run(() => onPropose(time, comment))
 
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') onClose()

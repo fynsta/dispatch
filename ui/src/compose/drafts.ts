@@ -109,17 +109,8 @@ export function replyDraft(
       forward: true,
     }
   }
-  // Replying to your own message goes to its original recipients.
   const sender =
-    kind === 'list' && message.list?.post
-      ? [{ name: message.list.name, address: message.list.post }]
-      : kind === 'list' && group
-        ? [group]
-        : own(message.from)
-          ? message.to
-          : message.replyTo.length
-            ? message.replyTo
-            : [message.from]
+    kind === 'list' && message.list?.post ? [{ name: message.list.name, address: message.list.post }] : kind === 'list' && group ? [group] : repliedTo(message, own)
   // Everyone else, deduplicated by address, except members of a group address that already reaches them.
   const seen = new Set(sender.map((p) => p.address?.toLowerCase()))
   const inGroup = (p: Person) => Boolean(p.address && members?.has(p.address.toLowerCase()))
@@ -136,6 +127,13 @@ export function replyDraft(
   }
 }
 
+/** Who a plain Reply to `message` goes to: its other recipients if the user wrote it, else its Reply-To, else its sender. */
+function repliedTo(message: Message, own: (p: Person) => boolean): Person[] {
+  if (!own(message.from)) return message.replyTo.length ? message.replyTo : [message.from]
+  const others = message.to.filter((p) => !own(p))
+  return others.length ? others : message.to
+}
+
 /**
  * Who `message` was between, for the nudges shown before the reply goes. `sender` is who a plain Reply goes to
  * (the From address if that is the list; empty if the list sends as itself). A list reply targets the list on purpose;
@@ -147,7 +145,7 @@ function answeringOf(kind: ReplyKind, message: Message, own: (p: Person) => bool
   const author = message.from.address?.toLowerCase()
   const listed = message.list ? lower([...(message.list.post ? [{ name: '', address: message.list.post }] : []), ...message.replyTo]).filter((a) => a !== author || a === message.list?.post?.toLowerCase()) : []
   const onList = (p: Person) => listed.includes(p.address?.toLowerCase() ?? '')
-  const replied = own(message.from) ? message.to.filter((p) => !own(p)) : message.replyTo.length ? message.replyTo : [message.from]
+  const replied = repliedTo(message, own)
   const sender = replied.filter((p) => !onList(p)).length ? replied.filter((p) => !onList(p)) : [message.from].filter((p) => !onList(p) && !own(p))
   return {
     sender: list(sender),

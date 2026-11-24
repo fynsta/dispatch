@@ -47,9 +47,10 @@ describe('a phrase where it goes', () => {
 })
 
 describe('the language of a text', () => {
-  it('is told by its commonest words', () => {
-    expect(languageOf('Hallo Anna, danke für die Folien. Ich komme am Donnerstag und bringe sie mit.')).toBe('de')
-    expect(languageOf('Hi Anna, thanks for the slides. I will bring them on Thursday.')).toBe('en')
+  it('is the one dictation hears', () => {
+    expect(languageOf('Hallo Anna, danke für die Folien. Ich komme am Donnerstag und bringe sie mit, dann können wir alles in Ruhe besprechen.')).toBe('de')
+    expect(languageOf('Hi Anna, thanks for the slides. I will bring them on Thursday, and then we can talk everything through in peace.')).toBe('en')
+    expect(languageOf('Bonjour Anna, merci pour les diapositives. Je viendrai jeudi et je les apporterai avec moi, puis nous parlerons.')).toBeUndefined()
     expect(languageOf('Termin')).toBeUndefined()
   })
 })

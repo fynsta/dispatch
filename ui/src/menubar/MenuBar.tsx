@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, itemOf } from '../api'
-import { idsOf, subjectOf } from '../mail/threads'
+import { conversationOf, subjectOf } from '../mail/threads'
 import { Avatar } from '../components/Avatar'
 import { t, tn } from '../i18n'
 import { keymapOf, keyOf, shown } from '../keys'
@@ -62,8 +62,7 @@ export function MenuBar() {
   async function done(m: Mail) {
     try {
       // Archives the whole conversation, not just its newest message, like Done in the main window.
-      const item = itemOf(m)
-      await call('POST /api/move', { items: [item], conversations: [{ items: [item], ids: idsOf([m]), threadId: m.threadId }], to: 'archive' })
+      await call('POST /api/move', { items: [itemOf(m)], conversations: [conversationOf({ messages: [m] })], to: 'archive' })
       // Remove it from the list immediately; the reload after CAUGHT_UP brings in the next newest and the true count.
       setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
       setSelected((i) => clamp(i, 0, Math.max(mail.length - 2, 0)))

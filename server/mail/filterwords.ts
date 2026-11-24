@@ -1,7 +1,8 @@
-// A filter in words, as Settings lists it and as Outlook names a rule Dispatch made. The words are English; each side
-// says them through its own `t`, which it passes in.
+// A filter in words, as Settings lists it and as Outlook names a rule Dispatch made, and a search read as a filter.
+// The words are English; each side says them through its own `t`, which it passes in.
 
-import type { Filter } from '../api/mail.js'
+import { tokens } from '../query.ts'
+import type { Filter, FilterWhen } from '../api/mail.js'
 
 type Said = (text: string, values?: Record<string, unknown>) => string
 
@@ -30,3 +31,25 @@ export function describeFilter(
   ].filter(Boolean)
   return t('Mail {which} → {does}', { which: which.join(', '), does: does.join(', ') })
 }
+
+/**
+ * Converts a search into filter conditions: from:, to:, subject:, has:attachment and plain words. Terms a filter
+ * can't express (is:unread, before:, -, OR, in:, …) are returned in `left` so the user can be told.
+ */
+export function filterOf(query: string): { when: FilterWhen; left: string[] } {
+  const when: FilterWhen = {}
+  const words: string[] = []
+  const left: string[] = []
+  for (const { negated, key, value, raw } of tokens(query)) {
+    if (negated || raw === 'OR') left.push(raw)
+    else if (!key) words.push(raw)
+    else if ((key === 'from' || key === 'to' || key === 'subject') && !when[key]) when[key] = value
+    else if (key === 'has' && /^attachments?$/i.test(value)) when.attachment = true
+    else left.push(raw)
+  }
+  if (words.length) when.words = words.join(' ')
+  return { when, left }
+}
+
+/** The search term a filter's condition `key` came from, as `filterOf` reads it. */
+export const termOf = (key: keyof FilterWhen, when: FilterWhen) => (key === 'attachment' ? 'has:attachment' : key === 'words' ? String(when.words) : `${key}:${when[key]}`)

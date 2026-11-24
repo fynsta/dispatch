@@ -992,7 +992,7 @@ describe('focus', () => {
     await waitFor(() => expect(row).toHaveFocus())
     act(() => row.focus())
     press('?')
-    await screen.findByText('Keyboard shortcuts')
+    await screen.findByRole('heading', { name: 'Keyboard shortcuts' })
     act(() => (document.querySelector('.scrim button') as HTMLElement).focus())
     press('Escape')
     await waitFor(() => expect(row).toHaveFocus())

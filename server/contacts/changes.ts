@@ -47,26 +47,29 @@ export async function seldom<T>(accountId: string, what: string, on: string, rea
 // Google refuses a token it can't read with a bare 400 INVALID_ARGUMENT, giving no reason.
 const unknownToken = (error: unknown) => (error as Partial<Refusal>).status === 400 || Boolean((error as Partial<Refusal>).reasons?.includes('EXPIRED_SYNC_TOKEN'))
 
-/**
- * A complete People API list (`people/me/connections`, `otherContacts`), fetched page by page with `get(params)` and kept
- * current via the sync token; deleted people are removed.
- */
-export async function googleList(accountId: string, list: string, field: string, get: (params: string[][]) => Promise<any>): Promise<any[]> {
-  const key = `${accountId} ${list}`
+type Reading = {
+  read: (token: string | undefined) => Promise<{ items: any[]; token: string | null }>
+  removed: (item: any) => boolean
+  idOf: (item: any, items: Map<string, any>) => string
+  stale: (error: unknown) => boolean
+}
+
+/** A complete list kept under `key` and read from the token for changes since; a token the provider refuses as `stale` reads it whole again. */
+async function changed(key: string, { read, removed, idOf, stale }: Reading): Promise<any[]> {
   const was = keptAt(key)
   const items: Map<string, any> = new Map(was?.items)
   let token: string | null = null
   try {
-    const read = await googlePages((pageToken) => get([...(was ? [['syncToken', was.token]] : [['requestSyncToken', 'true']]), ['pageSize', '1000'], ...(pageToken ? [['pageToken', pageToken]] : [])]), field)
-    for (const person of read.items) {
-      if (person.metadata?.deleted) items.delete(person.resourceName)
-      else items.set(person.resourceName ?? `#${items.size}`, person)
+    const found = await read(was?.token)
+    for (const item of found.items) {
+      if (removed(item)) items.delete(idOf(item, items))
+      else items.set(idOf(item, items), item)
     }
-    token = read.syncToken
+    token = found.token
   } catch (error) {
-    if (was && unknownToken(error)) {
+    if (was && stale(error)) {
       forgetAt(key)
-      return googleList(accountId, list, field, get)
+      return changed(key, { read, removed, idOf, stale })
     }
     throw error
   }
@@ -76,29 +79,31 @@ export async function googleList(accountId: string, list: string, field: string,
 }
 
 /**
+ * A complete People API list (`people/me/connections`, `otherContacts`), fetched page by page with `get(params)` and kept
+ * current via the sync token; deleted people are removed.
+ */
+export const googleList = (accountId: string, list: string, field: string, get: (params: string[][]) => Promise<any>) =>
+  changed(`${accountId} ${list}`, {
+    read: async (token) => {
+      const found = await googlePages((pageToken) => get([...(token ? [['syncToken', token]] : [['requestSyncToken', 'true']]), ['pageSize', '1000'], ...(pageToken ? [['pageToken', pageToken]] : [])]), field)
+      return { items: found.items, token: found.syncToken }
+    },
+    removed: (person) => Boolean(person.metadata?.deleted),
+    idOf: (person, items) => person.resourceName ?? `#${items.size}`,
+    stale: unknownToken,
+  })
+
+/**
  * A complete contact folder via Graph's delta query: starts at `first`, fetches pages with `get(url)` and keeps current
  * via the delta link; removed contacts are dropped. `get` throws with the response `status`; 410 restarts from scratch.
  */
-export async function graphDelta(accountId: string, folder: string, first: string, get: (url: string) => Promise<any>): Promise<any[]> {
-  const key = `${accountId} ${folder}`
-  const was = keptAt(key)
-  const items: Map<string, any> = new Map(was?.items)
-  let link: string | null = null
-  try {
-    const read = await graphPages(get, was?.token ?? first)
-    for (const contact of read.items) {
-      if (contact['@removed']) items.delete(contact.id)
-      else items.set(contact.id, contact)
-    }
-    link = read.deltaLink
-  } catch (error) {
-    if (was && (error as { status?: number }).status === 410) {
-      forgetAt(key)
-      return graphDelta(accountId, folder, first, get)
-    }
-    throw error
-  }
-  if (link) keepAt(key, { token: link, items })
-  else forgetAt(key)
-  return [...items.values()]
-}
+export const graphDelta = (accountId: string, folder: string, first: string, get: (url: string) => Promise<any>) =>
+  changed(`${accountId} ${folder}`, {
+    read: async (token) => {
+      const found = await graphPages(get, token ?? first)
+      return { items: found.items, token: found.deltaLink }
+    },
+    removed: (contact) => Boolean(contact['@removed']),
+    idOf: (contact) => contact.id,
+    stale: (error) => (error as { status?: number }).status === 410,
+  })

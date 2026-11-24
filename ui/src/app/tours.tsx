@@ -4,6 +4,7 @@ import { Kbd } from '../components/Kbd'
 import { mac } from '../platform'
 import { COMPOSING, EDITING } from '../../../server/keys.ts'
 import type { TourStep } from '../components/Tour'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** Renders a shortcut's current key for tour text. */
 type Kb = (id: string) => ReactNode
@@ -18,7 +19,7 @@ const railItem = (name: string) => `.section-rail-item[title^="${name}"]`
  * The window tour, started with the first account's inbox: list, conversation, toolbar and hints, using the current
  * keys. The last step offers to make Dispatch the default mail app where it isn't.
  */
-export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): TourStep[] {
+function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): TourStep[] {
   // Index of the selected row; -1 until the list has loaded and selected one.
   const selectedAt = () => [...document.querySelectorAll('.list .list-row')].findIndex((row) => row.hasAttribute('data-selected'))
   return [
@@ -78,8 +79,8 @@ export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => vo
  * steps that ask for a key advance once it is pressed; otherwise the steps describe what AI would do, and the summary
  * step offers to set it up once a mail is open.
  */
-export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp: () => void }): TourStep[] {
-  const setUpAi = { label: t('Set up AI'), run: setUp }
+function aiTour({ kb, aiReady, setUpAi: run }: { kb: Kb; aiReady: boolean; setUpAi: () => void }): TourStep[] {
+  const setUpAi = { label: t('Set up AI'), run }
   return [
     {
       target: '.list',
@@ -140,6 +141,27 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
   ]
 }
 
+/** What any tour's steps are made from: the window as it is now, and what their buttons do. */
+type TourArgs = Parameters<typeof windowTour>[0] &
+  Parameters<typeof aiTour>[0] &
+  Parameters<typeof planningTour>[0] &
+  Parameters<typeof searchTour>[0] &
+  Parameters<typeof peopleTour>[0] &
+  Parameters<typeof yoursTour>[0]
+
+/** Every tour, each started from ⌘K as its label says, with the words besides that find it there. */
+export const TOURS = [
+  { name: 'window', label: phrase('Tour: General'), steps: windowTour, words: 'window' },
+  { name: 'triage', label: phrase('Tour: Triage'), steps: triageTour, words: 'pick select archive snooze mute undo bulk' },
+  { name: 'writing', label: phrase('Tour: Writing'), steps: writingTour, words: 'compose composer send later remind template schreiben' },
+  { name: 'planning', label: phrase('Tour: Calendar & Tasks'), steps: planningTour, words: 'calendar tasks event reminders kalender aufgaben' },
+  { name: 'search', label: phrase('Tour: Search'), steps: searchTour, words: 'find search saved split suchen' },
+  { name: 'people', label: phrase('Tour: People'), steps: peopleTour, words: 'contacts person address book kontakte' },
+  { name: 'yours', label: phrase('Tour: Make it yours'), steps: yoursTour, words: 'settings appearance shortcuts theme layout customize' },
+  { name: 'ai', label: phrase('Tour: AI'), steps: aiTour, words: 'ki summary write ask' },
+] as const satisfies readonly { name: string; label: string; steps: (args: TourArgs) => TourStep[]; words: string }[]
+export type TourName = (typeof TOURS)[number]['name']
+
 /** Accessors for app state that steps read while they are watched, so they see current values rather than those at creation. */
 export type Live = {
   /** Number of calendars events can be created in. */
@@ -173,7 +195,7 @@ let before = 0
  * The inbox triage tour: select two conversations, mark them done and undo, snooze one, mute, and select the whole
  * list. Each step advances once it is done.
  */
-export function triageTour({ kb }: { kb: Kb }): TourStep[] {
+function triageTour({ kb }: { kb: Kb }): TourStep[] {
   return [
     {
       target: '.list .list-row[data-selected]',
@@ -224,7 +246,7 @@ export function triageTour({ kb }: { kb: Kb }): TourStep[] {
  * The writing tour, starting from opening the composer: formatting, Send and its neighbours, the signature, the
  * separate window, and discarding the practice message. Its composer steps render above the composer.
  */
-export function writingTour({ kb }: { kb: Kb }): TourStep[] {
+function writingTour({ kb }: { kb: Kb }): TourStep[] {
   const inComposer = (selector: string) => `.composer:not(.windowed) ${selector}`
   return [
     {
@@ -306,7 +328,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
  * task from one line, the day panel, and (on a Mac) Apple's Reminders. Steps that ask for something advance once it
  * is done; sections turned off in Settings → Sections are skipped.
  */
-export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { kb: Kb; calendar: boolean; tasks: boolean; live: Live; addCalendar: () => void; reminders: () => void }): TourStep[] {
+function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { kb: Kb; calendar: boolean; tasks: boolean; live: Live; addCalendar: () => void; reminders: () => void }): TourStep[] {
   const view = () => document.querySelector('header .segmented [aria-pressed="true"]')?.textContent
   return [
     ...(calendar
@@ -407,7 +429,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
  * The search tour: typing Gmail-style search words with a person the field suggests, searching, saving the search,
  * asking in plain words, and splitting the inbox by a saved search. Steps advance once what they ask is done.
  */
-export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady: boolean; live: Live; setUpAi: () => void; searches: () => void }): TourStep[] {
+function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady: boolean; live: Live; setUpAi: () => void; searches: () => void }): TourStep[] {
   const field = () => document.querySelector<HTMLInputElement>('header .search-field input')
   return [
     {
@@ -464,7 +486,7 @@ export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; a
  * The people tour: the person panel beside a conversation, actions on a person, People, adding an address book if
  * People is empty, and finding someone. Steps advance once what they ask is done.
  */
-export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolean; live: Live; addressBooks: () => void }): TourStep[] {
+function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolean; live: Live; addressBooks: () => void }): TourStep[] {
   return [
     {
       target: '.list',
@@ -525,7 +547,7 @@ const folderColors = () => [...document.querySelectorAll<SVGElement>('nav .item.
  * The "make it yours" tour: where mail opens, panel sizes, a folder's color (creating a folder first if there is none),
  * shortcuts and appearance.
  */
-export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { kb: Kb; beside: boolean; toggleBeside: () => void; newFolder: () => void; settings: (section: 'shortcuts' | 'appearance') => void }): TourStep[] {
+function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { kb: Kb; beside: boolean; toggleBeside: () => void; newFolder: () => void; settings: (section: 'shortcuts' | 'appearance') => void }): TourStep[] {
   const sash = () => document.querySelector('.sash')?.getBoundingClientRect().left
   return [
     {

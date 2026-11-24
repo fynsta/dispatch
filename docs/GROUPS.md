@@ -104,7 +104,7 @@ Sources of contact groups:
 - **Outlook contact lists** have no API in Graph's v1.0. Its beta has `GET /me/distributionLists`, with the
   `Contacts.Read` accounts may already allow, but Microsoft doesn't support beta APIs in apps people rely on: worth
   taking once it reaches v1.0.
-- **Apple Contacts** groups on the Mac aren't read today; a helper like `native/reminders.swift` could, later.
+- **Apple Contacts** groups on the Mac aren't read today; a helper like `native/reminders/main.swift` could, later.
 
 ## Shared mailboxes
 

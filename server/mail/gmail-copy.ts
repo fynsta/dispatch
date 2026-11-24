@@ -18,7 +18,7 @@ import { providerOf } from './providers.ts'
  * `at` records the UID of each copy per folder, so a message that is put back gets its original UIDs again.
  */
 
-type FlagName = 'seen' | 'starred' | 'answered' | 'forwarded'
+type FlagName = Exclude<cache.FlagField, 'draft'>
 
 export type State = { emailId: string; inbox: boolean; trash: boolean; spam: boolean; draft: boolean; sent: boolean; gone: boolean; labels: string[]; flags: Partial<Record<FlagName, boolean>>; at: Record<string, number> }
 
@@ -26,7 +26,8 @@ export type Roles = Record<string, string | null> & { inbox: string }
 
 export type Taken = { roles: Roles; states: State[] }
 
-const FLAG_NAMES: Record<string, FlagName> = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Answered': 'answered', $Forwarded: 'forwarded' }
+// A Gmail message is a draft by its folder, not by a flag its copies share.
+const FLAG_NAMES = Object.fromEntries(Object.entries(cache.FLAG_FIELDS).filter(([, name]) => name !== 'draft')) as Record<string, FlagName>
 const ROLES = ['inbox', 'all', 'trash', 'spam', 'drafts', 'sent', 'starred', 'snoozed']
 
 

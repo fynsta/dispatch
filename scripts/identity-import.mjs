@@ -1,5 +1,5 @@
-import { domainToASCII } from 'node:url'
 import { parse } from 'tldts'
+import { asciiHost, SHARED_PORTALS } from '../server/net/hosts.ts'
 
 // Do not turn an agency's gov.uk profile, or a company's shared-host profile, into ownership of that host.
 export function scopeOf(value, website = false) {
@@ -7,13 +7,12 @@ export function scopeOf(value, website = false) {
   try {
     const url = new URL(website ? value : `https://${value}`)
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port) return null
-    host = domainToASCII(url.hostname.toLowerCase().replace(/\.$/, ''))
+    host = asciiHost(url.hostname).replace(/^www\./, '')
   } catch { return null }
   const parts = parse(host, { allowPrivateDomains: true })
-  if (!(parts.isIcann || parts.isPrivate) || !parts.domain || host.endsWith('.onion') || ['www.gov.uk', 'gov.uk', 'www.admin.ch', 'admin.ch', 'www.gv.at', 'gv.at'].includes(host)) return null
+  if (!(parts.isIcann || parts.isPrivate) || !parts.domain || host.endsWith('.onion') || SHARED_PORTALS.includes(host)) return null
   // A P856 names a website, not all sibling departments/tenants on a shared administrative host.
-  if (['gov.uk', 'admin.ch', 'gv.at'].some((d) => host.endsWith(`.${d}`))) {
-    host = host.replace(/^www\./, '')
+  if (SHARED_PORTALS.some((d) => host.endsWith(`.${d}`))) {
     return host === parts.domain ? null : { host, subdomains: true }
   }
   return { host: parts.domain, subdomains: true }

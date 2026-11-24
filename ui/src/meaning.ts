@@ -11,7 +11,7 @@
  * A name that starts with the whole query ranks first, and an exact name before a longer one.
  */
 
-import { fold, variants } from '../../server/text/fold.ts'
+import { fold, foldedWords, variants } from '../../server/text/fold.ts'
 import { oneEditApart } from '../../server/text/typos.ts'
 
 /** Synonym groups (English and German): typing one word finds the others in its group. */
@@ -69,8 +69,6 @@ const WORDS: string[][] = [
   ['encryption', 'encrypt', 'encrypted', 'verschlüsselung', 'verschlüsseln', 'verschlüsselt'],
 ]
 
-const wordsOf = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-
 const GROUPS = WORDS.map((group) => group.map(fold))
 // A known word is never fuzzy-matched against hidden words: "print" must not match "paint".
 const KNOWN = new Set(GROUPS.flat())
@@ -118,7 +116,7 @@ export function rank<T>(items: T[], query: string, fields: (item: T) => Fields):
     const f = fields(item)
     const name = fold(f.name)
     const group = fold(f.group ?? '')
-    const [nameWords, groupWords, alsoWords] = [f.name, f.group ?? '', f.also ?? ''].map(wordsOf)
+    const [nameWords, groupWords, alsoWords] = [f.name, f.group ?? '', f.also ?? ''].map(foldedWords)
     // ae, oe and ue match ä, ö and ü, as in the mail search.
     const fits = typed.map((w) =>
       variants(w)

@@ -1,4 +1,5 @@
 import type { Audience } from '../api/mail.js'
+import { phrase } from '../text/i18n.ts'
 
 /** Largest message the Gmail API takes (also Exchange Online's default), measured as encoded for sending. */
 export const PROVIDER_LARGEST = 35 * 1024 * 1024
@@ -42,13 +43,17 @@ export type MailProvider = {
   reportsJunk: boolean
   /** Its own settings list the addresses it sends as, with their signatures (Gmail's "Send mail as"). */
   sendAs: boolean
+  /** The company whose calendar it has, which tells who is free when and is named for what it made or keeps. */
+  company: 'Google' | 'Microsoft' | null
   /** Where files too large to send, and an event's files, are put and linked from. */
   cloud: 'Drive' | 'OneDrive' | null
   /** The meetings its calendar makes links for. */
   meetings: 'Google Meet' | 'Teams' | null
-  /** Whether contacts are saved with the account itself, and whether its contacts have groups Dispatch can change. */
-  contacts: boolean
+  /** Its contacts' name, where contacts are saved with the account itself, and whether they have groups Dispatch can change. */
+  contacts: string | null
   groups: boolean
+  /** Its tasks' service, which can show its task lists. */
+  tasks: 'Google Tasks' | 'Microsoft To Do' | null
 }
 
 // The folders the copy keeps on Gmail, where labels appear as folders and All Mail holds everything.
@@ -66,10 +71,12 @@ const imap: MailProvider = {
   exchange: false,
   reportsJunk: false,
   sendAs: false,
+  company: null,
   cloud: null,
   meetings: null,
-  contacts: false,
+  contacts: null,
   groups: false,
+  tasks: null,
 }
 
 const google: MailProvider = {
@@ -83,10 +90,12 @@ const google: MailProvider = {
   keeper: { where: 'google', audiences: ['all', 'contacts', 'organisation'], stars: true },
   addsBookings: true,
   sendAs: true,
+  company: 'Google',
   cloud: 'Drive',
   meetings: 'Google Meet',
-  contacts: true,
+  contacts: phrase('Google contacts'),
   groups: true,
+  tasks: 'Google Tasks',
 }
 
 const microsoft: MailProvider = {
@@ -97,9 +106,11 @@ const microsoft: MailProvider = {
   keeper: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], stars: false },
   exchange: true,
   reportsJunk: true,
+  company: 'Microsoft',
   cloud: 'OneDrive',
   meetings: 'Teams',
-  contacts: true,
+  contacts: phrase('Outlook contacts'),
+  tasks: 'Microsoft To Do',
 }
 
 const shared: MailProvider = { ...microsoft, sends: 'shared', keeper: 'dispatch', reportsJunk: false }

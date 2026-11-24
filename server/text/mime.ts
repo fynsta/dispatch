@@ -3,6 +3,9 @@
  * What gets signed or encrypted is a part's content (its Content-* headers plus its body) byte for byte; the message's
  * other headers stay outside.
  */
+import libqp from 'libqp'
+import addressparser from 'nodemailer/lib/addressparser'
+import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 
 /** Header text with folded continuation lines joined into one line each. */
 export const unfold = (text: string) => text.replace(/\r?\n[ \t]+/g, ' ')
@@ -87,11 +90,21 @@ export const valuesOf = (headers: string[], name: string) => headers.filter((l) 
 export const valueOf = (headers: string[], name: string) => valuesOf(headers, name)[0] ?? ''
 const isContent = (line: string) => headerName(line).startsWith('content-')
 
-/** A part's body with its base64 transfer encoding undone. */
+/** A part's body with its base64 or quoted-printable transfer encoding undone. */
 export function decoded(headers: string[], body: Buffer) {
   const encoding = valueOf(headers, 'content-transfer-encoding').toLowerCase()
-  return encoding === 'base64' ? Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64') : body
+  if (encoding === 'base64') return Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64')
+  return encoding === 'quoted-printable' ? libqp.decode(body.toString('latin1')) : body
 }
+
+/** A part's Content-Type as { value, params }, text/plain when it has none. */
+export const contentTypeOf = (headers: string[]) => parseHeaderValue(valueOf(headers, 'content-type') || 'text/plain')
+
+/** The address in a part's From header, lower-cased. */
+export const senderOf = (headers: string[]) => addressparser(valueOf(headers, 'from'), { flatten: true })[0]?.address?.toLowerCase()
+
+/** `bytes` in base64, as lines of 76 characters. */
+export const base64Lines = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64').match(/.{1,76}/g) ?? []
 
 /** Replaces the message's Content-* headers and body with those of `inner`, keeping its other headers. */
 export function withContent(headers: string[], inner: Buffer) {

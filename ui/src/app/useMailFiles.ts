@@ -1,11 +1,12 @@
-import { useRef, type RefObject } from 'react'
+import type { RefObject } from 'react'
 import { apiFile, attachmentUrl, call, emlFile, handOver, importMail, mboxUrl } from '../api'
-import { FEEDS } from '../../../server/mail/listed.ts'
 import { download } from '../files'
+import { useFilePicker } from '../useFilePicker'
+import { MAIL_ACCEPT } from '../mail/mailfiles'
 import { folderAt, folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { printDocument } from '../mail/print'
-import { fileName } from '../../../server/text/filenames.ts'
+import { messageFileName } from '../../../server/text/filenames.ts'
 import { shownFiles, type QuickLook } from '../mail/FileViewer'
 import { lookOf } from '../../../server/mail/filekinds.ts'
 import { useScreen } from './screen'
@@ -16,6 +17,7 @@ import { conversationsName, subjectOf, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
 import { useView } from './view'
+import { mailAccountOf } from './sections'
 import type { Folder, Summary } from '../../../server/api/mail.js'
 
 /** Mail as files: Quick Look, print and Save as PDF, .eml and mbox export, Save all attachments, and importing mail files into the shown folder. */
@@ -75,7 +77,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     try {
       const made = await printable(one, () => notify(t('Making the PDF…')))
       if (!made) return
-      saveBlob(await apiFile('POST /api/pdf', made.page), fileName(made.subject, 'pdf', t('Message')))
+      saveBlob(await apiFile('POST /api/pdf', made.page), messageFileName(made.subject, 'pdf', t))
       clearToast()
     } catch (e) {
       notify((e as Error).message)
@@ -91,7 +93,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   /** Saves the message N and P are on as an .eml file. */
   async function saveEml() {
     const [message] = reader.current?.printable(true).messages ?? []
-    if (!message || message.accountId === FEEDS) return
+    if (!message || isFeed(message)) return
     try {
       const { blob, name } = await emlFile(message)
       saveBlob(blob, name)
@@ -111,7 +113,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   /** The message Save all applies to: the one N and P are on, else the latest in the conversation with attachments (among fetched bodies). */
   function withFiles() {
     const focused = reader.current?.focused()
-    const has = (m?: Summary) => Boolean(m && m.accountId !== FEEDS && bodies.ready(m)?.attachments.length)
+    const has = (m?: Summary) => Boolean(m && !isFeed(m) && bodies.ready(m)?.attachments.length)
     return has(focused) ? focused : reader.current?.printable().messages.findLast(has)
   }
 
@@ -136,10 +138,11 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
 
   /** The shown folder as an import target; undefined for All accounts, feeds and role views other than the inbox. */
   function importFolder() {
-    if (!view.account || view.account === FEEDS || (!view.folder && view.role && view.role !== 'inbox')) return undefined
+    const account = mailAccountOf(view)
+    if (!account || (!view.folder && view.role && view.role !== 'inbox')) return undefined
     // An account view without a folder is its inbox.
     const folder = folderAt(folders, view)
-    return folder && { account: view.account, folder, name: folderName(folder) }
+    return folder && { account, folder, name: folderName(folder) }
   }
 
   /**
@@ -179,9 +182,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     }
     reload()
   }
-  const importInput = useRef<HTMLInputElement>(null)
-  /** Asks for the mail files to import into the shown folder. */
-  const pickImport = () => importInput.current?.click()
+  const { open: pickImport, input: importInput } = useFilePicker(importFiles, { multiple: true, accept: MAIL_ACCEPT, label: t('Mail to import') })
 
   /** Saves an account's folder as one mbox file. */
   const exportFolder = (account: string, folder: Folder) => download(mboxUrl({ account, folder: folder.path, name: folderName(folder) }))

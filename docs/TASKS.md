@@ -43,7 +43,7 @@ deleted here, for every source; To Do makes a task a checklist item the same way
 | Google | Tasks API v1, a new `gtasks.ts` | `updatedMin` with `showDeleted` and `showHidden`, and the open tasks whole once the list's etag has changed, as a move leaves a task's `updated` alone; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
 | Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.ts` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
 | Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](../server/calendar/caldav.ts) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
-| Apple's Reminders, on a Mac | EventKit, through `native/reminders.swift` (built into the app as `dispatch-reminders`), run by `reminders.ts` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |
+| Apple's Reminders, on a Mac | EventKit, through `native/reminders/main.swift` (built into the app as `dispatch-reminders`), run by `reminders.ts` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |
 | On this Mac | none: Dispatch's own | none | none |
 
 What that means for the order of work:
@@ -203,7 +203,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
    the quick model lists what the conversation asks of you (see AI.md), `↵` making each, linked to it, `Tab` changing
    it first. Demo driver `tasks-more.js`.
 
-5. **Apple's Reminders.** Built: `native/reminders.swift`, a command-line helper over EventKit, one command a run
+5. **Apple's Reminders.** Built: `native/reminders/main.swift`, a command-line helper over EventKit, one command a run
    (JSON in and out) and `watch`, which says when Reminders changes; `reminders.ts`, a source of the shape above whose
    lists are those of a stand-in account, `reminders`, shown from Manage task lists once macOS allows it. Reminders
    keeps a day or a time, a priority (1–4 is important), an alarm as the reminder, a recurrence rule, and a URL, where
@@ -218,7 +218,7 @@ palette list) and [MAP.md](../MAP.md).
 
 ## Open questions
 
-- **The Reminders helper for calendars too.** `native/reminders.swift` could read and write the Mac's Calendar through
+- **The Reminders helper for calendars too.** `native/reminders/main.swift` could read and write the Mac's Calendar through
   EventKit as well, the way CALENDAR.md weighs for Exchange calendars whose admins don't allow Graph.
 - **Google's links for tasks made here.** The API can't set `links`, so a task Dispatch makes from mail in Google Tasks
   is linked only on this Mac. Writing a `dispatch:` line into its notes would carry it to other Macs, but shows on the

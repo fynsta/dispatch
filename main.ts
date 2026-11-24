@@ -16,7 +16,8 @@ import { forget, tell } from './desktop/connections.ts'
 import { menuBar } from './desktop/menu.ts'
 import { trayItem, unreadDot, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
-import { pdf, print, printToFolder } from './desktop/print.ts'
+import { pdf, print } from './desktop/print.ts'
+import { demoAbilities } from './desktop/demo.ts'
 import { appWindows, keptZoom } from './desktop/windows.ts'
 import type { Abilities } from './server/api/desktop.js'
 import type { Senders, ServerEvent } from './server/events.js'
@@ -267,20 +268,6 @@ async function chooseFolder(title: string) {
   return canceled ? undefined : filePaths[0]
 }
 
-/** For demos, where no dialog may show: Save all saves into a Downloads in DISPATCH_PRINT_TO, without asking. */
-function folderToSaveIn() {
-  const folder = join((process.env.DISPATCH_PRINT_TO as string), 'Downloads')
-  mkdirSync(folder, { recursive: true })
-  return folder
-}
-
-/** For demos, where no window may show: draft windows open and close inside the filmed page, on the server's broadcast. */
-const windowsInPage: NonNullable<Abilities['windows']> = {
-  open: (id) => server.broadcast({ type: 'demo-window', id, open: true }),
-  close: (id) => server.broadcast({ type: 'demo-window', id, open: false }),
-  view: (id, link) => server.broadcast({ type: 'demo-window', id, open: true, main: true, link }),
-}
-
 // Self-update works on Windows and for the Linux AppImage (server/system/updates.ts); not yet on a Mac, which needs a Developer
 // ID signature, nor for a .deb, which the package manager owns. Changes reach the windows as 'update' events.
 // electron-updater is imported lazily because it reads the app's own files when it loads.
@@ -375,16 +362,8 @@ app.whenReady().then(async () => {
     onAlert: headless ? undefined : alert,
     // Making the default mail app and opening at login need the app's own bundle; run from the repository, that would be Electron's.
     // `theme` is the theme set in Dispatch, which the window frame, mail and macOS's menus follow; `keys` are the keys the menu shows.
-    // Headless can still make PDFs; printing writes one to DISPATCH_PRINT_TO when a demo sets it (as Save all does for
-    // attachments), and DISPATCH_WINDOWS=page opens draft windows inside the filmed page.
     desktop: headless
-      ? {
-          pdf,
-          thumbnail: mac ? thumbnail : undefined,
-          print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined,
-          chooseFolder: process.env.DISPATCH_PRINT_TO ? folderToSaveIn : undefined,
-          windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined,
-        }
+      ? { pdf, thumbnail: mac ? thumbnail : undefined, ...demoAbilities((event) => server.broadcast(event)) }
       : {
           quickLook: mac ? quickLook : undefined,
           // Not on Windows, whose shell can be made to fetch from a network share as it draws a file.
@@ -409,10 +388,6 @@ app.whenReady().then(async () => {
           windows: { open: openDraft, close: closeDraft, main: () => visibleMain() || show(), front: bringForward, view: (id, link) => openWindow({ id, link, told: true }).focus() },
           microphone,
           reading: mac ? reading : undefined,
-          microphoneSettings: (what) => {
-            const url = what === 'recognition' && mac ? RECOGNITION_SETTINGS : MICROPHONE_SETTINGS[process.platform]
-            if (url) shell.openExternal(url)
-          },
           frontWindow: () => (BrowserWindow.getFocusedWindow() ?? mainWindows()[0])?.getBounds() ?? null,
         },
     keepLog: true,
@@ -449,11 +424,6 @@ async function microphone() {
   if (mac && status === 'not-determined') return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied'
   return status === 'unknown' ? 'granted' : status
 }
-const MICROPHONE_SETTINGS: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
-  win32: 'ms-settings:privacy-microphone',
-}
-const RECOGNITION_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition'
 
 // Only Dispatch's own page may use the microphone (for dictation, never the camera or screen) and write to the
 // clipboard; every other permission request is denied, such as opening another app for a link in mail.

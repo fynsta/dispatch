@@ -9,7 +9,8 @@ import { Action } from '../components/Action'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { useWork } from '../useWork'
-import { composingKey, keyOf, shown as keyShown } from '../keys'
+import { composingKey, keyOf } from '../keys'
+import { Kbd } from '../components/Kbd'
 import type { PersonInfo } from '../../../server/api/people.js'
 
 /** The editable fields of a saved contact; `addresses` has the main address first, and `labels` their labels. */
@@ -119,10 +120,10 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
       {error && <p className="error small">{error}</p>}
       <div className="contact-edit-buttons">
         <button type="submit" className="primary" disabled={busy || !fields.addresses.length}>
-          {t('Save')} <kbd>{keyShown('⌘↵')}</kbd>
+          {t('Save')} <Kbd keys="⌘↵" />
         </button>
         <button type="button" onClick={onCancel}>
-          {t('Cancel')} <kbd>{keyShown('Esc')}</kbd>
+          {t('Cancel')} <Kbd keys="Esc" />
         </button>
       </div>
     </form>

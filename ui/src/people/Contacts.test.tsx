@@ -559,12 +559,12 @@ describe('saving someone to contacts', () => {
     await openContacts()
     fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Save Ben Okafor to contacts' })
+    const sheet = await screen.findByRole('alertdialog', { name: 'Save Ben Okafor to contacts' })
     expect(sheet.textContent).toContain('Google hasn’t allowed Dispatch to add to this account’s contacts.')
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Google again' }))
     await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'google', email: 'me@work.example', ask: ['save-contacts'] }))
     fireEvent.keyDown(sheet, { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })
 
@@ -623,7 +623,7 @@ describe('a new contact', () => {
     fill('Name', 'Lea Vogel')
     fill('Address', 'lea@vogel.example')
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
-    expect(await screen.findByRole('dialog', { name: 'Save Lea Vogel to contacts' })).toBeInTheDocument()
+    expect(await screen.findByRole('alertdialog', { name: 'Save Lea Vogel to contacts' })).toBeInTheDocument()
   })
 
   it('says where contacts can go when there is nowhere', async () => {

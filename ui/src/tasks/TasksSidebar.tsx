@@ -4,9 +4,9 @@ import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { ColorDot, NavGroup, NavItem, NavRows, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
-import { titled, useKey } from '../keys'
+import { labelOf, titled, useKey } from '../keys'
 import { AccountBadge } from '../components/AccountBadge'
-import { colorOf } from '../calendar/calendar'
+import { colorOf } from '../placing'
 import { dueCount, groupsOf, listGroups, listName, movableTo, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './taskActions'
 import type { Account } from '../../../server/api/accounts.js'
@@ -105,10 +105,10 @@ export function TasksSidebar({
         <NavItem
           key={m.mode}
           icon={ICONS[m.mode]!}
-          label={t(m.label)}
+          label={labelOf(`tasks-${m.mode}`)}
           count={counts[m.mode]}
           current={mode === m.mode}
-          title={titled(t(m.label), key(`tasks-${m.mode}`))}
+          title={titled(labelOf(`tasks-${m.mode}`), key(`tasks-${m.mode}`))}
           onClick={() => onMode(m.mode)}
           onContextMenu={inWindow(m.mode)}
         />

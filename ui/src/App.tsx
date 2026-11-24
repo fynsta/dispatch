@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
-import { call, CONTACTS, focusedWindow } from './api'
+import { call, focusedWindow } from './api'
 import { FEEDS } from '../../server/mail/listed.ts'
 import { isFeed } from './mail/threadFacts'
 import { folderAt } from './mail/folders'
@@ -38,7 +38,7 @@ import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { listOf, listTitle, sectionsOn, windowTitle } from './app/sections'
+import { listOf, listTitle, mailAccountOf, sectionsOn, windowTitle } from './app/sections'
 import { sectionOn } from '../../server/sections.ts'
 import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
@@ -79,7 +79,8 @@ function Main() {
     saveSettings, k, desktop, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
-  const { section, view, setView, show, showSection, search } = looking
+  // Feeds are their own source: they get most of what mail has, except answering, moving between folders, snoozing and muting.
+  const { section, inFeeds, inContacts, view, setView, show, showSection, search } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
@@ -117,10 +118,7 @@ function Main() {
   const extensions = useExtensions({ settings, saveSettings, notify, remember: screen.remember, keymap: data.keymap })
   const { dayShown } = calendar
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
-  // Feeds are their own source: they get most of what mail has, except answering, moving between folders, snoozing and muting.
-  const inFeeds = view.account === FEEDS
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
-  const inContacts = view.account === CONTACTS
   // The calendar or Tasks is showing in place of the list and the reader.
   const elsewhere = section === 'calendar' || section === 'tasks'
   const besideList = listKept && room.paneFits && !elsewhere && !inContacts && !focusedWindow
@@ -133,7 +131,7 @@ function Main() {
   // All accounts (inboxes and other folders combined) exists with more than one account, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
   /** The account new mail is written from: the account shown, else the first. */
-  const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
+  const writingAccount = () => mailAccountOf(view) ?? accounts?.[0]?.id
 
   const nav = useNavigation({ together, calendar, sections, besideList })
   const { searching, searchFor, cycleInbox, inboxFor, openAlone, openMail } = nav
@@ -185,14 +183,15 @@ function Main() {
   // A removed account's view goes with it (feeds and contacts aren't accounts). Without All accounts, the first
   // account's inbox replaces the combined one.
   useEffect(() => {
-    if (view.account && view.account !== FEEDS && view.account !== CONTACTS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
+    const account = mailAccountOf(view)
+    if (account && accounts && !accounts.some((a) => a.id === account)) setView({})
     else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id })
   }, [accounts, view.account, together])
 
   // An unsubscribed feed's view falls back to all feeds.
   useEffect(() => {
     const list = folders[FEEDS]
-    if (view.account === FEEDS && list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
+    if (inFeeds && list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
   }, [folders, view])
 
   // Poll for new mail every minute, also while reading (the open conversation stays put); server events bring it
@@ -278,7 +277,7 @@ function Main() {
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
 
   // Following, unfollowing and arranging feeds from ⌘K and the sidebar menus.
-  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, setView, show, load, bodies })
+  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, inFeeds, setView, show, load, bodies })
 
   // Actions on conversations, from keys, the toolbar, the right-click menu and dragging.
   const triage = useTriage({
@@ -312,7 +311,7 @@ function Main() {
   }
 
   function trust(address: string) {
-    saveSettings({ imagesFrom: [...new Set([...(settings.imagesFrom ?? []), address])] })
+    data.addToSetting('imagesFrom', address)
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 

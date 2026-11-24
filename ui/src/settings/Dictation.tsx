@@ -8,17 +8,12 @@ import { Kbd } from '../components/Kbd'
 import { computer } from '../platform'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { Downloading, ownName, useDownload } from '../voice/Dictation'
-import { answering, CheckedLine, KeyField, ModelField, OPENAI, useSaving, type Checked, type Provider } from './ProviderFields'
+import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
+import { useWork } from '../useWork'
+import { SPEECH_PROVIDERS } from '../../../server/voice/providers.ts'
 import type { AiState } from '../../../server/api/ai.js'
 import type { SpeechProvider, VoiceChanges, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.js'
 import { phrase } from '../../../server/text/i18n.ts'
-
-const PROVIDERS: Record<SpeechProvider, Provider> = {
-  groq: { name: 'Groq', keys: 'https://console.groq.com/keys', looks: 'gsk_…' },
-  mistral: { name: 'Mistral', keys: 'https://console.mistral.ai/api-keys', looks: '…' },
-  openai: OPENAI,
-  other: { name: phrase('Other (OpenAI-compatible)') },
-}
 
 const ENGINES: Record<VoiceEngine, string> = {
   apple: phrase('This Mac'),
@@ -34,45 +29,26 @@ const ENGINES: Record<VoiceEngine, string> = {
 export function DictationSettings({ state, ai, onChange }: { state: VoiceState; ai?: AiState; onChange: (state: VoiceState) => void }) {
   const [models, setModels] = useState<string[] | null>(null)
   const [checked, setChecked] = useState<Checked | null>(null)
-  const [busy, setBusy] = useState(false)
-  const { error, setError, save } = useSaving((changes: VoiceChanges) => call('PUT /api/voice', changes), onChange)
+  const { error, run } = useWork()
+  const checking = useWork()
   const { got, start } = useDownload()
-  const provider = state.provider ? PROVIDERS[state.provider] : null
+  const provider = state.provider ? SPEECH_PROVIDERS[state.provider] : null
+  const save = (changes: VoiceChanges) => run(async () => onChange(await call('PUT /api/voice', changes)))
+  const fetchModel = (what: VoiceDownload) => run(async () => (await start(what)) && onChange(await call('GET /api/voice')))
+  const removeModel = (model: 'turbo' | 'small') => run(async () => onChange(await call('DELETE /api/voice/models/:model', { model })))
 
   // Ask the helper for Apple's recognition status when the section opens.
   useEffect(() => {
     call('GET /api/voice').then(onChange, () => {})
   }, [])
 
-  async function check() {
-    setBusy(true)
+  function check() {
     setChecked(null)
-    try {
+    checking.run(async () => {
       const { models } = await call('POST /api/voice/check')
       setModels(models)
       setChecked(answering(models))
-    } catch (e) {
-      setChecked({ ok: false, text: (e as Error).message })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function fetchModel(what: VoiceDownload) {
-    setError(null)
-    try {
-      if (await start(what)) onChange(await call('GET /api/voice'))
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  async function removeModel(model: 'turbo' | 'small') {
-    try {
-      onChange(await call('DELETE /api/voice/models/:model', { model }))
-    } catch (e) {
-      setError((e as Error).message)
-    }
+    })
   }
 
   const engines = (Object.keys(ENGINES) as VoiceEngine[]).filter((e) => (e === 'apple' ? state.engines.apple : e === 'whisper' ? state.engines.whisper : true))
@@ -148,8 +124,8 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
               <Choice
                 label={t('Speech provider')}
                 value={state.provider ?? ('' as SpeechProvider)}
-                options={(Object.keys(PROVIDERS) as SpeechProvider[]).map((p) => [p, t(PROVIDERS[p].name)])}
-                onChange={(provider) => (setModels(null), setChecked(null), save({ provider }))}
+                options={(Object.keys(SPEECH_PROVIDERS) as SpeechProvider[]).map((p) => [p, t(SPEECH_PROVIDERS[p].label ?? SPEECH_PROVIDERS[p].name)])}
+                onChange={(provider) => (setModels(null), setChecked(null), checking.setError(null), save({ provider }))}
               />
               {state.provider === 'other' && (
                 <label className="stacked">
@@ -182,12 +158,12 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                   catalog={models && { models, names: {}, families: [] }}
                   onSave={(providerModel) => save({ providerModel })}
                   after={
-                    <button className="ghost" onClick={check} disabled={busy}>
-                      {busy ? t('Checking…') : t('Check')}
+                    <button className="ghost" onClick={check} disabled={checking.busy}>
+                      {checking.busy ? t('Checking…') : t('Check')}
                     </button>
                   }
                 >
-                  <CheckedLine checked={checked} />
+                  <CheckedLine checked={checking.error ? { ok: false, text: checking.error } : checked} />
                 </ModelField>
               )}
               <div className="stacked">

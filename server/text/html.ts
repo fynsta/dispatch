@@ -1,7 +1,7 @@
 // HTML read as a document, as plain text and as Markdown: mail's, feeds', events' and websites' alike.
 import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
-import { isBold, isItalic } from '../mail/markdown.ts'
+import { isBold, isItalic } from './emphasis.ts'
 
 /** HTML read as a browser reads it: unlike linkedom alone, with attribute names in lower case (`srcSet` is `srcset`). */
 export function parseHtml(html: string) {

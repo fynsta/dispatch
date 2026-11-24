@@ -1,6 +1,7 @@
 import { fold } from '../../../server/text/fold.ts'
 import { oneEditApart } from '../../../server/text/typos.ts'
-import { entriesIn, formatPerson, isRoleAddress, localOf, nameOf, personIn } from '../../../server/text/addresses.ts'
+import { entriesIn, formatPerson, isRoleAddress, isTitle, localOf, personIn } from '../../../server/text/addresses.ts'
+import { languagesOf } from '../../../server/text/languages.ts'
 import { peopleQuoted } from '../../../server/mail/quotedmail.ts'
 import type { VoiceLanguage } from '../../../server/api/voice.js'
 
@@ -33,21 +34,8 @@ export function commandOf(phrase: string): Command | undefined {
   return BY_WORDS.get(words)
 }
 
-// Common words of each language, enough to tell them apart from a few lines of text.
-const GERMAN = new Set('und der die das ist nicht ich du sie wir ihr es ein eine einen mit für auf den dem des zu von im ist sind war hallo danke bitte gerne viele grüße liebe lieber sehr geehrte noch auch aber wenn dass wie was wann morgen heute schon mal doch'.split(' '))
-const ENGLISH = new Set('and the is not i you she we they it a an with for on to of in are was hello thanks please best regards dear very still also but if that how what when tomorrow today already just would could will'.split(' '))
-
-/** The language a text is mostly in, judged by its common words; undefined when there is too little to tell. */
-export function languageOf(text: string): VoiceLanguage | undefined {
-  let german = 0
-  let english = 0
-  for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
-    if (GERMAN.has(word)) german++
-    if (ENGLISH.has(word)) english++
-  }
-  if (german + english < 3) return undefined
-  return german > english ? 'de' : english > german ? 'en' : undefined
-}
+/** The language dictation hears that a text is in; undefined when there is too little to tell. */
+export const languageOf = (text: string) => languagesOf({ text }).find((l): l is VoiceLanguage => l === 'de' || l === 'en')
 
 /** Whether a sentence starts after `before`: at the start of the text or a line, or after . ? ! or …. */
 const startsSentence = (before: string) => !before.trim() || /(?:[.!?…]["”»)]?\s*|\n\s*)$/.test(before)
@@ -86,8 +74,7 @@ export function namesIn(...lists: string[]): string[] {
   const names: string[] = []
   for (const list of lists)
     for (const entry of entriesIn(list)) {
-      const { name: written, address } = personIn(entry)
-      const name = nameOf(written, address)
+      const { name, address } = personIn(entry)
       if (name) {
         if (/\p{L}/u.test(name) && !/\d/.test(name)) names.push(name)
         continue
@@ -111,7 +98,13 @@ export function textOfHtml(html: string): string {
 export const namesInQuote = (text: string): string[] => namesIn(...peopleQuoted(text).map(formatPerson))
 
 // Common words that must never be corrected to a name, even when they sound like one.
-const COMMON = new Set([...GERMAN, ...ENGLISH, ...'hi hey dear thanks thank yes no okay ok see then there here this these those our your their his her its my me him them us oh ah'.split(' ')])
+const COMMON = new Set(
+  [
+    'und der die das ist nicht ich du sie wir ihr es ein eine einen mit für auf den dem des zu von im sind war hallo danke bitte gerne viele grüße liebe lieber sehr geehrte noch auch aber wenn dass wie was wann morgen heute schon mal doch',
+    'and the is not i you she we they it a an with for on to of in are was hello thanks please best regards dear very still also but if that how what when tomorrow today already just would could will',
+    'hi hey thank yes no okay ok see then there here this these those our your their his her its my me him them us oh ah',
+  ].flatMap((words) => words.split(' ')),
+)
 
 /**
  * A rough phonetic key, for English and German alike, so spellings that sound alike (Fynn/Finn, Meier/Meyer,
@@ -185,9 +178,6 @@ export function withNames(text: string, names: string[]): string {
   return capitalised(spoken, names)
 }
 
-/** Titles that come before a name: "Herr starke", "Prof. weber", "Mrs bell". */
-const TITLES = new Set('herr herrn frau prof professor professorin dr doktor mr mrs ms miss mister sir'.split(' '))
-
 /**
  * Restores the capital of a name heard as a lowercase word ("Fynn starke", "Frau weber"), but only beside another part
  * of the same name or after a title; alone it is as likely an ordinary word ("eine starke Leistung").
@@ -210,7 +200,7 @@ function capitalised(text: string, names: string[]): string {
     if (!word || !own) continue
     const before = words[i - 2]
     const after = words[i + 2]
-    const titled = before !== undefined && /^[\p{L}]+\.?$/u.test(before) && TITLES.has(bare(before))
+    const titled = before !== undefined && /^[\p{L}]+\.?$/u.test(before) && isTitle(before)
     const besideBefore = before !== undefined && /^\p{L}+$/u.test(before) && together(bare(before), word[1])
     const besideAfter = after !== undefined && !word[2] && /^\p{L}/u.test(after) && together(bare(after), word[1])
     if (titled || besideBefore || besideAfter) words[i] = own.part + word[2]

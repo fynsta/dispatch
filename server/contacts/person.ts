@@ -5,7 +5,7 @@ import { everyOwnAddress } from '../mail/identities.ts'
 import { profileOf, savedContacts } from './saved.ts'
 import { addressesOfProfile, together } from './together.ts'
 import { labelled } from './address-labels.ts'
-import { isRobot, nameOf, workDomain } from '../text/addresses.ts'
+import { addressKey, isRobot, mostOften, nameOf, workDomain } from '../text/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { placeName } from './save-contact.ts'
 import { linkedWith } from './links.ts'
@@ -48,7 +48,7 @@ type Addresses = Set<string | undefined>
 
 /** Everything the person panel shows for `address`. */
 export async function personOf(address: string) {
-  address = address.trim().toLowerCase()
+  address = addressKey(address)
   const accounts = listAccounts()
   const own: Addresses = await everyOwnAddress()
   const profile = (await profileOf(address).catch(() => undefined)) ?? {}
@@ -313,14 +313,6 @@ function meetingsWith(addresses: Iterable<string>, now = new Date()) {
 
 /** A message summary without the fields only the panel reads. */
 const strip = ({ files, zone, ...summary }: Summary & { files?: unknown; zone?: unknown }): Summary => summary
-
-/** The domain of someone's address when it says where they work, which a consumer mail domain doesn't. */
-/** The most frequent name, or ''. */
-function mostOften(names: (string | null | undefined)[]) {
-  const counts = new Map()
-  for (const name of names) if (name?.trim()) counts.set(name.trim(), (counts.get(name.trim()) ?? 0) + 1)
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
-}
 
 /** How a saved contact is named at `address`: its name and the address's label; '' for no saved name or label. */
 const savedName = (profile: Profile | undefined, address: string) => labelled(profile?.name?.trim() ?? '', profile?.labels?.[address])

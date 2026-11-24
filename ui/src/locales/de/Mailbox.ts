@@ -20,6 +20,7 @@ export default {
   'The subject of the message it answers': 'Der Betreff der E-Mail, auf die sie antwortet',
   Message: 'Nachricht',
   'I’m away until Monday and will answer then.': 'Ich bin bis Montag nicht da und antworte dann.',
+  'Only between two days': 'Nur zwischen zwei Tagen',
   From: 'Von',
   Until: 'Bis',
   'Who gets it': 'Wer sie bekommt',

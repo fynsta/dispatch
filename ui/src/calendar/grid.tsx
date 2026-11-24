@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
-import { calendarName, colorOf, eventStyle, HOUR, HOUR_LINES, isAllDay, stateOf, withStayTimes, type ZoneHours } from './calendar'
+import { colorOf } from '../placing'
+import { calendarName, eventStyle, HOUR, HOUR_LINES, isAllDay, movableIn, stateOf, withStayTimes, type ZoneHours } from './calendar'
 import { spanText } from '../times'
 import { zoneName } from '../dates'
 import { msOf, onDay } from '../../../server/text/dates.ts'
 import { EventName } from './EventName'
-import type { Pending } from './eventDrafts'
+import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EmptyMenu } from './EventDetail'
+import type { EventActions } from './Events'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 
@@ -15,9 +17,42 @@ import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
  * What the calendar's views and the day panel beside the mail both draw a day's hours with.
  */
 
+/**
+ * The events of the visible calendars from `from` to `to`, as the calendar's views and the day panel show them: each
+ * one's colour and calendar, which can be moved, and new ones made by a double-click, a click on an hour or a drag.
+ */
+export function useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled }: {
+  from: Date
+  to: Date
+  calendars: CalendarInfo[]
+  accounts: Account[]
+  version: number
+  renamed?: Record<string, string>
+  declinedHidden?: boolean
+  actions: EventActions
+  pending?: Pending | null
+  onSettled?: () => void
+}) {
+  const { occurrences, error } = useOccurrences(from, to, version, renamed, declinedHidden)
+  const list = occurrences ?? []
+  useSettled(list, pending, onSettled)
+  const writable = new Set(writableOf(calendars).map((c) => c.id))
+  return {
+    list,
+    loaded: occurrences !== null,
+    error,
+    ...useCalendarLooks(calendars, accounts),
+    writable,
+    movable: movableIn(writable),
+    onNew: writable.size ? (day: Date) => actions.create(dayDraft(day), true) : undefined,
+    onSlot: (at: Date) => actions.create(slotDraft(at), true),
+    onRange: writable.size ? (start: Date, end: Date) => actions.create(rangeDraft(start, end), true) : undefined,
+  }
+}
+
 /** Loads the occurrences of the visible calendars in a span, reloading when `version` changes. A span loaded before
  * shows what it held then until it has loaded again. */
-export function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
+function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
   const spans = useRef(new Map<string, Occurrence[]>())
   const [last, setLast] = useState<Occurrence[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -47,7 +82,7 @@ export function useFollow(renamed: Record<string, string> | undefined, follow: (
 }
 
 /** Calls `onSettled` once the new event has loaded at its time, so its placeholder can be removed. */
-export function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
+function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
   useEffect(() => {
     if (pending?.made && list.some((o) => msOf(o.start) === msOf(pending.start) && msOf(o.end) === msOf(pending.end))) onSettled?.()
   }, [list, pending?.made])

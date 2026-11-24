@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { forwardInText, quotedHeaderIn, originOf, personIn, shownFirst } from './forwarded.ts'
+import { forwardInText, quotedHeaderIn, originOf, writtenPerson, shownFirst } from './forwarded.ts'
 
-describe('personIn', () => {
+describe('writtenPerson', () => {
   it('reads a name and address as each app writes them', () => {
-    expect(personIn('Anna Becker <Anna@Example.org>')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
-    expect(personIn('Anna Becker [mailto:anna@example.org]')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
-    expect(personIn('"Becker, Anna" <anna@example.org>')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
-    expect(personIn('anna@example.org')).toEqual({ address: 'anna@example.org' })
-    expect(personIn('Anna Becker')).toEqual({ name: 'Anna Becker' })
+    expect(writtenPerson('Anna Becker <Anna@Example.org>')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
+    expect(writtenPerson('Anna Becker [mailto:anna@example.org]')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
+    expect(writtenPerson('"Becker, Anna" <anna@example.org>')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
+    expect(writtenPerson('anna@example.org')).toEqual({ address: 'anna@example.org' })
+    expect(writtenPerson('Anna Becker')).toEqual({ name: 'Anna Becker' })
   })
 })
 
@@ -27,6 +27,9 @@ describe('quotedHeaderIn', () => {
       cc: [{ name: 'Eva Roth', address: 'eva@example.org' }, { name: 'Ben Okafor', address: 'ben@example.org' }],
     })
     expect(quotedHeaderIn(['Von: Anna <anna@example.org>', 'Gesendet: Dienstag, 28. Oktober 2026 09:14', 'An: Lea', 'Betreff: Zimmer'])).toMatchObject({ date: 'Dienstag, 28. Oktober 2026 09:14', subject: 'Zimmer', to: [{ name: 'Lea' }] })
+    expect(quotedHeaderIn(['From: Anna [mailto:anna@example.org]', 'Sent: Tuesday, 28 October 2026 09:14', 'To: Weber, Clara [mailto:clara@example.org]; Tom Berger', 'Subject: Rooms'])).toMatchObject({
+      to: [{ name: 'Clara Weber', address: 'clara@example.org' }, { name: 'Tom Berger' }],
+    })
   })
 
   it('needs fields, one of them who it was from', () => {

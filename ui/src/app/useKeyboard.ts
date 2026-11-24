@@ -3,7 +3,7 @@ import { commanded, lookup, type Place } from '../../../server/keys.ts'
 import { asCommand, composingKey, inField, keyOf } from '../keys'
 import { runsOnce } from './actions'
 import { useData } from './data'
-import { keyPlace } from './sections'
+import { placesHere } from './sections'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
@@ -38,11 +38,11 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       // The second key of a sequence (I after G) completes it, whatever it is.
       const key = sequence.current && Date.now() < sequence.current.until ? `${sequence.current.key} ${pressed}` : pressed
       sequence.current = null
-      const place = keyPlace(section, Boolean(openThread))
+      const places = placesHere(section, Boolean(openThread), besideList)
+      const [place] = places
       const ctrl = asCommand(key)
-      // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) also work, after the reading keys.
       const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
-      const found = keyIn(place) ?? (place === 'reading' && besideList ? keyIn('list') : undefined)
+      const found = places.map(keyIn).find((id) => id != null)
       const typing = inField(e.target)
       // With ⌘ or ⌃: the palette opens over anything, settings over anything but the composer, the sidebar toggles from a field too.
       if (found === 'palette' && (commanded(key) || !(composing || typing))) {

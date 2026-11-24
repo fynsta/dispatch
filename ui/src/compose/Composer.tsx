@@ -159,7 +159,7 @@ export function Composer(props: Props) {
   const questions = usePreSendQuestions({
     draft, setDraft, asking, setAsking, own, fromAddress: security.fromAddress, ownAddresses: senders.map((s) => s.email.toLowerCase()), nudges,
     arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
-    unencryptable: security.unencryptable, body, subject, files: files.files,
+    unencryptable: security.unencryptable, body, subject, pickFiles: files.picker.open,
   })
   const { addressed, concern, fixNudge, backTo } = questions
 
@@ -294,7 +294,6 @@ export function Composer(props: Props) {
     if (composingKey(e)) return
     // ⌘D dictates; while listening, Esc stops dictation instead of closing the message.
     if (!writing && d.key(e)) return e.preventDefault(), e.stopPropagation()
-    if (d.phase !== 'idle' && e.key === 'Escape') return e.preventDefault(), e.stopPropagation(), d.stop()
     // ⌘J right after dictating tidies up the dictated text.
     const pressed = composerKey(e)
     const is = (...ids: (keyof typeof COMPOSING)[]) => ids.some((id) => COMPOSING[id] === pressed)

@@ -18,6 +18,7 @@ import type { Account } from '../accounts/accounts.ts'
 import { describeFilter } from './filterwords.ts'
 import { tokens } from '../query.ts'
 import * as mailFolders from './folders.ts'
+import { ATTACHED } from './messages.ts'
 
 /*
  * The filters that sort new mail (and the auto-reply, autoreply.ts), stored with the account's mail on the host, so they
@@ -483,7 +484,7 @@ export function sieveScript(
         const text = sieve.quote(key ? raw.replace(/^-/, '') : value)
         return `${negated ? 'not ' : ''}anyof (header :contains "subject" ${text}, body :text :contains ${text})`
       })) : []),
-      when.attachment && `header :contains "content-type" "multipart/mixed"`,
+      when.attachment && `header :contains "content-type" "${ATTACHED}"`,
     ].filter(Boolean)
     const flags = [then.read && '\\\\Seen', then.star && '\\\\Flagged'].filter(Boolean)
     // Without a Spam folder, mail that would go there goes to Trash.

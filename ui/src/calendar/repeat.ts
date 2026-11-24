@@ -1,4 +1,4 @@
-import { byDayOf, clamped, endOf, ruleOfParts, ruleParts, WEEKDAYS, withoutEnd } from '../../../server/calendar/rrule.ts'
+import { byDayOf, clamped, endOf, ruleOfParts, ruleParts, weekdayPosition, WEEKDAYS, withoutEnd } from '../../../server/calendar/rrule.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey, dayOf } from '../../../server/text/dates.ts'
 import { language, listed, locale, t, tn } from '../i18n'
@@ -29,7 +29,7 @@ export const sameRule = (a: string, b: string, start: Date) => plain(a, start) =
 /** The repeat options offered for something starting `start`, as [rule, label]. The nth weekday of the month becomes "last" when it is. */
 export function repeatChoices(start: Date): [string, string][] {
   const code = WEEKDAYS[start.getDay()]
-  const nth = start.getDate() + 7 > new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate() && start.getDate() > 28 ? -1 : Math.ceil(start.getDate() / 7)
+  const { nth } = weekdayPosition(dayKey(start))
   const rules = ['FREQ=DAILY', `FREQ=WEEKLY;BYDAY=${WORKDAYS}`, 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', `FREQ=MONTHLY;BYDAY=${nth > 4 ? -1 : nth}${code}`, 'FREQ=YEARLY']
   return rules.map((rule) => [rule, repeatText(rule, { start })])
 }

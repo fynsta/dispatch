@@ -5,6 +5,7 @@ import { shown } from '../keys'
 import { named } from '../components/Palette'
 import { idsOf, labelsOn, many, type Thread } from '../mail/threads'
 import { folderAt } from '../mail/folders'
+import { feedsCannot } from '../mail/threadFacts'
 import { sameName } from '../../../server/text/fold.ts'
 import { useData } from './data'
 import { useList } from './listing'
@@ -17,18 +18,16 @@ type Relabelling = { add: string[]; remove: string[] }
 
 /**
  * Gmail's labels on conversations: L's palette of them, adding and taking them off with Z to undo, and how the list and
- * reader show them. `asksFirst`, `nextAfter` and `feedsCannot` are triage's, so labelling asks and moves on as it does.
+ * reader show them. `asksFirst` and `nextAfter` are triage's, so labelling asks and moves on as it does.
  */
 export function useLabels({
   isGmail,
   asksFirst,
   nextAfter,
-  feedsCannot,
 }: {
   isGmail: (accountId?: string) => boolean
   asksFirst: (list: Thread[], title: string, confirm: string, run: () => void) => boolean
   nextAfter: (leaving: Set<Thread>) => Thread | undefined
-  feedsCannot: (list: Thread[], saying: string) => boolean
 }) {
   const { folders, makeFolder, notify, k, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
@@ -47,7 +46,7 @@ export function useLabels({
    * list just fetched, before it reaches `folders`.
    */
   function chooseLabels(list: Thread[], known: Record<string, Folder[]> = folders) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'))) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'), notify)) return
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to label them.'))
     const [accountId] = accountIds

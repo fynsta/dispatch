@@ -1,4 +1,5 @@
 import { decodeEntities, parseHtml } from './html.ts'
+import { isDayOf } from './dates.ts'
 
 /*
  * Reads the schema.org items that senders embed in HTML for Gmail, as JSON-LD or microdata: ViewAction (actions.ts),
@@ -56,8 +57,7 @@ export function wall(value: unknown): string | null {
   const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/)
   if (!match) return null
   const [, y, mo, d, h, mi] = match
-  const day = new Date(Date.UTC(+y, +mo - 1, +d))
-  if (day.getUTCMonth() !== +mo - 1 || day.getUTCDate() !== +d) return null
+  if (!isDayOf(+y, +mo, +d)) return null
   if (h == null) return `${y}-${mo}-${d}`
   return +h < 24 && +mi < 60 ? `${y}-${mo}-${d}T${h}:${mi}` : null
 }

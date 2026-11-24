@@ -1,7 +1,7 @@
 // Parses, checks and writes RRULE values. Shared by the server (events, tasks) and the window's calendar, so it imports
 // only modules the window reads too.
 import { dayOfWall, knownZone, localTimeIn, wallMs } from '../text/zones.ts'
-import { hereZone } from '../text/dates.ts'
+import { daysIn, hereZone } from '../text/dates.ts'
 
 /**
  * Splits a rule into its parts by name, in order, with names and values uppercased and any `RRULE:` prefix dropped.
@@ -85,6 +85,12 @@ export const byDayOf = (value: string | null | undefined) =>
     .map((day) => day.match(/^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/))
     .filter((m) => m != null)
     .map(([, nth, day]) => ({ nth: nth ? +nth : 0, weekday: WEEKDAYS.indexOf(day) }))
+
+/** Where a day (YYYY-MM-DD) falls among its month's days of that weekday: the `nth`, and whether it is the `last`. */
+export function weekdayPosition(day: string) {
+  const [year, month, date] = day.split('-').map(Number)
+  return { nth: Math.ceil(date / 7), last: date + 7 > daysIn(year, month - 1) }
+}
 
 /** A rule without its COUNT or UNTIL. */
 export const withoutEnd = (rule: string) => ruleOfParts(Object.fromEntries(Object.entries(ruleParts(rule)).filter(([name]) => name !== 'COUNT' && name !== 'UNTIL')))

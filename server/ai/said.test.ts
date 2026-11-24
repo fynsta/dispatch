@@ -53,6 +53,8 @@ describe('reading what was said', () => {
     ['gestern abend', 'after:2026-10-20 before:2026-10-21'],
     ['the day before yesterday', 'after:2026-10-19 before:2026-10-20'],
     ['vorgestern', 'after:2026-10-19 before:2026-10-20'],
+    ['heute abends', 'after:2026-10-21 before:2026-10-22'],
+    ['in den letzten fünf Tagen', 'newer_than:5d'],
     ['tomorrow', 'after:2026-10-22 before:2026-10-23'],
     ['morgen', 'after:2026-10-22 before:2026-10-23'],
     ['übermorgen', 'after:2026-10-23 before:2026-10-24'],

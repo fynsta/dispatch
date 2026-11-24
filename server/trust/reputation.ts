@@ -5,7 +5,7 @@ import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import type { ParsedMail } from 'mailparser'
 import { parseHtmlFragment, linksIn } from '../text/html.ts'
-import { addressesIn, linkableTexts } from '../mail/markdown.ts'
+import { linkableTexts, urlsIn } from '../text/links.ts'
 import type { LinkSafety } from '../api/trust.js'
 import type { Message } from '../api/mail.js'
 import { settings } from '../settings.ts'
@@ -147,7 +147,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
   function match(parsed: ParsedMail) {
     if (!enabled || !usable()) return []
     const { html, text } = parsed
-    const written = html ? linkableTexts(parseHtmlFragment(html)).flatMap((node) => addressesIn(node.nodeValue!)) : addressesIn(text ?? '')
+    const written = html ? linkableTexts(parseHtmlFragment(html)).flatMap((node) => urlsIn(node.nodeValue!)) : urlsIn(text ?? '')
     return matchUrls(new Set([...(html ? linksIn(html).map((link) => link.href) : []), ...written]))
   }
   function matchUrls(hrefs: Iterable<string>) {

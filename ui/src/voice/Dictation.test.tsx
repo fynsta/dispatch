@@ -168,7 +168,7 @@ describe('dictating a message', () => {
   })
 
   it('listens in the language of what is answered', async () => {
-    open({ to: 'anna@example.org', quote: '<p>Hallo, kannst du am Donnerstag? Ich bringe die Folien mit, wenn du willst.</p>', inReplyTo: '<1@x>' })
+    open({ to: 'anna@example.org', quote: '<p>Hallo, kannst du am Donnerstag? Ich bringe die Folien mit, wenn du willst, und dann besprechen wir alles in Ruhe.</p>', inReplyTo: '<1@x>' })
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('DE'))
     expect(ear.started[0].language).toBe('de')

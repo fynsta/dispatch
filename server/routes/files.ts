@@ -4,10 +4,11 @@ import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import { backup } from '../mail/backup.ts'
 import { lookOf } from '../mail/filekinds.ts'
-import { emlName, hand, mboxEntry, messagesIn, taken } from '../mail/mailfiles.ts'
-import { fileName } from '../text/filenames.ts'
+import { emlName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
+import { expiring } from '../expiring.ts'
+import { messageFileName } from '../text/filenames.ts'
 import { accountName } from '../accounts/names.ts'
-import { saveFiles } from '../mail/save-files.ts'
+import { saveFiles } from '../freshFile.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
 import { language, t } from '../text/words.ts'
 import { dayKey } from '../text/dates.ts'
@@ -17,6 +18,23 @@ import type { App, MessageAt } from '../api/files.js'
 import * as mailMessages from '../mail/messages.ts'
 import { importInto } from '../mail/importing.ts'
 import * as mailFolders from '../mail/folders.ts'
+
+type Chosen = { accountId: string; folder: string; uid: number }[]
+
+// Mail dragged out of the window to the Finder is fetched by the browser without a token, so what the window hands over
+// is served by its random ID alone, once (macOS records where a download came from), within the hour.
+const handed = expiring<string, Chosen>(60 * 60_000)
+
+/** Whether messages wait under `id` to be fetched as a file. */
+export const isHanded = (id: string) => handed.get(id) !== undefined
+
+/** The messages handed under `id`, which are then no longer to be had. */
+function taken(id: string) {
+  const items = handed.get(id)
+  if (!items) throw refusal(404, t('Those messages are no longer to be had. Save them again.'))
+  handed.delete(id)
+  return items
+}
 
 /** The page to print or save as PDF, as the window's print.ts made it, with the addresses it may load from the web. */
 const page = (body: { html?: unknown; allowed?: unknown }): [html: string, allowed: string[]] => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
@@ -47,7 +65,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
 
   // Messages chosen to save as a file, under an ID from the window, since there may be more than a URL can carry.
   app.post('/api/mbox', (req, res) => {
-    hand(String(req.body.selection), req.body.items)
+    handed.set(String(req.body.selection), req.body.items)
     res.json({})
   })
 
@@ -56,7 +74,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
   app.get('/api/mbox', async (req, res) => {
     const items: { accountId?: string; folder?: string; uid?: number }[] = req.query.selection ? taken(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
     const groups = Map.groupBy(items, (item) => JSON.stringify([item.accountId, item.folder]))
-    inert(res).attachment(fileName(req.query.name, 'mbox', t('Message'))).type('application/mbox')
+    inert(res).attachment(messageFileName(req.query.name, 'mbox', t)).type('application/mbox')
     try {
       for (const [key, group] of groups) {
         const [accountId, folder] = JSON.parse(key)

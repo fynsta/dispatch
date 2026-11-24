@@ -1,5 +1,6 @@
 import { MAIL_COLOURS } from './mailColours'
 import { clamp } from '../../../server/numbers.ts'
+import { rgbOfHsl } from '../../../server/colors.ts'
 
 /**
  * Converts HTML mail to the dark scheme, like Apple Mail and Outlook: light backgrounds turn dark and dark text and
@@ -108,9 +109,7 @@ function parse(token: string): Rgba | null {
   }
   const [h, s, l] = [parseFloat(parts[0]), number(parts[1], 1), number(parts[2], 1)]
   if ([h, s, l, alpha].some(Number.isNaN)) return null
-  const k = (n: number) => (n + h / 30) % 12
-  const f = (n: number) => l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))
-  return [f(0), f(8), f(4), alpha]
+  return [...rgbOfHsl(h, s, l), alpha]
 }
 
 function hex(digits: string): Rgba | null {

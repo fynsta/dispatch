@@ -1,5 +1,5 @@
 import type { Person } from '../api/mail.js'
-import { nameOf } from '../text/addresses.ts'
+import { isAddress, nameOf, personIn, typedRecipients } from '../text/addresses.ts'
 import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { QUOTES, RULE_LINE, forwardSubject, forwardedStart, isBlank, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
 
@@ -20,29 +20,19 @@ type Field = { label: string; value: string; line: number }
 /** Cheap pre-check: whether the HTML or text could contain a forward, so other mail isn't searched further. */
 export const mayForward = (mail: string, subject = ''): boolean => forwardSubject(subject) || wordsFor('forward', LANGUAGES).test(mail)
 
-/** Parses a person from a header value: `Anna <anna@x>`, Outlook's `Anna [mailto:anna@x]`, or a bare address. */
-export function personIn(value: string): Person {
-  const address = (value.match(/[<[](?:mailto:)?([^\s<>[\]]+@[^\s<>[\]]+)[>\]]/i)?.[1] ?? value.match(/[^\s<>"',;:[\]]+@[^\s<>"',;[\]]+/)?.[0])?.toLowerCase()
-  const name = nameOf(value.replace(/[<[][^<>[\]]*[>\]]/g, ''), address)
-  return { ...(name && { name }), ...(address && { address }) }
+/** Someone a header's value names, by what it gives of their name and address. */
+export function writtenPerson(value: string): Person {
+  const { name, address } = personIn(value)
+  if (isAddress(address)) return { ...(name && { name }), address }
+  const named = nameOf(value)
+  return named ? { name: named } : {}
 }
 
-/**
- * Everyone in a field, split at semicolons outside quotes and brackets as Outlook separates them, or else at commas; a
- * piece without an address is the start of the next one's name, as in Outlook's `Weber, Clara <clara@x>`.
- */
-function peopleListed(value: string): Person[] {
-  const pieces = value.match(value.includes(';') ? /(?:"[^"]*"|<[^>]*>|\[[^\]]*\]|[^;])+/g : /(?:"[^"]*"|<[^>]*>|\[[^\]]*\]|[^,])+/g) ?? []
-  const people: string[] = []
-  let name = ''
-  for (const piece of pieces) {
-    const one = name ? `${name},${piece}` : piece
-    name = one.includes('@') ? '' : one
-    if (!name) people.push(one)
-  }
-  if (name) people.push(...name.split(','))
-  return people.map((one) => personIn(one.trim())).filter((p) => p.name || p.address)
-}
+/** Everyone in a field, read as typed recipients are, with Outlook's `[mailto:…]` as an `<address>`. */
+const peopleListed = (value: string): Person[] =>
+  typedRecipients(value.replace(/\[mailto:([^\]]*)\]/gi, '<$1>'))
+    .map(writtenPerson)
+    .filter((p) => p.name || p.address)
 
 /**
  * Whether `line` is the wrapped rest of the field above it: an address list, or Outlook's date with its time zone's
@@ -81,7 +71,7 @@ export function quotedHeaderIn(lines: string[]): (ForwardHeader & { end: number 
   const cc = fields.find((f) => f !== from && labelIs('cc', f))
   const to = fields.find((f) => f !== from && f !== date && f !== subject && f !== cc)
   return {
-    from: personIn(from.value),
+    from: writtenPerson(from.value),
     date: date?.value ?? '',
     subject: subject?.value ?? '',
     to: to ? peopleListed(to.value) : [],

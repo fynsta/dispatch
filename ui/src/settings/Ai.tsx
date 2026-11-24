@@ -5,7 +5,10 @@ import { locale, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { useCalled } from '../useCalled'
 import { Group, Hint, Switch } from '../components/Controls'
-import { answering, CheckedLine, KeyField, ModelField, OPENAI, useSaving, type Checked, type Provider } from './ProviderFields'
+import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
+import { useWork } from '../useWork'
+import { Kbd } from '../components/Kbd'
+import { AI_PROVIDERS } from '../../../server/ai/providers.ts'
 import type { SectionEntry } from './sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AiCatalog, AiChanges, AiProvider, AiState } from '../../../server/api/ai.js'
@@ -22,13 +25,6 @@ export const aiSection: SectionEntry = {
     { label: phrase('Accounts AI may read'), also: 'ai privacy mail sent provider left out' },
     { label: phrase('This month'), also: 'ai cost price tokens usage spend' },
   ],
-}
-
-const PROVIDERS: Record<AiProvider, Provider> = {
-  anthropic: { name: 'Anthropic', keys: 'https://console.anthropic.com/settings/keys', looks: 'sk-ant-…' },
-  openai: OPENAI,
-  gemini: { name: 'Google Gemini', keys: 'https://aistudio.google.com/apikey', looks: 'AIza…' },
-  other: { name: phrase('Other') },
 }
 
 export const OFF: AiState = {
@@ -54,9 +50,10 @@ export const OFF: AiState = {
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
   const [catalog, setCatalog] = useState<AiCatalog | null>(null)
   const [checked, setChecked] = useState<Checked | null>(null)
-  const { error, save } = useSaving((changes: AiChanges) => call('PUT /api/ai', changes), onChange)
+  const { error, run } = useWork()
+  const save = (changes: AiChanges) => run(async () => onChange(await call('PUT /api/ai', changes)))
   const tabs = useId()
-  const provider = state.provider ? PROVIDERS[state.provider] : null
+  const provider = state.provider ? AI_PROVIDERS[state.provider] : null
   const reachable = state.on && !!state.provider && (state.provider === 'other' ? !!state.url : !!state.key)
 
   // A different provider has different models and its own key to check.
@@ -83,7 +80,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   // The model a family name currently stands for: the server's answer after each change, else looked up in the catalog.
   const resolvedOf = (value: string | null, which: 'model' | 'quick') =>
     state.resolved[which] ?? catalog?.families.find((f) => f.name.toLowerCase() === value?.trim().toLowerCase())?.id ?? null
-  const order = Object.keys(PROVIDERS) as AiProvider[]
+  const order = Object.keys(AI_PROVIDERS) as AiProvider[]
 
   // ← and → move between tabs.
   function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
@@ -105,7 +102,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
         <span className="ai-enable-text">
           <strong>{t('Enable AI features')}</strong>
           <span className="muted small">
-            {tx('With your own key. Only what you ask about is sent, when you press {key}.', { key: <kbd key="key">{shown('⌘J')}</kbd> })}
+            {tx('With your own key. Only what you ask about is sent, when you press {key}.', { key: <Kbd key="key" keys="⌘J" /> })}
           </span>
         </span>
         <input type="checkbox" role="switch" checked={state.on} onChange={(e) => save({ on: e.target.checked })} />
@@ -137,7 +134,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
                   tabIndex={p === (state.provider ?? order[0]) ? 0 : -1}
                   onClick={() => p !== state.provider && save({ provider: p })}
                 >
-                  {t(PROVIDERS[p].name)}
+                  {t(AI_PROVIDERS[p].label ?? AI_PROVIDERS[p].name)}
                 </button>
               ))}
             </div>

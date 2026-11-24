@@ -3,31 +3,27 @@ import { matchesTask } from '../../../server/query.ts'
 import { isDueBy, timed } from '../../../server/tasks/due.ts'
 import { addDays, dayKey, daysBetween, MORNING, msOf, on, sameDay, startOfDay } from '../../../server/text/dates.ts'
 import { t } from '../i18n'
+import { phrase } from '../../../server/text/i18n.ts'
 import { repeatText } from '../calendar/repeat'
-import { placeFor } from '../calendar/calendar'
+import { placeFor } from '../placing'
 import { computer } from '../platform'
 import { store, stored } from '../stored'
 import { dayText, describe, fixedDay, monthText, nextWeek, thisEvening, thisWeekend } from '../times'
 import type { TaskLine } from '../typedTimes'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
-import { phrase } from '../../../server/text/i18n.ts'
 
 /*
  * Task grouping and display helpers (see TASKS.md): which tasks each view mode shows and how, and how a task's due day,
  * list and color are presented. Shared by the Tasks view and the mail side.
  */
 
-/** The Tasks view modes, ⌘1 to ⌘6. */
-export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'lists' | 'starred' | 'done'
-export const TASK_MODES: { mode: TaskMode; label: string }[] = [
-  { mode: 'today', label: phrase('Today') },
-  { mode: 'upcoming', label: phrase('Upcoming') },
-  { mode: 'anytime', label: phrase('Anytime') },
-  { mode: 'lists', label: phrase('Lists') },
-  { mode: 'starred', label: phrase('Starred') },
-  { mode: 'done', label: phrase('Done') },
-]
+/** The Tasks view modes, in the order of their keys, ⇧⌘1 to ⇧⌘6, whose shortcuts (`tasks-<mode>`) name them. */
+export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'starred' | 'done' | 'lists'
+/** What a list whose server can't be reached says. */
+export const WAITING = phrase('What you change in it waits until its server can be reached.')
+
+export const TASK_MODES: { mode: TaskMode }[] = [{ mode: 'today' }, { mode: 'upcoming' }, { mode: 'anytime' }, { mode: 'starred' }, { mode: 'done' }, { mode: 'lists' }]
 
 /** A heading with its tasks: `late` marks the overdue group, `done` holds completed tasks folded away, `later` those without a day to plan in. */
 export type TaskGroup = { key: string; label: string; detail?: string; late?: boolean; list?: TaskList; tasks: Task[]; done?: Task[]; later?: Task[] }

@@ -1,3 +1,6 @@
+/** Characters that show nothing: zero-width spaces and joiners, direction marks, soft hyphens and the byte order mark. */
+export const INVISIBLE = /[͏­​-‏⁠﻿]/g
+
 /** `text` as a regular expression matches it, its special characters escaped. */
 export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

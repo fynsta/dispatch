@@ -7,7 +7,9 @@
  * structure and a stored draft reads back unchanged.
  */
 import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model'
-import { BARE_ADDRESS, HEADING, inline as inlineHtml, isBold, isItalic, LIST_ITEM, QUOTED } from '../../../server/mail/markdown.ts'
+import { ESCAPABLE, HEADING, inline as inlineHtml, LIST_ITEM, markdownBlocks, markdownHref, pictureMarkdown, QUOTED, type MarkdownBlock } from '../../../server/mail/markdown.ts'
+import { isBold, isItalic } from '../../../server/text/emphasis.ts'
+import { URL_PATTERN } from '../../../server/text/links.ts'
 
 /** A Markdown change: `from`–`to` is replaced by `insert`, then `select` (offsets in the resulting Markdown) is selected. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] }
@@ -113,45 +115,22 @@ function inline(text: string, strict = false): Node[] {
   return nodes
 }
 
-function blocks(lines: string[]): Node[] {
-  const out: Node[] = []
-  let i = 0
-  while (i < lines.length) {
-    const line = lines[i]
-    if (QUOTED.test(line)) {
-      const quoted: string[] = []
-      while (i < lines.length && QUOTED.test(lines[i])) quoted.push(lines[i++].replace(/^ {0,3}> ?/, ''))
-      out.push(blockquote.create(null, blocks(quoted)))
-    } else if (HEADING.test(line)) {
-      const [, marks, text] = line.match(HEADING)!
-      out.push(heading.create({ level: marks.length }, inline(text)))
-      i++
-    } else if (LIST_ITEM.test(line)) {
-      const [, indent, marker] = line.match(LIST_ITEM)!
-      const ordered = /\d/.test(marker)
-      const items: string[][] = []
-      while (i < lines.length) {
-        const item = lines[i].match(LIST_ITEM)
-        if (item && item[1].length <= indent.length && /\d/.test(item[2]) === ordered) items.push([lines[i++].slice(item[0].length)])
-        else if (lines[i].trim() && lines[i].startsWith(`${indent} `) && !(item && item[1].length <= indent.length)) items.at(-1)!.push(lines[i++].slice(indent.length).replace(/^ {1,4}/, ''))
-        else break
-      }
-      const content = items.map((lines) => {
-        const inside = blocks(lines)
-        return list_item.create(null, inside[0]?.type === paragraph ? inside : [paragraph.create(), ...inside])
-      })
-      out.push(ordered ? ordered_list.create({ order: parseInt(marker) }, content) : bullet_list.create(null, content))
-    } else {
-      out.push(paragraph.create(null, inline(line)))
-      i++
-    }
-  }
-  return out
+function nodesOf(blocks: MarkdownBlock[]): Node[] {
+  return blocks.map((block) => {
+    if (block.kind === 'quote') return blockquote.create(null, nodesOf(block.blocks))
+    if (block.kind === 'heading') return heading.create({ level: block.level }, inline(block.text))
+    if (block.kind === 'line') return paragraph.create(null, inline(block.text))
+    const content = block.items.map((blocks) => {
+      const inside = nodesOf(blocks)
+      return list_item.create(null, inside[0]?.type === paragraph ? inside : [paragraph.create(), ...inside])
+    })
+    return block.ordered ? ordered_list.create({ order: block.start }, content) : bullet_list.create(null, content)
+  })
 }
 
 /** Parses Markdown into the editor's document. */
 export function parseMarkdown(markdown: string): Node {
-  const content = blocks((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'))
+  const content = nodesOf(markdownBlocks(markdown))
   return schema.node('doc', null, content.length ? content : [paragraph.create()])
 }
 
@@ -211,7 +190,8 @@ const ranked = (marks: readonly Mark[]) => marks.filter((m) => m.type.name !== '
 // A `_` between two of these never formats (snake_case); next to another `_` it can (__init__).
 const WORD = /[\p{L}\p{N}]/u
 /** A web address and nothing else. */
-export const BARE = new RegExp(`^${BARE_ADDRESS}$`)
+export const BARE = new RegExp(`^${URL_PATTERN}$`)
+const ESCAPED = new RegExp(ESCAPABLE)
 
 type Piece = { node: Node; pm: number; marks: Mark[]; text?: string; code: boolean }
 type Style = { em: string; strong: string }
@@ -358,8 +338,7 @@ export function serialize(doc: Node): Written {
       }
       if (!piece.text) {
         if (piece.node.type.name === 'image') {
-          const { src, alt } = piece.node.attrs
-          markdown += `![${String(alt).replace(/[[\]]/g, '')}](${markdownHref(src)})`
+          markdown += pictureMarkdown(String(piece.node.attrs.alt), piece.node.attrs.src)
         } else if (piece.node.type === schema.nodes.hard_break) {
           // Only present in pasted content before `normalized` runs.
           text += '\n'
@@ -379,7 +358,7 @@ export function serialize(doc: Node): Written {
       const chars = piece.text
       const following = nextPiece?.text?.[0] ?? ''
       // A bare web address is sent as a link whole, so nothing inside it is escaped (the backslashes would end up in the URL).
-      const addresses = inLink ? [] : [...chars.matchAll(new RegExp(BARE_ADDRESS, 'g'))].map((m) => [m.index, m.index + m[0].length])
+      const addresses = inLink ? [] : [...chars.matchAll(new RegExp(URL_PATTERN, 'g'))].map((m) => [m.index, m.index + m[0].length])
       const inAddress = (at: number) => addresses.some(([start, end]) => at >= start && at < end)
       // Leading spaces form a piece of their own but must not stop list, quote and heading syntax from being escaped.
       const before = markdown.slice(lineStart)
@@ -391,7 +370,7 @@ export function serialize(doc: Node): Written {
         if (at === leading) return true
         if (inAddress(at)) return false
         if (char === '*'|| char === '`') return true
-        if (char === '\\') return /[\\`*_[\]()#+\-.!>~]/.test(next || '\\')
+        if (char === '\\') return ESCAPED.test(next || '\\')
         if (char === '~') return prev === '~' || next === '~'
         if (char === '_') return !WORD.test(prev || ' ') || !WORD.test(next || ' ')
         if (char === ']') return inLink || next === '('
@@ -435,7 +414,7 @@ function endOf(pieces: Piece[], i: number, mark: Mark) {
 export function plainAsMarkdown(text: string) {
   const runs = (line: string) =>
     line
-      .split(new RegExp(`(${BARE_ADDRESS})`))
+      .split(new RegExp(`(${URL_PATTERN})`))
       .flatMap((run, i) => (!run ? [] : i % 2 ? [schema.text(run, [schema.marks.link.create({ href: run })])] : [schema.text(run)]))
   const lines = text.replace(/\r\n?/g, '\n').split('\n').map((line) => paragraph.create(null, runs(line)))
   return serialize(schema.node('doc', null, lines)).markdown
@@ -443,14 +422,12 @@ export function plainAsMarkdown(text: string) {
 
 /** Offset of the character to escape when a line starts like a list item, quote or heading; -1 if it doesn't. */
 function lineSyntax(line: string) {
-  const list = line.match(/^( *)([-+]|\d{1,9}[.)])(\s|$)/)
+  // A space after it, as the line's next piece may bring, would make the mark at its end take effect.
+  const spaced = `${line} `
+  const list = spaced.match(LIST_ITEM)
   if (list) return list[1].length + list[2].length - 1
-  const other = line.match(/^( {0,3})(>|#{1,3}(?:[ \t]|$))/)
-  return other ? other[1].length : -1
+  return QUOTED.test(spaced) ? spaced.indexOf('>') : HEADING.test(spaced) ? spaced.indexOf('#') : -1
 }
-
-/** A URL for use inside Markdown `(…)`, percent-encoding whitespace, `)` and `>`. */
-const markdownHref = (href: string) => String(href).replace(/[\s)>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 
 /**
  * The Markdown (or text, depending on `anchors`) offset for document position `pm`. At a boundary between two runs

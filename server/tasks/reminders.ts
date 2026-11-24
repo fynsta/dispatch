@@ -10,7 +10,7 @@ import type { ListRow } from './db.ts'
 import { DONE_SHOWN } from './due.ts'
 
 /*
- * Apple's Reminders on macOS through EventKit. native/reminders.swift is built into the app as dispatch-reminders, and
+ * Apple's Reminders on macOS through EventKit. native/reminders/ is built into the app as dispatch-reminders, and
  * this module runs it once per request. iCloud keeps Reminders out of CalDAV, so EventKit is the only way in. macOS
  * asks the user once whether Dispatch may access them.
  *

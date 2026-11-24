@@ -1,7 +1,7 @@
 // What the scripts that make Dispatch's data files from others' data share: fetching it, its checksum, and writing the
 // file with where it came from and its licence at the top.
 import { createHash } from 'node:crypto'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 
 /** The answer from `url`, which must be ok within `ms`. */
 export async function fetched(url, { ms = 60_000, headers = {} } = {}) {
@@ -10,7 +10,13 @@ export async function fetched(url, { ms = 60_000, headers = {} } = {}) {
   return response
 }
 
+/** The text of `file`, a local copy given on the command line, or else of the answer from `url`, fetched with `options` as `fetched` takes them. */
+export const textFrom = async (file, url, options) => (file ? readFile(file, 'utf8') : (await fetched(url, options)).text())
+
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+
+/** Today as YYYY-MM-DD, in UTC, for the day data was observed. */
+export const today = () => new Date().toISOString().slice(0, 10)
 
 /** Writes the module `file` (a URL) that `script` made: `notice` (source and licence) in a comment kept by bundlers, then `body`. */
 export const writeGenerated = (file, script, notice, body) =>

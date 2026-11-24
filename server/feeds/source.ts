@@ -1,12 +1,10 @@
-import { settings } from '../settings.ts'
-import { sectionOn } from '../sections.ts'
+import { isOn } from '../settings.ts'
 import { addSource, type MessageOptions, type Source } from '../mail/sources.ts'
 import type { Message } from '../api/mail.js'
 import * as store from './store.ts'
 import { FEEDS } from '../mail/listed.ts'
 import * as reading from './reading.ts'
 
-export const feedsOn = () => sectionOn(settings(), 'feeds')
 
 const feedSource: Source = {
   id: FEEDS,
@@ -25,4 +23,4 @@ const feedSource: Source = {
   restore: async (move) => reading.restore(move),
 }
 
-addSource(feedSource, () => feedsOn() && store.list().length > 0)
+addSource(feedSource, () => isOn('feeds') && store.list().length > 0)

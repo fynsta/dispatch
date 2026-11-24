@@ -15,6 +15,19 @@ export const keyAt = (id: string) => (hasSecret(id) ? getSecret(id) : null)
 /** Keeps `key` under `id`, or removes it when empty. */
 export const keepKey = (id: string, key: string) => (key.trim() ? setSecret(id, key.trim()) : removeSecret(id))
 
+/** A key as Settings shows it: its last four characters. */
+export const lastFour = (key: string | null) => (key ? key.slice(-4) : null)
+
+/** The header that gives a provider `key`, none without one. */
+export const bearer = (key: string | null): Record<string, string> => (key ? { authorization: `Bearer ${key}` } : {})
+
+/** The models a server speaking OpenAI's API at `base` lists for `key`. */
+export async function listModels(asked: Asked, base: string, key: string | null): Promise<{ id: string; created?: number }[]> {
+  const response = await reach(asked, base, `${base}/models`, { headers: bearer(key) })
+  if (!response.ok) throw await refused(asked, response)
+  return (await response.json()).data ?? []
+}
+
 /** The address a provider is asked at: the one given for a server, else its own, without a trailing slash. */
 export const baseOf = (given: string | undefined, own: string | undefined) => (given?.trim() || own || '').replace(/\/+$/, '')
 

@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useCalled } from '../useCalled'
+import { Suggestions } from '../components/Suggestions'
 
 /** The editor's place field, with place suggestions while typing; ↵ or Tab accepts the highlighted one. */
 export function PlaceInput({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder: string }) {
@@ -40,15 +41,9 @@ export function PlaceInput({ value, onChange, label, placeholder }: { value: str
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
       />
-      {matches.length > 0 && (
-        <span className="suggestions" role="listbox">
-          {matches.map((place, i) => (
-            <span key={place} role="option" aria-selected={i === index} className="suggestion" data-selected={i === index || undefined} onMouseDown={(e) => (e.preventDefault(), pick(place))} onMouseEnter={() => setIndex(i)}>
-              {place}
-            </span>
-          ))}
-        </span>
-      )}
+      <Suggestions items={matches} index={index} keyOf={(place) => place} onIndex={setIndex} onPick={pick}>
+        {(place) => place}
+      </Suggestions>
     </span>
   )
 }

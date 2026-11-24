@@ -91,7 +91,7 @@ export function AdvancedSettings({
  * accounts it names that aren't here; their part is skipped until they are added and the file is imported again.
  */
 function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
-  const { busy, error, imported, button } = useImport(async (text) => {
+  const { busy, error, imported, button } = useImport({ label: t('Import'), kind: t('Settings file'), accept: '.json,application/json' }, async (text) => {
     const result = await call('POST /api/settings/file', { text })
     onImported?.(result.shown)
     return result
@@ -102,7 +102,7 @@ function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }
       <div className="stacked inline">
         <span>{t('Settings file')}</span>
         <span className="settings-file-actions">
-          {button(t('Import'), t('Settings file'), '.json,application/json')}
+          {button}
           <a className="ghost" href={settingsFileUrl()} download={t('Dispatch settings.json')}>
             <Download size={15} /> {t('Export')}
           </a>

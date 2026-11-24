@@ -45,7 +45,7 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 
 ## Signed and encrypted mail (S/MIME and PGP)
 
-**When:** done, for S/MIME and PGP: checking signatures, opening encrypted mail, signing, and encrypting what you send, with S/MIME keys used where they are in the Keychain (`native/keychain.swift`, through the Security framework, not `security cms`, which can't open enveloped data here), keys attached to mail (`.asc`) and Autocrypt's gossip headers.
+**When:** done, for S/MIME and PGP: checking signatures, opening encrypted mail, signing, and encrypting what you send, with S/MIME keys used where they are in the Keychain (`native/keychain/main.swift`, through the Security framework, not `security cms`, which can't open enveloped data here), keys attached to mail (`.asc`) and Autocrypt's gossip headers.
 
 **Why:** Dispatch can neither read nor write either. A signed message shows its signature (`smime.p7s`, `signature.asc`) as an attachment, with nothing checked. An encrypted one shows no text at all, only `smime.p7m` or `encrypted.asc`, or the armoured PGP block as its body. Someone who gets encrypted mail has to open another app to read it.
 
@@ -83,7 +83,7 @@ Mail, calendars, people, tasks and accounts are all done, in October 2026.
 
 **Why:** two fixes of 24 October 2026 are tested only against stand-ins:
 
-- **Reminders' repeating rules** ("Repeating tasks keep their whole rule"). `native/reminders.swift` now reads and writes
+- **Reminders' repeating rules** ("Repeating tasks keep their whole rule"). `native/reminders/main.swift` now reads and writes
   a rule's weekdays with their week numbers, days of the month, months, BYSETPOS and its end (UNTIL or COUNT), and
   drops WKST, which EventKit takes none of. It builds, but has only met `test/fake-reminders.ts`, never EventKit. To
   check: in a list of test reminders, make "every Mon, Wed, Fri", "every weekday", "monthly on the last day" and one

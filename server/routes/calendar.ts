@@ -7,7 +7,7 @@ import { freeBusy, timesFor } from '../calendar/freebusy.ts'
 import { mapsLink } from '../calendar/maps.ts'
 import { places } from '../calendar/places.ts'
 import { hideCalendars, showCalendars } from '../allowed.ts'
-import { calendarOn } from '../settings.ts'
+import { isOn } from '../settings.ts'
 import { moveMail } from '../mail/moving.ts'
 import { callingOff } from '../mail/sources.ts'
 import { meetingIn } from '../mail/invitations.ts'
@@ -90,7 +90,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   })
 
   // Events matching a search, shown above the mail results in the search field.
-  app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? withBookings(reading.search(String(req.query.q ?? ''))) : []))
+  app.get('/api/occurrences/search', (req, res) => res.json(isOn('calendar') ? withBookings(reading.search(String(req.query.q ?? ''))) : []))
 
   // Shows a place (an event's, or a hotel a message books) in Maps, or in Google Maps off the Mac.
   app.post('/api/maps', (req, res) => {

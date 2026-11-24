@@ -4,6 +4,9 @@
 import { phrase } from './text/i18n.ts'
 import { localOf } from './text/addresses.ts'
 
+/** The page's background, light and dark, as styles.css's --bg, for what can't read it: a window while its page loads, and mail. */
+export const PAGE_COLORS = { light: '#fff', dark: '#12171b' }
+
 type Colored = { id: string; color?: number | null }
 type Owned = { color?: string | null; source?: string } | undefined
 
@@ -25,16 +28,18 @@ export const hueOf = (account: Colored): number => account.color ?? COLORS[[...a
 /** The #rrggbb a color given as text starts with, in lowercase (CalDAV and Apple add an alpha: #rrggbbaa); null for anything else. */
 export const hexColor = (color: unknown): string | null => (typeof color === 'string' ? (color.match(/^#[0-9a-f]{6}/i)?.[0].toLowerCase() ?? null) : null)
 
-/** A hue at 60% saturation and 52% lightness as #rrggbb, which a color field can show. */
-function hexOfHue(hue: number) {
-  const [saturation, lightness] = [0.6, 0.52]
+/** An HSL color (hue in degrees, saturation and lightness 0 to 1) as red, green and blue from 0 to 1. */
+export function rgbOfHsl(hue: number, saturation: number, lightness: number): [number, number, number] {
   const reach = saturation * Math.min(lightness, 1 - lightness)
   const channel = (n: number) => {
     const k = (n + hue / 30) % 12
-    return Math.round(255 * (lightness - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0')
+    return lightness - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1))
   }
-  return `#${channel(0)}${channel(8)}${channel(4)}`
+  return [channel(0), channel(8), channel(4)]
 }
+
+/** A hue at 60% saturation and 52% lightness as #rrggbb, which a color field can show. */
+const hexOfHue = (hue: number) => `#${rgbOfHsl(hue, 0.6, 0.52).map((c) => Math.round(255 * c).toString(16).padStart(2, '0')).join('')}`
 
 /** A calendar's or task list's own color, else its account's, as #rrggbb; null for neither (the UI falls back to the accent). */
 export function ownedColor(owned: Owned, accounts: Colored[] | null | undefined): string | null {

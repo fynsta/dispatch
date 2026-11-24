@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byDayOf, clamped, endOf, repeatOf, ruleOfParts, ruleParts, validRule, withEnd, withoutEnd } from './rrule.ts'
+import { byDayOf, clamped, endOf, repeatOf, ruleOfParts, ruleParts, validRule, weekdayPosition, withEnd, withoutEnd } from './rrule.ts'
 
 describe('a rule', () => {
   it('is read into its parts in capitals', () => {
@@ -43,6 +43,14 @@ describe('a rule', () => {
 
   it('reads its days with their place in the month', () => {
     expect(byDayOf('MO,-1FR,2SU,XX')).toEqual([{ nth: 0, weekday: 1 }, { nth: -1, weekday: 5 }, { nth: 2, weekday: 0 }])
+  })
+
+  it('says where a day falls among its month’s same weekdays', () => {
+    expect([weekdayPosition('2026-02-01'), weekdayPosition('2026-02-22'), weekdayPosition('2026-03-25')]).toEqual([
+      { nth: 1, last: false },
+      { nth: 4, last: true },
+      { nth: 4, last: true },
+    ])
   })
 
   it('reads how it ends, a time in UTC as its day on the clock of the event’s zone', () => {

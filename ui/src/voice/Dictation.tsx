@@ -199,9 +199,10 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
 
   /**
    * Handles ⌘D: tapped it starts and stops, held it listens until ⌘ is released (on Windows and Linux, either key),
-   * and ⇧⌘D switches the language. Returns whether the key was dictation's.
+   * ⇧⌘D switches the language, and Esc stops listening. Returns whether the key was dictation's.
    */
   function key(e: KeyboardEvent | ReactKeyboardEvent): boolean {
+    if (e.key === 'Escape' && phaseNow.current !== 'idle') return stop(), true
     if (!usable && !problem) return false
     const pressed = composerKey(e)
     if (pressed !== COMPOSING.dictate && pressed !== COMPOSING['dictate-language']) return false
@@ -450,7 +451,7 @@ function desktopSettings(reason: 'microphone' | 'recognition') {
 export function Dictated({ words, onTidy }: { words: number; onTidy?: () => void }) {
   return (
     <>
-      <span className="said">{tx('{words} dictated. {undo} takes them back.', { words: tn(words, '{n} word', '{n} words'), undo: <kbd key="undo">{shown('⌘Z')}</kbd> })}</span>
+      <span className="said">{tx('{words} dictated. {undo} takes them back.', { words: tn(words, '{n} word', '{n} words'), undo: <Kbd key="undo" keys="⌘Z" /> })}</span>
       {onTidy && (
         <button className="ghost small" onMouseDown={(e) => e.preventDefault()} onClick={onTidy}>
           <Sparkles size={14} /> {t('Tidy up')} <Kbd keys={COMPOSING.ai} />

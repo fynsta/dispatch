@@ -3,14 +3,13 @@ import { displayName, isAddress } from '../../../server/text/addresses.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import { call } from '../api'
 import { forgetGroups, loadGroups } from '../people/suggestions'
-import { writableBooks, type ContactPlace } from '../people/NewContact'
+import { placesFor, type ContactPlace } from '../people/NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { askName, type Overlay } from './shared'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
-import { providerOf } from '../../../server/mail/providers.ts'
 
 /**
  * Contact groups (Google labels and CardDAV groups, see GROUPS.md): the list shown in People, plus creating, renaming
@@ -42,7 +41,7 @@ export function useGroups({
   }, [])
 
   /** Places a group can live: Google accounts (as labels) and writable CardDAV books. */
-  const groupPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => providerOf(a).groups), ...writableBooks(addressBooks)]
+  const groupPlaces = () => placesFor(accounts ?? [], addressBooks, 'groups')
   const placeOf = (place: ContactPlace) => ('email' in place ? { account: place.id } : { book: place.id })
   const placeName = (place: ContactPlace) => ('email' in place ? place.email : place.name)
   const who = (people: Person[]) => (people.length === 1 ? displayName(people[0]) : tn(people.length, '{n} person', '{n} people'))

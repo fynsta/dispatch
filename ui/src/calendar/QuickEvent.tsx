@@ -5,9 +5,10 @@ import { t, tx } from '../i18n'
 import { spanText } from '../times'
 import { shown } from '../keys'
 import { parseEvent, type EventLine } from '../typedTimes'
-import { calendarName, colorOf } from './calendar'
+import { calendarName } from './calendar'
+import { colorOf } from '../placing'
 import { repeatText } from './repeat'
-import { defaultCalendar } from './eventDrafts'
+import { defaultCalendar, NO_CALENDAR } from './eventDrafts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
@@ -66,7 +67,7 @@ export function QuickEvent({
       onClose={onClose}
     >
       {!calendar ? (
-        <div className="palette-item muted">{shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))}</div>
+        <div className="palette-item muted">{shown(t(NO_CALENDAR))}</div>
       ) : (
         <QuickRead color={colorOf(calendar, accounts)} what={line.summary || <span className="muted">{t('Untitled event')}</span>}>
           <span className="muted">

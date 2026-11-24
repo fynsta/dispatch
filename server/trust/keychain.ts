@@ -3,7 +3,7 @@ import { t } from '../text/words.ts'
 
 /*
  * S/MIME identities in the macOS Keychain (where Apple Mail keeps them), accessed through the Security framework by
- * the dispatch-keychain helper (native/keychain.swift), which is run once per request. Dispatch stores only the
+ * the dispatch-keychain helper (native/keychain/), which is run once per request. Dispatch stores only the
  * certificate; the private key stays in the Keychain and is asked to sign or to unwrap a message's content key each
  * time, so macOS decides whether Dispatch may use it and prompts the user once ("Always Allow").
  *

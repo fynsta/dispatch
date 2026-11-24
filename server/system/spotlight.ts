@@ -1,12 +1,9 @@
-import { readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { writeWhole } from '../wholeFile.ts'
+import { readData, writeData } from '../files.ts'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
-import { dataDir } from '../platform.ts'
 import { helper } from './helper.ts'
 import { during } from '../stalls.ts'
 import { messageLink } from './dispatchLinks.ts'
@@ -15,7 +12,7 @@ import { t } from '../text/words.ts'
 
 /*
  * Mail in Spotlight (macOS, when Settings → General turns it on): the mail kept on this Mac (for as long as Settings →
- * Advanced keeps it) is indexed in Core Spotlight through native/spotlight.swift, built as dispatch-spotlight, by
+ * Advanced keeps it) is indexed in Core Spotlight through native/spotlight/, built as dispatch-spotlight, by
  * subject, sender, recipients, date and plain text. Drafts, Spam and Trash are skipped. Each item is the dispatch: link
  * that opens its conversation, which Spotlight passes to the app when a result is opened (main.ts). After syncs change
  * the copy, Spotlight is updated: new mail is added, removed mail is deleted; turning it off removes everything.
@@ -52,18 +49,10 @@ const on = () => settings().spotlight === true && available()
 
 const run = spotlight.run
 
-const stateFile = () => join(dataDir(), 'spotlight.json')
-
 /** What is indexed: link → its signature when indexed. */
-function indexed() {
-  try {
-    return new Map(Object.entries(JSON.parse(readFileSync(stateFile(), 'utf8'))))
-  } catch {
-    return new Map()
-  }
-}
+const indexed = () => new Map<string, unknown>(Object.entries(readData('spotlight.json', {})))
 
-const save = (state: Map<string, unknown>) => (state.size ? writeWhole(stateFile(), JSON.stringify(Object.fromEntries(state))) : rmSync(stateFile(), { force: true }))
+const save = (state: Map<string, unknown>) => writeData('spotlight.json', Object.fromEntries(state))
 
 /** The items Spotlight should hold, by link: the mail kept for `accounts` since `since`, in the helper's format. */
 function itemsOf(accounts: Account[], since = keptSince()) {

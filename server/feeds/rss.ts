@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import { XMLParser } from 'fast-xml-parser'
 import { decodeEntities, stripTags } from '../text/html.ts'
-import { shownHost } from '../net/hosts.ts'
+import { hostIn, shownHost, siteOf, webUrl } from '../net/hosts.ts'
 import { absolute, srcset } from './pages.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
-import { BARE_ADDRESS } from '../mail/markdown.ts'
-import { DAY_MS, namesIn } from '../text/dates.ts'
-import { fold } from '../text/fold.ts'
+import { URL_PATTERN } from '../text/links.ts'
+import { DAY_MS } from '../text/dates.ts'
+import { monthKey, monthsFor } from '../text/maildates.ts'
 import { anyOf } from '../text/patterns.ts'
 
 // Parses RSS 2.0, RSS 1.0, Atom and JSON Feed into one shape:
@@ -351,7 +351,7 @@ function linked(html: string) {
   })
 }
 
-const ADDRESSES = new RegExp(BARE_ADDRESS, 'g')
+const ADDRESSES = new RegExp(URL_PATTERN, 'g')
 
 /** Plain text as HTML: blank-line-separated paragraphs, with <br> for line breaks inside them. */
 const plainHtml = (text: string) =>
@@ -419,16 +419,10 @@ function linkOf(links: Parsed[] = []): string | null {
   return link?.['@href'] ?? null
 }
 
-
-/** Whether `href` is on the site at `site` or on a subdomain of it (or the reverse), ignoring www. */
+/** Whether `href`, read against `site`, is on the same registrable site. */
 function onSite(href: string | null, site: string) {
-  try {
-    const host = (url: string) => shownHost(new URL(url, site))
-    const [page, own] = [host(href ?? ''), host(site)]
-    return page === own || page.endsWith(`.${own}`) || own.endsWith(`.${page}`)
-  } catch {
-    return false
-  }
+  const page = webUrl(href ?? '', site)
+  return !!page && siteOf(page.hostname) === siteOf(hostIn(site))
 }
 
 /**
@@ -460,8 +454,10 @@ function rfc822(value: string) {
     .replace(/\bEtc\/(GMT|UTC)\b/i, '$1')
     .replace(/\b(\d{1,2})\.(?=\s)/g, '$1')
     .replace(/\p{L}+\.?/gu, (word) => {
-      const key = word.toLowerCase().replace(/\.$/, '')
-      return MONTHS.get(key) ?? (ZONES[key.toUpperCase()] !== undefined && word === word.toUpperCase() ? ZONES[key.toUpperCase()] : word)
+      const month = MONTHS.get(monthKey(word))
+      if (month) return ENGLISH_MONTHS[month - 1]
+      const zone = word.replace(/\.$/, '').toUpperCase()
+      return ZONES[zone] !== undefined && word === word.toUpperCase() ? ZONES[zone] : word
     })
     .replace(/\s+/g, ' ')
     .trim()
@@ -471,10 +467,8 @@ function rfc822(value: string) {
 }
 
 const ENGLISH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** Month names and abbreviations in the languages feeds are written in, with and without accents, mapped to the English abbreviation Date reads. */
-const MONTHS = new Map(
-  ['en', 'de', 'fr', 'es', 'it', 'nl'].flatMap((language) => [...namesIn(language, 'month')].flatMap(([name, i]) => [name, fold(name)].map((key) => [key, ENGLISH_MONTHS[i]] as const))),
-)
+/** Month names and abbreviations in the languages feeds are written in, as `monthKey`s, mapped to their number. */
+const MONTHS = monthsFor(['de', 'fr', 'es', 'it', 'nl'])
 
 /** Time zone abbreviations as offsets, German ones included. IST is omitted because it means India's or Ireland's. */
 const ZONES: Record<string, string> = {

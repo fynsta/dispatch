@@ -1,18 +1,14 @@
 import { CalendarDays, CircleCheck, Inbox, Rss, Users, type LucideIcon } from 'lucide-react'
-import { CONTACTS } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { t } from '../i18n'
 import { inOrder } from '../order'
 import { byId, type Place } from '../../../server/keys.ts'
 import type { View } from './view'
-import { folderName, roleName } from '../mail/folders'
+import { feedName, folderName, roleName } from '../mail/folders'
 import type { Folder } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
-
-/** Rail badge: `count` of items needing attention, red with `alert`; `trouble`, an icon for what is wrong (an account offline), with `fix` in the section's right-click menu; `label` is the tooltip and VoiceOver text. */
-export type Badge = { count?: number; alert?: boolean; trouble?: LucideIcon; fix?: { label: string; run: () => void }; label: string }
 
 /** A hint in the window's key bar: a label with shortcut IDs from server/keys.ts, or a fixed key (`pressed`). */
 export type Hint = { label: string; ids?: string[]; pressed?: string }
@@ -109,32 +105,46 @@ export type ListId = Extract<SectionId, 'mail' | 'feeds'>
 /** The list a section shows and searches: Feeds their own, every other section Mail's. */
 export const listOf = (section: SectionId): ListId => (section === 'feeds' ? 'feeds' : 'mail')
 
+/** The account People's view is given, which is no account's. */
+const CONTACTS = 'contacts'
+/** People's view: the window shows People whenever it is shown. */
+export const PEOPLE: View = { account: CONTACTS }
+
 /** The section a view belongs to, by its account. */
 export const sectionOf = (view: View): SectionId => (view.account === CONTACTS ? 'people' : view.account === FEEDS ? 'feeds' : 'mail')
 
-/** A window's title: its section, then the place in it that is shown ("Feeds – Unread"), or the section alone. */
+/** The mail account a view is of; undefined for all accounts, the feeds and People. */
+export const mailAccountOf = (view: View) => (sectionOf(view) === 'mail' ? view.account : undefined)
+
 /** What the list shown is called: the search, People, its folder or feed, All feeds, a role across accounts, or the inbox or its split. */
 export function listTitle({ searching, inContacts, inFeeds, folder, role, split }: { searching: boolean; inContacts: boolean; inFeeds: boolean; folder?: Folder; role?: string; split?: string }) {
   if (searching) return t('Search')
   if (inContacts) return t('People')
-  if (folder) return inFeeds ? folder.name : folderName(folder)
+  if (folder) return inFeeds ? feedName(folder) : folderName(folder)
   if (inFeeds) return t('All feeds')
   return role ? roleName(role) : (split ?? t('Inbox'))
 }
 
+/** A window's title: its section, then the place in it that is shown ("Feeds – Unread"), or the section alone. */
 export function windowTitle(id: SectionId, place = '') {
   const section = t(SECTIONS.find((s) => s.id === id)!.label)
   return place && place !== section ? `${section} – ${place}` : section
 }
 
-const LINKED: Record<SectionId, View | 'calendar' | 'tasks'> = { mail: {}, calendar: 'calendar', tasks: 'tasks', people: { account: CONTACTS }, feeds: { account: FEEDS } }
+const LINKED: Record<SectionId, View | 'calendar' | 'tasks'> = { mail: {}, calendar: 'calendar', tasks: 'tasks', people: PEOPLE, feeds: { account: FEEDS } }
 
 /** The view a section opens at, in the form `linkOf` takes. */
 export const placeOf = (id: SectionId) => LINKED[id]
 
 /** Where keys pressed in `section` work: a section's own place, or the mail list or a conversation being `reading`. */
-export const keyPlace = (section: SectionId, reading: boolean): Place =>
+const keyPlace = (section: SectionId, reading: boolean): Place =>
   section === 'calendar' || section === 'tasks' ? section : reading ? 'reading' : section === 'people' ? 'people' : 'list'
+
+/** The places whose keys work now, first first: with the list `besideList` a conversation being read, the list's too. */
+export function placesHere(section: SectionId, reading: boolean, besideList: boolean): Place[] {
+  const place = keyPlace(section, reading)
+  return place === 'reading' && besideList ? [place, 'list'] : [place]
+}
 
 /** What is said when a section turned off is asked for, by a link or a key: where to turn it on. */
 export const offNotice = (id: SectionId) => t(SECTIONS.find((s) => s.id === id)!.off!)

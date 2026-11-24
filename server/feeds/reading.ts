@@ -10,8 +10,8 @@ import { stripTags } from '../text/html.ts'
 import { addDays } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { firstImage, getFeed } from './fetching.ts'
-import { FOLDER, folderNames } from './folders.ts'
-import { SPANNING, spansAll } from './spanning.ts'
+import { folderNames } from './folders.ts'
+import { FOLDER, folderPath, SPANNING, spansAll } from './spanning.ts'
 import { data, inTransaction, list, type ItemRow, type ListedRow } from './store.ts'
 import type { To } from '../mail/outboxActions.ts'
 import type { Moved } from '../api/mail.js'
@@ -39,8 +39,8 @@ export function folders() {
   const named = folderNames().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   return [
     ...SPANNING,
-    ...named.map((name) => ({ path: FOLDER + name, name, role: 'folder' })),
-    ...feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? FOLDER + f.folder : null, url: f.url, error: f.error, icon: f.icon, articles: f.articles })),
+    ...named.map((name) => ({ path: folderPath(name), name, role: 'folder' })),
+    ...feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? folderPath(f.folder) : null, url: f.url, error: f.error, icon: f.icon, articles: f.articles })),
   ]
 }
 
@@ -301,7 +301,7 @@ export function unread(now = new Date()) {
   for (const r of rows) {
     counts.INBOX += r.n
     counts[r.feed] = r.n
-    if (r.folder) counts[FOLDER + r.folder] = (counts[FOLDER + r.folder] ?? 0) + r.n
+    if (r.folder) counts[folderPath(r.folder)] = (counts[folderPath(r.folder)] ?? 0) + r.n
   }
   return counts
 }

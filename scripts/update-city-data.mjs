@@ -2,10 +2,9 @@
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
 import { foldedWords } from '../server/text/fold.ts'
-import { fetched, sha256, writeGenerated } from './data-source.mjs'
+import { fetched, sha256, today, writeGenerated } from './data-source.mjs'
 
 const CITIES = 'https://download.geonames.org/export/dump/cities15000.zip'
 // A city this large keeps its names in other languages ("München", "Milano", "桂林"); a smaller one only its own.
@@ -34,14 +33,14 @@ export function parseCities(text) {
   return { zones, cities: lines.join('\n') }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
   const folder = await mkdtemp(join(tmpdir(), 'geonames-'))
   try {
     const zip = join(folder, 'cities.zip')
     await writeFile(zip, Buffer.from(await (await fetched(CITIES, { ms: 120_000 })).arrayBuffer()))
     const text = execFileSync('unzip', ['-p', zip, 'cities15000.txt'], { maxBuffer: 64 * 1024 * 1024 }).toString('utf8')
     const { zones, cities } = parseCities(text)
-    const source = { url: CITIES, license: 'CC-BY-4.0', by: 'GeoNames (https://www.geonames.org)', retrieved: new Date().toISOString().slice(0, 10), sha256: sha256(await readFile(zip)) }
+    const source = { url: CITIES, license: 'CC-BY-4.0', by: 'GeoNames (https://www.geonames.org)', retrieved: today(), sha256: sha256(await readFile(zip)) }
     await writeGenerated(
       new URL('../server/bookings/data/city-data.js', import.meta.url),
       'update-city-data.mjs',

@@ -1,11 +1,10 @@
-import { call, CONTACTS } from '../api'
-import { FEEDS } from '../../../server/mail/listed.ts'
+import { call } from '../api'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import type { View } from './view'
 import { isFeed } from '../mail/threadFacts'
 import { mailOf, type Thread } from '../mail/threads'
-import { placeOf, type Section } from './sections'
+import { placeOf, sectionOf, type Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
 import { dispatchLink, messageLink } from '../../../server/system/dispatchLinks.ts'
 import type { Shared } from './shared'
@@ -41,8 +40,8 @@ export function windowLinks({
   function linkOf(to: View | 'calendar' | 'tasks' | { tasks: TaskMode }): string | undefined {
     if (to === 'calendar' || to === 'tasks') return dispatchLink(to)
     if ('tasks' in to) return dispatchLink('tasks', { view: to.tasks })
-    if (to.account === CONTACTS) return dispatchLink('people')
-    if (to.account === FEEDS) return dispatchLink('feeds')
+    const section = sectionOf(to)
+    if (section !== 'mail') return dispatchLink(section)
     if (to.role) return dispatchLink('open', { folder: to.role })
     return dispatchLink('open', to.account ? { account: addressOf(to.account), folder: to.folder } : {})
   }

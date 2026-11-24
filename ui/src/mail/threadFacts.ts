@@ -1,6 +1,6 @@
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { folderAt } from './folders'
-import type { Thread } from './threads'
+import { newestFromOthers, type Thread } from './threads'
 import type { Account } from '../../../server/api/accounts.js'
 import type { DraftReply, Folder, MailingList, Muted, Person } from '../../../server/api/mail.js'
 import { providerOf } from '../../../server/mail/providers.ts'
@@ -17,7 +17,15 @@ export type Known = {
   isOwn: (p: Person) => boolean
 }
 
-export const isFeed = (thread: Thread) => thread.accountId === FEEDS
+/** Whether a conversation or message is a feed's. */
+export const isFeed = (x: { accountId: string }) => x.accountId === FEEDS
+
+/** Whether `list` holds a feed's item, which what is asked can't be done to: then `notify` says so, `saying`. */
+export function feedsCannot(list: { accountId: string }[], saying: string, notify: (text: string) => void) {
+  if (!list.some(isFeed)) return false
+  notify(saying)
+  return true
+}
 
 /** What may be done to conversations and what the list shows of them, as `known` has it; no state of its own. */
 export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn }: Known) {
@@ -60,9 +68,8 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
       ))
 
   /** Whether the user replied to or forwarded the newest message from someone else in the conversation (the list shows an arrow). */
-  const newestFromOthers = (t: Thread) => t.messages.findLast((m) => !m.draft && !isOwn(m.from))
-  const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t)?.answered)
-  const hasForward = (t: Thread) => Boolean(newestFromOthers(t)?.forwarded)
+  const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t.messages, isOwn)?.answered)
+  const hasForward = (t: Thread) => Boolean(newestFromOthers(t.messages, isOwn)?.forwarded)
 
   const isMuted = (t: Thread) =>
     muted.some(

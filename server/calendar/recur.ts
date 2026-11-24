@@ -1,7 +1,7 @@
-import { day, duration, first, text, time, wallTime, type Wall } from './ical.ts'
-import { DAY_MS, msOf } from '../text/dates.ts'
+import { duration, first, text, time, wallTime, type Wall } from './ical.ts'
+import { DAY_MS, day, daysIn, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
-import { byDayOf, FREQUENCIES, ruleOfParts, ruleParts, WEEKDAYS } from './rrule.ts'
+import { byDayOf, FREQUENCIES, ruleOfParts, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
 
 /*
  * Expands repeating events into occurrences (RFC 5545, 3.3.10 and 3.8.5). The RRULE is evaluated in the wall time of
@@ -19,12 +19,11 @@ const UNSUPPORTED = ['BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE', 'BYSECOND']
 const PERIODS = 100_000
 
 export type Rule = ReturnType<typeof parseRule>
-export type Timed = { key: string; start: string; end: string; allDay: boolean; startMs: number; endMs: number }
+type Timed ={ key: string; start: string; end: string; allDay: boolean; startMs: number; endMs: number }
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
 const startOfDay = (wall: number) => wall - mod(wall, DAY_MS)
 const weekday = (wall: number) => new Date(wall).getUTCDay()
-const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
 const numbers = (value: string | undefined) => (value ? value.split(',').map(Number).filter((n) => Number.isInteger(n) && n !== 0) : [])
 
 /** Parses an RRULE value into { freq, interval, count, until, byDay: [{ nth, weekday }], byMonthDay, byMonth (0-based), bySetPos, wkst, supported }. */
@@ -137,7 +136,7 @@ export function* walls(rule: Rule | { supported: false }, start: number, limit: 
  * Returns a test for whether a wall time is past an UNTIL. A UTC UNTIL compares as an instant, a date-only UNTIL
  * covers its whole day, and a floating UNTIL compares as a wall time.
  */
-function untilOf(until: string | null | undefined, start: Wall): (wall: number) => boolean {
+export function untilOf(until: string | null | undefined, start: Wall): (wall: number) => boolean {
   if (!until) return () => false
   const read = wallTime({ name: 'UNTIL', params: {}, value: until })
   if (!read) return () => false
@@ -263,9 +262,8 @@ const withoutRepeats = (event: Component) => ({ ...event, lines: event.lines.fil
  * the day is in the month's last seven days.
  */
 function positionIn(wall: number, fromEnd: boolean) {
-  const date = new Date(wall)
-  const length = daysIn(date.getUTCFullYear(), date.getUTCMonth())
-  return fromEnd && length - date.getUTCDate() < 7 ? -1 : Math.ceil(date.getUTCDate() / 7)
+  const { nth, last } = weekdayPosition(day(wall))
+  return fromEnd && last ? -1 : nth
 }
 
 /**

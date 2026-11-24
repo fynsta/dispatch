@@ -3,15 +3,15 @@ import { FEEDS } from '../../../server/mail/listed.ts'
 import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { feedName } from '../mail/FeedsSidebar'
-import type { View } from './view'
+import type { Looking } from './view'
+import { folderPath } from '../../../server/feeds/spanning.ts'
 import { askName, type Shared } from './shared'
 import type { Feed } from '../../../server/api/feeds.js'
 import type { Folder } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { foldKey } from '../../../server/mail/foldernames.ts'
 import { sameName } from '../../../server/text/fold.ts'
-import { folderAt } from '../mail/folders'
+import { feedName, folderAt } from '../mail/folders'
 import { toClipboard } from '../clipboard'
 
 /** Feed actions: the sidebar's context menu for feeds and feed folders, mark all read, follow/unfollow. */
@@ -26,24 +26,21 @@ export function feedActions({
   sidebar,
   saveSidebar,
   view,
+  inFeeds,
   setView,
   show,
   load,
   bodies,
-}: Shared & {
-  folders: Record<string, Folder[]>
-  refreshFolders: () => Promise<Record<string, Folder[]>>
-  refreshUnread: () => void
-  sidebar: NonNullable<Settings['sidebar']>
-  saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
-  view: View
-  setView: (view: View) => void
-  /** Shows a view; picking a view ends any search. */
-  show: (view: View) => void
-  load: () => void
-  bodies: Bodies
-}) {
-  const inFeeds = view.account === FEEDS
+}: Shared &
+  Pick<Looking, 'view' | 'inFeeds' | 'setView' | 'show'> & {
+    folders: Record<string, Folder[]>
+    refreshFolders: () => Promise<Record<string, Folder[]>>
+    refreshUnread: () => void
+    sidebar: NonNullable<Settings['sidebar']>
+    saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
+    load: () => void
+    bodies: Bodies
+  }) {
   const feedAt = (path: string) => folderAt(folders, { account: FEEDS, folder: path })
 
   /** Context menu for a right-click in the feeds sidebar: the head (no path), a built-in entry (All feeds, Today, Unread, Starred), a feed folder or a feed. */
@@ -169,13 +166,13 @@ export function feedActions({
       onName: async (name) => {
         try {
           const renamed = (await call('POST /api/feeds/folders/rename', { from, name })).name
-          const oldPath = `folder:${from}`
+          const oldPath = folderPath(from)
           const collapsed = sidebar.collapsed ?? []
           const folded = foldKey(FEEDS, oldPath)
-          if (collapsed.includes(folded)) saveSidebar({ collapsed: collapsed.map((c) => (c === folded ? foldKey(FEEDS, `folder:${renamed}`) : c)) })
+          if (collapsed.includes(folded)) saveSidebar({ collapsed: collapsed.map((c) => (c === folded ? foldKey(FEEDS, folderPath(renamed)) : c)) })
           await refreshFolders()
           refreshUnread()
-          if (view.account === FEEDS && view.folder === oldPath) setView({ account: FEEDS, folder: `folder:${renamed}` })
+          if (inFeeds && view.folder === oldPath) setView({ account: FEEDS, folder: folderPath(renamed) })
           notify(t('Renamed {folder} to {name}', { folder: from, name: renamed }))
         } catch (e) {
           notify((e as Error).message)
@@ -262,9 +259,7 @@ export function feedActions({
     }
   }
 
-  function copyFeedAddress(url: string) {
-    void toClipboard(url).then((copied) => copied && notify(t('Copied the feed’s address')))
-  }
+  const copyFeedAddress = (url: string) => void toClipboard(url, t('Copied the feed’s address'))
 
   /** Unsubscribing deletes all of a feed's items, so it always asks for confirmation in the palette. */
   function confirmUnfollow(ids: string[]) {

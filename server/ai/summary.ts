@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import * as cache from '../mail/cache.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { isDay } from '../text/dates.ts'
+import { firstNameOf } from '../text/addresses.ts'
 import { MESSAGE_LIMIT, ownOf } from '../mail/own.ts'
 import type { Person, Summary } from '../api/mail.js'
 import type { TaskSuggestion } from '../api/ai.js'
@@ -78,7 +79,7 @@ export function summarizing({ subject = '', messages, question = '', before = []
         'Summarize the conversation in at most three short lines, without a heading or bullets:',
         '1. what it is about,',
         '2. where it stands now,',
-        `3. what is asked of ${me.name?.split(' ')[0] || 'the user'}, and by when, if anything; else leave this line out.`,
+        `3. what is asked of ${firstNameOf({ name: me.name, address: me.email })}, and by when, if anything; else leave this line out.`,
       ].join('\n')
   const earlier = before
     .map((b) => `<question>\n${b.question}\n</question>\n<answer>\n${b.answer}\n</answer>`)
@@ -100,7 +101,7 @@ export function summarizing({ subject = '', messages, question = '', before = []
  * YYYY-MM-DDTHH:MM (local time) or null.
  */
 export function suggestingTasks({ subject = '', messages }: { subject?: string; messages: Read[] }, me: Me, now = new Date()) {
-  const first = me.name?.split(' ')[0] || 'the user'
+  const first = firstNameOf({ name: me.name, address: me.email })
   const system = aboutConversation(me, now, '- Answer with JSON alone, no prose and no code fence.')
   const prompt = [
     subject && `Subject: ${subject}`,

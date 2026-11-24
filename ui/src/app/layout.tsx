@@ -27,7 +27,7 @@ import { Keys, titled } from '../keys'
 import { mac } from '../platform'
 import { labelsOn, mailOf } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
-import { fitting, HeadMore, PickAll } from '../mail/Toolbar'
+import { fitting, HeadMore, PickAll } from '../components/Toolbar'
 import { Action } from '../components/Action'
 import { TasksView } from '../tasks/TasksView'
 import { TaskStrip } from '../tasks/TaskStrip'
@@ -421,8 +421,7 @@ function mainPane(scope: AppLayoutScope) {
 /** A list's page: the conversation open in it, else the list, or where the list is beside, what to press to open one. */
 function listPage(scope: AppLayoutScope) {
   const { calendar, tasks, people, feedIcons } = scope
-  const { settings, saveSettings, desktop, bodies } = scope.data
-  const addLanguage = (list: 'untranslated' | 'alwaysTranslated', language: string) => saveSettings({ [list]: [...new Set([...(settings[list] ?? []), language])] })
+  const { settings, saveSettings, addToSetting, desktop, bodies } = scope.data
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen } = scope.triage
@@ -455,9 +454,9 @@ function listPage(scope: AppLayoutScope) {
               ai={settings.ai?.ready === true && !isFeed(openThread)}
               translator={translatableOf(settings)}
               untranslated={settings.untranslated}
-              onUntranslated={(language) => addLanguage('untranslated', language)}
+              onUntranslated={(language) => addToSetting('untranslated', language)}
               alwaysTranslated={settings.alwaysTranslated}
-              onAlwaysTranslated={(language) => addLanguage('alwaysTranslated', language)}
+              onAlwaysTranslated={(language) => addToSetting('alwaysTranslated', language)}
               voice={settings.voice}
               control={reader}
               // Bodies are fetched without marking the message read; it is marked read when shown, later or never per Settings → General.

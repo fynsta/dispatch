@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
+import type { ServerError } from '../api'
 import { locale, t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 import { describe } from '../times'
@@ -62,7 +63,7 @@ export function GuestTimes({
     {
       delay: 300,
       failed: (e) => {
-        const { access, permission } = e as Error & { access?: string; permission?: string }
+        const { access, permission } = e as ServerError
         if (access) setRefused(permission ?? 'calendars')
       },
     },

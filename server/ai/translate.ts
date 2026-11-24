@@ -11,19 +11,14 @@ import * as appleTranslation from '../translation/apple.ts'
 import { translatorOf } from '../translation/translators.ts'
 import { writtenIn } from '../text/languages.ts'
 import { t } from '../text/words.ts'
+import { nameIn } from '../text/i18n.ts'
 import type { StreamPart } from '../api/ai.js'
 
 // Maximum characters of a message sent; longer text is cut, as in summaries but at a higher limit.
 const TRANSLATE_LIMIT = 40_000
 
 /** A language's English name from its tag (`de` gives German); an unknown tag gives English. */
-export function languageName(tag: string | undefined) {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(String(tag || 'en')) ?? 'English'
-  } catch {
-    return 'English'
-  }
-}
+export const languageName = (tag: string | undefined) => nameIn('en', 'language', tag || 'en') ?? 'English'
 
 /**
  * Prompt asking for each of `texts`, the pieces of one message in order, to be translated into the language tagged

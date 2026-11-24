@@ -816,8 +816,17 @@ describe('accounts’ calendars', () => {
     // A game or a concert is titled by its own name.
     expect(found('tickets', [{ name: 'Seattle Hawks vs. Denver Peaks' }])).toEqual(['Seattle Hawks vs. Denver Peaks'])
     expect(found('tickets', [])).toEqual([])
-    expect([inCalendar.busOf('Bus to Paris Bercy-Seine (Zentrum)'), inCalendar.busOf('Bus nach Hamburg ZOB'), inCalendar.trainOf('Bus to Hamburg ZOB')]).toEqual(['Paris Bercy-Seine (Zentrum)', 'Hamburg ZOB', null])
-    expect([inCalendar.trainOf('Train to Amsterdam Centraal'), inCalendar.tableOf('Reservation at Bellavista'), inCalendar.appointmentOf('Appointment with Swapfiets'), inCalendar.trainOf('Stay at Pinecrest Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
+    const titled = (summary, allDay = false) => inCalendar.titledBooking({ summary, allDay })
+    expect([titled('Bus to Paris Bercy-Seine (Zentrum)'), titled('Bus nach Hamburg ZOB')]).toEqual([
+      { kind: 'buses', name: 'Paris Bercy-Seine (Zentrum)' },
+      { kind: 'buses', name: 'Hamburg ZOB' },
+    ])
+    expect([titled('Train to Amsterdam Centraal'), titled('Reservation at Bellavista'), titled('Appointment with Swapfiets')]).toEqual([
+      { kind: 'trains', name: 'Amsterdam Centraal' },
+      { kind: 'restaurants', name: 'Bellavista' },
+      { kind: 'appointments', name: 'Swapfiets' },
+    ])
+    expect([titled('Stay at Pinecrest Inn'), titled('Stay at Pinecrest Inn', true)]).toEqual([null, { kind: 'hotels', name: 'Pinecrest Inn' }])
   })
 
   it('says which events Gmail made', async () => {

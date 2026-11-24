@@ -283,10 +283,17 @@ export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
   return Object.fromEntries([...SHORTCUTS.map((s) => [s.id, changed[s.id] ?? defaults[s.id] ?? s.keys]), ...extensions])
 }
 
-/** A key's modifiers and the key they are held with: "⌥⌘U" is ⌥ and ⌘ with U. Words for them depend on who reads them. */
-export function partsOf(key: string) {
-  const mods = /^[⌃⌥⇧⌘]*/u.exec(key)![0]
-  return { control: mods.includes('⌃'), alt: mods.includes('⌥'), shift: mods.includes('⇧'), command: mods.includes('⌘'), key: key.slice(mods.length) }
+type Modifier = '⌃' | '⌥' | '⇧' | '⌘'
+
+/**
+ * A key ("⇧⌘S") in words joined by `+` ("Shift+Ctrl+S"), for whoever reads it: `modifiers` names those held, in the
+ * order written there, and `names` the keys not written as themselves, besides ↵, ⌫ and ⌦.
+ */
+export function spelledKey(key: string, modifiers: Record<Modifier, string>, names: Record<string, string> = {}) {
+  const held = /^[⌃⌥⇧⌘]*/u.exec(key)![0]
+  const rest = key.slice(held.length)
+  const words: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', ...names }
+  return [...Object.entries(modifiers).filter(([mod]) => held.includes(mod)).map(([, word]) => word), words[rest] ?? rest].join('+')
 }
 
 export const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])

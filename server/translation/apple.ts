@@ -3,7 +3,7 @@ import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 
 /*
- * Apple's translation on this Mac, through the dispatch-translate helper (native/translate.swift), which needs macOS 26.
+ * Apple's translation on this Mac, through the dispatch-translate helper (native/translate/), which needs macOS 26.
  * DISPATCH_TRANSLATE_HELPER replaces the helper, as tests and demos do (test/fake-translate.ts), or is 'none'.
  */
 

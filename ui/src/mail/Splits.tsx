@@ -11,18 +11,21 @@ import { subjectOf, threadsOf, type Thread } from './threads'
 import { useReorder } from '../order'
 import type { SavedSearch } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { displayName } from '../../../server/text/addresses.ts'
 
-// Hints for whether a split's new mail counts in each system's unread indicator (named as in Settings → Notifications).
-const COUNTED = {
-  mac: phrase('As in the inbox, and it counts in the Dock’s badge.'),
-  windows: phrase('As in the inbox, and it shows on the taskbar.'),
-  linux: phrase('As in the inbox, and it counts in the launcher.'),
+const NOTIFIED = {
+  mac: phrase('Tells of new mail, and counts in the Dock'),
+  windows: phrase('Tells of new mail, and shows on the taskbar'),
+  linux: phrase('Tells of new mail, and counts in the launcher'),
 }
-const UNCOUNTED = {
-  mac: phrase('Off, and it doesn’t count in the Dock’s badge either.'),
-  windows: phrase('Off, and it doesn’t show on the taskbar either.'),
-  linux: phrase('Off, and it doesn’t count in the launcher either.'),
+const QUIET = {
+  mac: phrase('Quiet: no notifications, and not in the Dock'),
+  windows: phrase('Quiet: no notifications, and not on the taskbar'),
+  linux: phrase('Quiet: no notifications, and not in the launcher'),
 }
+
+/** What a split's bell does on this system: whether its new mail is told of and counted in the unread badge. */
+export const splitBell = (notify: boolean) => t(notify ? NOTIFIED[system] : QUIET[system])
 
 type SheetProps = {
   /** The inbox to split and the initial search text. */
@@ -47,7 +50,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
     failed: () => setFound([]),
   })
 
-  const unread = found?.filter((thread) => thread.messages.some((m) => !m.seen)).length ?? 0
+  const unread = found?.filter((thread) => !thread.seen).length ?? 0
   return (
     <Dialog as="form" className="sheet split-sheet" label={t('Split off a search')} onClose={onClose} onSubmit={(e) => (e.preventDefault(), typed && onSplit({ name: name.trim(), query: typed, notify: loud }))}>
       <CloseButton onClick={onClose} />
@@ -75,14 +78,14 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
           </div>
           {found?.slice(0, 3).map((thread) => (
             <div key={thread.id} className="finds-row">
-              <span className="finds-who">{thread.latest.from.name || thread.latest.from.address}</span>
+              <span className="finds-who">{displayName(thread.latest.from)}</span>
               <span>{subjectOf(thread.subject)}</span>
             </div>
           ))}
         </div>
       )}
       <Switch label={t('Notify me of new mail here')} checked={loud} onChange={setLoud} />
-      <Hint>{t(loud ? COUNTED[system] : UNCOUNTED[system])}</Hint>
+      <Hint>{splitBell(loud)}</Hint>
       <div className="sheet-buttons">
         <button type="button" className="ghost" onClick={onClose}>
           {t('Cancel')}

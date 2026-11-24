@@ -1,21 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { clamp } from '../../../server/numbers.ts'
-import { phrase } from '../../../server/text/i18n.ts'
 import { inField, titled } from '../keys'
-
-/** Every tour, each started from ⌘K as "Tour: <name>". Add new tours here. */
-export const TOURS = [
-  ['window', phrase('Tour: General')],
-  ['triage', phrase('Tour: Triage')],
-  ['writing', phrase('Tour: Writing')],
-  ['planning', phrase('Tour: Calendar & Tasks')],
-  ['search', phrase('Tour: Search')],
-  ['people', phrase('Tour: People')],
-  ['yours', phrase('Tour: Make it yours')],
-  ['ai', phrase('Tour: AI')],
-] as const
-export type TourName = (typeof TOURS)[number][0]
 
 export type TourStep = {
   /** CSS selector of the element to point at (first match). Without one, the card is centred. */

@@ -254,7 +254,7 @@ describe('AddressInput', () => {
   it('shows each recipient before the last comma as a chip, by name, with the address on hover', () => {
     const { input, chips, container } = setup('"Weber, Jonas" <jonas@example.com>, anna@example.com, be')
     act(() => input.focus())
-    expect(chips()).toEqual(['Weber, Jonas', 'anna@example.com'])
+    expect(chips()).toEqual(['Jonas Weber', 'anna@example.com'])
     expect(container.querySelector('.recipient')).toHaveAttribute('title', 'jonas@example.com')
     expect(input).toHaveValue('be')
   })
@@ -293,12 +293,12 @@ describe('AddressInput', () => {
     expect(changes.at(-1)).toBe('zorro, Anna Becker <anna@example.com>, ')
   })
 
-  it('takes a name pasted as “Weber, Jonas <…>” as one person’s, quoting it', async () => {
+  it('takes a name pasted as “Weber, Jonas <…>” as one person’s, first name first', async () => {
     const { input, chips, changes, user } = setup()
     await user.click(input)
     await user.paste('Weber, Jonas <jonas@example.com>, anna@example.com')
-    expect(chips()).toEqual(['Weber, Jonas', 'anna@example.com'])
-    expect(changes.at(-1)).toBe('"Weber, Jonas" <jonas@example.com>, anna@example.com, ')
+    expect(chips()).toEqual(['Jonas Weber', 'anna@example.com'])
+    expect(changes.at(-1)).toBe('Jonas Weber <jonas@example.com>, anna@example.com, ')
   })
 
   it('takes a whole address typed on Enter or Tab, not one that merely starts with it, unless it is picked', async () => {

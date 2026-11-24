@@ -15,6 +15,7 @@ import type { AccountContacts, AddressBook, NewAddressBook } from '../../../serv
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { accountName } from '../../../server/accounts/names.ts'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {})
 
@@ -153,7 +154,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
 
   // A Google or Microsoft account's built-in contacts: one line, with a sign-in prompt beneath it once the user asks to allow them.
   const accountLines = (account: Account, contacts: AccountContacts) => {
-    const name = account.kind === 'google' ? t('Google contacts') : t('Outlook contacts')
+    const name = t(providerOf(account).contacts!)
     return (
       <>
         <SourceRow

@@ -4,6 +4,7 @@ import { account, day, FakeServer, mail } from './fake-backend'
 import { App } from '../ui/src/App'
 import type { RichText } from '../ui/src/compose/Editor'
 import { describe as describeTime } from '../ui/src/times'
+import { fieldRow } from './recipients'
 
 // What the tests of the whole window (ui/src/App*.test.tsx) share: an account's mail to start with, starting the app on it,
 // and finding and pressing what shows.
@@ -89,8 +90,7 @@ export const focusedAsShown = (find: () => Element | null) =>
     changes.observe(document.body, { childList: true, subtree: true, attributes: true })
   })
 export const paletteItems = () => [...document.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)
-export const field = (name: string) =>
-  [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
+export const field = (name: string) => fieldRow(name)?.querySelector('input, select') as HTMLInputElement | undefined
 export const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 export const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file-card-wrap')]
 /** The names of the composer's files, as their cards show them. */

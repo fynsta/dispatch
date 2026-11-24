@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { t } from '../i18n'
-import { clockIn, placeName } from '../dates'
-import { placed, useZones, whyThere } from './zones'
+import { clockIn } from '../dates'
+import { placed, useZones, whereTip } from './zones'
 import { ZonePicker } from './ZonePicker'
 import type { Person } from '../../../server/api/mail.js'
 import type { Whereabouts } from '../../../server/api/people.js'
@@ -30,8 +30,7 @@ export function useGuestClocks(guests: (Person & { address: string })[], at: Dat
   function clock(address: string) {
     const guest = guests.find((g) => g.address.toLowerCase() === address.toLowerCase())
     const there = zoneOf(address)
-    // Picking the guessed zone (or the event's zone when nothing is guessed) clears the pick.
-    const choose = (z: string) => pick(address, z === (guessed(address)?.zone ?? zone) ? null : z)
+    const choose = (z: string) => pick(address, z, guessed(address)?.zone ?? zone)
     const label = t('Time zone of {name}', { name: guest ? displayName(guest) : address })
     const { text, up, days, same } = clockIn(at, there, zone)
     if (same)
@@ -40,10 +39,8 @@ export function useGuestClocks(guests: (Person & { address: string })[], at: Dat
           <Globe size={11} />
         </ZonePicker>
       )
-    const where = whereOf(address)!
-    const title = `${t('{time} in {zone}', { time: text, zone: placeName(where, at) })}\n${whyThere(where)}`
     return (
-      <ZonePicker className={up ? 'guest-clock' : 'guest-clock guest-clock-late'} label={label} value={there} onChange={choose} title={title}>
+      <ZonePicker className={up ? 'guest-clock' : 'guest-clock guest-clock-late'} label={label} value={there} onChange={choose} title={whereTip(whereOf(address)!, at)}>
         {text}
         {days !== 0 && <sup>{days > 0 ? `+${days}` : `−${-days}`}</sup>}
       </ZonePicker>

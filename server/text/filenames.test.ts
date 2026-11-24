@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileName, nameParts, numbered, safeName } from './filenames.ts'
+import { messageFileName, nameParts, numbered, safeName } from './filenames.ts'
 
 const bytes = (text: string) => new TextEncoder().encode(text).length
 
@@ -33,9 +33,10 @@ describe('safeName', () => {
 })
 
 it('names a message’s file after its subject', () => {
-  expect(fileName('Re: Q3 / Q4 plans', 'eml', 'Message')).toBe('Re Q3 Q4 plans.eml')
-  expect(fileName('Lunch?', 'pdf', 'Message')).toBe('Lunch.pdf')
-  expect(fileName('  ', 'mbox', 'Message')).toBe('Message.mbox')
+  const say = (text: string) => text
+  expect(messageFileName('Re: Q3 / Q4 plans', 'eml', say)).toBe('Re Q3 Q4 plans.eml')
+  expect(messageFileName('Lunch?', 'pdf', say)).toBe('Lunch.pdf')
+  expect(messageFileName('  ', 'mbox', say)).toBe('Message.mbox')
 })
 
 describe('nameParts', () => {

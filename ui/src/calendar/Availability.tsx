@@ -2,7 +2,9 @@ import { CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import { calendarName } from './calendar'
+import { NEEDS_SERVER } from './BookingSettings'
 import type { Account } from '../../../server/api/accounts.js'
 import { t } from '../i18n'
 import { clock, dayText, keptDay, lengthText } from '../times'
@@ -10,7 +12,8 @@ import { Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
-import { addDays, dayKey } from '../../../server/text/dates.ts'
+import { addDays, dayKey, minutesOfWall, onDay } from '../../../server/text/dates.ts'
+import { DEFAULTS } from '../../../server/calendar/availability.ts'
 
 const DAYS = 14
 
@@ -47,13 +50,12 @@ export function Availability({
   const [times, setTimes] = useState<FreeTimes | null>(null)
   const [left, setLeft] = useState<Set<string>>(new Set())
   const [asText, setAsText] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, run } = useWork()
 
   useEffect(() => {
     Promise.all([call('GET /api/booking'), call('GET /api/calendars/writable'), call('GET /api/accounts')])
       .then(([state, writable, accounts]) => {
-        if (!state.available) return setError(t('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.'))
+        if (!state.available) return setError(t(NEEDS_SERVER))
         setCalendars(writable)
         setAccounts(accounts)
         setCalendar(state.main[accountId] ?? state.settings.bookedIn ?? writable[0]?.id ?? null)
@@ -73,12 +75,11 @@ export function Availability({
     })
   }, [])
 
-  // Row hour range: earliest opening to latest closing across all days, else 9:00 to 17:00.
+  // Row hour range: earliest opening to latest closing across all days, else a default working day's.
   const [from, until] = useMemo(() => {
-    const ranges = Object.values(times?.hours ?? {}).flat()
-    const minutes = (wall: string) => Number(wall.slice(0, 2)) * 60 + Number(wall.slice(3, 5))
-    if (!ranges.length) return [9 * 60, 17 * 60]
-    return [Math.min(...ranges.map((r) => minutes(r[0]))), Math.max(...ranges.map((r) => minutes(r[1])))]
+    const open = Object.values(times?.hours ?? {}).flat()
+    const ranges = open.length ? open : DEFAULTS.hours[1]
+    return [Math.min(...ranges.map((r) => minutesOfWall(r[0]))), Math.max(...ranges.map((r) => minutesOfWall(r[1])))]
   }, [times])
 
   const freeOn = (key: string) => (times?.free ?? []).filter((x) => dayKey(new Date(x.start)) === key)
@@ -93,11 +94,9 @@ export function Availability({
     })
   }
 
-  async function insert() {
+  function insert() {
     if (!offered.length || busy) return
-    setBusy(true)
-    setError(null)
-    try {
+    run(async () => {
       const link = await call('POST /api/booking/links', { length, days: offered.map((d) => d.key), to, calendar })
       // A link copied on its own stays bare; with times it gets an intro line.
       const lines = [copying && !asText ? link.url : `${t('Pick a time that suits you:')} ${link.url}`]
@@ -107,10 +106,7 @@ export function Availability({
         lines.push('', ...next.map((slot) => `- ${timeRange(slot.start, slot.end)}`))
       }
       onInsert(lines.join('\n'), link)
-    } catch (e) {
-      setError((e as Error).message)
-      setBusy(false)
-    }
+    })
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -173,7 +169,7 @@ export function Availability({
                   return at && <i key={x.start} className="free" style={at} />
                 })}
                 {(times?.busy ?? []).map((b, i) => {
-                  if (b.allDay) return b.start.slice(0, 10) <= d.key && d.key < (b.end ?? b.start).slice(0, 10) ? <i key={i} className="busy" style={{ left: 0, width: '100%' }} /> : null
+                  if (b.allDay) return onDay({ start: b.start, end: b.end ?? b.start }, new Date(d.start)) ? <i key={i} className="busy" style={{ left: 0, width: '100%' }} /> : null
                   const at = place(Date.parse(b.start), Date.parse(b.end ?? b.start), d.start)
                   return at && <i key={i} className="busy" style={at} />
                 })}

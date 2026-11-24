@@ -3,6 +3,7 @@ import fontkit from '@cantoo/fontkit'
 import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
 import { t } from '../text/words.ts'
+import { nameParts, numbered, safeName } from '../text/filenames.ts'
 import { isCompoundFile, isPdf, isZip } from '../mail/filekinds.ts'
 
 /**
@@ -123,15 +124,13 @@ async function picturePdf(content: Buffer, contentType: string, password: string
   }
 }
 
-const stem = (filename: string) => filename.replace(/\.[^./]+$/, '') || filename
-
 /** Makes names unique case-insensitively: "notes.pdf" twice becomes "notes.pdf" and "notes 2.pdf". */
 function unique(names: string[]) {
-  const taken = new Map()
+  const taken = new Map<string, number>()
   return names.map((name) => {
     const count = (taken.get(name.toLowerCase()) ?? 0) + 1
     taken.set(name.toLowerCase(), count)
-    return count === 1 ? name : `${stem(name)} ${count}${name.slice(stem(name).length)}`
+    return numbered(name, count)
   })
 }
 
@@ -149,12 +148,12 @@ export async function protect({ text, files }: { text: string; files: File[] }, 
       : /^image\/(jpeg|png)$/i.test(file.contentType)
         ? await picturePdf(file.content, file.contentType, password)
         : null
-    if (pdf) out.push({ filename: `${stem(file.filename)}.pdf`, contentType: 'application/pdf', content: pdf })
+    if (pdf) out.push({ filename: `${nameParts(file.filename).stem}.pdf`, contentType: 'application/pdf', content: pdf })
     else zipped.push(file)
   }
   if (zipped.length) {
     const zip = new ZipWriter(new BlobWriter('application/zip'), { password, encryptionStrength: 3 })
-    const names = unique(zipped.map((f) => f.filename.replace(/[/\\]/g, '-')))
+    const names = unique(zipped.map((f) => safeName(f.filename)))
     for (const [i, file] of zipped.entries()) await zip.add(names[i], new Uint8ArrayReader(new Uint8Array(file.content)))
     out.push({ filename: 'Files.zip', contentType: 'application/zip', content: Buffer.from(await (await zip.close()).arrayBuffer()) })
   }

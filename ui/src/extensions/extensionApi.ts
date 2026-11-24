@@ -1,17 +1,19 @@
-import { call, itemOf } from '../api'
-import { FEEDS } from '../../../server/mail/listed.ts'
+import { call, itemOf, messageAsked } from '../api'
+import { isFeed } from '../mail/threadFacts'
 import { language, t, tn } from '../i18n'
 import { folderName } from '../mail/folders'
 import { accountName } from '../../../server/accounts/names.ts'
 import type { Command, Dispatch } from '../../../extensions/dispatch'
 import type { Asked } from './ExtensionDialogs'
+import type { Toasting } from '../app/toast'
+import type { Screen } from '../app/screen'
 
 /** What the window lends an extension's `Dispatch`. */
 export type Host = {
   addCommand: (command: Command) => void
   ask: (asked: Asked | null) => void
-  notify: (text: string, undo?: boolean) => void
-  remember: (undo: { run: () => Promise<void> }) => void
+  notify: Toasting['notify']
+  remember: Screen['remember']
   aiReady: () => boolean
 }
 
@@ -24,15 +26,15 @@ export function extensionApi(id: string, host: Host): { dispatch: Dispatch; unlo
     commands: { add: host.addCommand },
     accounts: { list: async () => (await call('GET /api/accounts')).map((a) => ({ ...a, label: accountName(a) })) },
     folders: {
-      list: async () => (await call('GET /api/folders')).flatMap((r) => ('folders' in r && r.accountId !== FEEDS ? [{ ...r, folders: r.folders.map((f) => ({ ...f, name: folderName(f) })) }] : [])),
+      list: async () => (await call('GET /api/folders')).flatMap((r) => ('folders' in r && !isFeed(r) ? [{ ...r, folders: r.folders.map((f) => ({ ...f, name: folderName(f) })) }] : [])),
     },
     mail: {
       list: async (account, folder, q) => {
         const { messages, more } = await call('GET /api/every', { account, folder, ...(q && { q }) })
         return { messages, more: more === true }
       },
-      read: async ({ accountId, folder, uid }) => {
-        const { html, text } = await call('GET /api/message', { account: accountId, folder, uid: String(uid) })
+      read: async (message) => {
+        const { html, text } = await call('GET /api/message', messageAsked(message))
         return { html, text }
       },
       trash: async (messages) => {

@@ -5,6 +5,7 @@ import { endOf, withEnd, withoutEnd } from '../../../server/calendar/rrule.ts'
 import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.js'
 import { addDays, dayKey, hereZone, msOf, nextDay } from '../../../server/text/dates.ts'
 import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
+import { defaultReminders } from '../../../server/calendar/reminders.ts'
 
 /** The editor's form state: dates and times as typed, on the wall clock in `zone`. */
 export type Fields = {
@@ -36,9 +37,6 @@ export type Fields = {
 }
 
 export const KEPT = 'kept'
-
-/** Default reminders in minutes before start: 10 for timed events, none for all-day ones. */
-export const defaultReminders = (allDay: boolean): number[] => (allDay ? [] : [10])
 
 export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()

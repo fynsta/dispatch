@@ -23,7 +23,7 @@ afterEach(() => (scheduler.stopAll(), vi.useRealTimers()))
 // The settings, and an event and a task coming due at each look, stand in for what the accounts, calendars and task lists keep.
 function remind(settings) {
   vi.useFakeTimers()
-  standIn(shown, { settings: () => settings })
+  standIn(shown, { settings: () => settings, isOn: () => true })
   standIn(accounts, { listAccounts: () => [{ id: 'a1', color: 145 }] })
   standIn(calendars, { due: () => [{ id: 'e1', calendar: 'c1', summary: 'Standup' }] })
   standIn(copy, { list: () => [{ id: 'c1', source: 'a1', color: null }] })
@@ -31,7 +31,7 @@ function remind(settings) {
   standIn(reading, { lists: () => [{ id: 'l1', source: 'local', color: '#e03a22' }] })
   const onReminder = vi.fn()
   const onTaskReminder = vi.fn()
-  startReminding({ onReminder, onTaskReminder, onTasksDue: vi.fn(), calendarOn: () => true, tasksOn: () => true })
+  startReminding({ onReminder, onTaskReminder, onTasksDue: vi.fn() })
   vi.advanceTimersByTime(20_000)
   return { onReminder, onTaskReminder }
 }

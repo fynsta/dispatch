@@ -4,6 +4,7 @@ import { isDay, isTime, msOf } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { knownZone } from '../text/zones.ts'
 import { validRule } from './rrule.ts'
+import { MOST_REMINDERS } from './reminders.ts'
 import type { Draft } from './sources.ts'
 
 /* What a request asks of an event, a task, a calendar or a task list, checked before anything is written. */
@@ -18,6 +19,9 @@ export function ruleOf(value: unknown) {
   if (!rule) throw new Error(t('That is not a way to repeat.'))
   return rule
 }
+
+/** The name given a calendar or task list, trimmed and cut to 200 characters; '' for none. */
+export const givenName = (name: unknown) => (typeof name === 'string' ? name.trim().slice(0, 200) : '')
 
 /** A calendar's or a task list's color sent by the window, as lowercase #rrggbb; null for none. Throws for anything else. */
 export function colorOf(color: unknown) {
@@ -45,9 +49,9 @@ export function draftOf(body: Record<string, any> = {}): Draft {
       .filter((g) => typeof g?.address === 'string' && isAddress(g.address.trim()))
       .map((g) => ({ name: typeof g.name === 'string' ? g.name.trim() : '', address: g.address.trim().toLowerCase() }))
   }
-  // At most five (Google's limit), from four weeks before the start to a day after.
+  // From four weeks before the start to a day after.
   if (Array.isArray(body.reminders))
-    draft.reminders = [...new Set(body.reminders.filter((m) => Number.isFinite(m) && m >= -1440 && m <= 40320).map(Math.round))].sort((a, b) => a - b).slice(0, 5)
+    draft.reminders = [...new Set(body.reminders.filter((m) => Number.isFinite(m) && m >= -1440 && m <= 40320).map(Math.round))].sort((a, b) => a - b).slice(0, MOST_REMINDERS)
   if (body.meeting === true) draft.meeting = true
   // Files linked on the web, at most 25 (Google's limit).
   if (Array.isArray(body.files)) {

@@ -8,7 +8,9 @@ import { refusal } from '../refusal.ts'
 import * as speech from './speech.ts'
 import * as whisper from './whisper.ts'
 import { thisMonth } from '../text/dates.ts'
-import { t } from '../text/words.ts'
+import { language as shownLanguage, t } from '../text/words.ts'
+import { nameIn } from '../text/i18n.ts'
+import { lastFour } from '../net/asking.ts'
 import { byLine } from '../text/lines.ts'
 import type { Heard, ListenRequest, ModelStatus, VoiceChanges, VoiceEngine, VoiceLanguage, VoiceState } from '../api/voice.js'
 import type { Readable, Writable } from 'node:stream'
@@ -134,7 +136,7 @@ export function state(): VoiceState {
     provider: c.provider ?? null,
     providerModel: c.providerModel ?? null,
     url: c.url ?? null,
-    key: key ? key.slice(-4) : null,
+    key: lastFour(key),
     borrowed: c.provider ? speech.borrowed(c.provider) : false,
     tidy: c.tidy === 'always' ? 'always' : 'ask',
     commands: c.commands !== false,
@@ -306,7 +308,7 @@ export function listen({ language, names = [] }: ListenRequest, say: Say) {
   // Apple's recognition can hear a language only once its model is installed on this Mac; that is requested like the microphone permission.
   const model = engine === 'apple' ? apple?.locales?.[LOCALES[spoken]] : undefined
   if (model && model !== 'installed') {
-    const name = { en: t('English'), de: t('German') }[spoken]
+    const name = nameIn(shownLanguage(), 'language', spoken)
     const why = ({
       unsupported: t('macOS can’t hear {language} on this Mac.', { language: name }),
       settings: t('{language} needs a download in System Settings → Keyboard → Dictation.', { language: name }),

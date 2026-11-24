@@ -29,6 +29,12 @@ export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'a
 
 const MINUTE = 60_000
 
+/** Whether a meeting can be booked for `minutes`: five of them to eight hours. */
+export const isLength = (minutes: number) => Number.isFinite(minutes) && minutes >= 5 && minutes <= 8 * 60
+
+/** How many guests someone booking may bring. */
+export const MOST_GUESTS = 2
+
 export type Settings = Partial<BookingSettings> & { zone?: string }
 
 export type Busy = { start: string; end?: string; allDay?: boolean }
@@ -51,7 +57,7 @@ export function withDefaults(given: Settings = {}) {
     notice: minutes(merged.notice, DEFAULTS.notice, 60 * 24 * 60),
     ahead: Math.max(1, minutes(merged.ahead, DEFAULTS.ahead, 365)),
     perDay: merged.perDay != null && Number.isFinite(merged.perDay) && merged.perDay > 0 ? Math.round(merged.perDay) : null,
-    lengths: [...new Set((Array.isArray(merged.lengths) ? merged.lengths : []).filter((l) => Number.isFinite(l) && l >= 5 && l <= 8 * 60).map(Math.round))].sort((a, b) => a - b),
+    lengths: [...new Set((Array.isArray(merged.lengths) ? merged.lengths : []).filter(isLength).map(Math.round))].sort((a, b) => a - b),
     gap: minutes(merged.gap, 0, 4 * 60),
     zone: merged.zone || 'UTC',
   }

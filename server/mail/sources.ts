@@ -15,7 +15,8 @@ import * as sync from './sync.ts'
 import { textSince } from './mailKeptSince.ts'
 import type { MailAccount } from './imap.ts'
 import type { Conversation, Folder, Item, Message, Moved, Summary } from '../api/mail.js'
-import type { Back, To } from './outboxActions.ts'
+import type { Back, Flag, To } from './outboxActions.ts'
+import { FLAG_FIELDS } from './cache.ts'
 import { splitsOf, type Split } from './splits.ts'
 import type { SavedSearch } from '../api/settings.js'
 import type { Parsed } from './messages.ts'
@@ -100,7 +101,7 @@ export async function restOf(threads: Conversation[], only = (t: Conversation) =
   return found
 }
 
-const FLAGS = { seen: '\\Seen', starred: '\\Flagged' } as const
+const FLAGS = Object.fromEntries(Object.entries(FLAG_FIELDS).map(([flag, field]) => [field, flag])) as Record<'seen' | 'starred', Flag>
 
 function mailSource(account: MailAccount): Source {
   return {

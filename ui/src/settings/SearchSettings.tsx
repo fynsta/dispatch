@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { useSavedOnClose } from './useSavedOnClose'
 import { t, tx } from '../i18n'
 import { shown, useKey } from '../keys'
-import { system } from '../platform'
 import { savedOf, splittable, viewOf } from '../mail/searches'
+import { splitBell } from '../mail/Splits'
 import { Action } from '../components/Action'
+import { moved, useReorder, type Spot } from '../order'
 import { Choice, Group, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import type { SavedSearch, Settings } from '../../../server/api/settings.js'
@@ -19,18 +20,6 @@ export const searchesSection: SectionEntry = {
     { label: phrase('Saved searches'), also: 'filters' },
     { label: phrase('Splits of the inbox'), also: 'split inbox tabs' },
   ],
-}
-
-// Tooltips for a split's bell, naming where each system shows Dispatch's unread count.
-const NOTIFIED = {
-  mac: phrase('Tells of new mail, and counts in the Dock'),
-  windows: phrase('Tells of new mail, and shows on the taskbar'),
-  linux: phrase('Tells of new mail, and counts in the launcher'),
-}
-const QUIET = {
-  mac: phrase('Quiet: no notifications, and not in the Dock'),
-  windows: phrase('Quiet: no notifications, and not on the taskbar'),
-  linux: phrase('Quiet: no notifications, and not in the launcher'),
 }
 
 type Props = {
@@ -56,7 +45,6 @@ const cleaned = (list: SavedSearch[]) =>
  */
 export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShown, onSplitsShown }: Props) {
   const [list, setList] = useState(searches)
-  const [dragging, setDragging] = useState<string | null>(null)
   const hint = useKey()
   useSavedOnClose(list, cleaned, onSave)
 
@@ -65,70 +53,54 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
   const splits = list.filter((s) => s.split)
   const others = list.filter((s) => !s.split)
   const ordered = (all: SavedSearch[]) => [...all.filter((s) => s.split), ...all.filter((s) => !s.split)]
-  /** Moves a search to the position of another one of the same kind (split or not). */
-  const moveTo = (id: string, to: string) =>
+  const reorder = useReorder<Spot>((from, to, after) =>
     setList((all) => {
-      const next = ordered(all)
-      const fromIndex = next.findIndex((s) => s.id === id)
-      const toIndex = next.findIndex((s) => s.id === to)
-      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex || next[fromIndex].split !== next[toIndex].split) return all
-      next.splice(toIndex, 0, ...next.splice(fromIndex, 1))
-      return next
-    })
-  const moveBy = (s: SavedSearch, by: number) => {
-    const kind = s.split ? splits : others
-    const to = kind[kind.indexOf(s) + by]
-    if (to) moveTo(s.id, to.id)
-  }
-
-  const row = (s: SavedSearch) => (
-    <div
-      key={s.id}
-      className={['saved-search-edit', s.split && 'split', dragging === s.id && 'dragged'].filter(Boolean).join(' ')}
-      onDragOver={(e) => dragging && (e.preventDefault(), moveTo(dragging, s.id))}
-      onDrop={(e) => e.preventDefault()}
-    >
-      <Action
-        className="grip"
-        icon={<GripVertical size={14} />}
-        label={t('Move {name}', { name: s.name || s.query })}
-        tip={shown(t('Drag, or ⌥↑ and ⌥↓, to change the order'))}
-        draggable
-        onDragStart={(e) => (e.dataTransfer.setData('text/plain', s.id), (e.dataTransfer.effectAllowed = 'move'), setDragging(s.id))}
-        onDragEnd={() => setDragging(null)}
-        onKeyDown={(e) => {
-          if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
-          e.preventDefault()
-          moveBy(s, e.key === 'ArrowUp' ? -1 : 1)
-        }}
-      />
-      <input className="name" aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
-      <input className="query" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
-      <div className="actions">
-        {s.split && (
-          <Action
-            icon={s.notify ? <Bell size={15} /> : <BellOff size={15} />}
-            label={t('Notify of new mail in {name}', { name: s.name || s.query })}
-            tip={t(s.notify ? NOTIFIED[system] : QUIET[system])}
-            aria-pressed={Boolean(s.notify)}
-            onClick={() => edit(s.id, { notify: !s.notify })}
-          />
-        )}
-        <Action icon={<Filter size={15} />} label={t('Make a filter from {name}', { name: s.name || s.query })} tip={t('Make a filter from this search')} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })} />
-        <Action icon={<Trash2 size={15} />} label={t('Remove {name}', { name: s.name || s.query })} tip={t('Remove')} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))} />
-      </div>
-      <div className="saved-where">
-        <span className="muted small">{t('In {place}', { place: whereOf(s) })}</span>
-        {splittable(viewOf(s)) && (
-          <Switch
-            label={t('Split the inbox: its mail leaves Inbox for a tab of its own')}
-            checked={Boolean(s.split)}
-            onChange={(split) => setList((all) => ordered(all.map((o) => (o.id === s.id ? { ...o, split } : o))))}
-          />
-        )}
-      </div>
-    </div>
+      const byId = new Map(all.map((s) => [s.id, s]))
+      return moved(ordered(all).map((s) => s.id), from.key, to.key, after).map((id) => byId.get(id)!)
+    }),
   )
+
+  const row = (s: SavedSearch) => {
+    const { head, className, ...target } = reorder.headed({ group: s.split ? 'split' : 'other', key: s.id })
+    // Without the pointer's mark, ⌥↑ and ⌥↓ move a grip that was clicked too.
+    const { onPointerDown, ...grip } = head
+    return (
+      <div key={s.id} className={['saved-search-edit', s.split && 'split', className].filter(Boolean).join(' ')} {...target}>
+        <Action
+          className="grip"
+          icon={<GripVertical size={14} />}
+          label={t('Move {name}', { name: s.name || s.query })}
+          tip={shown(t('Drag, or ⌥↑ and ⌥↓, to change the order'))}
+          {...grip}
+        />
+        <input className="name" aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
+        <input className="query" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
+        <div className="actions">
+          {s.split && (
+            <Action
+              icon={s.notify ? <Bell size={15} /> : <BellOff size={15} />}
+              label={t('Notify of new mail in {name}', { name: s.name || s.query })}
+              tip={splitBell(Boolean(s.notify))}
+              aria-pressed={Boolean(s.notify)}
+              onClick={() => edit(s.id, { notify: !s.notify })}
+            />
+          )}
+          <Action icon={<Filter size={15} />} label={t('Make a filter from {name}', { name: s.name || s.query })} tip={t('Make a filter from this search')} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })} />
+          <Action icon={<Trash2 size={15} />} label={t('Remove {name}', { name: s.name || s.query })} tip={t('Remove')} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))} />
+        </div>
+        <div className="saved-where">
+          <span className="muted small">{t('In {place}', { place: whereOf(s) })}</span>
+          {splittable(viewOf(s)) && (
+            <Switch
+              label={t('Split the inbox: its mail leaves Inbox for a tab of its own')}
+              checked={Boolean(s.split)}
+              onChange={(split) => setList((all) => ordered(all.map((o) => (o.id === s.id ? { ...o, split } : o))))}
+            />
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="searches">

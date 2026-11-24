@@ -3,11 +3,34 @@
  * they add an event, and what the calendar shows for a booked event that has none.
  */
 import { countryName, t } from '../i18n'
-import { keptDay } from '../times'
+import { clock, dayText, keptDay } from '../times'
 import { fold } from '../../../server/text/fold.ts'
-import { at, dayOf } from './Booked'
+import { hereZone } from '../../../server/text/dates.ts'
+import { instantOf } from '../../../server/text/zones.ts'
 import type { Appointment, Flight, Hotel, Journey, Restaurant, Stop, Ticket } from '../../../server/api/mail.js'
 import type { Booking } from '../../../server/api/calendar.js'
+
+/** The date part of a booking time ('2026-12-09', the date at the airport or hotel) as local noon, so weekday and date are that day's. */
+export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
+
+/** The clock time of a booking time, as shown where it happens; '' when it has only a day. */
+export const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) : '')
+
+/** A booking's day, as "Tomorrow" or "Fri, 13 Nov". */
+export const dayIn = (time: string) => dayText(dayOf(time))
+
+/** Minutes from one booking time to a later one, each on the clock in its zone (this Mac's when unknown); null if either has no time of day or `to` isn't later. */
+export function minutesBetween(from?: string, to?: string, fromZone = hereZone(), toZone = fromZone) {
+  if (!from || !to || from.length <= 10 || to.length <= 10) return null
+  const minutes = Math.round((instantOf(to, toZone) - instantOf(from, fromZone)) / 60_000)
+  return minutes > 0 ? minutes : null
+}
+
+/** Minutes of a layover between arriving and leaving again, as `minutesBetween` counts them; null unless under a day. */
+export function layover(...times: Parameters<typeof minutesBetween>) {
+  const minutes = minutesBetween(...times)
+  return minutes && minutes < 24 * 60 ? minutes : null
+}
 
 /** A booking's day plus its time if any: "Wed, 18 Nov 2026 15:00". */
 const whenIn = (time: string) => [keptDay(dayOf(time)), at(time)].filter(Boolean).join(' ')

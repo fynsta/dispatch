@@ -1,7 +1,4 @@
 import { app, BrowserWindow, session } from 'electron'
-import { mkdirSync } from 'node:fs'
-import { fileName } from '../server/text/filenames.ts'
-import { writeFresh } from '../server/mail/save-files.ts'
 
 // The page to print (built by the UI's print.ts) renders in a hidden window with its own session: no scripts, its
 // document served by a custom scheme, and web loads limited to the allowed addresses (those of mail whose images are
@@ -58,11 +55,4 @@ export const pdf = (html: string, allowed: string[]) => renderPage(html, allowed
 /** Shows the print dialog for the page, then closes the hidden window. */
 export function print(html: string, allowed: string[]) {
   return renderPage(html, allowed, (window) => new Promise((resolve) => window.webContents.print({ printBackground: true }, resolve)))
-}
-
-/** For demos, where no dialog may show: writes what would be printed as a PDF into DISPATCH_PRINT_TO. */
-export async function printToFolder(html: string, allowed: string[], title: string) {
-  const folder = (process.env.DISPATCH_PRINT_TO as string)
-  mkdirSync(folder, { recursive: true })
-  await writeFresh(folder, fileName(`Printed ${title}`, 'pdf', 'Printed'), await pdf(html, allowed))
 }

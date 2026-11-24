@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, stateOf } from './calendar'
 import { clamp } from '../../../server/numbers.ts'
-import { daysBetween, msOf, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
+import { daysBetween, msOf, on, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import type { EmptyMenu } from './EventDetail'
@@ -107,11 +107,7 @@ export function DayColumn({
     justDragged.current = true
     setTimeout(() => (justDragged.current = false))
   }
-  const at = (minutes: number) => {
-    const d = startOfDay(day)
-    d.setMinutes(minutes)
-    return d
-  }
+  const at = (minutes: number) => on(day, 0, 0, minutes)
 
   // Esc cancels a drag before it reaches the calendar's own Esc handler, which closes the open event.
   useEffect(() => {

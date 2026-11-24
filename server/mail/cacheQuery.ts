@@ -1,7 +1,7 @@
 // Translates a search query (words, phrases, operators) into SQL over the cache's full-text index and columns.
 import { fold as folded, variants } from '../text/fold.ts'
 import { bracketed } from '../text/addresses.ts'
-import { ago, clauses, day, isMe, type Token } from '../query.ts'
+import { ago, clauses, day, isMe, isTerm, type Token } from '../query.ts'
 
 export type Condition = { sql: string; params: (string | number)[] }
 
@@ -94,9 +94,8 @@ function term({ key, value, raw }: Token, now: Date, own: string[] = []): Condit
     case 'rfc822msgid':
       return { sql: 'message_id IS ?', params: [bracketed(value)] }
     case 'is': {
-      const flags: Record<string, string> = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1', bulk: 'bulk = 1' }
-      const flag = flags[value.toLowerCase()]
-      return flag ? { sql: flag, params: [] } : null
+      const is = isTerm(value)
+      return is ? { sql: `${is.field} = ?`, params: [is.value ? 1 : 0] } : null
     }
   }
   return dated({ key, value }, now)

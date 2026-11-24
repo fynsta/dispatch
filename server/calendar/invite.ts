@@ -1,8 +1,9 @@
-import { block, calendarOf, cn, first, readEvent, stamp, text, time } from './ical.ts'
+import { calendarOf, cn, first, readEvent, stamp, text, time } from './ical.ts'
 import { likeStart } from './events.ts'
 import { formatPerson } from '../text/addresses.ts'
-import { contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
+import { block, contentText, escapeText, line, PRODID, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
+import { isAnswer } from './answers.ts'
 import { textIn } from '../text/mime.ts'
 import { isCalendarFile } from '../mail/filekinds.ts'
 import type { Person } from '../api/mail.js'
@@ -13,8 +14,6 @@ import type { Person } from '../api/mail.js'
  * PUBLISH (an event to note). Parses what the reader shows and answers with a REPLY carrying the guest's PARTSTAT,
  * which the organizer's calendar applies.
  */
-
-const ANSWERS: Record<string, string> = { accepted: 'ACCEPTED', tentative: 'TENTATIVE', declined: 'DECLINED' }
 
 /** Reads the invitation in an iCalendar text as the reader shows it; null when it holds no event. */
 export function readInvite(ics: string) {
@@ -53,7 +52,7 @@ export function occurrenceUid(ics: string) {
  * zones. With `key`, it answers only the occurrence starting then.
  */
 export function replyTo(ics: string, me: Person, answer: string, now = new Date(), key: string | null = null) {
-  if (!ANSWERS[answer]) throw new Error(t('There is no invitation to answer.'))
+  if (!isAnswer(answer)) throw new Error(t('There is no invitation to answer.'))
   return iTip(ics, 'REPLY', ['DTSTART', 'DTEND', 'DURATION', 'RRULE'], [attendee(me, answer)], now, key)
 }
 
@@ -62,7 +61,7 @@ export function replyTo(ics: string, me: Person, answer: string, now = new Date(
  * is the RSVP `me` gives to the original time meanwhile.
  */
 export function counterTo(ics: string, me: Person, answer: string, { start, end, comment = '' }: { start: string; end: string; comment?: string }, now = new Date()) {
-  if (!ANSWERS[answer]) throw new Error(t('There is no invitation to answer.'))
+  if (!isAnswer(answer)) throw new Error(t('There is no invitation to answer.'))
   const trimmed = comment.trim()
   // The comment goes in twice: as COMMENT, and on the ATTENDEE line where Google Calendar reads it.
   return iTip(ics, 'COUNTER', ['LOCATION'], [`DTSTART:${stamp(new Date(start))}`, `DTEND:${stamp(new Date(end))}`, attendee(me, answer, trimmed), ...(trimmed ? [`COMMENT:${escapeText(trimmed)}`] : [])], now)
@@ -78,7 +77,7 @@ export function declineCounterTo(ics: string, guest: Person, kept: { start: stri
 }
 
 const attendee = (me: Person, answer: string, comment = '') =>
-  `ATTENDEE;PARTSTAT=${ANSWERS[answer]}${cn(me.name)}${comment ? `;X-RESPONSE-COMMENT="${comment.replace(/["\r\n]+/g, ' ')}"` : ''}:mailto:${me.address}`
+  `ATTENDEE;PARTSTAT=${answer.toUpperCase()}${cn(me.name)}${comment ? `;X-RESPONSE-COMMENT="${comment.replace(/["\r\n]+/g, ' ')}"` : ''}:mailto:${me.address}`
 
 /**
  * Builds an iTIP message with `method` about the event in an invitation's iCalendar text: the lines identifying the
@@ -97,7 +96,7 @@ function iTip(ics: string, method: string, extraNames: string[], lines: string[]
 
 /** An iTIP message with `method`: the time zones `zones` and then `body` in a VCALENDAR. */
 const itipText = (method: string, zones: Component[], body: string[]) =>
-  contentText(['BEGIN:VCALENDAR', 'PRODID:-//Dispatch//Dispatch//EN', 'VERSION:2.0', `METHOD:${method}`, ...zones.flatMap(block), ...body, 'END:VCALENDAR'])
+  contentText(['BEGIN:VCALENDAR', PRODID, 'VERSION:2.0', `METHOD:${method}`, ...zones.flatMap(block), ...body, 'END:VCALENDAR'])
 
 /** The words a reply's subject and text use for each answer. */
 const ANSWER_WORDS: Record<string, string> = { accepted: 'Accepted', tentative: 'Tentatively accepted', declined: 'Declined' }
@@ -159,6 +158,6 @@ export function requestFor(ics: string, uid: string, { method = 'REQUEST', key =
     const kept = master.lines.filter((l) => ['UID', 'DTSTART', 'DTEND', 'DURATION', 'RRULE', 'SUMMARY', 'ORGANIZER', 'ATTENDEE'].includes(l.name)).map((l) => l.raw)
     const recurrence = key && likeStart('RECURRENCE-ID', master, key)
     body = ['BEGIN:VEVENT', ...kept.filter((l) => !(recurrence && /^RRULE/i.test(l))), ...(recurrence ? [recurrence] : []), `SEQUENCE:${sequence}`, `DTSTAMP:${stamp(new Date())}`, 'STATUS:CANCELLED', 'END:VEVENT']
-  } else body = events.flatMap((e) => block({ ...e, lines: e.lines.filter((l) => l.name !== 'DTSTAMP').concat(({ raw: `DTSTAMP:${stamp(new Date())}` } as Line)) }))
+  } else body = events.flatMap((e) => block({ ...e, lines: e.lines.filter((l) => l.name !== 'DTSTAMP').concat(line(`DTSTAMP:${stamp(new Date())}`)) }))
   return itipText(method, read.zones, body)
 }

@@ -1,16 +1,15 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { call } from '../api'
+import { call, type ServerError } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
-import { writableBooks, type ContactPlace, type NewContactFields } from '../people/NewContact'
+import { placesFor, type ContactPlace, type NewContactFields } from '../people/NewContact'
 import { useData } from './data'
 import { useScreen } from './screen'
 import type { usePeopleList } from './usePeopleList'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, PersonInfo } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
-import { providerOf } from '../../../server/mail/providers.ts'
 
 /**
  * Saving people as contacts: where someone can be saved, Save to contacts and the new-contact sheet, adding an address
@@ -43,7 +42,7 @@ export function useContactSaving({
   const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
 
   /** Everywhere a contact can be saved: Google and Microsoft accounts, and writable CardDAV address books. */
-  const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => providerOf(a).contacts), ...writableBooks(addressBooks)]
+  const contactPlaces = () => placesFor(accounts ?? [], addressBooks, 'contacts')
 
   const saveIn = (place: ContactPlace, fields: NewContactFields) => call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), ...fields })
 
@@ -111,9 +110,8 @@ export function useContactSaving({
     try {
       await saveIn(place, { name, address, organization })
     } catch (e) {
-      const error = e as Error & { access?: string }
-      if (!error.access || !('email' in place)) throw error
-      return askAccess(place, t('Save {name} to contacts', { name: name || address }), error, () => saveToContacts({ name, address }, place, organization))
+      if (askedAccess(e, place, t('Save {name} to contacts', { name: name || address }), () => saveToContacts({ name, address }, place, organization))) return
+      throw e
     }
     setOverlay(null)
     saved(place, { name, address, organization }, true)
@@ -157,14 +155,20 @@ export function useContactSaving({
       saved(place, { name, address, organization })
       afterSaving(address)
     } catch (e) {
-      const error = e as Error & { access?: string }
-      if (error.access && 'email' in place) askAccess(place, t('Save {name} to contacts', { name }), error, () => saveToContacts(person, place, organization))
-      else notify(error.message)
+      if (!askedAccess(e, place, t('Save {name} to contacts', { name }), () => saveToContacts(person, place, organization))) notify((e as Error).message)
     }
   }
 
-  /** Asks the account to allow writing its contacts, then does `retry`. */
-  const askAccess = (account: Account, title: string, error: Error, retry: () => void) => setOverlay({ name: 'save-contact', account, title, error, retry })
+  /**
+   * When the server's error `e` says `place`'s account hasn't allowed writing its contacts, asks it to, under `title`,
+   * then does `retry`; answers whether it asked.
+   */
+  function askedAccess(e: unknown, place: ContactPlace, title: string, retry: () => void) {
+    const error = e as ServerError
+    if (!error.access || !('email' in place)) return false
+    setOverlay({ name: 'save-contact', account: place, title, error, retry })
+    return true
+  }
 
   /** Keeps a copy of someone's saved contact in an account their mail comes to, kept in sync with it. */
   async function keepCopy(address: string, name: string, account: Account) {
@@ -173,9 +177,7 @@ export function useContactSaving({
       notify(t('Saved a copy of {name} to {account}’s contacts', { name, account: accountName(account) }))
       askAgain()
     } catch (e) {
-      const error = e as Error & { access?: string }
-      if (error.access) askAccess(account, t('Keep a copy of {name} in {account}', { name, account: accountName(account) }), error, () => void keepCopy(address, name, account))
-      else notify(error.message)
+      if (!askedAccess(e, account, t('Keep a copy of {name} in {account}', { name, account: accountName(account) }), () => void keepCopy(address, name, account))) notify((e as Error).message)
     }
   }
 

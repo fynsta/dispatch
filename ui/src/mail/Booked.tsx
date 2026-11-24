@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
+import { messageAsked } from '../api'
 import { EventKindIcon } from '../components/EventKindIcon'
 import { MailCard } from '../components/MailCard'
 import { t, tx } from '../i18n'
 import { Confirm } from '../components/Confirm'
-import { clock, dayText } from '../times'
 import type { Booked, BookedEvent, Message, Summary } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
@@ -15,18 +15,9 @@ export function useBooked<K extends keyof Booked>(kind: K, message: Message, sum
   const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
   useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
   const waiting = booked.some((b) => !b.event)
-  useCalled('GET /api/bookings', version && waiting ? [{ account: summary.accountId, folder: summary.folder, uid: String(summary.uid) }] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
+  useCalled('GET /api/bookings', version && waiting ? [messageAsked(summary)] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
   return booked
 }
-
-/** The date part of a booking time ('2026-12-09', the date at the airport or hotel) as local noon, so weekday and date are that day's. */
-export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
-
-/** The clock time of a booking time, as shown where it happens; '' when it has only a day. */
-export const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) : '')
-
-/** A booking's day, as "Tomorrow" or "Fri, 13 Nov". */
-export const dayIn = (time: string) => dayText(dayOf(time))
 
 /** Details joined with " · ", skipping empty ones. */
 export const detailLine = (...details: (ReactNode | false | undefined | '')[]) => details.filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))

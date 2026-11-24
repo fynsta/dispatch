@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickedAfter, senderOf, threadsOf } from './threads'
+import { newestFromOthers, pickedAfter, sameMessage, threadsOf } from './threads'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
 let uid = 0
@@ -128,9 +128,19 @@ const me = { name: 'Me', address: 'me@example.com' }
 const isOwn = (p: Person) => p.address === me.address
 const thread = (...messages: Summary[]) => threadsOf(messages)[0]
 
-describe('senderOf', () => {
-  it('is whoever else wrote last, in lower case', () => {
-    const first = message({ from: { address: 'Anna@Example.com' } })
-    expect(senderOf(thread(first, message({ from: me, parents: [first.messageId!] })), isOwn)).toBe('anna@example.com')
+describe('newestFromOthers', () => {
+  it('is whoever else wrote last, drafts left out', () => {
+    const first = message({ from: { address: 'anna@example.com' } })
+    const draft = message({ from: { address: 'ben@example.com' }, draft: true, parents: [first.messageId!] })
+    expect(newestFromOthers(thread(first, message({ from: me, parents: [first.messageId!] }), draft).messages, isOwn)).toBe(first)
+  })
+})
+
+describe('sameMessage', () => {
+  it('matches a Message-ID only within the account', () => {
+    const own = message({ messageId: '<same@x>' })
+    expect(sameMessage(own, { messageId: '<same@x>', accountId: 'a' })).toBe(true)
+    expect(sameMessage(own, { messageId: '<same@x>', accountId: 'b' })).toBe(false)
+    expect(sameMessage(own, { messageId: '<same@x>' })).toBe(true)
   })
 })

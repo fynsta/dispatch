@@ -1,6 +1,6 @@
 import { call } from '../api'
 import { queued, touched } from './prefetch'
-import { idsOf, oldestFirst, type Thread } from './threads'
+import { idsOf, oldestFirst, sameMessage, type Thread } from './threads'
 import type { Summary } from '../../../server/api/mail.js'
 
 /**
@@ -33,7 +33,7 @@ const keyOf = (thread: Thread) => `${thread.id} ${thread.latest.id}`
  * now, so a list refreshed since (a feed item corrected) shows.
  */
 export function withOwn(thread: Thread, found: Summary[]) {
-  const missing = thread.messages.filter((m) => !found.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
+  const missing = thread.messages.filter((m) => !found.some((c) => sameMessage(c, m)))
   return [...found, ...missing].sort(oldestFirst)
 }
 

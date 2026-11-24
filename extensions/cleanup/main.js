@@ -82,7 +82,7 @@ async function cleanUp(dispatch, w) {
   /** @param {string} id */
   const nameOf = (id) => accounts.find((a) => a.id === id)?.label ?? id
   const options = folders.flatMap(({ accountId, folders }) =>
-    folders.filter((f) => !['drafts', 'trash', 'sent', 'junk', 'spam'].includes(f.role ?? '')).map((f) => ({ value: `${accountId}\t${f.path}`, label: f.name, group: nameOf(accountId), inbox: f.role === 'inbox' })),
+    folders.filter((f) => !['drafts', 'trash', 'sent', 'spam'].includes(f.role ?? '')).map((f) => ({ value: `${accountId}\t${f.path}`, label: f.name, group: nameOf(accountId), inbox: f.role === 'inbox' })),
   )
   const stillThere = last.folders?.filter((f) => options.some((o) => o.value === f))
 

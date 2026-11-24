@@ -1,9 +1,8 @@
 // The preview line the list shows under a message's subject.
 import { convert } from 'html-to-text'
 import { shownFirst } from './forwarded.ts'
+import { INVISIBLE } from '../text/patterns.ts'
 
-// Invisible characters senders pad the hidden preheader with, so clients don't continue into the body text.
-const INVISIBLE = /[͏­​-‏⁠﻿]/g
 
 const HIDDEN = /<(div|span|p|td)\b[^>]*(?:display\s*:\s*none|class\s*=\s*["']?[^"'>]*preheader)[^>]*>([\s\S]*?)<\/\1>/gi
 

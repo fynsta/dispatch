@@ -319,7 +319,7 @@ describe('linked', () => {
     expect(held.booking.address).toBe('https://book.example.com')
     expect(held.booking.personal).toEqual({ id: expect.stringMatching(/^me-[2-9a-z]{6}$/), open: true })
     expect(held.booking.settings).toMatchObject({ name: 'Me', title: '{name} and Me', lengths: [30, 60], zone: expect.any(String) })
-    expect(await link.booking('GET', '/links')).toEqual([{ id: 'o-abcdef' }])
+    expect(await link.booking('GET /api/link/booking/links')).toEqual([{ id: 'o-abcdef' }])
     // Booking turned off with the calendars hands over nothing to book with.
     updateSettings({ calendar: false })
     await handedOver()

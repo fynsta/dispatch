@@ -12,9 +12,8 @@ const LONGEST_ATTRIBUTION = 300
 export const RULE_LINE = /^-{3,}.*-{3,}$|^_{10,}$/
 const FIELD = /^[^:：\n]{1,30}[:：]\s*\S/
 const LABEL = /^[^:：\n]{1,30}[:：]/
-const BLOCKS = 'div, p, blockquote'
 const BLOCK = /^(?:address|article|aside|blockquote|center|dd|div|dl|dt|figure|footer|h[1-6]|header|hr|li|ol|p|pre|section|table|tbody|thead|tfoot|tr|ul)$/
-const NOT_SHOWN = new Set(['STYLE', 'SCRIPT', 'HEAD', 'TITLE'])
+const NOT_SHOWN = /^(?:script|style|head|title)$/
 const HEADER_LINES = 4
 
 /**
@@ -30,71 +29,56 @@ export function headerAt(lines: string[], i: number, languages: string[] = LANGU
   return labelled || (from.test(line) && sent.test(next)) || (sent.test(line) && from.test(next))
 }
 
-/**
- * The first `most` lines an element shows, broken where its lines and blocks end rather than where its source wraps;
- * read no further than they go, since a quote's element may hold all the mail before it.
- */
-function linesOf(element: Element, most: number): string[] {
-  const lines: string[] = []
-  let line = ''
-  const end = () => {
-    if (line.trim()) lines.push(line.trim())
-    line = ''
-  }
-  const read = (node: Node): boolean => {
-    for (const child of node.childNodes) {
-      if (child.nodeType === 3) line += (child.textContent ?? '').replace(/\s+/g, ' ')
-      else if (isElement(child) && child.tagName === 'BR') end()
-      else if (isElement(child) && !NOT_SHOWN.has(child.tagName)) {
-        const block = child.matches(BLOCKS)
-        if (block) end()
-        if (read(child)) return true
-        if (block) end()
-      }
-      if (lines.length >= most) return true
-    }
-    return false
-  }
-  read(element)
-  end()
-  return lines.slice(0, most)
-}
-
 export type Line = { text: string; first: Node | null; last: Node | null }
 
-/** An element's rendered text split into lines, each with its first and last node, so a header can be cut out at its lines. */
-export function linesWithNodes(root: Element): Line[] {
+/**
+ * An element's rendered text split into lines, each with its first and last node, so a header can be cut out at its
+ * lines; with `most`, read no further than that many lines with text, since a quote's element may hold all the mail before it.
+ */
+export function linesWithNodes(root: Element, most = Infinity): Line[] {
   const lines: Line[] = []
   let line: Line = { text: '', first: null, last: null }
+  let shown = 0
   // A line ends at a block edge if it has text, and at a <br> even when empty, since blank lines end a header.
   const end = (always = false) => {
-    if (!always && !line.text.trim()) return
+    const blank = !line.text.trim()
+    if (!always && blank) return
     lines.push(line)
+    if (!blank) shown++
     line = { text: '', first: null, last: null }
   }
-  const walk = (node: Node) => {
+  const walk = (node: Node): boolean => {
     for (const child of node.childNodes) {
       const tag = (child as Element).localName
       if (child.nodeType === 3) {
         line.text += (child.nodeValue as string).replace(/\s+/g, ' ')
         if (line.text.trim()) line.first ??= child
         line.last = child
-      } else if (child.nodeType !== 1 || /^(?:script|style|head|title)$/.test(tag)) continue
+      } else if (child.nodeType !== 1 || NOT_SHOWN.test(tag)) continue
       else if (tag === 'br') {
         line.last = child
         end(true)
       } else {
         const block = BLOCK.test(tag)
         if (block) end()
-        walk(child)
+        if (walk(child)) return true
         if (block) end()
       }
+      if (shown >= most) return true
     }
+    return false
   }
   walk(root)
   end()
   return lines
 }
+
+/** The text of the first `most` lines with text an element shows. */
+const linesOf = (element: Element, most: number) =>
+  linesWithNodes(element, most)
+    .map((l) => l.text.trim())
+    .filter(Boolean)
+    .slice(0, most)
 
 /** The outermost element below `root` that `node` begins, so a range starting there cuts none in two. */
 export function outermost(node: Node, root: Element): ChildNode {
@@ -136,7 +120,7 @@ const isAttribution = (element: Element): boolean => {
 /** The first quote in document order, by its marker or by the header it begins with, in a document or element. */
 export function quoteIn(root: Document | Element): Element | null {
   return (
-    [...((root as Document).body ?? root).querySelectorAll(`${QUOTES}, ${BLOCKS}`)].find(
+    [...((root as Document).body ?? root).querySelectorAll(`${QUOTES}, div, p, blockquote`)].find(
       (element) => element.matches(QUOTES) || headerBlock(element),
     ) ?? null
   )
@@ -153,11 +137,6 @@ export function isBlank(node: Node): boolean {
 
 const hasContent = (node: Node) =>
   Boolean(node.textContent?.trim()) || (isElement(node) && Boolean(node.matches('img') || node.querySelector('img')))
-const textWithBreaks = (element: Element) => {
-  const copy = element.cloneNode(true) as Element
-  for (const br of copy.querySelectorAll('br, p, div')) br.after(element.ownerDocument.createTextNode('\n'))
-  return copy.textContent ?? ''
-}
 
 /**
  * Where a trailing HTML quote begins: everything from this node to the end of the mail is the quote. It is found by its
@@ -212,7 +191,7 @@ function markedQuoteStart(document: Document, quote: Element): Element | null {
   if (forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return null
   const toEnd = runsToEnd(quote)
   const start = quoteBeginning(quote)
-  if (forwardedStart(textWithBreaks(start)) >= 0) return null
+  if (forwardedStart(linesWithNodes(start).map((l) => l.text).join('\n')) >= 0) return null
   let above = false
   for (let node: Node | null = start; node && node !== document.body; node = node.parentNode) {
     for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {

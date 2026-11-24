@@ -1,13 +1,13 @@
 import { Plus } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { call } from '../api'
+import { call, type ServerError } from '../api'
 import { AddedFileCard } from '../components/FileCard'
 import { t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
-import type { ServerError } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 import type { EventFile } from '../../../server/api/calendar.js'
 import { carriesFiles, readFile } from '../files'
+import { useFilePicker } from '../useFilePicker'
 import { providerOf } from '../../../server/mail/providers.ts'
 import { shownHost } from '../../../server/net/hosts.ts'
 
@@ -31,7 +31,6 @@ export function EventFileCards({ files, onRemove, uploading = [], cloud }: { fil
 export function useEventFiles(account: Account | undefined, files: EventFile[], onChange: (files: EventFile[]) => void) {
   const [uploading, setUploading] = useState<string[]>([])
   const [failed, setFailed] = useState<{ error: ServerError; files: File[] } | null>(null)
-  const input = useRef<HTMLInputElement>(null)
   const cloud = account ? providerOf(account).cloud : null
   const can = Boolean(cloud)
   // Current list, so files uploaded one after another append to each other's result.
@@ -68,6 +67,7 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
       }
     : {}
 
+  const picker = useFilePicker(add, { multiple: true, label: t('Files') })
   const field = (
     <div className="event-files-field">
       {files.length + uploading.length > 0 && <EventFileCards files={files} uploading={uploading} cloud={cloud} onRemove={(gone) => onChange(files.filter((f) => f !== gone))} />}
@@ -85,10 +85,10 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
       )}
       {can && (
         <>
-          <button type="button" className="link event-file-add" onClick={() => input.current?.click()}>
+          <button type="button" className="link event-file-add" onClick={picker.open}>
             <Plus size={13} /> {t('Add a file')}
           </button>
-          <input ref={input} type="file" multiple hidden aria-label={t('Files')} onChange={(e) => (add([...(e.target.files ?? [])]), (e.target.value = ''))} />
+          {picker.input}
         </>
       )}
     </div>

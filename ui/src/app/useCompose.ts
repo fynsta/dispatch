@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { call, itemOf } from '../api'
+import { call, itemOf, messageAsked } from '../api'
 import { blankDraft, forwardAllDraft, identityFor, replyAs, sentAs, withFirstName, type ReplyKind } from '../compose/drafts'
 import { signatureOf } from '../compose/signatures'
 import { folderAt } from '../mail/folders'
@@ -10,7 +10,7 @@ import { groupOf, loadGroupAddresses } from '../people/groups'
 import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Images } from '../mail/reading'
-import { isFeed } from '../mail/threadFacts'
+import { feedsCannot } from '../mail/threadFacts'
 import { oldestFirst, subjectOf, type Thread } from '../mail/threads'
 import { describe } from '../times'
 import { useData } from './data'
@@ -113,7 +113,7 @@ export function useCompose({
   /** Opens a draft in the composer (`listen` starts dictation), or with `now` sends it as is. `thread` is its conversation. */
   async function editDraft(m: Summary, now = false, listen = false, thread?: Thread) {
     try {
-      const draft = await call('GET /api/draft', { account: m.accountId, folder: m.folder, uid: String(m.uid) })
+      const draft = await call('GET /api/draft', messageAsked(m))
       if (now) send({ ...draft, kept: draft.kept ?? crypto.randomUUID() })
       else showDraft({ draft, listen, thread })
     } catch (e) {
@@ -127,9 +127,8 @@ export function useCompose({
    */
   async function reply(kind: ReplyKind, listen = false, to?: Answering) {
     const thread = current
-    if (thread && isFeed(thread)) return notify(kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))
     const account = accountOf(thread?.accountId)
-    if (!thread || !account) return
+    if (!thread || feedsCannot([thread], kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'), notify) || !account) return
     // Replies go to the newest non-draft message unless one was chosen (Gmail does the same).
     const list = openConversation ?? thread.messages
     const target = (to && !to.message.draft && to.message) || list.findLast((m) => !m.draft) || thread.latest
@@ -161,7 +160,7 @@ export function useCompose({
       // Reply all and list replies reopen the existing draft only if it is addressed to everyone they would address;
       // a reply to one person doesn't count as a reply to all.
       if (begun) {
-        const found = await call('GET /api/draft', { account: begun.accountId, folder: begun.folder, uid: String(begun.uid) })
+        const found = await call('GET /api/draft', messageAsked(begun))
         const has = new Set([found.to, found.cc ?? ''].flatMap(addressesIn))
         if ([draft.to, draft.cc ?? ''].flatMap(addressesIn).every((a) => has.has(a))) return showDraft({ draft: found, listen, thread })
       }
@@ -180,16 +179,15 @@ export function useCompose({
 
   /** Fetches the attachments of messages, in order, for forwarding; resolves to the Error if fetching fails. */
   const filesOf = (messages: Summary[]) =>
-    Promise.all(messages.map((m) => call('GET /api/attachments', { account: m.accountId, folder: m.folder, uid: String(m.uid) })))
+    Promise.all(messages.map((m) => call('GET /api/attachments', messageAsked(m))))
       .then((files) => files.flat())
       .catch((e: Error) => e)
 
   /** ⇧F: forwards the whole open conversation (all messages except drafts) with all their attachments. */
   async function forwardAll() {
     const thread = current
-    if (thread && isFeed(thread)) return notify(t('Feed items can’t be forwarded.'))
     const account = accountOf(thread?.accountId)
-    if (!thread || !account) return
+    if (!thread || feedsCannot([thread], t('Feed items can’t be forwarded.'), notify) || !account) return
     const list = (openConversation ?? thread.messages).filter((m) => !m.draft)
     if (!list.length) return
     try {
@@ -330,7 +328,7 @@ export function useCompose({
     const account = accountOf(item.accountId)
     if (!account) return
     try {
-      const message = await call('GET /api/message', { account: item.accountId, folder: item.folder, uid: String(item.uid) })
+      const message = await call('GET /api/message', messageAsked(item))
       // Sent from the address the message was sent to, with that address's signature (as R does).
       const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {}, undefined, { isOwn })
       send({ ...draft, text: plainAsMarkdown(text.trim()) + draft.text })

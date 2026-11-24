@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
-import { freeTimes, isFree, withDefaults, type Busy } from './availability.ts'
+import { freeTimes, isFree, isLength, MOST_GUESTS, withDefaults, type Busy } from './availability.ts'
 import { DAY_MS, isDay } from '../text/dates.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../text/fold.ts'
@@ -72,7 +72,6 @@ export function linkId(name: string) {
 const MINUTE = 60_000
 // A single-use link expires two weeks after it is made (a booking's cancel token, when its meeting is over).
 const RUNS = 14 * DAY_MS
-const MOST_GUESTS = 2
 const HOURLY = 5
 const LIMITS = { one: 60, all: 600 }
 
@@ -132,7 +131,7 @@ export function makeLink({ length, days, to, calendar }: BookingLinkFields, now 
   if (!data.settings || !data.address) throw refusal(409, t('Booking isn’t set up on the server yet.'))
   const config = settingsOf(data)
   length = Number(length)
-  if (!config.lengths.includes(length) && !(length >= 5 && length <= 8 * 60)) throw refusal(400, t('That isn’t a length a meeting can have.'))
+  if (!config.lengths.includes(length) && !isLength(length)) throw refusal(400, t('That isn’t a length a meeting can have.'))
   const link: Link & { booked: null } = {
     id: `o-${randomLetters(6)}`,
     made: new Date(now).toISOString(),

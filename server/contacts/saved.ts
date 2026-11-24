@@ -1,4 +1,5 @@
 import type { Account } from '../accounts/accounts.ts'
+import { addressKey } from '../text/addresses.ts'
 import * as addressBooks from './addressbooks.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
@@ -7,9 +8,10 @@ import { keepSavedNames } from './saved-names.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord, Where } from './duplicates.ts'
 import { forgetChanges } from './changes.ts'
-import { keeper } from './kept.ts'
+import { CONTACTS_EVERY, keeper, RETRY } from './kept.ts'
 import type { Keeping } from './kept.ts'
 import { withSources } from './sources.ts'
+import { noPeople } from './people.ts'
 import type { ContactSource, Lookup, People, Profile, Unaddressed } from './sources.ts'
 import type { AccountContacts } from '../api/people.js'
 
@@ -21,17 +23,19 @@ import type { AccountContacts } from '../api/people.js'
 // - Address books (addressbooks.ts): CardDAV people, and LDAP directory people.
 // Results are kept for hours, failures for minutes.
 const FRESH = 6 * 3600_000
-export const RETRY = 10 * 60_000
 
-/** The people in CardDAV books; empty when they can't be read. */
-export const savedInBooks = () => addressBooks.saved().catch(() => (new Map() as Map<string, Profile>))
+/** The saved contacts in CardDAV books; none when they can't be read. */
+const inBooks = () => addressBooks.people().catch(noPeople)
+
+/** The people in CardDAV books by address. */
+export const savedInBooks = async () => (await inBooks()).profiles
 
 /**
  * Who has `address`, as far as any source knows; `addresses` are the person's other addresses. Sources in priority order:
  * a Google contact, an Outlook or CardDAV contact, a Microsoft colleague, then a directory.
  */
 export async function profileOf(address: string): Promise<Profile | undefined> {
-  address = address.toLowerCase()
+  address = addressKey(address)
   if (!address.includes('@')) return
   // A queued change to their contact already applies.
   const found: (Profile | undefined)[] = waitingOf('edit')
@@ -134,7 +138,7 @@ function keep<T>(key: string, account: Account, work: () => Promise<T>, fallback
     ...keeping,
     found(value) {
       keeping.found?.(value)
-      if (log.recovered(failures)) log.info('contacts: working again', { account: account.id })
+      log.workingAgain(failures, 'contacts', { account: account.id })
     },
     failed(error) {
       keeping.failed?.(error)
@@ -156,7 +160,7 @@ export async function peopleOf({ account, source }: { account: Account; source: 
     return NONE
   }
   return keep('people', account, () => source.people(account), NONE, {
-    fresh: addressBooks.CONTACTS_EVERY,
+    fresh: CONTACTS_EVERY,
     found: (found) => noteRead(account, { count: savedCount(found.profiles), allowed: found.allowed }),
     failed: (error) => noteRead(account, { error: error.message }),
   })
@@ -177,7 +181,7 @@ export const lookedUp = <T>(what: 'pictures' | 'profiles', address: string, look
 
 /** Saved contacts without an address but with a birthday, across all accounts and address books. */
 export async function unaddressed(): Promise<Unaddressed[]> {
-  return [...(await everyonesPeople()).flatMap((p) => p.unaddressed), ...(await addressBooks.unaddressed().catch(() => []))]
+  return [...(await everyonesPeople()).flatMap((p) => p.unaddressed), ...(await inBooks()).unaddressed]
 }
 
 /**
@@ -192,5 +196,5 @@ export async function recordAt(place: Where): Promise<ContactRecord | undefined>
 
 /** Every saved contact as a full record, from Google and Outlook accounts and the writable CardDAV books. */
 export async function savedRecords(): Promise<ContactRecord[]> {
-  return [...(await everyonesPeople()).flatMap((p) => p.records), ...(await addressBooks.records().catch(() => []))]
+  return [...(await everyonesPeople()).flatMap((p) => p.records), ...(await inBooks()).records]
 }

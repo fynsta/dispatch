@@ -3,6 +3,7 @@ import { locale, t } from '../server/text/words.ts'
 import { dayOf } from '../server/text/dates.ts'
 import { clock, dayText } from '../server/text/days.ts'
 import { timed } from '../server/tasks/due.ts'
+import { accountName } from '../server/accounts/names.ts'
 import { iconMaker } from './icons.ts'
 import type { Summary } from '../server/api/mail.js'
 import type { Occurrence } from '../server/api/calendar.js'
@@ -78,7 +79,7 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
    */
   async function notify(account: Account, messages: Arrived[], { sound = true, tone, accounts = 1 }: Sound & { accounts?: number } = {}) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
-    const to = accounts > 1 ? account.label || account.email : null
+    const to = accounts > 1 ? accountName(account) : null
     const senders = [...new Set((messages.map((m) => m.from.name || m.from.address).filter(Boolean) as string[]))]
     const shown: { title: string; subtitle?: string; body: string; message?: Arrived; group: string }[] =
       messages.length > 3

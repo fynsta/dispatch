@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { useMeasured } from '../useMeasured'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useAsked } from '../useCalled'
 import type { Bodies } from './bodies'
@@ -70,16 +71,15 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
   const [fit, setFit] = useState<{ shown: number; width?: number }>({ shown: people.length })
   const [over, setOver] = useState(false)
 
-  useLayoutEffect(() => {
-    const box = line.current
-    const list = names.current
-    if (!box || !list) return
-    // Each name keeps its width whether folded or wrapped, so the measurement is the same either way.
-    function measure() {
+  // Each name keeps its width whether folded or wrapped, so the measurement is the same either way.
+  useMeasured(
+    line,
+    (box) => {
+      const list = names.current
       // Not laid out (for instance while hidden): nothing to fit.
-      if (!box!.clientWidth) return
-      const persons = [...list!.querySelectorAll<HTMLElement>('.recipients-person')]
-      const room = box!.clientWidth - list!.offsetLeft
+      if (!list || !box.clientWidth) return
+      const persons = [...list.querySelectorAll<HTMLElement>('.recipients-person')]
+      const room = box.clientWidth - list.offsetLeft
       const ends = persons.map((p) => p.offsetLeft + p.offsetWidth)
       const widths = persons.reduce((sum, p) => sum + p.offsetWidth, 0) + (persons.length - 1) * SPACE
       const overflows = widths > room + 1
@@ -88,13 +88,9 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
       const next = overflows ? Math.max(1, ends.filter((end) => end <= left).length) : people.length
       const width = overflows ? ends[next - 1] : undefined
       setFit((was) => (was.shown === next && was.width === width ? was : { shown: next, width }))
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [people, open])
+    },
+    [people, open],
+  )
 
   const key = useKey()
   const folded = over && !open

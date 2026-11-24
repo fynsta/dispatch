@@ -13,9 +13,12 @@ import { useWeekStart } from '../weekStart'
 import type { SectionEntry } from '../settings/sections'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey, dayOf } from '../../../server/text/dates.ts'
+import { DEFAULTS } from '../../../server/calendar/availability.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { BookingChanges, BookingState } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
+
+export const NEEDS_SERVER = phrase('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.')
 
 export const bookingSection: SectionEntry = {
   id: 'booking',
@@ -57,7 +60,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     return (
       <div className="booking-settings">
         <h2>{t('Booking')}</h2>
-        <p className="muted">{t('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.')}</p>
+        <p className="muted">{t(NEEDS_SERVER)}</p>
       </div>
     )
 
@@ -114,7 +117,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
           return (
             <div key={day} className="booking-day">
               <label className="check">
-                <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setHours(day, e.target.checked ? [['09:00', '17:00']] : [])} />
+                <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setHours(day, e.target.checked ? DEFAULTS.hours[1] : [])} />
                 {weekdayName(day)}
               </label>
               <div className="booking-ranges">

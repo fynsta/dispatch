@@ -42,6 +42,15 @@ export const thisMonth = () => dayKey(new Date()).slice(0, 7)
 
 export const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
+/** The YYYY-MM-DD of an instant in UTC, or of a wall time read as UTC. */
+export const day = (at: number | string | Date) => new Date(at).toISOString().slice(0, 10)
+
+/** A day (counted from its midnight in UTC) or an instant, `by` ms later, in the same form. */
+export const later = (at: string, by: number) => (at.length === 10 ? day(Date.parse(at) + by) : new Date(Date.parse(at) + by).toISOString())
+
+/** How many days `month` (0 is January) of `year` has. */
+export const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+
 /** The day after a day, '2026-11-14'. */
 export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
 
@@ -51,11 +60,17 @@ export const previousDay = (day: string) => new Date(Date.parse(`${day}T00:00:00
 /** The weekday of a day, 0 for Sunday, as `getDay` counts. */
 export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
 
-/** Whether the value is a real YYYY-MM-DD date; rejects 2026-02-30, which Date would roll over to 2 March. */
+/**
+ * Whether `day` of `month` (1 is January) is a real day of `year`, or of any year when it has none, so 29 February
+ * counts. Rejects 30 February, which Date would roll over to 2 March.
+ */
+export const isDayOf = (year: number | null, month: number, day: number) =>
+  Number.isInteger(month) && Number.isInteger(day) && month >= 1 && month <= 12 && day >= 1 && day <= daysIn(year ?? 2000, month - 1)
+
+/** Whether the value is a real YYYY-MM-DD date. */
 export const isDay = (value: unknown): value is string => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const at = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value
+  const [, y, m, d] = (typeof value === 'string' && value.match(/^(\d{4})-(\d{2})-(\d{2})$/)) || []
+  return !!y && isDayOf(+y, +m, +d)
 }
 
 /** The start of a day here, from its YYYY-MM-DD. */
@@ -73,6 +88,12 @@ export const addDays = (date: Date, days: number) => new Date(date.getFullYear()
 export function onDay(span: { start: string; end: string }, day: Date) {
   const [start, end] = [msOf(span.start), msOf(span.end)]
   return start < addDays(day, 1).getTime() && Math.max(end, start + 1) > startOfDay(day).getTime()
+}
+
+/** A wall time, HH:MM, as minutes since midnight; NaN when it isn't one. */
+export const minutesOfWall = (wall: string) => {
+  const [hours, minutes] = wall.split(':').map(Number)
+  return hours * 60 + minutes
 }
 
 /** The hour a day without a time of day means, as snoozing until tomorrow takes it. */

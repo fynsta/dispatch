@@ -4,4 +4,5 @@ export default {
   'Previous file': 'Vorherige Datei',
   'Next file': 'Nächste Datei',
   'Save…': 'Speichern …',
+  '… {size} KB more, which Save has': '… {size} KB mehr, die „Speichern“ sichert',
 } satisfies Record<string, string>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
-import { call, CONTACTS } from '../api'
+import { stepped } from '../listKeys'
+import { call } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { withRecent } from '../mail/searches'
 import { roleName, TOGETHER } from '../mail/folders'
@@ -32,12 +33,10 @@ export function useNavigation({ together, calendar, sections, besideList }: {
   besideList: boolean
 }) {
   const { settings, saveSettings, notify, accounts, accountOf, folders } = useData()
-  const { section, view, setView, show, showSection, search, setSearch, setSearchText } = useView()
+  const { section, inFeeds, inContacts, view, setView, show, showSection, search, setSearch, setSearchText } = useView()
   const { setOverlay } = useScreen()
   const { setReading, openThread, keepOpen } = useList()
   const lists = useLists()
-  const inFeeds = view.account === FEEDS
-  const inContacts = view.account === CONTACTS
   // Whether AI is turning words typed after ? into a search.
   const [asking, setAsking] = useState(false)
   // The search was closed while reading one of its results; it ends once that conversation is left, and stays open until then.
@@ -153,7 +152,7 @@ export function useNavigation({ together, calendar, sections, besideList }: {
     const inboxes: View[] = [...(together ? [{}] : []), ...accounts.map((a) => ({ account: a.id }))]
     const at = inboxes.findIndex((v) => v.account === view.account)
     if (at < 0) return false
-    setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
+    setView(inboxes[stepped(at, delta, inboxes.length, { wrap: true })])
     return true
   }
 

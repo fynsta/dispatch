@@ -1,5 +1,7 @@
 import type { Account } from '../accounts/accounts.ts'
 import type { Summary } from '../api/mail.js'
+import { accountName } from '../accounts/names.ts'
+import { newestAcross } from '../mail/listed.ts'
 import { displayName } from '../text/addresses.ts'
 import { messageLink } from './dispatchLinks.ts'
 
@@ -11,7 +13,7 @@ import { messageLink } from './dispatchLinks.ts'
  */
 
 /** The accounts as Shortcuts lists them; the address is the id the actions pass back. */
-export const accountsOf = (accounts: Account[]) => accounts.map((account) => ({ id: account.email, name: account.label || account.name || account.email }))
+export const accountsOf = (accounts: Account[]) => accounts.map((account) => ({ id: account.email, name: accountName(account) }))
 
 /** A message in the shape the actions get, built from the list summary (cache.js); null without a Message-ID, since no link could reopen it. */
 function messageOf(summary: Summary, account: Account) {
@@ -35,8 +37,8 @@ function messageOf(summary: Summary, account: Account) {
 
 /** The newest `limit` messages across the accounts' results ([{ account, messages }]), in the shape the actions get. */
 export function found(results: { account: Account; messages: Summary[] }[], limit: number) {
-  return results
-    .flatMap(({ account, messages }) => messages.map((message) => messageOf(message, account)).filter((message) => message !== null))
-    .sort((a, b) => b.date.localeCompare(a.date))
+  return newestAcross(results)
+    .map((message) => messageOf(message, message.account))
+    .filter((message) => message !== null)
     .slice(0, limit)
 }

@@ -145,8 +145,9 @@ describe('replyDraft', () => {
   })
 
   it('writes again to the recipients when answering your own message', () => {
-    const draft = replyDraft('reply', message({ from: { name: 'Me', address: 'ME@example.com' }, to: [ben, carla], cc: [] }), account)
-    expect(draft.to).toBe('Ben <ben@example.com>, carla@example.com')
+    const me = { name: 'Me', address: 'ME@example.com' }
+    expect(replyDraft('reply', message({ from: me, to: [ben, me, carla], cc: [] }), account).to).toBe('Ben <ben@example.com>, carla@example.com')
+    expect(replyDraft('reply', message({ from: me, to: [me], cc: [] }), account).to).toBe('Me <ME@example.com>')
   })
 
   it('copies everyone else on reply all', () => {

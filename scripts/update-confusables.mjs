@@ -1,8 +1,5 @@
 // Official Unicode data, kept separate from Dispatch's code license.
-import { readFile } from 'node:fs/promises'
-import { fetched, sha256, writeGenerated } from './data-source.mjs'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fetched, sha256, textFrom, writeGenerated } from './data-source.mjs'
 
 export function parseConfusables(text) {
   const version = text.match(/^# Version: ([\d.]+)$/m)?.[1]
@@ -18,9 +15,9 @@ export function parseConfusables(text) {
   return { version, mapping }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
   const url = 'https://www.unicode.org/Public/security/18.0.0/confusables.txt'
-  const text = process.argv[2] ? await readFile(process.argv[2], 'utf8') : await (await fetched(url)).text()
+  const text = await textFrom(process.argv[2], url)
   const { version, mapping } = parseConfusables(text)
   if (version !== '18.0.0') throw new Error('Unexpected Unicode version')
   const license = await (await fetched('https://www.unicode.org/license.txt')).text()

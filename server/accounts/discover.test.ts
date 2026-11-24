@@ -86,6 +86,12 @@ describe('discover', () => {
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://autoconfig.thunderbird.net/v1.1/small.org', 'https://autoconfig.thunderbird.net/v1.1/mailhost.net'])
   })
 
+  it('reads the mail server’s domain under a two-part suffix', async () => {
+    vi.mocked(resolveMx).mockResolvedValue([{ exchange: 'mx.mailhost.co.uk', priority: 10 }])
+    await discover('me@small.org')
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://autoconfig.thunderbird.net/v1.1/small.org', 'https://autoconfig.thunderbird.net/v1.1/mailhost.co.uk'])
+  })
+
   it('picks the IMAP server and skips plain-text servers', async () => {
     providers['example.org'] = config(
       server('incomingServer', 'pop3', 'pop.example.org', 995) +
@@ -173,6 +179,7 @@ describe('loginError', () => {
     )
     expect(loginError(said({ message: 'Failed to establish connection in required time', code: 'CONNECT_TIMEOUT' }), account, 'imap').message).toMatch(/did not answer on port 993/)
     expect(loginError(said({ message: 'Connection timeout', code: 'ETIMEDOUT' }), account, 'smtp').message).toMatch(/^smtp\.example\.com did not answer on port 465/)
+    expect(loginError(said({ message: 'Greeting never received', code: 'GREETING_TIMEOUT' }), account, 'smtp').message).toMatch(/^smtp\.example\.com did not answer on port 465/)
     expect(loginError(said({ message: 'error:0A0000C6:SSL routines:tls_get_more_records:packet length too long', code: 'ERR_SSL_PACKET_LENGTH_TOO_LONG' }), account, 'imap').message).toBe(
       'imap.example.com did not start a secure connection on port 993. IMAP usually takes 993; check the port under Server settings.',
     )

@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
-import { CONTACTS } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { useData } from './data'
 import { usePlace } from './places'
-import { listOf, sectionOf, type ListId } from './sections'
+import { listOf, PEOPLE, sectionOf, type ListId } from './sections'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
 
 /**
@@ -16,8 +15,6 @@ export type View = { account?: string; folder?: string; role?: string; split?: s
 /** Identifies the list a view and search show, so what waits for a list (a message to open) can be tied to it. */
 export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])
 
-const PEOPLE: View = { account: CONTACTS }
-
 /*
  * What the window shows: its section, and for each list, Mail's and Feeds', the view picked in the sidebar and the
  * search typed, which cancel each other. Each section is shown as it was left. The view and search read here are the
@@ -26,6 +23,10 @@ const PEOPLE: View = { account: CONTACTS }
 
 export type Looking = {
   section: SectionId
+  /** Whether the section shown is Feeds, whose view is of the feeds. */
+  inFeeds: boolean
+  /** Whether the section shown is People. */
+  inContacts: boolean
   showSection: (section: SectionId) => void
   view: View
   /** Shows the section the view belongs to, at that view. */
@@ -116,7 +117,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   latestView.current = viewKey
   const lists = useMemo(() => ({ mail: { view: mail, search: searches.mail }, feeds: { view: feeds, search: searches.feeds } }), [mail, feeds, searches])
   const looking = useMemo(
-    () => ({ section, showSection, view, setView, show, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
+    () => ({ section, inFeeds: section === 'feeds', inContacts: section === 'people', showSection, view, setView, show, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
     [section, view, lists, searchText, search, viewRole, viewKey],
   )
   return <ViewContext.Provider value={looking}>{children}</ViewContext.Provider>

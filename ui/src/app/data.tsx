@@ -43,6 +43,8 @@ export type Counts = {
 export type Data = Counts & {
   /** Accounts in sidebar order; null until loaded. */
   accounts: Account[] | null
+  /** Which accounts exist, as one string: a changed label or color leaves it, and what depends on it, unchanged. Null until loaded. */
+  accountIds: string | null
   accountOf: (id?: string | null) => Account | undefined
   setAccounts: Dispatch<SetStateAction<Account[] | null>>
   /** Refetches accounts and their folders. */
@@ -93,7 +95,14 @@ export type Data = Counts & {
   refreshOutbox: () => void
   muted: Muted[]
   refreshMuted: () => void
+  /** Adds `value` to the settings' list `key` unless it is there, and saves them as `saveSettings` does. */
+  addToSetting: (key: ListSetting, value: string, saved?: () => void) => void
+  /** Says each account's error, by its address. */
+  notifyEach: (errors: { email: string; error: string }[]) => void
 } & Toasting
+
+/** The settings that are lists of words. */
+type ListSetting = { [K in keyof Settings]-?: NonNullable<Settings[K]> extends string[] ? K : never }[keyof Settings]
 
 const DataContext = createContext<Data | null>(null)
 
@@ -163,6 +172,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     [notify],
   )
+  const addToSetting = useCallback(
+    (key: ListSetting, value: string, saved?: () => void) => saveSettings({ [key]: [...new Set([...(settings[key] ?? []), value])] }, saved),
+    [settings, saveSettings],
+  )
+  const notifyEach = useCallback((errors: { email: string; error: string }[]) => errors.forEach((e) => notify(`${e.email}: ${e.error}`)), [notify])
   const refreshSettings = useCallback(async (...keys: (keyof Settings)[]) => {
     const fresh = await call('GET /api/settings')
     setSettings((before) => ({ ...before, ...Object.fromEntries(keys.map((key) => [key, fresh[key]])) }))
@@ -173,9 +187,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const listed = Object.fromEntries(result.flatMap((r) => ('folders' in r ? [[r.accountId, r.folders] as const] : [])))
     setFolders(listed)
     setFoldersLoaded(true)
-    result.forEach((r) => 'error' in r && notify(`${r.email}: ${r.error}`))
+    notifyEach(result.filter((r) => 'error' in r))
     return listed
-  }, [notify])
+  }, [notifyEach])
   const makeFolder = useCallback(
     async (accountId: string, name: string, parent: string | null = null) => {
       const { path } = await call('POST /api/folders', { accountId, name, parent })
@@ -274,7 +288,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
 
-  // Which accounts exist; a changed label or color leaves this string, and so the effect, unchanged.
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
   // And which mailboxes share folders with them; their addresses are among the send-from addresses.
   const sharingIds = Object.values(folders).flatMap((list) => list.flatMap((f) => (f.shared?.owner ? [f.shared.owner] : []))).sort().join(' ')
@@ -284,16 +297,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const data: Data = useMemo(
     () => ({
-      accounts, accountOf, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
+      accounts, accountIds, accountOf, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
       bodies, conversations, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
-      scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, notify, notifySent, notifyAfter, clearToast,
+      scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, notifySent, notifyAfter, clearToast,
     }),
     [
-      accounts, accountOf, refreshAccounts, folders, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
+      accounts, accountIds, accountOf, refreshAccounts, folders, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
       settingsLoaded, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
       draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
-      refreshOutbox, muted, refreshMuted, notify, clearToast,
+      refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, clearToast,
     ],
   )
   return <DataContext.Provider value={data}>{children}</DataContext.Provider>

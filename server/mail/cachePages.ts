@@ -3,10 +3,10 @@ import { fold as folded } from '../text/fold.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { counted, database } from './cacheDb.ts'
 import { like, matching, type Condition } from './cacheQuery.ts'
-import { woken } from './woken.ts'
+import { withWoke, woken } from './woken.ts'
 import type { Summary } from '../api/mail.js'
 import type { Split } from './splits.ts'
-import { listedId } from './listed.ts'
+import { listedId, oncePerMessage, withFiles } from './listed.ts'
 
 /** A row of the `messages` table (see SCHEMA in cache.ts). */
 export type MessageRow = {
@@ -46,15 +46,6 @@ export function withAddress(accountId: string, address: string, skip: string[] =
     accountId,
     oncePerMessage(rows, (row) => row.message_id).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]'), zone: row.zone || null, meeting: Boolean(row.meeting) })),
   )
-}
-
-/** `list` with a message in several folders once, as its first copy; one without a Message-ID always stays. */
-export function oncePerMessage<T>(list: T[], idOf: (item: T) => string | null | undefined): T[] {
-  const seen = new Set<string>()
-  return list.filter((item) => {
-    const id = idOf(item)
-    return !id || (!seen.has(id) && Boolean(seen.add(id)))
-  })
 }
 
 /** Unread count of a cached folder; with `split`, only messages in the inbox splits it names (see `homeIn`). */
@@ -218,9 +209,6 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
   return { messages, left }
 }
 
-/** The files a list summary names, left out when there are none. */
-export const listedFiles = (files: NonNullable<Summary['files']>) => (files.length ? { files } : {})
-
 /** A cached message as a list summary, matching what messages.ts produces for live messages. */
 export function summary(row: MessageRow): Summary {
   return {
@@ -244,16 +232,8 @@ export function summary(row: MessageRow): Summary {
     bulk: Boolean(row.bulk),
     ...(row.labels != null && { labels: JSON.parse(row.labels) }),
     snippet: row.snippet,
-    ...listedFiles(row.files ? JSON.parse(row.files) : []),
+    ...withFiles(row.files ? JSON.parse(row.files) : []),
     ...(row.origin && { origin: JSON.parse(row.origin) }),
     ...(row.action && { action: JSON.parse(row.action) }),
   }
-}
-
-/** Adds the time each message came back from snoozing (stored separately from the messages), as is done for live-fetched ones. */
-export function withWoke<M extends { folder: string; messageId?: string | null }>(accountId: string, messages: M[]): M[] {
-  const list = woken().filter((w) => w.accountId === accountId)
-  if (!list.length) return messages
-  const at = new Map(list.map((w) => [`${w.folder}\n${w.messageId}`, w.at]))
-  return messages.map((m) => ({ ...m, woke: at.get(`${m.folder}\n${m.messageId}`) ?? null }))
 }

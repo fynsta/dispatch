@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { findAccount } from '../accounts/accounts.ts'
-import { addressesOf } from '../mail/identities.ts'
+import { ownAddresses } from './answers.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
 import { mayChange } from './drafted.ts'
 import { addressOf, alarmsIn, calendarOf, first, text, time } from './ical.ts'
@@ -153,11 +153,7 @@ export function kept(now = Date.now()): Window {
   return fresh
 }
 
-/** The addresses whose RSVPs count in a calendar: the account's own and its send-as addresses. */
-export const ownersOf = (source: string | undefined) => {
-  const account = findAccount(source)
-  return new Set(account ? addressesOf(account) : [])
-}
+export const ownersOf = (source: string | undefined) => ownAddresses(findAccount(source))
 const owners: Map<string | undefined, Set<string>> = new Map()
 
 /** Clears the cached owner addresses of one source, or of all, because an address may have been added. */

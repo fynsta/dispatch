@@ -1,4 +1,5 @@
 import { FindBar } from '../components/FindBar'
+import { Kbd } from '../components/Kbd'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
@@ -36,7 +37,7 @@ export function ComposerFind({ find, spellcheck, running }: { find: ReturnType<t
             {t('Replace')} <kbd>↵</kbd>
           </button>
           <button className="ghost small" disabled={!find.matches.length || running} onClick={find.replaceEvery}>
-            {t('Replace all')} <kbd>{shown('⌥↵')}</kbd>
+            {t('Replace all')} <Kbd keys="⌥↵" />
           </button>
         </div>
       )}

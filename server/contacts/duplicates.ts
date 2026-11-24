@@ -1,4 +1,5 @@
-import { fold } from '../text/fold.ts'
+import { fold, foldedWords } from '../text/fold.ts'
+import { addressKey } from '../text/addresses.ts'
 import { shownAddress } from '../net/hosts.ts'
 import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
@@ -49,11 +50,8 @@ export function phoneKey(value: string): string | null {
   return digits.length < MIN_DIGITS ? null : digits.slice(-SAME_NUMBER)
 }
 
-/** A name's words for comparison: folded case and accents, "Schmidt, Anna" read as "Anna Schmidt". */
-function words(name: string): string[] {
-  const [family, given] = name.includes(',') ? name.split(',', 2) : [name, '']
-  return fold(`${given} ${family}`).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-}
+const textKey = (value: string | null) => fold(value).trim()
+const phoneOf = (p: Phone) => phoneKey(p.value) ?? textKey(p.value)
 
 /** Whether two names may be one person's: one's words are among the other's, an initial standing for a word; or one is empty. */
 const fits = (a: string[], b: string[]) => within(a, b) || within(b, a)
@@ -79,7 +77,7 @@ const completeness = (r: ContactRecord) =>
 export function duplicateGroups(records: ContactRecord[], ignored: (address: string) => boolean = () => false): ContactRecord[][] {
   const parent = records.map((_, i) => i)
   const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i])))
-  const named = records.map((r) => words(r.name))
+  const named = records.map((r) => foldedWords(r.name))
   const members = records.map((_, i) => [i])
   const link = (i: number, j: number) => {
     const [a, b] = [root(i), root(j)]
@@ -108,8 +106,8 @@ export function duplicateGroups(records: ContactRecord[], ignored: (address: str
 /** The fullest name that contains the others' words, an initial standing for a word ("Anna M. Schmidt" over "Anna Schmidt", "Anna Weber" over "Anna W."); else the first. */
 function fullestName(names: string[]): string {
   const given = names.map((n) => n.trim()).filter(Boolean)
-  const letters = (n: string) => words(n).join('').length
-  return given.reduce((kept, n) => (within(words(kept), words(n)) && letters(n) > letters(kept) ? n : kept), given[0] ?? '')
+  const letters = (n: string) => foldedWords(n).join('').length
+  return given.reduce((kept, n) => (within(foldedWords(kept), foldedWords(n)) && letters(n) > letters(kept) ? n : kept), given[0] ?? '')
 }
 
 /** The longest value that contains the others; else the first (the surviving contact's). */
@@ -159,7 +157,7 @@ export function mergedOf(records: ContactRecord[]): Merged {
     addresses,
     labels: cleanLabels(Object.assign({}, ...records.toReversed().map((r) => r.labels)), addresses),
     details: {
-      phones: union<Phone>(records.map((r) => r.details.phones), (p) => phoneKey(p.value) ?? fold(p.value), (kept, other) => (kept.kind === 'other' ? other : kept)),
+      phones: union<Phone>(records.map((r) => r.details.phones), phoneOf, (kept, other) => (kept.kind === 'other' ? other : kept)),
       places: union<Postal>(records.map((r) => r.details.places), placeKey),
       birthday: birthdayOf(records.map((r) => r.details.birthday)),
       websites: union<string>(records.map((r) => r.details.websites), siteKey),
@@ -219,10 +217,6 @@ export type Edits = {
   labels: AddressLabels
   at: string | null
 }
-
-const textKey = (value: string | null) => fold(value).trim()
-const phoneOf = (p: Phone) => phoneKey(p.value) ?? textKey(p.value)
-const addressKey = (a: string) => a.toLowerCase()
 
 function listEdit<T>(before: T[], after: T[], key: (item: T) => string): ListEdit<T> {
   const had = new Set(before.map(key))
@@ -310,7 +304,7 @@ export function gains(kept: ContactRecord, merged: Merged) {
   const had = kept.details
   return {
     addresses: merged.addresses.filter((a) => !kept.addresses.includes(a)),
-    phones: merged.details.phones.filter((p) => !had.phones.some((q) => (phoneKey(q.value) ?? q.value) === (phoneKey(p.value) ?? p.value))),
+    phones: merged.details.phones.filter((p) => !had.phones.some((q) => phoneOf(q) === phoneOf(p))),
     places: merged.details.places.filter((p) => !had.places.some((q) => placeKey(q) === placeKey(p))),
     websites: merged.details.websites.filter((w) => !had.websites.some((q) => siteKey(q) === siteKey(w))),
     birthday: Boolean(merged.details.birthday && merged.details.birthday !== had.birthday),

@@ -14,7 +14,7 @@ import { woken } from '../mail/woken.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { failsWith, misfit, type Context } from './shared.ts'
-import type { App } from '../api/link.js'
+import type { App } from '../api/handing.js'
 import * as writing from '../calendar/writing.ts'
 
 /** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
@@ -36,9 +36,9 @@ export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
   app.get('/api/booking', (req, res) => res.json(bookingShown()))
   app.put('/api/booking', (req, res) => (changeBooking(req.body ?? {}), res.json({})))
   app.post('/api/booking/renew', (req, res) => (renewBookingLink(), res.json({})))
-  app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET', '/links')))
-  app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST', '/links', req.body)))
-  app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE', `/links/${encodeURIComponent(req.params.id)}`)))
+  app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET /api/link/booking/links')))
+  app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST /api/link/booking/links', req.body)))
+  app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE /api/link/booking/links/:id', undefined, { params: { id: req.params.id } })))
   // The event for an invitation that bounced; the reader asks again when it shows the message, which may have been read
   // before the calendar had the event (e.g. a booking's invitation bouncing at once).
   app.post('/api/bounce/invitation', (req, res) => {
@@ -49,12 +49,12 @@ export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
   // bounced, so the guests it couldn't reach (`untold`) aren't mailed again. The server doesn't report a cancellation the
   // user made, so the calendar is re-read here.
   app.post('/api/booking/cancel', async (req, res) => {
-    res.json(await link.booking('POST', `/cancel/${encodeURIComponent(String(req.body.token ?? ''))}`, { untold: req.body.untold ?? [] }))
+    res.json(await link.booking('POST /api/link/booking/cancel/:token', { untold: req.body.untold ?? [] }, { params: { token: String(req.body.token ?? '') } }))
     calendarNews()
   })
   app.get('/api/booking/free', async (req, res) => {
-    const calendar = req.query.calendar ? `&calendar=${encodeURIComponent(String(req.query.calendar))}` : ''
-    res.json(await link.booking('GET', `/free?length=${Number(req.query.length) || 30}${calendar}`))
+    const length = String(Number(req.query.length) || 30)
+    res.json(await link.booking('GET /api/link/booking/free', { length, ...(req.query.calendar && { calendar: String(req.query.calendar) }) }))
   })
 
   // What a linked Mac hands this server (see link.ts on the Mac): accounts with their passwords or sign-ins, sign-in

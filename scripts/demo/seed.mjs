@@ -3,11 +3,12 @@
 import { Client } from 'ldapts'
 import { readFileSync } from 'node:fs'
 import { dateHeader, rawMessage } from '../../test/fake-imap.ts'
-import { addDays, dayKey } from '../../server/text/dates.ts'
-import { stamp } from '../../server/calendar/ical.ts'
-import { api, calendarOf, contentOf, dayZero, DOVECOT, flagsOf, retry, seedSettings, vevent, when } from './seeding.mjs'
+import { newTodo } from '../../server/tasks/todos.ts'
+import { withContact, withMember, writeCard, writeGroup } from '../../server/contacts/vcard.ts'
+import { givenAndFamily } from '../../server/text/addresses.ts'
+import { noDetails } from '../../server/contacts/details.ts'
+import { api, calendarOf, contentOf, dayZero, DOVECOT, dueOf, flagsOf, retry, seedSettings, vevent } from './seeding.mjs'
 import { imapAs } from '../../test/mail-servers.ts'
-import { escapeText as escape } from '../../server/text/contentlines.ts'
 
 const { DEMO_IMAP, DEMO_SMTP, DEMO_DAV, DEMO_LDAP, DEMO_FEEDS, DEMO_SEED } = process.env
 
@@ -55,18 +56,9 @@ await seedSettings(seed)
 // `minutes`; or all day.
 const zero = dayZero(seed)
 
-/** A task as iCalendar: { summary, day, at, important, done, notes, rrule } as events have their time; no day, no DUE. */
-function vtodo(t) {
-  const lines = [`UID:${crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, `CREATED:${stamp(new Date())}`, `SUMMARY:${escape(t.summary)}`]
-  if (t.day !== undefined || t.at) lines.push(when(t, zero)[0].replace(/^DTSTART/, 'DUE'))
-  if (t.important) lines.push('PRIORITY:1')
-  // A rule repeats from a start, the day it is due, as Apple's Reminders writes one.
-  if (t.rrule) lines.push(`RRULE:${t.rrule}`, lines.find((l) => l.startsWith('DUE')).replace(/^DUE/, 'DTSTART'))
-  if (t.notes) lines.push(`DESCRIPTION:${escape(t.notes)}`)
-  lines.push(t.done ? 'STATUS:COMPLETED' : 'STATUS:NEEDS-ACTION')
-  if (t.done) lines.push(`COMPLETED:${stamp(new Date())}`)
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch demo//EN', 'BEGIN:VTODO', ...lines, 'END:VTODO', 'END:VCALENDAR'].join('\r\n') + '\r\n'
-}
+/** A task as iCalendar: { summary, day, at, important, done, notes, rrule }, due as `dueOf` takes its time; no day, no DUE. */
+const vtodo = (t) =>
+  newTodo({ title: t.summary, notes: t.notes ?? '', due: dueOf(seed, t.day ?? (t.at ? 0 : null), t.at), important: Boolean(t.important), repeat: t.rrule ?? null, done: Boolean(t.done) }).ics
 
 const auth = { authorization: `Basic ${Buffer.from(`${email}:pass`).toString('base64')}` }
 /** Makes a calendar or address book on Radicale, which may still be starting. */
@@ -110,23 +102,18 @@ if (seed.addressBook?.length) {
     <d:resourcetype><d:collection/><c:addressbook/></d:resourcetype><d:displayname>Contacts</d:displayname></d:prop></d:set></d:mkcol>`
   await makeCollection(path, 'MKCOL', body, 'the address book')
   const members = new Map()
-  const putCard = async (name, lines) => {
-    const put = await fetch(new URL(`${crypto.randomUUID()}.vcf`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/vcard' }, body: [...lines, 'END:VCARD'].join('\r\n') + '\r\n' })
+  const putCard = async (name, body) => {
+    const put = await fetch(new URL(`${crypto.randomUUID()}.vcf`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/vcard' }, body })
     if (!put.ok) throw new Error(`Radicale refused ${name}: ${put.status}`)
   }
   for (const c of seed.addressBook) {
     const uid = crypto.randomUUID()
-    const [given, ...rest] = c.name.split(' ')
-    const card = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${c.name}`, `N:${rest.join(' ')};${given};;;`, ...[c.email, ...(c.emails ?? [])].filter(Boolean).map((e) => `EMAIL;TYPE=INTERNET:${e}`)]
-    if (c.organization) card.push(`ORG:${escape(c.organization)}`)
-    if (c.title) card.push(`TITLE:${escape(c.title)}`)
-    for (const phone of c.phones ?? []) card.push(`TEL;TYPE=CELL:${phone}`)
-    if (c.note) card.push(`NOTE:${escape(c.note)}`)
-    await putCard(c.name, card)
+    const details = { ...noDetails(), phones: (c.phones ?? []).map((value) => ({ kind: 'mobile', value })), notes: c.note ?? '' }
+    const addresses = [c.email, ...(c.emails ?? [])].filter(Boolean)
+    await putCard(c.name, withContact(writeCard({ uid, name: c.name, address: addresses[0] ?? '' }), { name: c.name, organization: c.organization, title: c.title, addresses, details }))
     for (const group of c.groups ?? []) members.set(group, [...(members.get(group) ?? []), uid])
   }
-  for (const [group, uids] of members)
-    await putCard(group, ['BEGIN:VCARD', 'VERSION:3.0', `UID:${crypto.randomUUID()}`, `FN:${escape(group)}`, `N:${escape(group)};;;;`, 'X-ADDRESSBOOKSERVER-KIND:group', ...uids.map((u) => `X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:${u}`)])
+  for (const [group, uids] of members) await putCard(group, uids.reduce((card, uid) => withMember(card, { add: `urn:uuid:${uid}` }), writeGroup({ name: group })))
   if (seed.addressBookAdded) await api('address-books', { kind: 'carddav', url: DEMO_DAV, account: account.id })
 }
 
@@ -136,13 +123,13 @@ if (seed.directory?.length) {
   await retry(() => client.bind('cn=admin,dc=example,dc=com', 'secret'), { wait: 500 })
   for (const p of seed.directory) {
     const uid = p.email.split('@')[0]
-    const [given, ...rest] = p.name.split(' ')
+    const { given, family } = givenAndFamily(p.name)
     await client.add(`uid=${uid},ou=people,dc=example,dc=com`, {
       objectClass: ['inetOrgPerson'],
       uid,
       cn: p.name,
       givenName: given,
-      sn: rest.join(' ') || given,
+      sn: family || given,
       mail: p.email,
       o: p.organization ?? 'Example GmbH',
       ...(p.title && { title: p.title }),
@@ -154,8 +141,7 @@ if (seed.directory?.length) {
 
 // `tasks`: tasks on this Mac, as Dispatch makes them: { title, day, important, notes }.
 for (const task of seed.tasks ?? []) {
-  const due = task.day === undefined ? null : dayKey(addDays(new Date(), task.day))
-  await api('tasks', { list: 'local', title: task.title, notes: task.notes ?? '', important: Boolean(task.important), due })
+  await api('tasks', { list: 'local', title: task.title, notes: task.notes ?? '', important: Boolean(task.important), due: dueOf(seed, task.day) })
 }
 
 // Each mailbox a message goes to, by address: the account's, or with `account` one of the `others`.

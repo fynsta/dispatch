@@ -13,7 +13,8 @@ import { keepContactsCurrent } from './contacts/pictures.ts'
 import { onSavedNamesChanged } from './contacts/saved-names.ts'
 import * as peopleWriting from './contacts/writing.ts'
 import * as fetching from './feeds/fetching.ts'
-import { feedsOn } from './feeds/source.ts'
+// Adds the feeds to the mail sources.
+import './feeds/source.ts'
 import { FEEDS } from './mail/listed.ts'
 import * as link from './link.ts'
 import * as log from './log.ts'
@@ -31,7 +32,7 @@ import { onOriginals } from './mail/syncBeyondHeaders.ts'
 import { writtenChanged } from './mail/written.ts'
 import * as reach from './net/reach.ts'
 import { withGroups, withTasks } from './query.ts'
-import { calendarOn, peopleOn, settings, tasksOn } from './settings.ts'
+import { isOn, settings } from './settings.ts'
 import { startReminding } from './system/reminding.ts'
 import * as spotlight from './system/spotlight.ts'
 import * as reading from './tasks/reading.ts'
@@ -88,7 +89,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
 
   /** Fetches `id`'s calendars now (all of them without one), and tells the windows if that changed any. */
   const calendarNews = (id?: string, options?: { list: boolean }) =>
-    calendarOn() &&
+    isOn('calendar') &&
     calendars
       .refreshNow(id, options)
       .then((changed) => changed && calendarChanged())
@@ -97,15 +98,15 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   // Each `fetch…` starts or stops an area's fetching as Settings has it now.
 
   // Feeds' items appear as mail without notifications.
-  const fetchFeeds = () => (feedsOn() ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
+  const fetchFeeds = () => (isOn('feeds') ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
   const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
-  const fetchCalendars = () => (calendarOn() ? (calendars.start(calendarChanged), linkBookings()) : calendars.stop())
+  const fetchCalendars = () => (isOn('calendar') ? (calendars.start(calendarChanged), linkBookings()) : calendars.stop())
 
   const fetchTasks = () => {
     // `renamed`: temporary IDs of tasks created in the copy first, mapped to the IDs their servers assigned.
-    if (tasksOn()) syncing.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
+    if (isOn('tasks')) syncing.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
     else syncing.stop()
-    syncing.showReminders(tasksOn() && appleReminders.shown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
+    syncing.showReminders(isOn('tasks') && appleReminders.shown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
   }
 
   const restart = (changes: Partial<Settings>) => {
@@ -124,7 +125,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
 
   // Expands has:task into the Message-IDs of mail that open tasks came from (finds nothing with Tasks off), and a contact
   // group's name in from:, to:, cc:, bcc: or with: into its members.
-  const withTaskMail = async (query: string) => withGroups(withTasks(query, tasksOn() ? reading.mailWithTasks() : []), await contactGroups().catch(() => []))
+  const withTaskMail = async (query: string) => withGroups(withTasks(query, isOn('tasks') ? reading.mailWithTasks() : []), await contactGroups().catch(() => []))
   // Saved searches with their split queries expanded, which the copy's lists and counts need just like search does.
   const withSplitMail = (searches: SavedSearch[] = []) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
 
@@ -157,13 +158,13 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
         mailChanged(accountId)
         spotlight.soon()
       })
-      onOriginals((account, path, uids) => calendarOn() && void readBookings(account, path, uids))
+      onOriginals((account, path, uids) => isOn('calendar') && void readBookings(account, path, uids))
       spotlight.soon(5_000)
     }
     watchAll()
     mailFolders.onFoldersChanged((accountId) => broadcast({ type: 'folders', accountId }))
     onSavedNamesChanged(() => listAccounts().forEach((account) => broadcast({ type: 'mail', accountId: account.id })))
-    if (peopleOn()) keepContactsCurrent()
+    if (isOn('people')) keepContactsCurrent()
 
     // Locally kept drafts that Drafts rejected, or that were open when Dispatch quit, are saved to Drafts once possible.
     kept.start(saveDraft, (saved) => {
@@ -206,7 +207,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   startCalendar()
   startPeople()
   startTasks()
-  const { snoozeReminder } = startReminding({ onReminder, onTaskReminder, onTasksDue, calendarOn, tasksOn })
+  const { snoozeReminder } = startReminding({ onReminder, onTaskReminder, onTasksDue })
   startMail()
 
   return { ...arrivals, calendarNews, snoozeReminder, restart, withSplitMail, withTaskMail }

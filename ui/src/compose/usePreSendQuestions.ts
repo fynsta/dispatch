@@ -33,12 +33,12 @@ type Scope = {
   unencryptable: { problem: string } | null
   body: React.RefObject<RichText | null>
   subject: React.RefObject<HTMLInputElement | null>
-  files: React.RefObject<HTMLInputElement | null>
+  pickFiles: () => void
 }
 
 /** The checks before sending: whether the recipients are addresses, and what to confirm, with the answers that fix it. */
 export function usePreSendQuestions(scope: Scope) {
-  const { draft, setDraft, asking, setAsking, own, fromAddress, ownAddresses, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, files } = scope
+  const { draft, setDraft, asking, setAsking, own, fromAddress, ownAddresses, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
   // Questions the user already answered with "send anyway".
   const waived = useRef(new Set<Asking['about']>())
   // The recipient problem found when sending; cleared when the recipients change.
@@ -117,7 +117,7 @@ export function usePreSendQuestions(scope: Scope) {
     // Focus the body so keys keep working in the composer after the file picker closes.
     const field = where === 'subject' ? subject : body
     field.current?.focus()
-    if (where === 'files') files.current?.click()
+    if (where === 'files') pickFiles()
   }
 
   return { addressError, setAddressError, addressed, concern, waive, noReply, refused, removeNoReply, removeLargest, fixNudge, backTo }

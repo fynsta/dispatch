@@ -60,6 +60,15 @@ describe('protect', () => {
     await expect(new ZipReader(new Uint8ArrayReader(new Uint8Array(files[3].content)), { password: 'wrong' }).getEntries().then((e) => e[0].getData(new Uint8ArrayWriter()))).rejects.toThrow()
   })
 
+  it('names files as Save all does', async () => {
+    const file = (filename) => ({ filename, contentType: 'text/plain', content: Buffer.from('x') })
+    const pdf = { filename: 'Q3 report.final version', contentType: 'application/pdf', content: await plainPdf() }
+    const { files } = await protect({ text: 'Hi', files: [pdf, file('a/notes.txt'), file('A:NOTES.txt')] }, 'secret')
+    expect(files.map((f) => f.filename)).toEqual(['Message.pdf', 'Q3 report.final version.pdf', 'Files.zip'])
+    const entries = await new ZipReader(new BlobReader(new Blob([files[2].content])), { password: 'secret' }).getEntries()
+    expect(entries.map((e) => e.filename)).toEqual(['a notes.txt', 'A NOTES 2.txt'])
+  })
+
   it('says where the message is in the clear', () => {
     expect(coverNote({ files: [{}], zipped: [] })).toBe('The message is in the attached Message.pdf. It opens with the password I’m sending you another way.')
     expect(coverNote({ files: [{}, {}], zipped: ['a.xlsx'] })).toBe(

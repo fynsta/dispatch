@@ -2,7 +2,7 @@
 import { useState, type MouseEvent } from 'react'
 import { domainOf } from '../../../server/text/addresses.ts'
 import { organisationOf } from '../../../server/net/hosts.ts'
-import { FEEDS } from '../../../server/mail/listed.ts'
+import { isFeed } from './threadFacts'
 import { browse } from '../browser'
 import { titled } from '../keys'
 import { parseMailto } from '../../../server/mail/mailto.ts'
@@ -57,7 +57,7 @@ export function useImages(always: boolean, imagesFrom: string[], own: string[], 
   const asks = (summary: Summary, message: Message) => (always ? '' : (whose(summary, message).find((address) => !imagesAllowed(address, imagesFrom, own)) ?? ''))
   return {
     // Feed items always show images: the user follows the site, and pictures are much of what it posts.
-    shows: (summary, message) => shown.has(summary.id) || summary.accountId === FEEDS || (!!message.from.address && !asks(summary, message)),
+    shows: (summary, message) => shown.has(summary.id) || isFeed(summary) || (!!message.from.address && !asks(summary, message)),
     asks,
     show: (id) => setShown((all) => new Set(all).add(id)),
     allow,

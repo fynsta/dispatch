@@ -188,7 +188,7 @@ npm run package:windows   # an installer in dist/installers
 npm run package:linux     # an AppImage and a .deb in dist/installers
 ```
 
-The Mac build needs Xcode's command line tools for the dictation helper (`npm run speech`) and takes whisper.cpp's
+The Mac build needs Xcode's command line tools for its helpers (`npm run helpers`) and takes whisper.cpp's
 `whisper-server` from `vendor/whisper/` where one is built there. It is signed with your Apple Development certificate
 if you have one, else ad hoc, after which macOS asks for the login keychain password on every build. The shared zip
 carries your `oauth.json`, isn't notarized, runs only on Macs of the same architecture and doesn't update itself.

@@ -1,14 +1,15 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import { useWeekStart } from '../weekStart'
-import { daysOf, eventAfter, eventStyle, isAllDay, keyOf, movableIn, spanOf, stateOf, step, titleOf, type Mode } from './calendar'
+import { useMeasured } from '../useMeasured'
+import { daysOf, eventAfter, eventStyle, isAllDay, keyOf, spanOf, stateOf, step, titleOf, type Mode } from './calendar'
 import { zoneName } from '../dates'
 import { daysBetween, msOf, onDay, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
-import { AllDay, emptyMenuOn, eventTip, Hours, useCalendarLooks, useFollow, useOccurrences, useScrolledTo, useSettled } from './grid'
+import { AllDay, emptyMenuOn, eventTip, Hours, useDayGrid, useFollow, useScrolledTo } from './grid'
 import { useZoneHours } from './zones'
 import { ANSWERS } from './answers'
 import { EventName } from './EventName'
-import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
+import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { locale, t } from '../i18n'
 import { clock, dayText, fixedDay, spanText } from '../times'
@@ -17,7 +18,7 @@ import { below } from '../components/ContextMenu'
 import { Empty } from '../components/EmptyArt'
 import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
-import { titled, useKey } from '../keys'
+import { labelOf, titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks, takesTasks, type CalendarTasks } from '../tasks/DayTasks'
 import { DayColumn } from './DayColumn'
@@ -25,13 +26,11 @@ import { EventDetail, useEventMenus, type EmptyMenu } from './EventDetail'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
-import { phrase } from '../../../server/text/i18n.ts'
 
 // The grid scrolls to the hour before now, but no later than this hour.
 const OPENS_AT = 8
 
-const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), month: phrase('Month'), agenda: phrase('Agenda') }
-const VIEWS = Object.keys(MODES) as Mode[]
+const VIEWS: Mode[] = ['day', 'week', 'month', 'agenda']
 
 // Heights in pixels of one item row and of the date header in a month cell; the rest of the cell's height fits whole rows.
 const MONTH_ROW = 20
@@ -129,17 +128,8 @@ function MonthGrid({
   const grid = useRef<HTMLDivElement>(null)
   const [rows, setRows] = useState(3)
   const weeks = days.length / 7
-  useLayoutEffect(() => {
-    const element = grid.current
-    if (!element) return
-    // Not laid out yet (no height): keep the current rows.
-    const fit = () => element.clientHeight && setRows(Math.max(1, Math.floor((element.clientHeight / weeks - MONTH_DATE) / MONTH_ROW)))
-    fit()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(fit)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [weeks])
+  // Not laid out yet (no height): keep the current rows.
+  useMeasured(grid, (element) => element.clientHeight && setRows(Math.max(1, Math.floor((element.clientHeight / weeks - MONTH_DATE) / MONTH_ROW))), [weeks])
   const now = new Date()
 
   return (
@@ -260,14 +250,14 @@ export const CalendarView = forwardRef<
   const days = useMemo(() => daysOf(mode, anchor, weekStart), [mode, anchor.getTime(), weekStart])
   const second = useZoneHours(days)
   const { from, to } = spanOf(days)
-  const { occurrences, error } = useOccurrences(from, to, version, renamed, declinedHidden)
+  const { list, loaded, error, colors, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
   // Event requested by uid (`show`), opened once its day has loaded; for a repeating event, the occurrence on that day.
   const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
   useEffect(() => {
-    if (!wanted || !occurrences) return
-    const found = occurrences.find((o) => o.uid === wanted.uid && onDay(o, new Date(wanted.day)))
+    if (!wanted || !loaded) return
+    const found = list.find((o) => o.uid === wanted.uid && onDay(o, new Date(wanted.day)))
     if (found) (setSelected(found.id), setOpen(found.id), setWanted(null))
-  }, [occurrences, wanted])
+  }, [list, wanted])
   // An event in no calendar (such as an unanswered invitation) only shows its day.
   useEffect(() => {
     if (!wanted) return
@@ -277,14 +267,8 @@ export const CalendarView = forwardRef<
   const grid = useRef<HTMLDivElement>(null)
   useScrolledTo(grid, Math.min(new Date().getHours() - 1, OPENS_AT), [mode])
 
-  const { colors, named } = useCalendarLooks(calendars, accounts)
-  const list = occurrences ?? []
-  const writable = new Set(writableOf(calendars).map((c) => c.id))
-  // Only the organizer can move an event; an invitation can only be answered, or copied with ⌥.
-  const movable = movableIn(writable)
   const drag = useDayDrag(list, movable, actions.move, tasks)
   const chosen = list.find((o) => o.id === (open ?? selected))
-  useSettled(list, pending, onSettled)
 
   function move(by: number) {
     const next = eventAfter(list, selected, by)
@@ -381,8 +365,8 @@ export const CalendarView = forwardRef<
         </div>
         <div className="segmented occasional" role="group" aria-label={t('View')}>
           {VIEWS.map((m) => (
-            <button key={m} aria-pressed={mode === m} title={titled(t(MODES[m]), key(`calendar-${m}`))} onClick={() => setMode(m)}>
-              {t(MODES[m])}
+            <button key={m} aria-pressed={mode === m} title={titled(labelOf(`calendar-${m}`), key(`calendar-${m}`))} onClick={() => setMode(m)}>
+              {labelOf(`calendar-${m}`)}
             </button>
           ))}
         </div>
@@ -390,7 +374,7 @@ export const CalendarView = forwardRef<
         <select className="calendar-mode-menu" aria-label={t('View')} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
           {VIEWS.map((m) => (
             <option key={m} value={m}>
-              {t(MODES[m])}
+              {labelOf(`calendar-${m}`)}
             </option>
           ))}
         </select>
@@ -419,7 +403,7 @@ export const CalendarView = forwardRef<
               selected={selected}
               onOpen={openOne}
               onShowDay={(day) => (setAnchor(startOfDay(day)), setMode('day'))}
-              onNew={writable.size ? (day) => actions.create(dayDraft(day), true) : undefined}
+              onNew={onNew}
               drag={drag}
               onMenu={onMenu}
               onEmptyMenu={onEmptyMenu}
@@ -474,7 +458,7 @@ export const CalendarView = forwardRef<
                       colors={colors}
                       selected={selected}
                       onOpen={openOne}
-                      onNew={(d) => actions.create(dayDraft(d), true)}
+                      onNew={onNew}
                       onMenu={onMenu}
                       onEmptyMenu={onEmptyMenu}
                       drag={(o) => drag.from(o, day)}
@@ -496,8 +480,8 @@ export const CalendarView = forwardRef<
                     onOpen={openOne}
                     actions={actions}
                     movable={movable}
-                    onSlot={(at) => actions.create(slotDraft(at), true)}
-                    onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}
+                    onSlot={onSlot}
+                    onRange={onRange}
                     onMenu={onMenu}
                     onEmptyMenu={onEmptyMenu}
                     pending={pending}

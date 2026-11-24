@@ -18,7 +18,7 @@ const NOT_YET = {
 
 /** Settings actions: open at login, updates, default mail app, signatures, identities, account changes, trusting senders. */
 export function useSettingsActions({ recheckSafety }: { recheckSafety: () => void }) {
-  const { setDesktop, notify, saveSettings, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
+  const { setDesktop, notify, saveSettings, addToSetting, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
   async function openAtLogin(on: boolean) {
     try {
       const { login } = await call('POST /api/desktop/login', { on })
@@ -80,12 +80,8 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
 
   /** Dismisses a warning for good: for one message (by Message-ID) or for all mail from a sender (by address). */
   function dismissWarning(how: { messageId: string } | { sender: string }) {
-    saveSettings(
-      'sender' in how
-        ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
-        : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] },
-      recheckSafety,
-    )
+    if ('sender' in how) addToSetting('trustedSenders', how.sender, recheckSafety)
+    else addToSetting('dismissedWarnings', how.messageId, recheckSafety)
   }
 
   return { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection, moveSection, placeReader, dismissWarning }

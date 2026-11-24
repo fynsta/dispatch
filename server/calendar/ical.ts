@@ -3,13 +3,12 @@
  * zone they may be given in, and events as Dispatch reads them. Written back out by invite.ts and calendars.ts.
  */
 
-import { createHash } from 'node:crypto'
 import { windowsZones } from './data/windows-zones.js'
-import { byDayOf, ruleParts, WEEKDAYS } from './rrule.ts'
-import { components, unescape, type Component, type Line } from '../text/contentlines.ts'
+import { byDayOf, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
+import { components, line, unescape, type Component, type Line } from '../text/contentlines.ts'
 import { clockMs, instantOf, knownZone } from '../text/zones.ts'
-import { DAY_MS } from '../text/dates.ts'
-import { mailtoAddress } from '../mail/mailto.ts'
+import { DAY_MS, day, daysIn } from '../text/dates.ts'
+import { mailtoAddress } from '../text/addresses.ts'
 import type { EventFile } from '../api/calendar.js'
 
 /** A wall time (its digits read as UTC, in ms); `instant` converts a wall time to the real instant in this time's zone (see wallTime). */
@@ -38,10 +37,6 @@ export function calendarOf(ics: string) {
     zones: calendar.children.filter((c) => c.name === 'VTIMEZONE'),
   }
 }
-
-
-/** A stable ID for a file in a task's ATTACH line, derived from its name and content. */
-export const fileId = (name: string, base64: string) => createHash('sha1').update(`${name}\n${base64}`).digest('hex').slice(0, 16)
 
 /** The fallback name of a linked file: the last part of its URL path, else the host. */
 const nameOfLink = (url: string) => {
@@ -104,9 +99,6 @@ export function duration(value: string | null | undefined) {
   return (sign === '-' ? -1 : 1) * ((((+w * 7 + +d) * 24 + +h) * 60 + +m) * 60 + +s) * 1000
 }
 
-/** The YYYY-MM-DD of a wall time read as UTC. */
-export const day = (wall: number | string | Date) => new Date(wall).toISOString().slice(0, 10)
-
 /** A DATE value: the day of a YYYY-MM-DD (or an ISO time's), or of a wall time read as UTC, as '20260403'. */
 export const dateValue = (at: string | number) => (typeof at === 'number' ? day(at) : at.slice(0, 10)).replace(/-/g, '')
 
@@ -137,7 +129,7 @@ export function wallTime(line: Omit<Line, 'raw'> | null | undefined, zones: Comp
 }
 
 /** The instant (ms) of a wall time in the local time zone. */
-function localInstant(wall: number) {
+export function localInstant(wall: number) {
   const date = new Date(wall)
   return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()).getTime()
 }
@@ -206,8 +198,8 @@ function onsetIn(part: Component, year: number): number | null {
     const nth = byDay.nth || 1
     if (nth > 0) date = 1 + ((weekday - new Date(Date.UTC(year, month, 1)).getUTCDay() + 7) % 7) + (nth - 1) * 7
     else {
-      const last = new Date(Date.UTC(year, month + 1, 0))
-      date = last.getUTCDate() - ((last.getUTCDay() - weekday + 7) % 7) + (nth + 1) * 7
+      const last = daysIn(year, month)
+      date = last - ((new Date(Date.UTC(year, month, last)).getUTCDay() - weekday + 7) % 7) + (nth + 1) * 7
     }
   }
   const onset = Date.UTC(year, month, date, h, mi, s)
@@ -216,8 +208,12 @@ function onsetIn(part: Component, year: number): number | null {
   return until && onset - offsetOf(text(part, 'TZOFFSETFROM')) > until.instant(until.wall) ? null : onset
 }
 
-/** A component's original lines with its children, nested between BEGIN and END. */
-export const block: (c: Component) => string[] = (c): string[] => [`BEGIN:${c.name}`, ...c.lines.map((l) => l.raw), ...c.children.flatMap(block), `END:${c.name}`]
+/** Replaces a component's `name` line with `raw` where it stood, or adds it at the end; a null `raw` removes it. */
+export function setLine(component: Component, name: string, raw: string | null) {
+  const at = component.lines.findIndex((l) => l.name === name)
+  component.lines = component.lines.filter((l) => l.name !== name)
+  if (raw != null) component.lines.splice(at < 0 ? component.lines.length : at, 0, line(raw))
+}
 
 /** A display VALARM firing `minutes` before the start, or after it when negative. */
 export const alarmLines = (minutes: number) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:${minutes > 0 ? '-' : ''}PT${Math.abs(Math.round(minutes))}M`, 'END:VALARM']
@@ -283,11 +279,9 @@ export type ZoneChange = { at: number; from: number; to: number }
 function yearlyRule(part: ZoneChange, next: ZoneChange) {
   if (next.from !== part.from || next.to !== part.to) return null
   const [thisYear, nextYear] = [new Date(part.at + part.from), new Date(next.at + next.from)]
-  const days = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
   if (thisYear.getUTCMonth() !== nextYear.getUTCMonth() || thisYear.getUTCDay() !== nextYear.getUTCDay() || (thisYear.getTime() % DAY_MS) !== (nextYear.getTime() % DAY_MS)) return null
-  const nth = (d: Date) => ({ first: Math.ceil(d.getUTCDate() / 7), last: d.getUTCDate() + 7 > days(d) })
-  const [thisPos, nextPos] = [nth(thisYear), nth(nextYear)]
-  const which = thisPos.last && nextPos.last ? -1 : thisPos.first === nextPos.first ? thisPos.first : null
+  const [thisPos, nextPos] = [weekdayPosition(day(thisYear)), weekdayPosition(day(nextYear))]
+  const which = thisPos.last && nextPos.last ? -1 : thisPos.nth === nextPos.nth ? thisPos.nth : null
   return which && `FREQ=YEARLY;BYMONTH=${thisYear.getUTCMonth() + 1};BYDAY=${which}${WEEKDAYS[thisYear.getUTCDay()]}`
 }
 

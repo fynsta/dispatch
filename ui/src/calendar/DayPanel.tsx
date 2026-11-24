@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { isAllDay, movableIn } from './calendar'
+import { isAllDay } from './calendar'
 import { addDays, onDay, sameDay, startOfDay } from '../../../server/text/dates.ts'
-import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
+import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
-import { AllDay, Hours, useCalendarLooks, useFollow, useOccurrences, useScrolledTo, useSettled } from './grid'
+import { AllDay, Hours, useDayGrid, useFollow, useScrolledTo } from './grid'
 import { t } from '../i18n'
 import { dayText } from '../times'
 import { tasksOnDay } from '../tasks/tasks'
@@ -61,15 +61,10 @@ export function DayPanel({
   const [open, setOpen] = useState<Occurrence | null>(null)
   useFollow(renamed, (to) => setOpen((o) => (o && to[o.id] ? { ...o, id: to[o.id] } : o)))
   const from = startOfDay(day)
-  const to = addDays(day, 1)
-  const { occurrences } = useOccurrences(from, to, version, renamed, declinedHidden)
-  const { colors, named } = useCalendarLooks(calendars, accounts)
-  const list = occurrences ?? []
+  const { list, colors, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to: addDays(day, 1), calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
   const second = useZoneHours([day])
-  const writable = new Set(writableOf(calendars).map((c) => c.id))
-  useSettled(list, pending, onSettled)
   const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: setOpen })
 
   // The hour before the invitation's time, or before now (8:00 on other days).
@@ -97,7 +92,7 @@ export function DayPanel({
               colors={colors}
               selected={null}
               onOpen={setOpen}
-              onNew={writable.size ? (d) => actions.create(dayDraft(d), true) : undefined}
+              onNew={onNew}
               onMenu={onMenu}
               onEmptyMenu={onEmptyMenu}
               extra={tasks && <DayTasks day={day} tasks={tasks} accounts={accounts} />}
@@ -112,12 +107,12 @@ export function DayPanel({
               proposed={proposed && onDay(proposed, day) ? proposed : null}
               onOpen={setOpen}
               actions={actions}
-              movable={movableIn(writable)}
-              onSlot={(at) => actions.create(slotDraft(at), true)}
+              movable={movable}
+              onSlot={onSlot}
               pending={pending}
               onMenu={onMenu}
               onEmptyMenu={onEmptyMenu}
-              onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}
+              onRange={onRange}
             />
           </div>
           {menus}

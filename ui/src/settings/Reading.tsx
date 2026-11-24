@@ -1,6 +1,6 @@
 import { BookOpen } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { call } from '../api'
+import { useState } from 'react'
+import { useCalled } from '../useCalled'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { languageName, t } from '../i18n'
 import { shown, useKey } from '../keys'
@@ -132,14 +132,10 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
 
 function LinkSafetySetting({ enabled, onSave }: { enabled: boolean; onSave: (changes: Partial<Settings>) => void }) {
   const [status, setStatus] = useState<Pick<LinkSafety, 'current' | 'error' | 'checked' | 'expires'> | null>(null)
-  useEffect(() => {
-    if (!enabled) { setStatus(null); return }
-    let active = true
-    const check = () => call('GET /api/link-safety').then((s) => active && setStatus(s)).catch(() => active && setStatus({ current: false, error: true, checked: null, expires: null }))
-    void check()
-    const timer = setInterval(() => void check(), 15_000)
-    return () => { active = false; clearInterval(timer) }
-  }, [enabled])
+  useCalled('GET /api/link-safety', enabled ? [] : null, [enabled], setStatus, {
+    every: 15_000,
+    failed: () => setStatus({ current: false, error: true, checked: null, expires: null }),
+  })
   return <>
     <Switch label={t('Check links against PhishTank')} checked={enabled} onChange={(linkSafety) => onSave({ linkSafety })} />
     <Hint>

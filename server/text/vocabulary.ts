@@ -428,9 +428,21 @@ export type TimeWords = {
   week: string
   month: string
   year: string
+  /** Counts from two up, written out: "two", "zwei". */
+  numbers: Record<string, number>
   today: string
   tomorrow: string
   dayAfterTomorrow?: string
+  yesterday: string
+  dayBeforeYesterday?: string
+  /** Before a unit, the one before this: "last week". */
+  last: string
+  /** Before a unit, the one after this: "next week". */
+  next: string
+  /** Alone, from now on; before a unit, the next: "upcoming". */
+  coming: string
+  /** Before a unit or part of the day, the one now: "this week". */
+  this: string
   nextWeek: string
   weekend: string
   nextMonth: string
@@ -483,8 +495,14 @@ export const TIME_WORDS: Record<'en' | 'de', TimeWords> = {
     week: 'w|wks?|weeks?',
     month: 'months?',
     year: 'y|yrs?|years?',
+    numbers: { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 },
     today: 'today',
     tomorrow: 'tomorrow|tmrw?',
+    yesterday: 'yesterday',
+    last: 'last|previous',
+    next: 'next',
+    coming: 'coming|upcoming',
+    this: 'this|current',
     nextWeek: 'next week',
     weekend: '(?:this )?weekend',
     nextMonth: 'next month',
@@ -518,13 +536,20 @@ export const TIME_WORDS: Record<'en' | 'de', TimeWords> = {
     half: '(?:eine )?halbe',
     minute: 'm|min|minuten?',
     hour: 'h|std|stunden?',
-    day: 'd|tage?n?',
+    day: 'd|tage?n?|tages',
     week: 'w|wochen?',
-    month: 'monate?n?',
-    year: 'jahre?n?',
+    month: 'monate?n?|monats',
+    year: 'jahre?n?|jahres',
+    numbers: { zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12 },
     today: 'heute',
     tomorrow: 'morgen',
     dayAfterTomorrow: 'übermorgen',
+    yesterday: 'gestern',
+    dayBeforeYesterday: 'vorgestern',
+    last: 'letzte[mnrs]?|vergangene[mnrs]?|vorige[mnrs]?',
+    next: 'nächste[mnrs]?',
+    coming: 'kommende[mnrs]?|bevorstehende[mnrs]?|anstehende[mnrs]?',
+    this: 'diese[mnrs]?',
     nextWeek: '(?:nächste|kommende) woche',
     weekend: '(?:am |dieses |(?:am )?kommenden )?wochenende',
     nextMonth: '(?:nächsten|nächster|kommenden) monat',

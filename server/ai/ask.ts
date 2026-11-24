@@ -8,7 +8,7 @@ import * as calendarReading from '../calendar/reading.ts'
 import * as copy from '../calendar/copy.ts'
 import { mostMailedWith } from '../contacts/person.ts'
 import * as log from '../log.ts'
-import { calendarOn, settings } from '../settings.ts'
+import { isOn, settings } from '../settings.ts'
 import { addDays, dayKey, hereZone, startOfWeek } from '../text/dates.ts'
 import { languagesOf } from '../text/languages.ts'
 import type { MailAccount } from '../mail/imap.ts'
@@ -287,7 +287,7 @@ async function searchMail({ accounts, expand }: Searching, query: string): Promi
 }
 
 /** The events a search finds in the calendars AI may read; none while calendars are off. */
-const searchEvents = (query: string) => (calendarOn() ? calendarReading.search(query, new Date(), { except: ai.state().left }) : [])
+const searchEvents = (query: string) => (isOn('calendar') ? calendarReading.search(query, new Date(), { except: ai.state().left }) : [])
 
 /**
  * What the model is told about the mail in `accounts` so it can search it (`contextOf`): who they correspond with most
@@ -299,7 +299,7 @@ async function searchContext({ accounts, languages = [] }: Searching) {
     languages: [settings().language, ...(settings().voice?.languages ?? []), ...languages].filter((tag) => tag && tag !== 'system'),
     people: await mostMailedWith(accounts),
     folders: accounts.flatMap((account) => (cached.folderList(account.id) ?? []).filter((folder) => !folder.role).map((folder) => folder.path)),
-    calendars: calendarOn() ? copy.list().filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source)).map((calendar) => calendar.name) : [],
+    calendars: isOn('calendar') ? copy.list().filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source)).map((calendar) => calendar.name) : [],
     searches: (settings().searches ?? []).map((search: SavedSearch) => ({ name: search.name, query: search.query })),
   })
 }

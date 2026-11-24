@@ -190,4 +190,9 @@ describe('merging', () => {
     expect(gained).toMatchObject({ websites: [], birthday: true, notes: true })
     expect(gained.places).toHaveLength(1)
   })
+
+  it('does not count a short number spaced otherwise as gained', () => {
+    const merged = { ...mergedOf([kept]), details: { ...kept.details, phones: [{ value: '112 ', kind: 'other' }] } }
+    expect(gains(contact('k', { details: { phones: [{ value: '112', kind: 'other' }] } }), merged).phones).toEqual([])
+  })
 })

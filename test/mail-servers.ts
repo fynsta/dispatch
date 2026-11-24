@@ -4,6 +4,7 @@ import { ImapFlow } from 'imapflow'
 import { Client } from 'ldapts'
 import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
+import { vi } from 'vitest'
 import { saveAccount } from '../server/accounts/accounts.ts'
 import { setSecret } from '../server/secrets.ts'
 import { rawMessage } from './fake-imap.ts'
@@ -78,13 +79,6 @@ export async function deliveredRaw(id) {
   return (await fetch(`${MAILPIT}/api/v1/message/${id}/raw`)).text()
 }
 
-/** Polls until `check` returns something truthy. */
-export async function eventually(check, timeout = 10_000) {
-  const until = Date.now() + timeout
-  for (;;) {
-    const result = await check()
-    if (result) return result
-    if (Date.now() > until) throw new Error('Timed out waiting')
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-}
+/** What `check` returns once it is truthy, asked again until `timeout`, as the servers take their time. */
+export const eventually = (check, timeout = 10_000) =>
+  vi.waitFor(async () => (await check()) || Promise.reject(new Error('Not yet')), { timeout, interval: 200 })

@@ -1,5 +1,5 @@
 // Fetches what an address the user or a site gave holds: decodes the declared charset, reports cache headers, caps the size.
-import { shownHost, typedWebAddresses } from './hosts.ts'
+import { hostIn, shownHost, typedWebAddresses } from './hosts.ts'
 import { fetchPublic } from './public-only.ts'
 import { notReached, retryAfter } from './reach.ts'
 import { refusal } from '../refusal.ts'
@@ -127,9 +127,7 @@ const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
   { type: 'image/webp', is: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
 ]
 
-const machineOf = (address: string) => new URL(address).hostname
-
-const fetchFor = (own: string | undefined): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (own && machineOf(address) === machineOf(own) ? fetch(address, init) : fetchPublic(address, init))
+const fetchFor = (own: string | undefined): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (own && hostIn(address) === hostIn(own) ? fetch(address, init) : fetchPublic(address, init))
 
 /** Fetches an image as { type, data }, an icon unless `largest` says more; null when it is not a known image type or is too large. */
 export async function getImage(url: string, { own, agent = AGENT, largest = ICON_LARGEST }: { own?: string; agent?: string; largest?: number } = {}) {

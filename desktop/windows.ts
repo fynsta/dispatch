@@ -2,11 +2,12 @@ import { BrowserWindow, Menu, nativeTheme } from 'electron'
 import { readFileSync } from 'node:fs'
 import { writeWhole } from '../server/wholeFile.ts'
 import { clamp } from '../server/numbers.ts'
+import { PAGE_COLORS } from '../server/colors.ts'
 import { t } from '../server/text/words.ts'
 
 /** What every window of the app's page opens with: the theme's background while the page loads, and a sandbox. */
 export const pageLook = () => ({
-  backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
+  backgroundColor: PAGE_COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'],
   webPreferences: { sandbox: true, contextIsolation: true },
 })
 

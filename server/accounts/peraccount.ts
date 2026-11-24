@@ -11,7 +11,7 @@ export function perAccount<A extends { id: string; email?: string }>(what: strin
       const key = `${what} ${account.id}`
       try {
         const result = await work(account)
-        if (log.recovered(key)) log.info(`${what}: working again`, { account: account.id })
+        log.workingAgain(key, what, { account: account.id })
         return result
       } catch (error) {
         log.failing(key, `${what}: failed`, { account: account.id, error })

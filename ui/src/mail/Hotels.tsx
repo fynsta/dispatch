@@ -1,6 +1,6 @@
 import { t, tx } from '../i18n'
-import { at, BookedCard, bookingCode, Between, Changed, ChangedMail, dayIn, dayOf, detailLine, End, useBooked, type BookedCardProps } from './Booked'
-import { hotelNumbers, stayText } from './bookingText'
+import { BookedCard, bookingCode, Between, Changed, ChangedMail, detailLine, End, useBooked, type BookedCardProps } from './Booked'
+import { at, dayIn, dayOf, hotelNumbers, stayText } from './bookingText'
 import { daysBetween, nextDay } from '../../../server/text/dates.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import type { Hotel } from '../../../server/api/mail.js'

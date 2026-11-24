@@ -9,14 +9,14 @@ import * as ldap from './ldap.ts'
 import { withContact, withName, withPhoto } from './vcard.ts'
 import { asPicture, photoAt, type Picture } from './photos.ts'
 import { recordId } from './duplicates.ts'
-import type { ContactRecord } from './duplicates.ts'
 import * as log from '../log.ts'
 import { pool } from '../scheduler.ts'
-import { keeper } from './kept.ts'
+import { CONTACTS_EVERY, keeper, RETRY } from './kept.ts'
 import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
 import type { AddressBook } from '../api/people.js'
-import type { Profile, Unaddressed } from './sources.ts'
+import type { People } from './sources.ts'
+import { addSaved, noPeople } from './people.ts'
 
 /*
  * Address books beyond the accounts' own contacts: CardDAV books (iCloud, Fastmail, Nextcloud…), whose people count as
@@ -33,9 +33,6 @@ export type Found = NonNullable<Awaited<ReturnType<typeof ldap.lookup>>>
 export const addressBooks = (): Book[] => readData('address-books.json', [])
 export const saveAddressBooks = (list: Book[]) => writeData('address-books.json', list)
 
-/** How often saved contacts, the accounts' and the address books', are asked again what changed. */
-export const CONTACTS_EVERY = 5 * 60_000
-const RETRY = 10 * 60_000
 const LOOKUP = 3600_000
 
 // By `${book id}` a CardDAV book's contents, with the sync state for asking only changes; by `${book id} …` a directory's answers.
@@ -145,7 +142,7 @@ function contactsOf(book: Book) {
     fallback: { books: [], contacts: [], groups: [], read: new Map() } as BookContents,
     found(value) {
       status.set(book.id, { count: new Set(value.contacts.flatMap((c) => c.addresses)).size, writable: value.books.some((b) => b.writable), checked: new Date().toISOString() })
-      if (log.recovered(failures)) log.info('address books: working again', { book: book.id })
+      log.workingAgain(failures, 'address books', { book: book.id })
     },
     failed(error) {
       status.set(book.id, { checked: new Date().toISOString(), error: error.message })
@@ -162,49 +159,19 @@ export async function cardsOf() {
   return Promise.all(cardBooks().map(async (book) => ({ name: book.name, cards: [...new Map((await contactsOf(book)).contacts.map((c) => [c.href, c.card])).values()] })))
 }
 
-/** The people in CardDAV books by address, as saved-contact profiles (see saved.ts). */
-export async function saved() {
-  const people = new Map<string, Profile>()
+/** The saved contacts of the CardDAV books, as an account's are read; only those in writable books are records. */
+export async function people(): Promise<People> {
+  const found = noPeople()
+  const readOnly = new Set<string>()
   const books = cardBooks()
-  for (const [i, { contacts }] of (await Promise.all(books.map(contactsOf))).entries()) {
-    for (const card of contacts) {
-      for (const address of card.addresses) {
-        if (people.has(address)) continue
-        people.set(address, {
-          name: card.name,
-          addresses: card.addresses.filter((a) => a !== address),
-          labels: card.labels,
-          organization: card.organization,
-          title: card.title,
-          department: card.department,
-          photo: card.photo,
-          saved: true,
-          place: { book: books[i].id, contact: card.href },
-          details: card.details,
-        })
-      }
+  for (const [i, { books: kept, contacts }] of (await Promise.all(books.map(contactsOf))).entries()) {
+    for (const c of contacts) {
+      const place = { book: books[i].id, contact: c.href }
+      addSaved(found, { place, name: c.name, addresses: c.addresses, labels: c.labels, organization: c.organization, title: c.title, department: c.department, details: c.details, photo: c.photo, updated: c.updated })
+      if (!kept.some((b) => b.remote === c.book && b.writable)) readOnly.add(recordId(place))
     }
   }
-  return people
-}
-
-/** People in CardDAV books who have no address (for their birthdays). */
-export async function unaddressed(): Promise<Unaddressed[]> {
-  const books = cardBooks()
-  return (await Promise.all(books.map(contactsOf))).flatMap(({ contacts }, i) => contacts.filter((c) => !c.addresses.length).map((c) => ({ name: c.name, details: c.details, place: { book: books[i].id } })))
-}
-
-/** Every card in a writable address book of the CardDAV books, as a full record with its place. */
-export async function records(): Promise<ContactRecord[]> {
-  const books = cardBooks()
-  return (await Promise.all(books.map(contactsOf))).flatMap(({ books: kept, contacts }, i) =>
-    contacts
-      .filter((c) => kept.some((b) => b.remote === c.book && b.writable))
-      .map((c) => {
-        const place = { book: books[i].id, contact: c.href }
-        return { id: recordId(place), place, name: c.name, addresses: c.addresses, labels: c.labels, organization: c.organization, title: c.title, details: c.details, photo: Boolean(c.photo), updated: c.updated }
-      }),
-  )
+  return { ...found, records: found.records.filter((r) => !readOnly.has(r.id)) }
 }
 
 const groupId = (book: Book, group: { uid?: string | null; name?: string }) => `${book.id} ${group.uid ?? group.name}`

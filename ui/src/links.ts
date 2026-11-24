@@ -1,4 +1,4 @@
-import { CONTACTS } from './api'
+import { PEOPLE } from './app/sections'
 import { FEEDS } from '../../server/mail/listed.ts'
 import type { Mode } from './calendar/calendar'
 import { roleName, TOGETHER } from './mail/folders'
@@ -6,6 +6,7 @@ import { bareId, bracketed } from '../../server/text/addresses.ts'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from '../../server/mail/mailto.ts'
 import { decodedUri } from '../../server/net/hosts.ts'
+import { sameName } from '../../server/text/fold.ts'
 import type { View } from './app/view'
 import { TASK_MODES, type TaskMode } from './tasks/tasks'
 import type { Account, Identity } from '../../server/api/accounts.js'
@@ -129,10 +130,8 @@ function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   return { ...draft, allDay: false, start: from.toISOString(), end: until.toISOString() }
 }
 
-const sameText = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-
 /** Finds the role a name stands for: the role itself or the name Dispatch shows for it (Done for archive), in English or the language shown. */
-const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => sameText(r, name) || sameText(ROLE_NAMES[r], name) || sameText(roleName(r), name))
+const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => sameName(r, name) || sameName(ROLE_NAMES[r], name) || sameName(roleName(r), name))
 
 /** Finds folders by role (or the name shown for it), else by path, else by name. */
 function foldersNamed(folders: Folder[], name: string) {
@@ -141,8 +140,8 @@ function foldersNamed(folders: Folder[], name: string) {
     const found = folders.filter((f) => f.role === role)
     if (found.length) return found
   }
-  const byPath = folders.filter((f) => sameText(f.path, name))
-  return byPath.length ? byPath : folders.filter((f) => sameText(f.name, name))
+  const byPath = folders.filter((f) => sameName(f.path, name))
+  return byPath.length ? byPath : folders.filter((f) => sameName(f.name, name))
 }
 
 /** Resolves `link` against these accounts, their folders and their send-as addresses. */
@@ -161,7 +160,7 @@ export function resolveLink(
     if (sender) return { compose: { accountId: sender.account.id, ...(sender.from && { from: sender.from }), mail: link.mail } }
     return { error: t('There is no account or address {name} to write from.', { name: link.from }) }
   }
-  if (link.action === 'people') return { view: { account: CONTACTS } }
+  if (link.action === 'people') return { view: PEOPLE }
   if (link.action === 'feeds') return { view: { account: FEEDS } }
   const account = link.account ? accountNamed(accounts, link.account) : undefined
   if (link.account && !account) return { error: t('There is no account {name}.', { name: link.account }) }
@@ -169,7 +168,7 @@ export function resolveLink(
   const inAccount: View = account ? { account: account.id } : {}
   if (link.action === 'search') return { view: inAccount, search: link.query }
   // The inbox without an account means all inboxes together (what G I shows).
-  if (!link.folder || (!account && sameText(link.folder, 'inbox'))) return { view: inAccount }
+  if (!link.folder || (!account && sameName(link.folder, 'inbox'))) return { view: inAccount }
   // Without an account, a role that All accounts combines resolves to the combined view, as in the sidebar.
   const together = account ? undefined : roleNamed(link.folder)
   if (together && TOGETHER.includes(together)) return { view: { role: together } }

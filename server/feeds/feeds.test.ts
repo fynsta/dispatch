@@ -329,6 +329,9 @@ describe('following feeds', () => {
     const named = () => reading.folders().filter((f) => f.role === 'folder').map((f) => f.name)
     expect(feedsFolders.addFolder('  Later  ')).toBe('Later')
     expect(() => feedsFolders.addFolder('later')).toThrow('There is already a folder named later.')
+    expect(feedsFolders.addFolder('Ärger')).toBe('Ärger')
+    expect(() => feedsFolders.addFolder('ärger')).toThrow('There is already a folder named ärger.')
+    feedsFolders.deleteFolder('ÄRGER')
     expect(() => feedsFolders.addFolder(' ')).toThrow('A folder needs a name.')
     expect(named()).toEqual(['Art', 'Later', 'Tech'])
 

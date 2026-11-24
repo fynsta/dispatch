@@ -1,26 +1,22 @@
-
-
 /*
  * Markdown to HTML for outgoing mail: **bold**, *italic*, ~~struck~~, `code`, [links](https://…), lists, > quotes,
  * # headings and ![images](cid:…). Line breaks are preserved: a single newline is a line break, as in plain mail.
  * Self-contained so the composer's editor can parse Markdown with the same rules (ui/src/compose/rich.ts).
  */
 import { escapeHtml } from '../text/escape.ts'
+import { URL_PATTERN } from '../text/links.ts'
 
 /** The style of a quote's <blockquote>, in sent Markdown and in a reply's quoted mail. */
 export const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 export const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
 export const QUOTED = /^ {0,3}>/
 export const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
+/** The characters a backslash escapes, as a RegExp character class. */
+export const ESCAPABLE = String.raw`[\\\x60*_[\]()#+\-.!>~]`
 // Headings only slightly larger than body text, unlike the browser defaults.
 const HEADING_STYLE: Record<number, string> = { 1: 'font-size:1.4em', 2: 'font-size:1.2em', 3: 'font-size:1.05em' }
 
-/** Whether HTML's element makes its text bold, by its tag and its font-weight; Google Docs wraps what it copies in a <b> it sets normal. */
-export const isBold = (tag: string, weight = '') =>
-  /^(bold|bolder|[6-9]00)$/i.test(weight.trim()) || (/^(b|strong)$/i.test(tag) && !/^(normal|lighter|[1-5]00)$/i.test(weight.trim()))
-
-/** Whether HTML's element makes its text italic, by its tag and its font-style. */
-export const isItalic = (tag: string, style = '') => /^(italic|oblique)$/i.test(style.trim()) || (/^(i|em)$/i.test(tag) && !/^normal$/i.test(style.trim()))
+const unquoted = (line: string) => line.replace(/^ {0,3}> ?/, '')
 
 /**
  * A link's target as written or typed: http(s), mailto and cid pass; no scheme means web (or mailto for a bare address),
@@ -33,33 +29,22 @@ export function linkTarget(typed: string): string | null {
   return url.includes('@') && !url.includes('/') ? `mailto:${url}` : `https://${url}`
 }
 
-/**
- * RegExp source for a bare URL. It stops before trailing punctuation, curly quotes and a closing parenthesis that has
- * no opener inside the URL, as in "(see https://example.com)", but keeps balanced parentheses (Wikipedia URLs).
- */
-export const BARE_ADDRESS = String.raw`https?:\/\/(?:\([^\s<>"“”()]*\)|[^\s<>"“”()])*(?:\([^\s<>"“”()]*\)|[^\s<>"“”.,;:!?()\]'’])`
-
-export const addressesIn = (text: string) => [...text.matchAll(new RegExp(BARE_ADDRESS, 'g'))].map((match) => match[0])
-
-/** The text nodes of an HTML mail whose URLs the reader turns into links: none inside a link, a field, a script or a style. */
-export function linkableTexts(doc: Document) {
-  const walker = doc.createTreeWalker(doc.body, 4 /* NodeFilter.SHOW_TEXT */)
-  const texts: Text[] = []
-  for (let node = walker.nextNode(); node; node = walker.nextNode())
-    if (/https?:\/\//.test(node.nodeValue!) && !node.parentElement?.closest('a, button, textarea, select, script, style, title, [contenteditable]')) texts.push(node as Text)
-  return texts
-}
-
 const PICTURE = String.raw`!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)`
 
 /** Every picture in Markdown, `![name](src)`: its name in group 1, its src in group 2. */
 export const PICTURES = new RegExp(PICTURE, 'g')
 
+/** A URL for use inside Markdown `(…)`, percent-encoding whitespace, `)` and `>`. */
+export const markdownHref = (href: string) => String(href).replace(/[\s)>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+
 /** A picture as Markdown writes it. */
-export const pictureMarkdown = (name: string, src: string) => `![${name.replace(/[[\]]/g, '')}](${src})`
+export const pictureMarkdown = (name: string, src: string) => `![${name.replace(/[[\]]/g, '')}](${markdownHref(src)})`
+
+/** A link as Markdown writes it, its text shown as written. */
+export const linkMarkdown = (text: string, href: string) => `[${text.replace(/[[\]\\]/g, '\\$&')}](${markdownHref(href)})`
 
 // Code spans, escapes, images, links and bare URLs: emphasis markers are never parsed inside these.
-const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\([\\\x60*_[\]()#+\-.!>~])|${PICTURE}|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${BARE_ADDRESS})`, 'g')
+const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\(${ESCAPABLE})|${PICTURE}|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${URL_PATTERN})`, 'g')
 
 /** Inline Markdown (one line or paragraph) to HTML. */
 export function inline(text: string, inLink = false): string {
@@ -100,46 +85,82 @@ function inlineText(text: string): string {
 export const firstLineOf = (markdown: string) =>
   markdown
     .split('\n')
-    .map((line) => inlineText(line.replace(/^ {0,3}> ?/, '').replace(HEADING, '$2').replace(LIST_ITEM, '')).trim())
+    .map((line) => inlineText(unquoted(line).replace(HEADING, '$2').replace(LIST_ITEM, '')).trim())
     .find(Boolean) ?? ''
 
-/** Block-level Markdown lines to HTML. A single line break stays a line break. */
-function blocks(lines: string[]): string {
-  const html: string[] = []
+/** A block of Markdown: a quote, a heading, a list, or one other line (blank or not). */
+export type MarkdownBlock =
+  | { kind: 'quote'; blocks: MarkdownBlock[] }
+  | { kind: 'heading'; level: number; text: string }
+  | { kind: 'list'; ordered: boolean; start: number; items: MarkdownBlock[][] }
+  | { kind: 'line'; text: string }
+
+/** Markdown's lines as blocks, grouped the same for sending and for the composer's editor. */
+export function markdownBlocks(markdown: string | null | undefined): MarkdownBlock[] {
+  return blocksOf((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'))
+}
+
+function blocksOf(lines: string[]): MarkdownBlock[] {
+  const out: MarkdownBlock[] = []
   let i = 0
   while (i < lines.length) {
-    if (!lines[i].trim()) {
-      // Between blocks one blank line is just the separator; each extra blank line becomes a <br>, as in the editor.
-      let end = i
-      while (end < lines.length && !lines[end].trim()) end++
-      if (html.length && end - i > 1 && end < lines.length) html.push('<br>'.repeat(end - i - 1))
-      i = end
-    } else if (QUOTED.test(lines[i])) {
+    const line = lines[i]
+    const heading = line.match(HEADING)
+    const listed = line.match(LIST_ITEM)
+    if (QUOTED.test(line)) {
       const quoted: string[] = []
-      while (i < lines.length && QUOTED.test(lines[i])) quoted.push(lines[i++].replace(/^ {0,3}> ?/, ''))
-      html.push(`<blockquote style="${QUOTE_STYLE}">${blocks(quoted)}</blockquote>`)
-    } else if (HEADING.test(lines[i])) {
-      const [, marks, text] = lines[i++].match(HEADING) as RegExpMatchArray
-      html.push(`<h${marks.length} style="${HEADING_STYLE[marks.length]};margin:.6em 0 .3em">${inline(text)}</h${marks.length}>`)
-    } else if (LIST_ITEM.test(lines[i])) {
-      const [, indent, marker] = lines[i].match(LIST_ITEM) as RegExpMatchArray
+      while (i < lines.length && QUOTED.test(lines[i])) quoted.push(unquoted(lines[i++]))
+      out.push({ kind: 'quote', blocks: blocksOf(quoted) })
+    } else if (heading) {
+      out.push({ kind: 'heading', level: heading[1].length, text: heading[2] })
+      i++
+    } else if (listed) {
+      const [, indent, marker] = listed
       const ordered = /\d/.test(marker)
       const items: string[][] = []
       while (i < lines.length) {
         const item = lines[i].match(LIST_ITEM)
         if (item && item[1].length <= indent.length && /\d/.test(item[2]) === ordered) items.push([lines[i++].slice(item[0].length)])
         // A line indented under an item continues it; any other line ends the list (like Enter in an empty item).
-        else if (lines[i].trim() && lines[i].startsWith(`${indent} `) && !(item && item[1].length <= indent.length)) (items.at(-1) as string[]).push(lines[i++].slice(indent.length).replace(/^ {1,4}/, ''))
+        else if (lines[i].trim() && lines[i].startsWith(`${indent} `) && !(item && item[1].length <= indent.length)) items.at(-1)!.push(lines[i++].slice(indent.length).replace(/^ {1,4}/, ''))
         else break
       }
-      const start = ordered && parseInt(marker) !== 1 ? ` start="${parseInt(marker)}"` : ''
-      const tag = ordered ? 'ol' : 'ul'
+      out.push({ kind: 'list', ordered, start: ordered ? parseInt(marker) : 1, items: items.map(blocksOf) })
+    } else out.push({ kind: 'line', text: lines[i++] })
+  }
+  return out
+}
+
+const isBlank = (block: MarkdownBlock) => block.kind === 'line' && !block.text.trim()
+
+/** Markdown's blocks as HTML. A single line break stays a line break. */
+function htmlOf(blocks: MarkdownBlock[]): string {
+  const html: string[] = []
+  let i = 0
+  while (i < blocks.length) {
+    const block = blocks[i]
+    if (block.kind === 'quote') {
+      html.push(`<blockquote style="${QUOTE_STYLE}">${htmlOf(block.blocks)}</blockquote>`)
+      i++
+    } else if (block.kind === 'heading') {
+      html.push(`<h${block.level} style="${HEADING_STYLE[block.level]};margin:.6em 0 .3em">${inline(block.text)}</h${block.level}>`)
+      i++
+    } else if (block.kind === 'list') {
+      const start = block.ordered && block.start !== 1 ? ` start="${block.start}"` : ''
+      const tag = block.ordered ? 'ol' : 'ul'
       // Unwrap the item's leading paragraph so its text isn't wrapped in <p>.
-      const item = (lines: string[]) => blocks(lines).replace(/^<p>([\s\S]*?)<\/p>(?=\n<|$)/, '$1')
-      html.push(`<${tag}${start}>${items.map((lines) => `<li>${item(lines)}</li>`).join('')}</${tag}>`)
+      const item = (blocks: MarkdownBlock[]) => htmlOf(blocks).replace(/^<p>([\s\S]*?)<\/p>(?=\n<|$)/, '$1')
+      html.push(`<${tag}${start}>${block.items.map((blocks) => `<li>${item(blocks)}</li>`).join('')}</${tag}>`)
+      i++
+    } else if (isBlank(block)) {
+      // Between blocks one blank line is just the separator; each extra blank line becomes a <br>, as in the editor.
+      let end = i
+      while (end < blocks.length && isBlank(blocks[end])) end++
+      if (html.length && end - i > 1 && end < blocks.length) html.push('<br>'.repeat(end - i - 1))
+      i = end
     } else {
       const paragraph: string[] = []
-      while (i < lines.length && lines[i].trim() && !QUOTED.test(lines[i]) && !HEADING.test(lines[i]) && !(paragraph.length && LIST_ITEM.test(lines[i]))) paragraph.push(lines[i++])
+      for (let line: MarkdownBlock | undefined = block; line?.kind === 'line' && !isBlank(line); line = blocks[++i]) paragraph.push(line.text)
       // Leading indentation becomes &nbsp; because HTML would collapse it.
       html.push(`<p>${paragraph.map((line) => inline(line).replace(/^[ \t]+/, (space) => space.replace(/\t/g, '    ').replace(/ /g, '&nbsp;'))).join('<br>\n')}</p>`)
     }
@@ -148,7 +169,7 @@ function blocks(lines: string[]): string {
 }
 
 /** Markdown as HTML. HTML written into it shows as written, never as markup. */
-export const markdownToHtml = (markdown: string | null | undefined): string => blocks((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'))
+export const markdownToHtml = (markdown: string | null | undefined): string => htmlOf(markdownBlocks(markdown))
 
 /**
  * Whether the Markdown formats anything and so needs an HTML part. A `>` quote, a bare URL and a backslash that
@@ -163,7 +184,7 @@ export function isFormatted(markdown: string | null | undefined, quote?: string 
 /** Markdown as HTML where it formats something; null where it reads the same as plain text. */
 export const formattedHtml = (markdown: string) => (isFormatted(markdown) ? markdownToHtml(markdown.trim()) : null)
 
-const ADDRESS_OR_ESCAPE = new RegExp(String.raw`(${BARE_ADDRESS})|\\([\\\x60*_[\]()#+\-.!>~])`, 'g')
+const ADDRESS_OR_ESCAPE = new RegExp(String.raw`(${URL_PATTERN})|\\(${ESCAPABLE})`, 'g')
 
 /** Markdown that formats nothing, as plain text: removes backslash escapes except inside URLs, which are sent as written. */
 export const plainOf = (markdown: string | null | undefined) =>

@@ -5,24 +5,15 @@
 //   node scripts/imports.mjs users <module>   which modules import each of <module>'s names (server/settings.ts)
 //   node scripts/imports.mjs window [list]    exits 1 when a server module the window bundles (what ui/src imports,
 //                                             and what those import) imports Node's or Electron's; `list` lists them
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, normalize } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { listed, resolve as resolveIn } from './modules.mjs'
 
 const [command = 'graph', target] = process.argv.slice(2)
 
-const tracked = (...patterns) => execFileSync('git', ['ls-files', ...patterns], { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
-const all = tracked('*.js', '*.mjs', '*.ts', '*.tsx').filter((f) => existsSync(f))
+const all = listed('*.js', '*.mjs', '*.ts', '*.tsx')
 const code = all.filter((f) => /^(server|ui\/src|desktop)\/|^main\.ts$/.test(f) && !/\.test\.|\.d\.ts$/.test(f))
 const known = new Set(all)
-
-/** The file an import of `spec` in `from` names, or null for a package. */
-function resolve(from, spec) {
-  if (!spec.startsWith('.')) return null
-  const path = normalize(join(dirname(from), spec))
-  const candidates = [path, `${path}.js`, `${path}.ts`, `${path}.tsx`, `${path}/index.js`, `${path}/index.ts`, path.replace(/\.js$/, '.ts'), path.replace(/\.js$/, '.tsx')]
-  return candidates.find((c) => known.has(c)) ?? null
-}
+const resolve = (from, spec) => resolveIn(from, spec, known)
 
 // A dynamic import() is one at run time; `import('./x.ts').Name` is a type, which leaves no cycle.
 const IMPORTS = /(?:import|export)\s+(type\s+)?(?:(\{[^}]*\})|\*\s+as\s+\w+|\w+(?:\s*,\s*\{[^}]*\})?)\s+from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)(?!\.(?!then\b)\w)|^import\s+['"]([^'"]+)['"]/gm

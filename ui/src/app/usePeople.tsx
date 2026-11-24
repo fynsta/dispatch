@@ -15,7 +15,7 @@ import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { below } from '../components/ContextMenu'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
-import { idsOf, threadsOf, type Thread } from '../mail/threads'
+import { idsOf, newestFromOthers, threadsOf, type Thread } from '../mail/threads'
 import type { Undo } from './shared'
 import type { QuickLook } from '../mail/FileViewer'
 import { useData } from './data'
@@ -73,10 +73,8 @@ export function usePeople({
   trust: (address: string) => void
 }) {
   const { openThread, openConversation } = useList()
-  const { accounts, settings, saveSettings, notify, ownAddresses, isOwn, bodies, k } = useData()
+  const { accounts, accountIds, settings, saveSettings, notify, ownAddresses, isOwn, bodies, k } = useData()
   const { setOverlay, remember } = useScreen()
-  /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
-  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
   const shows = (file: PersonFile) => look.shows({ filename: file.name, contentType: file.type })
   // Person panel state: the message N and P are on (whose people it shows); a person chosen with [ ] or a click instead;
   // known info by address; whether it overlays the conversation; and the keyboard row within it.
@@ -139,7 +137,7 @@ export function usePeople({
     ? { name: pickedContact.name, address: pickedContact.address }
     : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
       personOfMessage(focusedHere) ??
-      personOfMessage(readList.findLast((m) => !m.draft && !isOwn(m.from)) ?? readList.at(-1)))
+      personOfMessage(newestFromOthers(readList, isOwn) ?? readList.at(-1)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
   const mailWith = (address: string) => withAll({ address, addresses: people[address]?.addresses })
@@ -199,7 +197,7 @@ export function usePeople({
   function stepPerson(delta: number) {
     if (peopleHere.length < 2) return
     const at = peopleHere.findIndex((p) => p.address!.toLowerCase() === shownAddress)
-    setPersonPicked(peopleHere[(at + delta + peopleHere.length) % peopleHere.length].address!.toLowerCase())
+    setPersonPicked(peopleHere[stepped(at, delta, peopleHere.length, { wrap: true })].address!.toLowerCase())
     setPersonRow(null)
   }
 
@@ -422,7 +420,7 @@ export function usePeople({
       case 'people-groups': {
         // Cycles through the groups, starting with the first.
         const at = groups?.findIndex((g) => g === shownGroup) ?? -1
-        const next = groups?.[(at + 1) % groups.length]
+        const next = groups?.[stepped(at, 1, groups.length, { wrap: true })]
         if (next) showContacts('groups', next.id)
         return Boolean(next)
       }
@@ -456,9 +454,7 @@ export function usePeople({
     }
   }
 
-  function copyAddress(address: string) {
-    void toClipboard(address).then((copied) => copied && notify(t('Copied {address}', { address })))
-  }
+  const copyAddress = (address: string) => void toClipboard(address, t('Copied {address}', { address }))
 
   /** Keys while the keyboard is in the panel (after ⇧I): the list's shortcut `id`s, or the arrows, move between rows and act on the current one. */
   function onPersonKey(id: string | undefined, key: string): boolean {

@@ -52,6 +52,11 @@ describe('trimQuote', () => {
     expect(shown(trimQuote(webde))).toBe('Beste Grüße Ben')
   })
 
+  it('hides a quote whose bare header is laid out in table rows', () => {
+    const html = `<div>Passt, danke.</div><div><table><tr><td><b>From:</b> Weber, Clara &lt;clara@example.org&gt;</td></tr><tr><td><b>Sent:</b> Wednesday, 28 January 2026 11:41</td></tr><tr><td><b>To:</b> Ben Okafor &lt;ben@example.org&gt;</td></tr><tr><td><b>Subject:</b> Liste</td></tr></table><p>Die Liste.</p></div>`
+    expect(shown(trimQuote(html))).toBe('Passt, danke.')
+  })
+
   it('hides the quote of an Outlook plain-text reply', () => {
     const html = `<div class="WordSection1"><p class="MsoPlainText">Freundliche Grüsse</p><p class="MsoPlainText"><o:p>&nbsp;</o:p></p><p class="MsoPlainText"><span>-----Ursprüngliche Nachricht-----<br>\nVon: Ben Okafor &lt;ben@example.org&gt; <br>\nGesendet: Freitag, 6. November 2026 14:09<br>\nAn: Buchhaltung &lt;buchhaltung@example.org&gt;<br>\nBetreff: Abrechnung Fragen</span></p><p class="MsoPlainText">Guten Tag,</p></div>`
     expect(shown(trimQuote(html))).toBe('Freundliche Grüsse')

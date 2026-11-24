@@ -1,19 +1,21 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { call } from '../api'
+import { call, type ServerError } from '../api'
 import { accountName } from '../../../server/accounts/names.ts'
 import { AllowAccess } from './Access'
-import type { ServerError } from '../useWork'
+import { useWork } from '../useWork'
 import { Action } from '../components/Action'
 import { CloseButton, Dialog } from '../components/Dialog'
+import { DatePicker } from '../components/DatePicker'
+import { addDays, dayKey } from '../../../server/text/dates.ts'
+import { providerOf } from '../../../server/mail/providers.ts'
 import { folderName } from '../mail/folders'
 import { t } from '../i18n'
-import { filterOf, termOf } from '../mail/searches'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
-import { describeFilter } from '../../../server/mail/filterwords.ts'
+import { describeFilter, filterOf, termOf } from '../../../server/mail/filterwords.ts'
 
 /*
  * Settings stored with the mailbox itself (see server/mail/mailbox.ts): the auto-reply and the filters that sort new
@@ -22,10 +24,11 @@ import { describeFilter } from '../../../server/mail/filterwords.ts'
  * (see Access.tsx).
  */
 
-const KEEPER = { google: 'Gmail', microsoft: 'Outlook', sieve: 'your mail server', dispatch: 'Dispatch' }
-
-/** Says where a filter that wasn't made in Dispatch was made. */
-const madeIn = (where: keyof typeof KEEPER) => (where === 'sieve' ? t('made on your mail server') : t('made in {app}', { app: KEEPER[where] }))
+/** Says where an account's filter that wasn't made in Dispatch was made. */
+const madeIn = (account: Account) => {
+  const { host } = providerOf(account)
+  return host ? t('made in {app}', { app: host }) : t('made on your mail server')
+}
 
 const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: phrase('Only my contacts'), organisation: phrase('Only my organisation') }
 
@@ -154,16 +157,28 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
             <textarea rows={6} value={reply.text} onChange={(e) => set({ text: e.target.value })} placeholder={t('I’m away until Monday and will answer then.')} />
           </label>
           {schedule && (
-            <div className="dates">
-              <label className="stacked">
-                <span>{t('From')}</span>
-                <input type="date" value={reply.start ?? ''} onChange={(e) => set({ start: e.target.value || null })} />
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(reply.start)}
+                  onChange={(e) => set(e.target.checked ? { start: dayKey(new Date()), end: dayKey(addDays(new Date(), 7)) } : { start: null, end: null })}
+                />
+                <span>{t('Only between two days')}</span>
               </label>
-              <label className="stacked">
-                <span>{t('Until')}</span>
-                <input type="date" value={reply.end ?? ''} min={reply.start ?? undefined} onChange={(e) => set({ end: e.target.value || null })} />
-              </label>
-            </div>
+              {reply.start && (
+                <div className="dates">
+                  <div className="stacked">
+                    <span>{t('From')}</span>
+                    <DatePicker label={t('From')} value={reply.start} onChange={(start) => set({ start, end: reply.end && reply.end >= start ? reply.end : start })} />
+                  </div>
+                  <div className="stacked">
+                    <span>{t('Until')}</span>
+                    <DatePicker label={t('Until')} value={reply.end ?? reply.start} min={reply.start} onChange={(end) => set({ end })} />
+                  </div>
+                </div>
+              )}
+            </>
           )}
           {audiences.length > 1 && (
             <div className="stacked" role="radiogroup" aria-labelledby="audience">
@@ -285,21 +300,14 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
 function AccountFilters({ account, start, folders, heading, onNew }: { account: Account; start: Each<Filters>; folders: Folder[]; heading: boolean; onNew: () => void }) {
   const [loaded, setLoaded] = useState(start)
   const [editing, setEditing] = useState<Draft | null>(null)
-  const [problem, setProblem] = useState<Problem | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { busy, failure, setError, run } = useWork()
+  const problem = failure && { account, error: failure.error }
 
-  async function change(work: () => Promise<Filters>) {
-    setBusy(true)
-    setProblem(null)
-    try {
+  const change = (work: () => Promise<Filters>) =>
+    run(async () => {
       setLoaded({ account, value: await work() })
       setEditing(null)
-    } catch (e) {
-      setProblem(problemOf(account, e) as Problem)
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
   const reload = () => change(() => call('GET /api/filters', { account: account.id }))
   const save = (draft: Draft) => {
     const { id, ...rule } = draft
@@ -326,13 +334,13 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
             {loaded.value.foreign.map((f) => (
               <li key={f.id}>
                 <span>
-                  {f.description} <span className="muted small">{madeIn(loaded.value.where)}</span>
+                  {f.description} <span className="muted small">{madeIn(account)}</span>
                 </span>
                 <Action icon={<Trash2 size={15} />} label={t('Delete filter: {filter}', { filter: f.description })} tip={t('Delete')} disabled={busy} onClick={() => remove(f.id)} />
               </li>
             ))}
           </ul>
-          {problem && <Problems problems={[problem]} onAllowed={() => setProblem(null)} />}
+          {problem && <Problems problems={[problem]} onAllowed={() => setError(null)} />}
           {editing ? (
             <FilterForm
               draft={editing}
@@ -343,7 +351,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
               label={t('Save filter')}
               onChange={setEditing}
               onSave={() => save(editing)}
-              onCancel={() => (setEditing(null), setProblem(null))}
+              onCancel={() => (setEditing(null), setError(null))}
             />
           ) : (
             <button className="ghost" onClick={onNew}>

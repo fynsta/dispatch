@@ -1,9 +1,6 @@
 // The airports and airlines flights.js checks what it reads against, kept separate from Dispatch's code license.
-import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { foldedWords } from '../server/text/fold.ts'
-import { fetched, sha256, writeGenerated } from './data-source.mjs'
+import { sha256, textFrom, today, writeGenerated } from './data-source.mjs'
 
 const AIRPORTS = 'https://raw.githubusercontent.com/mwgg/Airports/master/airports.json'
 // Each airport's size, whether airlines fly there, and its name and town as OurAirports gives them, which mwgg's data doesn't have.
@@ -73,15 +70,14 @@ export function parseAirlines(results) {
   return Object.fromEntries([...names].sort(([a], [b]) => a.localeCompare(b)).map(([code, set]) => [code, set.size === 1 ? [...set][0] : '']))
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const read = async (url, headers = {}) => (await fetched(url, { headers })).text()
-  const airportsText = process.argv[2] ? await readFile(process.argv[2], 'utf8') : await read(AIRPORTS)
-  const airlinesText = process.argv[3] ? await readFile(process.argv[3], 'utf8') : await read(`${WIKIDATA}?query=${encodeURIComponent(AIRLINES_QUERY)}`, { accept: 'application/sparql-results+json' })
-  const sizesText = process.argv[4] ? await readFile(process.argv[4], 'utf8') : await read(SIZES)
+if (import.meta.main) {
+  const airportsText = await textFrom(process.argv[2], AIRPORTS)
+  const airlinesText = await textFrom(process.argv[3], `${WIKIDATA}?query=${encodeURIComponent(AIRLINES_QUERY)}`, { headers: { accept: 'application/sparql-results+json' } })
+  const sizesText = await textFrom(process.argv[4], SIZES)
   const airports = parseAirports(JSON.parse(airportsText), sizesText)
   const airlines = parseAirlines(JSON.parse(airlinesText))
-  const license = await read(AIRPORTS_LICENSE)
-  const retrieved = new Date().toISOString().slice(0, 10)
+  const license = await textFrom(null, AIRPORTS_LICENSE)
+  const retrieved = today()
   const source = {
     airports: { url: AIRPORTS, license: 'MIT', retrieved, sha256: sha256(airportsText) },
     sizes: { url: SIZES, license: 'Public Domain', retrieved, sha256: sha256(sizesText) },

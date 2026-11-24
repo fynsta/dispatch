@@ -5,14 +5,18 @@ import { t } from '../i18n'
 import { useWork } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook } from '../../../server/api/people.js'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 export type NewContactFields = { name: string; address: string; organization: string }
 
 /** Where a new contact can be saved: a Google or Microsoft account's contacts, or a writable CardDAV address book. */
 export type ContactPlace = Account | AddressBook
 
-/** The address books contacts and groups can be written to. */
-export const writableBooks = (books: AddressBook[]) => books.filter((b) => b.kind === 'carddav' && b.writable)
+/** Where contacts, or groups, can be kept: the accounts whose provider keeps them, then the address books that can be written to. */
+export const placesFor = (accounts: Account[], books: AddressBook[], kept: 'contacts' | 'groups'): ContactPlace[] => [
+  ...accounts.filter((a) => providerOf(a)[kept]),
+  ...books.filter((b) => b.kind === 'carddav' && b.writable),
+]
 
 const placeKey = (place: ContactPlace) => ('email' in place ? `account:${place.id}` : `book:${place.id}`)
 

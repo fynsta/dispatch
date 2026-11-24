@@ -10,6 +10,7 @@ import type { SectionEntry } from './sections'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 export const identitiesSection: SectionEntry = {
   id: 'identities',
@@ -21,11 +22,13 @@ export const identitiesSection: SectionEntry = {
 type Typed = { name: string; email: string }
 type Changes = Required<Pick<Settings, 'identities' | 'signatures'>>
 
-// English source phrases; translated where they render.
-const HINT = {
-  google: phrase('Gmail’s “Send mail as” addresses appear here. Add others only if Gmail lets you send from them.'),
-  microsoft: phrase('A shared mailbox, or another address your mailbox has Send As or Send on Behalf rights to.'),
-  password: phrase('An alias or another address your mail server lets you send from.'),
+const hintFor = (account: Account) => {
+  const { sendAs, exchange } = providerOf(account)
+  return sendAs
+    ? t('Gmail’s “Send mail as” addresses appear here. Add others only if Gmail lets you send from them.')
+    : exchange
+      ? t('A shared mailbox, or another address your mailbox has Send As or Send on Behalf rights to.')
+      : t('An alias or another address your mail server lets you send from.')
 }
 
 /** Keeps only valid addresses, lower-cased and deduplicated per account. */
@@ -76,7 +79,7 @@ export function IdentitySettings({
       {accounts.map((a) => {
         const found = (identities[a.id] ?? []).filter((i) => i.source === 'google' && i.email !== a.email)
         return (
-          <Group key={a.id} title={accountName(a)} hint={t(HINT[a.kind])}>
+          <Group key={a.id} title={accountName(a)} hint={hintFor(a)}>
             {found.map((i) => (
               <div key={i.email} className="identity-edit">
                 <span className="identity-found">

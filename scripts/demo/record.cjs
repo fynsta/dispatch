@@ -104,26 +104,18 @@ function askShortcut(what, query) {
   return shortcutHarness.then((binary) => run(binary, [what, JSON.stringify(query)])).then((out) => JSON.parse(out))
 }
 
-// Apple's Reminders and Spotlight as the stand-ins keep them (test/fake-reminders.ts, test/fake-spotlight.ts), asked as
-// Dispatch asks them, through the files run.sh names.
-const standIn = async (file, command, input) => JSON.parse(await run('node', [file, command], JSON.stringify(input)))
+// Apple's Reminders and Spotlight as the stand-ins keep them (test/fake-reminders.ts, test/fake-spotlight.ts), in the
+// files run.sh names.
 
-/** Reminders' lists, after adding `add` ({ list, title, day }) to the list named, as the iPhone would through iCloud. */
+/** Reminders' lists, after adding `add` ({ list, title, day }) to the list named, as the iPhone would through iCloud (remind.mjs). */
 async function reminders(add) {
-  const lists = () => JSON.parse(fs.readFileSync(process.env.DISPATCH_FAKE_REMINDERS, 'utf8')).lists
-  if (add) {
-    const day = new Date()
-    day.setDate(day.getDate() + (add.day ?? 0))
-    // record.cjs runs in Electron's Node, which can't load server/text/dates.ts's dayKey; 'sv' writes the same YYYY-MM-DD.
-    const due = add.day == null ? null : day.toLocaleDateString('sv')
-    await standIn('test/fake-reminders.ts', 'create', { list: lists().find((l) => l.name === add.list)?.remote, fields: { title: add.title, due } })
-  }
-  return lists()
+  if (add) await run('node', [path.join(__dirname, 'remind.mjs'), JSON.stringify(add)])
+  return JSON.parse(fs.readFileSync(process.env.DISPATCH_FAKE_REMINDERS, 'utf8')).lists
 }
 
-/** The items Spotlight holds whose subject or text has `query` in it. */
+/** The items Spotlight holds whose subject or text has `query` in it, asked as Dispatch asks. */
 async function spotlight(query) {
-  const ids = await standIn('test/fake-spotlight.ts', 'find', { query })
+  const ids = JSON.parse(await run('node', ['test/fake-spotlight.ts', 'find'], JSON.stringify({ query })))
   const { items } = JSON.parse(fs.readFileSync(process.env.DISPATCH_FAKE_SPOTLIGHT, 'utf8'))
   return ids.map((id) => items[id])
 }

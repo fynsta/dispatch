@@ -10,22 +10,11 @@ import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
 import { clock, dayText, dayWithin, describe, spanText } from '../times'
 import { NewTime } from './NewTime'
-import { ANSWERS, GUEST_ANSWERS } from './answers'
+import { ANSWER_TONES, ANSWERS, answeredBy, answerOf, COUNTED, GUEST_ANSWERS, GUEST_SAID } from './answers'
 import { Changed, ChangedMail } from '../mail/Booked'
 import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
-
-// Notice text per answer status.
-const SAID: Record<string, string> = {
-  accepted: phrase('{name} said yes'),
-  tentative: phrase('{name} said maybe'),
-  declined: phrase('{name} said no'),
-  'needs-action': phrase('{name} has not answered'),
-  delegated: phrase('{name} passed it on'),
-}
-const YOU_SAID: Record<string, string> = { accepted: phrase('You said yes'), tentative: phrase('You said maybe'), declined: phrase('You said no') }
-const TONES: Record<string, Tone> = { accepted: 'accent', declined: 'danger' }
 
 /** Other calendar occurrences at an invitation's time, excluding the invited event itself once it is in the calendar. */
 function useClashes(invite: Invite) {
@@ -185,7 +174,7 @@ export function InviteCard({
   const before = invite.was?.mail
   const otherMail = onOpenMail && (before || invite.change) && <ChangedMail before={before && [before]} since={invite.change && [invite.change]} onOpen={onOpenMail} />
   const status = invite.attendees[0]?.status
-  const [label, tone]: [string, Tone] = reply ? [GUEST_ANSWERS[status] ?? phrase('Answer'), TONES[status] ?? 'muted'] : [phrase('Invitation'), 'accent']
+  const [label, tone]: [string, Tone] = reply ? [GUEST_ANSWERS[status] ?? phrase('Answer'), ANSWER_TONES[status] ?? 'muted'] : [phrase('Invitation'), 'accent']
   return (
     <Note
       className="invite"
@@ -231,7 +220,7 @@ export function InviteCard({
         <>
           {invite.attendees.map((a) => (
             <span key={a.address} className="note-line muted">
-              {SAID[a.status] ? t(SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
+              {GUEST_SAID[a.status] ? t(GUEST_SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
             </span>
           ))}
           {invite.guests && invite.guests.length > 1 && <Guests guests={invite.guests} answered={invite.attendees[0]?.address} />}
@@ -241,7 +230,7 @@ export function InviteCard({
           {[
             invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
             guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
-            proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
+            proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : answerOf(answer) && t(answerOf(answer)!.said),
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -298,16 +287,9 @@ function DayTile({ invite, mark }: { invite: Invite; mark?: string | null }) {
   )
 }
 
-const COUNTS: [string, string][] = [
-  ['accepted', phrase('{n} going')],
-  ['tentative', phrase('{n} maybe')],
-  ['declined', phrase('{n} not going')],
-  ['needs-action', phrase('{n} not answered')],
-]
-
 /** The event's guests, each with their answer, the one who `answered` ringed, and how many gave each answer. */
 function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; answered?: string | null }) {
-  const counts = COUNTS.map(([status, words]) => [guests.filter((g) => g.status === status).length, words] as const).filter(([n]) => n)
+  const counts = Object.entries(COUNTED).map(([status, words]) => [answeredBy(guests, status), words] as const).filter(([n]) => n)
   return (
     <span className="note-line invite-guests">
       <span className="invite-faces">

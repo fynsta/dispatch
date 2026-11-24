@@ -107,7 +107,7 @@ describe('Settings → AI', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: 'All models' })[0])
     expect(screen.getAllByRole('option')).toHaveLength(6)
-    fireEvent.click(screen.getByRole('option', { name: /^claude-sonnet-5-5/ }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^claude-sonnet-5-5/ }))
     await waitFor(() => expect(server.requests('PUT ai').at(-1)!.body).toEqual({ model: 'claude-sonnet-5-5' }))
   })
 

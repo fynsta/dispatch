@@ -1,5 +1,4 @@
-import { domainToASCII } from 'node:url'
-import { getDomain } from 'tldts'
+import { asciiHost, siteOf } from '../net/hosts.ts'
 import { identities, identitySource } from './data/identity-data.js'
 import { identityOverrides } from './identity-overrides.ts'
 import { ownershipAssertions } from './ownership.ts'
@@ -19,9 +18,8 @@ export const catalogue = identities.map((entity) => {
 })
 export const catalogueCurrent = (now = Date.now()) => fresh(identitySource.retrieved, now)
 export function matchesHost(assertion: Assertion, value: string, now = Date.now()) {
-  const host = domainToASCII(value.toLowerCase().replace(/\.$/, ''))
-  return fresh(assertion.observed, now) && (host === assertion.host || (assertion.subdomains && host.endsWith(`.${assertion.host}`) &&
-    getDomain(host, { allowPrivateDomains: true }) === getDomain(assertion.host, { allowPrivateDomains: true })))
+  const host = asciiHost(value)
+  return fresh(assertion.observed, now) && (host === assertion.host || (assertion.subdomains && host.endsWith(`.${assertion.host}`) && siteOf(host) === siteOf(assertion.host)))
 }
 export const represents: (entity: Entity, host: string, now?: number) => boolean = (entity, host, now): boolean => [...entity.assertions, ...ownershipAssertions(entity.id)].some((a) => matchesHost(a, host, now))
 // Never infer identity through a shared parent, subsidiary, historical Related Website Set or shared hosting provider.

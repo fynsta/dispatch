@@ -18,7 +18,17 @@ export const withAll = ({ address, addresses = [] }: { address: string; addresse
 /** Sorts A to Z by name, falling back to the address. */
 export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.toSorted((a, b) => (a.name || a.address).localeCompare(b.name || b.address, locale(), { sensitivity: 'base' }))
 
-const nobody = { organization: null, title: null, domain: null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }
+/** Someone People lists with no mail with them yet: `fields`, and nothing counted. */
+export const correspondent = (fields: Pick<Correspondent, 'address' | 'name' | 'saved'> & Partial<Correspondent>): Correspondent => ({
+  organization: null,
+  title: null,
+  domain: null,
+  count: 0,
+  fromYou: 0,
+  fromThem: 0,
+  last: null,
+  ...fields,
+})
 
 /** A group's members sorted A to Z, enriched with the matching person from `contacts` where there is one. */
 export function memberRows(group: ContactGroup, contacts: Correspondent[], filter: string): ContactRow[] {
@@ -26,7 +36,7 @@ export function memberRows(group: ContactGroup, contacts: Correspondent[], filte
   // A member is listed under the address the group holds, even if the person has other addresses.
   const members = group.members.map((m): ContactRow => {
     const c = known.get(m.address)
-    return c ? { ...c, address: m.address, addresses: [c.address, ...(c.addresses ?? [])].filter((a) => a !== m.address), inGroup: group.id } : { ...nobody, address: m.address, name: m.name, inGroup: group.id }
+    return c ? { ...c, address: m.address, addresses: [c.address, ...(c.addresses ?? [])].filter((a) => a !== m.address), inGroup: group.id } : { ...correspondent({ address: m.address, name: m.name, saved: true }), inGroup: group.id }
   })
   return sortByName(filterContacts(members, filter))
 }

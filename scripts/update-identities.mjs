@@ -1,11 +1,11 @@
 // The seed selects subjects, never guesses domains from their names. Domain evidence comes from current statements.
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
-import { fetched, sha256, writeGenerated } from './data-source.mjs'
+import { fetched, sha256, today, writeGenerated } from './data-source.mjs'
 import { identityOf } from './identity-import.mjs'
 
 const ids = JSON.parse(await readFile(new URL('./identity-seeds.json', import.meta.url)))
 const directory = process.argv[2]
-const day = new Date().toISOString().slice(0, 10)
+const day = today()
 const entities = [], sources = []
 if (directory) await mkdir(directory, { recursive: true })
 for (let offset = 0; offset < ids.length; offset += 40) {

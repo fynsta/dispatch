@@ -5,9 +5,9 @@ import type { Account, Identity } from '../api/accounts.js'
  * (cli.ts) runs this module outside the app's asar, so only types may be imported.
  */
 
-/** An address's query of the params that are set, as the window's calls and dispatch: links write it. */
+/** An address's query of the params that are set and not empty, as the window's calls and dispatch: links write it. */
 export const queryOf = (params: Record<string, string | number | undefined>) =>
-  new URLSearchParams(Object.entries(params).flatMap(([name, value]) => (value === undefined ? [] : [[name, String(value)]]))).toString()
+  new URLSearchParams(Object.entries(params).flatMap(([name, value]) => (value === undefined || value === '' ? [] : [[name, String(value)]]))).toString()
 
 /** The dispatch: link to `action`, with the params that are set. */
 export function dispatchLink(action: string, params: Record<string, string | undefined> = {}) {

@@ -1,7 +1,9 @@
 // What the copy of mail (cache.ts, which keeps it) answers about its folders and messages. Other areas ask here.
 import { listAccounts } from '../accounts/accounts.ts'
 import { database } from './cacheDb.ts'
-import { oncePerMessage, summary, withWoke, type MessageRow } from './cachePages.ts'
+import { summary, type MessageRow } from './cachePages.ts'
+import { oncePerMessage } from './listed.ts'
+import { withWoke } from './woken.ts'
 import type { Folder, Summary } from '../api/mail.js'
 
 export const isOpen = () => Boolean(database())
@@ -32,7 +34,11 @@ export const keptFolderFor = (accountId: string, role: string) => folderList(acc
 
 const inboxOf = (accountId: string) => keptFolderFor(accountId, 'inbox') ?? 'INBOX'
 
-/** People as "Name <address>" joined by commas; a name containing a comma ("Müller, Hans") is kept whole. */
+/** People as the cache's text columns keep them: "Name <address>" joined by commas, which `recipientsOf` reads back. */
+export const recipientsText = (list: { name?: string; address?: string }[] = []) =>
+  list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).filter(Boolean).join(', ')
+
+/** People as `recipientsText` wrote them; a name containing a comma ("Müller, Hans") is kept whole. */
 export function recipientsOf(text: string) {
   return text
     .replace(/^[\s,]+|[\s,]+$/g, '')

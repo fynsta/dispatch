@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mailtoAddress, parseMailto } from './mailto.ts'
+import { parseMailto } from './mailto.ts'
 
 describe('mail links', () => {
-  it('gives the address a calendar or contact names, as it is matched', () => {
-    expect(['MAILTO:Anna@Example.com ', ' anna@example.com'].map(mailtoAddress)).toEqual(['anna@example.com', 'anna@example.com'])
-  })
-
   it('reads the address alone', () => {
     expect(parseMailto('mailto:anna@example.com')).toEqual({ to: 'anna@example.com', cc: '', bcc: '', subject: '', body: '' })
   })

@@ -1,6 +1,6 @@
 import { language } from './i18n'
 import { ahead, nextWeek, weekendDay } from './times'
-import { addDays, addMonths, DAY_MS, MORNING, namesIn, on, startOfDay } from '../../server/text/dates.ts'
+import { addDays, addMonths, DAY_MS, isDayOf, MORNING, namesIn, on, startOfDay } from '../../server/text/dates.ts'
 import type { Language } from '../../server/text/i18n.ts'
 import { TIME_WORDS } from '../../server/text/vocabulary.ts'
 import { anyOf } from '../../server/text/patterns.ts'
@@ -116,10 +116,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   }
   const date = (year: number, month: number, day: number, yearGiven: boolean) => {
     // Reject a day the month doesn't have (31.2.), which Date would roll over into the next month.
-    const make = (y: number) => {
-      const found = new Date(y, month, day, MORNING)
-      return found.getMonth() === month && found.getDate() === day ? found : null
-    }
+    const make = (y: number) => (isDayOf(y, month + 1, day) ? new Date(y, month, day, MORNING) : null)
     let found = make(year)
     if (!yearGiven) {
       // A date without a year that has already passed means next year, unless it falls in the past week (with `past`);

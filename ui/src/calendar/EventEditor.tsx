@@ -9,13 +9,15 @@ import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
 import { t, tn } from '../i18n'
 import { spanText } from '../times'
-import { composingKey, keyOf, shown } from '../keys'
-import { calendarName, colorOf, linkOf, meetingName } from './calendar'
+import { composingKey, keyOf } from '../keys'
+import { Kbd } from '../components/Kbd'
+import { calendarName, linkOf, meetingName } from './calendar'
+import { colorOf } from '../placing'
 import { instantIn, wallOf } from '../dates'
 import { repeatText } from './repeat'
 import { RepeatPicker } from './RepeatPicker'
 import { endOf, withoutEnd } from '../../../server/calendar/rrule.ts'
-import { changes, defaultReminders, draftFrom, endKept, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
+import { changes, draftFrom, endKept, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
 import { peopleOnLine } from '../../../server/text/addresses.ts'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
@@ -23,7 +25,7 @@ import { useGuestClocks } from './GuestClocks'
 import { GuestTimes } from './GuestTimes'
 import { PlaceInput } from './PlaceInput'
 import { ZonePicker } from './ZonePicker'
-import { keptBy } from '../../../server/calendar/reminders.ts'
+import { defaultReminders, keptBy, MOST_REMINDERS } from '../../../server/calendar/reminders.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
 import { useWork } from '../useWork'
@@ -50,7 +52,6 @@ const DAY_REMINDERS: [number, string][] = [
   [2340, phrase('Two days before at 9:00')],
   [9540, phrase('A week before at 9:00')],
 ]
-const MOST_REMINDERS = 5
 
 /** Full event editor for a new event (`draft`) or an existing one (`event`): title, time and zone, place, guests, reminders, and a Meet or Teams link where the provider can create one. ⌘↵ saves. */
 export function EventEditor({
@@ -85,10 +86,11 @@ export function EventEditor({
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => (setFields((f) => ({ ...f, [key]: value })), setError(null))
   const calendar = calendars.find((c) => c.id === fields.calendar)
   const account = accounts.find((a) => a.id === calendar?.source)
-  const kind = account?.kind
+  const provider = account && providerOf(account)
+  const company = provider?.company
   const guests = useMemo(() => peopleOnLine(fields.guests), [fields.guests])
   const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
-  const maker = account ? providerOf(account).meetings : null
+  const maker = provider?.meetings
   // A Meet/Teams link created by the provider, managed by it: not a "Join:" line in the notes nor part of the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
@@ -259,7 +261,7 @@ export function EventEditor({
           <Users size={16} />,
           <>
             <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} aside={fields.allDay ? undefined : clock} />
-            {account && (kind === 'google' || kind === 'microsoft') && !fields.allDay && guests.length > 0 && (
+            {account && company && !fields.allDay && guests.length > 0 && (
               <GuestTimes
                 calendar={fields.calendar}
                 account={account}
@@ -282,7 +284,7 @@ export function EventEditor({
             <a href={made} target="_blank" rel="noreferrer">
               {meetingName(made)}
             </a>
-            <span className="muted"> · {kind === 'microsoft' ? t('made by Microsoft') : t('made by Google')}</span>
+            {company && <span className="muted"> · {t('made by {company}', { company })}</span>}
           </p>
         ) : fields.meeting ? (
           <p className="event-made-link">
@@ -325,7 +327,7 @@ export function EventEditor({
           )}
           {keptBy(calendar?.reminders, fields.reminders).ours.length > 0 && (
             <p className="muted small event-reminders-note">
-              {kind === 'google' ? t('Google keeps only reminders before an event starts.') : t('Outlook keeps only one reminder.')}
+              {company === 'Google' ? t('Google keeps only reminders before an event starts.') : t('Outlook keeps only one reminder.')}
             </p>
           )}
         </div>,
@@ -342,7 +344,7 @@ export function EventEditor({
           {t('Cancel')} <kbd>Esc</kbd>
         </button>
         <button type="submit" className="primary" disabled={busy || files.uploading}>
-          {busy ? <span className="spinner inline" /> : event || replacing ? t('Save') : t('Make event')} <kbd>{shown('⌘↵')}</kbd>
+          {busy ? <span className="spinner inline" /> : event || replacing ? t('Save') : t('Make event')} <Kbd keys="⌘↵" />
         </button>
       </div>
     </Dialog>

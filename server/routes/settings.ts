@@ -1,8 +1,8 @@
-import { calendarOn, peopleOn, settings, tasksOn, updateSettings } from '../settings.ts'
+import { isOn, settings, updateSettings } from '../settings.ts'
+import { SWITCHED } from '../sections.ts'
 import * as ai from '../ai/ai.ts'
 import * as identities from '../mail/identities.ts'
 import * as log from '../log.ts'
-import { feedsOn } from '../feeds/source.ts'
 import { FEEDS } from '../mail/listed.ts'
 import * as appleTranslation from '../translation/apple.ts'
 import { exportSettings, importSettings, PORTABLE } from '../settings-file.ts'
@@ -16,7 +16,7 @@ import * as following from '../feeds/following.ts'
 export function settingsRoutes(app: App, { broadcast, calendarNews, restart }: Context) {
   // `ai` is Settings → AI from ai.ts, without the key.
   // `appleTranslates` is the languages Apple's translation has on this Mac.
-  const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: calendarOn(), tasks: tasksOn(), people: peopleOn(), ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
+  const shownSettings = async () => ({ ...settings(), ...Object.fromEntries(SWITCHED.map((id) => [id, isOn(id)])), ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
   app.get('/api/settings', async (req, res) => res.json(await shownSettings()))
 
   // Exports settings as a file for another Mac, and imports one given as { text } (settings-file.ts). Feeds in the file

@@ -15,7 +15,7 @@
 
 import { fold as folded, has as hasText, variants } from './text/fold.ts'
 import { bracketed, idQuery, ownBy } from './text/addresses.ts'
-import { DAY_MS, dayOf, msOf } from './text/dates.ts'
+import { DAY_MS, dayOf, isDayOf, msOf } from './text/dates.ts'
 import type { Person } from './api/mail.js'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
@@ -147,10 +147,7 @@ export function day(value: string) {
   return null
 }
 
-function valid(year: number, month: number, date: number): Date | null {
-  const result = new Date(year, month - 1, date)
-  return result.getMonth() === month - 1 && result.getDate() === date ? result : null
-}
+const valid = (year: number, month: number, date: number): Date | null => (isDayOf(year, month, date) ? new Date(year, month - 1, date) : null)
 
 /** Parses `older_than:`/`newer_than:` values (3d, 2w, 6m, 1y) into the date that far back from `now`. */
 export function ago(value: string, now: Date) {
@@ -167,8 +164,16 @@ export function bytes(value: string) {
 // `me` in from:me, to:me and similar means the account's own addresses.
 export const isMe = (value: string) => value.toLowerCase() === 'me'
 
-// The `is:` and `has:` values the local cache can answer.
-const IS = new Set(['unread', 'read', 'starred', 'flagged', 'bulk'])
+const IS = new Map<string, { field: 'seen' | 'starred' | 'bulk'; value: boolean }>([
+  ['unread', { field: 'seen', value: false }],
+  ['read', { field: 'seen', value: true }],
+  ['starred', { field: 'starred', value: true }],
+  ['flagged', { field: 'starred', value: true }],
+  ['bulk', { field: 'bulk', value: true }],
+])
+
+/** What an `is:` value the local cache can answer asks of a summary: the field it reads, and the value it wants there. */
+export const isTerm = (value: string) => IS.get(value.toLowerCase())
 // Gmail operators the cache can't answer, so the server is asked: total message size, Gmail categories, and list or
 // delivery addresses.
 const SERVERS = new Set(['larger', 'smaller', 'size', 'category', 'list', 'deliveredto'])
@@ -182,7 +187,7 @@ export function serversOnly(text: string, { labels = false } = {}) {
   return tokens(text).some(({ key, value }) => {
     if (!value || !key) return false
     if (SERVERS.has(key)) return true
-    if (key === 'is') return !IS.has(value.toLowerCase())
+    if (key === 'is') return !isTerm(value)
     if (key === 'has') return !/^(attachments?|tasks?)$/i.test(value)
     return key === 'label' && !labels
   })
@@ -286,7 +291,6 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
   const isMine = (key: keyof typeof lists) => lists[key].flat().some((p) => p && isOwn(p))
   const who = (key: keyof typeof lists, within: string) => (value: string) => (isMe(value) && own.length ? isMine(key) : has(within, value))
   const words = wordsIn(`${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`)
-  const flags: Record<string, boolean> = { unread: !message.seen, read: Boolean(message.seen), starred: Boolean(message.starred), flagged: Boolean(message.starred), bulk: Boolean(message.bulk) }
   return reading(text, words, new Date(message.date), {
     from: who('from', people.from),
     to: who('to', people.to),
@@ -300,7 +304,10 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
     label: (value) => (message.labels ?? []).some((l) => gmailLabel(l) === gmailLabel(value)),
     // Attachment name, where known; mail that is just arriving may not have its attachment names read yet.
     filename: (value) => (message.files ?? []).some((f) => has(f.name, value)),
-    is: (value) => flags[value.toLowerCase()] ?? words(`is:${value}`),
+    is: (value) => {
+      const is = isTerm(value)
+      return is ? Boolean(message[is.field]) === is.value : words(`is:${value}`)
+    },
   }, now)
 }
 

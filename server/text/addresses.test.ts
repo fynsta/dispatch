@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, displayName, domainOf, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
+import { addressIn, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -14,6 +14,10 @@ describe('what an address is', () => {
 
   it('refuses a domain with an empty part', () => {
     for (const text of ['lena@test.local.', 'lena@.test.local', 'lena@test..local', 'lena@.']) expect(isAddress(text)).toBe(false)
+  })
+
+  it('gives the address a calendar or contact names, as it is matched', () => {
+    expect(['MAILTO:Anna@Example.com ', ' anna@example.com'].map(mailtoAddress)).toEqual(['anna@example.com', 'anna@example.com'])
   })
 
   it('finds the address in a recipient as typed', () => {
@@ -82,6 +86,7 @@ describe('the name a header gives someone', () => {
     expect(nameOf('Weber, Clara [Kanzlei Weber]')).toBe('Clara Weber [Kanzlei Weber]')
     expect(nameOf('Berger, Tom über Lerngruppe')).toBe('Tom Berger über Lerngruppe')
     expect(nameOf('Krause Mila, Frau')).toBe('Krause Mila, Frau')
+    expect(nameOf('Weber, Dipl.')).toBe('Weber, Dipl.')
     expect(nameOf('Rößler, Ida', 'i.roessler@example.org')).toBe('Ida Rößler')
     expect(nameOf('von der Lind, Tom', 'tvdlind@example.org')).toBe('Tom von der Lind')
     expect(nameOf('Lena, Northwind Ferries', 'df@e.northwind.test')).toBe('Lena, Northwind Ferries')
@@ -111,6 +116,7 @@ describe('what to call someone', () => {
     expect(firstNameOf({ name: 'Prof. Dr. Weber, Jonas' })).toBe('Jonas')
     expect(firstNameOf({ name: 'Acme, Inc.' })).toBe('Acme')
     expect(firstNameOf({ name: 'Dr.' })).toBe('Dr.')
+    expect(firstNameOf({ name: 'Professor Ida Roth' })).toBe('Ida')
   })
 
   it('flips “Surname, Given” only where nameOf does', () => {
@@ -163,8 +169,15 @@ describe('a To, Cc or Bcc line', () => {
     expect(entriesIn('"A > B" <ab@example.com> <c@example.com>, Dr (work) <d@example.com>')).toEqual(['"A > B" <ab@example.com>', '<c@example.com>', 'Dr (work) <d@example.com>'])
   })
 
-  it('splits at semicolons too', () => {
-    expect(entriesIn('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
+  it('ends its complete entries at the last separator being typed', () => {
+    expect(entriesEnd('anna@example.com, be')).toBe(17)
+    expect(entriesEnd('anna@example.com\nben@example.com;')).toBe(33)
+    expect(entriesEnd('anna@example.com, "Weber, Jo')).toBe(17)
+    expect(entriesEnd('<a,b')).toBe(0)
+  })
+
+  it('splits at semicolons and line breaks too', () => {
+    expect(entriesIn('anna@example.com; Ben <ben@example.com>;carla@example.com\ndora@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com', 'dora@example.com'])
     expect(entriesIn('"Weber; Jonas" <jonas@example.com>; anna@example.com')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'anna@example.com'])
   })
 
@@ -173,8 +186,8 @@ describe('a To, Cc or Bcc line', () => {
   })
 
   it('reads “Weber, Jonas <…>” as one person', () => {
-    expect(typedRecipients('Weber, Jonas <jonas@example.com>, ben@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'ben@example.com'])
-    expect(typedRecipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <Jonas@Example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', '"Weber, Jonas" <Jonas@Example.com>'])
+    expect(typedRecipients('Weber, Jonas <jonas@example.com>, ben@example.com')).toEqual(['Jonas Weber <jonas@example.com>', 'ben@example.com'])
+    expect(typedRecipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <Jonas@Example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'Jonas Weber <jonas@example.com>'])
     expect(typedRecipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
   })
 

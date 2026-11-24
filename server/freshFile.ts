@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { numbered, safeName } from '../text/filenames.ts'
+import { numbered, safeName } from './text/filenames.ts'
 
 /*
  * Writing files beside others without overwriting any: a name that is taken gets a number like the Finder's copies

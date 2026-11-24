@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * A stand-in for dispatch-keychain (native/keychain.swift), for tests and demos, which may not open the user's own
+ * A stand-in for dispatch-keychain (native/keychain/), for tests and demos, which may not open the user's own
  * Keychain: the same commands, answered from a JSON file that DISPATCH_FAKE_KEYCHAIN names, { identities: [{
  * certificate: base64 DER, key: base64 PKCS#8 DER }], others: [base64 DER], deny } where `deny` makes every use of a key fail as macOS does
  * when the user says no. It counts uses in `uses`, which tests read.
@@ -9,7 +9,6 @@
  */
 import { constants, createPrivateKey, createSign, privateDecrypt } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import forge from 'node-forge'
 import { answer, refuse, request } from './helper-stand-in.ts'
 
@@ -48,4 +47,4 @@ function main() {
   refuse('Unknown command.')
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
+if (import.meta.main) main()

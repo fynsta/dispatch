@@ -62,6 +62,9 @@ export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' 
 
 export const changesFolders = (action: Action) => ['make', 'rename', 'delete'].includes(action.kind)
 
+/** Whether an action acts on a folder as a whole: it makes, renames, deletes or empties one. */
+export const affectsWholeFolder = (action: Action) => changesFolders(action) || action.kind === 'empty'
+
 /** Whether an action changes the folder list as it shows: the folders, or a label's color. */
 export const changesFolderList = (action: Action) => changesFolders(action) || action.kind === 'color'
 

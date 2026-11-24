@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * A stand-in for dispatch-translate (native/translate.swift), for tests and demos, which can't count on Apple's languages
+ * A stand-in for dispatch-translate (native/translate/), for tests and demos, which can't count on Apple's languages
  * being downloaded: the same commands, answered from a JSON file that DISPATCH_FAKE_TRANSLATE names,
  * { languages, missing, replies: [{ when, text }], cancels, wait }. `languages` are those it has, `missing` those not downloaded
  * until `prepare` downloads them (or the prompt is cancelled, with `cancels`), and each text is translated as the first reply
@@ -9,7 +9,6 @@
  * DISPATCH_TRANSLATE_HELPER=test/fake-translate.ts runs it in place of the helper; `translateFile` makes such a file.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { answer, refuse, request } from './helper-stand-in.ts'
 
 type Reply = { when: string; text: string }
@@ -42,4 +41,4 @@ function main() {
   setTimeout(() => answer({ texts: (texts as string[]).map(translated) }), state.wait ?? 0)
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main()
+if (import.meta.main) main()

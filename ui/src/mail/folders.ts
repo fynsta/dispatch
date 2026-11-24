@@ -2,6 +2,7 @@
 import { t } from '../i18n'
 import { inOrder } from '../order'
 import { EXCHANGE_NAMES, ROLE_NAMES, roleSearch } from '../../../server/mail/foldernames.ts'
+import { spansAll } from '../../../server/feeds/spanning.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
 
@@ -25,6 +26,9 @@ export const folderName = (f: Folder) =>
       : f.shared?.inbox && f.shared.owner
         ? f.shared.owner
         : f.name
+
+/** A feeds folder's name as shown: one that spans every feed in the language shown, the user's own as they named it. */
+export const feedName = (f: Folder) => (spansAll(f.path) ? t(f.name) : f.name)
 
 /** The folder a view of an account shows: its `folder`, else the account's inbox. */
 export const folderAt = (folders: Record<string, Folder[]>, { account, folder }: { account?: string; folder?: string }) =>

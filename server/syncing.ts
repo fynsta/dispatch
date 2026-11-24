@@ -2,6 +2,7 @@
  * What calendars, task lists and feeds share in being fetched into their copy: a row for each one a source has, what a
  * fetch brought taken in, the row marked fetched or failing, and the rounds that fetch each one when it is due.
  */
+import { createHash } from 'node:crypto'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
@@ -21,11 +22,14 @@ export type Found = { remote: string; name: string; color?: string | null; writa
 /** What a source says changed: everything it has (`all`), or what `changed` and what was `removed`. */
 export type Changes<R> = { all?: R[]; changed?: R[]; removed?: string[] }
 
+/** The ID of the row for what a source calls `remote`. */
+export const rowId = (source: string, remote: string) => `${source}:${createHash('sha1').update(remote).digest('hex').slice(0, 16)}`
+
 /**
  * Keeps a row of `kind`'s table for each of `found`, a source's, by the ID `id` gives it; returns the IDs of the source's
  * rows it no longer has, `gone`, and whether one `came`.
  */
-export function keepRows<F extends Found>(db: DatabaseSync, kind: Kind, source: string, found: F[], id: (found: F) => string) {
+export function keepRows<F extends Found>(db: DatabaseSync, kind: Kind, source: string, found: F[], id: (found: F) => string = (f) => rowId(source, f.remote)) {
   const before = new Set((db.prepare(`SELECT id FROM ${kind.table} WHERE source = ?`).all(source) as { id: string }[]).map((r) => r.id))
   const ids: Set<string> = new Set()
   for (const one of found) {
@@ -94,8 +98,7 @@ export function failed(db: DatabaseSync, kind: Kind, id: string, { message, erro
   log.failing(`${kind.area} ${id}`, `${kind.area}: could not fetch`, { [kind.one]: id, error })
 }
 
-/** Logs that a row which failed was fetched again. */
-const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${id}`) && log.info(`${kind.area}: working again`, { [kind.one]: id })
+const workingAgain = (kind: Kind, id: string) => log.workingAgain(`${kind.area} ${id}`, kind.area, { [kind.one]: id })
 
 /**
  * For a table with `gone` and `due` columns, whose rows come from a site: what to say of a row the site says is `gone`

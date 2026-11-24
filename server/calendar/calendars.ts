@@ -1,7 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { calendarChoices, saveCalendarChoices, type CalendarChoices, type Subscription } from './choices.ts'
 import { listAccounts } from '../accounts/accounts.ts'
-import { colorOf } from './requested.ts'
+import { colorOf, givenName } from './requested.ts'
+import { defaultReminders } from './reminders.ts'
 import * as mscal from './mscal.ts'
 import { FROM_GMAIL } from './events.ts'
 import { calendarOf, first, readEvent, text } from './ical.ts'
@@ -9,7 +10,7 @@ import { onForget } from '../forget.ts'
 import { settings } from '../settings.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
-import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach } from '../syncing.ts'
+import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach, rowId } from '../syncing.ts'
 import { t } from '../text/words.ts'
 import { atTyped, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
@@ -45,7 +46,8 @@ export function update(id: string, { name, color, hidden }: Routes['PATCH /api/c
   const changes: Partial<CalendarChoices> = {}
   if (typeof name === 'string') {
     const { [id]: _, ...names } = choices.names
-    changes.names = name.trim() ? { ...names, [id]: name.trim() } : names
+    const given = givenName(name)
+    changes.names = given ? { ...names, [id]: given } : names
   }
   if (color !== undefined) {
     const hex = colorOf(color)
@@ -114,10 +116,8 @@ function drop(id: string) {
   })
 }
 
-const idFor = (source: string, remote: string) => `${source}:${createHash('sha1').update(remote).digest('hex').slice(0, 12)}`
-
 /** Upserts the calendars a source reports and, with `prune`, deletes those it no longer has; returns whether any were added or removed. */
-function ensureRows<C extends RemoteCalendar>(source: string, found: C[], { id = (c) => idFor(source, c.remote), prune = false }: { id?: (calendar: C) => string; prune?: boolean } = {}) {
+function ensureRows<C extends RemoteCalendar>(source: string, found: C[], { id = (c) => rowId(source, c.remote), prune = false }: { id?: (calendar: C) => string; prune?: boolean } = {}) {
   return inTransaction((db) => {
     const { gone, came } = keepRows(db, CALENDARS, source, found, id)
     for (const calendar of found) db.prepare('UPDATE calendars SET main = ? WHERE id = ?').run(calendar.main ? 1 : 0, id(calendar))
@@ -410,8 +410,7 @@ export function inCalendar(accountId: string, uid: string, { own = false, at = n
 
 // --- Reminders
 
-// Default reminder for a timed event with none of its own: ten minutes before. All-day events get none.
-const REMINDER = 10 * 60_000
+const defaultAlarms = (allDay: boolean) => defaultReminders(allDay).map((minutes) => minutes * 60_000)
 
 /**
  * The time a reminder `ms` before an occurrence fires. For an all-day occurrence it is measured on the wall clock from
@@ -446,12 +445,12 @@ export function due(since: number, until: number) {
     ),
   )
   const seen = new Set()
-  return [...(ask.all(until, REMINDER, until) as OccurrenceRow[]), ...keptRows]
+  return [...(ask.all(until, Math.max(0, ...defaultAlarms(false)), until) as OccurrenceRow[]), ...keptRows]
     .filter((o) => !hiddenIds.has(o.calendar))
     .filter((o) => !seen.has(idOf(o)) && seen.add(idOf(o)))
     .sort((a, b) => a.start_ms - b.start_ms)
     .flatMap((o) => {
-      const alarms = remindersOf(o.calendar, o.uid, o.alarms ? JSON.parse(o.alarms) : null) ?? (o.all_day ? [] : [REMINDER])
+      const alarms = remindersOf(o.calendar, o.uid, o.alarms ? JSON.parse(o.alarms) : null) ?? defaultAlarms(Boolean(o.all_day))
       // Several reminders falling due at once produce one notification.
       if (!alarms.some((ms) => alarmAt(o, ms) > since && alarmAt(o, ms) <= until)) return []
       return [{ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }]

@@ -12,7 +12,7 @@ import { readMessage } from '../mail/reading.ts'
 import * as smtp from '../mail/send.ts'
 import * as log from '../log.ts'
 import { refusal } from '../refusal.ts'
-import { calendarOn } from '../settings.ts'
+import { isOn } from '../settings.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { ParsedMail } from 'mailparser'
@@ -44,7 +44,7 @@ export async function answerInvitation(account: MailAccount, { folder, uid }: At
   if (!invite || !organizer?.address || invite.cancelled) throw noInvitation()
   if (invite.answer === answer) return { answer }
   // The answer is given once the copy has it; a server that refuses puts the copy back and says so in a notice.
-  const inCalendar = calendarOn() && (invite.event ?? calendars.inCalendar(account.id, invite.uid, { at: invite.occurrence ?? null }))
+  const inCalendar = isOn('calendar') && (invite.event ?? calendars.inCalendar(account.id, invite.uid, { at: invite.occurrence ?? null }))
   if (inCalendar) {
     await writing.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })
     saveAnswer(inviteKey(account.id, invite.uid), { answer, calendar: answer })
@@ -71,7 +71,7 @@ export async function proposeTime(account: MailAccount, { folder, uid }: At, pro
   const ics = inviteText(parsed.attachments)
   const invite = ics ? inviteOf(account, parsed) : null
   if (!ics || invite?.method !== 'REQUEST' || !invite.organizer?.address || invite.cancelled) throw noInvitation()
-  const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
+  const inCalendar = isOn('calendar') && calendars.inCalendar(account.id, invite.uid)
   if (inCalendar && sources.kindOf(account.id) === 'microsoft') {
     const answer: Rsvp = invite.answer === 'declined' ? 'declined' : 'tentative'
     await writing.respond(inCalendar, answer, { proposal: { ...proposed, comment } })

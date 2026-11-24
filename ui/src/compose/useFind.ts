@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { composingKey } from '../keys'
+import { stepped } from '../listKeys'
 import type { RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from '../find'
 import { textOf } from './rich'
@@ -60,7 +61,7 @@ export function useFind(scope: UseFindScope) {
   /** ⌘G and ↵ go to the next match, ⇧⌘G and ⇧↵ to the previous one, wrapping at the ends. */
   function go(step: 1 | -1) {
     if (!matches.length) return
-    setCurrent((match + step + matches.length) % matches.length)
+    setCurrent(stepped(match, step, matches.length, { wrap: true }))
   }
 
   // Selects the current match in the editor (which scrolls to it) while the bar keeps keyboard focus.

@@ -9,7 +9,6 @@ import { refusal } from '../refusal.ts'
 import { forgetAccount } from '../removing.ts'
 import { t } from '../text/words.ts'
 import type { NewAccount } from '../api/accounts.js'
-import type { HandedAccount } from '../api/link.js'
 import type { MailAccount } from '../mail/imap.ts'
 
 /** An account's kind and servers, for the log. */
@@ -38,7 +37,7 @@ const fitsHere = (server: { host?: unknown; port?: unknown } | undefined) => typ
  * account in `via`, which is already here, and has no secret of its own. The IMAP and SMTP hosts the server reads for
  * every account at start must be present; without them it would fail to start.
  */
-export async function takeHanded(id: string, account: HandedAccount | undefined, secret: unknown) {
+export async function takeHanded(id: string, account: Account | undefined, secret: unknown) {
   const fits =
     /^[\w-]{1,100}$/.test(id) &&
     typeof account?.email === 'string' &&

@@ -292,7 +292,7 @@ describe('the Tasks view', () => {
     await openTasks()
     press('k', { metaKey: true })
     const views = [...document.querySelectorAll('.palette [role=option]')].map((o) => o.firstElementChild?.textContent).filter((name) => name?.startsWith('Tasks: '))
-    expect(views).toEqual(['Tasks: Today', 'Tasks: Upcoming', 'Tasks: Anytime', 'Tasks: Starred', 'Tasks: Done', 'Tasks: Lists'])
+    expect(views).toEqual(['Tasks: Today', 'Tasks: Upcoming', 'Tasks: Anytime', 'Tasks: Starred', 'Tasks: Done', 'Tasks: All lists'])
     fireEvent.click(screen.getByText('Tasks: Starred', { selector: '.palette *' }))
     await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
   })

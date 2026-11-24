@@ -7,8 +7,9 @@ import { folderFor, knownFolders } from './folders.ts'
 import { imap, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
+import { oncePerMessage } from './listed.ts'
 import { providerOf } from './providers.ts'
-import { BODY_MOST, summaries } from './messages.ts'
+import { BODY_MOST, BULK_HEADERS, summaries } from './messages.ts'
 import { addressesOf } from './identities.ts'
 import { ownBy } from '../text/addresses.ts'
 import type { SearchObject, StatusObject } from 'imapflow'
@@ -29,7 +30,7 @@ export const SUMMARY = {
   emailId: true,
   labels: true,
   bodyStructure: true,
-  headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date', 'content-class'],
+  headers: ['content-type', 'content-transfer-encoding', 'references', ...BULK_HEADERS.map((h) => h.name), 'date', 'content-class'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
 // All headers: bodyText reads the content type from them, and the cache keeps them for the copy (see fromCopy).
@@ -110,7 +111,7 @@ export async function searchPage(account: MailAccount, path: string, query: stri
     const rest = unfetched + run.length - these.length
     if (rest) (next[folder] = these.length ? these[these.length - 1].uid : (below?.[folder] ?? null)), (left += rest)
   }
-  const messages = cachePages.oncePerMessage(shown, (m) => m.messageId).sort(newest)
+  const messages = oncePerMessage(shown, (m) => m.messageId).sort(newest)
   return { messages, next: left ? `imap:${JSON.stringify(next)}` : null, left }
 }
 
@@ -149,7 +150,7 @@ export async function searchFolders(account: MailAccount, path: string, query: s
 export async function conversation(account: MailAccount, path: string, { threadId, ids }: { threadId?: string | null; ids?: string[] }) {
   const found = []
   for (const folder of await conversationFolders(account, path)) found.push(...(await inConversation(account, folder, { threadId, ids })))
-  return cachePages.oncePerMessage(found, (m) => m.messageId).sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
+  return oncePerMessage(found, (m) => m.messageId).sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
 }
 
 /** The folders searched for a conversation in `path`: that folder, plus All Mail on Gmail or the inbox, Sent, Archive and Drafts elsewhere. */

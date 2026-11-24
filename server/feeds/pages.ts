@@ -68,14 +68,7 @@ function embedLink(src: URL, title?: string) {
 }
 
 /** `src` as an http(s) URL, a protocol-relative one taken as https; null for anything else. */
-function webAddress(src: string) {
-  try {
-    const url = new URL(src.startsWith('//') ? `https:${src}` : src)
-    return /^https?:$/.test(url.protocol) ? url : null
-  } catch {
-    return null
-  }
-}
+const webAddress = (src: string) => webUrl(src.startsWith('//') ? `https:${src}` : src)
 
 /**
  * Parses a srcset into [URL passed through `resolve`, descriptor (" 2x"), leading whitespace] entries. Like browsers, a

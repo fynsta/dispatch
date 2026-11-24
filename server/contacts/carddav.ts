@@ -2,10 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { getAccount } from '../accounts/accounts.ts'
 import { loginOf } from '../accounts/names.ts'
 import { getSecret } from '../secrets.ts'
-import { absolute, discover, collectionName, request as davRequest, responses, syncCollection, syncedOrByEtags, textOf, writable, xml, type RequestOptions } from '../net/dav.ts'
+import { absolute, discover, collectionName, etagsOf, hrefIn, isResource, multiget, request as davRequest, responses, syncCollection, syncedOrByEtags, writable, xml, type RequestOptions } from '../net/dav.ts'
 import { readCards, readGroups, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
 import type { AddressBook } from '../api/people.js'
-import { escapeHtml as escape } from '../text/escape.ts'
 
 /*
  * CardDAV client (RFC 6352) for iCloud, Fastmail, Nextcloud, mailbox.org, Posteo and others. Discovers the server from the
@@ -13,10 +12,6 @@ import { escapeHtml as escape } from '../text/escape.ts'
  * only changes, via sync-collection (RFC 6578) or card ETags.
  * Signs in with the book's own credentials (see addressbooks.ts) or a password account's.
  */
-
-// Contacts fetched per addressbook-multiget request.
-const BATCH = 100
-const CARDDAV = 'urn:ietf:params:xml:ns:carddav'
 
 export type CardDavContact = Card & Kept
 export type CardDavGroup = { uid: string | null; name: string; members: ({ address: string } | { uid: string })[] } & Kept
@@ -82,7 +77,6 @@ export async function contacts(book: AddressBook, read: Read = new Map()) {
   return { books: found, contacts, groups, read: now }
 }
 
-const isCard = (r: DavResponse) => !r.href.endsWith('/') && !(r.props.resourcetype && 'collection' in Object(r.props.resourcetype))
 /** An address book's current cards, updating the previous read if there is one. */
 const changesIn = (book: AddressBook, remote: string, was: { cursor: string | null; cards: Map<string, Kept> } | undefined) =>
   syncedOrByEtags<{ cursor: string | null; cards: Map<string, Kept> }>(
@@ -98,7 +92,7 @@ async function bySync(book: AddressBook, remote: string, token: string | null, h
     report: (body) => request(book, remote, { method: 'REPORT', body }),
     async take({ gone, present, url }) {
       for (const r of gone) cards.delete(absolute(r.href, url))
-      for (const kept of await fetchCards(book, remote, present.filter(isCard).map((r) => r.href))) cards.set(kept.href, kept)
+      for (const kept of await fetchCards(book, remote, present.filter(isResource).map((r) => r.href))) cards.set(kept.href, kept)
     },
   })
   return { cursor, cards }
@@ -106,47 +100,29 @@ async function bySync(book: AddressBook, remote: string, token: string | null, h
 
 /** Re-fetches only cards whose ETag changed; for servers without sync-collection. */
 async function byEtags(book: AddressBook, remote: string, was: { cards: Map<string, Kept> } | undefined) {
-  const listing = xml('<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>')
-  const { text, url } = await request(book, remote, { depth: 1, body: listing })
-  const listed = responses(text, 'contacts').filter(isCard)
+  const { listed, url } = await etagsOf((options) => request(book, remote, options), 'contacts')
   const known = was?.cards ?? new Map()
   const cards: Map<string, Kept> = new Map()
   const changed: string[] = []
   for (const r of listed) {
-    const href = absolute(r.href, url)
-    const had = known.get(href)
-    if (had && had.etag && had.etag === (textOf(r.props.getetag) || null)) cards.set(href, had)
+    const had = known.get(absolute(r.href, url))
+    if (had?.etag && had.etag === r.etag) cards.set(had.href, had)
     else changed.push(r.href)
   }
   for (const kept of await fetchCards(book, remote, changed)) cards.set(kept.href, kept)
   return { cursor: 'etags', cards }
 }
 
-/** Fetches the cards at `hrefs`, `BATCH` per request. */
-async function fetchCards(book: AddressBook, remote: string, hrefs: string[]) {
-  const found: Kept[] = []
-  for (let i = 0; i < hrefs.length; i += BATCH) {
-    const body = xml(`<c:addressbook-multiget xmlns:d="DAV:" xmlns:c="${CARDDAV}">
-      <d:prop><d:getetag/><c:address-data/></d:prop>${hrefs
-        .slice(i, i + BATCH)
-        .map((h) => `<d:href>${escape(h)}</d:href>`)
-        .join('')}
-    </c:addressbook-multiget>`)
-    const answer = await request(book, remote, { method: 'REPORT', depth: 1, body })
-    for (const r of responses(answer.text, 'contacts')) {
-      if (/\s404\s/.test(r.status ?? '')) continue
-      found.push({ book: remote, href: absolute(r.href, answer.url), etag: textOf(r.props.getetag) || null, card: textOf(r.props['address-data']) })
-    }
-  }
-  return found
-}
+/** The cards at `hrefs`. */
+const fetchCards = async (book: AddressBook, remote: string, hrefs: string[]): Promise<Kept[]> =>
+  (await multiget((options) => request(book, remote, options), remote, hrefs, 'contacts')).map((r) => ({ book: remote, href: absolute(r.href, r.url), etag: r.etag, card: r.data }))
 
 const VCARD = 'text/vcard; charset=utf-8'
 
 /** Puts the card `cardOf(uid)` named by a new UID into the address book `remote`, never over an existing one (If-None-Match). Returns the UID. */
 async function putNew(book: AddressBook, remote: string, cardOf: (uid: string) => string) {
   const uid = randomUUID()
-  const href = new URL(`${uid}.vcf`, remote.endsWith('/') ? remote : `${remote}/`).href
+  const href = hrefIn(remote, `${uid}.vcf`)
   await request(book, href, { method: 'PUT', body: cardOf(uid), headers: { 'content-type': VCARD, 'if-none-match': '*' } })
   return uid
 }

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { saveFiles } from './save-files.ts'
+import { saveFiles } from './freshFile.ts'
 
 it('saves the other files too when one has a very long name', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dispatch-save-'))

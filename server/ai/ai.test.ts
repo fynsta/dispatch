@@ -271,7 +271,7 @@ describe('asking', () => {
     ai.change({ provider: 'gemini', url: stub.url, key: 'AIza-1' })
     expect(await ai.models()).toEqual(['stub-small', 'stub-large'])
     stub.fail = { status: 400, message: 'API key not valid. Please pass a valid API key.' }
-    await expect(ai.models()).rejects.toThrow('Google didn’t accept the key.')
+    await expect(ai.models()).rejects.toThrow('Google Gemini didn’t accept the key.')
   })
 })
 

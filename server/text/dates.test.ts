@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dayKey, startOfWeek, thisMonth } from './dates.ts'
+import { dayKey, daysIn, isDay, isDayOf, later, startOfWeek, thisMonth } from './dates.ts'
 
 afterEach(() => vi.useRealTimers())
 
@@ -15,6 +15,22 @@ describe('the month it is', () => {
     // Berlin (the tests' zone) is an hour ahead of UTC, where it is still 30 November.
     vi.useFakeTimers({ now: new Date(2026, 11, 1, 0, 30) })
     expect(thisMonth()).toBe('2026-12')
+  })
+})
+
+describe('day arithmetic', () => {
+  it('moves a day or an instant, keeping its form', () => {
+    expect(later('2026-03-30', 2 * 86_400_000)).toBe('2026-04-01')
+    expect(later('2026-03-30T10:00:00.000Z', 3_600_000)).toBe('2026-03-30T11:00:00.000Z')
+  })
+
+  it('counts a month’s days', () => {
+    expect([daysIn(2028, 1), daysIn(2026, 1), daysIn(2026, 11)]).toEqual([29, 28, 31])
+  })
+
+  it('takes only days a month has', () => {
+    expect([isDayOf(2026, 2, 28), isDayOf(null, 2, 29), isDayOf(2028, 2, 29)]).toEqual([true, true, true])
+    expect([isDayOf(2026, 2, 29), isDayOf(2026, 13, 1), isDayOf(2026, 4, 0), isDay('2026-02-30')]).toEqual([false, false, false, false])
   })
 })
 

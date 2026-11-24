@@ -5,7 +5,8 @@ import { Dialog } from './Dialog'
 const ARMING = 400
 
 /**
- * One answer to an `Ask`. `main` marks the one that starts focused, so ↵ gives it (else the last); `key` is a letter
+ * One answer to an `Ask`. `main` marks the one that starts focused, so ↵ gives it (else the last, and with no answers the
+ * primary button among its children); `key` is a letter
  * that gives it from anywhere in the dialog; `run` is left out for an answer that only closes.
  */
 export type Answer = { label: string; key?: string; danger?: boolean; main?: boolean; run?: () => void }
@@ -43,9 +44,10 @@ export function Ask({
 }) {
   const main = answers.find((a) => a.main) ?? answers.at(-1)
   const focused = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const opened = useRef(Date.now())
   // Layout effect: focus lands before first paint, so ↵ pressed as the dialog appears reaches the main answer.
-  useLayoutEffect(() => focused.current?.focus(), [waiting])
+  useLayoutEffect(() => (focused.current ?? heading.current?.parentElement?.querySelector<HTMLButtonElement>('button.primary'))?.focus(), [waiting])
 
   const dismiss = () => (onCancel?.(), onClose())
   const give = (answer: Answer) => (onClose(), answer.run?.())
@@ -62,7 +64,7 @@ export function Ask({
 
   return (
     <Dialog high alert className={['sheet confirm', careful && 'confirm-careful', className].filter(Boolean).join(' ')} label={title} onClose={dismiss} onKeyDown={onKeyDown}>
-      <h2>
+      <h2 ref={heading}>
         {icon}
         {icon && ' '}
         {title}

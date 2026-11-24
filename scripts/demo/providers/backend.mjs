@@ -14,9 +14,8 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { dateHeader, FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.ts'
-import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providers } from './apis.mjs'
-import { calendarOf, contentOf, dayZero, flagsOf, seedSettings } from '../seeding.mjs'
+import { calendarOf, contentOf, dayZero, dueOf, flagsOf, seedSettings } from '../seeding.mjs'
 
 const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS } = process.env
 const seed = JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
@@ -24,8 +23,8 @@ const labels = seed.labels ?? []
 const accounts = [seed.account, ...(seed.others ?? [])].map((a) => ({ kind: 'google', ...a }))
 const sharedMailboxes = seed.shared ?? []
 
-// `taskLists` give tasks a `day` (from today) for a due day, as the other seeds' times are.
-const dated = (t) => ({ ...t, ...(t.day !== undefined && { due: dayKey(addDays(new Date(), t.day)) }), ...(t.steps && { steps: t.steps.map(dated) }) })
+// `taskLists` give tasks a `day` for a due day, as the other seeds' times are.
+const dated = (t) => ({ ...t, ...(t.day != null && { due: dueOf(seed, t.day) }), ...(t.steps && { steps: t.steps.map(dated) }) })
 const taskLists = Object.fromEntries(Object.entries(seed.taskLists ?? {}).map(([email, lists]) => [email, lists.map((l) => ({ ...l, tasks: (l.tasks ?? []).map(dated) }))]))
 const threads = Object.fromEntries((seed.messages ?? []).filter((m) => m.thread && m.messageId).map((m) => [m.thread, m.messageId]))
 const staticDir = fileURLToPath(new URL('../../../dist/ui', import.meta.url))

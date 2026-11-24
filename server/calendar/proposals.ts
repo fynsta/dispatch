@@ -1,4 +1,4 @@
-import { answers } from './answers.ts'
+import { answers, inviteKey } from './answers.ts'
 import { msOf } from '../text/dates.ts'
 import { inCalendar } from './calendars.ts'
 import type { Invite } from '../api/calendar.js'
@@ -10,7 +10,7 @@ import { event } from './reading.ts'
  */
 
 /** The answers.json key for a proposal. Its value is { moved: the previous time } or 'kept'. */
-export const keyOf = (accountId: string, proposal: Pick<Invite, 'uid' | 'start' | 'proposer'>) => `${accountId} ${proposal.uid} ${proposal.proposer?.address} ${proposal.start}`
+export const keyOf = (accountId: string, proposal: Pick<Invite, 'uid' | 'start' | 'proposer'>) => `${inviteKey(accountId, proposal.uid)} ${proposal.proposer?.address} ${proposal.start}`
 
 /**
  * What the reader shows for a COUNTER `invite` mailed from `from`: the `proposer`, the meeting in the account's calendars

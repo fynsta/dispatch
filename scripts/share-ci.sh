@@ -7,8 +7,7 @@ set -euo pipefail
 cd "${0:A:h}/.."
 system=${1:-}
 [[ $system == linux || $system == windows ]] || { echo "Usage: scripts/share-ci.sh linux|windows" >&2; exit 1; }
-oauth=~/Library/Application\ Support/Dispatch/oauth.json
-[[ -f $oauth ]] || { echo "No $oauth: Google and Microsoft sign-in need it (see the README)." >&2; exit 1; }
+source scripts/oauth.sh
 
 run=
 for id in $(gh run list --workflow ci.yml --branch main --limit 20 --json databaseId --jq '.[].databaseId'); do

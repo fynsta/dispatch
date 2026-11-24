@@ -8,12 +8,14 @@ import { Group } from '../components/Controls'
 import { t } from '../i18n'
 import { computer, mac } from '../platform'
 import { useWork } from '../useWork'
-import { listName } from './tasks'
-import { colorOf } from '../calendar/calendar'
+import { ownName } from './tasks'
+import { ColorDot } from '../components/SideNav'
+import { colorOf } from '../placing'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 export const tasksSection: SectionEntry = {
   id: 'tasks',
@@ -21,8 +23,6 @@ export const tasksSection: SectionEntry = {
   icon: CircleCheck,
   find: [{ label: phrase('Tasks'), also: 'reminders lists turn off' }],
 }
-
-const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
 
 /**
  * Settings list of task lists: local lists (created, renamed, recolored and deleted from Tasks and ⌘K like folders),
@@ -53,10 +53,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const showReminders = () => run(() => call('POST /api/tasks/reminders'), 'reminders')
   const stopReminders = () => run(() => call('DELETE /api/tasks/reminders'), 'reminders')
 
-  const nameOf = (list: TaskList) => (list.source === 'local' ? listName(list, accounts) : list.name)
-  const row = (list: TaskList) => (
-    <SourceRow key={list.id} mark={<span className="list-dot" style={{ background: colorOf(list, accounts) }} />} name={<span>{nameOf(list)}</span>} error={list.error} />
-  )
+  const row = (list: TaskList) => <SourceRow key={list.id} mark={<ColorDot color={colorOf(list, accounts)} />} name={<span>{ownName(list)}</span>} error={list.error} />
 
   const local = lists?.filter((l) => l.source === 'local') ?? []
   const fromReminders = lists?.filter((l) => l.kind === 'reminders') ?? []
@@ -101,7 +98,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
                 {lists && !own.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
               </>
             ) : (
-              <Offer text={t('{source}, not shown', { source: SOURCE[account.kind as keyof typeof SOURCE] })}>
+              <Offer text={t('{source}, not shown', { source: providerOf(account).tasks })}>
                 <button className="ghost" disabled={busy} onClick={() => showFor(account)}>
                   <CircleCheck size={15} /> {t('Access its tasks')}
                 </button>

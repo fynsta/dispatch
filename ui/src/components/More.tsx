@@ -21,7 +21,7 @@ export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLB
       return {
         id: `more-${i}`,
         label: button.getAttribute('aria-label')!,
-        keys: untitled(button.title),
+        keys: untitled(button.title)[1],
         group: groups.get(group)!,
         checked: pressed === null ? undefined : pressed === 'true',
         run: () => button.click(),
@@ -38,28 +38,46 @@ export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLB
 }
 
 /**
- * Ref callback that keeps an icon row on one line: while it overflows, `.spills` buttons are marked data-spilled, last
- * first, for the ⋯ menu (`spilled`), which shows only while it holds some.
+ * Keeps a row of buttons fitting as it resizes or `watch`ed changes come: `reset` shows everything, then `hideOne` hides
+ * one more while the row `overflows`, until it answers that nothing is left to hide. Returns the ref callback's cleanup.
  */
-export function spilling(row: HTMLElement | null) {
+export function fitRow(
+  row: HTMLElement | null,
+  { reset, hideOne, overflows, watch = { childList: true } }: { reset: () => void; hideOne: () => boolean; overflows?: () => boolean; watch?: MutationObserverInit },
+) {
   if (!row || typeof ResizeObserver === 'undefined') return
+  const over = overflows ?? (() => row.scrollWidth > row.clientWidth)
   const fit = () => {
-    const spills = [...row.querySelectorAll<HTMLElement>(':scope > .spills')]
-    for (const button of spills) delete button.dataset.spilled
-    row.toggleAttribute('data-more', false)
-    while (row.scrollWidth > row.clientWidth) {
-      const last = spills.findLast((button) => button.dataset.spilled === undefined)
-      if (!last) break
-      last.dataset.spilled = ''
-      row.toggleAttribute('data-more', true)
-    }
+    reset()
+    while (over() && hideOne());
   }
   fit()
   const resized = new ResizeObserver(fit)
   resized.observe(row)
   const changed = new MutationObserver(fit)
-  changed.observe(row, { childList: true })
+  changed.observe(row, watch)
   return () => (resized.disconnect(), changed.disconnect())
+}
+
+/**
+ * Ref callback that keeps an icon row on one line: while it overflows, `.spills` buttons are marked data-spilled, last
+ * first, for the ⋯ menu (`spilled`), which shows only while it holds some.
+ */
+export function spilling(row: HTMLElement | null) {
+  const spills = () => [...row!.querySelectorAll<HTMLElement>(':scope > .spills')]
+  return fitRow(row, {
+    reset: () => {
+      for (const button of spills()) delete button.dataset.spilled
+      row!.toggleAttribute('data-more', false)
+    },
+    hideOne: () => {
+      const last = spills().findLast((button) => button.dataset.spilled === undefined)
+      if (!last) return false
+      last.dataset.spilled = ''
+      row!.toggleAttribute('data-more', true)
+      return true
+    },
+  })
 }
 
 /** The buttons `spilling` moved into the ⋯ next to `more`. */

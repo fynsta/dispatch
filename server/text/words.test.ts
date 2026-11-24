@@ -46,8 +46,9 @@ describe('words', () => {
     }
   })
 
-  // What main.ts, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.ts speaks to the
-  // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts, foldercolors.ts's colours and feeds/spanning.ts's folders are named by the window alone.
+  // What main.ts, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'), bookpage.ts's
+  // through a `t` of its own; keys.ts's shortcuts, foldercolors.ts's colours, mail/providers.ts's contacts, voice/providers.ts's labels
+  // and feeds/spanning.ts's folders are named by the window alone.
   const SOURCES = [
     ['main.ts', readFileSync(new URL('../../main.ts', import.meta.url), 'utf8')],
     ...readdirSync(new URL('../../desktop', import.meta.url))
@@ -56,7 +57,7 @@ describe('words', () => {
     // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('..', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
-      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|bookpage|rolldown\.config)\.ts$|^keys\.ts$|^mail\/foldercolors\.ts$|^feeds\/spanning\.ts$|\/data\//.test(file))
+      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|rolldown\.config)\.ts$|^keys\.ts$|^mail\/foldercolors\.ts$|^(mail|voice)\/providers\.ts$|^feeds\/spanning\.ts$|\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
@@ -65,7 +66,7 @@ describe('words', () => {
   const keyOf = (text: string, context?: string) => (context ? `${context}|${text}` : text)
   const said = new Set(
     SOURCES.flatMap(([, source]) => [
-      ...[...source.matchAll(new RegExp(String.raw`\b(?:t\(|phrase\(|standard\('\w+',)\s*${QUOTED}${CONTEXT}`, 'g'))].map((m) => keyOf(m[1], m[2])),
+      ...[...source.matchAll(new RegExp(String.raw`\b(?:t\(|phrase\(|words\(\w+\)\(|standard\('\w+',)\s*${QUOTED}${CONTEXT}`, 'g'))].map((m) => keyOf(m[1], m[2])),
       ...[...source.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*${QUOTED},\s*${QUOTED}${CONTEXT}`, 'g'))].flatMap((m) => [keyOf(m[1], m[3]), keyOf(m[2], m[3])]),
     ]),
   )

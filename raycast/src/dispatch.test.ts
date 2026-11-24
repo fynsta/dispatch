@@ -42,7 +42,7 @@ const tell = (connection: object) => writeFileSync(file, JSON.stringify(connecti
 describe("asking Dispatch", () => {
   it("asks where shortcuts.json says, with its key", async () => {
     tell({ url, key, written: 1 });
-    expect(await ask("accounts", {}, { file })).toEqual({ accounts: [{ id: "me@example.com", name: "Me" }] });
+    expect(await ask("accounts", {}, { file })).toEqual({ accounts: [{ id: "me@example.com", name: "me@example.com" }] });
   });
 
   it("says what Dispatch says is wrong", async () => {
@@ -53,7 +53,7 @@ describe("asking Dispatch", () => {
   it("opens Dispatch when the file is from one that quit", async () => {
     tell({ url, key: "an old key", written: 1 });
     const launch = vi.fn(async () => void setTimeout(() => tell({ url, key, written: 2 }), 300));
-    expect(await ask("accounts", {}, { file, launch })).toEqual({ accounts: [{ id: "me@example.com", name: "Me" }] });
+    expect(await ask("accounts", {}, { file, launch })).toEqual({ accounts: [{ id: "me@example.com", name: "me@example.com" }] });
     expect(launch).toHaveBeenCalledTimes(1);
   });
 

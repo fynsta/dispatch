@@ -10,6 +10,15 @@ export function hostOf(url: string | URL) {
   }
 }
 
+/** A URL's host without IPv6's brackets; null when it isn't a URL. */
+export function hostIn(url: string | URL) {
+  try {
+    return new URL(url).hostname.replace(/^\[|\]$/g, '')
+  } catch {
+    return null
+  }
+}
+
 /** `value` as a web address (http or https), made absolute against `base`; null for anything else. */
 export function webUrl(value: unknown, base?: string) {
   try {
@@ -28,6 +37,9 @@ export function asciiHost(host: string | null | undefined) {
     return ''
   }
 }
+
+/** Government portals whose root domain hosts distinct agencies, so it is no one agency's identity. */
+export const SHARED_PORTALS = ['admin.ch', 'gv.at', 'gov.uk']
 
 /** A host's registrable site, with tenants of shared hosts (blogspot.com) as sites of their own: mail.shop.co.uk → shop.co.uk. */
 export const siteOf = (host: string | null | undefined) => {

@@ -1,5 +1,5 @@
-import { block, first } from './ical.ts'
-import { components } from '../text/contentlines.ts'
+import { first } from './ical.ts'
+import { block, components } from '../text/contentlines.ts'
 import { data, list } from './copy.ts'
 import { SUBSCRIPTION } from './sources.ts'
 

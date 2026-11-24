@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { attachmentUrl } from '../api'
+import { stepped } from '../listKeys'
+import { LongText } from './LongText'
 import { Dialog } from '../components/Dialog'
 import { FileName } from '../components/FileCard'
 import { VideoPlayer } from '../components/VideoPlayer'
@@ -19,9 +21,6 @@ export type QuickLook = {
   picture?: (url: string, filename: string) => void
 }
 
-/** Characters of a text shown; Save has the rest. */
-const SHOWN = 500_000
-
 function Text({ url }: { url: string }) {
   const [text, setText] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -34,7 +33,7 @@ function Text({ url }: { url: string }) {
   }, [url])
   if (failed) return <div className="error">{t('This file couldn’t be shown.')}</div>
   if (text === null) return <span className="spinner" />
-  return <pre className="file-viewer-text">{text.length > SHOWN ? `${text.slice(0, SHOWN)}\n\n…` : text}</pre>
+  return <LongText className="file-viewer-text" text={text} more={(size) => t('… {size} KB more, which Save has', { size })} />
 }
 
 /** What the viewer shows: a message's file, which can be saved, or a picture in its text, which can't. */
@@ -107,7 +106,7 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
   const [shown, setShown] = useState(at)
   const { filename, url, look, saves } = files[shown]
   const many = files.length > 1
-  const step = (by: number) => setShown((i) => (i + by + files.length) % files.length)
+  const step = (by: number) => setShown((i) => stepped(i, by, files.length, { wrap: true }))
 
   function keys(e: KeyboardEvent<HTMLElement>) {
     const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0

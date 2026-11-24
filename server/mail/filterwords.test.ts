@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeFilter } from './filterwords.ts'
+import { describeFilter, filterOf } from './filterwords.ts'
 import { t } from '../text/words.ts'
 
 describe('describeFilter', () => {
@@ -13,5 +13,24 @@ describe('describeFilter', () => {
 
   it('says a block is for those addresses alone', () => {
     expect(describeFilter({ when: { senders: ['anne@company.com', 'ben@company.com'] }, then: { spam: true } }, t)).toBe('Mail from anne@company.com, ben@company.com only → mark as spam')
+  })
+})
+
+describe('filterOf', () => {
+  it('makes a filter’s fields from a search, leaving out what a filter can’t hold', () => {
+    expect(filterOf('from:anna subject:"Q3 report" has:attachment budget "first draft"')).toEqual({
+      when: { from: 'anna', subject: 'Q3 report', attachment: true, words: 'budget "first draft"' },
+      left: [],
+    })
+    expect(filterOf('is:unread -from:ben from:anna OR from:carl before:2026-01-01')).toEqual({
+      when: { from: 'anna' },
+      left: ['is:unread', '-from:ben', 'OR', 'from:carl', 'before:2026-01-01'],
+    })
+  })
+
+  it('reads operators in any case, as search does, and has:attachments too', () => {
+    expect(filterOf('FROM:anna Subject:Q3 HAS:Attachment')).toEqual({ when: { from: 'anna', subject: 'Q3', attachment: true }, left: [] })
+    expect(filterOf('has:attachments')).toEqual({ when: { attachment: true }, left: [] })
+    expect(filterOf('IS:unread')).toEqual({ when: {}, left: ['IS:unread'] })
   })
 })

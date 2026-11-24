@@ -4,6 +4,7 @@ import type { LookupFunction } from 'node:net'
 import { Agent, fetch } from 'undici'
 import type { RequestInit } from 'undici'
 import { t } from '../text/words.ts'
+import { hostIn } from './hosts.ts'
 
 /*
  * URLs that come from mail or a site (an unsubscribe link, a feed icon) may reach only the public internet, never this
@@ -57,15 +58,6 @@ export function isPrivate(address: string, family: string | number) {
 export function isLoopback(host: string) {
   const bare = host.replace(/^\[|\]$/g, '').toLowerCase()
   return bare === 'localhost' || bare.endsWith('.localhost') || bare === '::1' || /^(?:::ffff:)?127\.\d+\.\d+\.\d+$/.test(bare)
-}
-
-/** A URL's host without IPv6's brackets; null when it isn't a URL. */
-export function hostIn(url: string | URL) {
-  try {
-    return new URL(url).hostname.replace(/^\[|\]$/g, '')
-  } catch {
-    return null
-  }
 }
 
 /** Whether `host` is an IP address of this machine or its network. */

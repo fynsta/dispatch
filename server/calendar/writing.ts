@@ -6,12 +6,12 @@
  * (`waiting:…`) until then; queued changes to it are applied to the event that was made.
  */
 import { randomUUID } from 'node:crypto'
-import { isAnswer } from './answers.ts'
-import { addressesOf } from '../mail/identities.ts'
+import { isAnswer, ownAddresses } from './answers.ts'
+import { accountName } from '../accounts/names.ts'
 import * as log from '../log.ts'
 import { CALLED_OFF, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
 import { hookable } from '../hookable.ts'
-import { hereZone } from '../text/dates.ts'
+import { hereZone, later } from '../text/dates.ts'
 import { dayIn } from '../text/zones.ts'
 import { clamped } from './rrule.ts'
 import { t } from '../text/words.ts'
@@ -21,7 +21,7 @@ import { keptBy } from './reminders.ts'
 import { eventDraft, mayChange, movable } from './drafted.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
-import { calendarOf, day, text } from './ical.ts'
+import { calendarOf, text } from './ical.ts'
 import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
 import { kindOf, ownerOf, SUBSCRIPTION, writerOf } from './sources.ts'
@@ -129,8 +129,6 @@ function siblings(calendarId: string, resource: Target) {
  */
 const apartInExchange = (calendarId: string, others: ReturnType<typeof siblings>) =>
   others.filter((s) => mscal.apart(s.ics)).map((o) => resourceFor(idOf({ ...o, calendar: calendarId })))
-
-const later = (at: string, by: number) => (at.length === 10 ? day(Date.parse(at) + by) : new Date(Date.parse(at) + by).toISOString())
 
 const dayMs = (at: string) => Date.parse(at.slice(0, 10))
 
@@ -285,7 +283,7 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
   const answersOneOccurrence = which === 'one' || !resource.repeats
   if (!proposal && answersOneOccurrence && event(id)?.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
   const { calendar, account } = writerFor(resource.calendar, { answering: true })
-  const mine = new Set(addressesOf(account))
+  const mine = ownAddresses(account)
   const others = which === 'one' ? [] : siblings(calendar.id, resource)
   const apart = apartInExchange(calendar.id, others)
   guess(calendar.id, () => ({
@@ -378,7 +376,8 @@ const calendars = queue({
   },
   owner(id: string) {
     const calendar = calendarRow(id)
-    return (calendar && ownerOf(calendar.source) as Account | null | undefined)?.email ?? calendar?.name ?? t('A calendar')
+    const account = calendar && (ownerOf(calendar.source) as Account | null)
+    return (account?.email && accountName(account)) || calendar?.name || t('A calendar')
   },
   accountOf: (id: string) => calendarRow(id)?.source,
   describe: (action: Action) => describeAction(action),

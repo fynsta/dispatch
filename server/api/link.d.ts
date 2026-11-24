@@ -1,6 +1,6 @@
-// The Dispatch server's routes (server/routes/link.ts): linking to it from the Mac, what it receives, and booking.
-import type { Account } from './accounts.js'
-import type { Bounce, Filter, Muted } from './mail.js'
+// The Dispatch server's routes the window calls (server/routes/link.ts): linking to it from the Mac, and booking. What
+// the server receives from the Mac is in api/handing.d.ts.
+import type { Bounce } from './mail.js'
 import type { App as AppOf } from './routes.js'
 
 /**
@@ -54,16 +54,8 @@ export type BookingChanges = Partial<BookingSettings> & { personal?: { open: boo
  */
 export type BookingHanded = { settings: null } | { settings: BookingSettings & { zone: string }; personal: { id: string; open: boolean }; address: string | null }
 
-/** An account as handed to the server, as stored in accounts.json: including the IMAP and SMTP servers the server reads at start. */
-export type HandedAccount = Account & { username?: string; imap: { host: string; port: number }; smtp: { host: string; port: number } }
-/** A job in schedule.json (server/mail/schedule.ts): a snooze, a message to send later, or a no-reply reminder. */
-export type Job = { id: string; kind: 'send' | 'snooze' | 'remind' | 'snooze-here'; at: string; [more: string]: unknown }
-/** A muted conversation or list as muted.json stores it, with its own ID, subject and the moves queued while offline. */
-export type MutedEntry = Muted & { id: string; subject: string; queued?: string[] }
-/** The followed, named, colored and hidden calendars plus subscriptions, as calendar choices store them. */
 /** A snoozed message that came back (server/mail/woken.ts), dated by when it woke. */
 export type Woken = { accountId: string; folder: string; messageId: string; at: string }
-export type CalendarChoices = { subscriptions: { id: string; url: string; added: string }[]; names: Record<string, string>; colors: Record<string, string>; hidden: string[] }
 
 export type Routes = {
   // On the Mac, for Settings → Dispatch server. Linking and unlinking are refused with a message; unlinking with `anyway` isn't.
@@ -75,7 +67,7 @@ export type Routes = {
   'GET /api/booking': { answer: BookingState }
   'PUT /api/booking': { body: BookingChanges; answer: {} }
   'POST /api/booking/renew': { answer: {} }
-  // Forwarded to the server's /api/link/booking routes below.
+  // Forwarded to the server's /api/link/booking routes (api/handing.d.ts).
   'GET /api/booking/links': { answer: BookingLink[] }
   'POST /api/booking/links': { body: BookingLinkFields; answer: BookingLink }
   'DELETE /api/booking/links/:id': { answer: {} }
@@ -83,32 +75,5 @@ export type Routes = {
   'GET /api/booking/free': { query: { length: string; calendar?: string }; answer: FreeTimes }
   // The event a bounced invitation was for, found from the addresses it couldn't reach and when it bounced.
   'POST /api/bounce/invitation': { body: { recipients: { address: string }[]; original: { uid: string | null } | null; at?: string }; answer: Bounce['invitation'] }
-
-  // On the server, called by the linked Mac (server/link.ts).
-  'GET /api/link': { answer: { dispatch: true; accounts: number; jobs: number } }
-  // `secret` for every account except a shared mailbox, which opens through the account in `via`.
-  'PUT /api/link/accounts/:id': { body: { account: HandedAccount; secret?: string }; answer: {} }
-  'DELETE /api/link/accounts/:id': { answer: {} }
-  'PUT /api/link/oauth': { body: { clients: Record<string, { clientId: string; clientSecret?: string }> }; answer: {} }
-  'PUT /api/link/muted': { body: { muted: MutedEntry[] }; answer: {} }
-  // Dispatch's own filters, by account.
-  'PUT /api/link/rules': { body: { rules: Record<string, Filter[]> }; answer: {} }
-  'GET /api/link/jobs': { answer: Job[] }
-  // `taken`: how many jobs were new and runnable.
-  'POST /api/link/jobs': { body: { jobs: Job[] }; answer: { taken: number } }
-  // Returns a job to the Mac; 404 when it is gone or being sent.
-  'DELETE /api/link/jobs/:id': { answer: { job: Job } }
-  // Mail the server woke from snoozing in the last two weeks.
-  'GET /api/link/woken': { answer: Woken[] }
-  'PUT /api/link/calendars': { body: { choices: CalendarChoices }; answer: {} }
-  'PUT /api/link/booking': { body: BookingHanded; answer: {} }
-  'GET /api/link/booking/links': { answer: BookingLink[] }
-  'POST /api/link/booking/links': { body: BookingLinkFields; answer: BookingLink }
-  'DELETE /api/link/booking/links/:id': { answer: {} }
-  // `untold`: guests whose invitation bounced and who aren't mailed again; `gone`: whether the event was already gone.
-  'POST /api/link/booking/cancel/:token': { body: { untold?: string[] }; answer: { gone: boolean } }
-  'GET /api/link/booking/free': { query: { length: string; calendar?: string }; answer: FreeTimes }
-  // Messages that left a snoozed folder on the Mac.
-  'POST /api/link/forget': { body: { accountId: string; folder: string; items: { uid: number; messageId: string | null }[] }; answer: {} }
 }
 export type App = AppOf<Routes>

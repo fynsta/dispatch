@@ -9,16 +9,14 @@ import { useKey } from '../keys'
 import { FeedIcon } from '../components/FeedIcon'
 import type { View } from '../app/view'
 import type { Folder } from '../../../server/api/mail.js'
-import { spansAll } from '../../../server/feeds/spanning.ts'
 import { foldKey } from '../../../server/mail/foldernames.ts'
 import { inOrder, moved, useReorder, type Spot } from '../order'
+import { feedName } from './folders'
 
 /** A feed folder dragged among the folders, or a feed (`feed`) among those beside it or into a folder. */
 type FeedSpot = Spot & { feed?: Folder }
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
-/** A feeds folder's name as shown: one that spans every feed in the language shown, the user's own as they named it. */
-export const feedName = (f: Folder) => (spansAll(f.path) ? t(f.name) : f.name)
 
 /**
  * The feeds' sidebar: All feeds, Today, Unread and Starred, a divider, then folders of feeds (collapsible) and feeds

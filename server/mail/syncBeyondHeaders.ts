@@ -1,4 +1,4 @@
-import type { FetchMessageObject as Fetched, ImapFlow } from 'imapflow'
+import type { ImapFlow } from 'imapflow'
 import type { Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
 import * as cacheGmail from './cacheGmail.ts'
@@ -7,7 +7,6 @@ import * as mailMessages from './messages.ts'
 import { keptSince, originalsSince } from './mailKeptSince.ts'
 import { byUid, eachKept } from './syncFailSafeFetch.ts'
 import type { Run } from './syncConnection.ts'
-import { headOf } from '../text/mime.ts'
 
 const BODIES = 500 // plain texts per folder sync; a folder with more goes to the back of the queue for the rest
 const FILES = 500 // messages per folder sync whose attachment names are fetched (from BODYSTRUCTURE)
@@ -72,8 +71,7 @@ const PIECES = {
     round: 100,
     wanting: (accountId, path, limit) => cache.wantingBodies(accountId, path, keptSince(), limit),
     keep: (run, uids) => {
-      const read = async (m: Fetched) => ({ body: (await mailMessages.bodyText(m)).slice(0, mailMessages.BODY_MOST), headers: headOf(m.headers?.toString() ?? '') })
-      return eachKept(run, uids, byUid(finding.BODY), read, { body: '', headers: '' }, (kept) => {
+      return eachKept(run, uids, byUid(finding.BODY), mailMessages.textAndHead, { body: '', headers: '' }, (kept) => {
         cache.putBodies(run.account.id, run.path, new Map([...kept].map(([uid, m]) => [uid, m.body])))
         cache.putHeaders(run.account.id, run.path, new Map([...kept].map(([uid, m]) => [uid, m.headers])))
       })

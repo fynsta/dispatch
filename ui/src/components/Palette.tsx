@@ -1,8 +1,9 @@
 import { Check, Minus, Search } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { commandRan } from '../focusBack'
 import { english, t, tx } from '../i18n'
-import { composingKey, shown } from '../keys'
+import { composingKey } from '../keys'
+import { Kbd } from './Kbd'
 import { useListKeys } from '../listKeys'
 import { rank } from '../meaning'
 import { clamp } from '../../../server/numbers.ts'
@@ -103,33 +104,25 @@ export function Palette({
     command.run()
   }
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (e.key === 'Enter') run(matches[index])
-    else if (e.key === 'Escape') onClose()
-    else if (!move(e)) return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
   return (
-    <Dialog high className="palette" label={placeholder} onClose={onClose} onKeyDown={onKeyDown}>
-      <label className="palette-input">
-        <Search size={16} />
-        <input
-          ref={input}
-          autoFocus
-          role="combobox"
-          aria-label={placeholder}
-          aria-expanded
-          aria-controls={`${id}list`}
-          aria-autocomplete="list"
-          aria-activedescendant={matches.length ? `${id}${index}` : undefined}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={placeholder}
-        />
-      </label>
+    <PaletteFrame
+      label={placeholder}
+      icon={<Search size={16} />}
+      field={{
+        ref: input,
+        role: 'combobox',
+        'aria-expanded': true,
+        'aria-controls': `${id}list`,
+        'aria-autocomplete': 'list',
+        'aria-activedescendant': matches.length ? `${id}${index}` : undefined,
+        value: text,
+        onChange: (e) => setText(e.target.value),
+        placeholder,
+      }}
+      move={move}
+      onKey={(e) => e.key === 'Enter' && (run(matches[index]), true)}
+      onClose={onClose}
+    >
       <div className="palette-list" ref={list} id={`${id}list`} role="listbox" aria-label={placeholder}>
         {matches.map((c, i) => (
           <div
@@ -151,7 +144,7 @@ export function Palette({
             {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
             <span>{c.shown ?? c.label}</span>
             <span className="muted small">{via.get(c.id) ? `${c.group} · ${via.get(c.id)}` : c.group}</span>
-            {c.keys && <kbd>{shown(c.keys)}</kbd>}
+            {c.keys && <Kbd keys={c.keys} />}
           </div>
         ))}
         {refused ? (
@@ -166,6 +159,52 @@ export function Palette({
           )
         )}
       </div>
+    </PaletteFrame>
+  )
+}
+
+/**
+ * The palette's frame, which every picker in its place draws through: its field, after `icon`, then `children`, the
+ * list. `onKey` is offered each key first and answers whether it took it; then Esc closes and `move` takes ↑ and ↓.
+ * Keys an input method is composing are left alone.
+ */
+export function PaletteFrame({
+  className,
+  label,
+  icon,
+  field,
+  move,
+  onKey,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  className?: string
+  label: string
+  icon: ReactNode
+  field: ComponentProps<'input'>
+  move?: (e: KeyboardEvent) => boolean
+  onKey?: (e: KeyboardEvent) => boolean
+  onClose: () => void
+  /** Makes the frame a form, submitted by ↵. */
+  onSubmit?: (e: FormEvent) => void
+  children: ReactNode
+}) {
+  const took = (e: KeyboardEvent) => onKey?.(e) || (e.key === 'Escape' ? (onClose(), true) : (move?.(e) ?? false))
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e) || !took(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <Dialog as={onSubmit ? 'form' : 'div'} high className={className ? `palette ${className}` : 'palette'} label={label} onClose={onClose} onKeyDown={onKeyDown} onSubmit={onSubmit}>
+      <label className="palette-input">
+        {icon}
+        <input autoFocus aria-label={label} {...field} />
+      </label>
+      {children}
     </Dialog>
   )
 }

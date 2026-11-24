@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useMeasured } from '../useMeasured'
 import { attachmentUrl, thumbnailUrl } from '../api'
 import { dragOut, FileCard, looking } from '../components/FileCard'
 import { hasPages, isCalendarFile, isPass, isPicture } from '../../../server/mail/filekinds.ts'
@@ -34,23 +35,18 @@ const MORE_WIDTH = 96
 function useFit(count: number) {
   const row = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(count)
-  useLayoutEffect(() => {
-    const box = row.current
-    if (!box) return
-    const measure = () => {
+  useMeasured(
+    row,
+    (box) => {
       const card = box.querySelector<HTMLElement>('.file-card')?.offsetWidth ?? 0
       const gap = parseFloat(getComputedStyle(box).columnGap) || 0
       const room = box.clientWidth
       if (!card || !room) return setFit(count)
       const every = Math.floor((room + gap) / (card + gap))
       setFit(every >= count ? count : Math.max(1, Math.floor((room - MORE_WIDTH) / (card + gap))))
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [count])
+    },
+    [count],
+  )
   return { row, fit }
 }
 

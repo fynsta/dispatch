@@ -3,6 +3,7 @@ import { getSecret, hasSecret } from '../secrets.ts'
 import { hostOf } from '../net/hosts.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
+import { mailProxies } from '../text/addresses.ts'
 import type { AddressBook } from '../api/people.js'
 
 /*
@@ -79,9 +80,6 @@ async function baseOf(client: Client, book: AddressBook) {
 
 const all = (value: unknown) => (value == null ? [] : [value].flat().map(String).filter(Boolean))
 const one = (value: unknown) => all(value)[0] || null
-
-/** The mail addresses among Exchange's `proxyAddresses`, those written `smtp:`; Graph gives them alike. */
-export const mailProxies = (proxies: string[]) => proxies.filter((p) => /^smtp:/i.test(p)).map((p) => p.slice(5))
 
 /** A directory entry as a person; `addresses` has the primary address first. */
 export function personOf(entry: Partial<Entry>) {

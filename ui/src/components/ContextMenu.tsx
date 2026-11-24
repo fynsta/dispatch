@@ -3,9 +3,10 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent
 import { createPortal } from 'react-dom'
 import { motionAllowed } from '../appearance'
 import { commandRan } from '../focusBack'
-import { ariaKey, shown } from '../keys'
+import { ariaKey } from '../keys'
 import { stepOf, stepped } from '../listKeys'
 import { clamp } from '../../../server/numbers.ts'
+import { Kbd } from './Kbd'
 import type { Command } from './Palette'
 
 /** Where a menu opens: at `x`, `y`, or where it doesn't fit below that, ending at `above` (the top of what opened it). */
@@ -85,7 +86,7 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
           >
             {ticks && <span className="context-menu-tick">{item.checked === true && <Check size={13} strokeWidth={3} />}</span>}
             {item.shown ?? item.label}
-            {withKeys && item.keys && <kbd>{shown(item.keys)}</kbd>}
+            {withKeys && item.keys && <Kbd keys={item.keys} />}
           </button>
         </Fragment>
       ))}

@@ -10,3 +10,8 @@ export const SPANNING = [
 
 /** Whether a feeds folder's path is one that spans every feed. */
 export const spansAll = (path: string) => SPANNING.some((f) => f.path === path)
+
+/** What the path of a folder the user groups feeds in starts with. */
+export const FOLDER = 'folder:'
+/** The path of the folder of feeds named `name`. */
+export const folderPath = (name: string) => FOLDER + name

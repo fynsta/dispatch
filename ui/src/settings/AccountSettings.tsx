@@ -11,6 +11,7 @@ import { Confirm } from '../components/Confirm'
 import { Group, Hint } from '../components/Controls'
 import { t } from '../i18n'
 import { AccountBadge } from '../components/AccountBadge'
+import { useWork } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 
 type Fields = { label: string; name: string; color: number; signature: string }
@@ -23,27 +24,17 @@ export type AccountChanges = { account: Partial<Pick<Account, 'label' | 'name' |
  */
 function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Account; accounts: Account[]; onChanged: () => void; onOpen?: (id: string) => void }) {
   const [address, setAddress] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [error, setError] = useState('')
-  const [needsAccess, setNeedsAccess] = useState(false)
+  const { busy: adding, failure, setError, run } = useWork(onChanged)
   const shared = accounts.filter((a) => a.via === account.id)
+  const needsAccess = Boolean(failure?.error.access)
+  const error = needsAccess ? null : failure?.error.message
 
-  async function add() {
+  function add() {
     if (!address.trim() || adding) return
-    setAdding(true)
-    setError('')
-    try {
+    run(async () => {
       await call('POST /api/accounts/:id/shared', { id: account.id }, { email: address.trim() })
       setAddress('')
-      setNeedsAccess(false)
-      onChanged()
-    } catch (e) {
-      const { access, message } = e as Error & { access?: string }
-      if (access) setNeedsAccess(true)
-      else setError(message)
-    } finally {
-      setAdding(false)
-    }
+    })
   }
 
   return (
@@ -73,7 +64,7 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
         <input
           type="email"
           value={address}
-          onChange={(e) => (setAddress(e.target.value), setError(''))}
+          onChange={(e) => (setAddress(e.target.value), setError(null))}
           placeholder={t('The shared mailbox’s address')}
           aria-label={t('The shared mailbox’s address')}
           spellCheck={false}

@@ -99,7 +99,7 @@ export function cleanHtml(html, text) {
   return document.toString().replace(/\n\s*\n+/g, '\n').replace(/[ \t]{2,}/g, ' ')
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { names: { type: 'string' }, db: { type: 'string' } } })
   const [casesFile, out] = positionals
   if (!casesFile || !out || !values.names) throw new Error('node scripts/mail-fixtures.mjs <cases.json> <out dir> --names <names.json> [--db <cache copy>]')

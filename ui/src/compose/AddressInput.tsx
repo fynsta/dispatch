@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { clamp } from '../../../server/numbers.ts'
 import { fold, variants } from '../../../server/text/fold.ts'
-import { addressIn, entriesIn, formatPerson, isRecipient, personIn, typedRecipients } from '../../../server/text/addresses.ts'
+import { addressIn, entriesEnd, entriesIn, formatPerson, isRecipient, personIn, typedRecipients } from '../../../server/text/addresses.ts'
 import { isTaken, loadContacts, loadGroups, suggest, suggestGroups } from '../people/suggestions'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
@@ -10,33 +10,18 @@ import { useListKeys } from '../listKeys'
 import { useDirectory } from '../people/directory'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
+import { Suggestions } from '../components/Suggestions'
 import type { Command } from '../components/Palette'
 import { RecipientEditor, type Part } from './RecipientEditor'
 import { toClipboard } from '../clipboard'
 import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.js'
-
-/** Offset where the chip part of the field ends: just after the last comma, semicolon or line break outside quotes and <…>. */
-function chipsEnd(line: string) {
-  let end = 0
-  let quoted = false
-  let angled = false
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]
-    if (char === '\\' && quoted) i++
-    else if (char === '"' && !angled) quoted = !quoted
-    else if (char === '<' && !quoted) angled = true
-    else if (char === '>' && !quoted) angled = false
-    else if (!quoted && !angled && /[,;\n]/.test(char)) end = i + 1
-  }
-  return end
-}
 
 /** Joins recipients into the field's value, each followed by a comma. */
 const listed = (entries: string[]) => entries.map((e) => `${e}, `).join('')
 
 /** A field's value with `entries` added after its chips, before what is being typed. */
 function withRecipients(value: string, entries: string[]) {
-  const cut = chipsEnd(value)
+  const cut = entriesEnd(value)
   return listed([...entriesIn(value.slice(0, cut)), ...entries]) + value.slice(cut)
 }
 
@@ -107,7 +92,7 @@ export function AddressInput({
     loadGroups().then(setGroupList)
   }, [])
 
-  const cut = chipsEnd(value)
+  const cut = entriesEnd(value)
   const chips = entriesIn(value.slice(0, cut))
   const typed = value.slice(cut)
   const term = typed.trim()
@@ -139,8 +124,8 @@ export function AddressInput({
 
   /** Handles a text change: what is typed up to a separator becomes chips after those there are; the rest stays in the field. */
   function type(text: string) {
-    const end = chipsEnd(text)
-    onChange(end ? listed([...chips, ...typedRecipients(text.slice(0, end).replace(/\n/g, ','))]) + text.slice(end).trimStart() : value.slice(0, cut) + text)
+    const end = entriesEnd(text)
+    onChange(end ? listed([...chips, ...typedRecipients(text.slice(0, end))]) + text.slice(end).trimStart() : value.slice(0, cut) + text)
   }
 
   /** Turns the typed text into a chip, if any. */
@@ -334,44 +319,27 @@ export function AddressInput({
         onFocus={() => setFocused(true)}
         onBlur={() => (setOpen(false), setFocused(false))}
       />
-      {matches.length > 0 && (
-        <span className="suggestions" role="listbox">
-          {matches.map((s, i) => (
-            <span
-              key={suggestionKey(s)}
-              role="option"
-              aria-selected={i === index}
-              className="suggestion"
-              data-selected={i === index || undefined}
-              onMouseDown={(e) => (e.preventDefault(), pick(s))}
-              onMouseEnter={() => (setIndex(i), setMoved(true))}
-            >
-              {s.kind === 'person' && groupAddresses.has(s.person.address) ? (
-                <>
-                  <span>{s.person.name || s.person.address}</span>
-                  <span className="muted">
-                    {[groupKind(groupAddresses.get(s.person.address)!.kind), groupAddresses.get(s.person.address)!.size != null && tn(groupAddresses.get(s.person.address)!.size!, '{n} person', '{n} people'), s.person.name && s.person.address]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </>
-              ) : s.kind === 'person' ? (
-                <>
-                  <span>{s.person.name || s.person.address}</span>
-                  {s.person.name && <span className="muted">{s.person.address}</span>}
-                </>
-              ) : (
-                <>
-                  <span>{s.group.name}</span>
-                  <span className="muted">
-                    {tn(s.group.members.length, '{n} person', '{n} people')} · {s.group.where}
-                  </span>
-                </>
-              )}
-            </span>
-          ))}
-        </span>
-      )}
+      <Suggestions items={matches} index={index} keyOf={suggestionKey} onIndex={(i) => (setIndex(i), setMoved(true))} onPick={pick}>
+        {(s) => {
+          if (s.kind === 'group')
+            return (
+              <>
+                <span>{s.group.name}</span>
+                <span className="muted">
+                  {tn(s.group.members.length, '{n} person', '{n} people')} · {s.group.where}
+                </span>
+              </>
+            )
+          const group = groupAddresses.get(s.person.address)
+          const note = group ? [groupKind(group.kind), group.size != null && tn(group.size, '{n} person', '{n} people'), s.person.name && s.person.address].filter(Boolean).join(' · ') : s.person.name && s.person.address
+          return (
+            <>
+              <span>{s.person.name || s.person.address}</span>
+              {note && <span className="muted">{note}</span>}
+            </>
+          )
+        }}
+      </Suggestions>
     </span>
   )
 }

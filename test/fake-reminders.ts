@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * A stand-in for dispatch-reminders (native/reminders.swift), for tests and demos, which may not ask macOS for the
+ * A stand-in for dispatch-reminders (native/reminders/), for tests and demos, which may not ask macOS for the
  * user's own Reminders: the same commands, answered from a JSON file that DISPATCH_FAKE_REMINDERS names,
  * { access, grant, lists: [{ remote, name, color, writable, reminders: [{ remote, title, notes, due, important, done,
  * created, remind, repeat, url }] }] }. `access` is what macOS has said ('notDetermined' before it asked), `grant` what
@@ -12,7 +12,6 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, watchFile, writeFileSync } from 'node:fs'
 import { dayKey } from '../server/text/dates.ts'
 import { answer, refuse, request } from './helper-stand-in.ts'
-import { pathToFileURL } from 'node:url'
 
 /** Writes a file the stand-in answers from, with `lists`, and with `access` macOS's answer so far. */
 export function remindersFile(file, { access = 'full', grant = 'full', lists = [] } = {}) {
@@ -98,4 +97,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
+if (import.meta.main) main()

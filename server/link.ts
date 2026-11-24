@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import { BlockList, isIPv4 } from 'node:net'
-import { hostOf, typedUrl } from './net/hosts.ts'
-import { hostIn, isLoopback, isPrivateAddress } from './net/public-only.ts'
+import { hostIn, hostOf, typedUrl } from './net/hosts.ts'
+import { isLoopback, isPrivateAddress } from './net/public-only.ts'
 import { fetchFrom } from './net/reach.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
-import { calendarOn, settings, updateSettings } from './settings.ts'
+import { isOn, settings, updateSettings } from './settings.ts'
 import * as log from './log.ts'
 import { during } from './stalls.ts'
 import * as scheduler from './scheduler.ts'
@@ -14,7 +14,9 @@ import { computer } from './text/system.ts'
 import { eventData } from './text/lines.ts'
 import { t } from './text/words.ts'
 import type { Broadcast, ServerEvent } from './events.js'
+import { serverCaller, type Caller } from './net/serverCall.ts'
 import type { ServerState } from './api/link.js'
+import type { Routes as Handing } from './api/handing.js'
 
 /*
  * Links this Mac to the user's own Dispatch server (standalone.ts, in Docker), which stays awake while the Mac sleeps.
@@ -61,17 +63,24 @@ const handedOver = (): Handed => readData('link.json', {})
 const saveHandedOver = (state: Handed) => writeData('link.json', state)
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64url')
 
+type Body<N> = N extends keyof Handing ? (Handing[N] extends { body: infer B } ? B : never) : never
+type Single = { [N in keyof Handing]: N extends `PUT /api/link/${infer K}` ? (K extends `${string}/${string}` ? never : K) : never }[keyof Handing]
+type Each = { [N in keyof Handing]: N extends `PUT /api/link/${infer K}/:id` ? K : never }[keyof Handing]
+
+// The route's name is built from `key`, which the signatures of handOver and handOverEach check.
+const byName = (name: string, input?: unknown, params?: Record<string, string>) => (call as unknown as Caller<Record<string, { body: unknown; answer: unknown }>>)(name, input, { params })
+
 /** Hands the server `read()` at /api/link/`key` whenever it changes (none when it is null), and `none` on unlinking. */
-export function handOver(key: string, read: () => object | null, none?: object) {
+export function handOver<K extends Single>(key: K, read: () => Body<`PUT /api/link/${K}`> | null, none?: Body<`PUT /api/link/${K}`>) {
   addPart('settings', {
     async hand() {
       const body = read()
       if (!body || hash(body) === handedOver().pieces?.[key]) return
-      await call('PUT', `/api/link/${key}`, body)
+      await byName(`PUT /api/link/${key}`, body)
       const handed = handedOver()
       saveHandedOver({ ...handed, pieces: { ...handed.pieces, [key]: hash(body) } })
     },
-    ...(none && { takeBack: () => call('PUT', `/api/link/${key}`, none) }),
+    ...(none && { takeBack: () => byName(`PUT /api/link/${key}`, none) }),
   })
 }
 
@@ -80,9 +89,9 @@ export function handOver(key: string, read: () => object | null, none?: object) 
  * can't be read, or that the server refuses, doesn't hold up the others; `counted` names the field of Settings that
  * counts them.
  */
-export function handOverEach(key: string, items: () => { id: string; body: () => object }[], counted?: 'accounts') {
+export function handOverEach<K extends Each>(key: K, items: () => { id: string; body: () => Body<`PUT /api/link/${K}/:id`> }[], counted?: 'accounts') {
   const kept = () => handedOver().each?.[key] ?? {}
-  const remove = (id: string) => call('DELETE', `/api/link/${key}/${encodeURIComponent(id)}`)
+  const remove = (id: string) => byName(`DELETE /api/link/${key}/:id`, undefined, { id })
   const keep = (sums: Record<string, string>) => {
     const handed = handedOver()
     saveHandedOver({ ...handed, each: { ...handed.each, [key]: sums } })
@@ -94,7 +103,7 @@ export function handOverEach(key: string, items: () => { id: string; body: () =>
       let failure: unknown = null
       try {
         for (const item of listed) {
-          let body: object
+          let body
           try {
             body = item.body()
           } catch (error) {
@@ -104,7 +113,7 @@ export function handOverEach(key: string, items: () => { id: string; body: () =>
           }
           if (sums[item.id] === hash(body)) continue
           try {
-            await call('PUT', `/api/link/${key}/${encodeURIComponent(item.id)}`, body)
+            await byName(`PUT /api/link/${key}/:id`, body, { id: item.id })
           } catch (error) {
             // Continue after an error response; an unreachable server would fail every later call too.
             if (!(error as { status?: number }).status) throw error
@@ -178,7 +187,7 @@ export function publicProblem(url: string) {
 const addressFrom = (typed: string) => typedUrl(String(typed ?? '')).replace(/\/+$/, '')
 
 /** Whether booking is available: linked to a server with a public address, and calendars on. */
-export const bookable = () => Boolean(publicAddress()) && calendarOn()
+export const bookable = () => Boolean(publicAddress()) && isOn('calendar')
 
 /**
  * Sets the server's public address, or clears it with ''. Returns whether a Dispatch server answered there; that is all
@@ -210,32 +219,32 @@ async function answersAt(address: string) {
 }
 
 /** A booking request to the server; throws a readable error, including when not linked. */
-export async function booking(method: string, path: string, body?: unknown) {
+export const booking: Caller<Handing> = async (name, input, options) => {
   if (!bookable()) throw refusal(409, t('Booking needs a Dispatch server with a public address.'))
   await tick()
-  return call(method, `/api/link/booking${path}`, body)
+  return call(name, input, options)
 }
 
-const base = () => (settings().server as { url: string }).url.replace(/\/+$/, '')
+const base = () => (settings().server as { url: string }).url
 
-/** A request to the server; throws the server's error message. */
-export async function call(method: string, path: string, body?: unknown, { url = base(), token = getSecret(TOKEN) } = {}): Promise<any> {
-  // The token and the handed-over data (including passwords) go only to the linked server, never to a redirect target.
-  const res = await fetchFrom(hostOf(url), `${url}${path}`, {
-    method,
-    headers: { 'x-dispatch-token': token, ...(body !== undefined && { 'content-type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    redirect: 'manual',
-  })
-  if (res.status >= 300 && res.status < 400) {
-    const place = res.headers.get('location') ?? ''
-    throw refusal(res.status, t('The server sent the request on to {host}, which Dispatch did not follow. Link to that address instead.', { host: URL.canParse(place, url) ? new URL(place, url).host : place }))
-  }
-  const answer = await res.json().catch(() => ({}))
-  if (res.status === 401) throw refusal(401, t('The server didn’t take the token.'))
-  if (!res.ok) throw refusal(res.status, answer.error ?? t('The server answered {status}.', { status: res.status }))
-  return answer
+/** Calls the server at `url` with `token`; throws the server's error in words. */
+function reaching(url: string, token: string): Caller<Handing> {
+  const call = serverCaller<Handing>(url, token, (address, init) => fetchFrom(hostOf(url), address, init))
+  return (name, input, options) =>
+    call(name, input, options).catch((error) => {
+      const { status, location } = error
+      if (!status) throw error
+      if (status >= 300 && status < 400) {
+        const place = location ?? ''
+        throw refusal(status, t('The server sent the request on to {host}, which Dispatch did not follow. Link to that address instead.', { host: URL.canParse(place, url) ? new URL(place, url).host : place }))
+      }
+      if (status === 401) throw refusal(401, t('The server didn’t take the token.'))
+      throw refusal(status, error.message || t('The server answered {status}.', { status }))
+    })
 }
+
+/** Calls the linked server; throws the server's error in words. */
+export const call: Caller<Handing> = (name, input, options) => reaching(base(), getSecret(TOKEN))(name, input, options)
 
 /**
  * Links this Mac to the server at `url` using `token` and hands over everything. The public address defaults to `url`
@@ -245,10 +254,10 @@ export async function call(method: string, path: string, body?: unknown, { url =
 export async function link(url: string, token: string) {
   url = addressFrom(url)
   if (!safe(url)) throw new Error(computer(t('Passwords go to the server, so it needs an https:// address (or http:// on this Mac or over Tailscale).')))
-  const hello = await call('GET', '/api/link', undefined, { url, token: String(token ?? '').trim() }).catch((error) => {
+  const hello = await reaching(url, String(token ?? '').trim())('GET /api/link').catch((error) => {
     throw error.status ? error : new Error(t('No Dispatch server answers at {host}.', { host: hostOf(url) }))
   })
-  if (!hello.dispatch) throw new Error(t('What answers at {host} isn’t a Dispatch server.', { host: hostOf(url) }))
+  if (!hello?.dispatch) throw new Error(t('What answers at {host} isn’t a Dispatch server.', { host: hostOf(url) }))
   setSecret(TOKEN, String(token).trim())
   // Use the same address for booking unless only this Mac or its network can reach it; a different one can be set later.
   const open = !publicProblem(url) && (await answersAt(url))

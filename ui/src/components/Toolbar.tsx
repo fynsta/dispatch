@@ -1,5 +1,5 @@
 import { Check, Minus } from 'lucide-react'
-import { More } from '../components/More'
+import { fitRow, More } from './More'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 
@@ -32,33 +32,28 @@ const SEARCH_ROOM = 240
 
 /** Ref callback that fits the toolbar to its width: it sets `data-crowded` to how many LEAVING groups to hide. */
 export function fitting(top: HTMLElement | null) {
-  if (!top || typeof ResizeObserver === 'undefined') return
   const overflows = () => {
-    const search = top.querySelector<HTMLElement>(':scope > .search-field, .section-head-search > .search-field')
+    const search = top!.querySelector<HTMLElement>(':scope > .search-field, .section-head-search > .search-field')
     return (
-      top.scrollWidth > top.clientWidth ||
+      top!.scrollWidth > top!.clientWidth ||
       // A truncated section title or its controls count as overflow like the buttons.
-      [...top.querySelectorAll<HTMLElement>('.actions, .section-head-heading, .section-head-controls')].some((a) => a.scrollWidth > a.clientWidth) ||
+      [...top!.querySelectorAll<HTMLElement>('.actions, .section-head-heading, .section-head-controls')].some((a) => a.scrollWidth > a.clientWidth) ||
       Boolean(search && search.clientWidth < SEARCH_ROOM)
     )
   }
+  let crowded = 0
   // The ⋯ shows only while it holds something, taking the room freed by the hidden buttons.
-  const crowd = (crowded: number) => {
-    top.dataset.crowded = String(crowded)
-    top.toggleAttribute('data-more', leftOut(top).length > 0)
+  const crowd = (by: number) => {
+    top!.dataset.crowded = String(by)
+    top!.toggleAttribute('data-more', leftOut(top!).length > 0)
   }
-  const fit = () => {
-    let crowded = 0
-    crowd(0)
-    while (crowded < LEAVING.length && overflows()) crowd(++crowded)
-  }
-  fit()
-  const resized = new ResizeObserver(fit)
-  resized.observe(top)
-  // Buttons appearing or disappearing and the position counter change what fits, just as width changes do.
-  const changed = new MutationObserver(fit)
-  changed.observe(top, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] })
-  return () => (resized.disconnect(), changed.disconnect())
+  return fitRow(top, {
+    overflows,
+    reset: () => crowd((crowded = 0)),
+    hideOne: () => crowded < LEAVING.length && (crowd(++crowded), true),
+    // Buttons appearing or disappearing and the position counter change what fits, just as width changes do.
+    watch: { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] },
+  })
 }
 
 /** Buttons currently hidden by the toolbar, excluding disabled ones and the segmented view switcher (which has its own menu). */

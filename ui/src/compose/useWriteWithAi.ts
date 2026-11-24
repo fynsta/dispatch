@@ -5,6 +5,7 @@ import { type WriteMode } from '../ai/WriteBar'
 import { ownEnd } from './signatures'
 import { type RichText } from './Editor'
 import { t } from '../i18n'
+import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.js'
 import type { WriteRequest } from '../../../server/api/ai.js'
 
@@ -30,8 +31,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
   const [running, setRunning] = useState(false)
   const [writeError, setWriteError] = useState<string | null>(null)
   const stopper = useRef<AbortController | null>(null)
-  // The text before AI last wrote; ⌘Z restores it while the text is still as AI left it.
-  const unwrite = useRef<{ before: string; after: string } | null>(null)
+  const unwrite = useUndoText(draft.text, setDraft)
 
   useEffect(() => () => stopper.current?.abort(), [])
 
@@ -80,7 +80,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
       if (written) setDraft((d) => ({ ...d, text: before }))
       return setWriteError(t('The model wrote nothing. Try again.'))
     }
-    if (written) unwrite.current = { before, after: placed(written) }
+    if (written) unwrite.took(before, placed(written))
     // After a failure the bar stays open with the error; text already streamed stays in the draft.
     if (stop.signal.aborted || failed || !written) return
     const caretAt = start + (mode === 'selection' ? written : written.trim()).length
@@ -105,14 +105,5 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     write('', given, true)
   }
 
-  /** ⌘Z right after AI wrote: restores the previous text, while the text is still as AI left it. */
-  function undoWriting() {
-    if (unwrite.current?.after !== draft.text) return false
-    const { before } = unwrite.current
-    unwrite.current = null
-    setDraft((d) => ({ ...d, text: before }))
-    return true
-  }
-
-  return { writing, running, writeError, openWriting, write, closeWriting, tidyUp, undoWriting }
+  return { writing, running, writeError, openWriting, write, closeWriting, tidyUp, undoWriting: unwrite.undo }
 }

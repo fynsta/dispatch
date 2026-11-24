@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.ts'
-import { addressOf, alarmLines, attachLine, block, calendarOf, cn, dateValue, day, first, linksFile, personOf, stamp, text, time, tzidOf, wallTime, zoneBlock, type Wall } from './ical.ts'
+import { addressOf, alarmLines, attachLine, calendarOf, cn, dateValue, first, linksFile, personOf, setLine, stamp, text, time, tzidOf, wallTime, zoneBlock, type Wall } from './ical.ts'
 import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
-import { components, contentLine, contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
+import { block, components, escapeText, line, PRODID, written, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 import { midOf } from '../text/addresses.ts'
-import { DAY_MS, hereZone } from '../text/dates.ts'
+import { DAY_MS, day, hereZone, later } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { Draft } from './sources.ts'
 
@@ -25,7 +25,6 @@ import type { Draft } from './sources.ts'
 
 export type Organizer = { name: string; address: string }
 
-const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
 // Properties that belong to the series and are not copied onto a changed occurrence.
 const SERIES = ['RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID']
 // Marks an event with no reminders; without it, an event with no VALARM gets Dispatch's default.
@@ -38,11 +37,8 @@ export const GUESTS_MODIFY = 'X-DISPATCH-GUESTS-MODIFY'
 export const BIRTHDAY = 'X-DISPATCH-BIRTHDAY'
 export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 
-const line: (raw: string) => Line = (raw): Line => ({ ...contentLine(raw), raw })
 /** A line with its parameters, quoted where their value needs it. */
 const lineOf = (name: string, params: Record<string, string>, value: string) => line(`${name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${value}`)
-const write = (calendar: Component) => contentText(block(calendar))
-const ms = (at: string) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
 /** What a patch says of an event besides its time, which an event's other occurrences take too. */
 const contentPart = ({ start: _s, end: _e, allDay: _a, timeZone: _t, ...content }: Draft) => content
 /** A copy of a repeating event to stand for one of its occurrences, without what belongs to the series. */
@@ -99,11 +95,7 @@ export const seriesZone = (master: Component) => zoneOf(master) ?? (first(master
  * ORGANIZER once there are guests. Returns whether the time or location changed, which guests are notified about.
  */
 function apply(event: Component, calendar: Component, patch: Draft, { organizer } = ({} as { organizer?: Organizer })) {
-  const set = (name: string, raw: string | null) => {
-    const at = event.lines.findIndex((l) => l.name === name)
-    event.lines = event.lines.filter((l) => l.name !== name)
-    if (raw != null) event.lines.splice(at < 0 ? event.lines.length : at, 0, line(raw))
-  }
+  const set = (name: string, raw: string | null) => setLine(event, name, raw)
   let moved = false
   for (const [field, name] of ([
     ['summary', 'SUMMARY'],
@@ -120,7 +112,7 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
     const zone = allDay ? null : (patch.timeZone ?? zoneOf(event))
     const endZone = allDay ? null : (patch.endTimeZone ?? zone)
     if (zone) needZone(calendar, zone, Date.parse(patch.start))
-    const end = patch.end && ms(patch.end) > ms(patch.start) ? patch.end : allDay ? day(ms(patch.start) + DAY_MS) : patch.start
+    const end = patch.end && Date.parse(patch.end) > Date.parse(patch.start) ? patch.end : allDay ? day(Date.parse(patch.start) + DAY_MS) : patch.start
     if (endZone && endZone !== zone) needZone(calendar, endZone, Date.parse(end))
     moved ||= patch.start !== time(first(event, 'DTSTART'))?.at || end !== time(first(event, 'DTEND'))?.at
     set('DTSTART', timeLine('DTSTART', patch.start, { allDay, zone }))
@@ -168,7 +160,7 @@ export function newEvent(draft: Draft, { organizer, uid = `${randomUUID()}@dispa
   if (draft.repeat) pinned(calendar, event, zone)
   // VTIMEZONEs come before the events, as servers expect.
   calendar.children.sort((a, b) => Number(b.name === 'VTIMEZONE') - Number(a.name === 'VTIMEZONE'))
-  return { uid, ics: write(calendar) }
+  return { uid, ics: written(calendar) }
 }
 
 /** The VEVENTs of one UID in a resource: the master (which has the rule) and the changed occurrences, keyed by occurrence key. */
@@ -250,7 +242,7 @@ function needless(change: Component, master: Component, zones: Component[]) {
   if (change === master || !key || text(change, 'UID') !== text(master, 'UID')) return false
   const [at, from, to] = [time(key, zones), time(first(change, 'DTSTART'), zones), time(first(change, 'DTEND'), zones)]
   const [start, end] = [time(first(master, 'DTSTART'), zones), time(first(master, 'DTEND'), zones)]
-  if (!at || !from || !to || !start || !end || from.at !== at.at || ms(to.at) - ms(from.at) !== ms(end.at) - ms(start.at)) return false
+  if (!at || !from || !to || !start || !end || from.at !== at.at || Date.parse(to.at) - Date.parse(from.at) !== Date.parse(end.at) - Date.parse(start.at)) return false
   return contentOf(change) === contentOf(master)
 }
 
@@ -341,7 +333,7 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
     repeatAs(after, event, repeat)
     if (repeat) pinned(after, event, zone)
     if (first(event, 'SEQUENCE')) event.lines = event.lines.map((l) => (l.name === 'SEQUENCE' ? line(`SEQUENCE:${(Number(l.value) || 0) + 1}`) : l))
-    return { ...rest, ics: write(after), moved: true }
+    return { ...rest, ics: written(after), moved: true }
   }
   const edited = changes.get(key)
   let target = edited ?? (which === 'one' && repeats ? null : master)
@@ -351,8 +343,8 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
   if (!target) throw new Error(t('That event is no longer in the calendar.'))
   if (which === 'all' && repeats && target === master && patch.start && was) {
     // The rule moves with the occurrence, and so do its changed occurrences and EXDATEs.
-    const by = ms(patch.start) - ms(was.start)
-    const length = ms(patch.end ?? patch.start) - ms(patch.start)
+    const by = Date.parse(patch.start) - Date.parse(was.start)
+    const length = Date.parse(patch.end ?? patch.start) - Date.parse(patch.start)
     const allDay = Boolean(patch.allDay)
     const start = time(first(master, 'DTSTART'), zones)
     if (start && start.allDay === allDay) {
@@ -360,11 +352,11 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       // daylight saving change.
       const before = (first(master, 'DTSTART') as Line)
       const zone = [patch.timeZone, tzidOf(before)].find((z) => !allDay && knownZone(z))
-      const { begins: starts, wall } = movedSeries(ms(start.at), ms(was.start), ms(patch.start), zone)
-      let begins = allDay ? day(ms(start.at) + Math.round(by / DAY_MS) * DAY_MS) : new Date(starts).toISOString()
+      const { begins: starts, wall } = movedSeries(Date.parse(start.at), Date.parse(was.start), Date.parse(patch.start), zone)
+      let begins = allDay ? day(Date.parse(start.at) + Math.round(by / DAY_MS) * DAY_MS) : new Date(starts).toISOString()
       // When moved to the second occurrence of a repeated wall time, the first occurrence is that one, not the earlier one.
-      if (zone && !allDay && wallIn(ms(begins), zone) === wallIn(ms(patch.start), zone)) begins = patch.start
-      const ends = allDay ? day(ms(begins) + Math.max(DAY_MS, Math.round(length / DAY_MS) * DAY_MS)) : new Date(ms(begins) + length).toISOString()
+      if (zone && !allDay && wallIn(Date.parse(begins), zone) === wallIn(Date.parse(patch.start), zone)) begins = patch.start
+      const ends = allDay ? day(Date.parse(begins) + Math.max(DAY_MS, Math.round(length / DAY_MS) * DAY_MS)) : new Date(Date.parse(begins) + length).toISOString()
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
       rerule(master, before, zones)
       master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by, { wall, zone }) : l))
@@ -374,13 +366,13 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       }
       calendar.children = calendar.children.filter((c) => !needless(c, master, zones))
       pinned(calendar, master, zone)
-      return { ics: write(calendar), moved }
+      return { ics: written(calendar), moved }
     }
     // From all-day to timed, or back: the event keeps its days, shifted by as many days as this occurrence moved, and so
     // do its EXDATEs and changed occurrences, rewritten in the form of the new start.
     const before = (first(master, 'DTSTART') as Line)
     const firstDay = dayOf(before, zones)
-    const wasDay = was.start.length === 10 ? ms(was.start) : Math.floor(wallOf(ms(was.start), before) / DAY_MS) * DAY_MS
+    const wasDay = was.start.length === 10 ? Date.parse(was.start) : Math.floor(wallOf(Date.parse(was.start), before) / DAY_MS) * DAY_MS
     const moved = apply(master, calendar, patch, { organizer })
     const starts = (first(master, 'DTSTART') as Line)
     const days = dayOf(starts, zones) - wasDay
@@ -399,13 +391,13 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       }
       apply(change, calendar, change === edited ? patch : contentPart(patch), { organizer })
     }
-    return { ics: write(calendar), moved }
+    return { ics: written(calendar), moved }
   }
   const moved = apply(target, calendar, patch, { organizer })
   if (which === 'all' && repeats) {
     for (const other of [master, ...changes.values()]) if (other && other !== target) apply(other, calendar, contentPart(patch), { organizer })
   }
-  return { ics: write(calendar), moved }
+  return { ics: written(calendar), moved }
 }
 
 // --- Repeats
@@ -442,7 +434,7 @@ function repeatAs(calendar: Component, event: Component, rule: string | null) {
 function countBefore(master: Component, zones: Component[], key: string) {
   const bare = { ...master, lines: master.lines.filter((l) => !['EXDATE', 'RDATE'].includes(l.name)) }
   const start = (time(first(master, 'DTSTART'), zones) as { at: string })
-  return occurrencesOf(bare, zones, ms(start.at) - DAY_MS, ms(key) + 2 * DAY_MS).filter((o) => o.key < key).length
+  return occurrencesOf(bare, zones, Date.parse(start.at) - DAY_MS, Date.parse(key) + 2 * DAY_MS).filter((o) => o.key < key).length
 }
 
 /**
@@ -457,8 +449,8 @@ export function splitRule(master: Component, zones: Component[], key: string) {
   // A timed series ends on the previous day in its zone, as the editor's "last day" does (not one second before the
   // occurrence, which would name the occurrence's own day).
   const zone = seriesZone(master) ?? hereZone()
-  const before = dateValue(clockMs(ms(key), zone) - DAY_MS)
-  const until = start.allDay ? dateValue(ms(key) - DAY_MS) : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
+  const before = dateValue(clockMs(Date.parse(key), zone) - DAY_MS)
+  const until = start.allDay ? dateValue(Date.parse(key) - DAY_MS) : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
   return {
     before: ruleOfParts({ ...rest, UNTIL: until }),
     after: COUNT ? ruleOfParts({ ...rest, COUNT: Math.max(1, Number(COUNT) - countBefore(master, zones, key)) }) : rrule.value,
@@ -511,8 +503,8 @@ export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: s
   const { split, changes, exdates, master, zones } = found
   const start = (time(first(master, 'DTSTART'), zones) as { at: string })
   const end = time(first(master, 'DTEND'), zones)
-  const length = end ? ms(end.at) - ms(start.at) : 0
-  const ends = key.length === 10 ? day(ms(key) + length) : new Date(ms(key) + length).toISOString()
+  const length = end ? Date.parse(end.at) - Date.parse(start.at) : 0
+  const ends = later(key, length)
   const renamed = (l: Line) => (l.name === 'UID' ? line(`UID:${newUid}`) : l)
   // The continuing event is a copy of the original starting at the occurrence.
   const fresh: Component = {
@@ -528,14 +520,14 @@ export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: s
   }
   const [made] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'END:VCALENDAR'].join('\r\n'))
   made.children = [...zones, fresh, ...changes.map((c) => ({ ...c, lines: c.lines.map(renamed) }))]
-  const changed = changeEvent(write(made), { uid: newUid, key, was }, patch, { which: 'all', organizer })
-  return { ics: write(calendar), made: { uid: newUid, ics: changed.ics }, moved: true }
+  const changed = changeEvent(written(made), { uid: newUid, key, was }, patch, { which: 'all', organizer })
+  return { ics: written(calendar), made: { uid: newUid, ics: changed.ics }, moved: true }
 }
 
 /** Ends a repeating event before occurrence `key`, dropping its changed occurrences from then on; null when that is the first occurrence, leaving nothing. */
 export function endingBefore(ics: string, { uid, key }: { uid: string; key: string }) {
   const calendar = calendarOf(ics)?.calendar
-  return calendar && cut(calendar, uid, key) ? write(calendar) : null
+  return calendar && cut(calendar, uid, key) ? written(calendar) : null
 }
 
 /**
@@ -553,7 +545,7 @@ export function withoutOccurrence(ics: string, { uid, key }: { uid: string; key:
     master.lines.push(line(likeStart('EXDATE', master, key)))
     master.lines = master.lines.filter((l) => l.name !== 'DTSTAMP').concat(line(`DTSTAMP:${stamp(new Date())}`))
   }
-  return calendar.children.some((c) => c.name === 'VEVENT') ? write(calendar) : null
+  return calendar.children.some((c) => c.name === 'VEVENT') ? written(calendar) : null
 }
 
 /**
@@ -573,19 +565,19 @@ export function answerIn(ics: string, { uid, key, was }: { uid: string; key?: st
       : [master, ...changes.values()]
   const events = answered.filter((e): e is Component => Boolean(e?.lines.some(isOwn)))
   if (!events.length) return null
-  const written = (l: Line, params: Record<string, string>) => lineOf(l.name, params, l.value)
+  const withParams = (l: Line, params: Record<string, string>) => lineOf(l.name, params, l.value)
   for (const event of events) {
     event.lines = event.lines.map((l) => {
       if (l.name === 'ORGANIZER' && (!tell || l.params['SCHEDULE-AGENT'])) {
         const { 'SCHEDULE-AGENT': _, ...params } = l.params
-        return written(l, tell ? params : { ...params, 'SCHEDULE-AGENT': 'CLIENT' })
+        return withParams(l, tell ? params : { ...params, 'SCHEDULE-AGENT': 'CLIENT' })
       }
       if (!isOwn(l)) return l
       const { RSVP: _, ...params } = l.params
-      return written(l, { ...params, PARTSTAT: answer.toUpperCase() })
+      return withParams(l, { ...params, PARTSTAT: answer.toUpperCase() })
     })
   }
-  return write(calendar)
+  return written(calendar)
 }
 
 /** The attendees of an event in a resource as [{ name, address }], excluding the user's `own` addresses. */

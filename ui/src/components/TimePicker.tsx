@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { clock } from '../times'
 import { read } from '../typedTimes'
 import { stepOf, stepped } from '../listKeys'
+import { minutesOfWall } from '../../../server/text/dates.ts'
 
 const STEP = 15
 const TIMES = Array.from({ length: (24 * 60) / STEP }, (_, i) => `${String(Math.floor((i * STEP) / 60)).padStart(2, '0')}:${String((i * STEP) % 60).padStart(2, '0')}`)
@@ -32,8 +33,7 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   }, [at])
 
   function show() {
-    const [h, m] = value.split(':').map(Number)
-    setAt(Math.min(TIMES.length - 1, Math.floor((h * 60 + m) / STEP)))
+    setAt(Math.min(TIMES.length - 1, Math.floor(minutesOfWall(value) / STEP)))
     setMoved(false)
     setOpen(true)
   }

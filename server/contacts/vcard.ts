@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { components, contentText, escapeText, quotedPrintable, unescape, type Component, type Line } from '../text/contentlines.ts'
-import { isAddress } from '../text/addresses.ts'
-import { mailtoAddress } from '../mail/mailto.ts'
+import { components, contentText, escapeText, PRODID, quotedPrintable, unescape, unfoldedLines, type Component, type Line } from '../text/contentlines.ts'
+import { givenAndFamily, isAddress, mailtoAddress } from '../text/addresses.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, Phone, Place } from './details.ts'
@@ -9,7 +8,7 @@ import type { Photo, Picture } from './photos.ts'
 
 /*
  * vCard (RFC 2426 and 6350) as CardDAV address books store contacts: read to identify people, written for Save to
- * contacts. The line syntax is iCalendar's, so ical.ts parses it. Properties may carry a group prefix (`item1.EMAIL`),
+ * contacts. The line syntax is iCalendar's, which text/contentlines.ts reads. Properties may carry a group prefix (`item1.EMAIL`),
  * as Apple writes them; the prefix is ignored, except to find an address's X-ABLabel, its label.
  */
 
@@ -151,7 +150,7 @@ export function writeCard({ uid = randomUUID(), name = '', address, organization
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
-    'PRODID:-//Dispatch//Dispatch//EN',
+    PRODID,
     `UID:${uid}`,
     `FN:${escapeText(name || address)}`,
     n,
@@ -164,15 +163,12 @@ export function writeCard({ uid = randomUUID(), name = '', address, organization
 
 /** A new empty group's vCard 3.0 with X-ADDRESSBOOKSERVER-KIND, the form iCloud and Apple Contacts use; members are added by `withMember`. */
 export function writeGroup({ uid = randomUUID(), name }: { uid?: string; name: string }) {
-  const lines = ['BEGIN:VCARD', 'VERSION:3.0', 'PRODID:-//Dispatch//Dispatch//EN', `UID:${uid}`, `FN:${escapeText(name)}`, `N:${escapeText(name)};;;;`, 'X-ADDRESSBOOKSERVER-KIND:group', 'END:VCARD']
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0', PRODID, `UID:${uid}`, `FN:${escapeText(name)}`, `N:${escapeText(name)};;;;`, 'X-ADDRESSBOOKSERVER-KIND:group', 'END:VCARD']
   return contentText(lines)
 }
 
 /** A property's upper-cased name without group prefix (`item1.`) or parameters. */
 const local = (line: string) => line.split(':')[0].split(';')[0].replace(/^[^.]*\./, '').toUpperCase()
-
-/** The lines of vCard `text`, unfolded. */
-const unfolded = (text: string) => text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
 
 /** A card's unfolded `lines` as vCard text, without those `dropped`, with `add` inserted before END:VCARD. */
 function rewritten(lines: string[], dropped: (line: string) => boolean, add: string[]) {
@@ -183,13 +179,7 @@ function rewritten(lines: string[], dropped: (line: string) => boolean, add: str
 }
 
 /** vCard `text` without the properties named in `drop`, with `add` inserted before END:VCARD. */
-const withLines = (text: string, drop: string[], add: string[]) => rewritten(unfolded(text), (l) => drop.includes(local(l)), add)
-
-/** Splits a full name as Outlook and Apple show it: first word given name, the rest family name. A Western-name guess, so an unchanged name keeps its existing parts. */
-export const givenAndFamily = (name: string) => {
-  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
-  return { given, family: rest.join(' ') }
-}
+const withLines = (text: string, drop: string[], add: string[]) => rewritten(unfoldedLines(text),(l) => drop.includes(local(l)), add)
 
 /** The FN and N lines for a name. */
 const nameLines = (name: string) => {
@@ -204,7 +194,7 @@ const nameLines = (name: string) => {
  * department, and the name parts when the name is unchanged.
  */
 export function withContact(text: string, { name, organization = '', title = '', addresses, labels = {}, details }: { name: string; organization?: string; title?: string; addresses: string[]; labels?: AddressLabels; details?: ContactDetails }) {
-  const lines = unfolded(text)
+  const lines = unfoldedLines(text)
   const emails = lines.filter((l) => local(l) === 'EMAIL')
   const valueOf = (line: string) => mailtoAddress(line.slice(line.indexOf(':') + 1))
   const department = parts(lines.find((l) => local(l) === 'ORG')?.split(/:(.*)/s)[1] ?? '')[1] ?? ''
@@ -277,7 +267,7 @@ export const withName = (text: string, name: string) => withLines(text, ['FN', '
  * values), using the card's own member property: vCard 4's MEMBER or Apple's X-ADDRESSBOOKSERVER-MEMBER.
  */
 export function withMember(text: string, { add = null, remove = [] }: { add?: string | null; remove?: string[] }) {
-  const lines = unfolded(text)
+  const lines = unfoldedLines(text)
   const isMember = (line: string) => local(line) === 'MEMBER' || local(line) === 'X-ADDRESSBOOKSERVER-MEMBER'
   const valueOf = (line: string) => line.slice(line.indexOf(':') + 1).trim().toLowerCase()
   const gone = remove.map((r) => r.toLowerCase())

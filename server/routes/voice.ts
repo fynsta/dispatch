@@ -3,12 +3,13 @@ import * as voice from '../voice/voice.ts'
 import * as whisper from '../voice/whisper.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
+import { privacyPane } from '../system/privacy.ts'
 import { failsWith, linesOf, streamed, type Context } from './shared.ts'
 import type { App, Routes } from '../api/voice.js'
 import type { Handler } from '../api/routes.js'
 
 /** Routes for dictation: settings, engines and models, and listening sessions. */
-export function voiceRoutes(app: App, { desktop }: Context) {
+export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
   // Dictation (⌘D): Settings → Writing → Dictation, its prerequisites and the sessions that transcribe the page's audio
   // (voice.ts). GET first refreshes Apple's recognition status where the helper exists.
   app.get('/api/voice', async (req, res) => {
@@ -35,7 +36,8 @@ export function voiceRoutes(app: App, { desktop }: Context) {
 
   // Opens the system settings for the microphone, or (on a Mac) for speech recognition, after access was refused.
   app.post('/api/voice/system-settings', (req, res) => {
-    desktop?.microphoneSettings?.(req.body?.what === 'recognition' ? 'recognition' : 'microphone')
+    const pane = privacyPane(req.body?.what === 'recognition' ? 'recognition' : 'microphone')
+    if (pane) openExternal?.(pane)
     res.json({})
   })
 

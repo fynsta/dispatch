@@ -1,9 +1,9 @@
 import type * as React from 'react'
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
-import { call } from '../api'
-import type { ServerError } from '../useWork'
+import { call, type ServerError } from '../api'
 import { useContextMenu } from '../components/ContextMenu'
 import { carriesFiles, readFile } from '../files'
+import { useFilePicker } from '../useFilePicker'
 import { t } from '../i18n'
 import { useAsked } from '../useCalled'
 import { type RichText } from './Editor'
@@ -13,7 +13,7 @@ import type { Edit } from './rich'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, Draft } from '../../../server/api/compose.js'
 import { providerOf } from '../../../server/mail/providers.ts'
-import { pictureMarkdown } from '../../../server/mail/markdown.ts'
+import { linkMarkdown, pictureMarkdown } from '../../../server/mail/markdown.ts'
 
 /** A forward's files while they load: their names are known at once; sending, sending later and closing wait for the promise. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
@@ -41,7 +41,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   // Files being uploaded to the account's Drive or OneDrive to be sent as links; sending waits for them like for arriving files.
   const [uploading, setUploading] = useState<Attachment[]>([])
-  const files = useRef<HTMLInputElement>(null)
+  const picker = useFilePicker(attach, { multiple: true })
 
   useEffect(() => {
     let closed = false
@@ -102,7 +102,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
         setDraft((d) => {
           const at = ownEnd(d.text)
           const above = d.text.slice(0, at).trimEnd()
-          const line = `[${file.filename.replace(/[[\]\\]/g, '\\$&')}](${link}) (${size(file.size)})`
+          const line = `${linkMarkdown(file.filename, link)} (${size(file.size)})`
           return { ...d, text: `${above}${above ? '\n\n' : ''}${line}${d.text.slice(at) || '\n'}`, attachments: d.attachments.filter((a) => a !== file) }
         })
       } catch (e) {
@@ -175,7 +175,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   }
 
   return {
-    files, fileMenu, openFileMenu, removeFile, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
+    picker, fileMenu, openFileMenu, removeFile, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
     serverSaid, total, limit, tooLarge, canShare, cloud, unshared, inside, overLimit, shareAsLinks,
     attach, imageSrc, putIn, filesOver, setFilesOver, dropping,
   }

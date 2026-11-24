@@ -1,5 +1,5 @@
 import { readData, writeData } from './files.ts'
-import { sectionOn } from './sections.ts'
+import { sectionOn, type SectionId } from './sections.ts'
 
 // Preferences: { imagesFrom: [addresses and @domains whose mail loads remote images without asking],
 // dismissedWarnings: [Message-IDs whose caution reasons the user dismissed permanently],
@@ -11,6 +11,5 @@ import { sectionOn } from './sections.ts'
 export const settings = () => readData('settings.json', {})
 export const updateSettings = (changes: Record<string, unknown>) => writeData('settings.json', { ...settings(), ...changes })
 
-export const calendarOn = () => sectionOn(settings(), 'calendar')
-export const tasksOn = () => sectionOn(settings(), 'tasks')
-export const peopleOn = () => sectionOn(settings(), 'people')
+/** Whether Settings → Sections has the section `id` on now. */
+export const isOn = (id: SectionId) => sectionOn(settings(), id)

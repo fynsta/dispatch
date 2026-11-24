@@ -11,9 +11,8 @@ import { bare, GOOGLE_DETAILS, googleDetails, googleFields } from './contactfiel
 import type { GoogleDetails } from './contactfields.ts'
 import { noDetails } from './details.ts'
 import { addressKey } from '../text/addresses.ts'
-import { recordId } from './duplicates.ts'
-import type { ContactRecord } from './duplicates.ts'
-import type { ContactSource, Fields, Label, People, Profile, Unaddressed } from './sources.ts'
+import { addProfile, addSaved, noPeople } from './people.ts'
+import type { ContactSource, Fields, Label, People } from './sources.ts'
 import { asPicture, photoAt, type Photo, type Picture } from './photos.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -47,51 +46,34 @@ async function people(account: Account): Promise<People> {
 
   // The first picture and profile per address win: the account's own, then a contact's, then an other contact's.
   const pictures: Map<string, Photo> = new Map()
-  const profiles: Map<string, Profile> = new Map()
-  // Saved contacts without an address, and the account's own person, kept for their birthdays.
-  const unaddressed: Unaddressed[] = []
-  // Full saved contacts, for duplicate detection (duplicates.ts).
-  const records: ContactRecord[] = []
-  const add = (person: GooglePerson, saved = false) => {
-    const addresses = ((person.emailAddresses ?? []).map((e) => e.value?.toLowerCase()).filter(Boolean) as string[])
+  const found = noPeople()
+  const about = (person: GooglePerson) => {
+    const addresses = [...new Set((person.emailAddresses ?? []).map((e) => e.value?.toLowerCase()).filter(Boolean) as string[])]
     // Google's default photo is a letter on a colour, which duplicates the initials Dispatch already shows.
     const photo = person.photos?.find((p) => !p.default)
+    for (const address of addresses) if (photo && !pictures.has(address)) pictures.set(address, { url: photo.url })
     const organization = person.organizations?.find((o) => o.metadata?.primary) ?? person.organizations?.[0]
-    const details = saved ? googleDetails(person) : null
-    const labels = saved ? labelsOf(person) : {}
-    if (saved && details) {
-      const place = { account: account.id, contact: person.resourceName }
-      records.push({ id: recordId(place), place, name: person.names?.[0]?.displayName ?? '', addresses: [...new Set(addresses)], labels, organization: organization?.name ?? null, title: organization?.title ?? null, details, photo: Boolean(photo), updated: person.metadata?.sources?.find((s) => s.type === 'CONTACT')?.updateTime ?? null })
-    }
-    if (details && !addresses.length && details.birthday) unaddressed.push({ name: person.names?.[0]?.displayName ?? '', details, place: { account: account.id, contact: person.resourceName } })
-    for (const address of addresses) {
-      if (photo && !pictures.has(address)) pictures.set(address, { url: photo.url })
-      if (profiles.has(address)) continue
-      profiles.set(address, {
-        name: person.names?.[0]?.displayName,
-        addresses: addresses.filter((a) => a !== address),
-        labels,
-        organization: organization?.name,
-        title: organization?.title,
-        department: organization?.department,
-        saved,
-        ...(saved && { place: { account: account.id, contact: person.resourceName }, details }),
-      })
-    }
+    return { addresses, photo: photo ? { url: photo.url } : null, name: person.names?.[0]?.displayName ?? '', organization: organization?.name ?? null, title: organization?.title ?? null, department: organization?.department }
   }
+  /** Someone the account knows without having saved them: itself, or an other contact. */
+  const addKnown = (person: GooglePerson) => {
+    const { addresses, photo, ...profile } = about(person)
+    addProfile(found.profiles, addresses, { ...profile, labels: {}, saved: false })
+  }
+  const addContact = (person: GooglePerson) =>
+    addSaved(found, { ...about(person), place: { account: account.id, contact: person.resourceName }, labels: labelsOf(person), details: googleDetails(person), updated: person.metadata?.sources?.find((s) => s.type === 'CONTACT')?.updateTime ?? null })
   // Other contacts (people mailed but not saved) have no organisations.
   const fields = 'names,emailAddresses,photos,organizations'
   const me = await seldom(account.id, 'people/me', '', () => get('people/me', [['personFields', `${fields},birthdays`]]))
-  add(me)
+  addKnown(me)
   // The account's own birthday, for the Birthdays calendar.
   const born = googleDetails(me).birthday
-  if (born) unaddressed.push({ name: me.names?.[0]?.displayName ?? '', details: { ...noDetails(), birthday: born } })
-  let allowed = true
+  if (born) found.unaddressed.push({ name: me.names?.[0]?.displayName ?? '', details: { ...noDetails(), birthday: born } })
   // The account's labels with their members: each member contact's first address and name.
   const groups: Label[] = []
   try {
     const connections: GooglePerson[] = await changed('people/me/connections', [['personFields', `${fields},memberships,metadata,${GOOGLE_DETAILS}`]], 'connections')
-    for (const person of connections) add(person, true)
+    for (const person of connections) addContact(person)
     // Labels have no sync token; a label made, emptied or deleted changes its contacts' memberships.
     const memberships = createHash('sha256').update(JSON.stringify(connections.map((p) => [p.resourceName, p.memberships]))).digest('hex')
     const labels: { resourceName: string; name: string; formattedName?: string }[] = (await seldom(account.id, 'contactGroups', memberships, () => all('contactGroups', [['groupFields', 'name,groupType']], 'contactGroups'))).filter((g) => g.groupType === 'USER_CONTACT_GROUP')
@@ -104,15 +86,15 @@ async function people(account: Account): Promise<People> {
     }
     // Including the profile source gives other contacts the picture from the person's Google profile.
     const sources = [['sources', 'READ_SOURCE_TYPE_CONTACT'], ['sources', 'READ_SOURCE_TYPE_PROFILE']]
-    for (const person of await changed('otherContacts', [['readMask', 'names,emailAddresses,photos,metadata'], ...sources], 'otherContacts')) add(person)
+    for (const person of await changed('otherContacts', [['readMask', 'names,emailAddresses,photos,metadata'], ...sources], 'otherContacts')) addKnown(person)
   } catch (error) {
     // Signed in before Dispatch asked for contacts, or with that permission unticked: only the account's own picture is available.
     if (!lacksScope(error)) throw error
-    allowed = false
+    found.allowed = false
     log.info('pictures: no access to contacts, only to the account’s own picture; signing in again allows it', { account: account.id })
   }
-  log.info('pictures: looked up', { account: account.id, found: pictures.size, people: profiles.size, groups: groups.length })
-  return { pictures, profiles, groups, allowed, unaddressed, records }
+  log.info('pictures: looked up', { account: account.id, found: pictures.size, people: found.profiles.size, groups: groups.length })
+  return { ...found, pictures, groups }
 }
 
 /** Calls Google's People API with a token that may write contacts. */

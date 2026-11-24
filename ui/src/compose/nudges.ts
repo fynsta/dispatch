@@ -1,4 +1,4 @@
-import { addressesIn, addressIn, domainOf, entriesIn, lineWithout, localOf } from '../../../server/text/addresses.ts'
+import { addressesIn, addressIn, domainOf, entriesIn, formatPerson, lineWithout, localOf, personIn } from '../../../server/text/addresses.ts'
 import { organisationOf } from '../../../server/net/hosts.ts'
 import { oneEditApart } from '../../../server/text/typos.ts'
 import type { Contact } from '../../../server/api/people.js'
@@ -93,7 +93,7 @@ export function nudgeFor(
 
 /** `line` with the address `typed` replaced by `suggestion`, keeping any display name. */
 export const corrected = (line = '', typed: string, suggestion: string) =>
-  entriesIn(line).map((r) => (addressIn(r) !== typed ? r : /<[^>]*>\s*$/.test(r) ? r.replace(/<[^>]*>\s*$/, `<${suggestion}>`) : suggestion)).join(', ')
+  entriesIn(line).map((r) => (addressIn(r) !== typed ? r : formatPerson({ ...personIn(r), address: suggestion }))).join(', ')
 
 type Lines = Pick<Draft, 'to' | 'cc' | 'bcc'>
 

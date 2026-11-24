@@ -48,8 +48,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (composingKey(e)) return
     if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
-    if (dictation.phase !== 'idle' && e.key === 'Escape') dictation.stop()
-    else if (e.key === 'Enter' && question.trim() && !running) (ask(question.trim()), setQuestion(''))
+    if (e.key === 'Enter' && question.trim() && !running) (ask(question.trim()), setQuestion(''))
     else if (e.key === 'Escape') running ? (stopper.current?.abort(), setExchanges((l) => l.map((x) => ({ ...x, running: false })))) : onClose()
     else return
     e.preventDefault()

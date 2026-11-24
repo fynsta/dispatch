@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { TourName } from '../components/Tour'
 import { useData } from './data'
-import type { Live } from './tours'
+import type { Live, TourName } from './tours'
 
 type Now = { [K in keyof Live]: ReturnType<Live[K]> }
 
@@ -10,7 +9,7 @@ type Now = { [K in keyof Live]: ReturnType<Live[K]> }
  * the app; all are in ⌘K (`TOURS`). `now` is what its steps watch, as it is at this render.
  */
 export function useTour(now: Now) {
-  const { settings, saveSettings } = useData()
+  const { settings, addToSetting } = useData()
   const [touring, setTouring] = useState<TourName | null>(null)
   const latest = useRef(now)
   latest.current = now
@@ -24,7 +23,7 @@ export function useTour(now: Now) {
 
   // Record a taken tour so Settings stops offering it; ⌘K still lists it.
   useEffect(() => {
-    if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
+    if (touring && !settings.toursTaken?.includes(touring)) addToSetting('toursTaken', touring)
   }, [touring])
 
   return { touring, setTouring, live }

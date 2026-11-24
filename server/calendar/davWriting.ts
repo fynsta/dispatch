@@ -1,6 +1,7 @@
 // Writes to CalDAV calendars: stores the whole event resource and returns mail for the guests unless the server schedules itself.
 import * as caldav from './caldav.ts'
-import { addressedAs, addressesOf } from '../mail/identities.ts'
+import { addressedAs } from '../mail/identities.ts'
+import { ownAddresses } from './answers.ts'
 import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, organizes, splitEvent, withoutOccurrence } from './events.ts'
 import { calendarOf, readEvent, text } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'
@@ -16,8 +17,6 @@ export type Mail = { method: string; ics: string; to: Person[]; summary: string;
 
 export const meOf = (account: CalendarAccount) => ({ name: account.name ?? '', address: account.email })
 
-const ownOf = (account: CalendarAccount) => new Set(addressesOf(account))
-
 const absoluteHref = (calendar: Calendar, href: string) => new URL(href, calendar.remote).href
 
 /*
@@ -29,7 +28,7 @@ export async function davCreate(account: CalendarAccount, calendar: Calendar, dr
   const made = newEvent(draft, { organizer: meOf(account), ...(uid && { uid }) })
   const href = caldav.hrefFor(calendar.remote, made.uid)
   await caldav.put(account, href, made.ics)
-  return { uid: made.uid, href, mail: await invitations(account, calendar, made.ics, made.uid, { guests: guestsOf(made.ics, made.uid, ownOf(account)) }) }
+  return { uid: made.uid, href, mail: await invitations(account, calendar, made.ics, made.uid, { guests: guestsOf(made.ics, made.uid, ownAddresses(account)) }) }
 }
 
 export async function davUpdate(account: CalendarAccount, calendar: Calendar, resource: Target, patch: Draft, { which }: { which: Which }) {
@@ -40,7 +39,7 @@ export async function davUpdate(account: CalendarAccount, calendar: Calendar, re
     const href = caldav.hrefFor(calendar.remote, split.made.uid)
     await caldav.put(account, href, split.made.ics)
     const made = { uid: split.made.uid, href }
-    const own = ownOf(account)
+    const own = ownAddresses(account)
     if (!organizes(split.ics, resource.uid, own)) return { mail: [], made, etag }
     return {
       made,
@@ -52,7 +51,7 @@ export async function davUpdate(account: CalendarAccount, calendar: Calendar, re
     }
   }
   if (which === 'following') which = 'all'
-  const own = ownOf(account)
+  const own = ownAddresses(account)
   const before = guestsOf(resource.ics, resource.uid, own)
   const { ics, moved } = changeEvent(resource.ics, resource, patch, { which, organizer: meOf(account) })
   const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
@@ -67,7 +66,7 @@ export async function davUpdate(account: CalendarAccount, calendar: Calendar, re
 export async function davRemove(account: CalendarAccount, calendar: Calendar, resource: Target, { which, untold = [] }: { which: Which; untold?: string[] }) {
   // "This and following" shortens the event to end before the occurrence; guests get that as an update, not a cancellation.
   const ended = which === 'following' && endingBefore(resource.ics, resource)
-  const own = ownOf(account)
+  const own = ownAddresses(account)
   if (ended) {
     const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ended, { etag: resource.etag, create: false })
     if (!organizes(ended, resource.uid, own)) return { mail: [], etag }
@@ -85,7 +84,7 @@ export async function davRemove(account: CalendarAccount, calendar: Calendar, re
 
 export async function davRespond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: Answering } = {}) {
   const alone = which === 'one' && resource.repeats
-  const ics = answerIn(resource.ics, resource, ownOf(account), answer, { tell, which })
+  const ics = answerIn(resource.ics, resource, ownAddresses(account), answer, { tell, which })
   if (!ics) throw new Error(t('You are not invited to that event.'))
   const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
   const answered = (calendarOf(ics) as NonNullable<ReturnType<typeof calendarOf>>)

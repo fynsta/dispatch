@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { shown } from '../keys'
+import { untitled } from '../keys'
+import { Kbd } from './Kbd'
 import { clamp } from '../../../server/numbers.ts'
 
 /** Hover time before a tip shows (the browser's own takes about a second). */
@@ -41,7 +42,7 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
 
     function show() {
       if (!current?.isConnected || !title.trim() || document.querySelector('[role="menu"]')) return
-      const [text, keys] = title.split(/\s{2,}/)
+      const [text, keys] = untitled(title)
       setTip({ text, keys, box: current.getBoundingClientRect() })
       shown = true
     }
@@ -80,7 +81,7 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
     // Heard before the control does, as some stop clicks there, and told after it has acted. A click from the keyboard
     // has no detail. A line under the key, as a rail section's count, isn't part of it.
     function onClick(e: MouseEvent) {
-      const [text, keys] = title.split(/\s{2,}/)
+      const [text, keys] = untitled(title)
       if (e.detail && keys && current?.contains(e.target as Node)) setTimeout(() => clicked.current?.(text, keys.split('\n')[0]))
     }
 
@@ -122,7 +123,7 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
   return (
     <div ref={ref} className="tooltip" role="tooltip">
       <span>{tip.text}</span>
-      {tip.keys && <kbd>{shown(tip.keys)}</kbd>}
+      {tip.keys && <Kbd keys={tip.keys} />}
     </div>
   )
 }

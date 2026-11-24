@@ -4,7 +4,7 @@
 // are English, marked with `phrase`, and each side translates them through its own `t`.
 
 import { phrase } from '../text/i18n.ts'
-import { daysBetween, startOfDay } from '../text/dates.ts'
+import { daysBetween, isDayOf, startOfDay } from '../text/dates.ts'
 
 export type PhoneKind = 'mobile' | 'home' | 'work' | 'other'
 export type PlaceKind = 'home' | 'work' | 'other'
@@ -29,7 +29,7 @@ export function birthdayOf(text: string | null | undefined): string | null {
   const match = String(text ?? '').trim().match(/^(?:(\d{4})|--)-?(\d{2})-?(\d{2})(?:T.*)?$/)
   if (!match) return null
   const [, year, month, day] = match
-  if (!isDay(Number(month), Number(day), year && year !== '1604' ? Number(year) : null)) return null
+  if (!isDayOf(year && year !== '1604' ? Number(year) : null, Number(month), Number(day))) return null
   return `${year && year !== '1604' ? year : '-'}-${month}-${day}`
 }
 
@@ -44,13 +44,7 @@ export function birthdayParts(birthday: string): { year: number | null; month: n
 
 /** Builds a birthday from its parts; null when they aren't a real day. */
 export const birthdayFrom = ({ year = null, month, day }: { year?: number | null; month: number; day: number }): string | null =>
-  isDay(month, day, year) ? `${year ? String(year).padStart(4, '0') : '-'}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : null
-
-/** Whether the day exists in `month` of `year`; without a year, February 29 counts. */
-function isDay(month: number, day: number, year: number | null = null) {
-  if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1) return false
-  return day <= new Date(Date.UTC(year ?? 2000, month, 0)).getUTCDate()
-}
+  isDayOf(year, month, day) ? `${year ? String(year).padStart(4, '0') : '-'}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : null
 
 /** The age someone turns on their birthday in `year`; null when the birth year is unknown. */
 export const turns = (birthday: string, year: number): number | null => {

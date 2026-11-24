@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { completions, recentOf, savedOf, savedShown, splitsIn, suggested, unreadIn, viewOf, wantsPeople, filterOf, withRecent } from './searches'
+import { completions, recentOf, savedOf, savedShown, splitsIn, suggested, unreadIn, viewOf, wantsPeople, withRecent } from './searches'
 import type { SavedSearch } from '../../../server/api/settings.js'
 
 const lunch = { id: 's1', name: 'Lunch', query: 'lunch' }
@@ -29,23 +29,6 @@ describe('saved searches', () => {
     const big: SavedSearch = { ...lunch, id: 's9', name: 'Größe Straße', query: 'from:jürgen' }
     expect(suggested([big, work], 'strasse')).toEqual([big])
     expect(suggested([big, work], 'JURGEN')).toEqual([big])
-  })
-
-  it('makes a filter’s fields from a search, leaving out what a filter can’t hold', () => {
-    expect(filterOf('from:anna subject:"Q3 report" has:attachment budget "first draft"')).toEqual({
-      when: { from: 'anna', subject: 'Q3 report', attachment: true, words: 'budget "first draft"' },
-      left: [],
-    })
-    expect(filterOf('is:unread -from:ben from:anna OR from:carl before:2026-01-01')).toEqual({
-      when: { from: 'anna' },
-      left: ['is:unread', '-from:ben', 'OR', 'from:carl', 'before:2026-01-01'],
-    })
-  })
-
-  it('reads operators in any case, as search does, and has:attachments too', () => {
-    expect(filterOf('FROM:anna Subject:Q3 HAS:Attachment')).toEqual({ when: { from: 'anna', subject: 'Q3', attachment: true }, left: [] })
-    expect(filterOf('has:attachments')).toEqual({ when: { attachment: true }, left: [] })
-    expect(filterOf('IS:unread')).toEqual({ when: {}, left: ['IS:unread'] })
   })
 
   it('completes the operator typed last', () => {

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
+import { addDays, dayKey } from '../../../server/text/dates.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AutoReplyState, Filters, Folder } from '../../../server/api/mail.js'
 
@@ -50,12 +51,15 @@ describe('AutoReplySheet', () => {
     await user.click(await screen.findByLabelText('Send an auto-reply'))
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Away' } })
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Back Monday.' } })
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-24' } })
-    fireEvent.change(screen.getByLabelText('Until'), { target: { value: '2026-11-01' } })
+    await user.click(screen.getByLabelText('Only between two days'))
+    await user.click(screen.getByRole('button', { name: 'Until' }))
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Until' }), { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Until' }), { key: 'Enter' })
     await user.click(screen.getByLabelText('Only my contacts'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
-    expect(sent.find((s) => s.key === 'PUT autoreply')?.body).toEqual({ accountId: 'g', enabled: true, subject: 'Away', text: 'Back Monday.', start: '2026-10-24', end: '2026-11-01', audience: 'contacts' })
+    const today = new Date()
+    expect(sent.find((s) => s.key === 'PUT autoreply')?.body).toEqual({ accountId: 'g', enabled: true, subject: 'Away', text: 'Back Monday.', start: dayKey(today), end: dayKey(addDays(today, 8)), audience: 'contacts' })
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }), 1)
   })
 

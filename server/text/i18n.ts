@@ -38,5 +38,14 @@ export const englishOf = (key: string): string => key.slice(key.indexOf('|') + 1
 export const joined = (items: string[], locale: string | undefined, { either = false } = {}): string =>
   new Intl.ListFormat(locale, { type: either ? 'disjunction' : 'conjunction' }).format(items)
 
+/** The name of the language or region `code` in the language `shownIn`: `de` is “German” in English; undefined for a code it can't name. */
+export function nameIn(shownIn: string, type: 'language' | 'region', code: string): string | undefined {
+  try {
+    return new Intl.DisplayNames([shownIn], { type }).of(code)
+  } catch {
+    return undefined
+  }
+}
+
 /** Marks a constant as English text to be translated with `t` where it is shown; returns it unchanged. */
 export const phrase = <T extends string>(text: T): T => text

@@ -10,11 +10,10 @@ import type { Booked, Flight, Hotel, Summary } from '../api/mail.js'
 import type { Booking, CalendarEvent } from '../api/calendar.js'
 import type { TaskMail } from '../api/tasks.js'
 import * as reading from '../calendar/reading.ts'
-import { day } from '../calendar/ical.ts'
 import { writtenTo } from '../mail/written.ts'
 import { roleOf } from '../mail/folders.ts'
 import { displayName } from '../text/addresses.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, day } from '../text/dates.ts'
 
 /** Whether `folder` is, or may be, the account's spam or trash, whose mail is read for bookings only when the user opens it. */
 const inJunk = async (accountId: string, folder: string) => {

@@ -1,4 +1,4 @@
-import { named } from '../text/addresses.ts'
+import { addressKey, named } from '../text/addresses.ts'
 import { labelled } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 
@@ -14,8 +14,8 @@ export function keepSavedNames(contacts: Map<string, { name?: string | null; lab
   const was = saved
   saved = new Map(
     [...contacts].flatMap(([address, { name, labels }]) => {
-      const shown = labelled(name?.trim() ?? '', labels?.[address.toLowerCase()])
-      return shown ? [[address.toLowerCase(), shown]] : []
+      const shown = labelled(name?.trim() ?? '', labels?.[addressKey(address)])
+      return shown ? [[addressKey(address), shown]] : []
     }),
   )
   if (saved.size !== was.size || [...saved].some(([address, name]) => was.get(address) !== name)) changed()
@@ -23,6 +23,6 @@ export function keepSavedNames(contacts: Map<string, { name?: string | null; lab
 
 /** Someone a mail header names, by the name the user saved them under, else by the header's name tidied (`named`). */
 export function fromMail<P extends { name?: string; address?: string }>(person: P): P {
-  const name = person.address && saved.get(person.address.toLowerCase())
+  const name = person.address && saved.get(addressKey(person.address))
   return name ? (name === person.name ? person : { ...person, name }) : named(person)
 }

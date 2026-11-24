@@ -5,16 +5,14 @@ import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, graphUser, notConsented, odataTex
 import { accessToken } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
+import { addressKey, givenAndFamily, mailProxies } from '../text/addresses.ts'
 import { labelIn, labelled } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { graphDelta } from './changes.ts'
 import { OUTLOOK_DETAILS, outlookDetails, outlookFields } from './contactfields.ts'
 import type { ContactDetails } from './details.ts'
-import { recordId } from './duplicates.ts'
-import type { ContactRecord } from './duplicates.ts'
-import type { ContactSource, Fields, People, Profile, Unaddressed } from './sources.ts'
-import { givenAndFamily } from './vcard.ts'
-import { mailProxies } from './ldap.ts'
+import { addSaved, noPeople } from './people.ts'
+import type { ContactSource, Fields, People, Profile } from './sources.ts'
 import { asPicture, type Photo, type Picture } from './photos.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -69,33 +67,24 @@ async function people(account: Account): Promise<People> {
     contacts.push(...(await inFolder(folders[i].id)))
     folders.push(...(await all(`me/contactFolders/${encodeURIComponent(folders[i].id)}/childFolders?$select=id&$top=100`)))
   }
-  const profiles: Map<string, Profile> = new Map()
-  const unaddressed: Unaddressed[] = []
-  const records: ContactRecord[] = []
+  const found = noPeople()
   for (const contact of contacts) {
     const addresses: string[] = [...new Set((contact.emailAddresses ?? []).map((e: { address?: string }) => e.address?.toLowerCase()).filter((a: string | undefined) => a?.includes('@')) as string[])]
-    const labels = labelsOf(contact)
-    const details = outlookDetails(contact)
-    const place = { account: account.id, contact: contact.id }
-    records.push({ id: recordId(place), place, name: contact.displayName ?? '', addresses, labels, organization: contact.companyName || null, title: contact.jobTitle || null, details, photo: false, updated: contact.lastModifiedDateTime ?? null })
-    if (!addresses.length && details.birthday) unaddressed.push({ name: contact.displayName ?? '', details, place })
-    for (const address of addresses) {
-      if (profiles.has(address)) continue
-      profiles.set(address, {
-        name: contact.displayName,
-        addresses: addresses.filter((a) => a !== address),
-        labels,
-        organization: contact.companyName,
-        title: contact.jobTitle,
-        department: contact.department,
-        saved: true,
-        place,
-        details,
-      })
-    }
+    addSaved(found, {
+      place: { account: account.id, contact: contact.id },
+      name: contact.displayName ?? '',
+      addresses,
+      labels: labelsOf(contact),
+      organization: contact.companyName || null,
+      title: contact.jobTitle || null,
+      department: contact.department,
+      details: outlookDetails(contact),
+      photo: null,
+      updated: contact.lastModifiedDateTime ?? null,
+    })
   }
-  log.info('pictures: looked up Outlook contacts', { account: account.id, folders: folders.length + 1, people: profiles.size })
-  return { profiles, unaddressed, records, allowed: true }
+  log.info('pictures: looked up Outlook contacts', { account: account.id, folders: folders.length + 1, people: found.profiles.size })
+  return found
 }
 
 /** Graph finds other people by their sign-in name, which in most organisations is their address; the account itself is "me". */
@@ -176,7 +165,7 @@ function labelsOf(contact: { displayName?: string; emailAddresses?: { name?: str
   return Object.fromEntries(
     (contact.emailAddresses ?? []).flatMap(({ name: written = '', address = '' }) => {
       const label = written.toLowerCase().includes(address.toLowerCase()) ? '' : labelIn(written, name)
-      return label && address ? [[address.toLowerCase(), label]] : []
+      return label && address ? [[addressKey(address), label]] : []
     }),
   )
 }

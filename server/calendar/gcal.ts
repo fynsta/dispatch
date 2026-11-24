@@ -2,16 +2,16 @@ import { askGoogle, googlePages, ifMatch, needsAccess } from '../accounts/apis.t
 import type { Call } from '../accounts/apis.ts'
 import { staleEvent } from '../net/dav.ts'
 import { hexColor } from '../colors.ts'
-import { alarmLines, attachLine, block, calendarOf, cn, dateValue, first, stamp, wallValue } from './ical.ts'
+import { alarmLines, attachLine, calendarOf, cn, dateValue, first, stamp, wallTime, wallValue } from './ical.ts'
 import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
-import { components, contentText, escapeText } from '../text/contentlines.ts'
+import { block, components, contentText, escapeText } from '../text/contentlines.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, movedSeries, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import { bareId, midOf } from '../text/addresses.ts'
 import { hasScope } from '../accounts/oauth.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE } from '../accounts/google.ts'
 import { movedRule } from './recur.ts'
-import { DAY_MS, hereZone } from '../text/dates.ts'
+import { DAY_MS, day, hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { Resource } from './copy.ts'
@@ -265,8 +265,8 @@ export async function move(account: CalendarAccount, calendar: Calendar, { href 
 
 /** An EXDATE value as ms with its digits read as UTC, saying whether it has a time and whether that is in UTC; null for anything else. */
 function exdateOf(value: string) {
-  const m = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
-  return m && { at: Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0)), timed: Boolean(m[4]), utc: Boolean(m[7]) }
+  const read = wallTime({ name: 'EXDATE', params: {}, value })
+  return read && { at: read.wall, timed: !read.allDay, utc: value.endsWith('Z') }
 }
 
 /**
@@ -328,8 +328,8 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     const zone = master.start?.timeZone ?? draft.timeZone
     const clock = !draft.allDay && knownZone(zone) ? (zone as string) : null
     const begins = new Date(movedSeries(Date.parse(from), Date.parse(was.start), Date.parse(draft.start), clock).begins)
-    body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
-    body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, DAY_MS)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
+    body.start = draft.allDay ? { date: day(begins) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
+    body.end = draft.allDay ? { date: day(begins.getTime() + Math.max(length, DAY_MS)) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
     // The days the rule picks move by as many days as the start does, measured on the start's own clock.
     const dayOf = (instant: number) => Math.floor((clock ? clockMs(instant, clock) : instant) / DAY_MS) * DAY_MS
     const [before, after] = [dayOf(Date.parse(from)), dayOf(begins.getTime())]

@@ -1,13 +1,10 @@
 import { getSecret } from '../secrets.ts'
-import { absolute, discover, request as davRequest, responses, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../net/dav.ts'
-import { hostOf } from '../net/hosts.ts'
+import { absolute, discover, etagsOf, hrefIn, isResource, multiget, request as davRequest, responses, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../net/dav.ts'
 import { hexColor } from '../colors.ts'
-import { t } from '../text/words.ts'
 import { loginOf } from '../accounts/names.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'
 import type { CalendarRow, OccurrenceKey, Resource } from './copy.ts'
-import { escapeHtml as escape } from '../text/escape.ts'
 
 /*
  * Calendars of password accounts on a CalDAV server (RFC 4791), e.g. iCloud, Fastmail, Nextcloud. The server is found
@@ -15,9 +12,6 @@ import { escapeHtml as escape } from '../text/escape.ts'
  * Changes sync with sync-collection (RFC 6578), falling back to comparing ETags. Signs in with the account's own
  * username and password.
  */
-
-// Events fetched per calendar-multiget request.
-const BATCH = 50
 
 /** An account as stored in accounts.json; `calendar.url` is the CalDAV calendar home. */
 export type CalendarAccount = Omit<Account, 'calendar'> & { username?: string; imap?: Server; calendar?: { url: string } | null }
@@ -92,29 +86,10 @@ async function collections(account: CalendarAccount, component: string, { unname
     })
 }
 
-/** Fetches the events at `hrefs` in batches as [{ href, etag, ics }]. */
-async function fetchEvents(account: CalendarAccount, remote: string, hrefs: string[]) {
-  const found: Resource[] = []
-  for (let i = 0; i < hrefs.length; i += BATCH) {
-    const batch = hrefs.slice(i, i + BATCH)
-    const body = xml(`<c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
-      <d:prop><d:getetag/><c:calendar-data/></d:prop>${batch.map((h) => `<d:href>${escape(h)}</d:href>`).join('')}
-    </c:calendar-multiget>`)
-    const { text } = await request(account, remote, { method: 'REPORT', depth: 1, body })
-    for (const r of responses(text)) {
-      // An event the server can't return now must fail the fetch so it is retried; a 404 means it was deleted since.
-      const status = r.status?.match(/\s(\d{3})\s/)?.[1]
-      if (status && !status.startsWith('2') && status !== '404') {
-        throw new Error(t('{host} could not give one of the calendar’s events: {status}', { host: hostOf(remote), status: (r.status ?? '').replace(/^HTTP\/[\d.]+\s/, '') }))
-      }
-      const ics = textOf(r.props['calendar-data'])
-      if (ics.includes('BEGIN:VCALENDAR')) found.push({ href: r.href, etag: textOf(r.props.getetag) || null, ics })
-    }
-  }
-  return found
-}
+/** The events at `hrefs` as [{ href, etag, ics }]. */
+const fetchEvents = async (account: CalendarAccount, remote: string, hrefs: string[]): Promise<Resource[]> =>
+  (await multiget((options) => request(account, remote, options), remote, hrefs, 'calendar')).filter((r) => r.data.includes('BEGIN:VCALENDAR')).map(({ href, etag, data }) => ({ href, etag, ics: data }))
 
-const isEvent = (href: string) => !href.endsWith('/')
 
 /**
  * What changed in a calendar since its cursor. Uses sync-collection from the last token (a full fetch the first time or
@@ -138,7 +113,7 @@ async function bySync(account: CalendarAccount, remote: string, token: string | 
         removed.add(r.href)
         fetched.delete(r.href)
       }
-      for (const event of await fetchEvents(account, remote, present.map((r) => r.href).filter(isEvent))) {
+      for (const event of await fetchEvents(account, remote, present.filter(isResource).map((r) => r.href))) {
         fetched.set(event.href, event)
         removed.delete(event.href)
       }
@@ -148,11 +123,9 @@ async function bySync(account: CalendarAccount, remote: string, token: string | 
 }
 
 async function byEtags(account: CalendarAccount, calendar: Synced): Promise<Changes> {
-  const body = xml('<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>')
-  const { text } = await request(account, calendar.remote, { depth: 1, body })
-  const listed = responses(text).filter((r) => isEvent(r.href) && r.props.getetag)
+  const { listed } = await etagsOf((options) => request(account, calendar.remote, options), 'calendar')
   const known = calendar.etags ?? {}
-  const changed = listed.filter((r) => known[r.href] !== textOf(r.props.getetag)).map((r) => r.href)
+  const changed = listed.filter((r) => !r.etag || known[r.href] !== r.etag).map((r) => r.href)
   const fetched = await fetchEvents(account, calendar.remote, changed)
   const removed = Object.keys(known).filter((href) => !listed.some((r) => r.href === href))
   return { cursor: 'etags', changed: fetched, removed }
@@ -161,7 +134,7 @@ async function byEtags(account: CalendarAccount, calendar: Synced): Promise<Chan
 // --- Writing
 
 /** The URL of a new event: a file named after its UID in the calendar. */
-export const hrefFor = (remote: string, uid: string) => new URL(`${encodeURIComponent(uid.replace(/[^\w.@-]/g, '-'))}.ics`, remote.endsWith('/') ? remote : `${remote}/`).href
+export const hrefFor = (remote: string, uid: string) => hrefIn(remote, `${encodeURIComponent(uid.replace(/[^\w.@-]/g, '-'))}.ics`)
 
 /**
  * PUTs an event's iCalendar at `href`. With `create`, fails if the resource already exists (If-None-Match); with `etag`,

@@ -1,6 +1,6 @@
 import { CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { FEEDS } from '../../../server/mail/listed.ts'
+import { isFeed } from './threadFacts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useAsked } from '../useCalled'
 import type { QuickLook } from './FileViewer'
@@ -20,7 +20,7 @@ import { FileCount } from '../components/FileCard'
 import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
 import { Label } from './MessageList'
-import { subjectOf, type Thread } from './threads'
+import { newestFromOthers, subjectOf, type Thread } from './threads'
 import { t, tx } from '../i18n'
 import { describe, shortDate } from '../times'
 import { FindBar } from '../components/FindBar'
@@ -345,7 +345,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
     root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [focusId, toggled])
 
-  const answered = (picked && !focusedMessage?.draft && focusedMessage) || conversation.findLast((m) => !m.draft && !own(m.from)) || newest
+  const answered = (picked && !focusedMessage?.draft && focusedMessage) || newestFromOthers(conversation, own) || newest
   // AI reads the messages from the server, which holds no quoted ones; their replies' quotes carry them.
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
   // Translated, the subject and the one-line rows of others' messages show in the reading language too.
@@ -477,7 +477,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                           <Named person={m.from} onPerson={showSender(m)} title={m.feed && feedTitle(m)} onMenu={onPersonMenu}>
                             <strong>{senderName(m.from, own)}</strong>
                           </Named>{' '}
-                          <span className="muted">{m.accountId === FEEDS && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
+                          <span className="muted">{isFeed(m) && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
                           <SignedMark summary={m} bodies={bodies} version={safetyVersion} />
                           {byWhom.has(m.id) && (
                             <span className="muted via by">
@@ -499,7 +499,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                           {m.draft && <span className="draft-tag">{tag}</span>}
                           {quoteTag}
                         </div>
-                        {m.accountId !== FEEDS && (
+                        {!isFeed(m) && (
                           <Recipients
                             summary={m}
                             bodies={bodies}
@@ -514,7 +514,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                       </div>
                       <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : describe(new Date(m.date))}</time>
                       {/* The buttons preserve the text selection, which the reply quotes. */}
-                      {!m.draft && thread.accountId !== FEEDS && (
+                      {!m.draft && !isFeed(thread) && (
                         <span className="message-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
                           <Action className="small" icon={<Reply size={15} />} label={t('Reply to this message')} keys={key('reply')} onClick={() => replyTo('reply', m)} />
                           <Action className="small" icon={<ReplyAll size={15} />} label={t('Reply all to this message')} keys={key('reply-all')} onClick={() => replyTo('all', m)} />
@@ -569,7 +569,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
           {list.length > 1 && focusedMessage ? t('Message {n} of {count}, {who}', { n: focused + 1, count: list.length, who: heard(focusedMessage) }) : ''}
         </div>
         {/* Feed items aren't account mail and have nobody to reply to. */}
-        {thread.accountId !== FEEDS && (
+        {!isFeed(thread) && (
           <button className="reply-hint" onClick={() => (picked && answered === focusedMessage ? onReply('reply', { message: answered }) : onReply('reply'))}>
             {t('Reply to {name} …', { name: own(answered.from) ? displayName(answered.to[0] ?? {}) : displayName(answered.from) })} {key('reply') && <kbd>{key('reply')}</kbd>}
           </button>

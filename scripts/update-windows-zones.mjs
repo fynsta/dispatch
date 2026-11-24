@@ -1,8 +1,5 @@
 // Unicode CLDR's names for Windows' time zones, kept separate from Dispatch's code license.
-import { readFile } from 'node:fs/promises'
-import { fetched, sha256, writeGenerated } from './data-source.mjs'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fetched, sha256, textFrom, writeGenerated } from './data-source.mjs'
 
 const RELEASE = 'release-48'
 
@@ -14,10 +11,10 @@ export function parseWindowsZones(xml) {
   return zones
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
   const base = `https://raw.githubusercontent.com/unicode-org/cldr/${RELEASE}`
   const url = `${base}/common/supplemental/windowsZones.xml`
-  const xml = process.argv[2] ? await readFile(process.argv[2], 'utf8') : await (await fetched(url)).text()
+  const xml = await textFrom(process.argv[2], url)
   const zones = parseWindowsZones(xml)
   const license = await (await fetched(`${base}/LICENSE`)).text()
   const source = { url, sha256: sha256(xml), license: 'Unicode-3.0' }

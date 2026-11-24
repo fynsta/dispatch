@@ -9,31 +9,46 @@ export type Component = { name: string; lines: Line[]; children: Component[] }
 export function components(text: string): Component[] {
   const root: Component = { name: 'ROOT', lines: [], children: [] }
   const stack = [root]
-  // Unfold lines: a line continues on the next one that starts with a space or tab.
-  // A byte order mark and bare-CR line endings (some old producers) are accepted too.
   const lines: string[] = []
-  for (const raw of text.replace(/^\uFEFF/, '').replace(/(?:\r\n|\n|\r)[ \t]/g, '').split(/\r\n|\n|\r/)) {
+  for (const raw of unfoldedLines(text)) {
     // A QUOTED-PRINTABLE value ending in "=" continues on the next line.
     const last = lines.at(-1)
     if (last?.endsWith('=') && /;(?:ENCODING=)?QUOTED-PRINTABLE/i.test(last.split(':')[0])) lines[lines.length - 1] = last.slice(0, -1) + raw
     else if (raw.trim()) lines.push(raw)
   }
   for (const raw of lines) {
-    const line = { ...contentLine(raw), raw }
+    const read = line(raw)
     const here = (stack.at(-1) as Component)
-    if (line.name === 'BEGIN') {
-      const child: Component = { name: line.value.toUpperCase(), lines: [], children: [] }
+    if (read.name === 'BEGIN') {
+      const child: Component = { name: read.value.toUpperCase(), lines: [], children: [] }
       here.children.push(child)
       stack.push(child)
-    } else if (line.name === 'END') {
+    } else if (read.name === 'END') {
       if (stack.length > 1) stack.pop()
-    } else here.lines.push(line)
+    } else here.lines.push(read)
   }
   return root.children
 }
 
+/**
+ * The text's lines, each continued on the next ones that start with a space or tab. A byte order mark and bare-CR line
+ * endings (some old producers) are accepted too.
+ */
+export const unfoldedLines = (text: string) => text.replace(/^﻿/, '').replace(/(?:\r\n|\n|\r)[ \t]/g, '').split(/\r\n|\n|\r/)
+
+export const PRODID ='PRODID:-//Dispatch//Dispatch//EN'
+
+/** A raw content line, read. */
+export const line = (raw: string): Line => ({ ...contentLine(raw), raw })
+
+/** A component's original lines with its children, nested between BEGIN and END. */
+export const block = (c: Component): string[] => [`BEGIN:${c.name}`, ...c.lines.map((l) => l.raw), ...c.children.flatMap(block), `END:${c.name}`]
+
+/** A component as the text of its file. */
+export const written = (c: Component) => contentText(block(c))
+
 /** Splits a content line `NAME;PARAM=a;PARAM="b;c:d":value`; a colon or semicolon inside quotes belongs to the parameter. */
-export function contentLine(raw: string): Omit<Line, 'raw'> {
+function contentLine(raw: string): Omit<Line, 'raw'> {
   const parts = []
   let quoted = false
   let start = 0

@@ -1,6 +1,6 @@
 import type { Person } from '../api/mail.js'
 import { nameOf } from '../text/addresses.ts'
-import { personIn, quotedHeaderIn, trimStart } from './forwarded.ts'
+import { quotedHeaderIn, trimStart, writtenPerson } from './forwarded.ts'
 import { QUOTES, RULE_LINE, headerAt, isBlank, linesWithNodes, quoteStart, type Line } from './quoting.ts'
 import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { datesIn, timesOn } from '../text/maildates.ts'
@@ -33,7 +33,7 @@ type Begin = Omit<QuotedMail, 'sent' | 'html' | 'text'> & { line: number; end: n
 
 /** The writer of an attribution line and the date it gives before their name. */
 function attribution(line: string): Omit<Begin, 'line' | 'end'> {
-  const address = personIn(line).address
+  const address = writtenPerson(line).address
   const at = address ? line.toLowerCase().indexOf(address) : -1
   const before = (at < 0 ? line.replace(/[:：]\s*$/, '') : line.slice(0, at)).replace(/[\s<[(]*(?:mailto:)?$/i, '').replace(WROTE, ' ')
   const quoted = before.match(/"([^"]+)"\s*$/)

@@ -1,10 +1,9 @@
 import { listAccounts, type Account } from './accounts/accounts.ts'
-import { settings } from './settings.ts'
+import { isOn, settings } from './settings.ts'
 import * as identities from './mail/identities.ts'
 import { perAccount } from './accounts/peraccount.ts'
 import { badgeOf, isQuiet } from './system/notifications.ts'
 import * as cached from './mail/cacheReading.ts'
-import { feedsOn } from './feeds/source.ts'
 import { inboxOf, noisyOf, notifies, splitOf, splitsOf } from './mail/splits.ts'
 import type { Unread } from './api/desktop.js'
 import type { SavedSearch } from './api/settings.js'
@@ -70,6 +69,6 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
     shared: Object.fromEntries(listAccounts().map((a: Account) => [a.id, sharedUnseen(a)])),
     drafts,
     replies,
-    feeds: feedsOn() ? reading.unread() : {},
+    feeds: isOn('feeds') ? reading.unread() : {},
   }
 }

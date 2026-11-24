@@ -1,6 +1,5 @@
 import { readData, writeData } from '../files.ts'
-import { has } from '../text/fold.ts'
-import { matchesWords } from '../query.ts'
+import { matches as matchesQuery, matchesWords } from '../query.ts'
 import { handOver } from '../link.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Rule } from './mailbox.ts'
@@ -26,19 +25,17 @@ handOver('rules', () => ({ rules: localRules() }), { rules: {} })
 export const rulesRun = (): Marks => readData('rules-run.json', {})
 export const saveRulesRun = (marks: Marks) => writeData('rules-run.json', marks)
 
-const person = (p: Person | undefined) => `${p?.name ?? ''} <${p?.address ?? ''}>`
+const term = (key: string, value: string | undefined) => (value ? `${key}:"${value.replace(/"/g, '')}"` : '')
 
-/** Whether the filter's conditions all match a list summary. */
+/** Whether the filter's conditions all match a list summary: its from, to, subject and attachment as a search would. */
 export function matches({ when }: Pick<Rule, 'when'>, m: Message) {
+  const sender = (m.from?.address ?? '').toLowerCase()
   return (
-    (!when.from || has(person(m.from), when.from)) &&
-    (!when.sender || (m.from?.address ?? '').toLowerCase() === when.sender.toLowerCase()) &&
-    (!when.senders || when.senders.includes((m.from?.address ?? '').toLowerCase())) &&
-    (!when.to || [...(m.to ?? []), ...(m.cc ?? [])].some((p) => has(person(p), (when.to as string)))) &&
-    (!when.subject || has(m.subject, when.subject)) &&
-    // Only the snippet is available, not the full text.
-    (!when.words || matchesWords(`${m.subject} ${m.snippet}`, when.words)) &&
-    (!when.attachment || Boolean(m.attachment))
+    matchesQuery([term('from', when.from), term('to', when.to), term('subject', when.subject), when.attachment ? 'has:attachment' : ''].join(' '), m) &&
+    (!when.sender || sender === when.sender.toLowerCase()) &&
+    (!when.senders || when.senders.includes(sender)) &&
+    // Words as servers' filters read them: in the subject and text (here only its snippet), not in the people as a search does.
+    (!when.words || matchesWords(`${m.subject} ${m.snippet}`, when.words))
   )
 }
 

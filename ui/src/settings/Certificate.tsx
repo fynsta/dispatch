@@ -1,7 +1,8 @@
 import { ShieldCheck } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { call } from '../api'
 import { readFile } from '../files'
+import { useFilePicker } from '../useFilePicker'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
 import { t } from '../i18n'
@@ -28,7 +29,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   const [chosen, setChosen] = useState<File | null>(null)
   const { busy, error, setError, run } = useWork()
   const [identities, setIdentities] = useState<KeychainIdentity[]>([])
-  const file = useRef<HTMLInputElement>(null)
+  const picker = useFilePicker(([picked]) => (setChosen(picked), setError(null)), { accept: '.p12,.pfx,application/x-pkcs12', label: t('Certificate file') })
 
   // While there is no certificate, a Mac lists the Keychain's identities, those matching this address first.
   const hasNone = certificate === null
@@ -103,23 +104,12 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
               </ul>
             </>
           )}
-          <button type="button" className="ghost" onClick={() => file.current?.click()}>
+          <button type="button" className="ghost" onClick={picker.open}>
             {t('Add certificate…')}
           </button>
         </>
       )}
-      <input
-        ref={file}
-        type="file"
-        accept=".p12,.pfx,application/x-pkcs12"
-        hidden
-        aria-label={t('Certificate file')}
-        onChange={(e) => {
-          const picked = e.target.files?.[0]
-          e.target.value = ''
-          if (picked) (setChosen(picked), setError(''))
-        }}
-      />
+      {picker.input}
       {error && <p className="error small">{error}</p>}
     </div>
   )

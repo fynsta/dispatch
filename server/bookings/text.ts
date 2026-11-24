@@ -1,5 +1,6 @@
 import { parseHtmlFragment } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
+import { INVISIBLE } from '../text/patterns.ts'
 import type { Mail } from './bookings.ts'
 
 /* What every kind of booking reads a mail's text with: its lines, one per cell, paragraph or line break. */
@@ -61,7 +62,7 @@ function laidOut(html: string) {
 export function linesIn(node: Node) {
   return (node.textContent ?? '')
     .replace(/[   ]/g, ' ')
-    .replace(/[​-‍⁠﻿͏­]/g, '')
+    .replace(INVISIBLE, '')
     .split('\n')
     .map((l) => l.replace(/[ \t]+/g, ' ').trim())
     .filter(Boolean)

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { colorOf, ruleOf } from '../calendar/requested.ts'
+import { colorOf, givenName, ruleOf } from '../calendar/requested.ts'
 import * as log from '../log.ts'
 import { isDay, isTime } from '../text/dates.ts'
 import { sameName } from '../text/fold.ts'
@@ -63,7 +63,7 @@ export function changeList(id: string, given: ListFields) {
   if (typeof given.hidden === 'boolean') data().prepare('UPDATE lists SET hidden = ? WHERE id = ?').run(given.hidden ? 1 : 0, id)
   if ('name' in given) {
     if (own) data().prepare('UPDATE lists SET name = ? WHERE id = ?').run(unused(nameOf(given.name), id), id)
-    else data().prepare('UPDATE lists SET own_name = ? WHERE id = ?').run(String(given.name ?? '').trim().slice(0, 200) || null, id)
+    else data().prepare('UPDATE lists SET own_name = ? WHERE id = ?').run(givenName(given.name) || null, id)
   }
   if ('color' in given) data().prepare(`UPDATE lists SET ${own ? 'color' : 'own_color'} = ? WHERE id = ?`).run(colorOf(given.color), id)
   return lists().find((l) => l.id === id) ?? null
@@ -82,9 +82,9 @@ export function deleteList(id: string) {
 }
 
 function nameOf(name: unknown) {
-  const named = typeof name === 'string' ? name.trim() : ''
+  const named = givenName(name)
   if (!named) throw new Error(t('Give the list a name.'))
-  return named.slice(0, 200)
+  return named
 }
 
 /** `name`, unless another list on this Mac than `list` has it already. */

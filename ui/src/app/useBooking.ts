@@ -28,7 +28,7 @@ export function useBooking() {
 
   function copyBookingLink(url = bookable?.url) {
     if (!url) return
-    void toClipboard(url).then((copied) => copied && notify(t('Copied your booking link')))
+    void toClipboard(url, t('Copied your booking link'))
   }
 
   /** ⌘K → Booking links: lists the open links made from messages (recipients, expiry) so each can be closed. */

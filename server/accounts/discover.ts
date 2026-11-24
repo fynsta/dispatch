@@ -1,8 +1,9 @@
 import { resolveMx } from 'node:dns/promises'
 import { XMLParser } from 'fast-xml-parser'
-import { fetchFrom } from '../net/reach.ts'
+import { fetchFrom, unreachable } from '../net/reach.ts'
+import { siteOf } from '../net/hosts.ts'
 import { computer } from '../text/system.ts'
-import { domainOf } from '../text/addresses.ts'
+import { domainOf, GMAIL_DOMAINS, PERSONAL_MICROSOFT_DOMAINS } from '../text/addresses.ts'
 import { t } from '../text/words.ts'
 import { loginOf } from './names.ts'
 import type { Discovery, HostService, NewAccount, Server } from '../api/accounts.js'
@@ -12,10 +13,9 @@ import { HOSTS, type HostId } from './services.ts'
 const GOOGLE: Discovery = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const MICROSOFT_WORK: Discovery = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
 const MICROSOFT_PERSONAL: Discovery = { ...MICROSOFT_WORK, smtp: { host: 'smtp-mail.outlook.com', port: 587 } }
-const MICROSOFT_PERSONAL_DOMAINS = ['outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'outlook.de', 'hotmail.de']
 
 /** Whether `email` is a personal Microsoft (Outlook.com) account, which belongs to no organisation. */
-export const isPersonalMicrosoft = (email: string) => MICROSOFT_PERSONAL_DOMAINS.includes(domainOf(email))
+export const isPersonalMicrosoft = (email: string) => PERSONAL_MICROSOFT_DOMAINS.includes(domainOf(email))
 export const microsoftServers = (email: string) => (isPersonalMicrosoft(email) ? MICROSOFT_PERSONAL : MICROSOFT_WORK)
 export const googleServers = () => GOOGLE
 
@@ -23,13 +23,13 @@ export const googleServers = () => GOOGLE
 export async function discover(email: string): Promise<Discovery> {
   const domain = email.includes('@') && domainOf(email.trim())
   if (!domain) throw new Error(t('Enter your full email address.'))
-  if (['gmail.com', 'googlemail.com'].includes(domain)) return GOOGLE
-  if (MICROSOFT_PERSONAL_DOMAINS.includes(domain)) return MICROSOFT_PERSONAL
+  if (GMAIL_DOMAINS.includes(domain)) return GOOGLE
+  if (PERSONAL_MICROSOFT_DOMAINS.includes(domain)) return MICROSOFT_PERSONAL
   const mx = (await resolveMx(domain).catch(() => [])).map((record) => record.exchange.toLowerCase())
   if (mx.some((host) => host.endsWith('google.com') || host.endsWith('googlemail.com'))) return GOOGLE
   if (mx.some((host) => host.endsWith('.protection.outlook.com'))) return MICROSOFT_WORK
   // Thunderbird's provider database lists most hosts' servers, by the address's domain or its mail server's domain.
-  const mxDomain = mx[0]?.split('.').slice(-2).join('.')
+  const mxDomain = siteOf(mx[0])
   const known = (await providerServers(domain)) ?? (mxDomain ? await providerServers(mxDomain) : null)
   const imap = known?.imap ?? { host: `imap.${domain}`, port: 993 }
   const note = passwordNote(imap.host)
@@ -108,7 +108,7 @@ export function loginError(error: { code?: string; message?: string; authenticat
         : t('{host} did not start a secure connection on port {port}. SMTP usually takes 465 or 587; check the port under Server settings.', { host, port }),
       true,
     )
-  if (/ECONNREFUSED|ETIMEDOUT|CONNECT_TIMEOUT|ECONNRESET|EHOSTUNREACH|ENETUNREACH|timeout/i.test(errorText))
+  if (unreachable(error))
     return words(t('{host} did not answer on port {port}. Check the {name} server and port under Server settings, or try again in a moment.', { host, port, name }), true)
   return words(error.message ? t('{host} would not let Dispatch in: {error}', { host, error: error.message }) : t('{host} would not let Dispatch in.', { host }), true)
 }

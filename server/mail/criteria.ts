@@ -1,6 +1,7 @@
 // A search (query.ts) as the mail servers take it: an IMAP SEARCH for most hosts, Gmail's own syntax for Gmail. The copy
 // of mail answers the same search in cacheQuery.ts.
-import { ago, bytes, clauses, day, gmailLabel, isMe, SYNONYMS, type Token } from '../query.ts'
+import { ago, bytes, clauses, day, gmailLabel, isMe, isTerm, SYNONYMS, type Token } from '../query.ts'
+import { ATTACHED, BULK_HEADERS } from './messages.ts'
 import { bareId } from '../text/addresses.ts'
 import { addDays } from '../text/dates.ts'
 import type { SearchObject } from 'imapflow'
@@ -39,30 +40,25 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
     // Hosts without labels have IMAP keywords, the nearest equivalent.
     case 'label':
       return { keyword: value }
-    // A message with attachments is almost always multipart/mixed.
     case 'has':
-      return /^attachments?$/i.test(value) ? { header: { 'content-type': 'multipart/mixed' } } : null
+      return /^attachments?$/i.test(value) ? { header: { 'content-type': ATTACHED } } : null
     // IMAP has no search key for an attachment's name; it appears in the attachment part's headers, which are part of the
     // TEXT of a message with attachments.
     case 'filename':
-      return { header: { 'content-type': 'multipart/mixed' }, or: [{ text: value }] }
+      return { header: { 'content-type': ATTACHED }, or: [{ text: value }] }
     // The message with that Message-ID (how a task refers to its source mail).
     case 'rfc822msgid':
       return { header: { 'message-id': bareId(value) } }
     case 'is': {
-      // The headers isBulk (mail/messages.ts) reads; the robot senders it also counts aren't a header to search for.
-      if (value.toLowerCase() === 'bulk')
+      const is = isTerm(value)
+      // The robot senders isBulk also counts aren't a header to search for.
+      if (is?.field === 'bulk')
         return {
-          or: [
-            { header: { 'list-id': true } },
-            { header: { 'list-unsubscribe': true } },
-            ...['bulk', 'list', 'junk'].map((precedence) => ({ header: { precedence } })),
-            { header: { 'auto-submitted': true }, not: { header: { 'auto-submitted': 'no' } } },
-          ],
+          or: BULK_HEADERS.flatMap(({ name, values, not }): SearchObject[] =>
+            values ? values.map((v) => ({ header: { [name]: v } })) : [{ header: { [name]: true }, ...(not && { not: { header: { [name]: not } } }) }],
+          ),
         }
-      const flags: Record<string, SearchObject> = { unread: { seen: false }, read: { seen: true }, starred: { flagged: true }, flagged: { flagged: true } }
-      const flag = flags[value.toLowerCase()]
-      return flag ?? null
+      return is ? { [is.field === 'starred' ? 'flagged' : is.field]: is.value } : null
     }
     case 'before':
     case 'after':

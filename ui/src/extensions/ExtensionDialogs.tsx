@@ -3,7 +3,8 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { DatePicker } from '../components/DatePicker'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
-import { composingKey, keyOf, shown } from '../keys'
+import { Kbd } from '../components/Kbd'
+import { composingKey, keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useAsked } from '../useCalled'
 import { QuoteFrame } from '../compose/QuoteFrame'
@@ -53,7 +54,7 @@ function ExtensionForm({ form, onDone }: { form: Form; onDone: (values: Values |
           {note}
         </span>
         <button type="button" className="primary" disabled={!ready} onClick={submit}>
-          {form.action} <kbd>{shown('⌘↵')}</kbd>
+          {form.action} <Kbd keys="⌘↵" />
         </button>
       </div>
     </Dialog>
@@ -224,7 +225,7 @@ function ExtensionReview({ review, onDone }: { review: Review; onDone: (ids: str
       <div className="sheet-buttons">
         <span className="muted small extension-form-note">{t('Space ticks and unticks one.')}</span>
         <button type="button" className="primary danger" disabled={!ticked.length} onClick={() => onDone(ticked)}>
-          {review.action(ticked.length)} <kbd>{shown('⌘↵')}</kbd>
+          {review.action(ticked.length)} <Kbd keys="⌘↵" />
         </button>
       </div>
     </Dialog>

@@ -1,13 +1,13 @@
 import { useState, type HTMLAttributes } from 'react'
 import { dueText, late, tasksOnDay } from './tasks'
-import { colorOf } from '../calendar/calendar'
+import { colorOf } from '../placing'
 import { timed } from '../../../server/tasks/due.ts'
 import type { TaskActions, TaskData } from './taskActions'
 import { TaskMenu } from './TaskMenu'
 import { listStyle, Tick } from './TaskPage'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task } from '../../../server/api/tasks.js'
-import { dayKey } from '../../../server/text/dates.ts'
+import { dayKey, on } from '../../../server/text/dates.ts'
 import { clock } from '../times'
 
 /** Tasks drawn on their days in the calendar: the data, the actions that change them, and opening one in Tasks. */
@@ -26,7 +26,7 @@ export function takesTasks(day: Date, { data, actions }: CalendarTasks): Pick<HT
       e.preventDefault()
       e.stopPropagation()
       const at = timed(task) ? new Date(task.due!) : null
-      const due = at ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), at.getHours(), at.getMinutes()).toISOString() : dayKey(day)
+      const due = at ? on(day, 0, at.getHours(), at.getMinutes()).toISOString() : dayKey(day)
       if (due !== task.due) actions.setDue([task], due)
     },
   }

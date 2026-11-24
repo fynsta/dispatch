@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
 import { stepped } from '../listKeys'
-import { byNextBirthday, filterContacts, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
+import { byNextBirthday, correspondent, filterContacts, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
 import type { NewContactFields } from '../people/NewContact'
 import { useCalled } from '../useCalled'
 import { useDirectory } from '../people/directory'
@@ -13,19 +13,8 @@ import { workDomain } from '../../../server/text/addresses.ts'
 import type { AddressBook, ContactGroup, Correspondent, DirectoryPerson } from '../../../server/api/people.js'
 
 /** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
-const fromDirectory = (p: DirectoryPerson): Correspondent => ({
-  address: p.addresses[0],
-  name: p.name,
-  organization: p.organization,
-  title: p.title,
-  domain: null,
-  saved: false,
-  count: 0,
-  fromYou: 0,
-  fromThem: 0,
-  last: null,
-  directory: true,
-})
+const fromDirectory = (p: DirectoryPerson) =>
+  correspondent({ address: p.addresses[0], name: p.name, organization: p.organization, title: p.title, saved: false, directory: true })
 
 /**
  * People's list: everyone (fetched each time People is shown, or while a mail search wants them), what is shown of
@@ -48,9 +37,7 @@ export function usePeopleList({
   addressBooks: AddressBook[]
   showPeople: () => void
 }) {
-  const { accounts, settings, notify } = useData()
-  /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
-  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
+  const { accounts, accountIds, settings, notify } = useData()
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [contactFilter, setContactFilter] = useState('')
   const [contactFinding, setContactFinding] = useState(false)
@@ -179,7 +166,7 @@ export function usePeopleList({
     setContacts((list) =>
       !added || list?.some((c) => c.address === address)
         ? (list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
-        : [...(list ?? []), { address, name, organization: organization || null, title: null, domain: workDomain(address), saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }],
+        : [...(list ?? []), correspondent({ address, name, organization: organization || null, domain: workDomain(address), saved: true })],
     )
     setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
     if (added && inContacts) (setContactFilter(''), (pickWhenListed.current = address))

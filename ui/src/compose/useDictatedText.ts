@@ -6,6 +6,7 @@ import { addressIn } from '../../../server/text/addresses.ts'
 import type { RichText } from './Editor'
 import type { Edit } from './rich'
 import type { Writing } from './useWriteWithAi'
+import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 
@@ -37,7 +38,7 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
   // Each phrase's inserted text and position; "delete that" removes the latest while it is still there.
   const said = useRef<{ from: number; text: string }[]>([])
   const dictated = useRef<{ before: string; start: number; end: number; words: number } | null>(null)
-  const undictate = useRef<{ before: string; after: string } | null>(null)
+  const undictate = useUndoText(draft.text, setDraft)
   const [afterword, setAfterword] = useState<{ words: number; start: number; end: number } | null>(null)
 
   const d = useDictation({
@@ -49,7 +50,7 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
     onCommand: obey,
     onStart() {
       setAfterword(null)
-      undictate.current = null
+      undictate.forget()
       said.current = []
       into.current = document.activeElement === subject.current ? 'subject' : 'body'
       const area = body.current
@@ -64,7 +65,7 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
       const done = dictated.current
       dictated.current = null
       if (!done?.words) return
-      undictate.current = { before: done.before, after: latest.current.text }
+      undictate.took(done.before, latest.current.text)
       setAfterword({ words: done.words, start: done.start, end: done.end })
       if (voice?.tidy === 'always' && ai) tidy(done)
     },
@@ -107,7 +108,7 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
   }
 
   /** ⌘J right after dictating: sends the dictated text to Write with AI to clean up (fillers like "ähm") in the user's style. */
-  function tidy(done: { start: number; end: number } | null = undictate.current?.after === latest.current.text ? afterword : null) {
+  function tidy(done: { start: number; end: number } | null = undictate.standsIn(latest.current.text) ? afterword : null) {
     if (!ai || !done || done.end <= done.start) return
     setAfterword(null)
     tidyUp({ mode: 'selection', start: done.start, end: done.end, tidy: true })
@@ -115,11 +116,8 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
 
   /** ⌘Z after dictation has stopped: undoes everything it wrote, while the text is still as dictation left it. */
   function undoDictation() {
-    if (d.phase !== 'idle' || undictate.current?.after !== draft.text) return false
-    const { before } = undictate.current
-    undictate.current = null
+    if (d.phase !== 'idle' || !undictate.undo()) return false
     setAfterword(null)
-    setDraft((d) => ({ ...d, text: before }))
     return true
   }
 

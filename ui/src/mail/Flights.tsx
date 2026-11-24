@@ -1,6 +1,6 @@
 import { locale, t } from '../i18n'
-import { at, BookedFoot, bookingCode, Changed, ChangedMail, dayIn, dayOf, useBooked, type BookedCardProps } from './Booked'
-import { city, flightText } from './bookingText'
+import { BookedFoot, bookingCode, Changed, ChangedMail, useBooked, type BookedCardProps } from './Booked'
+import { at, city, dayIn, dayOf, flightText, layover } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
 import type { Flight } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
@@ -18,11 +18,7 @@ function later(flight: Flight) {
 function change(flight: Flight, next: Flight) {
   const same = flight.to.code ? flight.to.code === next.from.code : city(flight.to) === city(next.from)
   // Use the current times: those from later mail where it changed them.
-  const lands = flight.change?.arrives ?? flight.arrives
-  const leaves = next.change?.departs ?? next.departs
-  if (!same || !lands || lands.length < 16 || leaves.length < 16) return null
-  const minutes = (new Date(leaves).getTime() - new Date(lands).getTime()) / 60_000
-  return minutes > 0 && minutes < 24 * 60 ? minutes : null
+  return same ? layover(flight.change?.arrives ?? flight.arrives, next.change?.departs ?? next.departs, flight.span?.endTimeZone, next.span?.timeZone) : null
 }
 
 /** A changed time: the old one struck through and the new one below it, each with its day if the day moved. */

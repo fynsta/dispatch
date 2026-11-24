@@ -4,15 +4,12 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 npm run build
-# Apple's Reminders come through EventKit, by native/reminders.swift, which goes into the app's Resources; Info.plist
-# says why Dispatch asks for them, which macOS shows when it asks. native/keychain.swift, the helper for S/MIME keys in
-# the Keychain, native/spotlight.swift, which puts mail in Spotlight, and native/translate.swift, Apple's translation,
-# are built with it.
-npm run helper
+# The helpers for Apple's Reminders, S/MIME keys in the Keychain, Spotlight, Apple's translation and dictation, which go
+# into the app's Resources; Info.plist says why Dispatch asks for Reminders, which macOS shows when it asks.
+scripts/build-helpers.sh
 # Dispatch's actions in Shortcuts, an App Intents extension, which goes into the app's Contents/Extensions.
 scripts/build-shortcuts.sh
-# Dictation's helper for Apple's speech recognition, and whisper.cpp's server where vendor/whisper/ has one.
-scripts/build-speech.sh
+# whisper.cpp's server, where vendor/whisper/ has one.
 whisper=()
 [[ -x vendor/whisper/whisper-server ]] && whisper=(--extra-resource=vendor/whisper)
 # The notifications' sounds (server/tones.ts), loose in Resources, where macOS looks for them by name.
@@ -20,8 +17,7 @@ sounds=(ui/public/sounds/*.wav(N))
 sounds=(${sounds/#/--extra-resource=})
 share=()
 if [[ ${1:-} == --share ]]; then
-  oauth=~/Library/Application\ Support/Dispatch/oauth.json
-  [[ -f $oauth ]] || { echo "No $oauth: Google and Microsoft sign-in need it (see the README)." >&2; exit 1; }
+  source scripts/oauth.sh
   mkdir -p dist/share
   cp "$oauth" dist/share/oauth.json
   share=(--extra-resource=dist/share/oauth.json)

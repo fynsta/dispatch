@@ -3,18 +3,18 @@ import type { MouseEvent } from 'react'
 import { useContextMenu } from '../components/ContextMenu'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
-import { titled, useKey } from '../keys'
+import { labelOf, titled, useKey } from '../keys'
 import type { ContactsShown } from './contactList'
 import { moved, useReorder } from '../order'
 import type { ContactGroup } from '../../../server/api/people.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-/** People's lists in sidebar order, which the list's heading names too. */
-export const PEOPLE_LISTS: { shown: Exclude<ContactsShown, 'groups'>; label: string; icon: LucideIcon; title?: string }[] = [
-  { shown: 'all', label: phrase('Everyone'), icon: Users },
-  { shown: 'unanswered', label: phrase('Unanswered'), icon: Reply, title: phrase('Whose last message waits in your inbox for your answer') },
-  { shown: 'saved', label: phrase('Saved'), icon: Bookmark, title: phrase('The contacts saved in your accounts and address books') },
-  { shown: 'birthdays', label: phrase('Birthdays'), icon: Cake, title: phrase('Saved contacts by their next birthday') },
+/** People's lists in sidebar order, named as their shortcuts (`people-<shown>`) are. */
+const PEOPLE_LISTS: { shown: Exclude<ContactsShown, 'groups'>; icon: LucideIcon; title?: string }[] = [
+  { shown: 'all', icon: Users },
+  { shown: 'unanswered', icon: Reply, title: phrase('Whose last message waits in your inbox for your answer') },
+  { shown: 'saved', icon: Bookmark, title: phrase('The contacts saved in your accounts and address books') },
+  { shown: 'birthdays', icon: Cake, title: phrase('Saved contacts by their next birthday') },
 ]
 
 /** Key of the Groups heading in `collapsed`. */
@@ -77,10 +77,10 @@ export function PeopleSidebar({
         <NavItem
           key={s.shown}
           icon={s.icon}
-          label={t(s.label)}
+          label={labelOf(`people-${s.shown}`)}
           count={counts[s.shown]}
           current={shown === s.shown}
-          title={titled(s.title ? t(s.title) : t(s.label), key(`people-${s.shown}`))}
+          title={titled(s.title ? t(s.title) : labelOf(`people-${s.shown}`), key(`people-${s.shown}`))}
           onClick={() => onShow(s.shown)}
         />
       ))}

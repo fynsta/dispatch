@@ -3,9 +3,6 @@ import { decodedUri } from '../net/hosts.ts'
 /** The fields a mailto: link fills in (RFC 6068). */
 export type MailLink = { to: string; cc: string; bcc: string; subject: string; body: string }
 
-/** The address of a value written as `mailto:…` or bare, as iCalendar and vCard name people: trimmed and in lower case. */
-export const mailtoAddress = (value: string) => value.trim().replace(/^mailto:/i, '').trim().toLowerCase()
-
 export function parseMailto(url: string): MailLink {
   const [path, search = ''] = url.replace(/^mailto:/i, '').split(/\?(.*)/s)
   const link: MailLink = { to: decodedUri(path), cc: '', bcc: '', subject: '', body: '' }

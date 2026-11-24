@@ -7,9 +7,6 @@ import type { StreamPart } from '../../server/api/ai.js'
 import type { Summary } from '../../server/api/mail.js'
 import type { All, Answer, Args, At, Body, Lines, Params, Streams } from '../../server/api/routes.js'
 
-/** Contacts, shown in the sidebar as a view of its own beside the accounts and feeds. */
-export const CONTACTS = 'contacts'
-
 // The window that opens the UI passes the server's token once in the URL; it is kept for the session and removed from the address.
 const token = new URLSearchParams(location.search).get('token') ?? sessionStorage.getItem('token') ?? ''
 sessionStorage.setItem('token', token)
@@ -46,19 +43,24 @@ async function request(route: keyof All, url: string, { json, bytes, signal }: {
   })
   if (response.ok) return response
   const data = await response.json().catch(() => ({}))
-  // Extra error fields: `access` means Google or Microsoft hasn't granted the permission yet (signing in again for
-  // `permission` may fix it, for `accountId` when several accounts could be asked). `servers` means the server being
-  // added is missing or doesn't answer, so its settings need checking. `privacy` means macOS refused and only System
-  // Settings → Privacy & Security can allow it now. `needs` is what must happen before dictation can start.
-  throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), {
-    access: data.access as Account['kind'] | undefined,
-    permission: data.permission as string | undefined,
-    accountId: data.accountId as string | undefined,
-    servers: data.servers as boolean | undefined,
-    privacy: data.privacy as boolean | undefined,
-    needs: data.needs as string | undefined,
-  })
+  const fields: Omit<ServerError, keyof Error> = {
+    access: data.access,
+    permission: data.permission,
+    accountId: data.accountId,
+    servers: data.servers,
+    privacy: data.privacy,
+    needs: data.needs,
+  }
+  throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), fields)
 }
+
+/**
+ * The server's error with what it says beyond its message. `access`: Google or Microsoft hasn't granted the permission
+ * yet (signing in again for `permission` may fix it, for `accountId` when several accounts could be asked). `servers`:
+ * the server being added is missing or doesn't answer, so its settings need checking. `privacy`: macOS refused and only
+ * System Settings → Privacy & Security can allow it now. `needs`: what must happen before dictation can start.
+ */
+export type ServerError = Error & { access?: Account['kind']; permission?: string; accountId?: string; servers?: boolean; privacy?: boolean; needs?: string }
 
 /** A route's path with its `:params` filled in, plus the query string when `asked` is given. */
 function address(route: keyof All, params: Record<string, string> = {}, asked?: Record<string, string | number | undefined>) {
@@ -140,15 +142,15 @@ export const openSession = () => call('POST /api/session').catch(() => {})
 export const taskFileUrl = (id: string) => urlOf('GET /api/tasks/files/:file', { file: id })
 
 export const attachmentUrl = (m: Summary, index: number) =>
-  urlOf('GET /api/attachment', { account: m.accountId, folder: m.folder, uid: String(m.uid), index: String(index) })
+  urlOf('GET /api/attachment', { ...messageAsked(m), index: String(index) })
 
 /** A picture of an attachment's first page, which only the app makes. */
 export const thumbnailUrl = (m: Summary, index: number) =>
-  urlOf('GET /api/thumbnail', { account: m.accountId, folder: m.folder, uid: String(m.uid), index: String(index) })
+  urlOf('GET /api/thumbnail', { ...messageAsked(m), index: String(index) })
 
 /** Fetches a message as an .eml file before saving, so a failure shows its error instead of being saved as a file; named by the server after the subject. */
 export async function emlFile(m: Summary): Promise<{ blob: Blob; name: string }> {
-  const response = await request('GET /api/eml', urlOf('GET /api/eml', { account: m.accountId, folder: m.folder, uid: String(m.uid) }))
+  const response = await request('GET /api/eml', urlOf('GET /api/eml', messageAsked(m)))
   const disposition = response.headers.get('content-disposition') ?? ''
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
   const name = encoded ? decodeURIComponent(encoded) : (/filename="([^"]*)"/i.exec(disposition)?.[1] ?? 'Message.eml')
@@ -192,3 +194,6 @@ export const settingsFileUrl = () => urlOf('GET /api/settings/file')
 export const events = (window?: string) => new EventSource(urlOf('GET /api/events', window ? { window } : mainWindow ? { main: mainWindow } : {}))
 
 export const itemOf = (m: Pick<Summary, 'accountId' | 'folder' | 'uid' | 'messageId'>) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
+
+/** Where a message is, as the routes that read one ask for it in their query. */
+export const messageAsked = (m: Pick<Summary, 'accountId' | 'folder' | 'uid'>) => ({ account: m.accountId, folder: m.folder, uid: String(m.uid) })

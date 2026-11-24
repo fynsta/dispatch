@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
-import { CONTACTS } from '../api'
-import { FEEDS } from '../../../server/mail/listed.ts'
+import { mailAccountOf } from './sections'
 import { accountName } from '../../../server/accounts/names.ts'
 import { folderAt, folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
@@ -31,12 +30,10 @@ export function useSearches({
 }) {
   const { accounts, accountOf, settings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
   const { setOverlay } = useScreen()
-  const { view, setView, show, search, searchText } = useView()
+  const { view, inFeeds, inContacts, setView, show, search, searchText } = useView()
   const { setReading } = useList()
   const searches = settings.searches ?? []
   const shownSaved = savedShown(searches, view, search)
-  const inFeeds = view.account === FEEDS
-  const inContacts = view.account === CONTACTS
   const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list }, refreshUnread)
 
   /** Puts a saved search before or after another, as dragged among an inbox's splits. */
@@ -102,7 +99,8 @@ export function useSearches({
    */
   function openSaved(saved: SavedSearch) {
     const savedView = viewOf(saved)
-    const accountGone = savedView.account && savedView.account !== FEEDS && !accountOf(savedView.account)
+    const account = mailAccountOf(savedView)
+    const accountGone = account && !accountOf(account)
     setReading(false)
     if (saved.split && !accountGone && splitsIn(searches, savedView).includes(saved)) return show({ ...savedView, split: saved.id })
     setView(accountGone ? {} : savedView)
@@ -111,7 +109,8 @@ export function useSearches({
 
   /** Opens the new-filter sheet for the accounts a search covers, prefilled with its query. */
   function filterIn(where: { account?: string; query: string }) {
-    const accountIds = where.account && where.account !== FEEDS && where.account !== CONTACTS ? [where.account] : (accounts ?? []).map((a) => a.id)
+    const account = mailAccountOf(where)
+    const accountIds = account ? [account] : (accounts ?? []).map((a) => a.id)
     setOverlay({ name: 'new-filter', accountIds, query: where.query })
   }
 

@@ -2,7 +2,7 @@ import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
-import { addressKey } from '../text/addresses.ts'
+import { addressKey, mostOften } from '../text/addresses.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { GROUP_MEMBERS_SCOPES, odataText, PEOPLE_SCOPE } from '../accounts/graph.ts'
 import { everyOwnAddress } from '../mail/identities.ts'
@@ -35,9 +35,11 @@ export async function groupAddresses() {
   if (!servers) asked.set(0, (servers = findGroupAddresses(() => asked.delete(0))))
   let mail = learnt.get(0)
   if (!mail) learnt.set(0, (mail = fromMail().catch((error) => (log.warn('groups: could not learn groups from mail', { error }), []))))
-  const found = [...(await servers), ...(await mail)]
-  return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
+  return byAddressOnce([...(await servers), ...(await mail)])
 }
+
+/** The groups with an address, each address once, by the first that has it. */
+const byAddressOnce = (found: FoundGroup[]) => found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
 
 /** Invalidates the groups learnt from mail. */
 export const mailChanged = () => void learnt.clear()
@@ -50,11 +52,10 @@ onSignedInAgain(forgetGroupAddresses)
 /** Group addresses of the Microsoft accounts and directories; `failed` is called when a source couldn't be asked, so the result is retried soon. */
 async function findGroupAddresses(failed: () => unknown) {
   const microsoft = listAccounts().filter((a) => a.kind === 'microsoft' && !a.via)
-  const found: FoundGroup[] = [
+  return byAddressOnce([
     ...(await Promise.all(microsoft.map((a) => microsoftGroups(a).catch((error) => (log.warn('groups: could not ask Microsoft for groups', { account: a.id, error }), failed(), []))))).flat(),
     ...(await addressBooks.directoryGroups().catch(() => (failed(), []))).map(({ book, ...g }) => ({ ...g, kind: 'directory' as const })),
-  ]
-  return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
+  ])
 }
 
 /** Group addresses learnt from the cached mail of every account (see `learntGroups`). */
@@ -69,21 +70,21 @@ async function fromMail() {
  * and Bcc mail from a single sender don't count. `messages` come from cached.correspondence, `own` is the user's addresses.
  */
 export function learntGroups(messages: ReturnType<typeof cached.correspondence>, own: Set<string>): FoundGroup[] {
-  const seen = new Map<string, { senders: Set<string>; names: Map<string, number> }>() // address → its senders and the display names used for it
+  const seen = new Map<string, { senders: Set<string>; names: string[] }>() // address → its senders and the display names used for it
   for (const m of messages) {
     const from = m.from?.address?.toLowerCase()
     if (!from || own.has(from) || m.to.some((p) => own.has(p.address))) continue
     for (const p of m.to) {
       if (p.address === from) continue
-      const entry = seen.get(p.address) ?? { senders: new Set(), names: new Map() }
+      const entry = seen.get(p.address) ?? { senders: new Set(), names: [] }
       entry.senders.add(from)
-      if (p.name) entry.names.set(p.name, (entry.names.get(p.name) ?? 0) + 1)
+      entry.names.push(p.name)
       seen.set(p.address, entry)
     }
   }
   return [...seen]
     .filter(([, e]) => e.senders.size >= 2)
-    .map(([address, e]) => ({ address, name: [...e.names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '', kind: 'learnt', size: null }))
+    .map(([address, e]) => ({ address, name: mostOften(e.names), kind: 'learnt', size: null }))
 }
 
 /** The groups from Graph's /me/people; empty until People.Read is allowed. */

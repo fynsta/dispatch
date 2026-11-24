@@ -39,12 +39,15 @@ export function stayEvents(from: number, to: number, stays: Parameters<typeof ma
     if (!found.allDay) return []
     const booked = bookingEvent(found)
     if (stays.some((stay) => matchesStay(stay, found.summary, booked, true))) return [{ name: found.summary, event: booked }]
-    const name = stayOf(found.summary)
+    const name = titledName(TITLES.hotels, found.summary)
     return name ? [{ name, event: booked }] : []
   })
 }
 
-const TITLES: Record<string, string> = { trains: 'trainTo', buses: 'busTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
+type Titled = { kind: 'flights' | 'hotels' | 'trains' | 'buses' | 'restaurants' | 'appointments'; name: string }
+
+/** The title pattern (see languages.ts) Gmail names each kind of booking's event by. */
+const TITLES: Record<string, string> = { hotels: 'stay', trains: 'trainTo', buses: 'busTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
 
 /** Tickets have no title pattern: Gmail names the event after the game or concert itself, so it is matched to `booked`. */
 export function bookedEvents(kind: string, from: number, to: number, booked: object[] = []) {
@@ -55,14 +58,6 @@ export function bookedEvents(kind: string, from: number, to: number, booked: obj
   })
 }
 
-export const stayOf = (summary: Title) => titledName('stay', summary)
-export const trainOf = (summary: Title) => titledName(TITLES.trains, summary)
-export const busOf = (summary: Title) => titledName(TITLES.buses, summary)
-export const tableOf = (summary: Title) => titledName(TITLES.restaurants, summary)
-export const appointmentOf = (summary: Title) => titledName(TITLES.appointments, summary)
-
-type Titled = { kind: 'flights' | 'hotels' | 'trains' | 'buses' | 'restaurants' | 'appointments'; name: string }
-
 /**
  * The booking an event's title says it is, as Gmail titles them, with what the title names: a flight's airline and
  * number ("QR 124"), the hotel (of an all-day event only), the station or place. Null when it books nothing.
@@ -70,10 +65,9 @@ type Titled = { kind: 'flights' | 'hotels' | 'trains' | 'buses' | 'restaurants' 
 export function titledBooking({ summary, allDay }: { summary: Title; allDay: boolean }): Titled | null {
   const flight = flightOf(summary)
   if (flight) return { kind: 'flights', name: flight.join(' ') }
-  const readers = [['hotels', allDay ? stayOf : () => null], ['trains', trainOf], ['buses', busOf], ['restaurants', tableOf], ['appointments', appointmentOf]] as const
-  for (const [kind, nameOf] of readers) {
-    const name = nameOf(summary)
-    if (name) return { kind, name }
+  for (const [kind, feature] of Object.entries(TITLES)) {
+    const name = (allDay || kind !== 'hotels') && titledName(feature, summary)
+    if (name) return { kind: kind as Titled['kind'], name }
   }
   return null
 }

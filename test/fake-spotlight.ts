@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * A stand-in for dispatch-spotlight (native/spotlight.swift), for tests and demos, which may not put mail into the user's
+ * A stand-in for dispatch-spotlight (native/spotlight/), for tests and demos, which may not put mail into the user's
  * own Spotlight: the same commands, kept in a JSON file that DISPATCH_FAKE_SPOTLIGHT names, { items: { id: item } }.
  * `find` looks in the subjects and the text, as Spotlight would.
  *

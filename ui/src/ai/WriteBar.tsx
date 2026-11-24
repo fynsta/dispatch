@@ -36,8 +36,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying 
     if (composingKey(e)) return
     const quick = rewriting && (e.metaKey || e.ctrlKey) ? QUICK[Number(e.key) - 1] : undefined
     if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
-    if (dictation.phase !== 'idle' && e.key === 'Escape') dictation.stop()
-    else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !running) onAsk(instruction)
+    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !running) onAsk(instruction)
     else if (quick && !running) onAsk(quick)
     else if (e.key === 'Escape') onClose()
     // Other keys, such as ⌘↵, fall through to the composer.

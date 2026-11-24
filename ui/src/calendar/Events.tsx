@@ -4,14 +4,15 @@ import { accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { Ask, Confirm, type Answer } from '../components/Confirm'
 import type { Command } from '../components/Palette'
-import { calendarName, colorOf } from './calendar'
+import { calendarName } from './calendar'
+import { colorOf } from '../placing'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
 import { EventEditor } from './EventEditor'
-import { defaultCalendar, remember, writableOf, type Pending } from './eventDrafts'
+import { defaultCalendar, NO_CALENDAR, notesOf, remember, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
-import { bookingText } from '../mail/bookingText'
+import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
@@ -53,7 +54,6 @@ export type EventActions = {
   makeAll: (drafts: Partial<EventDraft>[], account: string) => void
 }
 
-const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
 // Confirmation prompts for changing or answering repeating events, by action.
 const ASKS = {
   delete: phrase('Delete {event}?'),
@@ -167,11 +167,10 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     ...eventDraft(event, event.booked),
   })
   const organizerOf = (event: CalendarEvent) => displayName(event.organizer ?? {}) || t('its organizer')
-  // Loads an event with its booking mail; if the event has no description, the mail supplies it (Gmail's own events carry only a "hidden by Google" note).
   const opened = (id: string): Promise<Opened> =>
     call('GET /api/event', { id }).then((event) =>
       call('GET /api/event/booking', { id })
-        .then((booked) => (booked ? { ...event, booked, description: event.description || bookingText(booked) } : event))
+        .then((booked) => (booked ? { ...event, booked, description: notesOf(event, booked) } : event))
         .catch(() => event),
     )
 
@@ -183,7 +182,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .catch((e) => (failed(t('The event was not moved'))(e), false)),
     ).then(Boolean)
 
-  const noCalendar = () => notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')))
+  const noCalendar = () => notify(shown(t(NO_CALENDAR)))
 
   const actions: EventActions = {
     create: (draft, editor) => {
@@ -239,7 +238,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     answer: (o, answer, tell = true) =>
       which(o, answer, (w) =>
         call('POST /api/event/answer', { id: o.id, answer, tell, which: w === 'one' ? 'one' : 'all' })
-          .then(() => notify(t(SAID[answer], { event: named(o) })))
+          .then(() => notify(t(answerOf(answer)!.saidTo, { event: named(o) })))
           .catch(failed(t('The invitation was not answered'))),
       ),
     move: (o, start, end, allDay = false) => {

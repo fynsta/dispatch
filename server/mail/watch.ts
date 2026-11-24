@@ -3,9 +3,8 @@ import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import { about, connection, logOut, opened, pack, type MailAccount } from './imap.ts'
-import { BODY_MOST, bodyText, htmlOf, summaries } from './messages.ts'
+import { htmlOf, summaries, textAndHead } from './messages.ts'
 import type { FetchMessageObject, ImapFlow } from 'imapflow'
-import { headOf } from '../text/mime.ts'
 import { BODY, SUMMARY, type Listed } from './finding.ts'
 
 type Watcher = { client: ImapFlow | null; timer: scheduler.Loop | undefined; failures: number; known: number | null; validity: string | null }
@@ -108,8 +107,9 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: List
     const bodies = new Map<number, string>(uids.map((uid) => [uid, '']))
     const headers = new Map<number, string>()
     for (const m of await client.fetchAll(pack(uids), BODY, { uid: true })) {
-      bodies.set(m.uid, (await bodyText(m)).slice(0, BODY_MOST))
-      headers.set(m.uid, headOf(m.headers?.toString() ?? ''))
+      const kept = await textAndHead(m)
+      bodies.set(m.uid, kept.body)
+      headers.set(m.uid, kept.headers)
     }
     cache.putBodies(account.id, 'INBOX', bodies)
     cache.putHeaders(account.id, 'INBOX', headers)

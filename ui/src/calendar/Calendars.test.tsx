@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { calendarName, colorOf } from './calendar'
+import { calendarName } from './calendar'
+import { colorOf } from '../placing'
 import { CalendarSettings } from './Calendars'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'

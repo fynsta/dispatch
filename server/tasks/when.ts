@@ -1,8 +1,8 @@
 // When tasks are due: reminder times, tasks due today and this morning, and the next occurrence of a repeating task.
-import { dateValue } from '../calendar/ical.ts'
-import { parseRule, walls } from '../calendar/recur.ts'
+import { localInstant } from '../calendar/ical.ts'
+import { parseRule, untilOf, walls } from '../calendar/recur.ts'
 import { clamped } from '../calendar/rrule.ts'
-import { DAY_MS, dayKey, dayOf } from '../text/dates.ts'
+import { DAY_MS, day, dayKey, dayOf, minutesOfWall } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { data, type TypedRow } from './db.ts'
 import { dueDayKey, isDueBy, timed } from './due.ts'
@@ -33,10 +33,10 @@ export function dueToday(now = new Date()) {
  * was asleep or Dispatch closed at `at`, it is sent later that day.
  */
 export function morningDue(at: unknown, now = new Date()) {
-  const [hours, minutes] = String(at).split(':').map(Number)
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return false
+  const minutes = minutesOfWall(String(at))
+  if (!Number.isInteger(minutes)) return false
   const time = new Date(now)
-  time.setHours(hours, minutes, 0, 0)
+  time.setHours(0, minutes, 0, 0)
   const today = dayKey(now)
   if (now < time || (data().prepare("SELECT value FROM meta WHERE key = 'morning'").get() as { value: string } | undefined)?.value === today) return false
   data().prepare("INSERT INTO meta (key, value) VALUES ('morning', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(today)
@@ -57,8 +57,7 @@ export function wallOf(due: string, typed?: string | null) {
 }
 
 export function fromWall(wall: number, timed: boolean) {
-  const utc = new Date(wall)
-  const at = new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds())
+  const at = new Date(localInstant(wall))
   return timed ? at.toISOString() : dayKey(at)
 }
 
@@ -75,18 +74,9 @@ export function nextRepeat(due: string | null, rule: string, now = new Date(), t
   const today = dayKey(now)
   const atTime = timed({ due })
   const start = wallOf(due ?? today, typed)
-  const kept = clamped(rule, new Date(start).toISOString().slice(0, 10))
+  const kept = clamped(rule, day(start))
   const parsed = parseRule(kept)
-  // For a timed task, an UNTIL with a time ends the rule at that time (an instant when it ends in Z, else a wall time).
-  // A date-only UNTIL, or any UNTIL on a day-only task, ends the rule after that day.
-  const until = parsed.until?.slice(0, 8)
-  const at = atTime ? parsed.until?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/) : null
-  const limit = at && Date.UTC(+at[1], +at[2] - 1, +at[3], +at[4], +at[5], +at[6])
-  const ends = (wall: number) => {
-    if (!until) return false
-    if (!at) return dateValue(wall) > until
-    return (at[7] ? Date.parse(fromWall(wall, true)) : wall) > (limit as number)
-  }
+  const ends = untilOf(parsed.until, { wall: start, allDay: !atTime, instant: localInstant })
   let seen = 0
   for (const wall of walls(parsed, start, Math.max(start, wallOf(today)) + 2000 * 366 * DAY_MS, ends)) {
     if (seen++ === 0) continue

@@ -4,7 +4,8 @@ import { nextBirthday } from '../../../server/contacts/details.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { daysBetween } from '../../../server/text/dates.ts'
 import { locale, t, tn } from '../i18n'
-import { commandHeld, shown as keyShown, titled, useKey } from '../keys'
+import { commandHeld, labelOf, titled, useKey } from '../keys'
+import { Kbd } from '../components/Kbd'
 import { useListKeys } from '../listKeys'
 import { dayText, monthText, shortDate } from '../times'
 import { Action } from '../components/Action'
@@ -14,13 +15,11 @@ import { Empty } from '../components/EmptyArt'
 import { FindButton, FindField } from '../components/FindField'
 import { SectionHead } from '../components/SectionHead'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
-import { PEOPLE_LISTS } from './PeopleSidebar'
 import type { ContactRow, ContactsShown } from './contactList'
 
-/** The heading of a list of People: the section's name over everyone, else the list's as the sidebar has it. */
+/** The heading of a list of People: the section's name over everyone, else the list's, named as its shortcut is. */
 function headingOf(shown: ContactsShown) {
-  const list = shown === 'all' ? undefined : PEOPLE_LISTS.find((l) => l.shown === shown)
-  return list ? t(list.label) : t('People')
+  return shown === 'all' || shown === 'groups' ? t('People') : labelOf(`people-${shown}`)
 }
 
 /** The heading a row is listed under: by recency of the last mail (today, this week, ...) or by the name's first letter. */
@@ -190,7 +189,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
             <button className="contacts-search-all" onClick={() => onSearchAll(filter.trim())}>
               <Search size={15} />
               <span>{t('Search all mail for “{text}”', { text: filter.trim() })}</span>
-              <kbd>{keyShown('⌘↵')}</kbd>
+              <Kbd keys="⌘↵" />
             </button>
           )}
         </div>

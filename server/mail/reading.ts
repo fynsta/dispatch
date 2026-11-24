@@ -17,7 +17,7 @@ import { invitationOf, inviteOf, meetingAsk } from './invitations.ts'
 import { listOf } from './lists.ts'
 import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
-import { fileName } from '../text/filenames.ts'
+import { messageFileName } from '../text/filenames.ts'
 import { t } from '../text/words.ts'
 import { deceptiveLinks, hintsOf, spamHintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
@@ -202,7 +202,7 @@ export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bo
       filename:
         a.filename ??
         (bounce && isOriginal(a)
-          ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml', t('Message'))
+          ? messageFileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml', t)
           : attachmentName(a, a.index)),
     }))
 }
@@ -212,7 +212,7 @@ export function attachmentName(a: Pick<Attachment, 'filename' | 'contentType' | 
   if (a.filename) return a.filename
   if (/^message\/rfc822$/i.test(a.contentType) && a.content) {
     const subject = headerIn(headOf(a.content.toString('utf8')), 'subject')
-    return fileName(subject && libmime.decodeWords(subject), 'eml', t('Message'))
+    return messageFileName(subject && libmime.decodeWords(subject), 'eml', t)
   }
   return `attachment-${index + 1}`
 }

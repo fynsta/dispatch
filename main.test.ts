@@ -1134,15 +1134,6 @@ describe('dictation’s microphone', () => {
     expect(fake.systemPreferences.askForMediaAccess).not.toHaveBeenCalled()
   })
 
-  it('opens the system’s settings for the microphone, or on a Mac for speech recognition', async () => {
-    await launch()
-    fake.options.desktop.microphoneSettings('recognition')
-    expect(fake.shell.openExternal).toHaveBeenLastCalledWith(expect.stringContaining('Privacy_SpeechRecognition'))
-    await launch({ system: 'win32' })
-    fake.options.desktop.microphoneSettings('microphone')
-    expect(fake.shell.openExternal).toHaveBeenLastCalledWith('ms-settings:privacy-microphone')
-  })
-
   it('lets only Dispatch’s own page have the microphone, and nothing else of the kind', async () => {
     await launch()
     const ask = (url, mediaTypes) => new Promise((resolve) => fake.session.asked(null, 'media', resolve, { requestingUrl: url, mediaTypes }))

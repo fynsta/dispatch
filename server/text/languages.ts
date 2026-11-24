@@ -66,6 +66,7 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
     const tag = m[1].toLowerCase()
     if (VOCABULARY[tag]) found.add(tag)
   }
+  // Not html.ts's textFromHtml: the window reads this module, and that one brings the HTML parser with it.
   const visible = String(text ?? '').trim()
     ? String(text).slice(0, 32_000)
     : String(html || '')

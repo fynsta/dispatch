@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isRobot } from '../text/addresses.ts'
+import { addressKey, isRobot } from '../text/addresses.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { DuplicateGroup } from '../api/people.js'
@@ -116,7 +116,7 @@ const undone = new Map<string, Link[]>()
 
 /** Stops syncing the saved contact with `address` with its copies in other accounts; they stay as they are and aren't offered as duplicates again. */
 export async function stopSyncing(address: string) {
-  address = address.trim().toLowerCase()
+  address = addressKey(address)
   const linkedOnes = (await savedRecords()).filter((r) => r.addresses.includes(address) && linkedWith(r.id).length)
   for (const r of linkedOnes) {
     const ids = unlink(r.id)

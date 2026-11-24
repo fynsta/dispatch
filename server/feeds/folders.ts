@@ -1,9 +1,7 @@
 // The folders feeds are grouped in, made in the sidebar or brought by OPML.
 import { t } from '../text/words.ts'
+import { sameName } from '../text/fold.ts'
 import { data, feedOf, inTransaction } from './store.ts'
-
-// The prefix of a feed folder's path.
-export const FOLDER = 'folder:'
 
 export const folderNames = () => (data().prepare('SELECT name FROM folders').all() as { name: string }[]).map((f) => f.name)
 
@@ -17,19 +15,24 @@ export function moveToFolder(id: string, folder: string | null) {
 
 const folderName = (name: string | null | undefined) => String(name ?? '').replace(/\s+/g, ' ').trim() || null
 
+/** The stored spelling of the folder `name` names, if there is one. */
+const storedName = (name: string) => folderNames().find((n) => sameName(n, name))
+
 /** The stored spelling of folder `name`, creating the folder if needed; null for an empty name. */
 export function keepFolder(name: string | null | undefined) {
   const named = folderName(name)
   if (!named) return null
-  data().prepare('INSERT OR IGNORE INTO folders (name) VALUES (?)').run(named)
-  return (data().prepare('SELECT name FROM folders WHERE name = ?').get(named) as { name: string }).name
+  const stored = storedName(named)
+  if (stored) return stored
+  data().prepare('INSERT INTO folders (name) VALUES (?)').run(named)
+  return named
 }
 
 /** Creates an empty folder and returns its name. */
 export function addFolder(name: string) {
   const named = folderName(name)
   if (!named) throw new Error(t('A folder needs a name.'))
-  if (data().prepare('SELECT 1 FROM folders WHERE name = ?').get(named)) throw new Error(t('There is already a folder named {name}.', { name: named }))
+  if (storedName(named)) throw new Error(t('There is already a folder named {name}.', { name: named }))
   return inTransaction(() => (keepFolder(named) as string))
 }
 
@@ -38,10 +41,9 @@ export function renameFolder(from: string, to: string) {
   const named = folderName(to)
   if (!named) throw new Error(t('A folder needs a name.'))
   return inTransaction(() => {
-    const oldName = (data().prepare('SELECT name FROM folders WHERE name = ?').get(from) as { name: string } | undefined)?.name
+    const oldName = storedName(from)
     if (!oldName) throw new Error(t('There is no folder named {name}.', { name: from }))
-    // Only the letter case changed: same folder, new spelling.
-    if (oldName.toLowerCase() === named.toLowerCase()) data().prepare('UPDATE folders SET name = ? WHERE name = ?').run(named, oldName)
+    if (sameName(oldName, named)) data().prepare('UPDATE folders SET name = ? WHERE name = ?').run(named, oldName)
     else data().prepare('DELETE FROM folders WHERE name = ?').run(oldName)
     const newName = (keepFolder(named) as string)
     data().prepare('UPDATE feeds SET folder = ? WHERE folder = ?').run(newName, oldName)
@@ -52,8 +54,7 @@ export function renameFolder(from: string, to: string) {
 /** Deletes a folder; its feeds stay, in no folder. */
 export function deleteFolder(name: string) {
   inTransaction(() => {
-    // Folder names are case-insensitive, but feeds hold the spelling the folder was created with.
-    const kept = (data().prepare('SELECT name FROM folders WHERE name = ?').get(name) as { name: string } | undefined)?.name ?? name
+    const kept = storedName(name) ?? name
     data().prepare('UPDATE feeds SET folder = NULL WHERE folder = ?').run(kept)
     data().prepare('DELETE FROM folders WHERE name = ?').run(kept)
   })

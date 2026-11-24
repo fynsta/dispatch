@@ -149,6 +149,51 @@ export async function syncedOrByEtags<T>(cursor: string | null, bySync: (token: 
   }
 }
 
+type Ask = (options: RequestOptions) => Promise<{ text: string; url: string }>
+
+/** Whether a listed response is a resource, such as an event or a card, rather than a collection. */
+export const isResource = (r: { href: string; props: Props }) => !r.href.endsWith('/') && !(r.props.resourcetype && 'collection' in Object(r.props.resourcetype))
+
+/** The resources in the collection `ask` asks, with their ETags, null where the server gives none; `url` is where it answered from. */
+export async function etagsOf(ask: Ask, what: 'calendar' | 'contacts') {
+  const { text, url } = await ask({ depth: 1, body: xml('<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>') })
+  return { url, listed: responses(text, what).filter(isResource).map((r) => ({ href: r.href, etag: textOf(r.props.getetag) || null })) }
+}
+
+const MULTIGET = {
+  calendar: { report: 'calendar-multiget', data: 'calendar-data', namespace: 'urn:ietf:params:xml:ns:caldav' },
+  contacts: { report: 'addressbook-multiget', data: 'address-data', namespace: 'urn:ietf:params:xml:ns:carddav' },
+}
+// Resources asked for per multiget REPORT.
+const BATCH = 50
+
+/**
+ * The resources at `hrefs` in the collection `ask` asks, as { href, url, etag, data }, `href` as the server gave it and
+ * `url` where it answered from. One the server can't give now fails the read, so that it is tried again; one deleted
+ * since (404) is left out.
+ */
+export async function multiget(ask: Ask, remote: string, hrefs: string[], what: 'calendar' | 'contacts') {
+  const { report, data, namespace } = MULTIGET[what]
+  const found: { href: string; url: string; etag: string | null; data: string }[] = []
+  for (let i = 0; i < hrefs.length; i += BATCH) {
+    const asked = hrefs.slice(i, i + BATCH).map((h) => `<d:href>${escape(h)}</d:href>`).join('')
+    const { text, url } = await ask({ method: 'REPORT', depth: 1, body: xml(`<c:${report} xmlns:d="DAV:" xmlns:c="${namespace}"><d:prop><d:getetag/><c:${data}/></d:prop>${asked}</c:${report}>`) })
+    for (const r of responses(text, what)) {
+      const status = r.status?.match(/\s(\d{3})\s/)?.[1]
+      if (status === '404') continue
+      if (status && !status.startsWith('2')) {
+        const vars = { host: hostOf(remote), status: (r.status ?? '').replace(/^HTTP\/[\d.]+\s/, '') }
+        throw new Error(what === 'contacts' ? t('{host} could not give one of the address book’s contacts: {status}', vars) : t('{host} could not give one of the calendar’s events: {status}', vars))
+      }
+      found.push({ href: r.href, url, etag: textOf(r.props.getetag) || null, data: textOf(r.props[data]) })
+    }
+  }
+  return found
+}
+
+/** The URL of a new resource named `file` in the collection at `remote`. */
+export const hrefIn = (remote: string, file: string) => new URL(file, remote.endsWith('/') ? remote : `${remote}/`).href
+
 /** An element's text, including elements that carry attributes. */
 export const textOf = (value: any): string => String((value && typeof value === 'object' ? value['#text'] : value) ?? '')
 export const xml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n${body}`

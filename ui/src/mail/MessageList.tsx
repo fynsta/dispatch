@@ -1,12 +1,12 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
-import { FEEDS } from '../../../server/mail/listed.ts'
+import { isFeed } from './threadFacts'
 import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
 import { t } from '../i18n'
 import { shortDate } from '../times'
-import { filesOf, newestWith, subjectOf, type Thread } from './threads'
+import { filesOf, newestFromOthers, newestWith, subjectOf, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
 import { commandHeld, titled, useKey } from '../keys'
@@ -308,7 +308,7 @@ function QuickButtons({ thread, actions }: { thread: Thread; actions: Record<'do
   )
   return (
     <span className="quick" onClick={(e) => e.stopPropagation()}>
-      {thread.accountId !== FEEDS ? button('done', <Check size={15} />) : !thread.seen && button('read', <MailOpen size={15} />)}
+      {!isFeed(thread) ? button('done', <Check size={15} />) : !thread.seen && button('read', <MailOpen size={15} />)}
       {button('delete', <Trash2 size={15} />)}
       {button('star', <Star size={14} className={thread.starred ? 'star' : undefined} />)}
     </span>
@@ -413,9 +413,8 @@ function face(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean
   if (thread.latest.draft) return thread.latest.to[0] ?? thread.latest.from
   const wroteTo = sent && thread.messages.findLast((m) => isOwn(m.from))?.to.find((p) => !isOwn(p))
   if (wroteTo) return wroteTo
-  return thread.messages.findLast((m) => !isOwn(m.from))?.from ?? thread.latest.from
+  return newestFromOthers(thread.messages, isOwn)?.from ?? thread.latest.from
 }
-
 
 /** A Gmail label on a conversation, in its color; with `onClick` it is a button that shows the label's list. */
 export function Label({ name, color, onClick }: { name: string; color?: string; onClick?: () => void }) {

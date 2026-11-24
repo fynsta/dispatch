@@ -5,10 +5,9 @@ import { addressesOf } from './identities.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
-import { woken } from './woken.ts'
+import { withWoke } from './woken.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
-import { listedFiles } from './cachePages.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
 import { isCalendarFile } from './filekinds.ts'
@@ -22,7 +21,7 @@ import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { connection, inMailbox, logOut, pack, type MailAccount } from './imap.ts'
 import { providerOf } from './providers.ts'
-import { listedId } from './listed.ts'
+import { listedId, withFiles } from './listed.ts'
 import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
 import type { Security } from '../api/trust.js'
 
@@ -57,15 +56,27 @@ const SOURCE_MOST = 50 * 1024 * 1024 // maximum message size for storing its raw
 
 const SOURCES_AT_ONCE = 8 * 1024 * 1024 // maximum total size of sources fetched in one batch
 
-// Mailing-list or machine-sent mail, which the split inbox files under Other.
-export const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|junk)\b|^auto-submitted:\s*(?!no\b)\S/im
+/**
+ * The headers that mark mailing-list or machine-sent mail, which the split inbox files under Other: any value, one of
+ * `values`, or any value but `not`.
+ */
+export const BULK_HEADERS: { name: string; values?: string[]; not?: string }[] = [
+  { name: 'list-id' },
+  { name: 'list-unsubscribe' },
+  { name: 'precedence', values: ['bulk', 'list', 'junk'] },
+  { name: 'auto-submitted', not: 'no' },
+]
+
+const BULK = new RegExp(BULK_HEADERS.map(({ name, values, not }) => `^${name}:${values ? `\\s*(?:${values.join('|')})\\b` : not ? `\\s*(?!${not}\\b)\\S` : ''}`).join('|'), 'im')
+
+// A message with attachments is almost always multipart/mixed.
+export const ATTACHED = 'multipart/mixed'
 
 /**
  * List summaries of messages. With `full` (as stored in the cache) they also carry the Cc recipients and whether there
- * are attachments (a message with attachments is almost always multipart/mixed).
+ * are attachments.
  */
 export function summaries(account: MailAccount, folder: string, fetched: Fetched[], { full = false } = {}) {
-  const wokeAt = new Map(woken().filter((w) => w.accountId === account.id && w.folder === folder).map((w) => [w.messageId, w.at]))
   const inDrafts = isDrafts(account.id, folder)
   const isOwn = ownBy(addressesOf(account))
   return Promise.all(
@@ -84,29 +95,23 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
       subject: m.envelope?.subject ?? '',
       // Arrival time, as Gmail shows it: it matches the order pages are fetched in, which a sender's Date header may not.
       date: arrivedAt(m),
-      // A message back from snoozing sorts by its return time like new mail, but keeps its own date.
-      woke: wokeAt.get((m.envelope?.messageId as string)) ?? null,
-      seen: m.flags?.has('\\Seen') ?? false,
-      starred: m.flags?.has('\\Flagged') ?? false,
-      draft: flagsOf(m, inDrafts).has('\\Draft'),
-      answered: m.flags?.has('\\Answered') ?? false,
-      forwarded: m.flags?.has('$Forwarded') ?? false,
+      ...flagFieldsOf(flagsOf(m, inDrafts)),
       ...(m.labels && { labels: ownLabels(m.labels) }),
       bulk: isBulk(isOwn, m),
       // The List-Id of the list it came through; muted lists are matched by it.
       ...withList(m),
       ...(await shown(m)),
-      ...listedFiles(filesIn(m.bodyStructure)),
+      ...withFiles(filesIn(m.bodyStructure)),
       ...(full && {
         cc: (m.envelope?.cc ?? []).map(fromMail),
         bcc: (m.envelope?.bcc ?? []).map(fromMail),
         replyTo: (m.envelope?.replyTo ?? []).map(fromMail),
-        attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? ''),
+        attachment: new RegExp(`^content-type:\\s*${ATTACHED}`, 'im').test(m.headers?.toString() ?? ''),
         zone: zoneIn(m.headers?.toString() ?? ''),
         ...(m.bodyStructure && { meeting: aboutMeeting(m) }),
       }),
     })),
-  )
+  ).then((list) => withWoke(account.id, list))
 }
 
 /**
@@ -125,6 +130,8 @@ const withList = (m: Pick<Fetched, 'headers'>) => {
   const list = listIdOf(m.headers?.toString() ?? '')
   return list ? { list } : {}
 }
+
+const flagFieldsOf = (flags: Set<string>) => Object.fromEntries(Object.entries(cache.FLAG_FIELDS).map(([flag, field]) => [field, flags.has(flag)])) as Record<cache.FlagField, boolean>
 
 /**
  * A message's flags, adding \\Draft for drafts that Gmail only labels as such: in All Mail (where a conversation's
@@ -332,6 +339,9 @@ export async function bodyText(m: Pick<Fetched, 'bodyParts' | 'headers'>) {
   const headers = (m.headers?.toString() ?? '').trimEnd()
   return textOf(await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text]), PARSING).catch(() => null))
 }
+
+/** What the cache keeps of a message fetched with BODY: the start of its plain text, and its headers. */
+export const textAndHead = async (m: Pick<Fetched, 'bodyParts' | 'headers'>) => ({ body: (await bodyText(m)).slice(0, BODY_MOST), headers: headOf(m.headers?.toString() ?? '') })
 
 // For the plain text of HTML mail: images and links are rendered with bracketed text that carries no information, and a mailto link shows only the bare address.
 const textOf = (parsed: ParsedMail | null) => (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')

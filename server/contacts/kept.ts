@@ -17,6 +17,11 @@ export type Keeping<T> = {
   failed?: (error: Error) => void
 }
 
+/** How often saved contacts, the accounts' and the address books', are asked again what changed. */
+export const CONTACTS_EVERY = 5 * 60_000
+/** How soon a contacts read that failed is tried again. */
+export const RETRY = 10 * 60_000
+
 type Entry<T> = { value: Promise<T>; until?: number; standing?: Promise<T> }
 
 /** A store of values kept under `name` in contacts.db: `get` one, `expire` some so they are read again, or `drop` them with what they were. */

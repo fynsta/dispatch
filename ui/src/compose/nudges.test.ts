@@ -70,8 +70,8 @@ describe('corrected', () => {
     expect(corrected('Lena <lena.vogl@firma.de>, ben@x.com', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('Lena <lena.vogel@firma.de>, ben@x.com')
     expect(corrected('lena.vogl@firma.de', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogel@firma.de')
   })
-  it('changes the address, not a name that is the address', () => {
-    expect(corrected('lena.vogl@firma.de <lena.vogl@firma.de>', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogl@firma.de <lena.vogel@firma.de>')
+  it('drops a name that was only the wrong address', () => {
+    expect(corrected('lena.vogl@firma.de <lena.vogl@firma.de>', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogel@firma.de')
   })
 })
 

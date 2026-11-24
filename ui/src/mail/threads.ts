@@ -38,6 +38,9 @@ export const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
 export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** User labels on a conversation's messages, as folder paths. */
 export const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
+/** Whether `a` is the message `b`: the same ID, or the same Message-ID in the same account (in any, when `b`'s isn't known). */
+export const sameMessage = (a: Pick<Summary, 'id' | 'accountId' | 'messageId'>, b: { id?: string; accountId?: string; messageId?: string | null }) =>
+  a.id === b.id || Boolean(b.messageId && a.messageId === b.messageId && (!b.accountId || a.accountId === b.accountId))
 /** The newest message that isn't a draft and has a Message-ID, by which other apps and devices find it. */
 export const newestFound = (messages: Summary[]) => messages.findLast((m) => !m.draft && m.messageId)
 
@@ -56,8 +59,12 @@ export function mailOf(thread: Thread): TaskMail | undefined {
   return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, address: message.from?.address ?? null, date: message.date }
 }
 
-/** A conversation as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
-export const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
+/** A conversation, oldest message first, as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
+export const conversationOf = ({ messages }: { messages: Pick<Summary, 'accountId' | 'folder' | 'uid' | 'messageId' | 'parents' | 'threadId'>[] }) => ({
+  items: messages.map(itemOf),
+  ids: idsOf(messages),
+  threadId: messages.at(-1)!.threadId,
+})
 
 /** Conversations of the messages (`conversationsOf`), newest first. */
 export function threadsOf(messages: Summary[]): Thread[] {
@@ -110,7 +117,5 @@ export function pickedAfter(picked: Set<string>, before: Thread[], after: Thread
   return next
 }
 
-/** The address of the most recent non-draft sender who isn't the user. */
-export function senderOf(thread: Thread, isOwn: (p: Person) => boolean = () => false) {
-  return thread.messages.findLast((m) => !m.draft && !isOwn(m.from))?.from.address?.toLowerCase()
-}
+/** The newest message that someone other than the user sent, drafts left out. */
+export const newestFromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) => boolean) => messages.findLast((m) => !m.draft && !isOwn(m.from))

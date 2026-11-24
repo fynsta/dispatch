@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { findAccount, listAccounts } from '../accounts/accounts.ts'
-import { latestUnread } from '../mail/menubar.ts'
-import { loudIn } from '../unread.ts'
+import { menuBarMail } from '../mail/menubar.ts'
 import { settings } from '../settings.ts'
 import { accountsOf as shortcutsAccountsOf, found as shortcutsFound } from '../system/shortcuts.ts'
 import { accountNamed } from '../system/dispatchLinks.ts'
@@ -62,14 +61,8 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   app.get('/api/menubar', async (req, res) => {
     const limit = limitOf(req.query.limit, 5, 20)
     const searches = await withSplitMail(settings().searches)
-    const [counts, results] = await Promise.all([
-      lastUnread(),
-      perAccount('search', listAccounts(), async (account) => {
-        const loud = await loudIn(account, searches)
-        return { account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread in:inbox', false)).messages.filter(loud) }
-      }),
-    ])
-    res.json({ unread: counts.total, mail: latestUnread(results.filter((result) => result.messages), limit, listAccounts().length > 1) })
+    const [counts, mail] = await Promise.all([lastUnread(), menuBarMail(limit, searches)])
+    res.json({ unread: counts.total, mail })
   })
   // Opens the message in the window, brought forward, or handles a reply like a notification's: the window writes and sends it, with the undo delay.
   app.post('/api/menubar', (req, res) => {

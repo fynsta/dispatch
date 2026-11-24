@@ -8,7 +8,7 @@ import { onSignedInAgain } from './forget.ts'
 import * as log from './log.ts'
 import { hookable } from './hookable.ts'
 import { refusal } from './refusal.ts'
-import { calendarOn, peopleOn, tasksOn } from './settings.ts'
+import { isOn } from './settings.ts'
 import * as gtasks from './tasks/gtasks.ts'
 import * as mstodo from './tasks/mstodo.ts'
 import { t } from './text/words.ts'
@@ -40,7 +40,7 @@ export async function showCalendars(account: MailAccount, url?: string, { quietl
   await calendars.refreshNow(account.id, { list: true })
   hooks.changed({ type: 'calendar' })
   // The same CalDAV server may hold the account's tasks.
-  if (tasksOn()) await syncing.refreshNow(account.id).then((changed) => changed && hooks.changed({ type: 'tasks' }))
+  if (isOn('tasks')) await syncing.refreshNow(account.id).then((changed) => changed && hooks.changed({ type: 'tasks' }))
   return saved
 }
 
@@ -107,7 +107,7 @@ export function showWhatIsAllowed(account: MailAccount) {
     if (account.kind === 'password' && current && current[field] === undefined) saveAccount({ ...current, [field]: none })
     log.info(`${field}: not shown on its own`, { account: account.id, error })
   }
-  if (account.calendar === undefined && calendarOn()) showCalendars(account, undefined, { quietly: true }).catch(leaveBe('calendar', null))
-  if (account.tasks === undefined && account.kind !== 'password' && tasksOn()) showTasks(account, { quietly: true }).catch(leaveBe('tasks', false))
-  if (account.contacts === undefined && account.kind === 'password' && peopleOn()) readContacts(account).catch(leaveBe('contacts', null))
+  if (account.calendar === undefined && isOn('calendar')) showCalendars(account, undefined, { quietly: true }).catch(leaveBe('calendar', null))
+  if (account.tasks === undefined && account.kind !== 'password' && isOn('tasks')) showTasks(account, { quietly: true }).catch(leaveBe('tasks', false))
+  if (account.contacts === undefined && account.kind === 'password' && isOn('people')) readContacts(account).catch(leaveBe('contacts', null))
 }

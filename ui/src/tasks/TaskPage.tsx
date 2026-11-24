@@ -10,15 +10,16 @@ import { size } from '../sizes'
 import { t, tn } from '../i18n'
 import { composingKey, titled, useKey } from '../keys'
 import { useRising } from '../useRising'
-import { canHave, dueText, late, listName, reordered, repeatsOf, stepsOf } from './tasks'
+import { canHave, dueText, late, listName, reordered, repeatsOf, stepsOf, WAITING } from './tasks'
 import { timed } from '../../../server/tasks/due.ts'
 import type { TaskActions } from './taskActions'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import { carriesFiles } from '../files'
+import { useFilePicker } from '../useFilePicker'
 import { useReorderDrag } from './useReorderDrag'
 import { onTasks, type TaskActionId } from './TaskMenu'
-import { colorOf } from '../calendar/calendar'
+import { colorOf } from '../placing'
 
 /*
  * The selected task's page in the Tasks view: action buttons, title and fields, notes, steps, files and the conversation
@@ -158,7 +159,7 @@ export function TaskPage({
       )}
 
       {(list?.waiting || list?.error) && (
-        <p className="task-source">{list.waiting ? <span className="muted">{t('What you change in it waits until its server can be reached.')}</span> : <span className="danger">{list.error}</span>}</p>
+        <p className="task-source">{list.waiting ? <span className="muted">{t(WAITING)}</span> : <span className="danger">{list.error}</span>}</p>
       )}
     </article>
   )
@@ -296,7 +297,8 @@ function StepLine({ step, actions, field, onKey }: { step: Task; actions: TaskAc
 
 /** A task's files: each opens or saves, × removes it, and more are added with Add or dropped on the section. */
 function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean; listName: string; actions: TaskActions }) {
-  const input = useRef<HTMLInputElement>(null)
+  const add = (files: File[]) => files.length && actions.attach(task, files)
+  const picker = useFilePicker(add, { multiple: true })
   const [over, setOver] = useState(false)
   if (!keeps) {
     return task.attachments.length || task.parent ? null : (
@@ -306,7 +308,6 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
       </section>
     )
   }
-  const add = (files: FileList | null) => files?.length && actions.attach(task, [...files])
   return (
     <section
       className={['task-section', 'task-files', over && 'taking-files'].filter(Boolean).join(' ')}
@@ -317,7 +318,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
         if (!carriesFiles(e)) return
         e.preventDefault()
         setOver(false)
-        add(e.dataTransfer.files)
+        add([...e.dataTransfer.files])
       }}
     >
       <h3>{t('Files')}</h3>
@@ -332,10 +333,10 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
             onRemove={() => actions.detach(task, f)}
           />
         ))}
-        <button className="task-field" onClick={() => input.current?.click()}>
+        <button className="task-field" onClick={picker.open}>
           <Plus size={13} /> {t('Add a file')}
         </button>
-        <input ref={input} type="file" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
+        {picker.input}
       </div>
     </section>
   )

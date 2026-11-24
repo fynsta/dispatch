@@ -1,6 +1,7 @@
 import { Server } from 'lucide-react'
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
+import { useCalled } from '../useCalled'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
 import { useWork } from '../useWork'
@@ -36,12 +37,7 @@ export function ServerSettings() {
   const [changing, setChanging] = useState(false) // show the public address field although one is set
 
   // The state changes while jobs are handed over and the server answers, so poll while the section is shown.
-  useEffect(() => {
-    const ask = () => call('GET /api/server').then(setState).catch(() => {})
-    ask()
-    const timer = setInterval(ask, 5_000)
-    return () => clearInterval(timer)
-  }, [])
+  useCalled('GET /api/server', [], [], setState, { every: 5_000 })
 
   function link() {
     if (!url.trim() || !token.trim()) return

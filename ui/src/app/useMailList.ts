@@ -3,8 +3,10 @@ import { call } from '../api'
 import { listKey, type View } from './view'
 import { hideSplash } from '../splash'
 import { locale, t } from '../i18n'
-import { idsOf, pickedAfter, sizeKey, threadsOf, type Thread } from '../mail/threads'
-import { EVERY, FEEDS, newestFirst } from '../../../server/mail/listed.ts'
+import { idsOf, pickedAfter, sameMessage, sizeKey, threadsOf, type Thread } from '../mail/threads'
+import { EVERY, newestFirst } from '../../../server/mail/listed.ts'
+import { isFeed } from '../mail/threadFacts'
+import { sectionOf } from './sections'
 import { clamp } from '../../../server/numbers.ts'
 import { withOwn } from '../mail/conversations'
 import { useData } from './data'
@@ -28,7 +30,8 @@ const AHEAD = 10
  * conversation while another section shows, though only shows it as `openThread` while its own is.
  */
 export function useMailList(view: View, search: string, shown: boolean) {
-  const { accounts, settings, notify, conversations } = useData()
+  const { accounts, accountIds, settings, notify, notifyEach, conversations } = useData()
+  const ofFeeds = sectionOf(view) === 'feeds'
   const [seen, setSeen] = useState(shown)
   const [messages, setMessages] = useState<Summary[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -93,7 +96,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const keepOpen = useRef<Summary | null>(null)
 
   // With oldest first (Settings or ⌘K, separately for mail and feeds) the list starts at the oldest and loads forward in time.
-  const oldestOnTop = (view.account === FEEDS ? settings.feedOrder : settings.listOrder) === 'oldest'
+  const oldestOnTop = (ofFeeds ? settings.feedOrder : settings.listOrder) === 'oldest'
   const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
   const threads = useMemo(() => (oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)), [messages, oldestOnTop])
 
@@ -108,7 +111,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   // refetched when the list changes or a reply has been sent.
   const [sizes, setSizes] = useState<Record<string, number>>({})
   const [sizesAsked, askSizes] = useState(0)
-  const sized = threads.slice(0, 200).filter((t) => t.accountId !== FEEDS)
+  const sized = threads.slice(0, 200).filter((t) => !isFeed(t))
   useAsked(
     sized.length ? () => call('POST /api/sizes', { conversations: sized.map((t) => ({ key: sizeKey(t), accountId: t.accountId, folder: t.folder, threadId: t.latest.threadId, ids: idsOf(t.messages) })) }) : null,
     [threads, sizesAsked],
@@ -158,7 +161,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
       const deep = mode === 'more' && !cursor.current && deeperCursor.current
       // Oldest first, with the list loaded to its end: new mail arrives at the end, so the newest page is the one to refresh.
       const newestEnd = mode === 'merge' && oldestOnTop && !cursor.current
-      const shown = (list: Summary[], m: Summary) => list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId))
+      const shown = (list: Summary[], m: Summary) => list.some((l) => sameMessage(l, m))
       const counted = () => {
         setHasMore(Boolean(cursor.current || deeperCursor.current))
         setUnloaded((cursor.current ? left.current.copy : 0) + (deeperCursor.current ? left.current.deeper : 0))
@@ -179,7 +182,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
         const kept = mode === 'replace' && keepOpen.current
         if (kept) {
           keepOpen.current = null
-          const again = page.messages.find((m) => m.id === kept.id || (m.accountId === kept.accountId && kept.messageId && m.messageId === kept.messageId))
+          const again = page.messages.find((m) => sameMessage(m, kept))
           if (again) (setSelectedId(again.id), setReading(true))
         }
         if (mode === 'replace') loadedFor.current = listKey(view, search)
@@ -189,7 +192,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
           // A message in two folders (e.g. one sent to oneself) is listed once although each folder pages separately.
           if (mode === 'more') return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(byOrder)
           // In the feeds' Unread view, items read while it is shown stay until the view is shown again, so they don't vanish under the user.
-          const readStays = view.account === FEEDS && view.folder === 'unread'
+          const readStays = ofFeeds && view.folder === 'unread'
           // Once mail has left the list, its first page can reach past the cursor; that mail comes with the next page.
           const pastCursor = (m: Summary) => {
             const loaded = cursor.current?.[m.accountId] && list.findLast((l) => l.accountId === m.accountId)
@@ -213,7 +216,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
           if (mode === 'replace') deeperCursor.current = null
           counted()
         }
-        page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
+        notifyEach(page.errors)
         // The local copy answered with what it has; now the servers search older mail for the words and the results join the list.
         if (page.deeper && mode === 'replace') {
           const deeper = await call('GET /api/messages', { account: view.account, folder: view.folder, role: view.role, q: search, deep: '1' })
@@ -223,7 +226,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
           deeperCursor.current = deeper.cursor
           left.current.deeper = deeper.left ?? 0
           counted()
-          deeper.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
+          notifyEach(deeper.errors)
         }
       } catch (e) {
         if (id !== loadId.current) return
@@ -234,7 +237,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
       }
     },
     // Splits change what the server lists for an inbox.
-    [view, search, notify, splitsKey, oldestOnTop],
+    [view, search, notify, notifyEach, splitsKey, oldestOnTop],
   )
   /** Loads the view's newest page; `more` appends the next older one, `merge` refreshes the top and keeps what is below. */
   const load = useCallback(
@@ -261,11 +264,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
 
   // Only opening a feeds folder fetches its feeds, not each reload of its list.
   useEffect(() => {
-    if (view.account === FEEDS) call('POST /api/feeds/open', { path: view.folder || 'INBOX' }).catch(() => {})
+    if (ofFeeds) call('POST /api/feeds/open', { path: view.folder || 'INBOX' }).catch(() => {})
   }, [view.account, view.folder])
 
-  // Which accounts exist; a changed label or color leaves this string, and the list, unchanged.
-  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
   useEffect(() => {
     if (accountIds === null || !seen) return
     // Hide the splash once there is something to show: the welcome screen without accounts, or the first page of mail.
@@ -303,8 +304,8 @@ export function useMailList(view: View, search: string, shown: boolean) {
   useEffect(() => {
     const pending = pendingOpen.current
     if (!pending || pending.where !== where) return
-    // Match by Message-ID in any account when the account is unknown (e.g. a task's mail from a server-side list).
-    const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && (!pending.accountId || m.accountId === pending.accountId) && m.messageId === pending.messageId)
+    // The account is unknown for a task's mail from a server-side list.
+    const matches = (m: Summary) => sameMessage(m, pending)
     const thread = threads.find((t) => t.messages.some(matches))
     const message = thread?.messages.find(matches)
     if (!thread || !message) return
@@ -379,7 +380,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
       if (at !== shownAt.current) return
       covered.current = new Set(listed.current.map((t) => t.id))
       setEverything(threadsOf(asLeft(found.messages, started)))
-      found.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
+      notifyEach(found.errors)
       if (found.more) notify(t('Selected the newest {n} of each account', { n: EVERY.toLocaleString(locale()) }))
     } catch (e) {
       notify((e as Error).message)
@@ -446,6 +447,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
     check(i, e.shiftKey)
   }
 
+  /** The conversation `row`, or every checked one when it is among them: what a drag or a row's menu acts on. */
+  const pickedWith = (row: Thread) => (checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row])
+
   return {
     messages,
     setMessages,
@@ -466,6 +470,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     setConversationAsked,
     checked,
     setChecked,
+    pickedWith,
     all,
     gathering,
     pickAll,

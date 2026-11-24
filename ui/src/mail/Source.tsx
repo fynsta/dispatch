@@ -1,14 +1,13 @@
 import { Copy } from 'lucide-react'
 import { useState } from 'react'
 import { useCalled } from '../useCalled'
+import { messageAsked } from '../api'
 import { Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { subjectOf } from './threads'
 import { useCopied } from '../clipboard'
+import { LongText } from './LongText'
 import type { Summary } from '../../../server/api/mail.js'
-
-// Characters shown on screen; longer sources are truncated there, but Copy copies everything.
-const SHOWN = 500_000
 
 /** "Show original": the raw message with headers. */
 export function Source({ summary, onClose }: { summary: Summary; onClose: () => void }) {
@@ -16,7 +15,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
   const [error, setError] = useState('')
   const { copied, copy } = useCopied()
 
-  useCalled('GET /api/source', [{ account: summary.accountId, folder: summary.folder, uid: String(summary.uid) }], [summary.id], (r) => setText(r.source), { failed: (e) => setError(e.message) })
+  useCalled('GET /api/source', [messageAsked(summary)], [summary.id], (r) => setText(r.source), { failed: (e) => setError(e.message) })
 
   return (
     <Dialog className="sheet source" label={t('Original message')} onClose={onClose}>
@@ -35,7 +34,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
           <span className="spinner" />
         </div>
       ) : (
-        <pre>{text.length > SHOWN ? `${text.slice(0, SHOWN)}\n\n${t('… {size} KB more, which Copy takes too', { size: Math.round((text.length - SHOWN) / 1024) })}` : text}</pre>
+        <LongText text={text} more={(size) => t('… {size} KB more, which Copy takes too', { size })} />
       )}
     </Dialog>
   )

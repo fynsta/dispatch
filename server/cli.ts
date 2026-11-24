@@ -17,12 +17,12 @@ import { senderNamed } from './system/dispatchLinks.ts'
 import { addDays, dayKey, isDay, onDay, startOfDay } from './text/dates.ts'
 import { dueDayKey } from './tasks/due.ts'
 import { formatPerson } from './text/addresses.ts'
+import { listedAt } from './mail/listed.ts'
+import { serverCaller, type Caller } from './net/serverCall.ts'
 import type { All as Routes } from './api/routes.js'
 import type { Occurrence } from './api/calendar.js'
 import type { Message } from './api/mail.js'
 import type { ShortcutsMessage } from './api/desktop.js'
-
-type Name = keyof Routes & string
 
 /** The I/O a run uses: the real terminal, or a test's stand-in. */
 export type Terminal = { out: (text: string) => void; err: (text: string) => void; stdin: () => Promise<string>; env: Record<string, string | undefined>; now?: () => Date; columns?: number }
@@ -68,27 +68,22 @@ function connection(env: Terminal['env']) {
 }
 
 /** Returns a function that calls a route by its API name ('GET /api/...') with its query or body. */
-function caller(env: Terminal['env']) {
+function caller(env: Terminal['env']): Call {
   const { url, token } = connection(env)
-  return async <N extends Name>(name: N, input: (Routes[N] extends { body: infer B } ? B : Routes[N] extends { query: infer Q } ? Q : never) | undefined = undefined, signal?: AbortSignal): Promise<Routes[N]['answer']> => {
-    const [method, path] = name.split(' ')
-    const address = new URL(path, url)
-    const get = method === 'GET'
-    if (get) for (const [key, value] of Object.entries(input ?? {})) if (value !== undefined) address.searchParams.set(key, String(value))
-    let response: Response
-    try {
-      response = await fetch(address, { method, headers: { 'x-dispatch-token': token, ...(!get && { 'content-type': 'application/json' }) }, body: get || input === undefined ? undefined : JSON.stringify(input), signal })
-    } catch (error) {
+  const call = serverCaller<Routes>(url, token, (address, init) =>
+    fetch(address, init).catch((error) => {
       if ((error as Error).name === 'AbortError') throw error
       throw new Unreachable(`Dispatch didn't answer at ${new URL(url).origin}. Open it, or check DISPATCH_URL.`)
-    }
-    const body = await response.json().catch(() => null)
-    if (response.status === 401) throw new Unreachable('Dispatch did not take the token: it may have been restarted. Open it again, or check DISPATCH_TOKEN.')
-    if (!response.ok) throw new Refused(body?.error ?? `Dispatch answered ${response.status}.`)
-    return body
-  }
+    }),
+  )
+  return (name, input, options) =>
+    call(name, input, options).catch((error) => {
+      if (!error.status) throw error
+      if (error.status === 401) throw new Unreachable('Dispatch did not take the token: it may have been restarted. Open it again, or check DISPATCH_TOKEN.')
+      throw new Refused(error.message || `Dispatch answered ${error.status}.`)
+    })
 }
-type Call = ReturnType<typeof caller>
+type Call = Caller<Routes>
 
 type Options = { flags: Map<string, string[]>; rest: string[] }
 
@@ -180,17 +175,17 @@ async function everyPage(call: Call, q: string, accounts: string[]) {
   return found
 }
 
-/** Splits an ID into the account, the folder (which may contain colons) and the UID that /api/message takes. */
 function idOf(id: string) {
-  const [, account, folder, uid] = /^([^:]+):(.+):(\d+)$/.exec(id) ?? []
-  if (!uid) throw new Usage("That is not a message ID. Take one from the output of 'dispatch search'.")
-  return { account, folder, uid }
+  const at = listedAt(id)
+  if (!at) throw new Usage("That is not a message ID. Take one from the output of 'dispatch search'.")
+  return at
 }
 
 async function show(call: Call, options: Options, { out }: Terminal) {
   const id = options.rest[1]
   if (!id) throw new Usage('Say which message: dispatch show <id>.')
-  const message: Message = await call('GET /api/message', idOf(id))
+  const { accountId, folder, uid } = idOf(id)
+  const message: Message = await call('GET /api/message', { account: accountId, folder, uid: String(uid) })
   if (one(options, 'json')) return out(`${JSON.stringify({ ...message, html: undefined }, null, 2)}\n`)
   const header = [['From', formatPerson(message.from)], ['To', message.to.map(formatPerson).join(', ')], ['Cc', message.cc.map(formatPerson).join(', ')], ['Date', new Date(message.date).toString()], ['Subject', message.subject]]
   for (const [name, value] of header) if (value) out(`${name}: ${value}\n`)
@@ -230,7 +225,7 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   if (seconds) err(`Sending in ${seconds} s. Ctrl-C takes it back.\n`)
   process.once('SIGINT', onInterrupt)
   try {
-    report(await call('POST /api/send', { ...draft, id, after: seconds * 1000 }, waiting.signal), out, err, one(options, 'json'))
+    report(await call('POST /api/send', { ...draft, id, after: seconds * 1000 }, { signal: waiting.signal }), out, err, one(options, 'json'))
   } catch (error) {
     // Ctrl-C aborted the wait; takeBack reports the result.
     if ((error as Error).name !== 'AbortError') throw error
@@ -251,7 +246,7 @@ async function move(call: Call, options: Options, { out }: Terminal) {
   const ids = options.rest.slice(1)
   const to = one(options, 'to')
   if (!ids.length || !to) throw new Usage('Say what to move and where: dispatch move <id>... --to <folder>.')
-  const items = ids.map(idOf).map(({ account, folder, uid }) => ({ accountId: account, folder, uid: Number(uid) }))
+  const items = ids.map(idOf)
   const folders = (await call('GET /api/folders')).flatMap((a) => ('folders' in a ? a.folders.map((f) => ({ ...f, accountId: a.accountId })) : []))
   const has = (accountId: string, path: string) => folders.find((f) => f.accountId === accountId && f.path === path)
   const role = ROLES.find((r) => r === to)

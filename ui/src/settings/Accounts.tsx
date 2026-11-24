@@ -4,7 +4,7 @@ import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { Back, Group } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { t } from '../i18n'
-import { call } from '../api'
+import { call, type ServerError } from '../api'
 import { ACCOUNT_KINDS, accountName } from '../../../server/accounts/names.ts'
 import { ServiceIcon, type Service } from './Services'
 import { useSignInEnd } from './Access'
@@ -80,7 +80,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
     setServersWrong(false)
     work.run(() =>
       task().catch((e) => {
-        if ((e as { servers?: boolean }).servers) setServersWrong(true)
+        if ((e as ServerError).servers) setServersWrong(true)
         throw e
       }),
     )

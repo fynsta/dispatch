@@ -2,7 +2,8 @@ import { Hash, Mails, Plus, SquarePen } from 'lucide-react'
 import { displayName, domainOf } from '../../../server/text/addresses.ts'
 import { Avatar } from '../components/Avatar'
 import { t, tn } from '../i18n'
-import { shown as keyShown, useKey } from '../keys'
+import { useKey } from '../keys'
+import { Kbd } from '../components/Kbd'
 import type { Person } from '../../../server/api/mail.js'
 
 // People listed by name; any more are only counted.
@@ -50,7 +51,7 @@ export function PeoplePicked({ people, onWrite, onAddToGroup, onNewGroup, onSear
         </button>
       </div>
       <button className="link people-picked-clear" onClick={onClear}>
-        {t('Clear')} <kbd>{keyShown('Esc')}</kbd>
+        {t('Clear')} <Kbd keys="Esc" />
       </button>
     </aside>
   )

@@ -3,10 +3,12 @@ import { useState, type DragEvent, type MouseEvent } from 'react'
 import { t } from '../i18n'
 import { commandHeld, titled } from '../keys'
 import { useRising } from '../useRising'
-import type { Badge } from '../app/sections'
 import { useReorder, type Spot } from '../order'
 import { useContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
+
+/** Rail badge: `count` of items needing attention, red with `alert`; `trouble`, an icon for what is wrong (an account offline), with `fix` in the section's right-click menu; `label` is the tooltip and VoiceOver text. */
+export type Badge = { count?: number; alert?: boolean; trouble?: LucideIcon; fix?: { label: string; run: () => void }; label: string }
 
 type RailItem<Id extends string = string> = {
   id: Id

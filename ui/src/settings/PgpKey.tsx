@@ -1,6 +1,7 @@
 import { KeyRound } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { call } from '../api'
+import { useFilePicker } from '../useFilePicker'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
 import { t } from '../i18n'
@@ -25,7 +26,10 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   const [removing, setRemoving] = useState(false)
   const { copied, copy } = useCopied()
   const { busy, error, setError, run } = useWork()
-  const file = useRef<HTMLInputElement>(null)
+  const picker = useFilePicker(async ([picked]) => (setChosen({ name: picked.name, text: await picked.text() }), setError(null)), {
+    accept: '.asc,.gpg,.key,.txt,application/pgp-keys',
+    label: t('Key file'),
+  })
 
   useCalled('GET /api/accounts/:id/pgp', [{ id: account.id }], [account.id], (k) => setKey(k?.fingerprint ? k : null), { failed: (e) => setError(e.message) })
 
@@ -102,24 +106,13 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
             <button type="button" className="ghost" disabled={busy} onClick={make}>
               {t('Make a key')}
             </button>
-            <button type="button" className="ghost" disabled={busy} onClick={() => file.current?.click()}>
+            <button type="button" className="ghost" disabled={busy} onClick={picker.open}>
               {t('Add key…')}
             </button>
           </div>
         </>
       )}
-      <input
-        ref={file}
-        type="file"
-        accept=".asc,.gpg,.key,.txt,application/pgp-keys"
-        hidden
-        aria-label={t('Key file')}
-        onChange={async (e) => {
-          const picked = e.target.files?.[0]
-          e.target.value = ''
-          if (picked) (setChosen({ name: picked.name, text: await picked.text() }), setError(''))
-        }}
-      />
+      {picker.input}
       {busy && !key && <span className="spinner" />}
       {error && <p className="error small">{error}</p>}
     </div>

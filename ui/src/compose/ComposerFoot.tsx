@@ -1,6 +1,7 @@
 import { BellRing, CalendarClock, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, MailCheck, Mic, Paperclip, ShieldCheck, ShieldOff, Sparkles, Trash2, X } from 'lucide-react'
 import type * as React from 'react'
 import { Action, type ActionProps } from '../components/Action'
+import { Kbd } from '../components/Kbd'
 import { More, spilled, spilling } from '../components/More'
 import { t } from '../i18n'
 import { shown, titled } from '../keys'
@@ -44,7 +45,7 @@ export function ComposerFoot({ draft, setDraft, files, security, d, onSend, send
   return (
     <div className="composer-foot" ref={spilling}>
       <button className="primary" onClick={() => onSend()}>
-        {t('Send')} <kbd>{shown(COMPOSING.send)}</kbd>
+        {t('Send')} <Kbd keys={COMPOSING.send} />
       </button>
       {sendsAndDone && <Spills icon={<CheckCheck size={15} />} label={t('Send and mark done')} tip={t('Send, and mark the conversation done')} keys={COMPOSING['send-done']} onClick={() => onSend(true)} />}
       <Spills icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys={COMPOSING['send-later']} onClick={onLater} />
@@ -66,8 +67,8 @@ export function ComposerFoot({ draft, setDraft, files, security, d, onSend, send
         onClick={onReceipt}
         tip={draft.receipt ? t('Send it without asking for a read receipt') : t('Ask for a read receipt, which their mail app may send when they open it')}
       />
-      <Spills icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={() => files.files.current?.click()} />
-      <input ref={files.files} type="file" multiple hidden onChange={(e) => files.attach(e.target.files)} />
+      <Spills icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={files.picker.open} />
+      {files.picker.input}
       {onShare && <Spills icon={<CalendarClock size={15} />} label={t('Share availability')} tip={t('Share availability: a link to book a time with you')} onMouseDown={(e) => e.preventDefault()} onClick={onShare} />}
       {keyHere && (
         <Spills

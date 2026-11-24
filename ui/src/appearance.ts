@@ -1,13 +1,12 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { setLanguage, useLanguage } from './i18n'
+import { watched } from './watched'
 import type { Appearance, Settings } from '../../server/api/settings.js'
 
-let current: Appearance = {}
-const listeners = new Set<() => void>()
+const current = watched<Appearance>({})
 
 /** Applies `appearance` by setting data attributes on the root element (read by styles.css) and notifying the hooks below. */
 export function applyAppearance(appearance: Appearance = {}) {
-  current = appearance
   const root = document.documentElement.dataset
   const set = (name: 'theme' | 'text' | 'density', value: string | undefined, standard: string) => {
     if (value && value !== standard) root[name] = value
@@ -16,12 +15,10 @@ export function applyAppearance(appearance: Appearance = {}) {
   set('theme', appearance.theme, 'system')
   set('text', appearance.textSize, 'medium')
   set('density', appearance.density, 'comfortable')
-  for (const listener of listeners) listener()
+  current.set(appearance)
 }
 
-const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener))
-
-export const useAppearance = () => useSyncExternalStore(subscribe, () => current)
+export const useAppearance = current.use
 
 /** Gives a window the appearance and language `settings` choose, drawing it again when the language changes. */
 export function useWindowLooks({ appearance, language }: Pick<Settings, 'appearance' | 'language'>) {

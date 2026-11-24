@@ -2,10 +2,10 @@ import { CirclePlus, Mail, Repeat, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { t, tx } from '../i18n'
-import { shown } from '../keys'
+import { Kbd } from '../components/Kbd'
 import { parseTask } from '../typedTimes'
 import { dueOf, dueText, lastList, listFor, listName, repeatsOf } from './tasks'
-import { colorOf } from '../calendar/calendar'
+import { colorOf } from '../placing'
 import { DueIcon } from './TaskPage'
 import type { NewTask } from './taskActions'
 import type { Account } from '../../../server/api/accounts.js'
@@ -60,7 +60,7 @@ export function QuickTask({
           {from.andDone && (
             <>
               {' '}
-              · <kbd>{shown('⌘↵')}</kbd> {from.andDone.label}
+              · <Kbd keys="⌘↵" /> {from.andDone.label}
             </>
           )}{' '}
           · {tx('{tab} to open it in Tasks', { tab: <kbd key="k">Tab</kbd> })}

@@ -1,5 +1,5 @@
 // Mail in Spotlight for Dispatch, through Core Spotlight (see server/spotlight.js, which runs this). One command a run,
-// its input as JSON on stdin and its answer as JSON on stdout; a refusal is { "error" } and exit status 1.
+// its input as JSON on stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and exit status 1.
 //
 //   index { items: [{ id, domain, subject, from: { name, address }, to: [address], date, text }] } → {}
 //   remove { ids }        → {}
@@ -16,18 +16,6 @@ import Foundation
 import UniformTypeIdentifiers
 
 let index = CSSearchableIndex(name: "mail")
-
-func answer(_ value: Any) -> Never {
-  let data = try! JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
-  FileHandle.standardOutput.write(data)
-  exit(0)
-}
-
-func refuse(_ message: String) -> Never {
-  let data = try! JSONSerialization.data(withJSONObject: ["error": message])
-  FileHandle.standardOutput.write(data)
-  exit(1)
-}
 
 /// Waits for Core Spotlight to finish, and answers {} or its error.
 func done(_ start: (@escaping (Error?) -> Void) -> Void) -> Never {
@@ -77,20 +65,20 @@ func item(_ fields: [String: Any]) -> CSSearchableItem? {
 }
 
 let command = CommandLine.arguments.dropFirst().first ?? ""
-let input = (try? JSONSerialization.jsonObject(with: FileHandle.standardInput.readDataToEndOfFile())) as? [String: Any] ?? [:]
+let request = input()
 
 switch command {
 case "index":
-  let items = (input["items"] as? [[String: Any]] ?? []).compactMap(item)
+  let items = (request["items"] as? [[String: Any]] ?? []).compactMap(item)
   done { index.indexSearchableItems(items, completionHandler: $0) }
 case "remove":
-  done { index.deleteSearchableItems(withIdentifiers: input["ids"] as? [String] ?? [], completionHandler: $0) }
+  done { index.deleteSearchableItems(withIdentifiers: request["ids"] as? [String] ?? [], completionHandler: $0) }
 case "forget":
-  done { index.deleteSearchableItems(withDomainIdentifiers: input["domains"] as? [String] ?? [], completionHandler: $0) }
+  done { index.deleteSearchableItems(withDomainIdentifiers: request["domains"] as? [String] ?? [], completionHandler: $0) }
 case "clear":
   done { index.deleteAllSearchableItems(completionHandler: $0) }
 case "find":
-  let text = (input["query"] as? String ?? "").replacingOccurrences(of: "\"", with: "")
+  let text = (request["query"] as? String ?? "").replacingOccurrences(of: "\"", with: "")
   let context = CSSearchQueryContext()
   context.fetchAttributes = ["title"]
   let query = CSSearchQuery(queryString: "title == \"*\(text)*\"cd", queryContext: context)

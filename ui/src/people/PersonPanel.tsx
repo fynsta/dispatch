@@ -5,8 +5,8 @@ import { withAll } from './contactList'
 import { ContactFacts } from './ContactFacts'
 import { AllowAccess } from '../settings/Access'
 import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
-import { placeName, theirTime } from '../dates'
-import { placed, useZones, whyThere } from '../calendar/zones'
+import { theirTime } from '../dates'
+import { placed, useZones, whereTip } from '../calendar/zones'
 import { ZonePicker } from '../calendar/ZonePicker'
 import { groupKind } from './groups'
 import { monthText, shortDate } from '../times'
@@ -381,8 +381,8 @@ function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
           className="their-time-pick"
           label={t('Time zone of {name}', { name })}
           value={where.zone}
-          title={`${placeName(where, now)}\n${whyThere(where)}`}
-          onChange={(zone) => pick(info.address, zone === info.whereabouts?.zone ? null : zone)}
+          title={whereTip(where, now)}
+          onChange={(zone) => pick(info.address, zone, info.whereabouts?.zone)}
         >
           {t('{time} for them', { time })}
         </ZonePicker>

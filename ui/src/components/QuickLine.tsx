@@ -1,7 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react'
-import { composingKey } from '../keys'
 import { useWork } from '../useWork'
-import { Dialog } from './Dialog'
+import { PaletteFrame } from './Palette'
 
 /** How a quick line was sent: ↵, ⌘↵ or Tab. */
 export type Sent = 'enter' | 'command' | 'tab'
@@ -45,30 +44,28 @@ export function QuickLine({
     run(async () => onSend(how))
   }
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
+  function sendKey(e: KeyboardEvent) {
     if (e.key === 'Enter') send(e.metaKey || e.ctrlKey ? 'command' : 'enter')
     else if (e.key === 'Tab' && !e.shiftKey) send('tab')
-    else if (e.key === 'Escape') onClose()
-    else return
-    e.preventDefault()
-    e.stopPropagation()
+    else return false
+    return true
   }
 
   return (
-    <Dialog high className={`palette ${className}`} label={label} onClose={onClose} onKeyDown={onKeyDown}>
-      <label className="palette-input">
-        {icon}
-        <input
-          autoFocus
-          aria-label={label}
-          value={text}
-          disabled={busy}
-          onFocus={selected ? (e) => e.currentTarget.select() : undefined}
-          onChange={(e) => (onText(e.target.value), setError(null))}
-          placeholder={placeholder}
-        />
-      </label>
+    <PaletteFrame
+      className={className}
+      label={label}
+      icon={icon}
+      field={{
+        value: text,
+        disabled: busy,
+        onFocus: selected ? (e) => e.currentTarget.select() : undefined,
+        onChange: (e) => (onText(e.target.value), setError(null)),
+        placeholder,
+      }}
+      onKey={sendKey}
+      onClose={onClose}
+    >
       <div className="palette-list">
         {children}
         {error ? (
@@ -83,7 +80,7 @@ export function QuickLine({
           )
         )}
       </div>
-    </Dialog>
+    </PaletteFrame>
   )
 }
 

@@ -12,11 +12,14 @@ type CardFile = { filename: string; contentType: string; size: number; locked?: 
 export const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} page', '{n} pages'), size(file.size)].filter(Boolean).join(' · ')
 
 /**
- * Lets a file be dragged out of the window into the Finder or another app as the file itself. Chromium reads the
- * DownloadURL as type:name:address, so a colon in the sender's name or type would let them choose the address.
+ * What a drag out of the window carries for the Finder or another app to save as the file itself. Chromium reads it as
+ * type:name:address, so a colon in the sender's name or type would let them choose the address.
  */
+export const downloadUrl = (type: string, name: string, href: string) => `${fileType(type)}:${safeName(name)}:${new URL(href, location.href)}`
+
+/** Lets a file be dragged out of the window as the file itself. */
 export function dragOut(file: CardFile, href: string) {
-  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${fileType(file.contentType)}:${safeName(file.filename)}:${new URL(href, location.href)}`)
+  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', downloadUrl(file.contentType, file.filename, href))
 }
 
 /** How many files something holds, in words. */
