@@ -1,7 +1,7 @@
-import { windowsZones } from './data/windows-zones.js'
 import { byDayOf, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
 import { components, line, unescape, type Component, type Line } from '../text/contentlines.ts'
-import { clockMs, instantOf, knownZone } from '../text/zones.ts'
+import { windowsZones } from './data/windows-zones.js'
+import { instantOf, knownZone, offsetMs } from '../text/zones.ts'
 import { DAY_MS, day, daysIn } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
 import { meetingLinksIn } from './meetings.ts'
@@ -191,7 +191,7 @@ const offsetText = (ms: number) => {
 
 export function zoneBlock(zone: string, around: number | string | Date) {
   const year = new Date(around).getUTCFullYear()
-  const offset = (ms: number) => clockMs(ms, zone) - ms
+  const offset = (ms: number) => offsetMs(ms, zone)
   const from = Date.UTC(year, 0, 1)
   const to = Date.UTC(year + 2, 0, 1)
   const parts: ZoneChange[] = []

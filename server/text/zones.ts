@@ -35,6 +35,8 @@ export const wallMs = (wall: string) => Date.UTC(+wall.slice(0, 4), +wall.slice(
 
 export const clockMs = (instant: number | string, zone: string) => wallMs(wallIn(instant, zone) as string)
 
+export const offsetMs = (instant: number, zone: string) => clockMs(instant, zone) - instant
+
 const offsets = new Map<string, Intl.DateTimeFormat>()
 export function offsetIn(zone: string, at: number) {
   if (!offsets.has(zone)) offsets.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }))
@@ -53,7 +55,7 @@ export const zoneOr = (zone: string, fallback: string) => (knownZone(zone) ? zon
 export function instantOf(wall: number | string, zone: string) {
   const at = typeof wall === 'string' ? Date.parse(`${wall}Z`) : wall
   if (!knownZone(zone)) return at
-  const offsetAt = (instant: number) => wallMs(wallIn(instant, zone) as string) - instant
+  const offsetAt = (instant: number) => offsetMs(instant, zone)
   const holding = [offsetAt(at - DAY_MS), offsetAt(at + DAY_MS)].filter((o) => offsetAt(at - o) === o)
   if (holding.length) return at - Math.max(...holding)
   return at - offsetAt(at - offsetAt(at))
