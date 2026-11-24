@@ -16,7 +16,7 @@ import { atTyped, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { fromFile, get, subscriptionCalendars } from './subscriptions.ts'
 import { DAY_MS, msOf } from '../text/dates.ts'
-import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, occurrencesOfResource, remindersOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { allResources, apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, occurrencesOfResource, remindersOf, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf, type RemoteCalendar } from './sources.ts'
 import type { CalendarAccount as Account } from './caldav.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
@@ -130,7 +130,7 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
         .all(to, from) as OccurrenceRow[])
   } else {
     const sources = sourcesById()
-    found = (data().prepare('SELECT calendar, href, ics FROM resources').all() as Pick<ResourceRow, 'calendar' | 'href' | 'ics'>[])
+    found = allResources()
       .flatMap((r) => occurrencesOfResource(r, from, to, sources))
       .sort((a, b) => a.startMs - b.startMs || Number(b.allDay) - Number(a.allDay) || a.endMs - b.endMs)
   }
@@ -166,8 +166,7 @@ export async function refresh(id: string, { queue = false } = {}) {
         : Object.fromEntries(
             (data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]),
           )
-      const stored = (href: string) =>
-        (data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href) as Pick<ResourceRow, 'ics'> | undefined)?.ics
+      const stored = (href: string) => resourceOf(id, href)?.ics
       return sourceOf(kind).changes(owner, { ...calendar, etags, stored })
     },
     held: () => (queue ? waitsIn(id) : held(id)),

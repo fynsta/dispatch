@@ -115,13 +115,16 @@ export function kept(now = Date.now()): Window {
       "INSERT INTO meta (key, value) VALUES ('window', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
     ).run(JSON.stringify(fresh))
     db.exec('DELETE FROM occurrences')
-    const resources = (db.prepare('SELECT calendar, href, ics FROM resources').all() as Pick<ResourceRow, 'calendar' | 'href' | 'ics'>[])
-    for (const resource of resources) store(resource, fresh)
+    for (const resource of allResources()) store(resource, fresh)
   })
   return fresh
 }
 
-export const ownersOf = (source: string | undefined) => ownAddresses(findAccount(source))
+export const allResources = () => data().prepare('SELECT calendar, href, ics FROM resources').all() as Pick<ResourceRow, 'calendar' | 'href' | 'ics'>[]
+
+export const resourceOf = (calendar: string, href: string) => data().prepare('SELECT * FROM resources WHERE calendar = ? AND href = ?').get(calendar, href) as ResourceRow | undefined
+
+export const ownersOf =(source: string | undefined) => ownAddresses(findAccount(source))
 const owners: Map<string | undefined, Set<string>> = new Map()
 
 export const forgetOwners = (source?: string | undefined) => (source === undefined ? owners.clear() : owners.delete(source))

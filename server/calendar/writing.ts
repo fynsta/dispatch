@@ -9,7 +9,7 @@ import { dayIn } from '../text/zones.ts'
 import { clamped } from './rrule.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
-import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
+import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, resourceOf, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
 import { eventDraft, mayChange, movable } from './drafted.ts'
 import { meOf, type Mail } from './davWriting.ts'
@@ -19,7 +19,7 @@ import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
 import { kindOf, ownerOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.js'
-import type { CalendarRow, OccurrenceRow, WaitingRow, Resource, ResourceRow } from './copy.ts'
+import type { CalendarRow, OccurrenceRow, WaitingRow, Resource } from './copy.ts'
 import type { Draft, Proposal, Written } from './sources.ts'
 import type { Broadcast } from '../events.js'
 import type { CalendarAccount as Account, Target } from './caldav.ts'
@@ -51,7 +51,7 @@ function writerFor(calendarId: string, { answering = false } = {}) {
 function resourceFor(id: string): Target {
   id = current(id)
   const name = fromId(id)
-  const row = name && (data().prepare('SELECT ics, etag FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href) as Pick<ResourceRow, 'ics' | 'etag'> | undefined)
+  const row = name && resourceOf(name.calendar, name.href)
   const occurrence = row && event(id)
   if (!name || !row || !occurrence) throw new Error(t('That event is no longer in the calendar.'))
   return { ...name, was: { start: occurrence.start, end: occurrence.end ?? occurrence.start }, repeats: occurrence.repeats, ics: row.ics, etag: row.etag }

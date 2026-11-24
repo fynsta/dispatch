@@ -11,9 +11,9 @@ import { notesToMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
 import { MONTH } from './span.ts'
 import { splitNotes } from './notes.ts'
-import { alarmsOf, calendarRow, current, data, fromId, kept, list, occurrencesOfResource, ownAnswer, ownersOf, remindersOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { alarmsOf, allResources, calendarRow, current, data, fromId, kept, list, occurrencesOfResource, ownAnswer, ownersOf, remindersOf, resourceOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, SUBSCRIPTION } from './sources.ts'
-import type { CalendarEvent } from '../api/calendar.js'
+import type { CalendarEvent, Occurrence } from '../api/calendar.js'
 
 const MAX_RESULTS = 20
 const LOOKED = 5 * 12 * MONTH
@@ -55,41 +55,36 @@ function eventsOf({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href'
   return events
 }
 
-export type Found = Parameters<typeof shape>[0] & { start_ms?: number; end_ms?: number; startMs?: number; endMs?: number }
-
 export function search(query: string, now = new Date(), { except = [] } = ({} as { except?: string[] })) {
   if (!query.trim()) return []
   const keptSpan = kept(now.getTime())
   const hiddenCalendars = new Set(calendarChoices().hidden)
   const occurrences = Map.groupBy(
-    (data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all() as OccurrenceRow[]),
+    data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all() as OccurrenceRow[],
     (o) => `${o.calendar}\n${o.href}\n${o.uid}`,
   )
   const sources = sourcesById()
   const names = new Map(list().map((c) => [c.id, c.name]))
-  const matches = (event: Described, o: Found, calendar: string) =>
-    matchesEvent(query, { ...event, calendar: names.get(calendar), start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
+  const matches = (event: Described, o: Occurrence) => matchesEvent(query, { ...event, calendar: names.get(o.calendar), start: o.start, allDay: o.allDay }, now)
   const dated = isDated(query)
-  const coming: Found[] = []
-  const past: Found[] = []
-  const resources = (data().prepare('SELECT calendar, href, ics FROM resources').all() as Pick<ResourceRow, 'calendar' | 'href' | 'ics'>[])
-  for (const resource of resources) {
+  const coming: Occurrence[] = []
+  const past: Occurrence[] = []
+  for (const resource of allResources()) {
     if (hiddenCalendars.has(resource.calendar) || except.includes(sources[resource.calendar])) continue
     for (const event of eventsOf(resource)) {
-      const all: Found[] =
+      const all = (
         occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
         occurrencesOfResource(resource, Math.min(keptSpan.from, now.getTime() - LOOKED), Math.max(keptSpan.to, now.getTime() + LOOKED), sources).filter((o) => o.uid === event.uid)
+      ).map(shape)
       if (!all.length) continue
-      const hits = dated ? all.filter((o) => matches(event, o, resource.calendar)) : matches(event, all[0], resource.calendar) ? all : []
-      const next = hits.find((o) => (o.end_ms ?? o.endMs as number) > now.getTime())
+      const hits = dated ? all.filter((o) => matches(event, o)) : matches(event, all[0]) ? all : []
+      const next = hits.find((o) => msOf(o.end) > now.getTime())
       if (next) coming.push(next)
-      else if (hits.length) past.push((hits.at(-1) as Found))
+      else if (hits.length) past.push(hits.at(-1) as Occurrence)
     }
   }
-  const startOf = (o: Found) => (o.start_ms ?? o.startMs as number)
-  return [...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))]
-    .slice(0, MAX_RESULTS)
-    .map(shape)
+  const startOf = (o: Occurrence) => msOf(o.start)
+  return [...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))].slice(0, MAX_RESULTS)
 }
 
 export function answerOf(accountId: string, uid: string) {
@@ -105,8 +100,7 @@ export function answerOf(accountId: string, uid: string) {
 export function event(id: string): CalendarEvent | null {
   id = current(id)
   const name = fromId(id)
-  const resource =
-    name && (data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href) as Pick<ResourceRow, 'ics'> | undefined)
+  const resource = name && resourceOf(name.calendar, name.href)
   const read = resource && calendarOf(resource.ics)
   if (!name || !read) return null
   const at = msOf(name.key)
