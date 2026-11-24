@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeOf, previewOf, snoozeUntil, toNotify } from './notifications.ts'
+import { badgeOf, snoozeUntil, toNotify } from './notifications.ts'
 
 const account = { id: 'a1' }
 const anna = { from: { address: 'Anna@example.com' } }
@@ -66,15 +66,6 @@ describe('VIPs', () => {
   it('are all that notifies with Mail from VIPs', () => {
     expect(toNotify(vips({ from: 'vips' }), account, [anna, shop], writtenTo).messages).toEqual([shop])
     expect(toNotify({ notifications: { from: 'vips' } }, account, [anna, shop], writtenTo).messages).toEqual([])
-  })
-})
-
-describe('previewOf', () => {
-  it('shows the start of the text on one line, unless hidden', () => {
-    expect(previewOf({}, { snippet: '  Shall we\n\ntry   it? ' })).toBe('Shall we try it?')
-    expect(previewOf({}, { snippet: 'word '.repeat(60) })).toMatch(/^(word ){27}word…$/)
-    expect(previewOf({}, {})).toBe('')
-    expect(previewOf({ notifications: { preview: false } }, { snippet: 'Secret' })).toBe('')
   })
 })
 

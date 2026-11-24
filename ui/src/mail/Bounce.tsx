@@ -7,22 +7,8 @@ import { spanText } from '../times'
 import { Note } from '../components/Note'
 import { YourMessage } from './Receipt'
 import type { Bounce } from '../../../server/api/mail.js'
-import { phrase } from '../../../server/text/i18n.ts'
 import { domainOf } from '../../../server/text/addresses.ts'
-
-// Delivery failure reasons, keyed by the codes bounce.ts derives from the report.
-const WHY: Record<string, string> = {
-  address: phrase('There is no such address.'),
-  domain: phrase('{domain} takes no mail, or doesn’t exist.'),
-  moved: phrase('The address has moved.'),
-  off: phrase('The mailbox is turned off.'),
-  full: phrase('The mailbox is full.'),
-  large: phrase('The message is too large for their server.'),
-  silent: phrase('Their server didn’t answer.'),
-  late: phrase('It couldn’t be delivered in time.'),
-  refused: phrase('Their server refused it.'),
-  unproven: phrase('Their server refused it, as it couldn’t tell the message came from you.'),
-}
+import { notDelivered, WHY } from '../../../server/mail/reportWords.ts'
 // Reasons that suggest a typo, which is worth mentioning only for an address the user typed (not one given when booking).
 const TYPO = new Set(['address', 'domain'])
 
@@ -66,13 +52,7 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
   const [error, setError] = useState('')
   const [one] = bounce.recipients
   const many = bounce.recipients.length > 1
-  const title = bounce.delayed
-    ? many
-      ? tn(bounce.recipients.length, 'Not delivered yet to {n} address', 'Not delivered yet to {n} addresses')
-      : t('Not delivered yet to {address}', { address: one.address })
-    : many
-      ? tn(bounce.recipients.length, 'Not delivered to {n} address', 'Not delivered to {n} addresses')
-      : t('Not delivered to {address}', { address: one.address })
+  const title = notDelivered(bounce, { t, tn })
   const said = bounce.recipients.filter((r) => r.said)
   const { original } = bounce
   const invitation = useInvitation(bounce, at)

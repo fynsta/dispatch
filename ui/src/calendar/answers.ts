@@ -23,24 +23,5 @@ export const GUEST_ANSWERS: Record<string, string> = {
   delegated: phrase('Passed on'),
 }
 
-/** What a guest's reply says they answered. */
-export const GUEST_SAID: Record<string, string> = {
-  accepted: phrase('{name} said yes'),
-  tentative: phrase('{name} said maybe'),
-  declined: phrase('{name} said no'),
-  'needs-action': phrase('{name} has not answered'),
-  delegated: phrase('{name} passed it on'),
-}
-
 /** The colour of a reply's card by its answer. */
 export const ANSWER_TONES: Record<string, Tone> = { accepted: 'accent', declined: 'danger' }
-
-/** How many guests gave each answer, as an event's guest list counts them. */
-export const COUNTED: Record<string, string> = {
-  accepted: phrase('{n} going'),
-  tentative: phrase('{n} maybe'),
-  declined: phrase('{n} not going'),
-  'needs-action': phrase('{n} not answered'),
-}
-
-export const answeredBy = (guests: { status?: string | null }[], status: string) => guests.filter((g) => g.status === status).length

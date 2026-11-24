@@ -86,7 +86,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `snippetnames.ts` what snippets and templates may be called. `mailbox.ts` keeps the filters where the host keeps them;
   `filing.ts` files mail coming into the inbox, before anything announces it, as `mute.ts`'s muted conversations and
   `rules.ts`'s filters (for hosts without their own) say; and `folderpaths.ts` folder colours and what else Dispatch keeps by a folder's path, following it when it is renamed.
-  `bounce.ts` reads delivery reports and `receipts.ts` read receipts, from the fields `reports.ts` reads.
+  `bounce.ts` reads delivery reports and `receipts.ts` read receipts, from the fields `reports.ts` reads; `reportWords.ts`
+  says them, for their cards and notifications alike.
   `identities.ts` is the addresses an account sends from, `sharedMailboxes.ts` Microsoft's shared mailboxes,
   `graphmail.ts` Outlook's folders and messages as Graph knows them, and `sendGmail.ts` sends through Gmail's API.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
@@ -119,7 +120,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   from an account into calendars, tasks and contacts is at the top of `server/`: `allowed.ts` shows what an account
   allows besides mail, `removing.ts` removes one; what an account's mail adds to it is in `mail/`. `apis.ts` is every
   request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
-- `calendar/`: calendars, iCalendar, invitations, availability and booking (`bookingSettings.ts` keeps Settings →
+- `calendar/`: calendars, iCalendar, invitations, availability and booking (`answerWords.ts` says guests' answers, for
+  cards and notifications; `bookingSettings.ts` keeps Settings →
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are
   busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` fetches the calendars and
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
@@ -252,7 +254,7 @@ The rest of the top of `server/`, by what it is for:
 - `system/`, the computer's own services: `helper.ts` runs the Swift helpers in `native/` that reach the Mac's (Reminders, the
   Keychain, Spotlight, translating); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `dispatchLinks.ts` (building dispatch: links, shared with the window, which reads them in `ui/src/links.ts`), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
-  those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug), `privacy.ts` (the system's settings where refused access is given back).
+  those notifications back), `glance.ts` (what a notification says of a message, from what the reader's cards find), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug), `privacy.ts` (the system's settings where refused access is given back).
   `translation/` is Apple's translation (`apple.ts`) and which translator is used (`translators.ts`, shared with the window).
 - `text/`, reading and writing text, for every area: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text
   is translated, by key and context, for it and the window's `ui/src/i18n.ts`), `languages.ts` (which

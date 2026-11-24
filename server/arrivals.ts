@@ -7,7 +7,8 @@ import { linked } from './link.ts'
 import * as log from './log.ts'
 import { intoInbox, moveMail, onMoved } from './mail/moving.ts'
 import * as mute from './mail/mute.ts'
-import { isVip, previewOf, snoozeUntil, toNotify } from './system/notifications.ts'
+import { isVip, ONE_BY_ONE, snoozeUntil, toNotify } from './system/notifications.ts'
+import { glanceOf, type Glance } from './system/glance.ts'
 import * as notifiedMail from './system/notified.ts'
 import * as rules from './mail/rules.ts'
 import * as filing from './mail/filing.ts'
@@ -22,6 +23,18 @@ import { answerableSplits, restOf } from './mail/sources.ts'
 import type { Named } from './system/notified.ts'
 import type { Listed } from './mail/finding.ts'
 import * as mailWatch from './mail/watch.ts'
+import { enrich, readMessage } from './mail/reading.ts'
+
+// Codes, invitations, bounces, receipts and bookings come without large files; mail with them isn't fetched whole twice.
+const READ_MOST = 2_000_000
+
+/** What the reader makes of a new message, for its notification to say; null where it isn't read, which leaves its preview. */
+const foundIn = async (account: Account, m: Listed) => {
+  if ((m.files ?? []).reduce((sum, file) => sum + file.size, 0) > READ_MOST) return null
+  return readMessage(account, 'INBOX', m.uid)
+    .then((parsed) => enrich(parsed, account, writtenTo(), false))
+    .catch((error) => (log.warn('notifications: could not read new mail', { account: account.id, error }), null))
+}
 
 /** Mail that arrived while the inbox was not watched counts as news only if it is younger than this (ten minutes). */
 const LATE_NEWS = 10 * 60_000
@@ -54,7 +67,7 @@ export function startArrivals({
   showWhatIsAllowed,
 }: {
   broadcast: Broadcast
-  onNewMail?: (account: Account, messages: (Listed & { preview: string; vip: boolean })[], about: { sound: boolean; tone?: string; accounts: number }) => void
+  onNewMail?: (account: Account, messages: (Listed & Glance & { vip: boolean })[], about: { sound: boolean; tone?: string; accounts: number }) => void
   onRead?: (accountId: string, uid: number) => void
   onBadge?: (text: string) => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
@@ -90,7 +103,9 @@ export function startArrivals({
     const searches = news.length ? await answerableSplits(account, await withSplitMail(settings().searches)) : []
     const notified = toNotify({ ...settings(), searches }, account, news, writtenTo, identities.addressesOf(account))
     if (notified.messages.length && onNewMail) {
-      onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound, tone: notified.tone, accounts: listAccounts().length })
+      const oneByOne = notified.messages.length <= ONE_BY_ONE
+      const shown = await Promise.all(notified.messages.map(async (m) => ({ ...m, ...glanceOf(settings(), m, oneByOne && (await foundIn(account, m))), vip: isVip(settings(), m.from?.address) })))
+      onNewMail(account, shown, { sound: notified.sound, tone: notified.tone, accounts: listAccounts().length })
       notifiedMail.add(account.id, notified.messages)
     }
     schedule.answered(account, messages)

@@ -7,6 +7,7 @@ import { describe } from '../times'
 import { Note } from '../components/Note'
 import { Strip } from '../components/Strip'
 import type { Message, Receipt, Summary } from '../../../server/api/mail.js'
+import { receivedBy } from '../../../server/mail/reportWords.ts'
 
 /** Read-receipt requests answered during this run, by message ID (cached message bodies still say they ask until refetched). */
 const answered = new Map<string, 'sent' | 'refused'>()
@@ -78,8 +79,7 @@ export function ReceiptAsk({ summary, message }: { summary: Summary; message: Me
 export function ReceiptCard({ receipt, onFind }: { receipt: Receipt; onFind?: (messageId: string) => void }) {
   const { by, disposition, original } = receipt
   const label = disposition === 'displayed' ? t('Opened') : disposition === 'deleted' ? t('Deleted unopened') : t('Received')
-  const name =
-    disposition === 'displayed' ? t('Opened by {address}', { address: by }) : disposition === 'deleted' ? t('Deleted unopened by {address}', { address: by }) : t('Received by {address}', { address: by })
+  const name = receivedBy(receipt, { t })
   return (
     <Note
       className="receipt"

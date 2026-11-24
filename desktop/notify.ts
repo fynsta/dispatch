@@ -1,7 +1,8 @@
-import { BrowserWindow, Notification, powerMonitor } from 'electron'
+import { BrowserWindow, clipboard, Notification, powerMonitor } from 'electron'
 import { locale, t } from '../server/text/words.ts'
-import { dayOf } from '../server/text/dates.ts'
-import { clock, dayText } from '../server/text/days.ts'
+import { clock } from '../server/text/days.ts'
+import { startText, type Glance } from '../server/system/glance.ts'
+import { ONE_BY_ONE } from '../server/system/notifications.ts'
 import { timed } from '../server/tasks/due.ts'
 import { accountName } from '../server/accounts/names.ts'
 import { iconMaker } from './icons.ts'
@@ -33,24 +34,21 @@ const listed = (names: string[]) => names.slice(0, 3).join(', ') + (names.length
 const AWAY = 120
 
 type Sound = { sound?: boolean; tone?: string }
-/** A newly arrived message as the server reports it, with a text preview and whether the sender is a VIP. */
-type Arrived = Summary & { preview?: string; vip?: boolean; split?: string }
+/** A newly arrived message as the server reports it, with what to show of it (`glanceOf`) and whether the sender is a VIP. */
+type Arrived = Summary & Partial<Glance> & { vip?: boolean; split?: string }
+type Button = { text: string; run: () => void }
 /** An event about to start, with its calendar's color and the link to join it online, if any. */
 type Reminded = Occurrence & { meeting?: string | null; color?: string | null }
 type RemindedTask = Task & { color?: string | null }
 
-const dayName = (day: Date, now: Date) => dayText(day, now, { t, locale })
-
-/** What an event reminder says of when the event is: its day if all-day, minutes within the hour, else its day and time. */
+/** What an event reminder says of when the event is: minutes within the hour, else its `startText`. */
 export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allDay'>, now = new Date()) {
-  if (allDay) return dayName(dayOf(start), now)
-  const startDate = new Date(start)
-  const minutes = Math.round((startDate.getTime() - now.getTime()) / 60_000)
-  const time = clock(startDate, { locale })
+  const minutes = Math.round((Date.parse(start) - now.getTime()) / 60_000)
+  if (allDay || minutes > 60) return startText({ start, allDay }, now)
+  const time = clock(new Date(start), { locale })
   if (minutes <= 0) return t('Now, {time}', { time })
   if (minutes === 1) return t('In 1 minute, {time}', { time })
-  if (minutes <= 60) return t('In {n} minutes, {time}', { n: minutes, time })
-  return t('{day}, {time}', { day: dayName(startDate, now), time })
+  return t('In {n} minutes, {time}', { n: minutes, time })
 }
 
 /**
@@ -82,7 +80,7 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
     const to = accounts > 1 ? accountName(account) : null
     const senders = [...new Set((messages.map((m) => m.from.name || m.from.address).filter(Boolean) as string[]))]
     const shown: { title: string; subtitle?: string; body: string; message?: Arrived; group: string }[] =
-      messages.length > 3
+      messages.length > ONE_BY_ONE
         ? [
             {
               title: t('{n} new messages', { n: messages.length }),
@@ -104,6 +102,7 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
       const item = items[i]
       // Skip it if the message was read while its icon was being drawn.
       if (item && !coming.delete(keyOf(item))) return
+      const own = message ? ownButtons(message) : []
       const notification = put(
         {
           ...(item && { id: keyOf(item) }),
@@ -113,7 +112,7 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
           ...(subtitle && { subtitle }),
           body,
           ...(icons[i] && { icon: icons[i] }),
-          ...(message && { actions: MAIL_ACTIONS.map(({ text }) => ({ type: ('button' as const), text: text() })), hasReply: true, replyPlaceholder: t('Reply') }),
+          ...(message && { actions: [...own.map(({ text }) => text), ...MAIL_ACTIONS.map(({ text }) => text())].map((text) => ({ type: 'button' as const, text })), hasReply: true, replyPlaceholder: t('Reply') }),
         },
         { sound, tone },
         // Clicking brings Dispatch forward and opens the message, in the inbox split it went to, if any.
@@ -122,11 +121,23 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
       if (message && item) {
         const subject = message.subject || t('(no subject)')
         notification.on('close', () => mailNotifications.get(keyOf(item)) === notification && mailNotifications.delete(keyOf(item)))
-        notification.on('action', ({ actionIndex }) => MAIL_ACTIONS[actionIndex] && mailAction({ items: [item], ids: [message.messageId, ...(message.parents ?? [])].filter((id) => id !== null), threadId: message.threadId ?? null }, MAIL_ACTIONS[actionIndex], subject))
+        const conversation = { items: [item], ids: [message.messageId, ...(message.parents ?? [])].filter((id) => id !== null), threadId: message.threadId ?? null }
+        notification.on('action', ({ actionIndex }) => {
+          if (actionIndex < own.length) return own[actionIndex].run()
+          const action = MAIL_ACTIONS[actionIndex - own.length]
+          if (action) mailAction(conversation, action, subject)
+        })
         notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
         mailNotifications.set(keyOf(item), notification)
       }
     })
+  }
+
+  /** The buttons a message's notification has before Done, Snooze and Delete: Copy code, or Find message for the user's own message a bounce or receipt is about. */
+  function ownButtons({ code, original, accountId }: Arrived): Button[] {
+    if (code) return [{ text: t('Copy code'), run: () => clipboard.writeText(code) }]
+    if (original) return [{ text: t('Find message'), run: () => show({ type: 'open', id: '', accountId, messageId: original }) }]
+    return []
   }
 
   /** Withdraws a message's notification once it is read (here or elsewhere) or leaves the inbox. */

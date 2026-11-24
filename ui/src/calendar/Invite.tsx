@@ -10,11 +10,12 @@ import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
 import { clock, dayText, dayWithin, describe, spanText } from '../times'
 import { NewTime } from './NewTime'
-import { ANSWER_TONES, ANSWERS, answeredBy, answerOf, COUNTED, GUEST_ANSWERS, GUEST_SAID } from './answers'
+import { ANSWER_TONES, ANSWERS, answerOf, GUEST_ANSWERS } from './answers'
 import { Changed, ChangedMail } from '../mail/Booked'
 import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { answerCounts, saidBy } from '../../../server/calendar/answerWords.ts'
 
 /** Other calendar occurrences at an invitation's time, excluding the invited event itself once it is in the calendar. */
 function useClashes(invite: Invite) {
@@ -220,7 +221,7 @@ export function InviteCard({
         <>
           {invite.attendees.map((a) => (
             <span key={a.address} className="note-line muted">
-              {GUEST_SAID[a.status] ? t(GUEST_SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
+              {saidBy(a, { t })}
             </span>
           ))}
           {invite.guests && invite.guests.length > 1 && <Guests guests={invite.guests} answered={invite.attendees[0]?.address} />}
@@ -289,7 +290,6 @@ function DayTile({ invite, mark }: { invite: Invite; mark?: string | null }) {
 
 /** The event's guests, each with their answer, the one who `answered` ringed, and how many gave each answer. */
 function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; answered?: string | null }) {
-  const counts = Object.entries(COUNTED).map(([status, words]) => [answeredBy(guests, status), words] as const).filter(([n]) => n)
   return (
     <span className="note-line invite-guests">
       <span className="invite-faces">
@@ -304,7 +304,7 @@ function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; a
           </span>
         ))}
       </span>
-      <span className="muted">{counts.map(([n, words]) => t(words, { n })).join(' · ')}</span>
+      <span className="muted">{answerCounts(guests, { t })}</span>
     </span>
   )
 }

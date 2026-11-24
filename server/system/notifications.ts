@@ -10,6 +10,9 @@ import { laterToday, MORNING, on } from '../text/dates.ts'
 import type { SavedSearch, Settings } from '../api/settings.js'
 import type { Matched } from '../query.ts'
 
+/** How many new messages notify one by one; more notify together as one. */
+export const ONE_BY_ONE = 3
+
 /** Whether `account` is left out of notifications, and so out of the Dock's, the menu bar's and Shortcuts' counts too. */
 export const isQuiet = ({ notifications = {} }: Settings, account: { id: string }) => Boolean(notifications.left?.includes(account.id))
 
@@ -52,13 +55,6 @@ export function soundOf({ notifications = {} }: Settings, { reminder = false }: 
   const sound = reminder ? notifications.reminderSound !== false : notifications.on !== false && notifications.sound !== false
   const tone = sound ? toneFile(reminder ? notifications.reminderTone : notifications.tone) : undefined
   return { sound, ...(tone && { tone }) }
-}
-
-/** The text preview line of a notification; empty when Settings → Notifications hides previews. */
-export function previewOf({ notifications = {} }: Settings, message: { snippet?: string }) {
-  if (notifications.preview === false) return ''
-  const text = (message.snippet ?? '').replace(/\s+/g, ' ').trim()
-  return text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text
 }
 
 /** When a notification's Snooze ends: later today, else tomorrow morning, as the window's first two snoozes. */
