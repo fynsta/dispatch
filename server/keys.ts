@@ -48,6 +48,8 @@ export const SHORTCUTS: Shortcut[] = [
   reading('find-in', phrase('Find in the conversation, reading'), '⌘F'),
   shortcut(phrase('Move around'), ['list', 'reading', 'calendar'])('search', phrase('Search'), '/'),
   anywhere('palette', phrase('Commands and folders'), '⌘K'),
+  anywhere('go-back', phrase('Go back to where you were'), '⌘['),
+  anywhere('go-ahead', phrase('Go forward again'), '⌘]'),
   anywhere('sidebar', phrase('Show / hide the sidebar'), '⌃⌘S'),
   move('person-panel', phrase('Show / hide the person panel'), 'I'),
   move('person-into', phrase('Into the person panel, and out'), '⇧I'),

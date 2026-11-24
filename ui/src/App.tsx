@@ -27,6 +27,7 @@ import { useOpenedOut } from './app/useOpenedOut'
 import { providerOf } from '../../server/mail/providers.ts'
 import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
+import { useHistory } from './app/useHistory'
 import { useBooking } from './app/useBooking'
 import { useExtensions } from './extensions/useExtensions'
 import { useCalendar } from './app/useCalendar'
@@ -240,6 +241,7 @@ function Main() {
   const settingsOps = useSettingsActions({ recheckSafety })
 
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
+  const history = useHistory()
 
   const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, inFeeds, setView, show, load, bodies })
 
@@ -319,7 +321,7 @@ function Main() {
 
   const scope: AppScope = {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
+    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,

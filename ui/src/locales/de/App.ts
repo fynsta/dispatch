@@ -302,6 +302,8 @@ export default {
   'Unsubscribe from {feed}': '{feed} abbestellen',
   'Show sidebar': 'Seitenleiste einblenden',
   'Hide sidebar': 'Seitenleiste ausblenden',
+  'Go back': 'Zurück',
+  'Go forward': 'Vor',
   'Show feeds newest first': 'Feeds: neueste zuerst',
   'Show feeds oldest first': 'Feeds: älteste zuerst',
   'Show mail newest first': 'Mail: neueste zuerst',

@@ -41,6 +41,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       one('ai'),
       one('refresh'),
       one('shortcuts'),
+      [['go-back', 'go-ahead'], phrase('Back / forward to where you were')],
       one('sidebar'),
       one('person-panel', READING),
       [['person-previous', 'person-next'], phrase('Previous / next person'), READING],

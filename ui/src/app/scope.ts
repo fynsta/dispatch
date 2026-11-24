@@ -3,6 +3,7 @@ import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import type { Thread } from '../mail/threads'
 import { useNavigation } from './useNavigation'
+import { useHistory } from './useHistory'
 import { outboxActions } from './outbox'
 import type { Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
@@ -57,6 +58,7 @@ export type AppScope = {
   fileDrop: ReturnType<typeof useFileDrop>
   space: Omit<ReturnType<typeof useRoom>, 'panels'> & ReturnType<ReturnType<typeof useRoom>['panels']>
   side: ReturnType<typeof useSidebar>
+  history: ReturnType<typeof useHistory>
   accounts: Account[]
   accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined

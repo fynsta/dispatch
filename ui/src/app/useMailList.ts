@@ -374,13 +374,16 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }
 
   const pickedWith = (row: Thread) => (checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row])
+  // A list just switched to still shows the one before until its own first page arrives.
+  const stale = loadedFor.current !== where
 
   return {
     messages,
     setMessages,
     hasMore,
     unloaded,
-    loading: loading || loadedFor.current !== where,
+    loading: loading || stale,
+    stale,
     selectedId,
     setSelectedId,
     reading: shown && reading,

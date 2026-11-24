@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
@@ -134,7 +134,11 @@ function windowBar(scope: AppLayoutScope) {
   if (focusedWindow) return null
   return (
     <header className="window-bar">
-      <div className="window-bar-start">{sidebarSwitch(scope)}</div>
+      <div className="window-bar-start">
+        {sidebarSwitch(scope)}
+        {actionButton(scope, 'go-back', <ArrowLeft size={18} />, 'window-bar-history')}
+        {actionButton(scope, 'go-ahead', <ArrowRight size={18} />, 'window-bar-history')}
+      </div>
       {searchBox(scope)}
       <div className="window-bar-end">
         <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={scope.data.k('palette')} onClick={() => scope.screen.setOverlay({ name: 'palette' })} />
