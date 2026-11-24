@@ -59,7 +59,8 @@ describe('saved searches', () => {
     expect(completions('subject:"re fr', null)).toEqual([])
     expect(completions('"the is" fr', null).map((c) => c.label)).toEqual(['from:'])
     // Only what search reads: is:other went with the split into Important and Other; is:bulk finds that mail now.
-    expect(completions('is:', null, 20).map((c) => c.label)).toEqual(['is:unread', 'is:read', 'is:starred', 'is:important', 'is:bulk'])
+    expect(completions('is:', null, 20).map((c) => c.label)).toEqual(['is:unread', 'is:read', 'is:starred', 'is:important', 'is:bulk', 'is:done', 'is:open'])
+    expect(completions('tit', null).map((c) => c.label)).toEqual(['title:'])
     expect(completions('lunch ', null)).toEqual([])
   })
 

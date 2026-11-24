@@ -4,6 +4,7 @@ export default {
   'Mail from, to or copied to someone': 'E-Mails von, an oder in Kopie an jemanden',
   'Mail copied to someone': 'E-Mails in Kopie an jemanden',
   'Words in the subject': 'Wörter im Betreff',
+  'Words in a title or subject': 'Wörter in einem Titel oder Betreff',
   'Mail with files': 'E-Mails mit Dateien',
   'Mail with a task not yet done': 'E-Mails mit einer offenen Aufgabe',
   'Mail with a file of that name or kind': 'E-Mails mit einer Datei dieses Namens oder Typs',
@@ -25,4 +26,6 @@ export default {
   'Older than 3d, 2w, 6m or 1y': 'Älter als 3d, 2w, 6m oder 1y',
   'Newer than 3d, 2w, 6m or 1y': 'Neuer als 3d, 2w, 6m oder 1y',
   'Newsletters, lists and mail machines send': 'Newsletter, Listen und E-Mails von Maschinen',
+  'Done tasks': 'Erledigte Aufgaben',
+  'Tasks not yet done': 'Offene Aufgaben',
 } satisfies Record<string, string>
