@@ -8,39 +8,29 @@ import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import { all as allSources, restOf, sourceOf } from '../mail/sources.ts'
 import { moveMail } from '../mail/moving.ts'
-import { BOOKED } from '../bookings/kinds.ts'
-import { providerOf } from '../mail/providers.ts'
+import { bookedIn } from '../bookings/kinds.ts'
 import * as sync from '../mail/sync.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
-import { t } from '../text/words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
-import { refusal } from '../refusal.ts'
 import { writtenTo } from '../mail/written.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
-import type { App, Booked } from '../api/mail.js'
+import type { App } from '../api/mail.js'
 import * as mailFolders from '../mail/folders.ts'
 import * as finding from '../mail/finding.ts'
 
-export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, withdrawRead }: Context) {
+export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead }: Context) {
   app.get('/api/folders', async (req, res) => {
     res.json(
       await perAccount('folders', allSources(), async (source) => {
-        const [folders, kept] = await Promise.all([source.folders(), source.kind === 'mail' ? folderPaths.folderColors(source.account) : {}])
-        const colors: Record<string, string> = { ...kept,...(source.kind === 'mail' && outbox.colors(source.id)) }
-        return { accountId: source.id, folders: folders.map((folder) => (colors[folder.path] ? { ...folder, color: colors[folder.path] } : folder)) }
+        const [folders, colors] = await Promise.all([source.folders(), source.kind === 'mail' ? outbox.folderColors(source.account) : null])
+        return { accountId: source.id, folders: folders.map((folder) => (colors?.[folder.path] ? { ...folder, color: colors[folder.path] } : folder)) }
       }),
     )
   })
 
   app.post('/api/folders/color', async (req, res) => {
-    const account = getAccount(req.body.accountId)
-    const color = folderPaths.folderColor(req.body.color ?? null)
-    if (providerOf(account).labels) outbox.color(account, req.body.path, color)
-    else {
-      await folderPaths.setFolderColor(account, req.body.path, color)
-      broadcast({ type: 'folders', accountId: account.id })
-    }
+    await outbox.colorFolder(getAccount(req.body.accountId), req.body.path, req.body.color ?? null)
     res.json({})
   })
 
@@ -54,9 +44,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   })
 
   app.get('/api/folders/size', async (req, res) => {
-    const account = getAccount(req.query.account)
-    const trash = await mailFolders.folderFor(account, 'trash')
-    res.json(await mailFolders.folderSize(account, req.query.path, { own: req.query.path !== trash }))
+    res.json(await mailFolders.folderSize(getAccount(req.query.account), req.query.path))
   })
 
   app.post('/api/folders/delete', async (req, res) => {
@@ -67,10 +55,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   })
 
   app.post('/api/folders/empty', async (req, res) => {
-    const account = getAccount(req.body.accountId)
-    const trash = await mailFolders.folderFor(account, 'trash')
-    if (!trash || trash !== req.body.path) throw refusal(400, t('Only Trash can be cleared.'))
-    res.json({ deleted: outbox.empty(account, trash) })
+    res.json({ deleted: await outbox.emptyTrash(getAccount(req.body.accountId), req.body.path) })
   })
 
   app.get('/api/autoreply', async (req, res) => res.json(await autoReply(getAccount(req.query.account))))
@@ -106,8 +91,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
 
   app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
-    const message = await sourceOf(account).message(folder, uid, { writtenTo })
-    res.json((Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])) as Booked))
+    res.json(bookedIn(await sourceOf(account).message(folder, uid, { writtenTo })))
   })
 
   app.post('/api/receipt', async (req, res) => {

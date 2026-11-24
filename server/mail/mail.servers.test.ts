@@ -214,8 +214,7 @@ describe('mail against Dovecot', () => {
     const kept = await put('INBOX', { subject: 'Keep me' })
     const gone = [await put('Trash', { subject: 'Rubbish' }), await put('Trash', { subject: 'More rubbish' })]
     await listed('Trash')
-    await expect(mailFolders.folderSize(account, 'Trash')).rejects.toThrow()
-    const { messages } = await mailFolders.folderSize(account, 'Trash', { own: false })
+    const { messages } = await mailFolders.folderSize(account, 'Trash')
     expect(messages).toBeGreaterThanOrEqual(2)
     expect(await changes.emptyFolder(account, 'Trash')).toBe(messages)
     for (const uid of gone) expect(await flagsOf('Trash', uid)).toBeNull()

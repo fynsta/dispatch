@@ -286,9 +286,9 @@ export const subtree = ({ list, delimiter }: Tree, path: string) =>
     .map((f) => f.path)
     .sort((a, b) => a.split(delimiter).length - b.split(delimiter).length)
 
-export async function folderSize(account: MailAccount, path: string, { own = true } = {}): Promise<FolderSize> {
+export async function folderSize(account: MailAccount, path: string): Promise<FolderSize> {
   const tree = await folderTree(account)
-  if (own) ownFolder(account, tree, path)
+  if (path !== (await folderFor(account, 'trash'))) ownFolder(account, tree, path)
   const inside = subtree(tree, path)
   const kept = () => ({ folders: inside.length, messages: inside.reduce((sum: number, p) => sum + cache.count(account.id, p), 0) })
   if (reach.isDown(account.id)) return kept()

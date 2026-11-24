@@ -220,9 +220,23 @@ export function empty(account: Account, path: string) {
   return uids.length
 }
 
+export async function emptyTrash(account: Account, path: string) {
+  if (path !== (await mailFolders.folderFor(account, 'trash'))) throw refusal(400, t('Only Trash can be cleared.'))
+  return empty(account, path)
+}
+
 export function color(account: Account, path: string, color: string | null) {
   keep(() => ({ kind: 'color', accountId: account.id, path, color }))
 }
+
+export async function colorFolder(account: Account, path: string, given: unknown) {
+  const chosen = folderPaths.folderColor(given)
+  if (providerOf(account).labels) return color(account, path, chosen)
+  await folderPaths.setFolderColor(account, path, chosen)
+  emit({ type: 'folders', accountId: account.id })
+}
+
+export const folderColors = async (account: Account): Promise<Record<string, string | null>> => ({ ...(await folderPaths.folderColors(account)), ...colors(account.id) })
 
 export async function snoozeFolder(account: Account): Promise<string> {
   return (await mailFolders.folderFor(account, 'snoozed')) || make(account, (tree) => ({ ...mailFolders.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }))

@@ -723,7 +723,7 @@ describe('folders of the user’s own', () => {
     const one = gmailOf('one@gmail.com')
     mail.folderSize.mockResolvedValue({ folders: 1, messages: 3 })
     expect((await api(`folders/size?account=${one.id}&path=Trash`)).body).toEqual({ folders: 1, messages: 3 })
-    expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Trash', { own: false })
+    expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Trash')
     expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).status).toBe(200)
     const refused = await api('folders/empty', { accountId: one.id, path: 'INBOX' })
     expect(refused.body.error).toBe('Only Trash can be cleared.')
@@ -748,7 +748,7 @@ describe('folders of the user’s own', () => {
     const one = gmailOf('one@gmail.com')
     mail.folderSize.mockResolvedValue({ folders: 2, messages: 12 })
     expect((await api(`folders/size?account=${one.id}&path=Work`)).body).toEqual({ folders: 2, messages: 12 })
-    expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Work', { own: true })
+    expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Work')
     mail.doomedFolders.mockReturnValue(['Work/Projects', 'Work'])
     expect((await api('folders/delete', { accountId: one.id, path: 'Work' })).body).toEqual({ deleted: ['Work/Projects', 'Work'] })
     mail.doomedFolders.mockImplementation(() => {
