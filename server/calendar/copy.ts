@@ -1,10 +1,10 @@
 import { join } from 'node:path'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { findAccount } from '../accounts/accounts.ts'
-import { ownAddresses } from './answers.ts'
+import { isAnswer, ownAddresses } from './answers.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
 import { mayChange } from './drafted.ts'
-import { addressOf, alarmsIn, calendarOf, first, text, time } from './ical.ts'
+import { addressOf, alarmsIn, calendarOf, first, statusOf, text, time } from './ical.ts'
 import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { dataDir } from '../platform.ts'
@@ -15,7 +15,7 @@ import { expand } from './recur.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
-import type { CalendarInfo, Occurrence } from '../api/calendar.js'
+import type { CalendarInfo, Occurrence, Rsvp } from '../api/calendar.js'
 
 const VERSION = 18
 const SCHEMA = `
@@ -194,9 +194,11 @@ export const occurrencesOfResource = ({ calendar, href, ics }: Pick<ResourceRow,
   occurrencesIn(ics, from, to, ownersOf(sources[calendar]), sources[calendar] === SUBSCRIPTION).map((o) => ({ ...o, calendar, href }))
 
 
-export function ownAnswer(event: Component, ownAddresses: Set<string>) {
+export function ownAnswer(event: Component, ownAddresses: Set<string>): Rsvp | 'needs-action' | null {
   const own = event.lines.find((l) => l.name === 'ATTENDEE' && ownAddresses.has(addressOf(l)))
-  return own ? (own.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null
+  if (!own) return null
+  const status = statusOf(own)
+  return isAnswer(status) ? status : 'needs-action'
 }
 
 export function alarmsOf(event: Component, { zones = [], subscribed = false }: { zones?: Component[]; subscribed?: boolean } = {}): number[] | null {

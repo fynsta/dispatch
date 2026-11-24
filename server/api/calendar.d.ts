@@ -62,7 +62,7 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   writable: boolean
   kind: 'subscription' | 'birthdays' | 'caldav' | 'google' | 'microsoft' | null
   /** How the calendar's owner answered when invited, and whether the event is their own (which they may change). */
-  answer: 'accepted' | 'tentative' | 'declined' | 'needs-action' | null
+  answer: Rsvp | 'needs-action' | null
   mine: boolean
   /** Whether Gmail created it from a mail; Google lets other apps change only its reminders. */
   fromGmail: boolean
@@ -129,7 +129,7 @@ export type Invite = {
   attendees: (Person & { status: string; me?: boolean })[]
   files: EventFile[]
   /** How the user answered, from Dispatch or as the invitation says. */
-  answer: 'accepted' | 'tentative' | 'declined' | null
+  answer: Rsvp | null
   /** What a guest said with their answer or proposal. */
   comment?: string
   /** For a message about one occurrence of a repeating event only: that occurrence's ISO time. */

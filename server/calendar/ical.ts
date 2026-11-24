@@ -16,6 +16,8 @@ export const addressOf = (line: Pick<Line, 'value'>) => mailtoAddress(line.value
 
 export const personOf = (line: Line) => ({ name: line.params.CN && !line.params.CN.includes('@') ? line.params.CN : '', address: addressOf(line) })
 
+export const statusOf = (line: Pick<Line, 'params'>) => (line.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase()
+
 export const tzidOf = (line: Pick<Line, 'params'> | null | undefined) => line?.params.TZID?.replace(/^\//, '')
 
 export function calendarOf(ics: string) {
@@ -64,7 +66,7 @@ export function readEvent(event: Component, zones: Component[] = []) {
     repeats: Boolean(first(event, 'RRULE')),
     cancelled: text(event, 'STATUS').toUpperCase() === 'CANCELLED',
     organizer: organizer ? personOf(organizer) : null,
-    attendees: event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => ({ ...personOf(l), status: (l.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() })),
+    attendees: event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => ({ ...personOf(l), status: statusOf(l) })),
     files: filesOf(event),
   }
 }

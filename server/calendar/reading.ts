@@ -133,7 +133,7 @@ export function event(id: string): CalendarEvent | null {
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     writable: Boolean(calendar?.writable),
     kind: (kindOf(source) ?? null) as CalendarEvent['kind'],
-    answer: ownAnswer(occurrence.event, ownAddresses) as CalendarEvent['answer'],
+    answer: ownAnswer(occurrence.event, ownAddresses),
     mine,
     reminders: reminders && reminders.map((ms) => Math.round(ms / 60_000)),
     timeZone: knownZone(tzid) ? (tzid as string) : seriesZone(series),
