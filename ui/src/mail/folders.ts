@@ -33,7 +33,7 @@ export const folderAt = (folders: Record<string, Folder[]>, { account, folder }:
   (folders[account ?? ''] ?? []).find((f) => (folder ? f.path === folder : f.role === 'inbox'))
 
 export function sidebarFolders(list: Folder[], order?: string[]): { folder: Folder; depth: number; parent: string | null }[] {
-  const hasRole = (f: Folder) => !!f.role && ROLE_ORDER.includes(f.role)
+  const pinned = (f: Folder) => !!f.role && ROLE_ORDER.includes(f.role)
   const roles = ROLE_ORDER.flatMap((role) => list.filter((f) => f.role === role))
   const byName = (a: Folder, b: Folder) => folderName(a).localeCompare(folderName(b), undefined, { numeric: true, sensitivity: 'base' })
   const treeOf = (folders: Folder[], first: Folder[]) => {
@@ -42,11 +42,11 @@ export function sidebarFolders(list: Folder[], order?: string[]): { folder: Fold
     const tree = (siblings: Folder[], depth: number, parent: string | null): { folder: Folder; depth: number; parent: string | null }[] =>
       inOrder(siblings, (f) => f.path, order).flatMap((folder) => [
         { folder, depth, parent },
-        ...(hasRole(folder) ? [] : tree(children(folder.path), depth + 1, folder.path)),
+        ...(pinned(folder) ? [] : tree(children(folder.path), depth + 1, folder.path)),
       ])
     return tree([...first, ...children(null)], 0, null)
   }
-  return [...treeOf(list.filter((f) => !hasRole(f) && !f.shared), roles), ...treeOf(list.filter((f) => f.shared), [])]
+  return [...treeOf(list.filter((f) => !pinned(f) && !f.shared), roles), ...treeOf(list.filter((f) => f.shared), [])]
 }
 
 export function unfoldedFolders(rows: ReturnType<typeof sidebarFolders>, folded: (path: string) => boolean) {

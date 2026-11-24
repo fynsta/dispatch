@@ -8,9 +8,12 @@ import { meetingService } from '../../../server/calendar/meetings.ts'
 import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { locale, t } from '../i18n'
 import { hourIn } from '../dates'
+import { spanText, type Span } from '../times'
 import { stepped } from '../listKeys'
 
 export const HOUR = 64
+
+export const whenAndWhere = (o: Span & { location?: string | null }) => [spanText(o), o.location].filter(Boolean).join(' · ')
 
 export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main'>, accounts: Account[]) {
   const account = accounts.find((a) => a.id === calendar.source)

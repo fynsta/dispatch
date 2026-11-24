@@ -1,7 +1,7 @@
 import { CalendarDays, CircleCheck, Users, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { displayName } from '../../../server/text/addresses.ts'
-import { spanText } from '../times'
+import { whenAndWhere } from '../calendar/calendar'
 import { msOf } from '../../../server/text/dates.ts'
 import { useCalendarLooks } from '../calendar/grid'
 import { t, tn } from '../i18n'
@@ -48,7 +48,7 @@ export function Found({
             className={[msOf(o.end) <= now.getTime() && 'past', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')}
             color={colors(o)}
             what={o.summary || t('Untitled event')}
-            when={[spanText(o), o.location].filter(Boolean).join(' · ')}
+            when={whenAndWhere(o)}
             onClick={() => onEvent(o)}
           />
         )}

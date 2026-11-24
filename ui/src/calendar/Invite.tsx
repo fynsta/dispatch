@@ -11,6 +11,7 @@ import { clock, dayText, dayWithin, describe, spanText } from '../times'
 import { NewTime } from './NewTime'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
+import { whenAndWhere } from './calendar'
 import { ANSWER_TONES, answerOf, GUEST_ANSWERS } from './answers'
 import { ToldBy } from '../components/ToldBy'
 import { placeOf } from '../../../server/calendar/meetings.ts'
@@ -148,7 +149,7 @@ export function InviteCard({
   if (invite.method === 'DECLINECOUNTER')
     return (
       <Note className="invite" tone="muted" icon={<CalendarDays size={18} />} label={t('Time kept')} title={<Title invite={invite} onShow={onShow} />}>
-        <span className="note-line">{[spanText(invite), invite.location].filter(Boolean).join(' · ')}</span>
+        <span className="note-line">{whenAndWhere(invite)}</span>
       </Note>
     )
   const reply = invite.method === 'REPLY'
@@ -415,7 +416,7 @@ function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onS
         )
       }
     >
-      <span className="note-line muted">{[spanText(invite), invite.location].filter(Boolean).join(' · ')}</span>
+      <span className="note-line muted">{whenAndWhere(invite)}</span>
     </Note>
   )
 }
