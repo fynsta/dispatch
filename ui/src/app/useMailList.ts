@@ -11,6 +11,7 @@ import { clamp } from '../../../server/numbers.ts'
 import { withOwn } from '../mail/conversations'
 import { useData } from './data'
 import { useAsked } from '../useCalled'
+import { bestFirst } from '../search/results'
 import type { Cursor, Summary } from '../../../server/api/mail.js'
 
 export type Hold = (ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
@@ -64,9 +65,13 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const lastShown = useRef(new Map<string, Summary[]>())
   const keepOpen = useRef<Summary | null>(null)
 
-  const oldestOnTop = (ofFeeds ? settings.feedOrder : settings.listOrder) === 'oldest'
+  const order = search && !ofFeeds ? (settings.searchOrder ?? 'best') : ofFeeds ? settings.feedOrder : settings.listOrder
+  const oldestOnTop = order === 'oldest'
   const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
-  const threads = useMemo(() => (oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)), [messages, oldestOnTop])
+  const threads = useMemo(() => {
+    const inOrder = oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)
+    return order === 'best' ? bestFirst(inOrder, search) : inOrder
+  }, [messages, oldestOnTop, order, search])
 
   const listed = useRef<Thread[]>([])
   useEffect(() => {
@@ -97,7 +102,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     const found = conversation?.threadId === openThread.id ? conversation.messages : conversations.ready(openThread)
     return found ? withOwn(openThread, found) : null
   }, [openThread, conversation])
-  const current = openThread ?? threads[index]
+  const current = openThread ?? threads.at(index)
   const movedUnder = useRef(0)
   useLayoutEffect(() => {
     if (found >= 0 || !threads.length || aloneOpen) return
@@ -246,7 +251,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
 
   useEffect(() => {
     const pending = pendingOpen.current
-    if (!pending || pending.where !== where) return
+    if (!pending || pending.where !== where || loadedFor.current !== where) return
     const matches = (m: Summary) => sameMessage(m, pending)
     const thread = threads.find((t) => t.messages.some(matches))
     const message = thread?.messages.find(matches)

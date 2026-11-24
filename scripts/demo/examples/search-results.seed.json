@@ -1,0 +1,65 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "summary": "Offsite planning",
+          "day": 2,
+          "at": "14:00",
+          "minutes": 60,
+          "location": "Room 3"
+        },
+        {
+          "summary": "Offsite day 1",
+          "day": 20,
+          "at": "09:00",
+          "minutes": 480,
+          "location": "Mainz"
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "title": "Book the venue for the offsite",
+      "day": 3
+    },
+    {
+      "title": "Renew the domain",
+      "day": 9
+    }
+  ],
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nperfect, Mainz it is. I’ll book the rooms today and send the agenda by Friday.\n\nLena",
+      "minutesAgo": 90
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Re: Offsite budget",
+      "text": "The hotel quote came in under what we planned, so there is room for the dinner.",
+      "minutesAgo": 3000
+    },
+    {
+      "from": "Mara Köhler <mara@test.local>",
+      "subject": "Agenda draft",
+      "text": "First go at the offsite agenda, with the workshop on day two. Comments welcome.",
+      "minutesAgo": 6000
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas",
+      "minutesAgo": 60
+    }
+  ]
+}

@@ -6,6 +6,8 @@ import type { VoiceState } from './voice.js'
 import type { Translator } from '../translation/translators.ts'
 
 export type Snippet = { name: string; text: string }
+/** Search results by the best match (the words in a title first, then the newest), or by time either way. */
+export type SearchOrder = 'best' | ListOrder
 /** What clicking a feed item does: read it in Dispatch, or open its page. */
 export type FeedClick = 'read' | 'page'
 /** Settings → Appearance; omitted fields use the default. */
@@ -97,6 +99,8 @@ export type Settings = {
   feedsBehind?: boolean
   /** Mail list order: newest first unless 'oldest' (Settings → General, and ⌘K). */
   listOrder?: ListOrder
+  /** How search results are put in order; the best match by default. */
+  searchOrder?: SearchOrder
   /** Whether the locally kept mail is indexed in Spotlight (Settings → General). Off unless set. */
   spotlight?: boolean
   /** Names of the tours taken at least once ('window', 'ai'); Settings no longer offers them. */

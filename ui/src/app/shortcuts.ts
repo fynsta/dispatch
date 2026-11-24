@@ -43,7 +43,8 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'next':
     case 'previous':
       if (lone) return false
-      step(id === 'next' ? 1 : -1)
+      if (search && !openThread) scope.results.step(id === 'next' ? 1 : -1)
+      else step(id === 'next' ? 1 : -1)
       return true
     case 'select-next':
     case 'select-previous':
@@ -54,7 +55,8 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       return true
     case 'open':
       if (openThread) return false
-      open(index)
+      if (scope.results.other) scope.results.open(scope.results.other)
+      else open(index)
       return true
     case 'back':
       if (openThread && reader.current?.act('close-find')) return true
@@ -109,7 +111,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
 }
 
 type ShortcutScope = ActionScope &
-  Pick<AppScope, 'open' | 'openedOut'> & {
+  Pick<AppScope, 'open' | 'openedOut' | 'results'> & {
     list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'close' | 'threads'>
     triage: Pick<AppScope['triage'], 'openRowMenu'>
     nav: Pick<AppScope['nav'], 'closeSearch'>

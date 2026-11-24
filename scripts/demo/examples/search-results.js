@@ -1,0 +1,41 @@
+// A search's results: the mail, events and tasks it finds in one list, ranked by the best match; J moves through all
+// of them, a chip shows one kind, and the menu orders them by time.
+async ({ sleep, until, $, say, press, keydown, setValue, click, shot }) => {
+  const seen = []
+  const nameOf = (r) => r.querySelector('.subject')?.textContent ?? r.querySelector('.sender')?.textContent
+  const rows = () => [...document.querySelectorAll('.rows [role=option]')].map(nameOf)
+  const selected = () => nameOf($('.rows [aria-selected=true]')) ?? '?'
+  const chip = (re) => [...document.querySelectorAll('.results-chip, .results-order')].find((b) => re.test(b.textContent))
+
+  await until('the inbox', () => $('.list-row'))
+  await say('Search finds mail, events and tasks in one list', 1800)
+  await press('/', () => keydown(document.body, '/'))
+  const field = await until('the search field', () => $('.window-bar .search-field input'))
+  setValue(field, 'offsite')
+  await press('↵', () => field.form?.requestSubmit())
+  await until('an event among the results', () => $('.result-row'), 30_000)
+  await sleep(1500)
+  seen.push(`results: ${rows().join(' | ')}`)
+  await shot('search-results')
+
+  await say('J moves through all of them')
+  for (let i = 0; i < 3; i++) await press('J', () => keydown(document.body, 'j'))
+  seen.push(`after J J J: ${selected()}`)
+  await sleep(800)
+
+  await say('A chip shows one kind')
+  await click(chip(/Tasks$/))
+  await sleep(900)
+  seen.push(`tasks: ${rows().join(' | ')}`)
+  await click(chip(/All$/))
+  await sleep(700)
+
+  await say('…and the menu orders them by time')
+  await click(chip(/Best match/))
+  await sleep(500)
+  await click([...document.querySelectorAll('[role=menuitemcheckbox]')].find((m) => /Newest/.test(m.textContent)))
+  await sleep(1200)
+  seen.push(`newest: ${rows().join(' | ')}`)
+  await say('')
+  return seen
+}

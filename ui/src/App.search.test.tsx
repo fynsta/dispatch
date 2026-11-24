@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems, firstShown, dragTo } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems, firstShown, onScreen, dragTo } from '../../test/app'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -27,21 +27,65 @@ describe('search and the palette', () => {
     expect(searchField()).toBeNull()
   })
 
-  it('finds tasks and people by the search’s words too', async () => {
-    const server = inbox()
-    server.taskLists = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
-    server.tasks = [{ id: 't1', list: 'local', title: 'Book lunch with Anna', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-01T09:00:00.000Z', attachments: [], mail: null }]
-    server.on('GET people', () => [{ name: 'Anna Lunchtime', address: 'anna@lunch.example', organization: null, title: null, domain: 'lunch.example', saved: true, count: 1, fromYou: 0, fromThem: 1, last: null }])
-    await start(server)
-    press('/')
-    await userEvent.type(searchField()!, 'lunch{Enter}')
-    const tasks = await screen.findByRole('region', { name: 'Tasks' })
-    expect(tasks).toHaveTextContent('Book lunch with Anna')
-    const people = await screen.findByRole('region', { name: 'People' })
-    expect(people).toHaveTextContent('Anna Lunchtime')
-    fireEvent.click(within(people).getByRole('button', { name: /Anna Lunchtime/ }))
-    await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
-    expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@lunch.example')
+  describe('tasks and people found', () => {
+    function withLunch() {
+      const server = inbox()
+      server.taskLists = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
+      server.tasks = [{ id: 't1', list: 'local', title: 'Book lunch with Anna', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-01T09:00:00.000Z', attachments: [], mail: null }]
+      server.on('GET people', () => [{ name: 'Anna Lunchtime', address: 'anna@lunch.example', organization: null, title: null, domain: 'lunch.example', saved: true, count: 1, fromYou: 0, fromThem: 1, last: null }])
+      return server
+    }
+    const rowNames = () => onScreen('.rows [role=option]').map((r) => r.getAttribute('aria-label') ?? '')
+    const lunch = async () => {
+      press('/')
+      await userEvent.type(searchField()!, 'lunch{Enter}')
+      await waitFor(() => expect(rowNames().some((n) => n.startsWith('Book lunch with Anna'))).toBe(true))
+    }
+
+    it('lists them among the mail, a row each', async () => {
+      await start(withLunch())
+      await lunch()
+      await waitFor(() => expect(rowNames().some((n) => n.startsWith('Anna Lunchtime'))).toBe(true))
+      expect(subjects()).toContain('Lunch on Friday?')
+      fireEvent.click(screen.getByRole('option', { name: /^Anna Lunchtime/ }))
+      await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
+      expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@lunch.example')
+    })
+
+    it('shows one kind with its chip', async () => {
+      await start(withLunch())
+      await lunch()
+      const tasksChip = screen.getByRole('button', { name: /^1 Tasks$/ })
+      fireEvent.click(tasksChip)
+      expect(tasksChip).toHaveAttribute('aria-pressed', 'true')
+      await waitFor(() => expect(rowNames()).toEqual([expect.stringMatching(/^Book lunch with Anna/)]))
+      fireEvent.click(screen.getByRole('button', { name: /All$/ }))
+      await waitFor(() => expect(subjects()).toContain('Lunch on Friday?'))
+    })
+
+    it('steps onto them with J, where mail’s actions act on nothing, and opens one with O', async () => {
+      const server = withLunch()
+      await start(server)
+      await lunch()
+      const task = () => screen.getByRole('option', { name: /^Book lunch with Anna/ })
+      for (let i = 0; i < rowNames().length && task().getAttribute('aria-selected') !== 'true'; i++) press('j')
+      expect(task()).toHaveAttribute('aria-selected', 'true')
+      expect(onScreen('.rows [aria-selected=true]')).toHaveLength(1)
+      press('e')
+      expect(server.requests('POST move')).toEqual([])
+      press('o')
+      await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
+    })
+
+    it('orders them as the menu says, and keeps the choice', async () => {
+      const server = withLunch()
+      await start(server)
+      await lunch()
+      fireEvent.click(screen.getByRole('button', { name: /Best match/ }))
+      fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Newest' }))
+      await waitFor(() => expect(server.settings.searchOrder).toBe('newest'))
+      expect(screen.getByRole('button', { name: /Newest/ })).toBeInTheDocument()
+    })
   })
 
   it('gives the calendar a search field of its own', async () => {

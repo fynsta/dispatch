@@ -47,7 +47,7 @@ type Props = {
   emptyKind?: EmptyKind
   emptied?: boolean
   banner?: ReactNode
-  found?: ReactNode
+  before?: (i: number) => ReactNode
   onOpen: (index: number) => void
   onMenu?: (index: number, x: number, y: number) => void
   onHover?: (thread: Thread) => void
@@ -61,7 +61,7 @@ type Props = {
 
 type Quick = { label: string; available: boolean; run: () => void }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, before, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const key = useKey()
   const groups = useGroupAddresses()
   const { density = 'comfortable', listing = 'row' } = useAppearance()
@@ -83,16 +83,9 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     return () => observer.disconnect()
   }, [hasMore, onMore])
 
-  if (!threads.length && loading) return <div className="empty"><span className="spinner" /></div>
-  if (!threads.length && !hasMore)
-    return found ? (
-      <div className="list">
-        {found}
-        <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
-      </div>
-    ) : (
-      <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
-    )
+  const others = before?.(0)
+  if (!threads.length && loading && !others) return <div className="empty"><span className="spinner" /></div>
+  if (!threads.length && !hasMore && !others) return <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
 
   const spokenOf = (thread: Thread) =>
     spoken(thread, {
@@ -110,7 +103,6 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   return (
     <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
       {banner}
-      {found}
       <div className="rows" ref={rows} role="listbox" aria-label={t('Conversations')} aria-multiselectable={selecting || undefined}>
         <div className="row-ghosts" ref={ghosts} aria-hidden />
         {threads.map((thread, i) => {
@@ -126,6 +118,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           const files = filesOf(thread)
           return (
             <Fragment key={thread.id}>
+            {before?.(i)}
             <div
               className={`list-row${thread.seen ? '' : ' unread'}`}
               data-id={thread.id}
@@ -257,6 +250,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             </Fragment>
           )
         })}
+        {before?.(threads.length)}
       </div>
       <div className="visually-hidden announce" aria-live="polite" aria-atomic="true">{current ? spokenOf(current) : ''}</div>
       <div ref={end} className="end">{hasMore && <span className="spinner" />}</div>

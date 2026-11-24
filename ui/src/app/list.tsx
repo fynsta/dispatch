@@ -5,8 +5,9 @@ import { t } from '../i18n'
 import { unreadIn } from '../mail/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
-import { Found, type FoundElse } from '../mail/Found'
 import { MessageList } from '../mail/MessageList'
+import { ResultRow } from '../search/ResultRow'
+import { ResultsHead } from '../search/ResultsHead'
 import { shown } from '../keys'
 import { labelsOn, sizeKey, type Thread } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
@@ -23,9 +24,10 @@ export function MailList(scope: AppListScope) {
   const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders } = scope.data
   const { threads, index, checked, sizes, loading, hasMore, onCheck, loadMore, setSelectedId } = scope.list
   const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, flag, openInBrowser, acting } = scope.triage
-  const { searching, showLabel, openEvent } = scope.nav
+  const { searching, showLabel } = scope.nav
   const { setOverlay } = scope.screen
-  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, tasks, calendar, people, folderOps, folderOfView, found, hovered, fetchAhead } = scope
+  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, tasks, people, folderOps, folderOfView, results, hovered, fetchAhead } = scope
+  const { saveSettings } = scope.data
   const { accountOf } = scope.data
   const accountOfView = accountOf(view.account)
   const trashesOfView: Trash[] = search
@@ -37,6 +39,7 @@ export function MailList(scope: AppListScope) {
         : []
 
   function clickRow(i: number) {
+    results.select(null)
     const thread = threads[i]
     if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
     setSelectedId(thread.latest.id)
@@ -59,8 +62,8 @@ export function MailList(scope: AppListScope) {
       />
     )}
     <MessageList
-      threads={threads}
-      index={index}
+      threads={searching && !results.mail ? [] : threads}
+      index={results.other ? -1 : index}
       checked={(thread) => checked.has(thread.id)}
       selecting={picked > 0}
       isOwn={isOwn}
@@ -88,27 +91,31 @@ export function MailList(scope: AppListScope) {
         const task = tasks.taskOf(thread)
         return task && taskMark(task)
       }}
-      loading={loading}
-      hasMore={hasMore}
+      loading={loading && (!searching || results.mail)}
+      hasMore={hasMore && (!searching || results.mail)}
       empty={search ? t('Nothing matches.') : cleared ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptied={cleared}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
-      found={
-        searching &&
-        found.events.length + found.tasks.length + found.people.length > 0 && (
-          <Found
-            found={found}
-            calendars={calendar.calendars}
-            lists={tasks.taskData?.lists ?? []}
-            accounts={accounts}
-            onEvent={openEvent}
-            onTask={(task) => tasks.showTask(task.id)}
-            onPerson={people.showPerson}
-          />
-        )
+      before={
+        searching
+          ? (i) => {
+              const slot = results.slots[i] ?? []
+              return slot.length > 0 && slot.map((other) => <ResultRow key={other.id} other={other} selected={other === results.other} lists={tasks.taskData?.lists ?? []} accounts={accounts} onOpen={() => results.open(other)} />)
+            }
+          : undefined
       }
       banner={
         <>
+          {searching && (
+            <ResultsHead
+              scope={results.scope}
+              counts={results.counts}
+              more={hasMore}
+              onScope={results.setScope}
+              order={settings.searchOrder ?? 'best'}
+              onOrder={(searchOrder) => saveSettings({ searchOrder })}
+            />
+          )}
           {splitShown && !search && (
             <SplitBanner
               split={splitShown}
@@ -147,9 +154,8 @@ export function MailList(scope: AppListScope) {
 type AppListScope = Pick<
   AppScope,
   | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
-  | 'feedIcons' | 'openedOut' | 'open' | 'tasks' | 'calendar' | 'people' | 'folderOps' | 'folderOfView'
+  | 'feedIcons' | 'openedOut' | 'open' | 'tasks' | 'people' | 'folderOps' | 'folderOfView' | 'results'
 > & {
-  found: FoundElse
   hovered: RefObject<Thread | null>
   fetchAhead: () => void
 }

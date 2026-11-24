@@ -21,13 +21,14 @@ import { ScreenProvider, useScreen, useShared } from './app/screen'
 import type { Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
-import { useFound } from './app/useFound'
+import { useFound } from './search/useFound'
 import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
 import { providerOf } from '../../server/mail/providers.ts'
 import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
 import { useHistory } from './app/useHistory'
+import { useResults } from './search/useResults'
 import { useBooking } from './app/useBooking'
 import { useExtensions } from './extensions/useExtensions'
 import { useCalendar } from './app/useCalendar'
@@ -295,6 +296,13 @@ function Main() {
     peopleOn,
     everyone: people.everyone,
   })
+  const results = useResults({
+    list: lists.mail,
+    found,
+    search: searchedElsewhere,
+    order: settings.searchOrder ?? 'best',
+    onOpen: (o) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address)),
+  })
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
@@ -320,8 +328,9 @@ function Main() {
   })
 
   const scope: AppScope = {
-    data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history,
+    // With an event, task or person selected among a search's results, what acts on conversations has none.
+    data, screen, looking, list: results.other ? { ...list, current: undefined, targets: () => [] } : list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
+    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,
@@ -342,6 +351,6 @@ function Main() {
       </div>
     )
 
-  const messageList = <MailList {...scope} found={found} hovered={hovered} fetchAhead={fetchAhead} />
+  const messageList = <MailList {...scope} hovered={hovered} fetchAhead={fetchAhead} />
   return <AppLayout {...scope} runShortcut={runShortcut} messageList={messageList} overlays={<AppOverlays {...scope} commands={() => appCommands(scope)} />} />
 }

@@ -37,7 +37,7 @@ import GuestClocks from './de/GuestClocks'
 import GuestTimes from './de/GuestTimes'
 import QuickEvent from './de/QuickEvent'
 import Feeds from './de/Feeds'
-import Found from './de/Found'
+import results from './de/results'
 import Identities from './de/Identities'
 import Invite from './de/Invite'
 import NewTime from './de/NewTime'
@@ -134,7 +134,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   GuestClocks: GuestClocks,
   GuestTimes: GuestTimes,
   QuickEvent: QuickEvent,
-  Found: Found,
+  results: results,
   Feeds: Feeds,
   Identities: Identities,
   Invite: Invite,

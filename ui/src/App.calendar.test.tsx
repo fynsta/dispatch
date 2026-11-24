@@ -1,7 +1,7 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
-import { dragTo, firstShown, palette, railItem, title } from '../../test/app'
+import { dragTo, firstShown, palette, railItem, subjects, title } from '../../test/app'
 import { App } from './App'
 import { HOUR } from './calendar/calendar'
 import { fixedDay } from './times'
@@ -584,24 +584,21 @@ describe('events in search', () => {
     fireEvent.change(field(), { target: { value: text } })
     fireEvent.submit(field().closest('form')!)
   }
-  const found = () => screen.queryByRole('region', { name: 'Events' })
+  const events = () => [...document.querySelectorAll('.result-row')].map((r) => r.getAttribute('aria-label'))
 
-  it('shows the events a search finds over the mail', async () => {
+  it('lists the events a search finds with the mail, and opens one in the calendar', async () => {
     const server = await start()
     search('planning')
-    const events = await screen.findByRole('region', { name: 'Events' })
+    await waitFor(() => expect(events()).toEqual([expect.stringMatching(/^Planning, .*Room 4/)]))
     expect(server.requests('GET occurrences/search').at(-1)!.params.get('q')).toBe('planning')
-    expect(events).toHaveTextContent('1 event')
-    expect(events).toHaveTextContent('Planning')
-    expect(events).toHaveTextContent('Room 4')
-    await waitFor(() => expect(screen.getByText('Nothing matches.')).toBeInTheDocument())
-    fireEvent.click(within(events).getByRole('button', { name: /Planning/ }))
+    expect(screen.getByRole('button', { name: /^1 Events$/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: /^Planning/ }))
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(detail).toHaveTextContent('Room 4'))
   })
 
-  it('shows them over mail found too', async () => {
+  it('lists every event found among the mail found', async () => {
     const server = withCalendar()
     server.mail.push(mail({ subject: 'Lunch planning', from: anna }))
     server.occurrences.push(
@@ -611,16 +608,12 @@ describe('events in search', () => {
     )
     await start(server)
     search('planning')
-    const events = await screen.findByRole('region', { name: 'Events' })
-    await waitFor(() => expect(firstShown('.list-row')).toHaveTextContent('Lunch planning'))
-    expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(3)
-    fireEvent.click(within(events).getByRole('button', { name: 'Show 1 more' }))
-    expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(4)
-    expect(within(events).getByRole('button', { name: 'Show fewer' })).toBeInTheDocument()
+    await waitFor(() => expect(events()).toHaveLength(4))
+    await waitFor(() => expect(subjects()).toEqual(['Lunch planning']))
 
     fireEvent.change(field(), { target: { value: 'quarterly' } })
     fireEvent.submit(field().closest('form')!)
-    await waitFor(() => expect(found()).toBeNull())
+    await waitFor(() => expect(events()).toEqual([]))
   })
 
   it('says where to turn the calendar on', async () => {
@@ -644,7 +637,7 @@ describe('events in search', () => {
     search('planning')
     await waitFor(() => expect(server.requests('GET messages').at(-1)?.params.get('q')).toBe('planning'))
     expect(server.requests('GET occurrences/search')).toEqual([])
-    expect(found()).toBeNull()
+    expect(events()).toEqual([])
   })
 })
 

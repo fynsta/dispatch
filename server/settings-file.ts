@@ -32,6 +32,7 @@ export const PORTABLE = [
   'feeds',
   'feedsBehind',
   'listOrder',
+  'searchOrder',
   'feedOrder',
   'feedClick',
   'calendar',

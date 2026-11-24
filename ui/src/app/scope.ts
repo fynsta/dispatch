@@ -4,6 +4,7 @@ import type { Images } from '../mail/reading'
 import type { Thread } from '../mail/threads'
 import { useNavigation } from './useNavigation'
 import { useHistory } from './useHistory'
+import { useResults } from '../search/useResults'
 import { outboxActions } from './outbox'
 import type { Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
@@ -59,6 +60,7 @@ export type AppScope = {
   space: Omit<ReturnType<typeof useRoom>, 'panels'> & ReturnType<ReturnType<typeof useRoom>['panels']>
   side: ReturnType<typeof useSidebar>
   history: ReturnType<typeof useHistory>
+  results: ReturnType<typeof useResults>
   accounts: Account[]
   accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined

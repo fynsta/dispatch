@@ -57,7 +57,7 @@ export async function start(server = inbox()) {
 export const onScreen = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest('[hidden]'))
 export const firstShown = (selector: string) => onScreen(selector)[0] ?? null
 export const rows = () => onScreen('.list-row')
-export const subjects = () => rows().map((r) => r.querySelector('.subject')!.textContent)
+export const subjects = () => onScreen('.list-row .subject').map((s) => s.textContent)
 export const selected = () => firstShown('.list-row[data-selected] .subject')?.textContent
 export const picked = () => parseInt(document.querySelector('.picked')?.textContent ?? '0')
 export const toast = () => screen.getByRole('status')
