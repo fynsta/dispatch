@@ -521,7 +521,7 @@ function sidePanels(scope: AppLayoutScope) {
             onClear={people.clearMarked}
           />
         ) : personVisible && shownPerson && meeting ? (
-          <div className={['person', 'person-event', people.personOver && 'over'].filter(Boolean).join(' ')}>
+          <div className={['person', 'person-event-panel', people.personOver && 'over'].filter(Boolean).join(' ')}>
             <EventDetail
               id={meeting.id}
               color={meeting.color ?? 'var(--accent)'}

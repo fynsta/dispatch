@@ -212,11 +212,11 @@
   display: none;
 }
 
-.person-event {
+.person-event-panel {
   padding: 0;
 }
 
-.person-event .event-detail {
+.person-event-panel .event-detail {
   width: auto;
   min-height: 100%;
   border-left: 0;
