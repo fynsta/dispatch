@@ -36,7 +36,7 @@ describe('starting', () => {
     fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } })
     fireEvent.submit(screen.getByLabelText('Password'))
     const card = () => screen.getByRole('dialog')
-    expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toHaveTextContent('1 of 7')
+    expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toHaveTextContent('1 of 6')
     expect(card()).toHaveTextContent('Press J and K to go down and up the list.')
     await screen.findByText('Hello there')
     press('j')
@@ -48,8 +48,7 @@ describe('starting', () => {
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('dialog', { name: 'Write' })).toHaveTextContent('C starts a new message')
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
-    fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
-    expect(screen.getByRole('dialog', { name: 'Keys at hand' })).toHaveTextContent('7 of 7')
+    expect(screen.getByRole('dialog', { name: 'Everything else' })).toHaveTextContent('6 of 6')
     fireEvent.click(within(card()).getByRole('button', { name: 'Open mail links in Dispatch' }))
     await waitFor(() => expect(server.requests('POST desktop/mail-app')).toHaveLength(1))
     fireEvent.click(within(card()).getByRole('button', { name: 'Finish' }))
@@ -1841,7 +1840,7 @@ describe('sidebar', () => {
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
     expect(header().getByRole('heading', { name: 'Inbox me@work.org' })).toBeVisible()
 
-    fireEvent.click(header().getByRole('button', { name: 'Show sidebar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
     expect(folderItems('me@work.org')[0]).toHaveAttribute('aria-current')
   })
 
@@ -1850,7 +1849,7 @@ describe('sidebar', () => {
     server.settings = { sidebar: { hidden: true } }
     await start(server)
     await waitFor(() => expect(sidebar()).toBeNull())
-    expect(header().getByRole('button', { name: 'Show sidebar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show sidebar' })).toBeInTheDocument()
   })
 
   it('names accounts and tags their mail as set for them', async () => {

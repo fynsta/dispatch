@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   }
   const button = (name) => [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === name || b.textContent.trim() === name)
   const said = () => $('.key-said')?.textContent || '(nothing)'
-  const hints = () => [...document.querySelectorAll('footer.hints span')].map((s) => s.textContent.trim()).join(' · ')
+  const doneTip = () => $('header.top button[aria-label="Done"]')?.title ?? 'no Done button'
   const record = async (label, k, init) => {
     await press(label, () => keyHere(k, init))
     await sleep(700)
@@ -51,10 +51,10 @@ async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   seen.push(`filters: ${keysOf('Filters')}`)
   await sleep(1600)
 
-  await say('The new keys work at once, and the hints say them')
+  await say('The new keys work at once, and the tooltips say them')
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(600)
-  seen.push(`footer: ${hints()}`)
+  seen.push(`Done's tooltip: ${doneTip()}`)
   await press('Y', () => keydown(document.body, 'y'))
   await sleep(600)
   seen.push(`after Y: ${$('.toast')?.textContent ?? 'no toast'}`)

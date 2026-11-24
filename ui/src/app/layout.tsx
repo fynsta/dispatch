@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Search, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
@@ -18,7 +18,7 @@ import { msOf } from '../../../server/text/dates.ts'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
 import { translatableOf } from '../ai/Translation'
-import { Kbd } from '../components/Kbd'
+import { SearchButton } from '../components/FindField'
 import { Kept } from '../components/Kept'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
@@ -33,7 +33,7 @@ import { Action } from '../components/Action'
 import { TasksView } from '../tasks/TasksView'
 import { actionOf, onConversations, type ActionScope, type ConversationActionId } from './actions'
 import { sectionBadges } from './badges'
-import { listOf, placeOf, SECTIONS } from './sections'
+import { listOf, placeOf } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, TASK_DETAIL_WIDTH } from './sizes'
 import type { AppScope } from './scope'
@@ -62,16 +62,17 @@ export function AppLayout(scope: AppLayoutScope) {
         } as CSSProperties
       }
     >
-      {railPane(scope)}
-      {sidebarPane(scope)}
-      <div className="content">
-        <SectionHeads>
-          {headerBar(scope)}
-          {besidePane(scope)}
-        </SectionHeads>
-        {hintsFooter(scope)}
-      </div>
-
+      <SectionHeads>
+        {windowBar(scope)}
+        <div className="app-body">
+          {railPane(scope)}
+          {sidebarPane(scope)}
+          <div className="content">
+            {headerBar(scope)}
+            {besidePane(scope)}
+          </div>
+        </div>
+      </SectionHeads>
       {overlays}
     </div>
     </ZonesProvider>
@@ -129,13 +130,58 @@ function sidebarPane(scope: AppLayoutScope) {
   )
 }
 
+function windowBar(scope: AppLayoutScope) {
+  if (focusedWindow) return null
+  return (
+    <header className="window-bar">
+      <div className="window-bar-start">{sidebarSwitch(scope)}</div>
+      {searchBox(scope)}
+      <div className="window-bar-end">
+        <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={scope.data.k('palette')} onClick={() => scope.screen.setOverlay({ name: 'palette' })} />
+      </div>
+    </header>
+  )
+}
+
+const sidebarSwitch = (scope: AppLayoutScope) => actionButton(scope, 'sidebar', scope.side.sidebar.hidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />)
+
+function searchBox(scope: AppLayoutScope) {
+  const { k, settings } = scope.data
+  const { view, search, searchText, setSearchText } = scope.looking
+  const { openThread } = scope.list
+  const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
+  const { asking, submitSearch, closeSearch } = scope.nav
+  const { lone, inFeeds, inContacts, section } = scope
+  if (lone) return <span />
+  if (section === 'tasks' || (section === 'people' && !openThread)) return <HeadSlot place="search" />
+  const where = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail')
+  if (searchText === null) return <SearchButton label={where} keys={k('search')} onOpen={actionOf('search', scope).run} />
+  return (
+    <SearchField
+      text={searchText}
+      onText={setSearchText}
+      asking={asking}
+      placeholder={section === 'mail' ? t('Search mail, as in Gmail: from:, is:unread… or ? and words') : where}
+      searches={searches}
+      recent={settings.recentSearches ?? []}
+      shown={shownSaved}
+      savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
+      saveKey={k('save-search')}
+      onSubmit={(text = searchText) => submitSearch(text)}
+      onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}
+      onSave={saveSearch}
+      onSplit={splittable(view) && !inContacts && !shownSaved?.split && (search || searchText.trim()) ? () => splitOff((searchText || search).trim()) : undefined}
+      onClose={closeSearch}
+    />
+  )
+}
+
 function headerBar(scope: AppLayoutScope) {
-  const { sidebar } = scope.side
   const { title, subtitle, section, lone, arrived } = scope
   const listed = section === 'mail' || section === 'feeds'
   return (
         <header ref={fitting} className="top">
-          {sidebar.hidden && arrived && !lone && actionButton(scope, 'sidebar', <PanelLeftOpen size={18} />)}
+          {focusedWindow && arrived && !lone && sidebarSwitch(scope)}
           <HeadSlot place="title" />
           {listed && !lone && <SectionHead title={title} subtitle={subtitle} />}
           {listed ? conversationActions(scope) : <HeadSlot place="actions" />}
@@ -203,18 +249,12 @@ function conversationActions(scope: AppLayoutScope) {
 
 function headerTools(scope: AppLayoutScope) {
   const { people } = scope
-  const { k, settings, desktop } = scope.data
-  const { view, search, searchText, setSearchText } = scope.looking
+  const { k, desktop } = scope.data
   const { openThread, alone, index, threads, unloaded, step, hasMore } = scope.list
-  const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
-  const { asking, submitSearch, closeSearch } = scope.nav
   const { linkHere } = scope.windows
-  const { setOverlay } = scope.screen
   const { personThread } = people
-  const { elsewhere, lone, inFeeds, inContacts, section } = scope
+  const { elsewhere, lone } = scope
   const fresh = newAction(scope)
-  const ownSearch = section === 'tasks' || (section === 'people' && !openThread)
-  const placeholder = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail, as in Gmail: from:, is:unread… or ? and words')
   return (
     <>
           <span className="spacer" />
@@ -233,30 +273,7 @@ function headerTools(scope: AppLayoutScope) {
               {personThread && actionButton(scope, 'person-panel', <PanelRight size={18} />)}
             </div>
           )}
-          {lone ? null : ownSearch ? (
-            <HeadSlot place="search" />
-          ) : searchText !== null ? (
-            <SearchField
-              text={searchText}
-              onText={setSearchText}
-              asking={asking}
-              placeholder={placeholder}
-              searches={searches}
-              recent={settings.recentSearches ?? []}
-              shown={shownSaved}
-              savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
-              saveKey={k('save-search')}
-              onSubmit={(text = searchText) => submitSearch(text)}
-              onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}
-              onSave={saveSearch}
-              onSplit={splittable(view) && !inContacts && !shownSaved?.split && (search || searchText.trim()) ? () => splitOff((searchText || search).trim()) : undefined}
-              onClose={closeSearch}
-            />
-          ) : (
-            actionButton(scope, 'search', <Search size={18} />)
-          )}
           {desktop.windows && !focusedWindow && linkHere() && actionButton(scope, 'window-open', <SquareArrowOutUpRight size={18} />, 'dispensable')}
-          <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
           <HeadMore />
           <button className="compose" title={titled(fresh.label, k(fresh.key))} aria-label={fresh.label} onClick={fresh.run}>
             {fresh.icon}
@@ -586,25 +603,6 @@ function sidePanels(scope: AppLayoutScope) {
           />
         )}
     </>
-  )
-}
-
-function hintsFooter(scope: AppLayoutScope) {
-  const { k } = scope.data
-  const { openThread } = scope.list
-  const { section } = scope
-  const shown = section === 'people' && openThread ? 'mail' : section
-  return (
-    <footer className="hints">
-      {SECTIONS.find((s) => s.id === shown)!.hints.map(({ label, ids = [], pressed }) => {
-        const keys = pressed ? [pressed] : ids.map(k).filter((key) => key !== undefined)
-        return keys.length > 0 && (
-          <span key={label}>
-            {keys.map((key) => <Kbd key={key} keys={key} />).flatMap((el, i) => (i ? [' ', el] : [el]))} {t(label)}
-          </span>
-        )
-      })}
-    </footer>
   )
 }
 

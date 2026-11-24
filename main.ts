@@ -121,7 +121,8 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
       ...(width ? { width, height } : screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
       minWidth: link ? 480 : 720,
       minHeight: link ? 360 : 480,
-      ...(mac && { titleBarStyle: 'hiddenInset' }),
+      // A main window's buttons sit in the middle of its 40px bar; a window opened on one item has none.
+      ...(mac && { titleBarStyle: 'hiddenInset', ...(!link && { trafficLightPosition: { x: 16, y: 14 } }) }),
     },
     previous,
   )

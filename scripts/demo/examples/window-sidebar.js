@@ -20,7 +20,7 @@ async ({ sleep, until, $, say, click, rightClick, nextWindow, showWindow }) => {
   }
 
   await say('Hiding it hides it in this window alone')
-  await click(doc.querySelector('.sidebar button[aria-label="Hide sidebar"]'))
+  await click(doc.querySelector('header.top button[aria-label^="Hide sidebar"]'))
   await sleep(700)
   seen.push(`hidden: window sidebar ${doc.querySelector('.sidebar') ? 'shown' : 'hidden'}, main window sidebar ${$('.sidebar') ? 'shown' : 'hidden'}`)
   await click(doc.querySelector('header.top button[aria-label^="Show sidebar"]'))

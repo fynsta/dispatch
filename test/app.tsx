@@ -82,7 +82,7 @@ export const arriving = (chip: HTMLElement) => Boolean(chip.querySelector('.file
 export const itemsOf = (server: FakeServer, subject: string) =>
   server.mail.filter((m) => m.folder === 'INBOX' && m.subject.endsWith(subject)).map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
 export const inSentence = (at: Date) => describeTime(at).replace(/^T(oday|omorrow)/, 't$1')
-export const header = () => within(document.querySelector('header') as HTMLElement)
+export const header = () => within(document.querySelector('header.top') as HTMLElement)
 export const searchField = () => screen.queryByRole('combobox', { name: 'Search' }) as HTMLInputElement | null
 export const palette = () => within(document.querySelector('.palette') as HTMLElement)
 export const item = (label: string) => (_: string, el: Element | null) => Boolean(el?.matches('.palette-item > span:first-child') && el.textContent === label)

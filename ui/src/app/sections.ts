@@ -10,8 +10,6 @@ import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
 
-export type Hint = { label: string; ids?: string[]; pressed?: string }
-
 export type Section = {
   id: SectionId
   label: string
@@ -19,13 +17,7 @@ export type Section = {
   shortcut: string
   inWindow?: string
   off?: string
-  hints: Hint[]
 }
-
-const hint = (label: string, ...ids: string[]): Hint => ({ label, ids })
-const pressed = (label: string, key: string): Hint => ({ label, pressed: key })
-const COMMANDS = hint(phrase('Commands'), 'palette')
-const SHORTCUTS = hint(phrase('Shortcuts'), 'shortcuts')
 
 export const SECTIONS: Section[] = [
   {
@@ -33,7 +25,6 @@ export const SECTIONS: Section[] = [
     label: phrase('Mail'),
     icon: Inbox,
     shortcut: 'mail',
-    hints: [COMMANDS, hint(phrase('Compose'), 'compose'), hint(phrase('Done'), 'done'), hint(phrase('Snooze'), 'snooze'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
   },
   {
     id: 'calendar',
@@ -42,15 +33,6 @@ export const SECTIONS: Section[] = [
     shortcut: 'calendar',
     inWindow: phrase('Calendar in a new window'),
     off: phrase('The calendar is off: Settings → Sections turns it on.'),
-    hints: [
-      COMMANDS,
-      hint(phrase('Back, ahead'), 'calendar-back', 'calendar-ahead'),
-      hint(phrase('Today'), 'calendar-today'),
-      hint(phrase('Events'), 'calendar-next', 'calendar-previous'),
-      hint(phrase('Day, week, month, agenda'), 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'),
-      hint(phrase('New event'), 'calendar-new'),
-      SHORTCUTS,
-    ],
   },
   {
     id: 'tasks',
@@ -59,18 +41,6 @@ export const SECTIONS: Section[] = [
     shortcut: 'tasks',
     inWindow: phrase('Tasks in a new window'),
     off: phrase('Tasks are off: Settings → Sections turns them on.'),
-    hints: [
-      COMMANDS,
-      hint(phrase('New task'), 'task-new'),
-      hint(phrase('Done'), 'task-done'),
-      hint(phrase('Another day'), 'task-due'),
-      hint(phrase('Star'), 'task-important'),
-      hint(phrase('Select'), 'task-select'),
-      hint(phrase('Actions'), 'task-menu'),
-      pressed(phrase('Make a step'), 'Tab'),
-      hint(phrase('Search'), 'task-find'),
-      SHORTCUTS,
-    ],
   },
   {
     id: 'people',
@@ -79,7 +49,6 @@ export const SECTIONS: Section[] = [
     shortcut: 'contacts',
     inWindow: phrase('People in a new window'),
     off: phrase('People are off: Settings → Sections turns them on.'),
-    hints: [COMMANDS, hint(phrase('New contact'), 'people-new'), hint(phrase('All mail'), 'people-open'), hint(phrase('Select'), 'people-select'), hint(phrase('Actions'), 'people-menu'), hint(phrase('Search'), 'people-search'), SHORTCUTS],
   },
   {
     id: 'feeds',
@@ -88,7 +57,6 @@ export const SECTIONS: Section[] = [
     shortcut: 'feeds',
     inWindow: phrase('Feeds in a new window'),
     off: phrase('Feeds are off: Settings → Sections turns them on.'),
-    hints: [COMMANDS, hint(phrase('Subscribe'), 'compose'), hint(phrase('Mark read'), 'done'), hint(phrase('Star'), 'star'), hint(phrase('Open its page'), 'browser'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
   },
 ]
 

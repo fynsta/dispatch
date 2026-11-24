@@ -31,10 +31,12 @@ or component by name. A new area or a folder that moves updates this map in the 
   keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read); `toast.tsx` holds the
   toast, which only its `ToastLine` reads, so a toast renders nothing else.
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
-  (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
+  (`components/Rail.tsx`), the keys, the palette and the window links go to; `badges.ts` says what each
   shows on the rail, `places.ts` where each was left, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
-  Each section's title, what is done to what is picked in it, its controls and its search go in the window's one head
-  through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`. Each
+  Across the top of the main window, `layout.tsx`'s bar holds what every section has: the sidebar's switch, search and
+  commands. Under it, each section's title, what is done to what is picked in it and its controls go in the section's
+  head through `components/SectionHead.tsx`, and its search in the bar; Tasks and People search what they list with
+  `components/FindField.tsx`. Each
   section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
   it (`components/Kept.tsx`), so it comes back as it was left.
   App hands `commands.tsx`, `overlays.tsx`, `layout.tsx`, `list.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, files dragged onto the window, `useFileDrop.ts`, the room panels have and the sizes they are dragged to, `useRoom.ts`, the sidebar, `useSidebar.ts`, and going places and searching, `useNavigation.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);

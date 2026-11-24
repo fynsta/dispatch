@@ -52,13 +52,7 @@ function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): 
     {
       target: `header button[aria-label="${t('Commands')}"]`,
       title: t('Everything else'),
-      text: keyed(tx('{key} finds any command or folder by its name.', { key: kb('palette') })),
-      optional: true,
-    },
-    {
-      target: '.hints',
-      title: t('Keys at hand'),
-      text: keyed(tx('The keys worth knowing stay down here, and {key} lists every one.', { key: kb('shortcuts') })),
+      text: keyed(tx('{key} finds any command or folder by its name, and {keys} lists every key.', { key: kb('palette'), keys: kb('shortcuts') })),
       ...(makeDefault && { action: { label: t('Open mail links in Dispatch'), run: makeDefault } }),
     },
   ]
@@ -111,7 +105,7 @@ function aiTour({ kb, aiReady, setUpAi: run }: { kb: Kb; aiReady: boolean; setUp
       text: keyed(tx('In a message, {key} writes from a line, or rewrites what you wrote: shorter, friendlier, in German.', { key: kb('ai') })),
     },
     {
-      target: `header .search-field, header button[aria-label="${t('Search')}"]`,
+      target: 'header .search-field, .window-bar-search',
       title: t('Search as you’d say it'),
       text: keyed(tx('Search with {key}, then type ? and what you want: “? invoices from last spring with a PDF”.', { key: kb('search') })),
       optional: true,
@@ -388,7 +382,7 @@ function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady:
   const field = () => document.querySelector<HTMLInputElement>('header .search-field input')
   return [
     {
-      target: `header .search-field, header button[aria-label="${t('Search')}"]`,
+      target: 'header .search-field, .window-bar-search',
       title: t('Search everything'),
       text: keyed(tx('{key} searches all your accounts, but Spam and Trash. Press it now.', { key: kb('search') })),
       optional: true,

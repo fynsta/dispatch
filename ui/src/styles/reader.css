@@ -497,29 +497,6 @@
   color: var(--fg);
 }
 
-.hints {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  column-gap: var(--s5);
-  height: 32px;
-  padding: 0 var(--s7);
-  font-size: 11.5px;
-  color: var(--faint);
-  border-top: 1px solid var(--line);
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.hints > * {
-  line-height: 31px;
-}
-
-.hints kbd {
-  margin-right: 6px;
-}
-
 .plain [data-dispatch-pending] {
   opacity: 0.45;
   transition: opacity 0.25s;

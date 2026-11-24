@@ -206,7 +206,7 @@ describe('the Tasks view', () => {
     await openTasks()
     press('/')
     const field = await screen.findByRole('textbox', { name: 'Search tasks' })
-    expect(field.closest('header.top')).toBeTruthy()
+    expect(field.closest('.window-bar')).toBeTruthy()
     expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
     fireEvent.change(field, { target: { value: 'notes' } })
     await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))

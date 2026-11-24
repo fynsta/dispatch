@@ -1,7 +1,6 @@
-import { Check, ChevronRight, PanelLeftClose, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, type LucideIcon } from 'lucide-react'
 import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { Action } from './Action'
 
 const EDGE = 48
 
@@ -12,20 +11,9 @@ function scrollNearEdge(e: DragEvent<HTMLElement>) {
   e.currentTarget.scrollTop += by / 2
 }
 
-export function SideNav({
-  label,
-  hideKey,
-  onHide,
-  foot,
-  className,
-  children,
-  ...rest
-}: { label: string; hideKey?: string; onHide: () => void; foot?: ReactNode; children: ReactNode } & HTMLAttributes<HTMLElement>) {
+export function SideNav({ label, foot, className, children, ...rest }: { label: string; foot?: ReactNode; children: ReactNode } & HTMLAttributes<HTMLElement>) {
   return (
     <nav className={['sidebar', className].filter(Boolean).join(' ')} aria-label={label} {...rest}>
-      <div className="sidebar-top">
-        <Action icon={<PanelLeftClose size={16} />} label={t('Hide sidebar')} keys={hideKey} onClick={onHide} />
-      </div>
       <div className="sidebar-list" onDragOverCapture={scrollNearEdge}>
         {children}
       </div>

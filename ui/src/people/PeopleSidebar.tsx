@@ -30,7 +30,6 @@ export function PeopleSidebar({
   onGroupMenu,
   onNewGroup,
   onManage,
-  onHide,
 }: {
   shown: ContactsShown
   counts: Partial<Record<Exclude<ContactsShown, 'groups'>, number>>
@@ -43,7 +42,6 @@ export function PeopleSidebar({
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onNewGroup: () => void
   onManage: () => void
-  onHide: () => void
 }) {
   const key = useKey()
   const reorder = useReorder((from, to, after) => onOrder(moved(groups.map((g) => g.id), from.key, to.key, after)))
@@ -51,8 +49,6 @@ export function PeopleSidebar({
   return (
     <SideNav
       label={t('People')}
-      hideKey={key('sidebar')}
-      onHide={onHide}
       {...reorder.nowhere}
       onContextMenu={(e) =>
         open(e, [

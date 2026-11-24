@@ -33,7 +33,6 @@ export function TasksSidebar({
   listMenu,
   newWindow,
   onManage,
-  onHide,
 }: {
   data: TaskData | null
   accounts: Account[]
@@ -51,7 +50,6 @@ export function TasksSidebar({
   listMenu: (list: TaskList) => Command[]
   newWindow?: (mode: TaskMode) => (() => void) | undefined
   onManage: () => void
-  onHide: () => void
 }) {
   const key = useKey()
   const [over, setOver] = useState<string | null>(null)
@@ -75,8 +73,6 @@ export function TasksSidebar({
   return (
     <SideNav
       label={t('Tasks')}
-      hideKey={key('sidebar')}
-      onHide={onHide}
       {...reorder.nowhere}
       onContextMenu={(e) =>
         openMenu(e, [

@@ -395,7 +395,7 @@ export const TasksView = forwardRef<
           onSearchAll={onSearchAll}
         />
       ) : (
-        <FindButton keys={key('task-find')} onOpen={() => setFinding('')} />
+        <FindButton label={t('Search tasks')} keys={key('task-find')} onOpen={() => setFinding('')} />
       )}
       {!data ? (
         <div className="empty">

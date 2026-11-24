@@ -5,7 +5,6 @@ import { useContextMenu } from '../components/ContextMenu'
 import { MonthGrid } from '../components/DatePicker'
 import { CheckDot, NavGroup, NavItem, NavRows, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
-import { useKey } from '../keys'
 import { AccountBadge } from '../components/AccountBadge'
 import { inOrder, spotIn, useOrders, type Named } from '../order'
 import { listGroups, ownName, soleList } from '../tasks/tasks'
@@ -32,7 +31,6 @@ export function CalendarSidebar({
   menu: menuOf,
   onBookingLink,
   onManage,
-  onHide,
   taskLists = [],
   tasksHidden = [],
   onTasksShown,
@@ -52,9 +50,7 @@ export function CalendarSidebar({
   menu: (spot: CalendarSpot) => Command[]
   onBookingLink?: () => void
   onManage: () => void
-  onHide: () => void
 }) {
-  const key = useKey()
   const [focus, setFocus] = useState(day)
   useEffect(() => setFocus(day), [day.getTime()])
   const { open, menu } = useContextMenu()
@@ -112,8 +108,6 @@ export function CalendarSidebar({
   return (
     <SideNav
       label={t('Calendar')}
-      hideKey={key('sidebar')}
-      onHide={onHide}
       {...reorder.nowhere}
       onContextMenu={(e) => openMenu(e, {})}
       foot={

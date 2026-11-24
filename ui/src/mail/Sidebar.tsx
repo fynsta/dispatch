@@ -11,7 +11,7 @@ import { folderName, hasRole, roleName, sidebarFolders, TOGETHER, unfoldedFolder
 import { moved, useReorder, type Spot } from '../order'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
-import { commandHeld, useKey } from '../keys'
+import { commandHeld } from '../keys'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
 import { foldKey, GMAIL_OWN, mayIn } from '../../../server/mail/foldernames.ts'
@@ -61,7 +61,6 @@ type Props = {
   folderMenu?: (accountId: string | undefined, path?: string) => Command[]
   onAdd: () => void
   onManage: () => void
-  onHide: () => void
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
   newWindow?: (to: View) => (() => void) | undefined
   splits?: (inbox: View) => { id: string; name: string; unread?: number }[]
@@ -90,13 +89,11 @@ export function Sidebar({
   folderMenu,
   onAdd,
   onManage,
-  onHide,
   conversations,
   newWindow,
   splits,
   inboxUnread,
 }: Props) {
-  const key = useKey()
   const { open, menu } = useContextMenu()
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
     const opening = to && newWindow?.(to)
@@ -179,8 +176,6 @@ export function Sidebar({
   return (
     <SideNav
       label={t('Accounts')}
-      hideKey={key('sidebar')}
-      onHide={onHide}
       foot={
         <>
           <NavItem icon={Plus} label={t('Add account')} onClick={onAdd} />

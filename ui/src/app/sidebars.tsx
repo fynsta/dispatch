@@ -26,7 +26,7 @@ export function sectionSidebar(scope: SidebarScope) {
   const { waitingCommands, showWaiting } = scope.outboxOps
   const { bookable } = scope.booking
   const { accounts, together } = scope
-  const { sidebar, saveSidebar, collapse, toggleSidebar } = scope.side
+  const { sidebar, saveSidebar, collapse } = scope.side
   const collapsed = sidebar.collapsed ?? []
   const order = sidebar.order ?? {}
   const onOrder = (name: keyof SidebarOrder, keys: string[]) => saveSidebar({ order: { ...order, [name]: keys } })
@@ -47,7 +47,6 @@ export function sectionSidebar(scope: SidebarScope) {
           menu={menu}
           onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
           onManage={() => openSettings('calendars')}
-          onHide={toggleSidebar}
           taskLists={tasks.tasksOn ? tasks.taskData?.lists : undefined}
           tasksHidden={settings.calendarTasksHidden}
           onTasksShown={showTasks}
@@ -73,7 +72,6 @@ export function sectionSidebar(scope: SidebarScope) {
           listMenu={tasks.taskListMenu}
           newWindow={desktop.windows ? (mode) => () => newWindow(linkOf({ tasks: mode })) : undefined}
           onManage={() => openSettings('tasks')}
-          onHide={toggleSidebar}
         />
       )
     case 'people':
@@ -95,7 +93,6 @@ export function sectionSidebar(scope: SidebarScope) {
           onGroupMenu={people.openGroupMenu}
           onNewGroup={people.newGroup}
           onManage={() => openSettings('address-books')}
-          onHide={toggleSidebar}
         />
       )
     case 'feeds':
@@ -113,7 +110,6 @@ export function sectionSidebar(scope: SidebarScope) {
           order={order.feeds}
           onOrder={(paths) => onOrder('feeds', paths)}
           feedMenu={feedOps.feedMenu}
-          onHide={toggleSidebar}
         />
       )
     case 'mail':
@@ -148,7 +144,6 @@ export function sectionSidebar(scope: SidebarScope) {
           }
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onManage={() => openSettings('accounts')}
-          onHide={toggleSidebar}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
           splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
           inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}

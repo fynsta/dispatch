@@ -120,7 +120,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
           onSearchAll={onSearchAll}
         />
       ) : (
-        <FindButton keys={findKey} onOpen={() => onFinding(true)} />
+        <FindButton label={t('Search people')} keys={findKey} onOpen={() => onFinding(true)} />
       )}
       {duplicates > 0 && onDuplicates && !filter && (shown === 'all' || shown === 'saved') && (
         <div className="list-banner contacts-duplicates">

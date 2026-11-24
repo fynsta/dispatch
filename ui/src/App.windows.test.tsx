@@ -89,7 +89,7 @@ describe('a window opened at one thing', () => {
     fireEvent.click(within(feeds).getByText('Unread'))
     await waitFor(() => expect(subjects()).toEqual(['New post']))
     expect(document.title).toBe('Feeds – Unread')
-    fireEvent.click(within(feeds).getByRole('button', { name: /^Hide sidebar/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Hide sidebar/ }))
     expect(screen.queryByRole('navigation', { name: 'Feeds' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Show sidebar/ }))
     expect(screen.getByRole('navigation', { name: 'Feeds' })).toBeInTheDocument()

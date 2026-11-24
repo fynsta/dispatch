@@ -161,7 +161,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     seen.push(`inbox: ${texts('.list-row .subject').join('; ')}`)
     await spot($('.sidebar'), 'Everything on one side', 'Your accounts, their folders and labels, then the calendar, Tasks, People and your feeds. All of it stays on this Mac.', 4200)
     await spot($('.list'), 'One list for your mail', 'Conversations, newest first. Unread ones are bold; the number is how many messages are in it, and the picture comes from the sender’s contact.', 4400)
-    await spot($('.hints'), 'Keys at hand', 'Almost everything has a key, and these stay down here. ? lists every one, and Settings → Shortcuts changes them.', 4200)
+    await spot($('.window-bar'), 'Search and commands, up top', 'Search what you are looking at, or ⌘K for any command. Almost everything has a key: ? lists every one.', 4200)
     await unspot()
     await say('A Microsoft account is added the same way', 2400)
     await press('⌘,', () => key(',', { metaKey: true }))

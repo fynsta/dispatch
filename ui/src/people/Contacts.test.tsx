@@ -156,7 +156,7 @@ describe('contacts', () => {
     press('/')
     const field = findField()
     expect(document.activeElement).toBe(field)
-    expect(field.closest('header.top')).toBeTruthy()
+    expect(field.closest('.window-bar')).toBeTruthy()
     expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
     fireEvent.change(field, { target: { value: 'acme' } })
     expect(rows()).toEqual(['Anna Schmidt'])

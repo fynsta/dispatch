@@ -5,7 +5,6 @@ import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { NavFolder, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
-import { useKey } from '../keys'
 import { FeedIcon } from '../components/FeedIcon'
 import type { View } from '../app/view'
 import type { Folder } from '../../../server/api/mail.js'
@@ -30,7 +29,6 @@ export function FeedsSidebar({
   order,
   onOrder,
   feedMenu,
-  onHide,
 }: {
   folders?: Folder[]
   unread: Record<string, number>
@@ -44,9 +42,7 @@ export function FeedsSidebar({
   order?: string[]
   onOrder: (paths: string[]) => void
   feedMenu?: (path?: string) => Command[]
-  onHide: () => void
 }) {
-  const key = useKey()
   const all = folders ?? []
   const { open, menu } = useContextMenu()
   const ordered = inOrder(all, (f) => f.path, order)
@@ -102,8 +98,6 @@ export function FeedsSidebar({
   return (
     <SideNav
       label={t('Feeds')}
-      hideKey={key('sidebar')}
-      onHide={onHide}
       {...reorder.nowhere}
       foot={
         <>

@@ -1,8 +1,9 @@
 import { Mails, Search, X } from 'lucide-react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { t } from '../i18n'
-import { composingKey, keyOf } from '../keys'
+import { composingKey, keyOf, titled } from '../keys'
 import { Action } from './Action'
+import { Kbd } from './Kbd'
 import { HeadSearch } from './SectionHead'
 
 export function FindField({
@@ -52,10 +53,20 @@ export function FindField({
   )
 }
 
-export function FindButton({ keys, onOpen }: { keys?: string; onOpen: () => void }) {
+export function SearchButton({ label, keys, onOpen }: { label: string; keys?: string; onOpen: () => void }) {
+  return (
+    <button className="window-bar-search" title={titled(label, keys)} onClick={onOpen}>
+      <Search size={15} />
+      <span className="window-bar-search-label">{label}</span>
+      {keys && <Kbd keys={keys} />}
+    </button>
+  )
+}
+
+export function FindButton(props: { label: string; keys?: string; onOpen: () => void }) {
   return (
     <HeadSearch>
-      <Action icon={<Search size={18} />} label={t('Search')} keys={keys} onClick={onOpen} />
+      <SearchButton {...props} />
     </HeadSearch>
   )
 }

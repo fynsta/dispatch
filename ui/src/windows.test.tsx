@@ -51,9 +51,9 @@ it('the ? sheet names ⇧↵ as Shift+Enter on Windows', () =>
     expect(screen.getByText('Find in the conversation; then ↵ / Shift+Enter next / previous')).toBeInTheDocument()
   }))
 
-it('the key bar names ⌘K as Ctrl+K on Windows', () =>
+it('the window bar names ⌘K as Ctrl+K on Windows', () =>
   onWindows(async () => {
     const { start } = await import('../../test/app')
     await start()
-    expect([...document.querySelectorAll('footer.hints kbd')].map((k) => k.textContent)).toContain('Ctrl+K')
+    expect(document.querySelector('.window-bar button[aria-label="Commands"]')?.getAttribute('title')).toContain('Ctrl+K')
   }))
