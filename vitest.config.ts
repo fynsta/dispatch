@@ -34,7 +34,8 @@ export default defineConfig({
           // GitHub's runners take the app's tests up to fifteen times as long as a Mac, the first in a file longest: under a
           // second here, over twenty there. One that fails is tried once more there, so a race still unfound doesn't fail
           // the run; the log marks it "(retry x1)", to be found.
-          ...(process.env.CI && { testTimeout: 60_000, retry: 1 }),
+          // Here, above waitFor's five seconds (ui-setup.ts), so a wait that never comes true fails with what it waited for.
+          ...(process.env.CI ? { testTimeout: 60_000, retry: 1 } : { testTimeout: 8000 }),
         },
       },
       // Against real mail servers in Docker, which test/servers.sh starts: npm run test:servers.
