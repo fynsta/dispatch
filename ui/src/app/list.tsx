@@ -6,7 +6,7 @@ import { unreadIn } from '../mail/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
 import { MessageList } from '../mail/MessageList'
-import { ResultRow } from '../search/ResultRow'
+import { EntryRow } from '../list/EntryRow'
 import { ResultsHead } from '../search/ResultsHead'
 import { shown } from '../keys'
 import { labelsOn, sizeKey, type Thread } from '../mail/threads'
@@ -39,7 +39,7 @@ export function MailList(scope: AppListScope) {
         : []
 
   function clickRow(i: number) {
-    results.select(null)
+    results.deselect()
     const thread = threads[i]
     if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
     setSelectedId(thread.latest.id)
@@ -62,8 +62,8 @@ export function MailList(scope: AppListScope) {
       />
     )}
     <MessageList
-      threads={searching && !results.mail ? [] : threads}
-      index={results.other ? -1 : index}
+      threads={threads}
+      index={results.chosen ? -1 : index}
       checked={(thread) => checked.has(thread.id)}
       selecting={picked > 0}
       isOwn={isOwn}
@@ -91,19 +91,20 @@ export function MailList(scope: AppListScope) {
         const task = tasks.taskOf(thread)
         return task && taskMark(task)
       }}
-      loading={loading && (!searching || results.mail)}
-      hasMore={hasMore && (!searching || results.mail)}
+      loading={loading && (!searching || results.mailShown)}
+      hasMore={hasMore && (!searching || results.mailShown)}
       empty={search ? t('Nothing matches.') : cleared ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptied={cleared}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
-      before={
-        searching
-          ? (i) => {
-              const slot = results.slots[i] ?? []
-              return slot.length > 0 && slot.map((other) => <ResultRow key={other.id} other={other} selected={other === results.other} lists={tasks.taskData?.lists ?? []} accounts={accounts} onOpen={() => (besideList ? results.select(other) : results.open(other))} />)
-            }
-          : undefined
-      }
+      entries={searching ? results.entries : undefined}
+      entryRow={(entry) => (
+        <EntryRow
+          entry={entry}
+          selected={entry === results.chosen}
+          describing={{ lists: tasks.taskData?.lists ?? [], accounts, isOwn }}
+          onOpen={() => (besideList ? results.select(entry) : results.open(entry))}
+        />
+      )}
       banner={
         <>
           {searching && (

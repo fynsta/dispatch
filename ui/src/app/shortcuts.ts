@@ -55,7 +55,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       return true
     case 'open':
       if (openThread) return false
-      if (scope.results.other) scope.results.open(scope.results.other)
+      if (scope.results.chosen) scope.results.open(scope.results.chosen)
       else open(index)
       return true
     case 'back':

@@ -35,7 +35,7 @@ import { TasksView } from '../tasks/TasksView'
 import { actionOf, onConversations, type ActionScope, type ConversationActionId } from './actions'
 import { sectionBadges } from './badges'
 import { StatusChip } from './StatusChip'
-import { ResultPreview } from '../search/ResultPreview'
+import { EntryPreview } from '../list/EntryPreview'
 import { listOf, placeOf } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, TASK_DETAIL_WIDTH } from './sizes'
@@ -175,7 +175,7 @@ function searchBox(scope: AppLayoutScope) {
       asking={asking}
       placeholder={inFeeds ? t('Search feeds') : t(SCOPE_PLACEHOLDERS[results.scope])}
       scope={inFeeds ? undefined : { scope: results.scope, onScope: results.setScope }}
-      live={scope.live}
+      found={scope.typedResults}
       searches={searches}
       recent={settings.recentSearches ?? []}
       shown={shownSaved}
@@ -420,8 +420,8 @@ function listPage(scope: AppLayoutScope) {
   const { isOwn } = people
   const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail, results, accounts } = scope
   const labels = openThread ? shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages)) : []
-  return besideList && results.other ? (
-            <ResultPreview other={results.other} calendar={calendar} tasks={tasks} accounts={accounts} kb={kb} onPerson={people.showPerson} onClose={() => results.select(null)} />
+  return besideList && results.chosen ? (
+            <EntryPreview entry={results.chosen} calendar={calendar} tasks={tasks} accounts={accounts} kb={kb} onPerson={people.showPerson} onClose={results.deselect} />
           ) : openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
@@ -621,5 +621,5 @@ type AppLayoutScope = SidebarScope &
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
-    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results' | 'live'
+    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results' | 'typedResults'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

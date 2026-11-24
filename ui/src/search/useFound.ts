@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useCalled } from '../useCalled'
-import type { FoundElse } from './results'
+import type { SearchFound } from './results'
 import { filterContacts } from '../people/contactList'
 import { fromDirectory, useDirectory } from '../people/directory'
 import { plainWords } from '../../../server/query.ts'
@@ -9,7 +9,7 @@ import type { Correspondent } from '../../../server/api/people.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
-export function useFound({ searched, calendarOn, calendarVersion, tasksOn, tasks, lists, peopleOn, everyone, directories, delay = 0 }: { searched: string; calendarOn: boolean; calendarVersion: number; tasksOn: boolean; tasks: Task[] | undefined; lists: TaskList[] | undefined; peopleOn: boolean; everyone: Correspondent[] | null; directories: boolean; /** How long typing must pause before the servers are asked. */ delay?: number }): FoundElse {
+export function useFound({ searched, calendarOn, calendarVersion, tasksOn, tasks, lists, peopleOn, everyone, directories, delay = 0 }: { searched: string; calendarOn: boolean; calendarVersion: number; tasksOn: boolean; tasks: Task[] | undefined; lists: TaskList[] | undefined; peopleOn: boolean; everyone: Correspondent[] | null; directories: boolean; /** How long typing must pause before the servers are asked. */ delay?: number }): SearchFound {
   const [events, setEvents] = useState<Occurrence[]>([])
   const [directory, setDirectory] = useState<Correspondent[]>([])
   const words = plainWords(searched).trim()

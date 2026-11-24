@@ -11,7 +11,7 @@ import { clamp } from '../../../server/numbers.ts'
 import { withOwn } from '../mail/conversations'
 import { useData } from './data'
 import { useAsked } from '../useCalled'
-import { bestFirst } from '../search/results'
+import { mailEntry, ranked } from '../list/entries'
 import type { Cursor, Summary } from '../../../server/api/mail.js'
 
 export type Hold = (ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
@@ -70,7 +70,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
   const threads = useMemo(() => {
     const inOrder = oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)
-    return order === 'best' ? bestFirst(inOrder, search) : inOrder
+    return order === 'best' ? ranked(inOrder.map(mailEntry), search, 'best', new Date()).flatMap((e) => (e.kind === 'mail' ? [e.thread] : [])) : inOrder
   }, [messages, oldestOnTop, order, search])
 
   const listed = useRef<Thread[]>([])

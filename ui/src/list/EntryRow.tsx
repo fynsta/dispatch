@@ -4,27 +4,25 @@ import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { useNow } from '../useNow'
 import { msOf } from '../../../server/text/dates.ts'
-import { describeOther, type Other } from './results'
-import type { Account } from '../../../server/api/accounts.js'
-import type { TaskList } from '../../../server/api/tasks.js'
+import { describeEntry, type Describing, type Entry } from './entries'
 
 const KIND_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
 
-/** What kind a result is, as a small icon. */
-export function KindIcon({ kind }: { kind: keyof typeof KIND_ICONS }) {
+/** What kind an entry is, as a small icon. */
+export function KindIcon({ kind }: { kind: Entry['kind'] }) {
   const Icon = KIND_ICONS[kind]
   return <Icon size={13} aria-hidden />
 }
 
 /**
- * An event, task or person a search found, as a row of the mail list: the same places for what it is, its title, a
- * line about it and its date, with what it is in the dot's place and, in comfortable rows, the picture's.
+ * An event, task or person as a row among conversations: the same places for what it is, its title, a line about it
+ * and its date, with what it is in the dot's place and, in comfortable rows, the picture's.
  */
-export function ResultRow({ other, selected, lists, accounts, onOpen }: { other: Other; selected: boolean; lists: TaskList[]; accounts: Account[]; onOpen: () => void }) {
+export function EntryRow({ entry, selected, describing, onOpen }: { entry: Entry; selected: boolean; describing: Omit<Describing, 'now'>; onOpen: () => void }) {
   const { density = 'comfortable' } = useAppearance()
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => void (selected && row.current?.scrollIntoView?.({ block: 'nearest' })), [selected])
-  const { title, about, when, past } = describeOther(other, useNow(), lists, accounts)
+  const { title, about, when, past } = describeEntry(entry, { ...describing, now: useNow() })
   return (
     <div
       ref={row}
@@ -36,9 +34,9 @@ export function ResultRow({ other, selected, lists, accounts, onOpen }: { other:
       onClick={onOpen}
     >
       <span className="pick">
-        <KindIcon kind={other.kind} />
+        <KindIcon kind={entry.kind} />
       </span>
-      {density === 'comfortable' && <Lead other={other} />}
+      {density === 'comfortable' && <Lead entry={entry} />}
       <span className="sender">{title}</span>
       <span className="line">
         <span className="snippet">{about}</span>
@@ -52,10 +50,11 @@ export function ResultRow({ other, selected, lists, accounts, onOpen }: { other:
 }
 
 /** What a comfortable row shows in the picture's place: the event's day, a task's circle, the person's picture. */
-function Lead({ other }: { other: Other }) {
-  if (other.kind === 'person') return <SenderAvatar person={{ name: other.person.name, address: other.person.address }} small />
-  if (other.kind === 'task') return <span className="avatar result-lead">{other.task.done ? <CircleCheck size={18} /> : <Circle size={18} />}</span>
-  const day = new Date(msOf(other.event.start))
+function Lead({ entry }: { entry: Entry }) {
+  if (entry.kind === 'mail') return <SenderAvatar person={entry.thread.latest.from} small />
+  if (entry.kind === 'person') return <SenderAvatar person={{ name: entry.person.name, address: entry.person.address }} small />
+  if (entry.kind === 'task') return <span className="avatar result-lead">{entry.task.done ? <CircleCheck size={18} /> : <Circle size={18} />}</span>
+  const day = new Date(msOf(entry.event.start))
   return (
     <span className="avatar result-lead result-day">
       <small>{day.toLocaleDateString(undefined, { weekday: 'short' })}</small>

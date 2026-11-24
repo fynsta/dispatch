@@ -109,7 +109,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
   const { inboxView, makeSplit, searches } = scope.saved
   const { settings, folders, notify } = scope.data
   const { overlay, setOverlay, openSettings } = scope.screen
-  const { openFound } = scope.nav
+  const { openAskFound } = scope.nav
   const { bookable } = booking
   const { accounts, accountsOf, sections } = scope
   return (
@@ -231,7 +231,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} voice={settings.voice} />}
+      {overlay?.name === 'ask' && <AskMail onOpen={openAskFound} onClose={() => setOverlay(null)} voice={settings.voice} />}
     </>
   )
 }

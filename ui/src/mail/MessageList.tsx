@@ -15,6 +15,7 @@ import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
 import { useRowMotion } from '../useRowMotion'
+import { mailEntry, type Entry } from '../list/entries'
 import type { GroupAddress } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
@@ -47,7 +48,8 @@ type Props = {
   emptyKind?: EmptyKind
   emptied?: boolean
   banner?: ReactNode
-  before?: (i: number) => ReactNode
+  entries?: Entry[]
+  entryRow?: (entry: Entry) => ReactNode
   onOpen: (index: number) => void
   onMenu?: (index: number, x: number, y: number) => void
   onHover?: (thread: Thread) => void
@@ -61,7 +63,7 @@ type Props = {
 
 type Quick = { label: string; available: boolean; run: () => void }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, before, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const key = useKey()
   const groups = useGroupAddresses()
   const { density = 'comfortable', listing = 'row' } = useAppearance()
@@ -83,9 +85,11 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     return () => observer.disconnect()
   }, [hasMore, onMore])
 
-  const others = before?.(0)
-  if (!threads.length && loading && !others) return <div className="empty"><span className="spinner" /></div>
-  if (!threads.length && !hasMore && !others) return <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
+  const shown = entries ?? threads.map(mailEntry)
+  if (!shown.length && loading) return <div className="empty"><span className="spinner" /></div>
+  if (!shown.length && !hasMore) return <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
+  // The keys and handlers go by a conversation's place among the conversations, whatever else the list shows.
+  const indexOf = new Map(threads.map((thread, i) => [thread.id, i]))
 
   const spokenOf = (thread: Thread) =>
     spoken(thread, {
@@ -105,7 +109,10 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
       {banner}
       <div className="rows" ref={rows} role="listbox" aria-label={t('Conversations')} aria-multiselectable={selecting || undefined}>
         <div className="row-ghosts" ref={ghosts} aria-hidden />
-        {threads.map((thread, i) => {
+        {shown.map((entry) => {
+          if (entry.kind !== 'mail') return <Fragment key={entry.id}>{entryRow?.(entry)}</Fragment>
+          const { thread } = entry
+          const i = indexOf.get(thread.id)!
           const wakes = wake?.(thread)
           const tag = accountTag?.(thread.accountId)
           const labelled = labels?.(thread) ?? []
@@ -117,8 +124,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
           const files = filesOf(thread)
           return (
-            <Fragment key={thread.id}>
-            {before?.(i)}
+            <Fragment key={entry.id}>
             <div
               className={`list-row${thread.seen ? '' : ' unread'}`}
               data-id={thread.id}
@@ -250,7 +256,6 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             </Fragment>
           )
         })}
-        {before?.(threads.length)}
       </div>
       <div className="visually-hidden announce" aria-live="polite" aria-atomic="true">{current ? spokenOf(current) : ''}</div>
       <div ref={end} className="end">{hasMore && <span className="spinner" />}</div>

@@ -5,7 +5,7 @@ import type { Thread } from '../mail/threads'
 import { useNavigation } from './useNavigation'
 import { useHistory } from './useHistory'
 import { useResults } from '../search/useResults'
-import type { Live } from '../search/useLive'
+import type { FoundWhileTyping } from '../mail/SearchField'
 import { outboxActions } from './outbox'
 import type { Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
@@ -62,7 +62,7 @@ export type AppScope = {
   side: ReturnType<typeof useSidebar>
   history: ReturnType<typeof useHistory>
   results: ReturnType<typeof useResults>
-  live: Live[]
+  typedResults: FoundWhileTyping
   accounts: Account[]
   accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined

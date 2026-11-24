@@ -1,57 +1,57 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../useNow'
-import { merged, othersOf, ranked, SCOPES, shows, type FoundElse, type Other } from './results'
+import { mailEntry, ranked, type Entry } from '../list/entries'
+import { foundEntries, SCOPES, shows, type SearchFound } from './results'
 import type { Listing } from '../app/listing'
 import { useView } from '../app/view'
 import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
 
-/** A row of the results: a conversation of the mail list, by its place there, or another result. */
-type Item = { thread: number } | { other: Other }
-
 /**
- * The results of a search as one list: the conversations found, in the mail list's order, with the events, tasks and
- * people found ranked in among them, each kind shown as `scope` says. One row is selected: a conversation is the mail
- * list's own selection, so what acts on conversations acts on it; another result is `other`, and then nothing does.
+ * The results of a search as one list of entries, each kind shown as the scope says: the conversations found, which
+ * the mail list ranks in the same order, with the events, tasks and people found ranked in among them. The entry
+ * selected is a conversation as the mail list selects it, so what acts on conversations acts on it, or one of the
+ * others, and then what acts on conversations has none.
  */
-export function useResults({ list, found, search, order, onOpen }: { list: Listing; found: FoundElse; search: string; order: SearchOrder; onOpen: (other: Other) => void }) {
+export function useResults({ list, found, search, order, onOpen }: { list: Listing; found: SearchFound; search: string; order: SearchOrder; onOpen: (entry: Entry) => void }) {
   const now = useNow()
   const { scope, setScope } = useView()
-  const [otherId, setOtherId] = useState<string | null>(null)
-  useEffect(() => setOtherId(null), [search])
+  const [chosenId, setChosenId] = useState<string | null>(null)
+  useEffect(() => setChosenId(null), [search])
 
-  const all = useMemo(() => (search ? ranked(othersOf(found), search, order, now) : []), [found, search, order, now])
-  const others = useMemo(() => all.filter((o) => shows(scope, o.kind)), [all, scope])
-  const mail = shows(scope, 'mail')
-  const threads = mail ? list.threads : []
-  const slots = useMemo(() => merged(threads, others, search, order, now), [threads, others, search, order, now])
-  const items = useMemo(() => slots.flatMap((slot, i): Item[] => [...slot.map((other) => ({ other })), ...(i < threads.length ? [{ thread: i }] : [])]), [slots, threads.length])
-  // Without conversations to select, the first other result is.
-  const other = others.find((o) => o.id === otherId) ?? (threads.length ? null : (others[0] ?? null))
-  const at = items.findIndex((item) => ('other' in item ? item.other === other : !other && item.thread === list.index))
+  const all = useMemo(() => (search ? [...list.threads.map(mailEntry), ...foundEntries(found)] : []), [list.threads, found, search])
+  const entries = useMemo(() => ranked(all.filter((e) => shows(scope, e.kind)), search, order, now), [all, scope, search, order, now])
+  const current = list.threads.at(list.index)
+  const chosen = entries.find((e) => e.id === chosenId && e.kind !== 'mail')
+  // Without a conversation to select, the first entry is.
+  const selected = chosen ?? entries.find((e) => (current ? e.id === mailEntry(current).id : e.kind !== 'mail')) ?? entries[0] ?? null
+  const at = selected ? entries.indexOf(selected) : -1
 
-  /** Selects the row `delta` rows on; from one conversation to the next the mail list steps, which loads more as it nears the end. */
+  /** Selects the entry `delta` on; from one conversation to the next the mail list steps, which loads more as it nears the end. */
   function step(delta: number) {
-    const next = items[at + delta]
-    if (!next) return void (delta > 0 && mail && !other && list.step(1))
-    if ('other' in next) return setOtherId(next.other.id)
-    setOtherId(null)
-    if (!other && next.thread === list.index + delta) return list.step(delta)
-    list.setSelectedId(threads[next.thread].latest.id)
+    const next = entries[at + delta]
+    if (!next) return void (delta > 0 && selected?.kind === 'mail' && list.step(1))
+    if (next.kind !== 'mail') return setChosenId(next.id)
+    setChosenId(null)
+    if (selected?.kind === 'mail' && list.threads[list.index + delta] === next.thread) return list.step(delta)
+    list.setSelectedId(next.thread.latest.id)
   }
 
-  const counts = Object.fromEntries(SCOPES.map((s) => [s, (shows(s, 'mail') ? list.threads.length : 0) + all.filter((o) => shows(s, o.kind)).length])) as Record<SearchScope, number>
+  const counts = Object.fromEntries(SCOPES.map((s) => [s, all.filter((e) => shows(s, e.kind)).length])) as Record<SearchScope, number>
 
   return {
     scope,
     setScope,
     counts,
-    /** The results besides mail that come just before each conversation, and last those after them all. */
-    slots,
-    mail,
-    other,
-    select: (o: Other | null) => setOtherId(o?.id ?? null),
+    entries,
+    mailShown: shows(scope, 'mail'),
+    selected,
+    /** The event, task or person selected, if one is. */
+    chosen: chosen ?? (selected?.kind === 'mail' ? null : selected),
+    deselect: () => setChosenId(null),
+    /** Selects an entry; a conversation as the mail list does. */
+    select: (entry: Entry) => (entry.kind === 'mail' ? (setChosenId(null), list.setSelectedId(entry.thread.latest.id)) : setChosenId(entry.id)),
     /** Selects an event, task or person and opens it in its own section. */
-    open: (o: Other) => (setOtherId(o.id), onOpen(o)),
+    open: (entry: Entry) => (setChosenId(entry.id), onOpen(entry)),
     step,
   }
 }

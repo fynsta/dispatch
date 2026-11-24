@@ -10,7 +10,7 @@ import { dayText, shortDate } from '../times'
 import { PaletteFrame } from '../components/Palette'
 import { useListKeys } from '../listKeys'
 import { computer } from '../platform'
-import type { Found } from '../../../server/api/ai.js'
+import type { AskFound } from '../../../server/api/ai.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 
 function Cited({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
@@ -75,7 +75,7 @@ function Answer({ text, count, onCite }: { text: string; count: number; onCite: 
   )
 }
 
-function reading(sources: Found[]) {
+function reading(sources: AskFound[]) {
   const messages = sources.filter((s) => 'summary' in s).length
   return messages ? tn(messages, 'Reading {n} message…', 'Reading {n} messages…') : tn(sources.length, 'Reading {n} event…', 'Reading {n} events…')
 }
@@ -88,13 +88,13 @@ const searchList = (queries: string[]) =>
     </code>
   ))
 
-export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => void; onClose: () => void; voice?: VoiceState }) {
+export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: AskFound) => void; onClose: () => void; voice?: VoiceState }) {
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
   const [answer, setAnswer] = useState('')
   const [queries, setQueries] = useState<string[] | null>(null)
   const [followed, setFollowed] = useState<string[]>([])
-  const [sources, setSources] = useState<Found[]>([])
+  const [sources, setSources] = useState<AskFound[]>([])
   const [picked, setPicked] = useState(-1)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)

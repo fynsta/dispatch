@@ -30,7 +30,7 @@ import { useSidebar } from './app/useSidebar'
 import { useHistory } from './app/useHistory'
 import { useResults } from './search/useResults'
 import { useLive } from './search/useLive'
-import type { Other } from './search/results'
+import type { Entry } from './list/entries'
 import { useBooking } from './app/useBooking'
 import { useExtensions } from './extensions/useExtensions'
 import { useCalendar } from './app/useCalendar'
@@ -302,10 +302,12 @@ function Main() {
   }
   const found = useFound({ ...findIn, searched: searchedElsewhere })
   const typedFound = useFound({ ...findIn, searched: typed, delay: 250 })
-  /** Opens an event, task or person found in its own section. */
-  const openOther = (o: Other) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address, o.person))
-  const results = useResults({ list: lists.mail, found, search: searchedElsewhere, order: settings.searchOrder ?? 'best', onOpen: openOther })
-  const live = useLive({ typed, found: typedFound, scope: looking.scope, order: settings.searchOrder ?? 'best', isOwn: data.isOwn, lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], onMail: nav.openAlone, onOther: openOther })
+  /** Opens an entry in its own section; a conversation on its own. */
+  const openEntry = (e: Entry) =>
+    e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? nav.openEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
+  const results = useResults({ list: lists.mail, found, search: searchedElsewhere, order: settings.searchOrder ?? 'best', onOpen: openEntry })
+  const typedEntries = useLive({ typed, found: typedFound, scope: looking.scope, order: settings.searchOrder ?? 'best' })
+  const typedResults = { entries: typedEntries, describing: { now: new Date(), lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
@@ -331,8 +333,8 @@ function Main() {
 
   const scope: AppScope = {
     // With an event, task or person selected among a search's results, what acts on conversations has none.
-    data, screen, looking, list: results.other ? { ...list, current: undefined, targets: () => [] } : list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, live,
+    data, screen, looking, list: results.chosen ? { ...list, current: undefined, targets: () => [] } : list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
+    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, typedResults,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,
