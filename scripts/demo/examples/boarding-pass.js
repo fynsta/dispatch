@@ -1,6 +1,6 @@
 async ({ sleep, until, $, say, click, row }) => {
   const seen = []
-  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stub-change, .flight-stubs .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
+  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stubs .booked-change, .flight-stubs .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
 
   await say('A boarding pass, attached as a Wallet pass', 1600)
   await click(row(/boarding pass/))

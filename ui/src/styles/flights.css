@@ -2,8 +2,8 @@
   container: flight-stubs / inline-size;
 }
 
-.flight-stub-leg + .flight-stub-leg {
-  border-top: 1px solid var(--line);
+.flight-stubs .booked-change {
+  padding-left: calc(64px + var(--s4));
 }
 
 .flight-stub {
@@ -119,14 +119,6 @@
 .flight-stub-whose b {
   font-weight: 600;
   color: var(--fg);
-}
-
-.flight-stub-change {
-  padding: var(--s1) var(--s4) var(--s1) calc(64px + var(--s4));
-  border-top: 1px solid var(--line);
-  background: var(--sidebar);
-  font-size: var(--text-xs);
-  color: var(--muted);
 }
 
 .flight-stub-moved {

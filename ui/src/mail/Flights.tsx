@@ -106,9 +106,9 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
         const next = flights[k + 1]
         const waits = next && change(flight, next)
         return (
-          <div key={`${flight.airline}${flight.number}${flight.departs}`} className="flight-stub-leg">
+          <div key={`${flight.airline}${flight.number}${flight.departs}`} className="booked">
             <Stub flight={flight} />
-            {waits && <div className="flight-stub-change">{t('Change in {city} · {length}', { city: city(flight.to), length: lengthText(waits) })}</div>}
+            {waits && <div className="booked-change">{t('Change in {city} · {length}', { city: city(flight.to), length: lengthText(waits) })}</div>}
           </div>
         )
       })}

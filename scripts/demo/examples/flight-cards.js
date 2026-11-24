@@ -1,7 +1,7 @@
 async ({ sleep, until, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
   const seen = []
   const card = () => $('.flight-stubs')
-  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stub-change, .flight-stubs .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
+  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stubs .booked-change, .flight-stubs .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
   const back = () => press('U', () => keydown(document.body, 'u'))
   const ahead = (days) => {
     const d = new Date(Date.now() + days * 86_400_000)
