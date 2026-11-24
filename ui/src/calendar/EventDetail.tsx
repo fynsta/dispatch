@@ -1,35 +1,33 @@
-import { AlignLeft, Cake, Copy, FolderInput, Mail, MapPin, Paperclip, Pencil, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
+import { AlignLeft, Cake, Mail, MapPin, Paperclip, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
 import { splitNotes } from '../../../server/calendar/notes.ts'
 import { dialInOf, placeOf, type DialIn } from '../../../server/calendar/meetings.ts'
 import { NotesEditor } from '../compose/NotesEditor'
-import { browse } from '../browser'
 import { useCopied } from '../clipboard'
 import { turns } from '../../../server/contacts/details.ts'
-import { useState, type ReactElement } from 'react'
+import { useState, type ReactNode } from 'react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
-import { eventStyle, meetingName } from './calendar'
+import { eventStyle } from './calendar'
 import { msOf } from '../../../server/text/dates.ts'
 import { repeatText } from './repeat'
-import { ANSWERS, GUEST_ANSWERS } from './answers'
+import { GUEST_ANSWERS } from './answers'
 import { answeredBy, COUNTED } from '../../../server/calendar/answerWords.ts'
 import { EventFileCards } from './EventFiles'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
-import { dayDraft, notesOf, slotDraft } from './eventDrafts'
-import { clock, dayText, spanText } from '../times'
+import { notesOf } from './eventDrafts'
+import { dayText, spanText } from '../times'
 import { type EventActions } from './Events'
+import { EVENT_ICONS, onEvent, type EventActionId } from './EventMenu'
 import { t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
-import { ContextMenu } from '../components/ContextMenu'
 import { MailCard } from '../components/MailCard'
-import { named, type Command } from '../components/Palette'
-import { labelOf, useKey } from '../keys'
+import { useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../components/Action'
 import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
-import { answerable, movable } from '../../../server/calendar/drafted.ts'
+import { answerable } from '../../../server/calendar/drafted.ts'
 
 function Place({ location, meeting }: { location: string; meeting: string | null }) {
   const { place, online } = placeOf(location, meeting)
@@ -54,30 +52,34 @@ function Place({ location, meeting }: { location: string; meeting: string | null
   )
 }
 
-function DialInFacts({ dialIn }: { dialIn: DialIn }) {
+function Fact({ icon, label, className, children }: { icon: ReactNode; label: string; className?: string; children: ReactNode }) {
   return (
     <div>
-      <dt aria-label={t('Dial in')}>
-        <Phone size={15} />
-      </dt>
-      <dd className="event-dial-in">
-        {(dialIn.phone || dialIn.numbers) && (
-          <span>
-            {dialIn.phone && <CopiedOnClick shown={dialIn.phone.number} copies={dialIn.phone.dial} />}
-            {dialIn.numbers && (
-              <a href={dialIn.numbers} target="_blank" rel="noreferrer">
-                {t('More numbers')}
-              </a>
-            )}
-          </span>
-        )}
-        <span>
-          {dialIn.id && <CopiedOnClick label={t('Meeting ID')} shown={dialIn.id} />}
-          {dialIn.passcode && <CopiedOnClick label={t('Passcode')} shown={dialIn.passcode} />}
-          {dialIn.pin && <CopiedOnClick label={t('PIN')} shown={dialIn.pin} />}
-        </span>
-      </dd>
+      <dt aria-label={label}>{icon}</dt>
+      <dd className={className}>{children}</dd>
     </div>
+  )
+}
+
+function DialInFacts({ dialIn }: { dialIn: DialIn }) {
+  return (
+    <Fact icon={<Phone size={15} />} label={t('Dial in')} className="event-dial-in">
+      {(dialIn.phone || dialIn.numbers) && (
+        <span>
+          {dialIn.phone && <CopiedOnClick shown={dialIn.phone.number} copies={dialIn.phone.dial} />}
+          {dialIn.numbers && (
+            <a href={dialIn.numbers} target="_blank" rel="noreferrer">
+              {t('More numbers')}
+            </a>
+          )}
+        </span>
+      )}
+      <span>
+        {dialIn.id && <CopiedOnClick label={t('Meeting ID')} shown={dialIn.id} />}
+        {dialIn.passcode && <CopiedOnClick label={t('Passcode')} shown={dialIn.passcode} />}
+        {dialIn.pin && <CopiedOnClick label={t('PIN')} shown={dialIn.pin} />}
+      </span>
+    </Fact>
   )
 }
 
@@ -90,22 +92,37 @@ function CopiedOnClick({ label, shown, copies = shown }: { label?: string; shown
   )
 }
 
+type Guest = CalendarEvent['attendees'][number]
 
-type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-duplicate' | 'calendar-delete'
-const ICONS: Record<EventActionId, ReactElement> = {
-  'calendar-edit': <Pencil size={16} />,
-  'calendar-move': <FolderInput size={16} />,
-  'calendar-duplicate': <Copy size={16} />,
-  'calendar-delete': <Trash2 size={16} />,
-}
-
-function onEvent(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
-  return {
-    'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
-    'calendar-move': { label: t('Move to calendar…'), available: event.writable && movable(event), run: () => actions.moveTo(event.id) },
-    'calendar-duplicate': { label: t('Duplicate'), available: true, run: () => actions.duplicate(event.id) },
-    'calendar-delete': { label: t('Delete'), available: event.writable && (event.mine || event.cancelled), run: () => actions.remove(event) },
-  }
+function Attendees({ guests, organizes, onPerson }: { guests: Guest[]; organizes: (guest: Guest) => boolean; onPerson?: (address: string) => void }) {
+  return (
+    <>
+      <span className="event-guests-count">
+        {tn(guests.length, '{n} guest', '{n} guests')}
+        <span className="muted"> · {t(COUNTED.accepted, { n: answeredBy(guests, 'accepted') })}</span>
+      </span>
+      <ul className="attendees">
+        {guests.map((a) => (
+          <li key={a.address} className={`answer-${a.status}${a.me ? ' attendee-me' : ''}`}>
+            <Avatar small person={{ name: a.name || undefined, address: a.address || undefined }} />
+            <span className="attendee-name">
+              {a.me ? (
+                <span title={a.address}>{t('Me')}</span>
+              ) : onPerson && a.address ? (
+                <button title={t('Show in People')} onClick={() => onPerson(a.address!)}>
+                  {a.name || a.address}
+                </button>
+              ) : (
+                a.name || a.address
+              )}
+              {organizes(a) && <span className="muted"> · {t('Organizer')}</span>}
+            </span>
+            <span className="attendee-answer">{GUEST_ANSWERS[a.status] ? t(GUEST_ANSWERS[a.status]) : a.status}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
 }
 
 export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, keyed, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; keyed?: boolean; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
@@ -134,7 +151,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
         {actions &&
           event &&
           Object.entries(onEvent(event, actions)).map(
-            ([id, action]) => action.available && <Action key={id} icon={ICONS[id as EventActionId]} label={action.label} keys={keyed ? key(id) : undefined} onClick={action.run} />,
+            ([id, action]) => action.available && <Action key={id} icon={EVENT_ICONS[id as EventActionId]} label={action.label} keys={keyed ? key(id) : undefined} onClick={action.run} />,
           )}
         <Action icon={<X size={16} />} label={t('Close')} keys="Esc" className="event-detail-close" onClick={onClose} />
       </div>
@@ -175,180 +192,52 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
           <dl className="event-facts">
             {dialIn && !event.cancelled && <DialInFacts dialIn={dialIn} />}
             {event.birthday && (
-              <div>
-                <dt aria-label={t('Birthday')}>
-                  <Cake size={15} />
-                </dt>
-                <dd>
-                  {onPerson && event.birthday.of ? (
-                    <button className="attendee-name" title={t('Show in People')} onClick={() => onPerson(event.birthday!.of!)}>
-                      {event.summary}
-                    </button>
-                  ) : (
-                    event.summary
-                  )}
-                  {turns(event.birthday.born, at.getFullYear()) && <span className="muted"> · {t('turns {n}', { n: turns(event.birthday.born, at.getFullYear())! })}</span>}
-                </dd>
-              </div>
+              <Fact icon={<Cake size={15} />} label={t('Birthday')}>
+                {onPerson && event.birthday.of ? (
+                  <button className="attendee-name" title={t('Show in People')} onClick={() => onPerson(event.birthday!.of!)}>
+                    {event.summary}
+                  </button>
+                ) : (
+                  event.summary
+                )}
+                {turns(event.birthday.born, at.getFullYear()) && <span className="muted"> · {t('turns {n}', { n: turns(event.birthday.born, at.getFullYear())! })}</span>}
+              </Fact>
             )}
             {event.location && (
-              <div>
-                <dt aria-label={t('Where')}>
-                  <MapPin size={15} />
-                </dt>
-                <dd>
-                  <Place location={event.location} meeting={event.cancelled ? null : event.meeting} />
-                </dd>
-              </div>
+              <Fact icon={<MapPin size={15} />} label={t('Where')}>
+                <Place location={event.location} meeting={event.cancelled ? null : event.meeting} />
+              </Fact>
             )}
             {event.organizer && !listed && (
-              <div>
-                <dt aria-label={t('Organizer')}>
-                  <UserRound size={15} />
-                </dt>
-                <dd>
-                  {event.organizer.name || event.organizer.address}
-                  <span className="muted"> · {t('Organizer')}</span>
-                </dd>
-              </div>
+              <Fact icon={<UserRound size={15} />} label={t('Organizer')}>
+                {event.organizer.name || event.organizer.address}
+                <span className="muted"> · {t('Organizer')}</span>
+              </Fact>
             )}
             {guests.length > 0 && (
-              <div>
-                <dt aria-label={t('Guests')}>
-                  <Users size={15} />
-                </dt>
-                <dd>
-                  <span className="event-guests-count">
-                    {tn(guests.length, '{n} guest', '{n} guests')}
-                    <span className="muted"> · {t(COUNTED.accepted, { n: answeredBy(guests, 'accepted') })}</span>
-                  </span>
-                  <ul className="attendees">
-                    {guests.map((a) => (
-                      <li key={a.address} className={`answer-${a.status}${a.me ? ' attendee-me' : ''}`}>
-                        <Avatar small person={{ name: a.name || undefined, address: a.address || undefined }} />
-                        <span className="attendee-name">
-                          {a.me ? (
-                            <span title={a.address}>{t('Me')}</span>
-                          ) : onPerson && a.address ? (
-                            <button title={t('Show in People')} onClick={() => onPerson(a.address!)}>
-                              {a.name || a.address}
-                            </button>
-                          ) : (
-                            a.name || a.address
-                          )}
-                          {organizes(a) && <span className="muted"> · {t('Organizer')}</span>}
-                        </span>
-                        <span className="attendee-answer">{GUEST_ANSWERS[a.status] ? t(GUEST_ANSWERS[a.status]) : a.status}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
+              <Fact icon={<Users size={15} />} label={t('Guests')}>
+                <Attendees guests={guests} organizes={organizes} onPerson={onPerson} />
+              </Fact>
             )}
             {event.files.length > 0 && (
-              <div>
-                <dt aria-label={t('Files')}>
-                  <Paperclip size={15} />
-                </dt>
-                <dd>
-                  <EventFileCards files={event.files} />
-                </dd>
-              </div>
+              <Fact icon={<Paperclip size={15} />} label={t('Files')}>
+                <EventFileCards files={event.files} />
+              </Fact>
             )}
             {mail && onOpenMail && (
-              <div>
-                <dt aria-label={t('From the conversation')}>
-                  <Mail size={15} />
-                </dt>
-                <dd className="event-detail-mails">
-                  <MailCard mail={mail} onOpen={onOpenMail} />
-                  {booking.changed && <MailCard mail={booking.changed} onOpen={onOpenMail} />}
-                </dd>
-              </div>
+              <Fact icon={<Mail size={15} />} label={t('From the conversation')} className="event-detail-mails">
+                <MailCard mail={mail} onOpen={onOpenMail} />
+                {booking.changed && <MailCard mail={booking.changed} onOpen={onOpenMail} />}
+              </Fact>
             )}
             {notes && (
-              <div>
-                <dt aria-label={t('Notes')}>
-                  <AlignLeft size={15} />
-                </dt>
-                <dd>
-                  <NotesEditor value={notes} readOnly />
-                </dd>
-              </div>
+              <Fact icon={<AlignLeft size={15} />} label={t('Notes')}>
+                <NotesEditor value={notes} readOnly />
+              </Fact>
             )}
           </dl>
         </>
       )}
     </aside>
   )
-}
-
-function EventMenu({
-  occurrence,
-  x,
-  y,
-  keyed,
-  actions,
-  onOpen,
-  onClose,
-}: {
-  occurrence: Occurrence
-  x: number
-  y: number
-  keyed?: boolean
-  actions: EventActions
-  onOpen: (o: Occurrence) => void
-  onClose: () => void
-}) {
-  const key = useKey()
-  const [event, setEvent] = useState<CalendarEvent | null>(null)
-  useCalled('GET /api/event', [{ id: occurrence.id }], [occurrence.id], setEvent, { failed: onClose })
-  if (!event) return null
-  const keys = (id: string) => (keyed ? key(id) : undefined)
-  const on = onEvent(event, actions)
-  const item = (id: EventActionId, more?: Partial<Command>): Command[] => (on[id].available ? [{ id, label: on[id].label, group: 'Event', keys: keys(id), run: on[id].run, ...more }] : [])
-  const items: Command[] = [
-    { id: 'event-open', label: t('Open'), group: 'Event', keys: keys('calendar-open'), run: () => onOpen(occurrence) },
-    ...(event.meeting ? [{ id: 'event-join', ...named('Join {meeting}', { meeting: meetingName(event.meeting) }), group: 'Event', run: () => browse(event.meeting!) }] : []),
-    ...item('calendar-edit'),
-    ...item('calendar-move'),
-    ...item('calendar-duplicate'),
-    ...(answerable(event)
-      ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, key: answerKey }) => ({
-          id: `event-${value}`,
-          label: labelOf(answerKey),
-          group: 'Event',
-          keys: keys(answerKey),
-          run: () => actions.answer(event, value),
-        }))
-      : []),
-    ...item('calendar-delete', { danger: true }),
-  ]
-  return <ContextMenu x={x} y={y} items={items} withKeys={keyed} onClose={onClose} />
-}
-
-export type EmptyMenu = (day: Date, at: Date | null, x: number, y: number) => void
-
-export function useEventMenus({ writable, keyed, actions, onOpen, onPick }: { writable: Set<string>; keyed?: boolean; actions: EventActions; onOpen: (o: Occurrence) => void; onPick?: (o: Occurrence) => void }) {
-  const [event, setEvent] = useState<{ occurrence: Occurrence; x: number; y: number } | null>(null)
-  const [empty, setEmpty] = useState<{ items: Command[]; x: number; y: number } | null>(null)
-  const onMenu = (occurrence: Occurrence, x: number, y: number) => (onPick?.(occurrence), setEvent({ occurrence, x, y }))
-  const onEmptyMenu: EmptyMenu | undefined = writable.size
-    ? (day, at, x, y) =>
-        setEmpty({
-          x,
-          y,
-          items: [
-            ...(at ? [{ id: 'empty-event', label: t('New event at {time}', { time: clock(at) }), group: '', run: () => actions.create(slotDraft(at), true) }] : []),
-            { id: 'empty-all-day', label: t('New all-day event'), group: '', run: () => actions.create(dayDraft(day), true) },
-          ],
-        })
-    : undefined
-  const menus = (
-    <>
-      {event && <EventMenu {...event} keyed={keyed} actions={actions} onOpen={onOpen} onClose={() => setEvent(null)} />}
-      {empty && <ContextMenu {...empty} onClose={() => setEmpty(null)} />}
-    </>
-  )
-  return { onMenu, onEmptyMenu, menus }
 }

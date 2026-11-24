@@ -1,0 +1,103 @@
+import { Copy, FolderInput, Pencil, Trash2 } from 'lucide-react'
+import { useState, type ReactElement } from 'react'
+import { browse } from '../browser'
+import { useCalled } from '../useCalled'
+import { meetingName } from './calendar'
+import { ANSWERS } from './answers'
+import { dayDraft, slotDraft } from './eventDrafts'
+import { clock } from '../times'
+import { type EventActions } from './Events'
+import { t } from '../i18n'
+import { ContextMenu } from '../components/ContextMenu'
+import { named, type Command } from '../components/Palette'
+import { labelOf, useKey } from '../keys'
+import type { CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
+import { answerable, movable } from '../../../server/calendar/drafted.ts'
+
+export type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-duplicate' | 'calendar-delete'
+
+export const EVENT_ICONS: Record<EventActionId, ReactElement> = {
+  'calendar-edit': <Pencil size={16} />,
+  'calendar-move': <FolderInput size={16} />,
+  'calendar-duplicate': <Copy size={16} />,
+  'calendar-delete': <Trash2 size={16} />,
+}
+
+export function onEvent(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
+  return {
+    'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
+    'calendar-move': { label: t('Move to calendar…'), available: event.writable && movable(event), run: () => actions.moveTo(event.id) },
+    'calendar-duplicate': { label: t('Duplicate'), available: true, run: () => actions.duplicate(event.id) },
+    'calendar-delete': { label: t('Delete'), available: event.writable && (event.mine || event.cancelled), run: () => actions.remove(event) },
+  }
+}
+
+function EventMenu({
+  occurrence,
+  x,
+  y,
+  keyed,
+  actions,
+  onOpen,
+  onClose,
+}: {
+  occurrence: Occurrence
+  x: number
+  y: number
+  keyed?: boolean
+  actions: EventActions
+  onOpen: (o: Occurrence) => void
+  onClose: () => void
+}) {
+  const key = useKey()
+  const [event, setEvent] = useState<CalendarEvent | null>(null)
+  useCalled('GET /api/event', [{ id: occurrence.id }], [occurrence.id], setEvent, { failed: onClose })
+  if (!event) return null
+  const keys = (id: string) => (keyed ? key(id) : undefined)
+  const on = onEvent(event, actions)
+  const item = (id: EventActionId, more?: Partial<Command>): Command[] => (on[id].available ? [{ id, label: on[id].label, group: 'Event', keys: keys(id), run: on[id].run, ...more }] : [])
+  const items: Command[] = [
+    { id: 'event-open', label: t('Open'), group: 'Event', keys: keys('calendar-open'), run: () => onOpen(occurrence) },
+    ...(event.meeting ? [{ id: 'event-join', ...named('Join {meeting}', { meeting: meetingName(event.meeting) }), group: 'Event', run: () => browse(event.meeting!) }] : []),
+    ...item('calendar-edit'),
+    ...item('calendar-move'),
+    ...item('calendar-duplicate'),
+    ...(answerable(event)
+      ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, key: answerKey }) => ({
+          id: `event-${value}`,
+          label: labelOf(answerKey),
+          group: 'Event',
+          keys: keys(answerKey),
+          run: () => actions.answer(event, value),
+        }))
+      : []),
+    ...item('calendar-delete', { danger: true }),
+  ]
+  return <ContextMenu x={x} y={y} items={items} withKeys={keyed} onClose={onClose} />
+}
+
+export type EmptyMenu = (day: Date, at: Date | null, x: number, y: number) => void
+
+export function useEventMenus({ writable, keyed, actions, onOpen, onPick }: { writable: Set<string>; keyed?: boolean; actions: EventActions; onOpen: (o: Occurrence) => void; onPick?: (o: Occurrence) => void }) {
+  const [event, setEvent] = useState<{ occurrence: Occurrence; x: number; y: number } | null>(null)
+  const [empty, setEmpty] = useState<{ items: Command[]; x: number; y: number } | null>(null)
+  const onMenu = (occurrence: Occurrence, x: number, y: number) => (onPick?.(occurrence), setEvent({ occurrence, x, y }))
+  const onEmptyMenu: EmptyMenu | undefined = writable.size
+    ? (day, at, x, y) =>
+        setEmpty({
+          x,
+          y,
+          items: [
+            ...(at ? [{ id: 'empty-event', label: t('New event at {time}', { time: clock(at) }), group: '', run: () => actions.create(slotDraft(at), true) }] : []),
+            { id: 'empty-all-day', label: t('New all-day event'), group: '', run: () => actions.create(dayDraft(day), true) },
+          ],
+        })
+    : undefined
+  const menus = (
+    <>
+      {event && <EventMenu {...event} keyed={keyed} actions={actions} onOpen={onOpen} onClose={() => setEvent(null)} />}
+      {empty && <ContextMenu {...empty} onClose={() => setEmpty(null)} />}
+    </>
+  )
+  return { onMenu, onEmptyMenu, menus }
+}
