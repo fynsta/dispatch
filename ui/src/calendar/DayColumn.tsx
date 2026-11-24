@@ -9,6 +9,7 @@ import { EventName } from './EventName'
 import { eventTip } from './grid'
 import { t } from '../i18n'
 import { clock, spanText } from '../times'
+import { useNow } from '../useNow'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
 const SNAP = 15
@@ -75,7 +76,7 @@ export function DayColumn({
   pending?: Pending | null
   zoneHours?: (string | null)[]
 }) {
-  const now = new Date()
+  const now = useNow()
   const placed = layoutDay(occurrences, day)
   const proposedAt = proposed && minutesOn(day, proposed)
   const [drag, setDrag] = useState<Drag | null>(null)

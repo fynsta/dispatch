@@ -1,0 +1,29 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "summary": "Design review",
+          "in": 12,
+          "minutes": 45,
+          "description": "Join: https://meet.example/design-review"
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas",
+      "minutesAgo": 60
+    }
+  ]
+}

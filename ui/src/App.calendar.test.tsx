@@ -37,6 +37,8 @@ async function start(server = withCalendar()) {
   return server
 }
 
+// The window bar asks for the next half hour's events too.
+const viewRequests = (server: FakeServer) => server.requests('GET occurrences').filter((c) => Date.parse(c.params.get('to')!) - Date.parse(c.params.get('from')!) > 30 * 60_000)
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const go = (key: string) => (press('g'), press(key))
 const pickRepeat = (typed: string) => {
@@ -219,7 +221,7 @@ describe('the calendar', () => {
     const days = [...document.querySelectorAll('.week-day')]
     const events = days.findIndex((d) => d.classList.contains('today')) < days.length - 1 ? 3 : 2
     await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThanOrEqual(events))
-    expect(server.requests('GET occurrences')[0].params.get('from')).toBeTruthy()
+    expect(viewRequests(server)[0].params.get('from')).toBeTruthy()
     fireEvent.click(railItem(/^Mail/))
     await waitFor(() => expect(firstShown('.calendar')).toBeNull())
     expect(firstShown('.list-row')).toBeTruthy()
@@ -348,15 +350,15 @@ describe('the calendar', () => {
   it('comes back at the week it was left at without asking again', async () => {
     const server = await start()
     go('c')
-    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(1))
+    await waitFor(() => expect(viewRequests(server)).toHaveLength(1))
     press('ArrowRight')
-    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(2))
+    await waitFor(() => expect(viewRequests(server)).toHaveLength(2))
     const week = title()
     go('m')
     await waitFor(() => expect(title()).toBe('Inbox'))
     go('c')
     expect(title()).toBe(week)
-    expect(server.requests('GET occurrences')).toHaveLength(2)
+    expect(viewRequests(server)).toHaveLength(2)
   })
 
   it('shows a week seen before at once', async () => {
@@ -365,23 +367,23 @@ describe('the calendar', () => {
     await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThan(0))
     const events = document.querySelectorAll('.week .event').length
     press('ArrowRight')
-    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(2))
+    await waitFor(() => expect(viewRequests(server)).toHaveLength(2))
     server.on('GET occurrences', () => new Promise(() => {}))
     press('ArrowLeft')
-    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(3))
+    await waitFor(() => expect(viewRequests(server)).toHaveLength(3))
     expect(document.querySelectorAll('.week .event')).toHaveLength(events)
   })
 
   it('moves a period with ← and →, and back to today with T', async () => {
     const server = await start()
     go('c')
-    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(1))
-    const fromOf = (i: number) => Date.parse(server.requests('GET occurrences')[i].params.get('from')!)
+    await waitFor(() => expect(viewRequests(server)).toHaveLength(1))
+    const fromOf = (i: number) => Date.parse(viewRequests(server)[i].params.get('from')!)
     press('ArrowRight')
-    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(2))
+    await waitFor(() => expect(viewRequests(server)).toHaveLength(2))
     expect(Math.round((fromOf(1) - fromOf(0)) / 86_400_000)).toBe(7)
     press('t')
-    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(3))
+    await waitFor(() => expect(viewRequests(server)).toHaveLength(3))
     expect(fromOf(2)).toBe(fromOf(0))
   })
 

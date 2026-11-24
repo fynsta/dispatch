@@ -33,6 +33,7 @@ import { Action } from '../components/Action'
 import { TasksView } from '../tasks/TasksView'
 import { actionOf, onConversations, type ActionScope, type ConversationActionId } from './actions'
 import { sectionBadges } from './badges'
+import { StatusChip } from './StatusChip'
 import { listOf, placeOf } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, TASK_DETAIL_WIDTH } from './sizes'
@@ -141,6 +142,14 @@ function windowBar(scope: AppLayoutScope) {
       </div>
       {searchBox(scope)}
       <div className="window-bar-end">
+        <StatusChip
+          offline={scope.data.outbox.offline.length > 0}
+          sending={scope.composer.sending}
+          events={scope.calendar.calendarOn && scope.section !== 'calendar'}
+          version={scope.calendar.calendarVersion}
+          onOffline={() => scope.outboxOps.showWaiting()}
+          onEvent={(o) => scope.calendar.showEvent(new Date(msOf(o.start)), o.id)}
+        />
         <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={scope.data.k('palette')} onClick={() => scope.screen.setOverlay({ name: 'palette' })} />
       </div>
     </header>

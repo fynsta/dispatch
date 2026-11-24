@@ -117,6 +117,7 @@ export class FakeServer {
   imported: Imported = { added: 0, known: 0, failed: [] }
   eventDetails: Record<string, Partial<CalendarEvent>> = {}
   bookings: Record<string, Booking> = {}
+  meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
   taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
   tasks: Task[] = []
@@ -550,7 +551,7 @@ export class FakeServer {
         organizer: null,
         attendees: [],
         url: null,
-        meeting: null,
+        meeting: this.meetings[o.id] ?? null,
         writable: Boolean(calendar?.writable && calendar.source !== 'subscription'),
         kind: calendar?.source === 'subscription' || calendar?.source === 'birthdays' ? calendar.source : 'caldav',
         mine: !o.answer,

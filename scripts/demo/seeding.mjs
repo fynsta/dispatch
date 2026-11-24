@@ -41,7 +41,8 @@ export function dueOf(seed, day, at) {
 const crlf = (text = '') => text.replace(/\r?\n/g, '\r\n')
 const icsDay = (date) => dayKey(date).replaceAll('-', '')
 
-export function when({ day = 0, at, minutes = 60, days = 1 }, zero) {
+export function when({ day = 0, at, minutes = 60, days = 1, in: soon }, zero) {
+  if (soon !== undefined) return [`DTSTART:${stamp(new Date(Date.now() + soon * 60_000))}`, `DTEND:${stamp(new Date(Date.now() + (soon + minutes) * 60_000))}`]
   if (!at) return [`DTSTART;VALUE=DATE:${icsDay(addDays(zero, day))}`, `DTEND;VALUE=DATE:${icsDay(addDays(zero, day + days))}`]
   const start = dayAt(zero, day, at)
   return [`DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(+start + minutes * 60_000))}`]

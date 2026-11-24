@@ -392,6 +392,7 @@ export function useCompose({
     newDraft,
     closed,
     outgoingOf,
+    sending: outgoing.some((o) => o.state === 'sending'),
     shownConversation,
     templates,
     setTemplates,

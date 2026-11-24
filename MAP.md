@@ -33,8 +33,9 @@ or component by name. A new area or a folder that moves updates this map in the 
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette and the window links go to; `badges.ts` says what each
   shows on the rail, `places.ts` where each was left, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
-  Across the top of the main window, `layout.tsx`'s bar holds what every section has: the sidebar's switch, search and
-  commands. Under it, each section's title, what is done to what is picked in it and its controls go in the section's
+  Across the top of the main window, `layout.tsx`'s bar holds what every section has: the sidebar's switch, back and
+  forward through the places looked at (`useHistory.ts`), search, what is on soon or can't be sent (`StatusChip.tsx`)
+  and commands. Under it, each section's title, what is done to what is picked in it and its controls go in the section's
   head through `components/SectionHead.tsx`, and its search in the bar; Tasks and People search what they list with
   `components/FindField.tsx`. Each
   section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
