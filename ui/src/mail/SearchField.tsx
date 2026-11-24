@@ -1,4 +1,4 @@
-import { BookmarkPlus, CalendarDays, ChevronDown, CircleCheck, Clock, Columns2, CornerDownRight, Mail, Search, User, X } from 'lucide-react'
+import { BookmarkPlus, ChevronDown, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
@@ -6,6 +6,7 @@ import { composingKey } from '../keys'
 import { Action } from '../components/Action'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { SCOPE_LABELS, SCOPES, scopeAfter } from '../search/results'
+import { KindIcon } from '../search/ResultRow'
 import type { Live } from '../search/useLive'
 import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
@@ -36,12 +37,6 @@ type Props = {
 
 type Item = { kind: 'complete'; completion: Completion } | { kind: 'live'; live: Live } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
 const HEADS = { complete: null, live: phrase('Results'), saved: phrase('Saved'), recent: phrase('Recent') }
-const LIVE_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
-
-function LiveIcon({ kind }: { kind: Live['kind'] }) {
-  const Icon = LIVE_ICONS[kind]
-  return <Icon size={13} />
-}
 
 export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose, scope, live = [] }: Props) {
   const id = useId()
@@ -164,7 +159,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                     </>
                   ) : item.kind === 'live' ? (
                     <>
-                      <LiveIcon kind={item.live.kind} />
+                      <KindIcon kind={item.live.kind} />
                       <span className="name">{item.live.title}</span>
                       <span className="hint">{item.live.about}</span>
                     </>

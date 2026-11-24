@@ -3,8 +3,10 @@ import { useCalled } from '../useCalled'
 import { useNow } from '../useNow'
 import { threadsOf, subjectOf } from '../mail/threads'
 import { senderName } from '../mail/Recipients'
-import { othersOf, ranked, shows, type Found, type Other } from './results'
+import { describeOther, othersOf, ranked, shows, type FoundElse, type Other } from './results'
+import type { Account } from '../../../server/api/accounts.js'
 import type { Summary } from '../../../server/api/mail.js'
+import type { TaskList } from '../../../server/api/tasks.js'
 import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
 
 /** A result shown under the search field while it is typed in, which opens it straight away. */
@@ -21,12 +23,14 @@ const PAUSE = 250
  * then the events, tasks and people `found` for them, ranked, each kind as `scope` shows it. Words after ? are a
  * question, which only the full search answers.
  */
-export function useLive({ typed, found, scope, order, isOwn, onMail, onOther }: {
+export function useLive({ typed, found, scope, order, isOwn, lists, accounts, onMail, onOther }: {
   typed: string
-  found: Found
+  found: FoundElse
   scope: SearchScope
   order: SearchOrder
   isOwn: Parameters<typeof senderName>[1]
+  lists: TaskList[]
+  accounts: Account[]
   onMail: (message: Summary) => void
   onOther: (other: Other) => void
 }): Live[] {
@@ -40,10 +44,10 @@ export function useLive({ typed, found, scope, order, isOwn, onMail, onOther }: 
     const others = ranked(othersOf(found).filter((o) => shows(scope, o.kind)), typed, order, now).slice(0, OTHERS)
     return [
       ...threads.map((thread): Live => ({ key: `mail ${thread.id}`, kind: 'mail', title: subjectOf(thread.subject), about: senderName(thread.latest.from, isOwn), open: () => onMail(thread.latest) })),
-      ...others.map((other): Live => ({ key: other.id, kind: other.kind, ...describe(other), open: () => onOther(other) })),
+      ...others.map((other): Live => {
+        const { title, about } = describeOther(other, now, lists, accounts)
+        return { key: other.id, kind: other.kind, title, about, open: () => onOther(other) }
+      }),
     ]
-  }, [typed, asked, mail, found, scope, order, now])
+  }, [typed, asked, mail, found, scope, order, now, lists, accounts])
 }
-
-const describe = (o: Other) =>
-  o.kind === 'event' ? { title: o.event.summary, about: o.event.location } : o.kind === 'task' ? { title: o.task.title, about: '' } : { title: o.person.name || o.person.address, about: o.person.address }

@@ -303,9 +303,9 @@ function Main() {
   const found = useFound({ ...findIn, searched: searchedElsewhere })
   const typedFound = useFound({ ...findIn, searched: typed, delay: 250 })
   /** Opens an event, task or person found in its own section. */
-  const openFound = (o: Other) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address, o.person))
-  const results = useResults({ list: lists.mail, found, search: searchedElsewhere, order: settings.searchOrder ?? 'best', onOpen: openFound })
-  const live = useLive({ typed, found: typedFound, scope: looking.scope, order: settings.searchOrder ?? 'best', isOwn: data.isOwn, onMail: nav.openAlone, onOther: openFound })
+  const openOther = (o: Other) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address, o.person))
+  const results = useResults({ list: lists.mail, found, search: searchedElsewhere, order: settings.searchOrder ?? 'best', onOpen: openOther })
+  const live = useLive({ typed, found: typedFound, scope: looking.scope, order: settings.searchOrder ?? 'best', isOwn: data.isOwn, lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], onMail: nav.openAlone, onOther: openOther })
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })

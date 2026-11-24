@@ -1,17 +1,20 @@
 import { useEffect, useRef } from 'react'
-import { CalendarDays, Circle, CircleCheck, User } from 'lucide-react'
-import { t } from '../i18n'
-import { shortDate, spanText } from '../times'
+import { CalendarDays, Circle, CircleCheck, Mail, User } from 'lucide-react'
 import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
-import { dueText, listName } from '../tasks/tasks'
-import { displayName } from '../../../server/text/addresses.ts'
+import { useNow } from '../useNow'
 import { msOf } from '../../../server/text/dates.ts'
-import type { Other } from './results'
+import { describeOther, type Other } from './results'
 import type { Account } from '../../../server/api/accounts.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
-const KIND = { event: CalendarDays, task: CircleCheck, person: User }
+const KIND_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
+
+/** What kind a result is, as a small icon. */
+export function KindIcon({ kind }: { kind: keyof typeof KIND_ICONS }) {
+  const Icon = KIND_ICONS[kind]
+  return <Icon size={13} aria-hidden />
+}
 
 /**
  * An event, task or person a search found, as a row of the mail list: the same places for what it is, its title, a
@@ -21,9 +24,7 @@ export function ResultRow({ other, selected, lists, accounts, onOpen }: { other:
   const { density = 'comfortable' } = useAppearance()
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => void (selected && row.current?.scrollIntoView?.({ block: 'nearest' })), [selected])
-  const now = new Date()
-  const Kind = KIND[other.kind]
-  const { title, about, when, past } = describe(other, now, lists, accounts)
+  const { title, about, when, past } = describeOther(other, useNow(), lists, accounts)
   return (
     <div
       ref={row}
@@ -35,7 +36,7 @@ export function ResultRow({ other, selected, lists, accounts, onOpen }: { other:
       onClick={onOpen}
     >
       <span className="pick">
-        <Kind size={13} aria-hidden />
+        <KindIcon kind={other.kind} />
       </span>
       {density === 'comfortable' && <Lead other={other} />}
       <span className="sender">{title}</span>
@@ -61,18 +62,4 @@ function Lead({ other }: { other: Other }) {
       {day.getDate()}
     </span>
   )
-}
-
-function describe(other: Other, now: Date, lists: TaskList[], accounts: Account[]) {
-  if (other.kind === 'event') {
-    const o = other.event
-    // The row's date says the day, so its line says only the hours.
-    return { title: o.summary || t('Untitled event'), about: [spanText(o, { within: true }), o.location].filter(Boolean).join(' · '), when: shortDate(o.start), past: msOf(o.end) <= now.getTime() }
-  }
-  if (other.kind === 'task') {
-    const task = other.task
-    return { title: task.title, about: listName(lists.find((l) => l.id === task.list), accounts), when: task.done ? t('Done') : task.due ? dueText(task.due, now) : '', past: Boolean(task.done) }
-  }
-  const p = other.person
-  return { title: displayName(p), about: [p.address, p.organization].filter(Boolean).join(' · '), when: p.last ? shortDate(p.last) : '', past: false }
 }

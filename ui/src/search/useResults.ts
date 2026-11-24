@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../useNow'
-import { merged, othersOf, ranked, shows, type Found, type Other } from './results'
+import { merged, othersOf, ranked, SCOPES, shows, type FoundElse, type Other } from './results'
 import type { Listing } from '../app/listing'
 import { useView } from '../app/view'
 import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
@@ -13,7 +13,7 @@ type Item = { thread: number } | { other: Other }
  * people found ranked in among them, each kind shown as `scope` says. One row is selected: a conversation is the mail
  * list's own selection, so what acts on conversations acts on it; another result is `other`, and then nothing does.
  */
-export function useResults({ list, found, search, order, onOpen }: { list: Listing; found: Found; search: string; order: SearchOrder; onOpen: (other: Other) => void }) {
+export function useResults({ list, found, search, order, onOpen }: { list: Listing; found: FoundElse; search: string; order: SearchOrder; onOpen: (other: Other) => void }) {
   const now = useNow()
   const { scope, setScope } = useView()
   const [otherId, setOtherId] = useState<string | null>(null)
@@ -39,7 +39,7 @@ export function useResults({ list, found, search, order, onOpen }: { list: Listi
     list.setSelectedId(threads[next.thread].latest.id)
   }
 
-  const counts = { all: list.threads.length + all.length, mail: list.threads.length, ...Object.fromEntries((['calendar', 'tasks', 'people'] as const).map((s) => [s, all.filter((o) => shows(s, o.kind)).length])) } as Record<SearchScope, number>
+  const counts = Object.fromEntries(SCOPES.map((s) => [s, (shows(s, 'mail') ? list.threads.length : 0) + all.filter((o) => shows(s, o.kind)).length])) as Record<SearchScope, number>
 
   return {
     scope,

@@ -1,8 +1,7 @@
 import { ArrowLeft, ArrowRight, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t } from '../i18n'
-import { phrase } from '../../../server/text/i18n.ts'
-import type { SearchScope } from '../../../server/api/settings.js'
+import { SCOPE_PLACEHOLDERS } from '../search/results'
 import { CalendarView } from '../calendar/CalendarView'
 import { focusedWindow } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
@@ -159,14 +158,6 @@ function windowBar(scope: AppLayoutScope) {
   )
 }
 
-const PLACEHOLDERS: Record<SearchScope, string> = {
-  all: phrase('Mail, events, tasks and people: from:, is:unread… or ? and words'),
-  mail: phrase('Search mail, as in Gmail: from:, is:unread… or ? and words'),
-  calendar: phrase('Search events: title:, in:, before:…'),
-  tasks: phrase('Search tasks: is:open, in:, before:…'),
-  people: phrase('Search people by name, address or organisation'),
-}
-
 const sidebarSwitch = (scope: AppLayoutScope) => actionButton(scope, 'sidebar', scope.side.sidebar.hidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />)
 
 function searchBox(scope: AppLayoutScope) {
@@ -182,7 +173,7 @@ function searchBox(scope: AppLayoutScope) {
       text={searchText}
       onText={setSearchText}
       asking={asking}
-      placeholder={inFeeds ? t('Search feeds') : t(PLACEHOLDERS[results.scope])}
+      placeholder={inFeeds ? t('Search feeds') : t(SCOPE_PLACEHOLDERS[results.scope])}
       scope={inFeeds ? undefined : { scope: results.scope, onScope: results.setScope }}
       live={scope.live}
       searches={searches}
