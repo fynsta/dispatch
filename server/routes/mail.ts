@@ -6,10 +6,9 @@ import * as folderPaths from '../mail/folderpaths.ts'
 import { autoReply, setAutoReply } from '../mail/autoreply.ts'
 import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
-import { all as allSources, restOf, sourceOf } from '../mail/sources.ts'
+import { all as allSources, label, restOf, sourceOf } from '../mail/sources.ts'
 import { moveMail } from '../mail/moving.ts'
 import { bookedIn } from '../bookings/kinds.ts'
-import * as sync from '../mail/sync.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
 import { perAccount } from '../accounts/peraccount.ts'
@@ -124,8 +123,7 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
     const account = getAccount(req.body.accountId)
     const conversations = (req.body.conversations ?? []).map(({ threadId = null, ids = [] }) => ({ threadId, ids }))
     const change = { add: req.body.add ?? [], remove: req.body.remove ?? [] }
-    await outbox.label(account, conversations, change, (req.body.conversations ?? []).map((conversation) => conversation.subject ?? ''))
-    for (const path of change.add) if (cached.folder(account.id, path)) sync.soon(account, path)
+    await label(account, conversations, change, (req.body.conversations ?? []).map((conversation) => conversation.subject ?? ''))
     res.json({})
   })
 

@@ -1,4 +1,4 @@
-import { findAccount, getAccount, listAccounts } from '../accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cached from './cacheReading.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { keepLinks } from '../calendar/links.ts'
@@ -15,7 +15,7 @@ import * as sync from './sync.ts'
 import { textSince } from './mailKeptSince.ts'
 import type { MailAccount } from './imap.ts'
 import type { Conversation, Folder, Item, Message, Moved, Summary } from '../api/mail.js'
-import type { Back, Flag, To } from './outboxActions.ts'
+import type { Back, Flag, Thread, To } from './outboxActions.ts'
 import { FLAG_FIELDS } from './cache.ts'
 import { splitsOf, type Split } from './splits.ts'
 import type { SavedSearch } from '../api/settings.js'
@@ -65,6 +65,11 @@ export async function roleView(account: MailAccount, role: string): Promise<{ pa
 }
 
 const PAGE = 50
+
+export async function label(account: Account, conversations: Thread[], change: { add: string[]; remove: string[] }, subjects: string[]) {
+  await outbox.label(account, conversations, change, subjects)
+  for (const path of change.add) if (cached.folder(account.id, path)) sync.soon(account, path)
+}
 
 export async function restOf(threads: Conversation[], only = (t: Conversation) => t.items.map((i) => i.folder)) {
   const found: Item[] = []
