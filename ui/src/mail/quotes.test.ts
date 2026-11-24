@@ -118,6 +118,12 @@ describe('trimQuote', () => {
     expect(trimQuote(`<div>FYI</div><hr><div id="divRplyFwdMsg"><b>From:</b> Anna</div><div>Hi</div>`, 'FW: Budget')).toBeNull()
   })
 
+  it('hides the quote of a reply that says nothing but its attachments', () => {
+    const reply = `<div dir="ltr"><br></div><br><div class="gmail_quote"><div class="gmail_attr">Anna &lt;anna@example.org&gt; 於 2026年11月24日週二 上午10:15寫道：<br></div><blockquote class="gmail_quote">Hello</blockquote></div>`
+    expect(trimQuote(reply, 'Re: Hi', true)).not.toContain('Hello')
+    expect(trimTextQuote('On Tue, Anna wrote:\n> Hello', 'Re: Hi', true)).toBe('')
+  })
+
   it('leaves mail without a quote alone', () => {
     expect(trimQuote('<p>Hello <b>there</b></p>')).toBeNull()
     expect(trimQuote('<p>Details:</p><div style="border-top:1px solid"><b>From:</b> Anna<br><b>Subject:</b> Budget</div><p>More details.</p>')).toBeNull()

@@ -141,19 +141,19 @@ const hasContent = (node: Node) =>
 /**
  * Where a trailing HTML quote begins: everything from this node to the end of the mail is the quote. It is found by its
  * marker or header, or else by the rules plain text has, read off the lines the mail shows. Null for a forward, a mail
- * that is all quote, and a reply written between or below the quote's lines.
+ * that is all quote and has no attachments of its own (`attached`), and a reply written between or below the quote's lines.
  */
-export function quoteStart(document: Document, subject = ''): ChildNode | null {
+export function quoteStart(document: Document, subject = '', attached = false): ChildNode | null {
   if (forwardSubject(subject)) return null
   const quote = quoteIn(document)
-  return quote ? markedQuoteStart(document, quote) : unmarkedQuoteStart(document)
+  return quote ? markedQuoteStart(document, quote, attached) : unmarkedQuoteStart(document, attached)
 }
 
 /** Where the quote begins in a mail with no quote marker or header block: at the line plain text's rules find. */
-function unmarkedQuoteStart(document: Document): ChildNode | null {
+function unmarkedQuoteStart(document: Document, attached: boolean): ChildNode | null {
   const lines = linesWithNodes(document.body)
   const texts = lines.map((line) => line.text.trim())
-  const at = quoteLineIn(texts, languagesOf({ text: texts.join('\n') }))
+  const at = quoteLineIn(texts, languagesOf({ text: texts.join('\n') }), attached)
   const first = at < 0 ? null : lines[at].first
   return first && outermost(first, document.body)
 }
@@ -187,12 +187,12 @@ export function cutFrom(document: Document, start: ChildNode): ChildNode[] {
   return removed
 }
 
-function markedQuoteStart(document: Document, quote: Element): Element | null {
+function markedQuoteStart(document: Document, quote: Element, attached: boolean): Element | null {
   if (forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return null
   const toEnd = runsToEnd(quote)
   const start = quoteBeginning(quote)
   if (forwardedStart(linesWithNodes(start).map((l) => l.text).join('\n')) >= 0) return null
-  let above = false
+  let above = attached
   for (let node: Node | null = start; node && node !== document.body; node = node.parentNode) {
     for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
       if (isElement(sibling) && (sibling.matches(QUOTES) || sibling.querySelector(QUOTES))) return null
@@ -210,8 +210,8 @@ function markedQuoteStart(document: Document, quote: Element): Element | null {
 }
 
 /** Removes a trailing HTML quote in place; works with both the browser's and the server's DOM. */
-export function trimQuoteDocument(document: Document, subject = ''): boolean {
-  const start = quoteStart(document, subject)
+export function trimQuoteDocument(document: Document, subject = '', attached = false): boolean {
+  const start = quoteStart(document, subject, attached)
   if (!start) return false
   cutFrom(document, start)
   return true
@@ -259,10 +259,10 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
 }
 
 /** Plain text without its trailing quote; null for forwards, all-quote mail and replies interleaved with quoted lines. */
-export function trimTextQuote(text: string, subject = ''): string | null {
+export function trimTextQuote(text: string, subject = '', attached = false): string | null {
   if (forwardSubject(subject)) return null
   const lines = text.replace(/\s+$/, '').split(/\r?\n/)
-  const start = quoteLineIn(lines, languagesOf({ text, subject }))
+  const start = quoteLineIn(lines, languagesOf({ text, subject }), attached)
   return start < 0 ? null : lines.slice(0, start).join('\n').replace(/\s+$/, '')
 }
 
@@ -270,7 +270,7 @@ export function trimTextQuote(text: string, subject = ''): string | null {
  * The line where the trailing quote of `lines` begins: a quoted header or attribution, or else the lines marked > at the
  * end with the attribution above them. -1 for none, for a forward and all-quote mail, and for replies between quoted lines.
  */
-function quoteLineIn(lines: string[], languages: string[]): number {
+function quoteLineIn(lines: string[], languages: string[], attached: boolean): number {
   while (lines.length && !lines.at(-1)!.trim()) lines = lines.slice(0, -1)
   const at = quotedStart(lines.join('\n'), languages)
   let start = at < 0 ? -1 : lines.join('\n').slice(0, at).split('\n').length - 1
@@ -288,7 +288,7 @@ function quoteLineIn(lines: string[], languages: string[]): number {
     }
   }
   const kept = lines.slice(0, start).join('\n')
-  if (!kept.trim() || /^\s*>/m.test(kept) || forwardedStart(lines.slice(start, start + 3).join('\n'), languages) >= 0)
+  if ((!kept.trim() && !attached) || /^\s*>/m.test(kept) || forwardedStart(lines.slice(start, start + 3).join('\n'), languages) >= 0)
     return -1
   return start
 }

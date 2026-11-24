@@ -16,7 +16,7 @@ export function repeats(message: Message, earlier: (Message | undefined)[]) {
 }
 
 /** The HTML without its trailing quote, or null when there is no quote to hide. */
-export function trimQuote(html: string, subject = ''): string | null {
+export function trimQuote(html: string, subject = '', attached = false): string | null {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  return trimQuoteDocument(doc, subject) ? doc.documentElement.outerHTML : null
+  return trimQuoteDocument(doc, subject, attached) ? doc.documentElement.outerHTML : null
 }

@@ -130,15 +130,20 @@ export function MessageBody({
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
   // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
-  const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
+  const trimmed = useMemo(() => {
+    if (!message) return null
+    const attached = message.attachments.length > 0
+    return html ? trimQuote(html, message.subject, attached) : trimTextQuote(message.text, message.subject, attached)
+  }, [message, html])
+  const folded = !whole && trimmed !== null
   const repeated = useRepeated(message, earlier, bodies)
   // Forwarded mail turned into a card; see forwards.tsx.
   const shownHtml = useMemo(() => {
-    const visible = (!whole && trimmed) || html
+    const visible = folded ? trimmed : html
     return visible && (markForwards(visible, message?.subject ?? '', isOwn) ?? visible)
-  }, [html, trimmed, whole])
+  }, [html, trimmed, folded])
   // What the message shows, in the pieces it is translated in: the frame's (inPlace.ts), or a plain text's paragraphs.
-  const plainShown = (!whole && trimmed) || message?.text || ''
+  const plainShown = (folded ? trimmed : message?.text) || ''
   const paragraphs = useMemo(() => plainShown.split(/\n{2,}/), [plainShown])
   const coloured = useMemo(() => dark && !!shownHtml && paintsItself(shownHtml), [dark, shownHtml])
   const asSent = coloured && original
@@ -416,7 +421,7 @@ export function MessageBody({
           )}
         </div>
       )}
-      {(trimmed || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
+      {(trimmed !== null || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
       {menu}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
       {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
