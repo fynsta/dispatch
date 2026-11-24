@@ -12,6 +12,7 @@ import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
 import { saveCalendarChoices } from './choices.ts'
 import * as copy from './copy.ts'
+import * as sources from './sources.ts'
 import * as freebusy from './freebusy.ts'
 import * as gcal from './gcal.ts'
 import * as reading from './reading.ts'
@@ -125,7 +126,7 @@ describe('Google calendars', () => {
 
   it('shows every page of events the first time', async () => {
     await calendars.refreshNow()
-    expect(copy.list().map((c) => [c.name, c.source, c.color])).toEqual([
+    expect(sources.list().map((c) => [c.name, c.source, c.color])).toEqual([
       ['Holidays in Germany', 'g1', '#16a765'],
       ['Mine', 'g1', '#9fe1e7'],
     ])
@@ -283,7 +284,7 @@ describe('Google calendars', () => {
 
   it('finds the times the user and the guests are all free', async () => {
     await calendars.refreshNow()
-    const [mine] = copy.list()
+    const [mine] = sources.list()
     freeBusy = { 'anna@example.com': { busy: [{ start: iso(soon + HOUR / 4), end: iso(soon + 1.25 * HOUR) }] } }
     updateSettings({ booking: { settings: { hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [['00:00', '24:00']]])) } } })
     const found = await freebusy.freeBusy({ calendar: mine.id, guests: ['anna@example.com'], start: iso(soon), end: iso(soon + HOUR) }, soon - HOUR)
@@ -298,7 +299,7 @@ describe('Google calendars', () => {
   it('leaves Google accounts whose calendars are not shown alone', async () => {
     saveAccount({ ...account, calendar: null })
     await calendars.refreshNow()
-    expect(copy.list()).toEqual([])
+    expect(sources.list()).toEqual([])
     expect(asked).toEqual([])
   })
 })

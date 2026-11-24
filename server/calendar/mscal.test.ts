@@ -12,6 +12,7 @@ import { unreachable } from '../net/reach.ts'
 import * as calendars from './calendars.ts'
 import { saveCalendarChoices } from './choices.ts'
 import * as copy from './copy.ts'
+import * as sources from './sources.ts'
 import { foldLine } from '../text/contentlines.ts'
 import * as mscal from './mscal.ts'
 import * as reading from './reading.ts'
@@ -178,7 +179,7 @@ describe('Microsoft calendars', () => {
 
   it('shows every page of occurrences over the span', async () => {
     await calendars.refreshNow()
-    expect(copy.list().map((c) => [c.name, c.source, c.color, c.writable])).toEqual([
+    expect(sources.list().map((c) => [c.name, c.source, c.color, c.writable])).toEqual([
       ['Calendar', 'm1', '#e74856', true],
       ['Team', 'm1', null, false],
     ])
@@ -287,7 +288,7 @@ describe('Microsoft calendars', () => {
   it('leaves Microsoft accounts whose calendars are not shown alone', async () => {
     saveAccount({ ...account, calendar: null })
     await calendars.refreshNow()
-    expect(copy.list()).toEqual([])
+    expect(sources.list()).toEqual([])
     expect(asked).toEqual([])
   })
 })

@@ -1,7 +1,8 @@
 import { first } from './ical.ts'
 import { block, components } from '../text/contentlines.ts'
-import { data, list } from './copy.ts'
-import { SUBSCRIPTION } from './sources.ts'
+import { data } from './copy.ts'
+import { list } from './sources.ts'
+import { SUBSCRIPTION } from './subscriptions.ts'
 
 export function icsOf(resources: string[]) {
   const zones = new Map<string, string>()

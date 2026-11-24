@@ -124,7 +124,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   cards and notifications; `bookingSettings.ts` keeps Settings →
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are
   busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` fetches the calendars and
-  answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
+  answers what else asks of them; `sources.ts` says where calendars come from, how each kind writes, and so what each calendar can do (`list`), `copy.ts` keeps
   their copy in calendars.db (its occurrences, IDs and reminders), over the span of `span.ts`, which Microsoft's are
   fetched for too; `requested.ts` checks what a request asks of an event, `reminders.ts` the reminders an event gets
   without its own, how many it may have and which its provider keeps, for both sides, `writing.ts` changes events in the copy

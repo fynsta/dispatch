@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
 import * as accounts from '../accounts/accounts.ts'
 import * as calendars from '../calendar/calendars.ts'
-import * as copy from '../calendar/copy.ts'
+import * as sources from '../calendar/sources.ts'
 import * as scheduler from '../scheduler.ts'
 import * as shown from '../settings.ts'
 import * as reading from '../tasks/reading.ts'
@@ -13,7 +13,7 @@ import { answerTaskReminder, startReminding } from './reminding.ts'
 vi.mock('../settings.ts', { spy: true })
 vi.mock('../accounts/accounts.ts', { spy: true })
 vi.mock('../calendar/calendars.ts', { spy: true })
-vi.mock('../calendar/copy.ts', { spy: true })
+vi.mock('../calendar/sources.ts', { spy: true })
 vi.mock('../tasks/when.ts', { spy: true })
 vi.mock('../tasks/reading.ts', { spy: true })
 vi.mock('../tasks/tasks.ts', { spy: true })
@@ -25,7 +25,7 @@ function remind(settings) {
   standIn(shown, { settings: () => settings, isOn: () => true })
   standIn(accounts, { listAccounts: () => [{ id: 'a1', color: 145 }] })
   standIn(calendars, { due: () => [{ id: 'e1', calendar: 'c1', summary: 'Standup' }] })
-  standIn(copy, { list: () => [{ id: 'c1', source: 'a1', color: null }] })
+  standIn(sources, { list:() => [{ id: 'c1', source: 'a1', color: null }] })
   standIn(when, { due: () => [{ id: 't1', list: 'l1', title: 'Call the bank' }], morningDue: () => false, dueToday: () => [] })
   standIn(reading, { lists: () => [{ id: 'l1', source: 'local', color: '#e03a22' }] })
   const onReminder = vi.fn()

@@ -1,7 +1,7 @@
 import { answers, inviteKey, isAnswer, type Answer } from '../calendar/answers.ts'
 import { bookingIn } from '../calendar/booking.ts'
 import * as calendars from '../calendar/calendars.ts'
-import { list } from '../calendar/copy.ts'
+import { list } from '../calendar/sources.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import { ownedColor } from '../colors.ts'
 import { addressesOf } from './identities.ts'

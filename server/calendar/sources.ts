@@ -5,11 +5,11 @@ import * as gcal from './gcal.ts'
 import * as mscal from './mscal.ts'
 import * as birthdays from './birthdays.ts'
 import { BIRTHDAYS } from './birthdays.ts'
-import { subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
+import { SUBSCRIPTION, subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
 import { davCreate, davRemove, davRespond, davUpdate, type Mail } from './davWriting.ts'
-import type { Answering, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
+import { data, type CalendarRow, type Resource } from './copy.ts'
+import type { Answering, CalendarInfo, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { CalendarAccount, Synced, Target } from './caldav.ts'
-import type { CalendarRow, Resource } from './copy.ts'
 
 type Account = CalendarAccount
 
@@ -18,8 +18,6 @@ export type RemoteCalendar = Omit<caldav.RemoteCalendar, 'color'> & { color?: st
 export type Changes = caldav.Changes & { name?: string | null; color?: string | null }
 
 export type Source = { of?(account: Account | Subscription | null | undefined): boolean; calendars(owner: Account | Subscription): RemoteCalendar[] | Promise<RemoteCalendar[]>; changes(owner: Account | Subscription, calendar: Synced): Promise<Changes> } & Partial<Writer>
-
-export const SUBSCRIPTION = 'subscription'
 
 const kinds: Record<string, Source> = {
   [SUBSCRIPTION]: { calendars: subscriptionCalendars, changes: subscriptionChanges },
@@ -72,3 +70,24 @@ const writers: Record<string, Writer> = {
 }
 export const writerOf = (kind: string | undefined) =>
   kind ? (writers[kind] ?? (kinds[kind]?.create ? (kinds[kind] as Writer) : null)) : null
+
+export function list(): CalendarInfo[] {
+  const { names, colors, hidden, subscriptions } = calendarChoices()
+  const urls = Object.fromEntries(subscriptions.map((s) => [s.id, s.url]))
+  const rows = data().prepare('SELECT id, source, name, color, writable, main, error, checked FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'name' | 'color' | 'writable' | 'main' | 'error' | 'checked'>[]
+  return rows
+    .map((c) => ({
+      id: c.id,
+      source: c.source,
+      name: names[c.id] || c.name,
+      color: colors[c.id] ?? c.color ?? null,
+      writable: Boolean(c.writable) && c.source !== SUBSCRIPTION && Boolean(writerOf(kindOf(c.source))),
+      main: Boolean(c.main),
+      reminders: writerOf(kindOf(c.source))?.REMINDERS,
+      hidden: hidden.includes(c.id),
+      error: c.error,
+      checked: c.checked,
+      ...(c.source === SUBSCRIPTION && { url: urls[c.id] }),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+}

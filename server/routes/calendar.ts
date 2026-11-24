@@ -19,7 +19,7 @@ import { bookingOf } from '../bookings/booked.ts'
 import type { App, Which } from '../api/calendar.js'
 import * as writing from '../calendar/writing.ts'
 import * as reading from '../calendar/reading.ts'
-import * as copy from '../calendar/copy.ts'
+import { list } from '../calendar/sources.ts'
 
 export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.post('/api/rsvp', async (req, res) => {
@@ -50,7 +50,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.delete('/api/accounts/:id/calendar', (req, res) => res.json(shown(hideCalendars(req.params.id))))
 
   app.get('/api/calendars', (req, res) => {
-    res.json(copy.list())
+    res.json(list())
   })
 
   app.post('/api/calendars', async (req, res) => {
@@ -108,7 +108,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     const known = findAccount(account)
     if (!known) return res.json({ invite: null, calendars: false })
     const invite = await meetingIn(known, { uid, start, subject, topic, organizer, name, messageId })
-    res.json({ invite, calendars: copy.list().some((calendar) => calendar.source === known.id) })
+    res.json({ invite, calendars: list().some((calendar) => calendar.source === known.id) })
   })
 
   app.get('/api/free-times', (req, res) => {

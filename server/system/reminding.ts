@@ -8,7 +8,7 @@ import * as scheduler from '../scheduler.ts'
 import * as tasks from '../tasks/tasks.ts'
 import type { Occurrence } from '../api/calendar.js'
 import type { Task } from '../api/tasks.js'
-import * as copy from '../calendar/copy.ts'
+import { list } from '../calendar/sources.ts'
 import * as when from '../tasks/when.ts'
 import * as reading from '../tasks/reading.ts'
 import { addDays, dayKey, MORNING_AT, nextDay, shiftedBy } from '../text/dates.ts'
@@ -38,7 +38,7 @@ export function startReminding({
       if (isOn('calendar') && notifications.events !== false) {
         const due = [...calendars.due(since, now), ...snoozedReminders.filter((snoozed) => snoozed.at <= now).map((snoozed) => snoozed.occurrence)]
         snoozedReminders = snoozedReminders.filter((snoozed) => snoozed.at > now)
-        const shown = due.length ? copy.list() : []
+        const shown = due.length ? list() : []
         for (const occurrence of due) onReminder?.({ ...occurrence, color: ownedColor(shown.find((calendar) => calendar.id === occurrence.calendar), listAccounts()) }, sound)
       }
     } catch (error) {

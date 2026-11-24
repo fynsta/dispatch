@@ -5,7 +5,7 @@ import { own } from '../mail/own.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { sourceOf } from '../mail/sources.ts'
 import * as calendarReading from '../calendar/reading.ts'
-import * as copy from '../calendar/copy.ts'
+import { list } from '../calendar/sources.ts'
 import { mostMailedWith } from '../contacts/person.ts'
 import * as log from '../log.ts'
 import { isOn, settings } from '../settings.ts'
@@ -249,7 +249,7 @@ async function searchContext({ accounts, languages = [] }: Searching) {
     languages: [settings().language, ...(settings().voice?.languages ?? []), ...languages].filter((tag) => tag && tag !== 'system'),
     people: await mostMailedWith(accounts),
     folders: accounts.flatMap((account) => (cached.folderList(account.id) ?? []).filter((folder) => !folder.role).map((folder) => folder.path)),
-    calendars: isOn('calendar') ? copy.list().filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source)).map((calendar) => calendar.name) : [],
+    calendars: isOn('calendar') ? list().filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source)).map((calendar) => calendar.name) : [],
     searches: (settings().searches ?? []).map((search: SavedSearch) => ({ name: search.name, query: search.query })),
   })
 }

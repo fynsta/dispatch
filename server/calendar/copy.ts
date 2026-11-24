@@ -14,8 +14,8 @@ import { applyChanges, fetched, type Changes, type Kind } from '../syncing.ts'
 import { expand } from './recur.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { BIRTHDAYS } from './birthdays.ts'
-import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
-import type { CalendarInfo, Occurrence, Rsvp } from '../api/calendar.js'
+import { SUBSCRIPTION } from './subscriptions.ts'
+import type { Occurrence, Rsvp } from '../api/calendar.js'
 
 const VERSION = 18
 const SCHEMA = `
@@ -78,27 +78,6 @@ export const { open, close, data, inTransaction } = lazyStore((dir: string = joi
 )
 
 export const UNFOLDED = "replace(replace(ics, char(13, 10, 32), ''), char(13, 10, 9), '')"
-
-export function list(): CalendarInfo[] {
-  const { names, colors, hidden, subscriptions } = calendarChoices()
-  const urls = Object.fromEntries(subscriptions.map((s) => [s.id, s.url]))
-  const rows = (data().prepare('SELECT id, source, name, color, writable, main, error, checked FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'name' | 'color' | 'writable' | 'main' | 'error' | 'checked'>[])
-  return rows
-    .map((c) => ({
-      id: c.id,
-      source: c.source,
-      name: names[c.id] || c.name,
-      color: colors[c.id] ?? c.color ?? null,
-      writable: Boolean(c.writable) && c.source !== SUBSCRIPTION && Boolean(writerOf(kindOf(c.source))),
-      main: Boolean(c.main),
-      reminders: writerOf(kindOf(c.source))?.REMINDERS,
-      hidden: hidden.includes(c.id),
-      error: c.error,
-      checked: c.checked,
-      ...(c.source === SUBSCRIPTION && { url: urls[c.id] }),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-}
 
 export const calendarRow = (id: string) =>
   (data().prepare('SELECT * FROM calendars WHERE id = ?').get(id) as CalendarRow | undefined)

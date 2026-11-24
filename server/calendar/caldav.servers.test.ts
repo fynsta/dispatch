@@ -9,6 +9,7 @@ import { updateSettings } from '../settings.ts'
 import * as caldav from './caldav.ts'
 import * as calendars from './calendars.ts'
 import * as copy from './copy.ts'
+import * as sources from './sources.ts'
 import * as writing from './writing.ts'
 import * as reading from './reading.ts'
 
@@ -109,7 +110,7 @@ describe('syncing', () => {
     try {
       saveAccount(withCalendar)
       await calendars.refreshNow()
-      expect(copy.list().map((c) => [c.name, c.source])).toEqual([['Work', account.id]])
+      expect(sources.list().map((c) => [c.name, c.source])).toEqual([['Work', account.id]])
       expect(calendars.between(soon, soon + 4 * HOUR).map((o) => o.summary)).toEqual(['Lunch', 'Review'])
       await remove(new URL(remote).pathname, 'lunch')
       expect(await calendars.refreshNow(account.id)).toBe(true)
@@ -129,7 +130,7 @@ describe('writing', () => {
     withCalendar = saveAccount({ ...account, calendar: { url: await caldav.find(account, CALDAV) } })
     copy.open(mkdtempSync(join(tmpdir(), 'dispatch-calendars-')))
     await calendars.refreshNow(account.id, { list: true })
-    calendarId = copy.list().find((c) => c.source === account.id).id
+    calendarId = sources.list().find((c) => c.source === account.id).id
   })
   afterEach(() => copy.close())
 

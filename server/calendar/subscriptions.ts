@@ -6,6 +6,8 @@ import { get as getPage, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { calendarChoices, saveCalendarChoices, type Subscription } from './choices.ts'
 
+export const SUBSCRIPTION = 'subscription'
+
 const LARGEST = 10 * 1024 * 1024
 const AGENT = 'Dispatch (calendar; +https://dispatch.fynnstarke.com)'
 

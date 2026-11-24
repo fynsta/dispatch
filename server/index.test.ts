@@ -25,6 +25,7 @@ import * as keptHere from './mail/kept.ts'
 import { mocks } from '../test/backend-mocks.ts'
 import * as copy from './calendar/copy.ts'
 import * as calendarReading from './calendar/reading.ts'
+import * as sources from './calendar/sources.ts'
 import * as db from './tasks/db.ts'
 import * as store from './feeds/store.ts'
 import { FEEDS } from './mail/listed.ts'
@@ -3485,7 +3486,7 @@ describe('AI', () => {
     )
     const searched = []
     const search = vi.spyOn(calendarReading, 'search')
-    const list = vi.spyOn(copy, 'list').mockReturnValue([
+    const list = vi.spyOn(sources, 'list').mockReturnValue([
       { id: 'c1', source: me.id, name: 'Private', hidden: false },
       { id: 'c2', source: work.id, name: 'Board', hidden: false },
     ])

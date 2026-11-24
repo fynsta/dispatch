@@ -11,8 +11,9 @@ import { notesToMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
 import { MONTH } from './span.ts'
 import { splitNotes } from './notes.ts'
-import { alarmsOf, allResources, calendarRow, current, data, fromId, kept, list, occurrencesOfResource, ownAnswer, ownersOf, remindersOf, resourceOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
-import { kindOf, SUBSCRIPTION } from './sources.ts'
+import { alarmsOf, allResources, calendarRow, current, data, fromId, kept, occurrencesOfResource, ownAnswer, ownersOf, remindersOf, resourceOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { kindOf, list } from './sources.ts'
+import { SUBSCRIPTION } from './subscriptions.ts'
 import type { CalendarEvent, Occurrence } from '../api/calendar.js'
 
 const MAX_RESULTS = 20
