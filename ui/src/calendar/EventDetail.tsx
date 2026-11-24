@@ -170,7 +170,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
             )}
           </p>
           <p className="calendar-name">
-            <span className="dot" /> {calendar ?? event?.calendarName}
+            <span className="calendar-dot" /> {calendar ?? event?.calendarName}
           </p>
         </header>
       )}

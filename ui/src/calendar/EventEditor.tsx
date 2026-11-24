@@ -180,7 +180,7 @@ export function EventEditor({
       <div className="event-editor-head">
         <span className="event-editor-kind">{event || replacing ? t('Edit event') : t('New event')}</span>
         <label className="event-calendar-pick" title={t('Calendar')}>
-          <span className="dot" />
+          <span className="calendar-dot" />
           <select aria-label={t('Calendar')} value={fields.calendar} disabled={!moves} onChange={(e) => set('calendar', e.target.value)}>
             {(moves ? writable : calendars.filter((c) => c.id === event?.calendar)).map((c) => (
               <option key={c.id} value={c.id}>

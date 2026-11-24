@@ -402,7 +402,7 @@ export const CalendarView = forwardRef<
                         onClick={() => openOne(o)}
                         onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
                       >
-                        <span className="dot" />
+                        <span className="calendar-dot" />
                         <span className="agenda-when">{isAllDay(o, day) ? t('All day') : spanText(o, { within: true })}</span>
                         <span className="agenda-what">
                           <EventName o={o} />

@@ -4,27 +4,6 @@
   gap: 2px;
 }
 
-.segmented {
-  display: flex;
-  padding: 2px;
-  border-radius: var(--radius);
-  background: var(--chip);
-}
-
-.segmented button {
-  height: 26px;
-  padding: 0 var(--s3);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-
-.segmented button[aria-pressed='true'] {
-  background: var(--raised);
-  color: var(--fg);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
 .calendar-mode-menu {
   display: none;
   -webkit-app-region: no-drag;
@@ -250,7 +229,7 @@
 }
 
 .month-event.timed.unanswered::before,
-.agenda-row.unanswered .dot {
+.agenda-row.unanswered .calendar-dot {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--event);
 }
@@ -529,13 +508,18 @@
   background: var(--selected);
 }
 
-.agenda-row .dot,
-.calendar-name .dot {
+.calendar-dot {
   display: inline-block;
   width: 10px;
   height: 10px;
   border-radius: 50%;
   background: var(--event);
+}
+
+.event-detail .calendar-dot,
+.event-calendar-pick .calendar-dot {
+  width: 8px;
+  height: 8px;
 }
 
 .agenda-when {
@@ -634,11 +618,6 @@
   margin-top: var(--s2);
   color: var(--muted);
   font-size: var(--text-sm);
-}
-
-.event-detail .calendar-name .dot {
-  width: 8px;
-  height: 8px;
 }
 
 .event-detail .calendar-name .tag {
@@ -885,4 +864,62 @@
     box-shadow: var(--shadow);
     animation: slide-in var(--slow) var(--ease-out);
   }
+}
+
+.event.movable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.event.dragging {
+  z-index: 3;
+  cursor: grabbing;
+  opacity: 0.85;
+  box-shadow: var(--shadow);
+}
+
+.event-resize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.event.dragged-from {
+  opacity: 0.35;
+}
+
+.event.ghost {
+  z-index: 3;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+  background: color-mix(in srgb, var(--event) 28%, var(--bg));
+}
+
+.event.ghost.copying {
+  outline: 2px dashed var(--event);
+  outline-offset: -1px;
+}
+
+.event.ghost .event-when,
+.event.making-event .event-when,
+.event.dragging .event-when {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.day-column.making {
+  cursor: ns-resize;
+}
+
+.event.making-event {
+  left: 0;
+  right: 4px;
+  z-index: 2;
+  pointer-events: none;
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  box-shadow: var(--shadow);
 }
