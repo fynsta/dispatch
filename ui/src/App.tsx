@@ -22,7 +22,6 @@ import type { Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
 import { useFound } from './app/useFound'
-import { plainWords } from '../../server/query.ts'
 import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
 import { providerOf } from '../../server/mail/providers.ts'
@@ -159,7 +158,7 @@ function Main() {
   const searchedElsewhere = searching && !inFeeds && !inContacts ? search : ''
   const people = usePeople({
     inContacts,
-    everyoneWanted: peopleOn && Boolean(plainWords(searchedElsewhere)),
+    everyoneWanted: peopleOn && Boolean(searchedElsewhere),
     elsewhere,
     listThread,
     dayShown,
@@ -338,6 +337,7 @@ function Main() {
     calendarVersion: calendar.calendarVersion,
     tasksOn: tasks.tasksOn,
     tasks: tasks.taskData?.tasks,
+    lists: tasks.taskData?.lists,
     peopleOn,
     everyone: people.everyone,
   })

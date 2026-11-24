@@ -8,6 +8,9 @@
  * or cc someone) and `is:bulk` (mail sent to many: newsletters, lists, machine-sent), which are Dispatch's own. Other
  * hosts get an IMAP SEARCH (mail/criteria.ts writes both). `in:` selects the folders to search, for every host. `has:task` (mail that an open task was
  * made from) is also Dispatch's own: `withTasks` turns it into those Message-IDs before anything else reads the query.
+ *
+ * Events, tasks, people and feed items read the same language, each the terms it has (see their matchers); a term of
+ * the language one doesn't read matches nothing there. `title:` is `subject:`; `is:done` and `is:open` are tasks'.
  */
 
 import { fold as folded, has as hasText, variants } from './text/fold.ts'
@@ -19,7 +22,15 @@ export type Token = { negated: boolean; key: string | null; value: string; raw: 
 
 export type Matched = { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; subject?: string | null; snippet?: string | null; date: string; seen?: boolean; starred?: boolean; bulk?: boolean; attachment?: boolean | number; labels?: string[]; files?: { name: string }[] | null; messageId?: string | null }
 
-export type MatchedEvent = { summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start: string; allDay?: boolean }
+export type MatchedEvent = { summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start: string; allDay?: boolean; calendar?: string | null }
+
+/** A task as searches read it: `due` a day (YYYY-MM-DD) or an instant, `list` its list's name. */
+export type MatchedTask = { title: string; notes?: string | null; due?: string | null; done?: string | boolean | null; list?: string | null }
+
+export type MatchedPerson = { name?: string | null; address: string; addresses?: string[]; organization?: string | null; domain?: string | null }
+
+// Other names a key goes by, read as the key itself.
+export const SYNONYMS: Record<string, string> = { title: 'subject' }
 
 const UNITS: Record<string, number> = { d: DAY_MS, w: 7 * DAY_MS, m: 30 * DAY_MS, y: 365 * DAY_MS }
 // The names `in:` accepts, mapped to folder roles.
@@ -48,12 +59,13 @@ export function tokens(text: string) {
     const [raw, minus, key, quoted, bare] = match
     const value = quoted ?? bare ?? ''
     if (!value && !key) continue
-    found.push({ negated: Boolean(minus), key: key?.toLowerCase() ?? null, value, raw })
+    const named = key?.toLowerCase()
+    found.push({ negated: Boolean(minus), key: named ? (SYNONYMS[named] ?? named) : null, value, raw })
   }
   return found
 }
 
-/** A search's plain words, without operators like from: or is:, which only apply to mail. */
+/** A search's plain words, without operators like from: or is:. */
 export const plainWords = (text: string) =>
   tokens(text)
     .filter((token) => !token.key)
@@ -221,6 +233,45 @@ export function matchesWords(text: string, query: string) {
 export const withinDates = (text: string, at: Date, now: Date = new Date()) =>
   holds(text, (token) => (token.key && DATED.has(token.key) ? (onSide(token, at, now) ?? !token.negated) : !token.negated))
 
+// Every key of the language. A section reading none of a term's key never matches it, and always matches it negated; a key not here is words.
+export const KEYS = new Set(['from', 'to', 'cc', 'bcc', 'with', 'subject', 'has', 'is', 'in', 'rfc822msgid', 'label', 'filename', ...DATED, ...SERVERS])
+
+type Reads = Partial<Record<string, (value: string) => boolean>>
+
+/** Whether the query holds for an item with words `words`, dated `at`, reading the terms `reads` holds by key. */
+function reading(text: string, words: (raw: string) => boolean, at: Date | null, reads: Reads, now: Date) {
+  return holds(text, (token) => {
+    const { key, value, raw } = token
+    if (!key || !value) return words(raw)
+    if (DATED.has(key)) return (at && onSide(token, at, now)) ?? words(raw)
+    const read = reads[key]
+    return read ? read(value) : !KEYS.has(key) && words(raw)
+  })
+}
+
+export const isAnywhere = (place: string) => PLACES[place.toLowerCase()] === 'anywhere'
+
+/** The query's `in:` terms as groups, as `clauses` gives the rest: the places it names as one (any will do), each it excludes alone. */
+export function placeClauses(text: string) {
+  const named = tokens(text).filter((t) => t.key === 'in' && t.value)
+  const wanted = named.filter((t) => !t.negated)
+  return [...(wanted.length ? [wanted] : []), ...named.filter((t) => t.negated).map((t) => [t])]
+}
+
+/** Whether an item in the places named `names` (a calendar, a list) is where the query's `in:` terms send it. */
+function placed(text: string, names: (string | null | undefined)[]) {
+  const at = (value: string) => isAnywhere(value) || names.some((name) => has(name, value))
+  return placeClauses(text).every((group) => group.some((t) => at(t.value) !== t.negated))
+}
+
+const timeOf = (at: string, allDay = at.length === 10) => (allDay ? dayOf(at.slice(0, 10)) : new Date(msOf(at)))
+
+/**
+ * Whether the query's words hit an item's title, not only the rest of it: a message's subject, an event's or a feed
+ * item's summary, a task's title, a person's name. False for a query without words.
+ */
+export const inTitle = (text: string, title: string | null | undefined) => Boolean(plainWords(text)) && matchesWords(title ?? '', text)
+
 /**
  * Whether a list summary ({ from, to, cc, bcc, subject, snippet, date, seen, starred, bulk, attachment, labels, files })
  * matches the query, ignoring `in:` terms. Mirrors the cache's search except that words are matched only against what
@@ -233,77 +284,55 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
   // `me` (to:me) matches any of the account's own addresses, as a whole address.
   const isOwn = ownBy(own)
   const isMine = (key: keyof typeof lists) => lists[key].flat().some((p) => p && isOwn(p))
+  const who = (key: keyof typeof lists, within: string) => (value: string) => (isMe(value) && own.length ? isMine(key) : has(within, value))
   const words = wordsIn(`${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`)
-  const one = (token: Token) => {
-    const { key, value, raw } = token
-    if (!value) return words(raw)
-    if (key && DATED.has(key)) return onSide(token, new Date(message.date), now) ?? words(raw)
-    switch (key) {
-      case null:
-        return words(raw)
-      case 'from':
-      case 'to':
-      case 'cc':
-      case 'bcc':
-        return isMe(value) && own.length ? isMine(key) : has(people[key], value)
-      case 'with':
-        return isMe(value) && own.length ? isMine(key) : has(`${people.from} ${people.to}`, value)
-      case 'subject':
-        return has(message.subject, value)
-      case 'has':
-        return /^attachments?$/i.test(value) ? Boolean(message.attachment) : words(raw)
-      case 'rfc822msgid':
-        return message.messageId === bracketed(value)
-      // Labels match folder paths like the cache: case-insensitively, with `-` standing for `/` or a space.
-      case 'label':
-        return (message.labels ?? []).some((l) => gmailLabel(l) === gmailLabel(value))
-      // Attachment name, where known; mail that is just arriving may not have its attachment names read yet.
-      case 'filename':
-        return (message.files ?? []).some((f) => has(f.name, value))
-      case 'is': {
-        const flags: Record<string, boolean> = { unread: !message.seen, read: Boolean(message.seen), starred: Boolean(message.starred), flagged: Boolean(message.starred), bulk: Boolean(message.bulk) }
-        return flags[value.toLowerCase()] ?? words(raw)
-      }
-    }
-    return words(raw)
-  }
-  return holds(text, one)
+  const flags: Record<string, boolean> = { unread: !message.seen, read: Boolean(message.seen), starred: Boolean(message.starred), flagged: Boolean(message.starred), bulk: Boolean(message.bulk) }
+  return reading(text, words, new Date(message.date), {
+    from: who('from', people.from),
+    to: who('to', people.to),
+    cc: who('cc', people.cc),
+    bcc: who('bcc', people.bcc),
+    with: who('with', `${people.from} ${people.to}`),
+    subject: (value) => has(message.subject, value),
+    has: (value) => (/^attachments?$/i.test(value) ? Boolean(message.attachment) : words(`has:${value}`)),
+    rfc822msgid: (value) => message.messageId === bracketed(value),
+    // Labels match folder paths like the cache: case-insensitively, with `-` standing for `/` or a space.
+    label: (value) => (message.labels ?? []).some((l) => gmailLabel(l) === gmailLabel(value)),
+    // Attachment name, where known; mail that is just arriving may not have its attachment names read yet.
+    filename: (value) => (message.files ?? []).some((f) => has(f.name, value)),
+    is: (value) => flags[value.toLowerCase()] ?? words(`is:${value}`),
+  }, now)
 }
 
-// Terms that only apply to mail: an event or a feed's item never matches them, and always matches their negation.
-export const MAIL_ONLY = new Set(['cc', 'bcc', 'has', 'is', 'rfc822msgid', 'label', 'filename', ...SERVERS])
-
 /**
- * Whether an event ({ summary, location, description, organizer, attendees, start, allDay }, people as { name, address })
- * matches the query: words and "phrases" in its text, location and people (a word also matches as a prefix); from: is the
- * organizer, to: the invitees, with: either, subject: the title, and before:, after:, older_than: and newer_than: use
- * the start time. Mail-only terms (is:unread, has:attachment, cc:…) never match, and a query naming folders with in:
- * (except in:anywhere) matches no events.
+ * Whether an event matches the query: words and "phrases" in its text, location and people; from: is the organizer,
+ * to: the invitees, with: either, subject: the title, in: the calendar, and the dates its start.
  */
 export function matchesEvent(text: string, event: MatchedEvent, now: Date = new Date()) {
-  const { places } = scope(text)
-  if (places && !places.every((p) => p === 'anywhere')) return false
   const organizer = named(event.organizer ? [event.organizer] : [])
   const attendees = named(event.attendees ?? [])
   const words = wordsIn([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
-  const start = event.allDay ? dayOf(event.start.slice(0, 10)) : new Date(msOf(event.start))
-  const one = (token: Token) => {
-    const { key, value, raw } = token
-    if (!value) return words(raw)
-    if (key && DATED.has(key)) return onSide(token, start, now) ?? words(raw)
-    switch (key) {
-      case null:
-        return words(raw)
-      case 'from':
-        return has(organizer, value)
-      case 'to':
-        return has(attendees, value)
-      case 'with':
-        return has(`${organizer} ${attendees}`, value)
-      case 'subject':
-        return has(event.summary, value)
-    }
-    return MAIL_ONLY.has(key) ? false : words(raw)
-  }
-  return holds(text, one)
+  return placed(text, [event.calendar]) && reading(text, words, timeOf(event.start, Boolean(event.allDay)), {
+    from: (value) => has(organizer, value),
+    to: (value) => has(attendees, value),
+    with: (value) => has(`${organizer} ${attendees}`, value),
+    subject: (value) => has(event.summary, value),
+  }, now)
+}
+
+/** Whether a task matches the query: words in its title and notes, subject: its title, in: its list, is:done or is:open, and the dates its due day. */
+export function matchesTask(text: string, task: MatchedTask, now: Date = new Date()) {
+  const states: Record<string, boolean> = { done: Boolean(task.done), open: !task.done }
+  return placed(text, [task.list]) && reading(text, wordsIn(`${task.title} ${task.notes ?? ''}`), task.due ? timeOf(task.due) : null, {
+    subject: (value) => has(task.title, value),
+    is: (value) => states[value.toLowerCase()] ?? false,
+  }, now)
+}
+
+/** Whether a person matches the query: words in their name, addresses and organisation, with: their name or an address. */
+export function matchesPerson(text: string, person: MatchedPerson) {
+  const known = [person.name, person.address, ...(person.addresses ?? [])].join(' ')
+  return placed(text, []) && reading(text, wordsIn(`${known} ${person.organization ?? ''} ${person.domain ?? ''}`), null, {
+    with: (value) => has(known, value),
+  }, new Date())
 }

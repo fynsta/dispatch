@@ -1,4 +1,4 @@
-import { hasWords } from '../../../server/text/fold.ts'
+import { matchesPerson } from '../../../server/query.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
 import { locale } from '../i18n'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
@@ -9,13 +9,8 @@ export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'birthdays' | 'grou
 /** A row in People: a person, or a member of the group shown (`inGroup` is its ID). */
 export type ContactRow = Correspondent & { inGroup?: string }
 
-/** What a contact is found by: their name, addresses and organisation. */
-export const contactText = (c: Correspondent) => [c.name, c.address, ...(c.addresses ?? []), c.organization, c.domain].filter(Boolean).join(' ')
-
-/** Contacts whose name, addresses or organisation contain every word of `filter`, in their original order. */
-export function filterContacts(contacts: Correspondent[], filter: string) {
-  return contacts.filter((c) => hasWords(contactText(c), filter))
-}
+/** Contacts that match the search `filter` (`matchesPerson`), in their original order. */
+export const filterContacts = <T extends Correspondent>(contacts: T[], filter: string) => contacts.filter((c) => matchesPerson(filter, c))
 
 /** Search query for all mail with someone, across any of their addresses. */
 export const withAll = ({ address, addresses = [] }: { address: string; addresses?: string[] }) => [address, ...addresses].map((a) => `with:${a}`).join(' OR ')

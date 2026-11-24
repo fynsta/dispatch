@@ -444,6 +444,12 @@ describe('searching events', () => {
     ])
   })
 
+  it('finds an event by its calendar', () => {
+    calendars.update(team.id, { name: 'Work' })
+    expect(summaries(reading.search('standup in:work'))).toEqual(['Standup'])
+    expect(summaries(reading.search('standup -in:work'))).toEqual([])
+  })
+
   it('finds a repeating event by what one changed occurrence says', () => {
     expect(summaries(reading.search('grüneburgpark'))).toEqual(['Yoga'])
     expect(summaries(reading.search('studio'))).toEqual(['Yoga'])

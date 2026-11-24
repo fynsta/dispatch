@@ -29,9 +29,16 @@ const tasks = [
 describe('finding a task', () => {
   it('takes every word, as search folds them: ß as ss, accents off', () => {
     const t = task('Straße prüfen', { notes: 'Ærø Fähre' })
-    expect(matches(t, 'STRASSE pruefen')).toBe(true)
-    expect(matches(t, 'prufen aero')).toBe(true)
-    expect(matches(t, 'strasse bus')).toBe(false)
+    expect(matches(t, 'STRASSE pruefen', [])).toBe(true)
+    expect(matches(t, 'prufen aero', [])).toBe(true)
+    expect(matches(t, 'strasse bus', [])).toBe(false)
+  })
+
+  it('reads a search’s terms, in: as the list', () => {
+    const lists = [{ ...local, id: 'l1', name: 'Errands' }]
+    const t = task('Straße prüfen', { list: 'l1' })
+    expect(['in:errands is:open', 'title:strasse', '-is:done'].map((q) => matches(t, q, lists))).toEqual([true, true, true])
+    expect(['in:work', 'is:done', 'from:anna'].map((q) => matches(t, q, lists))).toEqual([false, false, false])
   })
 })
 

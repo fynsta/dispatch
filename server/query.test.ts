@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, clauses, day, matches, matchesEvent, matchesWords, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
+import { bytes, clauses, day, inTitle, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -12,6 +12,10 @@ describe('tokens', () => {
       { negated: true, key: 'is', value: 'unread', raw: '-is:unread' },
       { negated: false, key: 'subject', value: 'Q3 plan', raw: 'subject:"Q3 plan"' },
     ])
+  })
+
+  it('reads title: as subject:', () => {
+    expect(tokens('-title:plan')).toEqual([{ negated: true, key: 'subject', value: 'plan', raw: '-title:plan' }])
   })
 
   it('reads a phrase left open to the end', () => {
@@ -239,7 +243,7 @@ describe('matchesEvent', () => {
   const at = (local) => new Date(local).toISOString()
   // A week of events around Wednesday 21 October, as calendars.js reads them.
   const EVENTS = {
-    standup: { summary: 'Daily standup', start: at('2026-10-21T09:30'), organizer: { name: 'Ben Okafor', address: 'ben@example.com' }, attendees: [{ name: 'Me', address: 'me@example.com' }, { name: 'Anna Schmidt', address: 'anna@northwind.com' }] },
+    standup: { summary: 'Daily standup', calendar: 'Work', start: at('2026-10-21T09:30'), organizer: { name: 'Ben Okafor', address: 'ben@example.com' }, attendees: [{ name: 'Me', address: 'me@example.com' }, { name: 'Anna Schmidt', address: 'anna@northwind.com' }] },
     review: { summary: 'Q3 review', start: at('2026-10-22T14:00'), location: 'Room Moon', description: 'Bring the quarterly numbers.\nJoin: https://meet.example.com/q3', organizer: { name: 'Anna Schmidt', address: 'anna@northwind.com' }, attendees: [{ name: 'Carla', address: 'carla@lawfirm.it' }] },
     holiday: { summary: 'Herbstferien', start: '2026-10-26', allDay: true },
     cafe: { summary: 'Kaffee mit Jörg', start: at('2026-10-19T15:00'), location: 'Café Größenwahn' },
@@ -286,6 +290,7 @@ describe('matchesEvent', () => {
     ['from:dana', []],
     ['subject:review', ['review']],
     ['subject:moon', []],
+    ['title:review', ['review']],
     // When it starts
     ['after:2026-10-21', ['standup', 'review', 'holiday']],
     ['after:2026-10-22 before:2026-10-23', ['review']],
@@ -308,16 +313,88 @@ describe('matchesEvent', () => {
     ['rfc822msgid:x@y', []],
     ['-is:bulk review', ['review']],
     ['-has:attachment', ['standup', 'review', 'holiday', 'cafe', 'party']],
-    // Folders: none for a folder, all of them anywhere
+    // in: is the calendar; a folder's name matches none, anywhere all
+    ['in:work', ['standup']],
+    ['-in:work after:2026-10-21', ['review', 'holiday']],
     ['in:sent review', []],
     ['in:inbox', []],
     ['in:anywhere review', ['review']],
     ['-in:spam review', ['review']],
+    // What only tasks have
+    ['is:done', []],
     // Unknown terms are words, all of them
     ['label:work', []],
     ['foo:review', []],
     ['review:', ['review']],
   ])('%s finds %j', (query, names) => {
     expect(found(query)).toEqual(names)
+  })
+})
+
+describe('matchesTask', () => {
+  const TASKS = {
+    invoice: { title: 'Pay the invoice', notes: 'Acme, quarterly', due: '2026-10-22', list: 'Work' },
+    call: { title: 'Call Jörg', notes: '', due: '2026-10-19T15:00:00Z', done: '2026-10-19T16:00:00Z', list: 'Home' },
+    someday: { title: 'Learn Portuguese', notes: 'for the invoice of life', list: 'Home' },
+  }
+  const found = (query) =>
+    Object.entries(TASKS)
+      .filter(([, task]) => matchesTask(query, task, NOW))
+      .map(([name]) => name)
+
+  it.each([
+    ['invoice', ['invoice', 'someday']],
+    ['joerg', ['call']],
+    ['subject:invoice', ['invoice']],
+    ['title:invoice', ['invoice']],
+    ['in:home', ['call', 'someday']],
+    ['-in:home', ['invoice']],
+    ['is:done', ['call']],
+    ['is:open', ['invoice', 'someday']],
+    ['after:2026-10-21', ['invoice']],
+    ['older_than:1d', ['call']],
+    ['invoice OR is:done', ['invoice', 'call', 'someday']],
+    ['from:anna', []],
+    ['is:unread', []],
+    ['has:attachment', []],
+    ['-has:attachment is:open', ['invoice', 'someday']],
+    ['in:anywhere', ['invoice', 'call', 'someday']],
+  ])('%s finds %j', (query, names) => {
+    expect(found(query)).toEqual(names)
+  })
+})
+
+describe('matchesPerson', () => {
+  const PEOPLE = {
+    anna: { name: 'Anna Schmidt', address: 'anna@northwind.com', organization: 'Northwind', domain: 'northwind.com' },
+    ben: { name: 'Ben Okafor', address: 'ben@example.com', addresses: ['b.okafor@work.example'] },
+  }
+  const found = (query) =>
+    Object.entries(PEOPLE)
+      .filter(([, person]) => matchesPerson(query, person))
+      .map(([name]) => name)
+
+  it.each([
+    ['anna', ['anna']],
+    ['northwind', ['anna']],
+    ['okafor', ['ben']],
+    ['-anna', ['ben']],
+    ['with:anna', ['anna']],
+    ['with:work.example', ['ben']],
+    ['with:northwind', ['anna']],
+    ['from:anna', []],
+    ['subject:anna', []],
+    ['in:inbox', []],
+    ['after:2026-01-01', []],
+  ])('%s finds %j', (query, names) => {
+    expect(found(query)).toEqual(names)
+  })
+})
+
+describe('inTitle', () => {
+  it('tells words in the title from words only in the rest', () => {
+    expect(inTitle('invoice', 'Pay the invoice')).toBe(true)
+    expect(inTitle('acme', 'Pay the invoice')).toBe(false)
+    expect(inTitle('from:anna', 'Pay the invoice')).toBe(false)
   })
 })

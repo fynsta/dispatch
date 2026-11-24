@@ -297,6 +297,9 @@ describe('following feeds', () => {
     ])
     expect(subjects(reading.page('folder:Tech').messages).sort()).toEqual(['Post 1', 'Post 1', 'Post 2', 'Post 2', 'Post 3'])
     expect(reading.search('folder:Art', 'post')).toHaveLength(1)
+    expect(reading.search('INBOX', 'post in:art')).toHaveLength(1)
+    expect(reading.search('INBOX', 'post -in:tech')).toHaveLength(1)
+    expect(reading.search('INBOX', 'post in:anywhere')).toHaveLength(6)
     expect(reading.unread()).toEqual({ INBOX: 6, today: 0, [a.id]: 2, [b.id]: 3, [c.id]: 1, 'folder:Tech': 5, 'folder:Art': 1 })
 
     // Opening a folder fetches its feeds, and only those.
@@ -769,6 +772,9 @@ describe('feed items as messages', () => {
     expect(subjects(reading.search('INBOX', 'from:example -subject:"post 1"', now))).toEqual(['Post 3', 'Post 2'])
     expect(subjects(reading.search('INBOX', 'newer_than:2d', now))).toEqual(['Post 3', 'Post 2'])
     expect(subjects(reading.search('INBOX', 'from:nobody', now))).toEqual([])
+    expect(subjects(reading.search('INBOX', 'title:"post 2"', now))).toEqual(['Post 2'])
+    expect(subjects(reading.search('INBOX', 'in:example', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
+    expect(subjects(reading.search('INBOX', 'in:elsewhere', now))).toEqual([])
     expect(subjects(reading.search('INBOX', '"words of post 2" OR -is:unread', now))).toEqual(['Post 3', 'Post 2'])
   })
 
@@ -776,6 +782,7 @@ describe('feed items as messages', () => {
     const now = new Date('2026-10-04T00:00:00Z')
     expect(subjects(reading.search('INBOX', 'from:nobody OR label:x', now))).toEqual([])
     expect(subjects(reading.search('INBOX', 'post has:attachment', now))).toEqual([])
+    expect(subjects(reading.search('INBOX', 'post is:done', now))).toEqual([])
     expect(subjects(reading.search('INBOX', 'post -has:attachment', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
   })
 

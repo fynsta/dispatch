@@ -84,8 +84,9 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
     (o) => `${o.calendar}\n${o.href}\n${o.uid}`,
   )
   const sources = sourcesById()
-  const matches = (event: Described, o: Found) =>
-    matchesEvent(query, { ...event, start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
+  const names = new Map(list().map((c) => [c.id, c.name]))
+  const matches = (event: Described, o: Found, calendar: string) =>
+    matchesEvent(query, { ...event, calendar: names.get(calendar), start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
   const coming: Found[] = []
   const past: Found[] = []
   const resources = (data().prepare('SELECT calendar, href, ics FROM resources').all() as Pick<ResourceRow, 'calendar' | 'href' | 'ics'>[])
@@ -98,7 +99,7 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
         occurrencesOfResource(resource, Math.min(keptSpan.from, now.getTime() - LOOKED), Math.max(keptSpan.to, now.getTime() + LOOKED), sources).filter((o) => o.uid === event.uid)
       if (!all.length) continue
       // Without a date operator, an event matches at all of its occurrences or none.
-      const hits = timed(query) ? all.filter((o) => matches(event, o)) : matches(event, all[0]) ? all : []
+      const hits = timed(query) ? all.filter((o) => matches(event, o, resource.calendar)) : matches(event, all[0], resource.calendar) ? all : []
       const next = hits.find((o) => (o.end_ms ?? o.endMs as number) > now.getTime())
       if (next) coming.push(next)
       else if (hits.length) past.push((hits.at(-1) as Found))

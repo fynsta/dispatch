@@ -198,7 +198,7 @@ export const TasksView = forwardRef<
   const groups: TaskGroup[] = useMemo(() => {
     const shown = groupsOf(finding?.trim() ? 'lists' : mode, grouped, lists).filter((g) => finding?.trim() || mode !== 'lists' || !focus || g.key === focus)
     if (!finding?.trim()) return shown
-    return shown.map((g) => ({ ...g, tasks: g.tasks.filter((t) => matches(t, finding)), done: g.done?.filter((t) => matches(t, finding)) })).filter((g) => g.tasks.length || g.done?.length)
+    return shown.map((g) => ({ ...g, tasks: g.tasks.filter((t) => matches(t, finding, lists)), done: g.done?.filter((t) => matches(t, finding, lists)) })).filter((g) => g.tasks.length || g.done?.length)
   }, [mode, grouped, lists, finding, focus])
   useRowMotion(list, ghosts, groups)
   // Keyboard-navigable rows: each group's tasks, plus its later and done tasks while unfolded.

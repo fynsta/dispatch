@@ -1,6 +1,6 @@
 // A search (query.ts) as the mail servers take it: an IMAP SEARCH for most hosts, Gmail's own syntax for Gmail. The copy
 // of mail answers the same search in cacheQuery.ts.
-import { ago, bytes, clauses, day, gmailLabel, isMe, type Token } from '../query.ts'
+import { ago, bytes, clauses, day, gmailLabel, isMe, SYNONYMS, type Token } from '../query.ts'
 import { bareId } from '../text/addresses.ts'
 import { addDays } from '../text/dates.ts'
 import type { SearchObject } from 'imapflow'
@@ -121,6 +121,7 @@ export function criteria(text: string, now: Date = new Date(), own: string[] = [
  */
 export function forGmail(text: string) {
   return text
+    .replace(/(^|\s)(-?)([a-z_]+):/gi, (all, space, minus, key) => (SYNONYMS[key.toLowerCase()] ? `${space}${minus}${SYNONYMS[key.toLowerCase()]}:` : all))
     .replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{from:${value} to:${value} cc:${value}}`)
     .replace(/(^|\s)(-?)is:bulk\b/gi, (all, space, minus) => `${space}${minus}{category:promotions category:updates category:forums}`)
     .replace(/(^|\s)(-?)label:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}label:${gmailLabel(value.replace(/^"|"$/g, ''))}`)

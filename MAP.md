@@ -230,7 +230,7 @@ tells: once none has for a while, the loops that only keep the copy current read
 being fetched: their rows kept, what a fetch brought taken in, a row marked fetched or failing (or left alone, as its site asks), and the `rounds` that fetch each when it is due.
 `server/arrivals.ts` watches every account's inbox and tells of new mail (the window, notifications, the unread counts,
 which `unread.ts` counts, mail and feeds). `eventStream.ts` sends the windows the server's events, and `query.ts` reads
-the search language that mail, events, feeds and AI search with.
+the search language that mail, events, tasks, people, feeds and AI search with, each section through its own matcher.
 The rest of the top of `server/`, by what it is for:
 
 - `link.ts` (with `routes/link.ts` and `routes/later.ts`): this Mac linked to a Dispatch server of its own, which runs

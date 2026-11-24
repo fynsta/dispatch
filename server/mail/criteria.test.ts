@@ -107,6 +107,10 @@ describe('forGmail', () => {
     expect(forGmail('withdrawal from:anna')).toBe('withdrawal from:anna')
   })
 
+  it('says title: as subject:', () => {
+    expect(forGmail('-title:plan subtitle:x')).toBe('-subject:plan subtitle:x')
+  })
+
   it('says is:bulk as Gmail’s categories', () => {
     expect(forGmail('is:bulk -from:github')).toBe('{category:promotions category:updates category:forums} -from:github')
     expect(forGmail('-is:bulk')).toBe('-{category:promotions category:updates category:forums}')

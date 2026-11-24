@@ -1,5 +1,5 @@
 import { accountName } from '../../../server/accounts/names.ts'
-import { hasWords } from '../../../server/text/fold.ts'
+import { matchesTask } from '../../../server/query.ts'
 import { isDueBy, timed } from '../../../server/tasks/due.ts'
 import { addDays, dayKey, daysBetween, MORNING, msOf, on, sameDay, startOfDay } from '../../../server/text/dates.ts'
 import { t } from '../i18n'
@@ -181,11 +181,11 @@ export function withOrder(tasks: Task[], ids: string[]) {
   return tasks.map((task) => ({ ...task, position: placed.get(task.id)! }))
 }
 
-/** What a task is found by: its title and notes. */
-export const taskText = (task: Task) => `${task.title} ${task.notes}`
-
-/** Whether every word of `text` appears in the task's title or notes. */
-export const matches = (task: Task, text: string) => hasWords(taskText(task), text)
+/** Whether a task matches a search (`matchesTask`), its list going by the name the sidebar shows. */
+export function matches(task: Task, text: string, lists: TaskList[]) {
+  const list = lists.find((l) => l.id === task.list)
+  return matchesTask(text, { ...task, list: list && ownName(list) })
+}
 
 /**
  * The groups of each view mode. Today: overdue, then today's, with tasks done today and undated tasks (to plan) folded

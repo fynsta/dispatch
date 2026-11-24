@@ -1,7 +1,7 @@
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Failure } from '../net/http.ts'
-import { clauses, MAIL_ONLY, type Token } from '../query.ts'
+import { clauses, isAnywhere, KEYS, placeClauses, type Token } from '../query.ts'
 import { contains, dated, ftsQuery } from '../mail/cacheQuery.ts'
 import { writtenIn } from '../text/languages.ts'
 import { iconLinks, withEmbedsLinked } from './pages.ts'
@@ -96,12 +96,12 @@ export function page(path: string, at?: string | number | null, oldest = false) 
 
 /**
  * Searches one feed (or, for any other folder path, every non-deleted item) with words and the query terms items support:
- * from: and with: (feed or author), subject:, is:unread, is:read, is:starred, before:, after:, older_than:, newer_than:.
- * A term only mail has, as to: or has:attachment, matches no item, as with events.
+ * from: and with: (feed or author), subject:, in: (feed or feed folder), is:unread, is:read, is:starred, before:, after:,
+ * older_than:, newer_than:. A term only mail has, as to: or has:attachment, matches no item, as with events.
  */
 export function search(path: string, text: string, now = new Date(), most = FOUND) {
   const where = [ofFeeds(path)]
-  for (const group of clauses(text)) {
+  for (const group of [...clauses(text), ...placeClauses(text)]) {
     const conditions = group.map((token) => {
       const c = term(token, now)
       return token.negated ? { sql: `NOT (${c.sql})`, params: c.params } : c
@@ -127,20 +127,23 @@ function term({ key, value, raw }: Token, now: Date): Where {
   if (!key || !value) return words(raw)
   switch (key) {
     case 'from':
-    case 'with': {
-      const each = ['feeds.title', 'author', 'feeds.url'].map((column) => contains(column, value))
-      return { sql: `(${each.map((c) => c.sql).join(' OR ')})`, params: each.flatMap((c) => c.params) }
-    }
+    case 'with':
+      return containsAny(['feeds.title', 'author', 'feeds.url'], value)
+    case 'in':
+      return isAnywhere(value) ? { sql: '1', params: [] } : containsAny(['feeds.title', 'feeds.folder'], value)
     case 'subject':
       return contains('items.title', value)
-    case 'to':
-      return NOTHING
     case 'is': {
       const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
       return flag ? { sql: flag, params: [] } : NOTHING
     }
   }
-  return dated({ key, value }, now) ?? (MAIL_ONLY.has(key) ? NOTHING : words(raw))
+  return dated({ key, value }, now) ?? (KEYS.has(key) ? NOTHING : words(raw))
+}
+
+function containsAny(columns: string[], value: string): Where {
+  const each = columns.map((column) => contains(column, value))
+  return { sql: `(${each.map((c) => c.sql).join(' OR ')})`, params: each.flatMap((c) => c.params) }
 }
 
 /** The Message-ID an item goes by, as feeds give none. */

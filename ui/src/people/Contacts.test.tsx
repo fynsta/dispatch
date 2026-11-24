@@ -1106,4 +1106,10 @@ describe('finding a contact', () => {
     expect(filterContacts(people, 'quiet zoë').map((c) => c.name)).toEqual(['Zoë Quiet'])
     expect(filterContacts(people, 'anna gmail')).toEqual([])
   })
+
+  it('reads with: as the person, and finds no one for a term people lack', () => {
+    expect(filterContacts(people, 'with:anna').map((c) => c.address)).toEqual(['anna@acme.example'])
+    expect(filterContacts(people, 'from:anna')).toEqual([])
+    expect(filterContacts(people, '-anna').length).toBe(2)
+  })
 })
