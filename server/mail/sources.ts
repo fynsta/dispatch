@@ -12,6 +12,7 @@ import { roleSearch } from './foldernames.ts'
 import { idQuery } from '../text/addresses.ts'
 import { isMe, serversOnly, tokens } from '../query.ts'
 import * as sync from './sync.ts'
+import { textSince } from './mailKeptSince.ts'
 import type { MailAccount } from './imap.ts'
 import type { Conversation, Folder, Item, Message, Moved, Summary } from '../api/mail.js'
 import type { Back, To } from './outboxActions.ts'
@@ -234,7 +235,7 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
   const known = places.filter((p) => cached.folder(account.id, p.path))
   // A folder the cache doesn't hold (e.g. a Gmail label) is searched entirely on the server.
   const everywhere = known.length < places.length
-  if (deep) return finding.searchPage(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, at, own, most)
+  if (deep) return finding.searchPage(account, path, everywhere ? q : `${q} before:${textSince()}`, at, own, most)
   const after = at ? JSON.parse(String(at).slice('cache:'.length)) : null
   const { messages, left } = cachePages.searchPage(account.id, known, q, { after, own, most })
   const last = messages.at(-1)

@@ -120,7 +120,7 @@ describe('words', () => {
     // Caught where it is thrown.
     'trust/smime.ts: not signed data',
     // A sync of an account taken away ends with it, caught in the syncer, and never shown.
-    'mail/sync.ts: The sync was stopped.',
+    'mail/syncConnection.ts: The sync was stopped.',
     // The page people book through asks for its times; bookpage.ts speaks to them, in their browser's language.
     'calendar/bookingapp.ts: This link is closed.',
   ])

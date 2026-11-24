@@ -22,6 +22,9 @@ import * as imap from './imap.ts'
 import * as finding from './finding.ts'
 import * as mailMessages from './messages.ts'
 import * as reach from '../net/reach.ts'
+import { keptSince, trimMail } from './mailKeptSince.ts'
+import { pauses } from './syncFailSafeFetch.ts'
+import { onOriginals } from './syncBeyondHeaders.ts'
 
 vi.mock('imapflow', { spy: true })
 
@@ -234,7 +237,7 @@ describe('how long mail is kept', () => {
     host.add('INBOX', mails())
     await sync.soon(account, 'INBOX')
     updateSettings({ keepMail: 90 })
-    sync.trimMail()
+    trimMail()
     expect(kept(1).html).toContain('Recent.')
     expect(kept(1).body).toContain('Recent.')
     expect(kept(2).html).toBeNull()
@@ -243,12 +246,12 @@ describe('how long mail is kept', () => {
     await sync.soon(account, 'INBOX')
     expect(kept(2).html).toBeNull()
     updateSettings({ keepMail: 'soon' })
-    expect(Date.now() - Date.parse(sync.keptSince())).toBeCloseTo(365 * DAY, -4)
+    expect(Date.now() - Date.parse(keptSince())).toBeCloseTo(365 * DAY, -4)
   })
 
   it('keeps all of it for a number of days too large for a date', () => {
     updateSettings({ keepMail: 1e9 })
-    expect(sync.keptSince()).toBe(new Date(0).toISOString())
+    expect(keptSince()).toBe(new Date(0).toISOString())
   })
 })
 
@@ -320,8 +323,8 @@ describe('a search that fails', () => {
 describe('a message the server fails on', () => {
   // As Gmail hangs up on some messages ("BYE System Error"), whichever others a fetch asks for with them.
   const recent = (i) => new Date(Date.now() - DAY + i * 60_000)
-  beforeEach(() => (sync.timing.pause = 0))
-  afterEach(() => (sync.timing.pause = 2000))
+  beforeEach(() => (pauses.afterHangUp = 0))
+  afterEach(() => (pauses.afterHangUp = 2000))
 
   it('leaves the rest of the folder syncing', async () => {
     host.add('INBOX', Array.from({ length: 300 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), body: `Text ${i + 1}`, unreadable: i === 250 ? 'text' : null })))
@@ -331,7 +334,7 @@ describe('a message the server fails on', () => {
     expect(cached.folder(account.id, 'INBOX').complete).toBe(true)
     // Without the start of its text, it has its headers all the same.
     expect(cache.kept(account.id, 'INBOX', 251).subject).toBe('Message 251')
-    expect(cache.wantingBodies(account.id, 'INBOX', sync.keptSince(), 500)).toEqual([])
+    expect(cache.wantingBodies(account.id, 'INBOX', keptSince(), 500)).toEqual([])
   })
 
   it('leaves out one it fails on and asks for it no more', async () => {
@@ -399,7 +402,7 @@ describe('a message the server fails on', () => {
       return real(client, wanting)
     })
     await sync.soon(account, 'INBOX')
-    expect(cache.wantingImages(account.id, 'INBOX', sync.keptSince(), 50)).toEqual([])
+    expect(cache.wantingImages(account.id, 'INBOX', keptSince(), 50)).toEqual([])
     expect(cached.folder(account.id, 'INBOX').complete).toBe(true)
   })
 
@@ -675,7 +678,7 @@ describe('Gmail, where a message is in All Mail as well as its other folders', (
 
   it('tells of each message as it came once it is kept', async () => {
     const told = []
-    sync.onOriginals((account, path, uids) => told.push([account.id, path, uids]))
+    onOriginals((account, path, uids) => told.push([account.id, path, uids]))
     const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])
     gmail.put('[Gmail]/All Mail', hi)
     await sync.soon(me, 'INBOX')

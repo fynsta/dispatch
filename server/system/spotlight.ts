@@ -10,7 +10,7 @@ import { dataDir } from '../platform.ts'
 import { helper } from './helper.ts'
 import { during } from '../stalls.ts'
 import { messageLink } from './dispatchLinks.ts'
-import { keptSince } from '../mail/sync.ts'
+import { keptSince } from '../mail/mailKeptSince.ts'
 import { t } from '../text/words.ts'
 
 /*

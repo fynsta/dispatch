@@ -58,7 +58,10 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists and changes folders, and
   `correspondents.ts` is whom an account writes with most. `cache.ts` keeps the copy of mail, and
   `cacheReading.ts` answers what is asked of it (a folder's state, the folders listed, a message by its Message-ID, who
-  wrote whom), which is where other areas ask. `sources.ts` is where messages come from, each account and
+  wrote whom), which is where other areas ask. `sync.ts` keeps the copy current, a folder at a time per account, over
+  the connection `syncConnection.ts` holds: `syncFolderChanges.ts` finds what changed in a folder, `syncFailSafeFetch.ts`
+  fetches past messages the server fails on, and `syncBeyondHeaders.ts` fills in what else is kept of a message (its
+  source, text, HTML, images). `mailKeptSince.ts` is how far back that is kept, from Settings → Advanced. `sources.ts` is where messages come from, each account and
   what other areas add with `addSource`, as the feeds do (a `Source`);
   `reading.ts` reads a message in full (`readMessage`, which every route that reads one goes through, from the copy
   while its server can't be reached) and finds what the reader shows besides what it says (`enrich`, which asks

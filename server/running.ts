@@ -26,6 +26,8 @@ import * as outbox from './mail/outbox.ts'
 import { mailGuests, saveDraft, sendNow } from './mail/outgoing.ts'
 import * as schedule from './mail/schedule.ts'
 import * as sync from './mail/sync.ts'
+import { trimMail, trimOriginals } from './mail/mailKeptSince.ts'
+import { onOriginals } from './mail/syncBeyondHeaders.ts'
 import { writtenChanged } from './mail/written.ts'
 import * as reach from './net/reach.ts'
 import { withGroups, withTasks } from './query.ts'
@@ -108,8 +110,8 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
 
   const restart = (changes: Partial<Settings>) => {
     // Keeping mail longer fetches the text and HTML of older mail on the next syncs; shorter deletes the older mail.
-    if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
-    if ('keepOriginals' in changes) (sync.trimOriginals(), listAccounts().forEach(sync.everything))
+    if ('keepMail' in changes) (trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
+    if ('keepOriginals' in changes) (trimOriginals(), listAccounts().forEach(sync.everything))
     if ('spotlight' in changes) spotlight.update()
     // Feeds' folders and unread counts are listed only while feeds are on.
     if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
@@ -155,7 +157,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
         mailChanged(accountId)
         spotlight.soon()
       })
-      sync.onOriginals((account, path, uids) => calendarOn() && void readBookings(account, path, uids))
+      onOriginals((account, path, uids) => calendarOn() && void readBookings(account, path, uids))
       spotlight.soon(5_000)
     }
     watchAll()
