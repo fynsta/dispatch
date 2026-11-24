@@ -19,7 +19,9 @@ import { usePlace } from './places'
 import { sectionOn } from '../../../server/sections.ts'
 import { bareSubject } from '../../../server/mail/subjects.ts'
 import { sameName } from '../../../server/text/fold.ts'
+import { TaskStrip } from '../tasks/TaskStrip'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
+import type { TaskSuggestion } from '../../../server/api/ai.js'
 
 export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
@@ -87,6 +89,17 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const calendarTasks = tasksOn ? { data: calendarData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
   const taskOf = (thread: Thread): Task | undefined => thread.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
+  const stripOf = (thread: Thread) => {
+    const task = taskOf(thread)
+    return task && <TaskStrip task={task} lists={taskData?.lists ?? []} actions={taskActions} onOpen={() => showTask(task.id)} />
+  }
+  const suggestedFor = (thread: Thread) =>
+    tasksOn && settings.ai?.ready && !isFeed(thread)
+      ? {
+          make: async (s: TaskSuggestion) => void (await taskActions.make({ title: s.title, due: s.due }, mailOf(thread))),
+          edit: (s: TaskSuggestion) => taskActions.create({ text: s.title, due: s.due, mail: mailOf(thread) }),
+        }
+      : undefined
 
   const ownLists = () => (taskData?.lists ?? []).filter((l) => l.source === 'local')
 
@@ -234,6 +247,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     calendarTasks,
     doneHidden,
     taskOf,
+    stripOf,
+    suggestedFor,
     openTasks,
     taskMode,
     setTaskMode,

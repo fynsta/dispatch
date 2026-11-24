@@ -117,6 +117,7 @@ export function usePeople({
       personOfMessage(newestFromOthers(readList, isOwn) ?? readList.at(-1)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
+  const personGroups = personInfo ? (groups ?? []).filter((g) => g.members.some((m) => m.address === personInfo.address || personInfo.addresses.includes(m.address))) : []
   const mailWith = (address: string) => withAll({ address, addresses: people[address]?.addresses })
   const personVisible =
     Boolean(pickedContact && !dayShown) ||
@@ -437,6 +438,7 @@ export function usePeople({
     peopleHere,
     shownPerson,
     personInfo,
+    personGroups,
     personVisible,
     personRows,
     personRow,

@@ -25,13 +25,12 @@ import { Sash } from '../components/Sash'
 import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
-import { labelsOn, mailOf } from '../mail/threads'
+import { labelsOn } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
 import { namedInReader } from '../mail/folders'
 import { fitting, HeadMore, PickAll } from '../components/Toolbar'
 import { Action } from '../components/Action'
 import { TasksView } from '../tasks/TasksView'
-import { TaskStrip } from '../tasks/TaskStrip'
 import { actionOf, onConversations, type ActionScope, type ConversationActionId } from './actions'
 import { sectionBadges } from './badges'
 import { listOf, placeOf, SECTIONS } from './sections'
@@ -213,13 +212,7 @@ function headerTools(scope: AppLayoutScope) {
   const { setOverlay } = scope.screen
   const { personThread } = people
   const { elsewhere, lone, inFeeds, inContacts, section } = scope
-  const fresh = section === 'calendar'
-    ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => scope.runShortcut('calendar-new') }
-    : section === 'tasks'
-      ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => scope.runShortcut('task-new') }
-      : section === 'people' && !openThread
-        ? { ...actionOf('people-new', scope), key: 'people-new', icon: people.markedPeople.length || people.shownGroup ? <SquarePen size={17} /> : <UserPlus size={17} /> }
-        : { label: inFeeds && !openThread ? t('Subscribe') : t('Compose'), key: 'compose', icon: inFeeds && !openThread ? <Rss size={17} /> : <SquarePen size={17} />, run: () => scope.runShortcut('compose') }
+  const fresh = newAction(scope)
   const ownSearch = section === 'tasks' || (section === 'people' && !openThread)
   const placeholder = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail, as in Gmail: from:, is:unread… or ? and words')
   return (
@@ -271,6 +264,17 @@ function headerTools(scope: AppLayoutScope) {
           </button>
     </>
   )
+}
+
+function newAction(scope: AppLayoutScope) {
+  const { section, inFeeds, people } = scope
+  const { openThread } = scope.list
+  const shortcut = (key: string) => ({ key, run: () => scope.runShortcut(key) })
+  if (section === 'calendar') return { label: t('New event'), icon: <CalendarPlus size={17} />, ...shortcut('calendar-new') }
+  if (section === 'tasks') return { label: t('New task'), icon: <CirclePlus size={17} />, ...shortcut('task-new') }
+  if (section === 'people' && !openThread) return { ...actionOf('people-new', scope), key: 'people-new', icon: people.markedPeople.length || people.shownGroup ? <SquarePen size={17} /> : <UserPlus size={17} /> }
+  if (inFeeds && !openThread) return { label: t('Subscribe'), icon: <Rss size={17} />, ...shortcut('compose') }
+  return { label: t('Compose'), icon: <SquarePen size={17} />, ...shortcut('compose') }
 }
 
 function besidePane(scope: AppLayoutScope) {
@@ -391,7 +395,6 @@ function listPage(scope: AppLayoutScope) {
   const { showLabel } = scope.nav
   const { dismissWarning } = scope.settingsOps
   const { calendarOn } = calendar
-  const { tasksOn, taskData } = tasks
   const { isOwn } = people
   const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
   const labels = openThread ? shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages)) : []
@@ -451,18 +454,8 @@ function listPage(scope: AppLayoutScope) {
               onOpenMail={(messageId) => openMail(messageId, openThread.accountId)}
               onShowEvent={calendarOn ? (start, id) => calendar.showEvent(new Date(start), id) : undefined}
               onAddEvents={calendarOn ? (drafts) => calendar.dialogs.actions.makeAll(drafts, openThread.accountId) : undefined}
-              onSuggested={
-                tasksOn && settings.ai?.ready && !isFeed(openThread)
-                  ? {
-                      make: async (s) => void (await tasks.actions.make({ title: s.title, due: s.due }, mailOf(openThread))),
-                      edit: (s) => tasks.actions.create({ text: s.title, due: s.due, mail: mailOf(openThread) }),
-                    }
-                  : undefined
-              }
-              strip={(() => {
-                const task = tasks.taskOf(openThread)
-                return task && <TaskStrip task={task} lists={taskData?.lists ?? []} actions={tasks.actions} onOpen={() => tasks.showTask(task.id)} />
-              })()}
+              onSuggested={tasks.suggestedFor(openThread)}
+              strip={tasks.stripOf(openThread)}
             />
           ) : besideList ? (
             <div className="empty">
@@ -543,7 +536,7 @@ function sidePanels(scope: AppLayoutScope) {
               people.personInfo && (
                 <PersonFoot
                   info={people.personInfo}
-                  groups={(people.groups ?? []).filter((g) => g.members.some((m) => m.address === people.personInfo!.address || people.personInfo!.addresses.includes(m.address)))}
+                  groups={people.personGroups}
                   onGroup={(g) => people.showContacts('groups', g.id)}
                   onAddToGroup={people.canGroup ? () => people.addToGroup([shownPerson]) : undefined}
                   onStopSyncing={() => void people.stopSyncing(people.personInfo!.address, people.personInfo!.name)}
