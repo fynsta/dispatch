@@ -197,24 +197,6 @@ export async function destinationFor(account: MailAccount, path: string, role: s
   return theirs
 }
 
-export async function snoozeFolder(account: MailAccount) {
-  const known = await folderFor(account, 'snoozed')
-  if (known) return known
-  const client = await imap(account)
-  for (const name of SNOOZED) {
-    const made = await client.mailboxCreate(name).catch((error) => {
-      if (reach.unreachable(error)) throw error
-      log.warn('imap: could not make a folder', { ...about(account), name, error })
-      return null
-    })
-    if (made) {
-      await folders(account)
-      return made.path
-    }
-  }
-  throw new Error(t('{account} would not let Dispatch make a Snoozed folder.', { account: accountName(account) }))
-}
-
 export const within = (path: string, folder: string, delimiter: string) => path === folder || path.startsWith(folder + delimiter)
 
 export function placeOf(path: string, delimiter: string | null | undefined) {
@@ -274,10 +256,6 @@ export function newFolder(account: MailAccount, tree: Tree, name: string, parent
   return { path, name: clean, role: null, parent: inside }
 }
 
-export async function makeFolder(account: MailAccount, name: string, parent: string | null = null) {
-  return makeFolderOnServer(account, newFolder(account, await folderTree(account), name, parent).path)
-}
-
 export async function makeFolderOnServer(account: MailAccount, path: string) {
   const made = await (await imap(account)).mailboxCreate(path)
   await folders(account)
@@ -285,7 +263,7 @@ export async function makeFolderOnServer(account: MailAccount, path: string) {
   return made?.path ?? path
 }
 
-export function renamedFolder(account: MailAccount, tree: Tree, path: string,{ name, parent }: { name?: string; parent?: string | null } = {}) {
+export function renamedFolder(account: MailAccount, tree: Tree, path: string, { name, parent }: { name?: string; parent?: string | null }) {
   const { list, delimiter } = tree
   const folder = ownFolder(account, tree, path)
   const inside = parent === undefined ? (folder.parent ?? null) : parentOf(account, tree, parent)
@@ -295,17 +273,6 @@ export function renamedFolder(account: MailAccount, tree: Tree, path: string,{ n
   if (to === path) return { path, name: folder.name, parent: folder.parent ?? null, moved: [] }
   const moved = list.filter((f) => within(f.path, path, delimiter)).map((f) => ({ from: f.path, to: to + f.path.slice(path.length) }))
   return { path: to, name: clean, parent: inside, moved }
-}
-
-export async function renameFolder(account: MailAccount, path: string, change: { name?: string; parent?: string | null } = {}) {
-  const tree = await folderTree(account)
-  const { path: to, moved } = renamedFolder(account, tree, path, change)
-  if (to === path) return { path, moved: [] }
-  await renameFolderOnServer(account, path, to)
-  cache.renameFolder(account.id, path, to, tree.delimiter)
-  await folders(account)
-  log.info('imap: renamed a folder', { ...about(account), folders: moved.length })
-  return { path: to, moved }
 }
 
 export async function renameFolderOnServer(account: MailAccount, from: string, to: string) {
@@ -336,20 +303,13 @@ export async function folderSize(account: MailAccount, path: string, { own = tru
   }
 }
 
+// Deepest first: some hosts refuse to delete a folder that has subfolders.
 export function doomedFolders(account: MailAccount, tree: Tree, path: string) {
   ownFolder(account, tree, path)
   return subtree(tree, path).reverse()
 }
 
-// Deepest first: some hosts refuse to delete a folder that has subfolders.
-export async function deleteFolder(account: MailAccount, path: string) {
-  const doomed = doomedFolders(account, await folderTree(account), path)
-  await deleteFoldersOnServer(account, doomed, (p) => cache.dropFolder(account.id, p))
-  log.info('imap: deleted a folder', { ...about(account), folders: doomed.length })
-  return doomed
-}
-
-export async function deleteFoldersOnServer(account: MailAccount, paths: string[], gone: (path: string) => void = () => {}) {
+export async function deleteFoldersOnServer(account: MailAccount, paths: string[]) {
   await inMailbox(account, 'INBOX', async (client) => {
     for (const p of paths) {
       await client.mailboxDelete(p).catch((error: { responseText?: string }) => {
@@ -357,7 +317,6 @@ export async function deleteFoldersOnServer(account: MailAccount, paths: string[
         if (/inferiors/i.test(error.responseText ?? '')) throw new Error(t('{account}’s server won’t delete {folder}: it holds folders the server doesn’t show.', { account: accountName(account), folder: p }))
         throw error
       })
-      gone(p)
     }
   })
   await folders(account)

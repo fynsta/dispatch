@@ -61,7 +61,7 @@ export async function discardCopies(keptAs: string | undefined, saved: Saved | n
   if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
 }
 
-export async function answerReceipt(account: MailAccount, { folder, uid }: { folder: string; uid: number | string }, { send = false, automatically = false } = {}) {
+export async function answerReceipt(account: MailAccount, { folder, uid }: { folder: string; uid: number | string }, { send, automatically }: { send: boolean; automatically: boolean }) {
   const parsed = await readMessage(account, folder, uid)
   const asked = askedBy(parsed)
   if (!asked) throw refusal(400, t('This message asks for no read receipt.'))

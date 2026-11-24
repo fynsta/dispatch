@@ -22,43 +22,43 @@ ${asks ? `Disposition-Notification-To: ${asks}\n` : ''}
 Here is the plan.
 `)
 
-const OWN = ['me@example.com']
+const ASKED = { flags: new Set<string>(), own: ['me@example.com'], careful: false }
 
 describe('receiptAsked', () => {
   it('offers to send one where the mail asks, to where it asks', async () => {
-    expect(receiptAsked(await asking(), { own: OWN })).toEqual({ address: 'anna@example.org', name: 'Anna', auto: false })
+    expect(receiptAsked(await asking(), ASKED)).toEqual({ address: 'anna@example.org', name: 'Anna', auto: false })
   })
 
   it('offers none where it is not wanted', async () => {
-    expect(receiptAsked(await asking({ asks: '' }), { own: OWN })).toBeNull()
-    expect(receiptAsked(await asking({ from: 'me@example.com' }), { own: OWN })).toBeNull()
-    expect(receiptAsked(await asking(), { own: OWN, flags: new Set(['\\Seen', '$MDNSent']) })).toBeNull()
+    expect(receiptAsked(await asking({ asks: '' }), ASKED)).toBeNull()
+    expect(receiptAsked(await asking({ from: 'me@example.com' }), ASKED)).toBeNull()
+    expect(receiptAsked(await asking(), { ...ASKED, flags: new Set(['\\Seen', '$MDNSent']) })).toBeNull()
     saveReceipt('<plan-1@example.org>', 'refused')
-    expect(receiptAsked(await asking(), { own: OWN })).toBeNull()
+    expect(receiptAsked(await asking(), ASKED)).toBeNull()
   })
 
   it('offers none with receipts turned off', async () => {
     updateSettings({ receipts: 'never' })
-    expect(receiptAsked(await asking(), { own: OWN })).toBeNull()
+    expect(receiptAsked(await asking(), ASKED)).toBeNull()
   })
 
   it('sends one by itself only back to where the mail came from, and asks otherwise', async () => {
     updateSettings({ receipts: 'always' })
-    expect(receiptAsked(await asking(), { own: OWN }).auto).toBe(true)
-    expect(receiptAsked(await asking({ returnPath: 'bounces@lists.example.net' }), { own: OWN }).auto).toBe(false)
-    expect(receiptAsked(await asking({ to: 'team@example.org' }), { own: OWN }).auto).toBe(false)
-    expect(receiptAsked(await asking(), { own: OWN, careful: true }).auto).toBe(false)
+    expect(receiptAsked(await asking(), ASKED).auto).toBe(true)
+    expect(receiptAsked(await asking({ returnPath: 'bounces@lists.example.net' }), ASKED).auto).toBe(false)
+    expect(receiptAsked(await asking({ to: 'team@example.org' }), ASKED).auto).toBe(false)
+    expect(receiptAsked(await asking(), { ...ASKED, careful: true }).auto).toBe(false)
   })
 
   it('counts the user named in a group of To as a direct recipient', async () => {
     updateSettings({ receipts: 'always' })
-    expect(receiptAsked(await asking({ to: 'Board: Me <me@example.com>, Ben <ben@example.org>;' }), { own: OWN }).auto).toBe(true)
+    expect(receiptAsked(await asking({ to: 'Board: Me <me@example.com>, Ben <ben@example.org>;' }), ASKED).auto).toBe(true)
   })
 })
 
 describe('receiptFor', () => {
   it('says to where it asks that the message was displayed', async () => {
-    const raw = await receiptFor(await asking(), { name: 'Me', address: 'me@example.com' })
+    const raw = await receiptFor(await asking(), { name: 'Me', address: 'me@example.com' }, { automatically: false })
     const sent = await parse(raw.toString())
     expect(sent.headers.get('content-type').value).toBe('multipart/report')
     expect(sent.headers.get('content-type').params['report-type']).toBe('disposition-notification')

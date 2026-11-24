@@ -216,13 +216,12 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
   return { phase, language, languages, volatile, problem, notice, held, usable, dot, start, stop, toggle, switchLanguage, key, clear: () => (setProblem(null), setNotice(null)) }
 }
 
-export function useSpokenLine({ voice, value, setValue, onAsk, hint }: { voice: VoiceState | undefined; value: string; setValue: (value: string) => void; onAsk: (value: string) => void; hint?: VoiceLanguage }) {
+export function useSpokenLine({ voice, value, setValue, onAsk }: { voice: VoiceState | undefined; value: string; setValue: (value: string) => void; onAsk: (value: string) => void }) {
   const latest = useRef(value)
   latest.current = value
   const heldOnce = useRef(false)
   const dictation = useDictation({
     voice,
-    hint,
     onWords: (text) => {
       const next = latest.current + fitted(latest.current, text)
       latest.current = next

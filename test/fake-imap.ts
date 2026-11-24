@@ -117,7 +117,6 @@ export class FakeHost {
     this.clients = new Set()
     this.connections = []
     this.calls = []
-    this.refuseCreate = new Set()
     this.refuseDelete = null
     this.refuseMove = false
     this.refuseExpunge = false
@@ -505,7 +504,7 @@ export class FakeImapFlow extends EventEmitter {
 
   async mailboxCreate(path) {
     this.record('mailboxCreate', path)
-    if (this.host.refuseCreate.has(path) || this.host.mailboxes.has(path)) throw new Error(`Mailbox can't be created: ${path}`)
+    if (this.host.mailboxes.has(path)) throw new Error(`Mailbox can't be created: ${path}`)
     this.host.addFolder({ path })
     return { path, created: true }
   }

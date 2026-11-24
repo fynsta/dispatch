@@ -78,7 +78,7 @@ export type Placed = { occurrence: Occurrence; top: number; height: number; colu
 
 const SHORTEST = 15
 
-export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORTEST): Placed[] {
+export function layoutDay(occurrences: Occurrence[], day: Date): Placed[] {
   const minutes = (ms: number) => minuteOn(day, ms)
   const timed = occurrences
     .filter((o) => onDay(o, day) && !isAllDay(o, day))
@@ -86,7 +86,7 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORT
       const top = minutes(msOf(o.start))
       const [from, to] = [msOf(o.start), msOf(o.end)]
       const end = minutes(to) > top || to <= from || to >= addDays(day, 1).getTime() ? minutes(to) : top + (to - from) / 60_000
-      return { occurrence: o, top, bottom: Math.max(end, top + shortest) }
+      return { occurrence: o, top, bottom: Math.max(end, top + SHORTEST) }
     })
     .sort((a, b) => a.top - b.top || b.bottom - a.bottom)
   const placed: Placed[] = []

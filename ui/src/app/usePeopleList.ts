@@ -30,7 +30,7 @@ export function usePeopleList({
   addressBooks: AddressBook[]
   showPeople: () => void
 }) {
-  const { accounts, accountIds, settings, notify } = useData()
+  const { accountIds, settings, notify } = useData()
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [contactFilter, setContactFilter] = useState('')
   const [contactFinding, setContactFinding] = useState(false)

@@ -64,7 +64,7 @@ const sendJob = (fields = {}, draft = {}) => ({
 
 async function begin(list = []) {
   saveJobs(list)
-  schedule.start((event) => events.push(event))
+  schedule.start((event) => events.push(event), { leave: () => false, send: async () => ({}) })
   await settle()
 }
 
@@ -691,7 +691,7 @@ describe('waking', () => {
 describe('handed over', () => {
   it('leaves what another runs, and runs the rest', async () => {
     saveJobs([sendJob({ id: 'theirs' }), sendJob({ id: 'ours' }, { sign: true })])
-    schedule.start((event) => events.push(event), { leave: (job) => !job.draft.sign })
+    schedule.start((event) => events.push(event), { leave: (job) => !job.draft.sign, send: async () => ({}) })
     await settle()
     expect(smtp.send).toHaveBeenCalledTimes(1)
     expect(jobs().map((j) => j.id)).toEqual(['theirs'])
@@ -750,7 +750,7 @@ describe('handed over', () => {
 describe('held for Undo', () => {
   const draft = () => ({ accountId: account.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
   let deliver
-  async function holding(list = [], leave = undefined, answer = async () => ({ messageId: '<sent@x>' })) {
+  async function holding(list = [], leave = () => false, answer = async () => ({ messageId: '<sent@x>' })) {
     saveJobs(list)
     deliver = vi.fn(answer)
     schedule.start((event) => events.push(event), { leave, send: deliver })

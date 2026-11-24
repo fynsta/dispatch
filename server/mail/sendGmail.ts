@@ -15,7 +15,7 @@ async function threadOf(account: Account, id: string): Promise<string | null> {
 
 
 // Gmail replaces the message's Message-ID with one of its own.
-export async function sendGmail(account: Account, raw: Buffer, { inReplyTo }: { inReplyTo?: string } = {}): Promise<string | undefined> {
+export async function sendGmail(account: Account, raw: Buffer, { inReplyTo }: { inReplyTo?: string }): Promise<string | undefined> {
   const threadId = inReplyTo ? await threadOf(account, inReplyTo).catch(() => null) : null
   const boundary = `dispatch-${randomUUID()}`
   const body = Buffer.concat([

@@ -30,7 +30,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
     'GET /api/keychain/identities',
     mac && hasNone ? [] : null,
     [account.email, hasNone],
-    (found) => setIdentities([...(found?.identities ?? [])].sort((a, b) => Number(b.addresses.includes(account.email)) - Number(a.addresses.includes(account.email)))),
+    (found) => setIdentities([...found.identities].sort((a, b) => Number(b.addresses.includes(account.email)) - Number(a.addresses.includes(account.email)))),
     { failed: () => setIdentities([]) },
   )
   useCalled('GET /api/accounts/:id/smime', [{ id: account.id }], [account.id], (c) => setCertificate(c?.addresses ? c : null), { failed: (e) => setError(e.message) })

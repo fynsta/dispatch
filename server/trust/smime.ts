@@ -336,14 +336,14 @@ export async function sign(raw: Buffer | string, { certificates, key }: Identity
   ])
 }
 
-export function unusable(der: Buffer, at = new Date()) {
+export function unusable(der: Buffer) {
   let cert: X509Certificate
   try {
     cert = new X509Certificate(der)
   } catch {
     return t('can’t be read')
   }
-  const dated = outOfDate(cert, at)
+  const dated = outOfDate(cert, new Date())
   if (dated) return dated
   if (cert.publicKey.asymmetricKeyType !== 'rsa') return t('has a kind of key Dispatch can’t encrypt to yet')
   return forMail(cert) ? null : t('isn’t for mail')
@@ -415,7 +415,7 @@ export function chainFrom(leaf: Buffer, others: Buffer[]) {
   return chain
 }
 
-export function keychainProblem(der: Buffer, at = new Date()) {
+export function keychainProblem(der: Buffer) {
   let cert: X509Certificate
   try {
     cert = new X509Certificate(der)
@@ -423,7 +423,7 @@ export function keychainProblem(der: Buffer, at = new Date()) {
     return t('can’t be read')
   }
   if (!addressesOf(der).length) return t('isn’t for an email address')
-  return outOfDate(cert, at) ?? (forMail(cert) ? null : t('isn’t for mail'))
+  return outOfDate(cert, new Date()) ?? (forMail(cert) ? null : t('isn’t for mail'))
 }
 
 const keychainId = (der: Buffer) => createHash('sha256').update(der).digest('hex')

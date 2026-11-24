@@ -213,7 +213,7 @@ describe('recent mail with attachments, offline', () => {
     updateSettings({ keepOriginals: 0 })
     host.add('INBOX', { source: ticket('Ticket') })
     await synced()
-    expect(cache.hasSource(account.id, 'INBOX', 1)).toBe(false)
+    expect(cache.keptSource(account.id, 'INBOX', 1)).toBeNull()
   })
 })
 

@@ -1694,7 +1694,7 @@ describe('events', () => {
     expect(watched.id).toBe(one.id)
     const stream = await events()
     const messages = [{ id: `${one.id}:INBOX:5`, parents: [] }]
-    onNew(watched, messages)
+    onNew(watched, messages, { uidvalidity: '1' })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true, accounts: 1 })
     expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
@@ -1709,7 +1709,7 @@ describe('events', () => {
     saveMuted([{ id: 'm1', accountId: one.id, threadId: null, ids: ['<first@example.com>'], subject: 'Offsite' }])
     const stream = await events()
     const reply = { id: `${one.id}:INBOX:5`, uid: 5, messageId: '<reply@example.com>', parents: ['<first@example.com>'] }
-    expect(await onNew(watched, [reply])).toEqual([])
+    expect(await onNew(watched, [reply], { uidvalidity: '1' })).toEqual([])
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(mail.move).toHaveBeenCalledWith(watched, 'INBOX', [{ uid: 5, messageId: '<reply@example.com>' }], { role: 'archive' })
     expect(caller.onNewMail).not.toHaveBeenCalled()
@@ -1723,7 +1723,7 @@ describe('events', () => {
     const stream = await events()
     const then = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString()
     const messages = [{ id: `${one.id}:INBOX:5`, date: then(3), parents: [] }, { id: `${one.id}:INBOX:6`, date: then(600), parents: [] }]
-    onNew(watched, messages, { late: true })
+    onNew(watched, messages, { uidvalidity: '1', late: true })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true, accounts: 1 })
     stream.close()
@@ -1735,7 +1735,7 @@ describe('events', () => {
     const [[watched, onNew]] = mail.watch.mock.calls
     const stream = await events()
     const messages = [{ id: `${one.id}:INBOX:5`, seen: true, parents: [] }, { id: `${one.id}:INBOX:6`, seen: false, parents: [] }]
-    onNew(watched, messages)
+    onNew(watched, messages, { uidvalidity: '1' })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[1], preview: '', vip: false }], { sound: true, accounts: 1 })
     expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
@@ -1753,10 +1753,10 @@ describe('events', () => {
     await api('settings', { notifications: { left: [one.id] } })
     await vi.waitFor(() => expect(caller.onBadge).toHaveBeenLastCalledWith(''))
     const stream = await events()
-    onNew(watched, messages)
+    onNew(watched, messages, { uidvalidity: '1' })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     await api('settings', { notifications: { sound: false } })
-    onNew(watched, messages)
+    onNew(watched, messages, { uidvalidity: '1' })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(caller.onNewMail).toHaveBeenCalledTimes(1)
     expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: false, accounts: 1 })
@@ -1771,10 +1771,10 @@ describe('events', () => {
     const anna = { id: `${one.id}:INBOX:5`, uid: 5, from: { address: 'Anna@example.com' }, snippet: 'Shall we   try the new place?', parents: [] }
     const shop = { id: `${one.id}:INBOX:6`, uid: 6, from: { address: 'news@shop.example' }, snippet: 'Sale', parents: [] }
     await api('settings', { notifications: { from: 'vips', vips: ['anna@example.com'] } })
-    await onNew(watched, [anna, shop])
+    await onNew(watched, [anna, shop], { uidvalidity: '1' })
     expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: 'Shall we try the new place?', vip: true }], { sound: true, accounts: 1 })
     await api('settings', { notifications: { left: [one.id], preview: false, vips: ['anna@example.com'] } })
-    await onNew(watched, [anna, shop])
+    await onNew(watched, [anna, shop], { uidvalidity: '1' })
     expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: '', vip: true }], { sound: true, accounts: 1 })
   })
 
@@ -1784,7 +1784,7 @@ describe('events', () => {
     await api('accounts')
     const [[watched, onNew]] = mail.watch.mock.calls
     const item = (uid) => ({ accountId: one.id, folder: 'INBOX', uid, messageId: `<${uid}@x>` })
-    await onNew(watched, [5, 6, 7, 8].map((uid) => ({ id: `${one.id}:INBOX:${uid}`, ...item(uid), from: { address: 'anna@example.com' }, parents: [] })))
+    await onNew(watched, [5, 6, 7, 8].map((uid) => ({ id: `${one.id}:INBOX:${uid}`, ...item(uid), from: { address: 'anna@example.com' }, parents: [] })), { uidvalidity: '1' })
     await api('flag', { items: [item(5)], flag: 'seen', value: false })
     await api('flag', { items: [item(9)], flag: 'seen', value: true })
     expect(caller.onRead).not.toHaveBeenCalled()
@@ -1818,7 +1818,7 @@ describe('events', () => {
     await api('accounts')
     const [[watched, onNew]] = mail.watch.mock.calls
     const item = { accountId: one.id, folder: 'INBOX', uid: 5, messageId: '<5@x>' }
-    await onNew(watched, [{ id: `${one.id}:INBOX:5`, ...item, from: { address: 'anna@example.com' }, parents: [] }])
+    await onNew(watched, [{ id: `${one.id}:INBOX:5`, ...item, from: { address: 'anna@example.com' }, parents: [] }], { uidvalidity: '1' })
     await api('mute', { threads: [{ items: [item], ids: ['<5@x>'], threadId: null, subject: 'Hi' }] })
     expect(caller.onRead).toHaveBeenCalledWith(one.id, 5)
   })

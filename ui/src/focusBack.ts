@@ -10,7 +10,7 @@ export function commandRan(el: Element | null) {
   if (overlay) ran.add(overlay)
 }
 
-export function focusBack(doc: Document = document): () => void {
+export function focusBack(): () => void {
   const onFocusIn = (e: FocusEvent) => {
     const overlay = (e.target as Element).closest?.(OVERLAY)
     const from = e.relatedTarget as HTMLElement | null
@@ -22,17 +22,17 @@ export function focusBack(doc: Document = document): () => void {
         if (!(node instanceof Element)) continue
         for (const overlay of [...(node.matches(OVERLAY) ? [node] : []), ...node.querySelectorAll(OVERLAY)]) {
           const back = cameFrom.get(overlay)
-          const lost = !doc.activeElement || doc.activeElement === doc.body
+          const lost = !document.activeElement || document.activeElement === document.body
           if (!back || !lost || !back.isConnected || back.closest('[inert], [hidden]')) continue
           if (ran.has(overlay) && inField(back)) continue
           back.focus({ preventScroll: true })
         }
       }
   })
-  doc.addEventListener('focusin', onFocusIn)
-  observer.observe(doc.body, { childList: true, subtree: true })
+  document.addEventListener('focusin', onFocusIn)
+  observer.observe(document.body, { childList: true, subtree: true })
   return () => {
-    doc.removeEventListener('focusin', onFocusIn)
+    document.removeEventListener('focusin', onFocusIn)
     observer.disconnect()
   }
 }

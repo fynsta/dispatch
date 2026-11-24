@@ -288,7 +288,7 @@ describe('linked', () => {
   it('brings the jobs back on unlinking', async () => {
     saveJobs([send(), snooze(12)])
     await link.link(url, 'tok')
-    await link.unlink()
+    await link.unlink({ anyway: false })
     expect(jobs().map((j) => j.id).sort()).toEqual(['send-1', 'snooze-12'])
     expect(held).toMatchObject({ accounts: {}, muted: [], rules: {}, jobs: [] })
     expect(link.linked()).toBe(false)
@@ -298,7 +298,7 @@ describe('linked', () => {
   it('unlinks anyway without the server, or not at all', async () => {
     await link.link(url, 'tok')
     down = true
-    await expect(link.unlink()).rejects.toThrow(/can’t be reached/)
+    await expect(link.unlink({ anyway: false })).rejects.toThrow(/can’t be reached/)
     expect(link.linked()).toBe(true)
     await link.unlink({ anyway: true })
     expect(link.linked()).toBe(false)
@@ -322,7 +322,7 @@ describe('linked', () => {
     expect(held.booking).toEqual({ settings: null })
     updateSettings({ calendar: true })
     await handedOver()
-    await link.unlink()
+    await link.unlink({ anyway: false })
     expect(held.booking).toEqual({ settings: null })
   })
 
@@ -348,7 +348,7 @@ describe('the public address', () => {
     process.env.DISPATCH_LOCAL_BOOKING = '1'
     await link.link(url, 'tok')
     expect(settings().server).toEqual({ url, public: url })
-    await link.unlink()
+    await link.unlink({ anyway: false })
     pages = false
     await link.link(url, 'tok')
     expect(settings().server).toEqual({ url })

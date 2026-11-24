@@ -84,7 +84,7 @@ export function sameName(nameA: string | null | undefined, nameB: string | null 
   return Boolean(plainA && plainB) && (plainA.includes(plainB) || plainB.includes(plainA))
 }
 
-export function whenIn(lines: readonly string[], from: number, sent: Date, languages: string[], timed = true): string | null {
+export function whenIn(lines: readonly string[], from: number, sent: Date, languages: string[]): string | null {
   const issued = wordsFor('issued', languages)
   for (let i = Math.max(0, from); i < Math.min(lines.length, from + 16); i++) {
     if (issued.test(lines[i])) continue
@@ -92,7 +92,6 @@ export function whenIn(lines: readonly string[], from: number, sent: Date, langu
     if (!day) continue
     const time = timesOn(lines[i].slice(day.index))[0] ?? (/^\D{0,12}\d{1,2}[:.]\d{2}\D{0,12}$/.test(lines[i + 1] ?? '') && timesOn(lines[i + 1])[0])
     if (time) return `${day.iso}T${time}`
-    if (!timed) return day.iso
   }
   return null
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { hotelsIn, hotelsOf } from './hotels.ts'
+import { hotelsIn, staysIn } from './hotels.ts'
+
+const hotelsOf = (mail) => staysIn(mail).booked
 
 const cells = (...rows) =>
   `<table>${rows

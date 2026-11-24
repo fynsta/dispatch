@@ -18,7 +18,7 @@ export type Values = Record<string, string | string[]>
 export type MessageContent = { html: string | null; text: string }
 
 /** A row of `review`: ticked to begin with, in its `group`. */
-export type Reviewed = { id: string; title: string; detail?: string; note?: string; group?: string }
+export type Reviewed = { id: string; title: string; detail?: string; group?: string }
 
 export type Progress = { step: (done: number, total: number) => void; signal: AbortSignal; close: () => void }
 
@@ -32,7 +32,7 @@ export type Dispatch = {
   folders: { list: () => Promise<{ accountId: string; folders: Folder[] }[]> }
   mail: {
     /** Up to 10,000 messages of a folder that match a search as the search field reads it, newest first. */
-    list: (accountId: string, folder: string, query?: string) => Promise<{ messages: Summary[]; more: boolean }>
+    list: (accountId: string, folder: string, query: string) => Promise<{ messages: Summary[]; more: boolean }>
     read: (message: Summary) => Promise<MessageContent>
     /** Moves the messages to Trash, with Undo. */
     trash: (messages: Summary[]) => Promise<void>
@@ -48,13 +48,11 @@ export type Dispatch = {
   data: { load: () => Promise<unknown>; save: (data: unknown) => Promise<void> }
   ui: {
     /** The values once ↵ is pressed, or null. `note` is shown above the button and may say what the values amount to. */
-    form: (form: { title: string; fields: Field[]; action: string; note?: (values: Values) => Promise<string> }) => Promise<Values | null>
-    /** The IDs still ticked once ⌘↵ is pressed, or null. With `read`, what it gives for the row at hand shows beside the list. */
-    review: (review: { title: string; rows: Reviewed[]; action: (n: number) => string; empty: string; read?: (id: string) => Promise<MessageContent> }) => Promise<string[] | null>
+    form: (form: { title: string; fields: Field[]; action: string; note: (values: Values) => Promise<string> }) => Promise<Values | null>
+    /** The IDs still ticked once ⌘↵ is pressed, or null. What `read` gives for the row at hand shows beside the list. */
+    review: (review: { title: string; rows: Reviewed[]; action: (n: number) => string; empty: string; read: (id: string) => Promise<MessageContent> }) => Promise<string[] | null>
     /** A bar until `close`; Esc aborts `signal`. */
     progress: (label: string) => Progress
     toast: (text: string) => void
   }
-  /** Runs when the extension is turned off. */
-  onUnload: (fn: () => void) => void
 }

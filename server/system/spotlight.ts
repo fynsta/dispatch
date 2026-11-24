@@ -38,11 +38,11 @@ const indexed = () => new Map<string, unknown>(Object.entries(readData('spotligh
 
 const save = (state: Map<string, unknown>) => writeData('spotlight.json', Object.fromEntries(state))
 
-function itemsOf(accounts: Account[], since = keptSince()) {
+function itemsOf(accounts: Account[]) {
   const byId = new Map(accounts.map((account) => [account.id, account]))
   const skip = accounts.flatMap((account) => cached.leftOut(account.id).map((path) => ({ account: account.id, path })))
   const items: Map<string, Item> = new Map()
-  for (const message of cached.forSpotlight(since, skip, MOST)) {
+  for (const message of cached.forSpotlight(keptSince(), skip, MOST)) {
     const account = byId.get(message.accountId)
     if (!account || !message.messageId) continue
     const id = messageLink(message.messageId, account.email)

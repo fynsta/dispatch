@@ -12,7 +12,7 @@ const info: Account = { id: 'i', kind: 'microsoft', via: 'w', name: 'Info', emai
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => new Response(JSON.stringify(url.startsWith('/api/autoreply') ? null : []))),
+    vi.fn(async (url: string) => new Response(JSON.stringify(url.startsWith('/api/autoreply') ? null : url === '/api/tasks' ? { lists: [], tasks: [], reminders: { here: false, shown: false } } : url === '/api/keychain/identities' ? { here: false, identities: [] } : []))),
   )
 })
 afterEach(() => vi.unstubAllGlobals())

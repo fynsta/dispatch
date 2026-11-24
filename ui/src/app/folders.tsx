@@ -217,7 +217,8 @@ export function folderActions({
     ]
   }
 
-  function chooseAccounts(placeholder: string, onPick: (list: Account[]) => void, { all = false, among = accounts ?? [] } = {}) {
+  function chooseAccounts(placeholder: string, onPick: (list: Account[]) => void, { all = false } = {}) {
+    const among = accounts ?? []
     if (among.length === 1) return onPick(among)
     setOverlay({
       name: 'palette',

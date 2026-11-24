@@ -397,12 +397,8 @@ export function putSources(accountId: string, path: string, sources: Map<number,
   })
 }
 
-const sourceOf: (accountId: string, path: string, uid: number) => string | null | undefined = (accountId, path, uid): string | null | undefined => (db?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as { source: string | null } | undefined)?.source
-
-export const hasSource: (accountId: string, path: string, uid: number) => boolean = (accountId, path, uid): boolean => Boolean(sourceOf(accountId, path, uid))
-
 export function keptSource(accountId: string, path: string, uid: number) {
-  const name = sourceOf(accountId, path, uid)
+  const name = (db?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as { source: string | null } | undefined)?.source
   return name ? readSource(name) : null
 }
 

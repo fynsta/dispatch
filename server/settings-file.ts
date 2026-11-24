@@ -58,7 +58,7 @@ const KIND = 'dispatch-settings'
 const VERSION = 1
 const PLACEHOLDER = /\[account:[^\]]+\]/
 
-export function exportSettings({ opml = '' } = {}) {
+export function exportSettings({ opml }: { opml: string }) {
   const accounts: Account[] = listAccounts()
   const kept = settings()
   const file = {

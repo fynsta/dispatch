@@ -226,13 +226,6 @@ describe('mail against Dovecot', () => {
     await expect(changes.move(account, 'INBOX', [{ uid: 1, messageId: null }], { role: 'all' })).rejects.toThrow(`${account.email} has no All Mail folder.`)
   })
 
-  it('makes a Snoozed folder the first time', async () => {
-    const path = await mailFolders.snoozeFolder(account)
-    expect(path).toBe('Snoozed')
-    expect((await mailFolders.folders(account)).find((f) => f.path === 'Snoozed')?.role).toBe('snoozed')
-    expect(await mailFolders.snoozeFolder(account)).toBe('Snoozed')
-  })
-
   it('saves a draft, replaces it, and discards it', async () => {
     const first = await drafts.saveDraft(account, Buffer.from(raw({ to: 'carla@example.com', subject: 'Packing list', body: 'Sunscreen' })), null)
     expect(first).toEqual({ folder: 'Drafts', uid: expect.any(Number), uidvalidity: expect.any(String) })
@@ -296,33 +289,6 @@ describe('mail against Dovecot', () => {
   })
 })
 
-describe('folders against Dovecot', () => {
-  const own = async () => (await mailFolders.folders(account)).filter((f) => !f.role).map((f) => ({ path: f.path, name: f.name, parent: f.parent }))
-
-  it('makes, nests, renames, moves and deletes folders', async () => {
-    const projects = await mailFolders.makeFolder(account, 'Projects')
-    const apollo = await mailFolders.makeFolder(account, 'Apollo', projects)
-    const delimiter = apollo.slice(projects.length, -'Apollo'.length)
-    expect(delimiter).toMatch(/^[./]$/)
-    expect(await own()).toEqual(expect.arrayContaining([{ path: apollo, name: 'Apollo', parent: projects }]))
-    await put(apollo, { subject: 'Launch window' })
-    const { path: work } = await mailFolders.renameFolder(account, projects, { name: 'Work' })
-    const moved = `${work}${delimiter}Apollo`
-    expect(subjects(await listed(moved).then((p) => p.messages))).toEqual(['Launch window'])
-    expect((await mailFolders.renameFolder(account, moved, { parent: null })).path).toBe('Apollo')
-    expect((await mailFolders.renameFolder(account, 'Apollo', { parent: work, name: 'Gemini' })).path).toBe(`${work}${delimiter}Gemini`)
-    expect(await mailFolders.folderSize(account, work)).toEqual({ folders: 2, messages: 1 })
-    expect(await mailFolders.deleteFolder(account, work)).toEqual([`${work}${delimiter}Gemini`, work])
-    expect((await own()).map((f) => f.path)).not.toContain(work)
-  })
-
-  it('leaves the folders mail goes to by itself alone', async () => {
-    await expect(mailFolders.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
-    await expect(mailFolders.deleteFolder(account, 'INBOX')).rejects.toThrow('one of the folders mail goes to by itself')
-    await expect(mailFolders.makeFolder(account, 'Old', 'Trash')).rejects.toThrow('Folders can’t go in Trash.')
-    expect((await mailFolders.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining(['INBOX', 'Sent', 'Trash']))
-  })
-})
 
 describe('folders others share, against Dovecot', () => {
   it('lists shared folders as whose they are', async () => {

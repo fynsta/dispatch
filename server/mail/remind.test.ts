@@ -26,7 +26,7 @@ const reminder = (fields = {}) => ({ id: 'remind-1', kind: 'remind', at: iso(-MI
 
 async function begin(list = []) {
   schedule.saveJobs(list)
-  schedule.start((event) => events.push(event))
+  schedule.start((event) => events.push(event), { leave: () => false, send: async () => ({}) })
   await settle()
 }
 

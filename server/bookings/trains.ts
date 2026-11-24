@@ -14,7 +14,7 @@ const TRAIN_TRIP = { number: 'trainNumber', name: 'trainName', company: 'trainCo
 
 export type Leg = { line: string | null; from: { name: string; platform?: string }; to: { name: string; platform?: string }; departs: string; arrives?: string; coach?: string; seat?: string; reference: string }
 
-const journeysIn = (mail: Mail) =>
+export const journeysIn = (mail: Mail) =>
   connected(bookingsIn<Found, Journey>(mail, {
     type: 'TrainReservation',
     marked: (item) => reservation(item, TRAIN_TRIP),
@@ -25,10 +25,6 @@ const journeysIn = (mail: Mail) =>
       return textLeg ? completedBy(marked, textLeg) : marked
     },
   }))
-
-export const trainsOf = (mail: Mail): Journey[] => journeysIn(mail).booked
-
-export const cancelledTrainsIn = (mail: Mail): Journey[] => journeysIn(mail).cancelled
 
 export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Journey> = () => []) {
   return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesJourney)

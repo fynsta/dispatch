@@ -34,7 +34,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const error = needsAccess || refused ? null : (failure?.error.message ?? null)
   const reload = (): Promise<unknown> =>
     call('GET /api/tasks')
-      .then((d) => (setLists(d.lists), setReminders(d.reminders ?? { here: false, shown: false })))
+      .then((d) => (setLists(d.lists), setReminders(d.reminders)))
       .catch((e) => setError(e.message))
   useEffect(() => {
     reload()

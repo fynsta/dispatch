@@ -76,7 +76,6 @@ export const LISTS: Kind = { area: 'tasks', table: 'lists', one: 'list', many: '
 export type ListRow = { id: string; source: string; remote: string | null; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; hidden: number; stamp: string | null; own_name: string | null; own_color: string | null }
 export type ResourceRow = { list: string; href: string; etag: string | null; ics: string | null }
 export type TaskRow = { id: string; list: string; remote: string | null; parent: string | null; title: string; notes: string; due: string | null; important: number; done: string | null; created: string; remind: string | null; repeat: string | null; assigned: number }
-export type LinkRow = { task: string; message_id: string; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null }
 export type FileRow = { id: string; task: string; remote: string | null; name: string; type: string; size: number; content: Uint8Array | null }
 export type WaitingRow = { seq: number; source: string; list: string; action: string }
 export type PositionRow = { task: string; position: number }

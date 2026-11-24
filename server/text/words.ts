@@ -600,7 +600,6 @@ export const GERMAN = {
   Notes: 'Notizen',
   Journal: 'Journal',
   '{account} has no {folder} folder.': '{account} hat keinen Ordner „{folder}“.',
-  '{account} would not let Dispatch make a Snoozed folder.': '{account} hat Dispatch keinen Ordner für Zurückgestelltes anlegen lassen.',
   'A folder’s name can’t have “{delimiter}” in it.': 'Der Name eines Ordners kann kein „{delimiter}“ enthalten.',
   'Gmail takes no two spaces in a row in a label’s name.': 'Gmail nimmt keine zwei Leerzeichen hintereinander im Namen eines Labels.',
   'Gmail takes labels of up to {n} characters.': 'Gmail nimmt Labels mit bis zu {n} Zeichen.',

@@ -13,7 +13,7 @@ function accelerator(key: string | undefined) {
   return spelledKey(key, { '⌃': mac ? 'Ctrl' : 'Super', '⌥': 'Alt', '⇧': 'Shift', '⌘': mac ? 'Cmd' : 'Ctrl' }, { '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' })
 }
 
-export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: { installCommand?: () => unknown; show: (event: ServerEvent) => void; openWindow: (options: { link?: string }) => BrowserWindow; zoomBy: (by: number) => void; updates: () => Abilities['updates'] }) {
+export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: { installCommand: () => unknown; show: (event: ServerEvent) => void; openWindow: (options: { link?: string }) => BrowserWindow; zoomBy: (by: number) => void; updates: () => Abilities['updates'] }) {
   let keys = keymap({}, mac)
 
   function set() {
@@ -135,7 +135,7 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
           submenu: [
             command(t('Keyboard Shortcuts'), 'shortcuts'),
             command(t('Report a Bug…'), 'report-bug'),
-            ...(installCommand ? [{ label: t('Install Command Line Tool…'), click: () => installCommand() }] : []),
+            { label: t('Install Command Line Tool…'), click: () => installCommand() },
             ...(updates() ? [{ label: t('Check for Updates…'), click: () => updates()?.check({ manual: true }) }] : []),
             ...(mac ? [] : [separator, command(t('About {name}', { name: app.name }), 'about')]),
           ],

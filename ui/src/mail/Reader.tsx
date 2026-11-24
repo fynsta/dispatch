@@ -272,7 +272,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || newestFromOthers(conversation, own) || newest
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
   const others = list.filter((m) => !m.draft && !own(m.from))
-  const heading = useTranslated({ accountId: thread.latest.accountId, texts: translated ? [thread.subject, ...others.map((m) => m.snippet ?? '')] : null, from: translated?.from, by: translator.by })
+  const heading = useTranslated({ accountId: thread.latest.accountId, texts: translated ? [thread.subject, ...others.map((m) => m.snippet)] : null, from: translated?.from, by: translator.by })
   const snippetOf = (m: Summary) => (others.includes(m) ? heading.translations?.[others.indexOf(m) + 1] : undefined) ?? m.snippet
   const subject = heading.translations?.[0] || thread.subject
   const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />
@@ -474,7 +474,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                     <strong>{senderName(m.from, own)}</strong>
                     {quoteTag}
                     <span className="snippet">{m.draft ? tag : snippetOf(m)}</span>
-                    {!!m.files?.length && <FileCount n={m.files.length} className="folded-files" />}
+                    {!!m.files?.length && <FileCount n={m.files.length} />}
                     {folderTag}
                     <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : shortDate(m.date)}</time>
                   </button>

@@ -8,6 +8,7 @@ import type { AddressBook } from '../api/people.js'
 
 const TIMEOUT = 10_000
 const PEOPLE_PER_SEARCH = 25
+const PEOPLE_PER_GROUP = 500
 const ATTRIBUTES = ['cn', 'displayName', 'givenName', 'sn', 'mail', 'mailAlternateAddress', 'proxyAddresses', 'title', 'o', 'company', 'department', 'ou']
 const PHOTOS = ['jpegPhoto', 'thumbnailPhoto']
 
@@ -82,10 +83,10 @@ export function personOf(entry: Partial<Entry>) {
 
 export const check = (book: AddressBook) => connected(book, async (client) => ({ base: await baseOf(client, book) }))
 
-export function search(book: AddressBook, text: string, limit = PEOPLE_PER_SEARCH) {
+export function search(book: AddressBook, text: string) {
   if (!String(text).trim()) return Promise.resolve([])
   return connected(book, async (client) => {
-    const { searchEntries } = await client.search(await baseOf(client, book), { scope: 'sub', filter: searchFilter(text), attributes: ATTRIBUTES, sizeLimit: limit })
+    const { searchEntries } = await client.search(await baseOf(client, book), { scope: 'sub', filter: searchFilter(text), attributes: ATTRIBUTES, sizeLimit: PEOPLE_PER_SEARCH })
     return searchEntries.map(personOf).filter((p) => p.addresses.length)
   })
 }
@@ -94,19 +95,19 @@ const GROUP_CLASSES = ['group', 'groupOfNames', 'groupOfUniqueNames']
 const GROUP_FILTER = `(&(mail=*)(|${GROUP_CLASSES.map((c) => `(objectClass=${c})`).join('')}))`
 const memberDns = (entry: Partial<Entry>) => [...all(entry.member), ...all(entry.uniqueMember)]
 
-export function groups(book: AddressBook, limit = 500) {
+export function groups(book: AddressBook) {
   return connected(book, async (client) => {
-    const { searchEntries } = await client.search(await baseOf(client, book), { scope: 'sub', filter: GROUP_FILTER, attributes: ['cn', 'displayName', 'mail', 'member', 'uniqueMember'], sizeLimit: limit })
+    const { searchEntries } = await client.search(await baseOf(client, book), { scope: 'sub', filter: GROUP_FILTER, attributes: ['cn', 'displayName', 'mail', 'member', 'uniqueMember'], sizeLimit: PEOPLE_PER_GROUP })
     return searchEntries.map((e) => ({ name: one(e.displayName) || one(e.cn) || '', address: (one(e.mail) as string).toLowerCase(), size: memberDns(e).length }))
   })
 }
 
-export function members(book: AddressBook, address: string, limit = 500) {
+export function members(book: AddressBook, address: string) {
   return connected(book, async (client) => {
     const base = await baseOf(client, book)
     const { searchEntries } = await client.search(base, { scope: 'sub', filter: `(&${GROUP_FILTER}${addressFilter(address)})`, attributes: ['member', 'uniqueMember'], sizeLimit: 1 })
     const found: { name: string; address: string }[] = []
-    for (const dn of memberDns(searchEntries[0] ?? {}).slice(0, limit)) {
+    for (const dn of memberDns(searchEntries[0] ?? {}).slice(0, PEOPLE_PER_GROUP)) {
       const entry = (await client.search(dn, { scope: 'base', attributes: ATTRIBUTES }).catch(() => ({ searchEntries: [] }))).searchEntries[0]
       const person = entry && personOf(entry)
       if (person?.addresses.length) found.push({ name: person.name, address: person.addresses[0] })

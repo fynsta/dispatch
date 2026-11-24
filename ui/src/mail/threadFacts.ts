@@ -61,5 +61,3 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
 
   return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
 }
-
-export type ThreadFacts = ReturnType<typeof threadFacts>

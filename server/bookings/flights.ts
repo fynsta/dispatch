@@ -22,7 +22,7 @@ export type Attached = { method: string; summary: string; description: string; s
 
 type Read = Pick<Mail, 'html' | 'text' | 'subject' | 'date' | 'sender'> & { passes?: any[]; events?: Attached[] }
 
-function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
+export function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
   const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
   const fromPasses = passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))
   const read = fromText({ html, text, date: sentOf(date), sender })
@@ -37,8 +37,6 @@ function flightsRead({ html, text, subject, date, sender, passes = [], events = 
 }
 
 export const flightsOf = (mail: Read) => flightsRead(mail).booked
-
-export const cancelledFlightsIn = (mail: Read) => flightsRead(mail).cancelled
 
 const numberOf = (f: Found) => flightNumber({ airline: String(f.airline).toUpperCase(), number: String(Number(f.number)) })
 

@@ -247,7 +247,8 @@ function contact(person: Tally, profile: Profile | undefined, others: string[]):
   }
 }
 
-function meetingsWith(addresses: Iterable<string>, now = new Date()) {
+function meetingsWith(addresses: Iterable<string>) {
+  const now = new Date()
   const found = new Map()
   for (const address of addresses) {
     try {

@@ -62,12 +62,12 @@ export function english(text: string): string {
   return key ? englishOf(key) : text
 }
 
-export function tn(n: number, one: string, other: string, vars?: Vars, context?: string): string {
-  return t(n === 1 ? one : other, { n, ...vars }, context)
+export function tn(n: number, one: string, other: string, vars?: Vars): string {
+  return t(n === 1 ? one : other, { n, ...vars })
 }
 
-export function tx(text: string, parts: Record<string, ReactNode>, context?: string): ReactNode[] {
-  return translated(TABLES[language()], text, context).split(/(\{\w+\})/).map((piece, i) => {
+export function tx(text: string, parts: Record<string, ReactNode>): ReactNode[] {
+  return translated(TABLES[language()], text).split(/(\{\w+\})/).map((piece, i) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1]
     const part = name && name in parts ? parts[name] : piece
     return isValidElement(part) ? cloneElement(part, { key: i }) : part

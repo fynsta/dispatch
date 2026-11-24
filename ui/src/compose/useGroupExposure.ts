@@ -35,7 +35,7 @@ export function useGroupExposure({ draft, setDraft, showCopies, bccRequest, onEx
   function moveToBcc() {
     if (!exposed) return
     const moved = [draft.to, draft.cc].flatMap((line) => entriesIn(line ?? '')).filter((r) => exposed.addresses.has(addressIn(r)))
-    setDraft((d) => ({ ...d, to: lineWithout(d.to, exposed.addresses), cc: lineWithout(d.cc, exposed.addresses), bcc: [...entriesIn(d.bcc ?? ''), ...moved].join(', ') }))
+    setDraft((d) => ({ ...d, to: lineWithout(d.to, exposed.addresses), cc: lineWithout(d.cc, exposed.addresses), bcc: [...entriesIn(d.bcc), ...moved].join(', ') }))
     showCopies()
     setExposureSettled(true)
   }

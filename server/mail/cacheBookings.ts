@@ -68,11 +68,13 @@ function besides(table: Table, accountId: string, messageId: string | null, meet
 
 export const keptStays = (accountId: string) => besides('stays', accountId, null) as Besides<SaidOfStays>[]
 
-export const unreadFlights = (accountId: string, phrases: string[], most = 30) => unread('flights', accountId, phrases, most)
+export const unreadFlights = (accountId: string, phrases: string[]) => unread('flights', accountId, phrases)
 
-export const unreadStays = (accountId: string, phrases: string[], most = 30) => unread('stays', accountId, phrases, most)
+export const unreadStays = (accountId: string, phrases: string[]) => unread('stays', accountId, phrases)
 
-function unread(table: Table, accountId: string, phrases: string[], most: number) {
+const UNREAD_MOST = 30
+
+function unread(table: Table, accountId: string, phrases: string[]) {
   const db = database()
   if (!db || !phrases.length) return []
   const match = phrases.map((p) => `"${p.replace(/"/g, '')}"`).join(' OR ')
@@ -85,7 +87,7 @@ function unread(table: Table, accountId: string, phrases: string[], most: number
        AND m.message_id NOT IN (SELECT message_id FROM ${table} WHERE account = ?)
        GROUP BY m.message_id ORDER BY m.date DESC LIMIT ?`,
       )
-      .all(match, accountId, accountId, most) as Unread[]
+      .all(match, accountId, accountId, UNREAD_MOST) as Unread[]
   ).map((r) => {
     const html = r.html?.length ? gunzipSync(r.html).toString('utf8') : /^\s*</.test(r.body ?? '') ? r.body : null
     return { messageId: r.message_id, date: r.date, subject: r.subject, sender: JSON.parse(r.sender).name ?? null, html, text: html ? '' : r.body }

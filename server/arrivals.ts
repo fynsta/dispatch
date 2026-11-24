@@ -97,15 +97,15 @@ export function startArrivals({
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
       showWhatIsAllowed(account)
       const changed = (account: Account) => sync.soon(account, 'INBOX', { heard: true })
-      mailWatch.watch(account, async (account, arrived, { uidvalidity, late }: { uidvalidity?: string; late?: boolean } = {}) => {
+      mailWatch.watch(account, async (account, arrived, { uidvalidity, late }: { uidvalidity: string; late?: boolean }) => {
         if (linked()) {
-          if (uidvalidity) rules.ran(account, uidvalidity, arrived)
+          rules.ran(account, uidvalidity, arrived)
           const staying = arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m))
           await announce(account, staying, { late })
           return staying
         }
         const messages = await filing.file(account, arrived).catch((error) => (log.warn('filing: could not file new mail', { account: account.id, error }), arrived))
-        if (uidvalidity) rules.ran(account, uidvalidity, arrived)
+        rules.ran(account, uidvalidity, arrived)
         await announce(account, messages, { late })
         if (!messages.length && arrived.length) broadcast({ type: 'mail', accountId: account.id })
         return messages

@@ -31,9 +31,9 @@ export function savedOf(searches: SavedSearch[], name: string, query: string, vi
   return { id: `s${n}`, name, query, ...(account && { account }), ...(folder && { folder }), ...(role && { role }) }
 }
 
-export function suggested(searches: SavedSearch[], typed: string, shown?: string, most = 8): SavedSearch[] {
+export function suggested(searches: SavedSearch[], typed: string, shown?: string): SavedSearch[] {
   const text = typed.trim()
-  return searches.filter((s) => s.id !== shown && (!text || has(s.name, text) || has(s.query, text))).slice(0, most)
+  return searches.filter((s) => s.id !== shown && (!text || has(s.name, text) || has(s.query, text))).slice(0, 8)
 }
 
 const OPERATORS: { term: string; hint: string }[] = [
@@ -88,9 +88,9 @@ export function completions(text: string, people: Contact[] | null, most = 6): C
 
 export const wantsPeople = (text: string) => PEOPLE.test(text.match(/-?([^\s"]*)$/)?.[1] ?? '')
 
-export function recentOf(recent: string[], typed: string, searches: SavedSearch[], most = 5): string[] {
+export function recentOf(recent: string[], typed: string, searches: SavedSearch[]): string[] {
   const text = typed.trim()
-  return recent.filter((q) => q.toLowerCase() !== text.toLowerCase() && (!text || has(q, text)) && !searches.some((s) => s.query === q)).slice(0, most)
+  return recent.filter((q) => q.toLowerCase() !== text.toLowerCase() && (!text || has(q, text)) && !searches.some((s) => s.query === q)).slice(0, 5)
 }
 
-export const withRecent = (recent: string[], query: string, most = 8) => [query, ...recent.filter((q) => q !== query)].slice(0, most)
+export const withRecent = (recent: string[], query: string) => [query, ...recent.filter((q) => q !== query)].slice(0, 8)

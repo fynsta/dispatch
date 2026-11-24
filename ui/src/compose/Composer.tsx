@@ -132,7 +132,7 @@ export function Composer(props: Props) {
   function peopleNamed() {
     const d = latest.current
     const me = senders.find((s) => s.account.id === d.accountId && (!d.from || s.email === d.from))
-    return [...new Set([...namesIn(d.to, d.cc ?? '', d.bcc ?? ''), ...namesInQuote(`${quoteText}\n${d.text}`), me?.name ?? '', me?.account.name ?? ''].filter(Boolean))]
+    return [...new Set([...namesIn(d.to, d.cc, d.bcc), ...namesInQuote(`${quoteText}\n${d.text}`), me?.name ?? '', me?.account.name ?? ''].filter(Boolean))]
   }
   const { d, afterword, tidy, undoDictation } = useDictatedText({
     voice, ai, listen, draft, latest, setDraft, body, subject, placed, quoteText, names: peopleNamed, apply, tidyUp: writer.tidyUp,

@@ -16,8 +16,7 @@ export type Host = {
   aiReady: () => boolean
 }
 
-export function extensionApi(id: string, host: Host): { dispatch: Dispatch; unloaders: (() => void)[] } {
-  const unloaders: (() => void)[] = []
+export function extensionApi(id: string, host: Host): Dispatch {
   const ask = <T>(make: (resolve: (value: T) => void) => Asked) => new Promise<T>((resolve) => host.ask(make(resolve)))
   const dispatch: Dispatch = {
     language,
@@ -65,9 +64,8 @@ export function extensionApi(id: string, host: Host): { dispatch: Dispatch; unlo
       },
       toast: (text) => host.notify(text),
     },
-    onUnload: (fn) => void unloaders.push(fn),
   }
-  return { dispatch, unloaders }
+  return dispatch
 }
 
 export const failed = (name: string, error: unknown) => t('{extension} failed: {error}', { extension: name, error: error instanceof Error ? error.message : String(error) })

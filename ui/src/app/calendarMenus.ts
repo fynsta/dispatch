@@ -1,5 +1,5 @@
 import { call } from '../api'
-import { named, type Command } from '../components/Palette'
+import type { Command } from '../components/Palette'
 import { t } from '../i18n'
 import { computer } from '../platform'
 import { askListColor, askRename } from './shared'

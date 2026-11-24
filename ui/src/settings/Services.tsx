@@ -18,7 +18,8 @@ const LOGOS: Partial<Record<Service, { src: string; fills: number }>> = {
   webde: { src: webde, fills: 0.62 },
 }
 
-export function ServiceIcon({ service, size = 56 }: { service: Service; size?: number }) {
+export function ServiceIcon({ service }: { service: Service }) {
+  const size = 56
   const logo = LOGOS[service]
   return (
     <span className={`service-icon ${service}`} style={{ width: size, height: size }} aria-hidden="true">

@@ -55,7 +55,7 @@ export function remove(name: string) {
   rmSync(pathOf(name), { force: true })
 }
 
-export async function download(name: string, onProgress?: (done: number, total: number) => void, signal?: AbortSignal, source = process.env.DISPATCH_MODELS ?? SOURCE) {
+export async function download(name: string, onProgress?: (done: number, total: number) => void, signal?: AbortSignal, source = SOURCE) {
   const model = modelOf(name)
   if (!model) throw new Error(t('Dispatch doesn’t know that model.'))
   if (has(name)) return

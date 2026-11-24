@@ -207,8 +207,6 @@ function placed(text: string, names: (string | null | undefined)[]) {
 
 const timeOf = (at: string, allDay = at.length === 10) => (allDay ? dayOf(at.slice(0, 10)) : new Date(msOf(at)))
 
-export const inTitle = (text: string, title: string | null | undefined) => Boolean(plainWords(text)) && matchesWords(title ?? '', text)
-
 export function matches(text: string, message: Matched, now: Date = new Date(), own: string[] = []) {
   const lists: Record<'from' | 'to' | 'cc' | 'bcc' | 'with', (Person | Person[] | null | undefined)[]> = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
   const people = { from: named(message.from), to: named((lists.to.flat().filter(Boolean) as Person[])), cc: named(message.cc), bcc: named(message.bcc) }

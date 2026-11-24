@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, clauses, day, inTitle, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
+import { bytes, clauses, day, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -373,13 +373,5 @@ describe('matchesPerson', () => {
     ['after:2026-01-01', []],
   ])('%s finds %j', (query, names) => {
     expect(found(query)).toEqual(names)
-  })
-})
-
-describe('inTitle', () => {
-  it('tells words in the title from words only in the rest', () => {
-    expect(inTitle('invoice', 'Pay the invoice')).toBe(true)
-    expect(inTitle('acme', 'Pay the invoice')).toBe(false)
-    expect(inTitle('from:anna', 'Pay the invoice')).toBe(false)
   })
 })

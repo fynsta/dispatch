@@ -240,7 +240,7 @@ async function make(account: Account, folderIn: (tree: Tree) => Folder) {
   return made.path
 }
 
-export async function renameFolder(account: Account, path: string, change: { name?: string; parent?: string | null } = {}) {
+export async function renameFolder(account: Account, path: string, change: { name?: string; parent?: string | null }) {
   const tree = await mailFolders.folderTree(account)
   const renamed = mailFolders.renamedFolder(account, tree, path, change)
   if (renamed.path === path) return { path, moved: [] }

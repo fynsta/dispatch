@@ -18,7 +18,7 @@ export type Hold = (ids: Iterable<string>, change: ((m: Summary) => Summary) | n
 const AHEAD = 10
 
 export function useMailList(view: View, search: string, shown: boolean) {
-  const { accounts, accountIds, settings, notify, notifyEach, conversations } = useData()
+  const { accountIds, settings, notify, notifyEach, conversations } = useData()
   const ofFeeds = sectionOf(view) === 'feeds'
   const [seen, setSeen] = useState(shown)
   const [messages, setMessages] = useState<Summary[]>([])

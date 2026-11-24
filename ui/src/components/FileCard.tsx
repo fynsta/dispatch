@@ -23,9 +23,9 @@ export const looking = (onLook: (() => void) | undefined, onKeyDown?: (e: Keyboa
   onKeyDown: (e: KeyboardEvent<HTMLAnchorElement>) => (onLook && e.key === ' ' ? (e.preventDefault(), e.stopPropagation(), onLook()) : onKeyDown?.(e)),
 })
 
-export function FileCount({ n, className }: { n: number; className: string }) {
+export function FileCount({ n }: { n: number }) {
   return (
-    <span className={className} role="img" aria-label={attachmentCount(n)} title={attachmentCount(n)}>
+    <span className="folded-files"role="img" aria-label={attachmentCount(n)} title={attachmentCount(n)}>
       <Paperclip size={12} aria-hidden />
       {n}
     </span>

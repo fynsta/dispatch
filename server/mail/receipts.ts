@@ -18,11 +18,11 @@ export function askedBy(parsed: ParsedMail) {
   return asked?.address ? { address: asked.address.toLowerCase(), name: asked.name ?? '' } : null
 }
 
-export function receiptAsked(parsed: ParsedMail, { flags, own = [], careful = false }: { flags?: Set<string>; own?: string[]; careful?: boolean } = {}) {
+export function receiptAsked(parsed: ParsedMail, { flags, own, careful }: { flags: Set<string>; own: string[]; careful: boolean }) {
   const how = settings().receipts ?? 'ask'
   const asked = askedBy(parsed)
   if (how === 'never' || !asked) return null
-  if (flags?.has('$MDNSent') || (parsed.messageId && receiptsAnswered()[parsed.messageId])) return null
+  if (flags.has('$MDNSent') || (parsed.messageId && receiptsAnswered()[parsed.messageId])) return null
   const isOwn = ownBy(own)
   if (isOwn(peopleIn(parsed.from)[0] ?? {})) return null
   const returnPath = peopleIn(header(parsed, 'return-path'))[0]?.address?.toLowerCase()
@@ -30,7 +30,7 @@ export function receiptAsked(parsed: ParsedMail, { flags, own = [], careful = fa
   return { ...asked, auto: how === 'always' && !careful && toUser && returnPath === asked.address }
 }
 
-export async function receiptFor(parsed: ParsedMail, from: { name: string; address: string }, { automatically = false } = {}) {
+export async function receiptFor(parsed: ParsedMail, from: { name: string; address: string }, { automatically }: { automatically: boolean }) {
   const asked = (askedBy(parsed) as NonNullable<ReturnType<typeof askedBy>>)
   const subject = parsed.subject ?? ''
   const node = new MimeNode('multipart/report; report-type=disposition-notification')

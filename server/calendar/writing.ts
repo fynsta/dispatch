@@ -107,7 +107,7 @@ function movedAlong(s: { start: string }, was: { start: string }, shown: { start
 
 export async function create(calendarId: string, draft: Draft) {
   const { calendar, account, writer } = writerFor(calendarId)
-  const kept = Array.isArray(draft.reminders) ? keptBy(writer?.REMINDERS, draft.reminders) : null
+  const kept = Array.isArray(draft.reminders) ? keptBy(writer.REMINDERS, draft.reminders) : null
   const uid = `${randomUUID()}@dispatch`
   const href = standIn()
   guess(calendarId, () => ({ set: [{ href, ics: newEvent(ruled(draft, draft), { organizer: meOf(account), uid }).ics }] }))
@@ -123,7 +123,7 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
     throw new Error(read.fromGmail ? t('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.') : t('Only its organizer can change more than its reminders.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
-  const kept = Array.isArray(patch.reminders) ? keptBy(writer?.REMINDERS, patch.reminders) : null
+  const kept = Array.isArray(patch.reminders) ? keptBy(writer.REMINDERS, patch.reminders) : null
   if (kept && which !== 'following') keepReminders(calendar.id, resource.uid, kept.ours)
   const organizer = meOf(account)
   const shown = ruled(patch, read)
@@ -336,7 +336,7 @@ async function replay(id: string, action: Action): Promise<Written | void> {
   else if (action.kind === 'update') result = await writer.update(account, calendar, action.resource, action.patch, { which: action.which })
   else if (action.kind === 'remove') result = await writer.remove(account, calendar, action.resource, { which: action.which, untold: action.untold })
   else if (action.kind === 'move') result = await writer.move!(account, calendar, action.resource, writerFor(action.to).calendar)
-  else result = await writer.respond(account, calendar, action.resource, action.answer, { tell: action.tell !== false, which: action.which ?? 'all', ...(action.proposal && { proposal: action.proposal }) })
+  else result = await writer.respond(account, calendar, action.resource, action.answer, { tell: action.tell, which: action.which ?? 'all', ...(action.proposal && { proposal: action.proposal }) })
   log.info('calendars: done at the server', { calendar: id, kind: action.kind })
   const made = action.kind === 'create' ? { from: action.href, to: result } : action.made && { from: action.made, to: result?.made }
   for (const { seq, action: next } of waiting.of(id).slice(1)) {

@@ -5,7 +5,7 @@ import { settings } from '../settings.ts'
 import { helper } from '../system/helper.ts'
 import { t } from '../text/words.ts'
 import { byLine } from '../text/lines.ts'
-import type { Changes, FoundList, RemindersAccount, SourceFields, SourceTask, TaskAccount } from './sources.ts'
+import type { Changes, FoundList, SourceFields, SourceTask, TaskAccount } from './sources.ts'
 import type { ListRow } from './db.ts'
 import { DONE_SHOWN } from './due.ts'
 

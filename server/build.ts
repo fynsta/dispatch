@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 
 const BUILT = ['ui', 'server', 'main.ts', 'package.json', 'package-lock.json', 'vite.config.ts']
 
-export function describeBuild(dir = process.cwd()) {
+export function describeBuild(dir: string) {
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   try {
     return { commit: git('rev-parse', '--short=7', 'HEAD'), changed: git('status', '--porcelain', '--', ...BUILT) !== '' }

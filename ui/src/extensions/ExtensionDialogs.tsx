@@ -31,8 +31,7 @@ function ExtensionForm({ form, onDone }: { form: Form; onDone: (values: Values |
   const [values, setValues] = useState<Values>(() => Object.fromEntries(form.fields.map((f) => [f.id, f.value])))
   const [note, setNote] = useState('')
   const set = (id: string, value: string | string[]) => (setValues((v) => ({ ...v, [id]: value })), setNote(''))
-  const { note: noteOf } = form
-  useAsked(noteOf ? () => noteOf(values) : null, [values], setNote, { delay: 300, failed: (e) => setNote(e.message) })
+  useAsked(() => form.note(values), [values], setNote, { delay: 300, failed: (e) => setNote(e.message) })
 
   const ready = form.fields.every((f) => !('required' in f && f.required) || String(values[f.id]).trim())
   const submit = () => ready && onDone(values)
@@ -176,7 +175,7 @@ function ExtensionReview({ review, onDone }: { review: Review; onDone: (ids: str
       {!review.rows.length ? (
         <p className="muted">{review.empty}</p>
       ) : (
-        <div className={review.read ? 'extension-review-body read' : 'extension-review-body'}>
+        <div className="extension-review-body">
           <div className="extension-review-list" ref={list} role="listbox" aria-multiselectable aria-label={review.title}>
             {grouped.map(([group, inGroup]) => (
               <div key={group} role="group" aria-label={group || undefined}>
@@ -207,14 +206,13 @@ function ExtensionReview({ review, onDone }: { review: Review; onDone: (ids: str
                         <strong>{r.title}</strong>
                         {r.detail && <span className="muted small">{r.detail}</span>}
                       </span>
-                      {r.note && <span className="muted small extension-review-note">{r.note}</span>}
                     </div>
                   )
                 })}
               </div>
             ))}
           </div>
-          {review.read && at && <ReviewPreview row={at.row} read={review.read} />}
+          {at &&<ReviewPreview row={at.row} read={review.read} />}
         </div>
       )}
       <div className="sheet-buttons">

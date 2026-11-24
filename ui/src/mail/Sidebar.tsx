@@ -164,8 +164,8 @@ export function Sidebar({
     )
   }
 
-  const inbox = (to: View, count: number, title?: string, spot?: Dragged) => {
-    const row = item(to, roleName('inbox'), Inbox, inboxUnread?.(to) ?? count, 0, title, spot)
+  const inbox = (to: View, count: number, spot?: Dragged) => {
+    const row = item(to, roleName('inbox'), Inbox, inboxUnread?.(to) ?? count, 0, undefined, spot)
     const under = splits?.(to) ?? []
     if (!under.length) return row
     return (
@@ -234,7 +234,7 @@ export function Sidebar({
             >
               {unfoldedFolders(listed(a), (path) => collapsed.includes(foldKey(a.id, path))).map(({ folder: f, depth, parent, holds }, i, all) => {
                   const spot = folderSpot(a.id, f.path, parent)
-                  if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, spot)
+                  if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], spot)
                   const gmailLabel = providerOf(a).labels && isLabel(f)
                   const open = !collapsed.includes(foldKey(a.id, f.path))
                   const plain = (f.role && ICONS[f.role]) || (holds && open ? FolderOpen : FolderIcon)

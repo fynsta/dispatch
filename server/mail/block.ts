@@ -48,7 +48,7 @@ export function unblock(address: string) {
 function update(old: Old[] = [], accounts: Account[] = listAccounts()) {
   for (const account of accounts) {
     const off = (callOff((a) => a.kind === 'blocked' && a.accountId === account.id) as Action[])
-    const gone = [...off.flatMap((a) => a.old ?? []), ...old.filter((e) => e.accountId === account.id)]
+    const gone = [...off.flatMap((a) => a.old), ...old.filter((e) => e.accountId === account.id)]
     wait({ kind: 'blocked', line: line(account.id), accountId: account.id, old: gone })
   }
 }

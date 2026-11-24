@@ -2,7 +2,6 @@ import { localInstant } from '../calendar/ical.ts'
 import { parseRule, untilOf, walls } from '../calendar/recur.ts'
 import { clamped } from '../calendar/rrule.ts'
 import { DAY_MS, day, dayKey, dayOf, minutesOfWall } from '../text/dates.ts'
-import { t } from '../text/words.ts'
 import { data, type TypedRow } from './db.ts'
 import { dueDayKey, isDueBy, timed } from './due.ts'
 import { all } from './reading.ts'
@@ -63,8 +62,6 @@ export function nextRepeat(due: string | null, rule: string, now = new Date(), t
   }
   return null
 }
-
-export const nextDue = (due: string | null, rule: string, now = new Date()) => nextRepeat(due, rule, now)?.due ?? null
 
 export function nextOf(done: Task, rule: string) {
   const typed = (data().prepare('SELECT due, remind FROM typed WHERE task = ?').get(done.id) as TypedRow | undefined)

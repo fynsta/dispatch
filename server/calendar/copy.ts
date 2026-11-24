@@ -15,7 +15,6 @@ import { expand } from './recur.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
-import type { DatabaseSync } from 'node:sqlite'
 import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 
 const VERSION = 18

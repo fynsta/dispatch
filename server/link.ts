@@ -219,7 +219,7 @@ export async function link(url: string, token: string) {
 
 const backwards = () => [...STAGES].reverse().flatMap((stage) => parts[stage])
 
-export async function unlink({ anyway = false } = {}) {
+export async function unlink({ anyway }: { anyway: boolean }) {
   if (!linked()) return
   try {
     for (const part of backwards()) await part.takeBack?.()

@@ -84,9 +84,6 @@ beforeEach(() => {
     isShared: async () => false,
     destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
     folderTree: async () => undefined,
-    makeFolder: async () => undefined,
-    renameFolder: async () => undefined,
-    deleteFolder: async () => undefined,
     makeFolderOnServer: async () => undefined,
     renameFolderOnServer: async () => undefined,
     folders: async () => undefined,
@@ -447,7 +444,7 @@ describe('while it cannot be reached', () => {
   })
 
   it('takes a snooze with its move when that is called off', async () => {
-    schedule.start(() => {})
+    schedule.start(() => {}, { leave: () => false, send: async () => ({}) })
     standIn(folders, { folderFor: async (a, role) => ({ archive: 'Archive', snoozed: 'Snoozed' })[role] })
     await goOffline()
     const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }], ids: ['<m2@example.com>'], threadId: null }
@@ -678,7 +675,6 @@ describe('folders while it cannot be reached', () => {
       'Rename “Clients” to “Customers”',
       'Delete the folder “Projects”',
     ])
-    expect(folders.makeFolder).not.toHaveBeenCalled()
     vi.mocked(connections.reconnect).mockResolvedValue()
     await expect(outbox.flush(account.id)).resolves.toBe(4)
     expect(folders.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')

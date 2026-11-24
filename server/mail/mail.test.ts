@@ -1256,7 +1256,7 @@ describe('folders', () => {
     const folders = await mailFolders.folders(account)
     expect(folders.map((f) => f.path)).not.toContain('[Gmail]')
     expect(folders.find((f) => f.path === '[Gmail]/Wichtig').role).toBe('important')
-    await expect(mailFolders.deleteFolder(account, '[Gmail]/Wichtig')).rejects.toThrow('stays as it is')
+    expect(() => mailFolders.doomedFolders(account, { list: folders, delimiter: '/' }, '[Gmail]/Wichtig')).toThrow('stays as it is')
     expect(gmail.called('mailboxDelete')).toHaveLength(0)
   })
 
@@ -1268,24 +1268,9 @@ describe('folders', () => {
     expect(host.called('list')).toHaveLength(1)
   })
 
-  it('makes a Snoozed folder the first time', async () => {
-    const account = imapAccount()
-    expect(await mailFolders.snoozeFolder(account)).toBe('Snoozed')
-    expect(await mailFolders.folderFor(account, 'snoozed')).toBe('Snoozed')
-    expect(await mailFolders.snoozeFolder(account)).toBe('Snoozed')
-    expect(host.called('mailboxCreate')).toHaveLength(1)
-  })
-
-  it('names it Dispatch Snoozed where the host keeps Snoozed for itself', async () => {
-    host.refuseCreate.add('Snoozed')
-    const account = imapAccount()
-    expect(await mailFolders.snoozeFolder(account)).toBe('Dispatch Snoozed')
-    expect(await mailFolders.folderFor(account, 'snoozed')).toBe('Dispatch Snoozed')
-  })
-
-  it('says so when the host refuses both names', async () => {
-    host.refuseCreate.add('Snoozed').add('Dispatch Snoozed')
-    await expect(mailFolders.snoozeFolder(imapAccount())).rejects.toThrow('me@example.com would not let Dispatch make a Snoozed folder.')
+  it('finds a folder named Snoozed or Dispatch Snoozed for snoozing', async () => {
+    host.addFolder({ path: 'Dispatch Snoozed' })
+    expect(await mailFolders.folderFor(imapAccount(), 'snoozed')).toBe('Dispatch Snoozed')
   })
 })
 
@@ -1362,7 +1347,7 @@ describe('Outlook’s folders', () => {
     const folders = await mailFolders.folders(account)
     expect(folders.find((f) => f.path === 'Verlauf der Unterhaltung').role).toBe('history')
     expect(folders.find((f) => f.path === 'INBOX/Newsletters').role).toBeNull()
-    await expect(mailFolders.deleteFolder(account, 'Verlauf der Unterhaltung')).rejects.toThrow('stays as it is')
+    expect(() => mailFolders.doomedFolders(account, { list: folders, delimiter: '/' }, 'Verlauf der Unterhaltung')).toThrow('stays as it is')
   })
 
   it('snoozes into Outlook’s Scheduled folder, not a Snoozed one', async () => {
@@ -1373,13 +1358,13 @@ describe('Outlook’s folders', () => {
     const folders = await mailFolders.folders(account)
     expect(folders.filter((f) => f.role === 'snoozed').map((f) => f.path)).toEqual(['Erneut erinnern aktiviert'])
     expect(folders.find((f) => f.path === 'Snoozed').role).toBeNull()
-    expect(await mailFolders.snoozeFolder(account)).toBe('Erneut erinnern aktiviert')
+    expect(await mailFolders.folderFor(account, 'snoozed')).toBe('Erneut erinnern aktiviert')
   })
 
   it('says why the server won’t delete a folder with hidden folders', async () => {
     const account = outlookAccount()
     host.refuseDelete = 'The mailbox has inferiors.'
-    await expect(mailFolders.deleteFolder(account, 'INBOX/Newsletters')).rejects.toThrow('me@northwind.test’s server won’t delete INBOX/Newsletters: it holds folders the server doesn’t show.')
+    await expect(mailFolders.deleteFoldersOnServer(account, ['INBOX/Newsletters'])).rejects.toThrow('me@northwind.test’s server won’t delete INBOX/Newsletters: it holds folders the server doesn’t show.')
   })
 
   it('shows them all while Graph refuses, and does not ask again at once', async () => {
@@ -1461,23 +1446,29 @@ describe('Exchange’s own folders', () => {
 describe('folders of the user’s own', () => {
   const paths = async (account) => (await mailFolders.folders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
 
+  const treeOf = (account) => mailFolders.folderTree(account)
+  const newPath = async (account, name, parent = null) => mailFolders.newFolder(account, await treeOf(account), name, parent).path
+  const renamed = async (account, path, change) => mailFolders.renamedFolder(account, await treeOf(account), path, change)
+  const doomed = async (account, path) => mailFolders.doomedFolders(account, await treeOf(account), path)
+
   it('makes one at the top, or in another', async () => {
     const account = imapAccount()
-    expect(await mailFolders.makeFolder(account, '  Clients ')).toBe('Clients')
-    expect(await mailFolders.makeFolder(account, 'Acme', 'Clients')).toBe('Clients/Acme')
-    expect(await mailFolders.makeFolder(account, 'Receipts', 'INBOX')).toBe('INBOX/Receipts')
-    expect(await paths(account)).toEqual(['Clients', 'Clients/Acme', 'INBOX/Receipts'])
+    host.addFolder({ path: 'Clients' })
+    expect(await newPath(account, '  Projects ')).toBe('Projects')
+    expect(await newPath(account, 'Acme', 'Clients')).toBe('Clients/Acme')
+    expect(await newPath(account, 'Receipts', 'INBOX')).toBe('INBOX/Receipts')
+    await mailFolders.makeFolderOnServer(account, 'Clients/Acme')
     expect((await mailFolders.folders(account)).find((f) => f.path === 'Clients/Acme')).toMatchObject({ name: 'Acme', parent: 'Clients', role: null })
   })
 
   it('refuses a name that is empty, has the delimiter or is taken', async () => {
     const account = imapAccount()
-    await mailFolders.makeFolder(account, 'Clients')
-    await expect(mailFolders.makeFolder(account, ' ')).rejects.toThrow('A folder needs a name.')
-    await expect(mailFolders.makeFolder(account, 'a/b')).rejects.toThrow('A folder’s name can’t have “/” in it.')
-    await expect(mailFolders.makeFolder(account, 'clients')).rejects.toThrow('There is a folder “clients” already.')
-    await expect(mailFolders.makeFolder(account, 'Old', 'Sent')).rejects.toThrow('Folders can’t go in Sent.')
-    await expect(mailFolders.makeFolder(account, 'Old', 'Nowhere')).rejects.toThrow('me@example.com has no folder “Nowhere”.')
+    host.addFolder({ path: 'Clients' })
+    await expect(newPath(account, ' ')).rejects.toThrow('A folder needs a name.')
+    await expect(newPath(account, 'a/b')).rejects.toThrow('A folder’s name can’t have “/” in it.')
+    await expect(newPath(account, 'clients')).rejects.toThrow('There is a folder “clients” already.')
+    await expect(newPath(account, 'Old', 'Sent')).rejects.toThrow('Folders can’t go in Sent.')
+    await expect(newPath(account, 'Old', 'Nowhere')).rejects.toThrow('me@example.com has no folder “Nowhere”.')
   })
 
   it('refuses the names Gmail would', () => {
@@ -1500,13 +1491,14 @@ describe('folders of the user’s own', () => {
     host.addFolder({ path: 'Clients' })
     host.addFolder({ path: 'Clients/Acme' })
     host.add('Clients/Acme', { subject: 'Quote' })
-    expect(await mailFolders.renameFolder(account, 'Clients', { name: 'Customers' })).toEqual({
+    expect(await renamed(account, 'Clients', { name: 'Customers' })).toMatchObject({
       path: 'Customers',
       moved: [
         { from: 'Clients', to: 'Customers' },
         { from: 'Clients/Acme', to: 'Customers/Acme' },
       ],
     })
+    await mailFolders.renameFolderOnServer(account, 'Clients', 'Customers')
     expect(await paths(account)).toEqual(['Customers', 'Customers/Acme'])
     expect(host.messages('Customers/Acme')).toHaveLength(1)
   })
@@ -1515,9 +1507,9 @@ describe('folders of the user’s own', () => {
     const account = imapAccount()
     host.addFolder({ path: 'Clients' })
     host.addFolder({ path: 'Acme' })
-    expect((await mailFolders.renameFolder(account, 'Acme', { parent: 'Clients' })).path).toBe('Clients/Acme')
-    expect((await mailFolders.renameFolder(account, 'Clients/Acme', { parent: null, name: 'Acme Inc' })).path).toBe('Acme Inc')
-    expect(await paths(account)).toEqual(['Clients', 'Acme Inc'])
+    host.addFolder({ path: 'Clients/Beta' })
+    expect((await renamed(account, 'Acme', { parent: 'Clients' })).path).toBe('Clients/Acme')
+    expect((await renamed(account, 'Clients/Beta', { parent: null, name: 'Beta Inc' })).path).toBe('Beta Inc')
   })
 
   it('refuses to rename the folders mail goes to by itself', async () => {
@@ -1525,11 +1517,10 @@ describe('folders of the user’s own', () => {
     host.addFolder({ path: 'Clients' })
     host.addFolder({ path: 'Clients/Acme' })
     host.addFolder({ path: 'Snoozed' })
-    await expect(mailFolders.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
-    await expect(mailFolders.renameFolder(account, 'INBOX', { name: 'In' })).rejects.toThrow('is one of the folders mail goes to by itself')
-    await expect(mailFolders.renameFolder(account, 'Snoozed', { name: 'Later' })).rejects.toThrow('Snoozed is one of the folders')
-    await expect(mailFolders.renameFolder(account, 'Clients', { parent: 'Clients/Acme' })).rejects.toThrow('A folder can’t go inside itself.')
-    expect(host.called('mailboxRename')).toHaveLength(0)
+    await expect(renamed(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
+    await expect(renamed(account, 'INBOX', { name: 'In' })).rejects.toThrow('is one of the folders mail goes to by itself')
+    await expect(renamed(account, 'Snoozed', { name: 'Later' })).rejects.toThrow('Snoozed is one of the folders')
+    await expect(renamed(account, 'Clients', { parent: 'Clients/Acme' })).rejects.toThrow('A folder can’t go inside itself.')
   })
 
   it('counts what deleting a folder takes', async () => {
@@ -1540,20 +1531,24 @@ describe('folders of the user’s own', () => {
     host.add('Clients', [{ subject: 'One' }, { subject: 'Two' }])
     host.add('Clients/Acme', { subject: 'Three' })
     expect(await mailFolders.folderSize(account, 'Clients')).toEqual({ folders: 2, messages: 3 })
-    expect(await mailFolders.deleteFolder(account, 'Clients')).toEqual(['Clients/Acme', 'Clients'])
+    const taken = await doomed(account, 'Clients')
+    expect(taken).toEqual(['Clients/Acme', 'Clients'])
+    await mailFolders.deleteFoldersOnServer(account, taken)
     expect(await paths(account)).toEqual(['Clientele'])
-    await expect(mailFolders.deleteFolder(account, 'Trash')).rejects.toThrow('Trash is one of the folders')
+    await expect(doomed(account, 'Trash')).rejects.toThrow('Trash is one of the folders')
   })
 
   it('renames and deletes Gmail labels', async () => {
     const account = gmailAccount()
     gmail.addFolder({ path: 'Work' })
     gmail.addFolder({ path: 'Work/Projects' })
-    expect((await mailFolders.renameFolder(account, 'Work', { name: 'Job' })).path).toBe('Job')
+    expect((await renamed(account, 'Work', { name: 'Job' })).path).toBe('Job')
+    await mailFolders.renameFolderOnServer(account, 'Work', 'Job')
     expect(gmail.mailboxes.has('Job/Projects')).toBe(true)
-    await expect(mailFolders.renameFolder(account, '[Gmail]/All Mail', { name: 'Everything' })).rejects.toThrow('is one of the folders')
-    await expect(mailFolders.makeFolder(account, 'Receipts', 'INBOX')).rejects.toThrow('Folders can’t go in the inbox here.')
-    expect(await mailFolders.deleteFolder(account, 'Job')).toEqual(['Job/Projects', 'Job'])
+    await expect(renamed(account, '[Gmail]/All Mail', { name: 'Everything' })).rejects.toThrow('is one of the folders')
+    await expect(newPath(account, 'Receipts', 'INBOX')).rejects.toThrow('Folders can’t go in the inbox here.')
+    await mailFolders.folders(account)
+    expect(await doomed(account, 'Job')).toEqual(['Job/Projects', 'Job'])
   })
 })
 

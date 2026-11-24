@@ -40,7 +40,7 @@ export function parseFeed(text: string) {
 
 const onCdn = (url: URL) => url.protocol === 'https:' && url.hostname === 'cdn.phishtank.com' && !url.port && !url.username && !url.password && url.pathname.startsWith('/datadumps/')
 
-export function createReputation({ file, fetcher = globalThis.fetch, now = Date.now, key = '' }: { file?: string; fetcher?: typeof fetch; now?: () => number; key?: string } = {}) {
+export function createReputation({ file, fetcher = globalThis.fetch, now = Date.now, key = '' }: { file: string; fetcher?: typeof fetch; now?: () => number; key?: string }) {
   let enabled = false, timer: scheduler.Loop | null = null, pending: Promise<LinkSafety> | null = null, controller: AbortController | undefined
   let epoch = 0, lastAttempt = 0, error = false, snapshot: Snapshot | null = null, listed = new Set<string>(), changed = () => {}
   const interval = key ? HOUR : 12 * HOUR
@@ -49,7 +49,6 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
   const state = (): LinkSafety => ({ enabled, source: 'PhishTank', checked: snapshot?.updated ?? null, expires: snapshot?.expires ?? null,
     current: Boolean(enabled && usable()), error, count: enabled && usable() ? listed.size : 0 })
   function load() {
-    if (!file) return
     try {
       if (statSync(file).size > LIMIT) return
       const raw = readFileSync(file, 'utf8')
@@ -105,7 +104,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
         const next: Snapshot = { version: 1, updated, expires: updated + ttl, urls,
           ...(etag && /^[\x21-\x7e]{1,256}$/.test(etag) && { etag }) }
         if (!enabled || generation !== epoch) return state()
-        if (file) writeWhole(file, JSON.stringify(next))
+        writeWhole(file, JSON.stringify(next))
         snapshot = next
         listed = new Set(urls)
         error = false

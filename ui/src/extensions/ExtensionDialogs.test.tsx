@@ -11,6 +11,7 @@ describe('what extensions show', () => {
     const form = {
       title: 'Clean up mail',
       action: 'Check',
+      note: async () => '',
       fields: [
         {
           id: 'folders',
@@ -52,7 +53,7 @@ describe('what extensions show', () => {
       { id: '2', title: 'Poll closed', group: 'Old notices' },
       { id: '3', title: 'Last week', group: 'Newsletters' },
     ]
-    render(<ExtensionDialog asked={{ kind: 'review', review: { title: '3 to delete', rows, action: (n) => `Move ${n} to Trash`, empty: 'Nothing' }, resolve }} onClose={() => {}} />)
+    render(<ExtensionDialog asked={{ kind: 'review', review: { title: '3 to delete', rows, action: (n) => `Move ${n} to Trash`, empty: 'Nothing', read: async () => ({ html: null, text: '' }) }, resolve }} onClose={() => {}} />)
     expect(screen.getByRole('button', { name: /Move 3 to Trash/ })).toBeEnabled()
     press('ArrowDown')
     press('ArrowDown')
@@ -86,7 +87,7 @@ describe('what extensions show', () => {
 
   it('answers null when closed', () => {
     const resolve = vi.fn()
-    render(<ExtensionDialog asked={{ kind: 'review', review: { title: 'None', rows: [], action: () => 'Go', empty: 'Nothing there fits.' }, resolve }} onClose={() => {}} />)
+    render(<ExtensionDialog asked={{ kind: 'review', review: { title: 'None', rows: [], action: () => 'Go', empty: 'Nothing there fits.', read: async () => ({ html: null, text: '' }) }, resolve }} onClose={() => {}} />)
     expect(screen.getByText('Nothing there fits.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(resolve).toHaveBeenCalledWith(null)

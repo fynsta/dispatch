@@ -12,6 +12,8 @@ import { setLanguage } from '../text/words.ts'
 import * as db from './db.ts'
 import * as reading from './reading.ts'
 import * as when from './when.ts'
+
+const nextDue = (due, rule, now) => when.nextRepeat(due, rule, now)?.due ?? null
 import * as tasksFiles from './files.ts'
 
 let dir
@@ -442,8 +444,8 @@ describe('repeating tasks', () => {
   })
 
   it('keeps a month’s day where it can', async () => {
-    expect(when.nextDue('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))).toBe('2027-02-28')
-    expect(when.nextDue('2027-01-15', 'FREQ=YEARLY;INTERVAL=2', new Date(2027, 0, 1))).toBe('2029-01-15')
+    expect(nextDue('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))).toBe('2027-02-28')
+    expect(nextDue('2027-01-15', 'FREQ=YEARLY;INTERVAL=2', new Date(2027, 0, 1))).toBe('2029-01-15')
     await expect(tasks.create('local', { title: 'Odd', repeat: 'FREQ=SECONDLY' })).rejects.toThrow('That is not a way to repeat.')
   })
 
@@ -462,25 +464,25 @@ describe('repeating tasks', () => {
 
     const february = when.nextRepeat('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))
     expect(february).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' })
-    expect(when.nextDue(february.due, february.repeat, new Date(2027, 1, 1))).toBe('2027-03-31')
+    expect(nextDue(february.due, february.repeat, new Date(2027, 1, 1))).toBe('2027-03-31')
     const thirtieth = when.nextRepeat('2027-01-30', 'FREQ=MONTHLY', new Date(2027, 0, 1))
     expect(thirtieth).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1' })
-    expect(when.nextDue(thirtieth.due, thirtieth.repeat, new Date(2027, 1, 1))).toBe('2027-03-30')
+    expect(nextDue(thirtieth.due, thirtieth.repeat, new Date(2027, 1, 1))).toBe('2027-03-30')
     const leap = when.nextRepeat('2028-02-29', 'FREQ=YEARLY', new Date(2028, 0, 1))
     expect(leap).toEqual({ due: '2029-02-28', repeat: 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1' })
-    expect(when.nextDue('2031-02-28', leap.repeat, new Date(2031, 0, 1))).toBe('2032-02-29')
+    expect(nextDue('2031-02-28', leap.repeat, new Date(2031, 0, 1))).toBe('2032-02-29')
   })
 
   it('follows the days a rule picks, and ends where it says', async () => {
-    expect(when.nextDue('2027-01-08', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR', new Date(2027, 0, 1))).toBe('2027-01-11')
-    expect(when.nextDue('2027-01-06', 'FREQ=WEEKLY;BYDAY=MO,WE,FR', new Date(2027, 0, 1))).toBe('2027-01-08')
-    expect(when.nextDue('2027-01-04', 'FREQ=MONTHLY;BYDAY=1MO', new Date(2027, 0, 1))).toBe('2027-02-01')
-    expect(when.nextDue('2027-01-04T09:30:00.000Z', 'FREQ=WEEKLY;BYDAY=MO,TH', new Date(2027, 0, 1))).toBe('2027-01-07T09:30:00.000Z')
-    expect(when.nextDue('2027-01-04', 'FREQ=WEEKLY;UNTIL=20270110', new Date(2027, 0, 1))).toBeNull()
+    expect(nextDue('2027-01-08', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR', new Date(2027, 0, 1))).toBe('2027-01-11')
+    expect(nextDue('2027-01-06', 'FREQ=WEEKLY;BYDAY=MO,WE,FR', new Date(2027, 0, 1))).toBe('2027-01-08')
+    expect(nextDue('2027-01-04', 'FREQ=MONTHLY;BYDAY=1MO', new Date(2027, 0, 1))).toBe('2027-02-01')
+    expect(nextDue('2027-01-04T09:30:00.000Z', 'FREQ=WEEKLY;BYDAY=MO,TH', new Date(2027, 0, 1))).toBe('2027-01-07T09:30:00.000Z')
+    expect(nextDue('2027-01-04', 'FREQ=WEEKLY;UNTIL=20270110', new Date(2027, 0, 1))).toBeNull()
     expect(when.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=3', new Date(2027, 0, 1))).toEqual({ due: '2027-01-11', repeat: 'FREQ=WEEKLY;COUNT=2' })
     expect(when.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=5', new Date(2027, 0, 20))).toEqual({ due: '2027-01-25', repeat: 'FREQ=WEEKLY;COUNT=2' })
-    expect(when.nextDue('2027-01-04', 'FREQ=WEEKLY;COUNT=1', new Date(2027, 0, 1))).toBeNull()
-    const daily = (until) => when.nextDue('2026-10-26T07:00:00.000Z', `FREQ=DAILY;UNTIL=${until}`, new Date('2026-10-26T10:00:00Z'))
+    expect(nextDue('2027-01-04', 'FREQ=WEEKLY;COUNT=1', new Date(2027, 0, 1))).toBeNull()
+    const daily = (until) => nextDue('2026-10-26T07:00:00.000Z', `FREQ=DAILY;UNTIL=${until}`, new Date('2026-10-26T10:00:00Z'))
     expect(daily('20261027T070000Z')).toBe('2026-10-27T07:00:00.000Z')
     expect(daily('20261027T060000Z')).toBeNull()
     expect(daily('20261027T080000')).toBe('2026-10-27T07:00:00.000Z')

@@ -124,8 +124,8 @@ export function useCompose({
       )
       if (begun) {
         const found = await call('GET /api/draft', messageAsked(begun))
-        const has = new Set([found.to, found.cc ?? ''].flatMap(addressesIn))
-        if ([draft.to, draft.cc ?? ''].flatMap(addressesIn).every((a) => has.has(a))) return showDraft({ draft: found, listen, thread })
+        const has = new Set([found.to, found.cc].flatMap(addressesIn))
+        if ([draft.to, draft.cc].flatMap(addressesIn).every((a) => has.has(a))) return showDraft({ draft: found, listen, thread })
       }
       if (kind !== 'forward' || !message.attachments.length || to?.part) return showDraft({ draft, listen, thread })
       showDraft({ draft, thread, attaching: { names: message.attachments.map((a) => a.filename), files: filesOf([target]) } })

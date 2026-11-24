@@ -46,9 +46,9 @@ const RETRY = 60_000
 const retryAt = () => new Date(Date.now() + RETRY).toISOString()
 let timer: Loop | null = null
 let emit: Broadcast = () => {}
-let deliver: ((draft: Draft) => Promise<Sent>) | null = null
+let deliver: (draft: Draft) => Promise<Sent>
 const waiting: Map<string, Waiting> = new Map()
-let elsewhere: (job: Job) => boolean = (): boolean => false
+let elsewhere: (job: Job) => boolean
 
 const changed = () => emit({ type: 'scheduled' })
 const update = (change: (list: Job[]) => Job[]) => saveJobs(change(jobs()))
@@ -56,10 +56,10 @@ const drop = (id: string) => update((list) => list.filter((j) => j.id !== id))
 const setJob = (id: string, fields: Partial<Fields>) => update((list) => list.map((j) => (j.id === id ? { ...j, ...fields } : j)))
 const matches = (items: (Item & { uid?: number | null })[]) => (m: Item) => items.some((i) => (i.uid != null && i.uid === m.uid) || (i.messageId && i.messageId === m.messageId))
 
-export function start(onEvent: Broadcast, { leave, send: sender }: { leave?: (job: Job) => boolean; send?: (draft: Draft) => Promise<Sent> } = {}) {
+export function start(onEvent: Broadcast, { leave, send: sender }: { leave: (job: Job) => boolean; send: (draft: Draft) => Promise<Sent> }) {
   emit = onEvent
-  elsewhere = leave ?? (() => false)
-  deliver = sender ?? null
+  elsewhere = leave
+  deliver = sender
   outbox.onSettled(settled)
   outbox.onCancelled(cancelled)
   timer?.stop()
@@ -318,7 +318,7 @@ function run(): Promise<void> {
       const now = Date.now()
       const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !(j.kind === 'send' && (j.soon || j.sending) && reach.isDown(j.draft.accountId)) && (j.held || !elsewhere(j)))
       if (!job) break
-      if (job.kind === 'send') await (job.sending ? unsure(job) : job.held && deliver ? sendHeld(job) : send(job))
+      if (job.kind === 'send') await (job.sending ? unsure(job) : job.held ? sendHeld(job) : send(job))
       else await (job.kind === 'snooze' ? wake(job) : job.kind === 'snooze-here' ? wakeHere(job) : followUp(job))
     }
   })()
@@ -437,7 +437,7 @@ async function sendHeld(job: Send) {
   setJob(job.id, { sending })
   sendingNow = job.id
   try {
-    const result = await deliver!(draft)
+    const result = await deliver(draft)
     drop(job.id)
     log.info('schedule: sent what was held for Undo', { job: job.id, account: draft.accountId, queued: Boolean(result?.queued) })
     if (asking) asking.resolve(result)

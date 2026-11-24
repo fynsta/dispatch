@@ -8,13 +8,10 @@ import type { Command as Added } from '../../../extensions/dispatch'
 import type { Extension } from '../../../server/api/extensions.js'
 import { extensionShortcut, type Keymap } from '../../../server/keys.ts'
 
-type Loaded = { commands: Added[]; unloaders: (() => void)[] }
-const unload = ({ unloaders }: Loaded) => unloaders.forEach((fn) => fn())
-
 export function useExtensions({ settings, saveSettings, notify, remember, keymap }: Pick<Shared, 'settings' | 'saveSettings' | 'notify' | 'remember'> & { keymap: Keymap }) {
   const [extensions, setExtensions] = useState<Extension[]>([])
   const [asked, setAsked] = useState<Asked | null>(null)
-  const [loaded, setLoaded] = useState<Map<string, Loaded>>(new Map())
+  const [loaded, setLoaded] = useState<Map<string, Added[]>>(new Map())
   const live = useRef(loaded)
   live.current = loaded
   const started = useRef(new Set<string>())
@@ -25,11 +22,9 @@ export function useExtensions({ settings, saveSettings, notify, remember, keymap
   useEffect(() => void call('GET /api/extensions').then(setExtensions, () => {}), [on.join()])
 
   useEffect(() => {
-    for (const [id, extension] of live.current) if (!on.includes(id)) (unload(extension), drop(id))
+    for (const id of live.current.keys()) if (!on.includes(id)) drop(id)
     for (const extension of extensions) if (on.includes(extension.id) && !started.current.has(extension.id)) void load(extension)
   }, [extensions])
-
-  useEffect(() => () => live.current.forEach(unload), [])
 
   const drop = (id: string) => (started.current.delete(id), setLoaded((l) => new Map([...l].filter(([key]) => key !== id))))
 
@@ -42,12 +37,12 @@ export function useExtensions({ settings, saveSettings, notify, remember, keymap
       remember,
       aiReady: () => aiReady.current,
     }
-    const { dispatch, unloaders } = extensionApi(extension.id, host)
+    const dispatch = extensionApi(extension.id, host)
     started.current.add(extension.id)
     try {
       const module = await import(/* @vite-ignore */ urlOf('GET /api/extensions/:id/main.js', { id: extension.id }))
       await module.default(dispatch)
-      setLoaded((l) => new Map(l).set(extension.id, { commands: [...commands], unloaders }))
+      setLoaded((l) => new Map(l).set(extension.id, [...commands]))
     } catch (error) {
       drop(extension.id)
       notify(failed(extension.name, error))
@@ -57,7 +52,7 @@ export function useExtensions({ settings, saveSettings, notify, remember, keymap
   const turn = (id: string, value: boolean) => saveSettings({ extensions: value ? [...on, id] : on.filter((x) => x !== id) })
 
   const commands: Command[] = extensions.flatMap((extension) =>
-    (loaded.get(extension.id)?.commands ?? []).map((c) => {
+    (loaded.get(extension.id) ?? []).map((c) => {
       const id = extensionShortcut(extension.id, c.id)
       return {
         id,

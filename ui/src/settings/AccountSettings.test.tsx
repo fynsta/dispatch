@@ -11,7 +11,7 @@ const home: Account = { id: 'a1', kind: 'password', name: '', email: 'me@example
 let answers: Record<string, unknown>
 let sent: { key: string; body: unknown }[]
 beforeEach(() => {
-  answers = { 'GET accounts/a2/permissions': [] }
+  answers = { 'GET accounts/a2/permissions': [], 'GET keychain/identities': { here: false, identities: [] } }
   sent = []
   vi.stubGlobal(
     'fetch',
@@ -265,7 +265,7 @@ describe('shared mailboxes', () => {
     const reply = { status: 500, body: { error: 'Your organisation hasn’t given you access to sales@work.org.' } as Record<string, string> }
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => (url.endsWith('/shared') ? new Response(JSON.stringify(reply.body), { status: reply.status }) : new Response(JSON.stringify([])))),
+      vi.fn(async (url: string) => (url.endsWith('/shared') ? new Response(JSON.stringify(reply.body), { status: reply.status }) : new Response(JSON.stringify(url.endsWith('/keychain/identities') ? { here: false, identities: [] } : [])))),
     )
     const onChanged = show(work)
     const section = screen.getByRole('form', { name: 'Add shared mailbox' })

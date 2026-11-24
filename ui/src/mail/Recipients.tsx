@@ -43,7 +43,7 @@ export function Recipients({ summary, bodies, version, unfolded, onToggle, ...ac
     const m = bodies.ready(summary)
     return { cc: m?.cc ?? [], bcc: m?.bcc ?? [] }
   })
-  useAsked(() => bodies.get(summary), [summary.id, version], (m) => setCopied({ cc: m.cc ?? [], bcc: m.bcc ?? [] }))
+  useAsked(() => bodies.get(summary), [summary.id, version], (m) => setCopied({ cc: m.cc, bcc: m.bcc ?? [] }))
   const people: Record<Field, Person[]> = { to: summary.to, ...copied }
   return (
     <>

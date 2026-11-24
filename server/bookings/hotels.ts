@@ -22,10 +22,6 @@ export const staysIn = (mail: Mail) =>
     },
   })
 
-export const hotelsOf = (mail: Mail) => staysIn(mail).booked
-
-export const cancelledStaysIn = (mail: Mail) => staysIn(mail).cancelled
-
 export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Hotel> = () => []) {
   return linked(withCancelled(staysIn({ html, text, subject, date })), date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
 }

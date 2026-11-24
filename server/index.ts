@@ -134,7 +134,7 @@ export async function startServer({
     }
   }
   const wrong: Map<string, number[]> = new Map()
-  const wrongLately = (ip: string, now = Date.now()) => (wrong.get(ip) ?? []).filter((at) => at > now - 10 * 60_000)
+  const wrongLately = (ip: string) => (wrong.get(ip) ?? []).filter((at) => at > Date.now() - 10 * 60_000)
   app.use('/api', (req: Req, res: Res, next: Next) => {
     const ip = req.ip ?? ''
     if (!isLoopback(ip) && wrongLately(ip).length >= 20) return res.status(429).json({ error: t('Too many wrong tokens from here. Try again in a few minutes.') })

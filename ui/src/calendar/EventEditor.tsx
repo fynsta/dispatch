@@ -87,7 +87,7 @@ export function EventEditor({
   const guests = useMemo(() => peopleOnLine(fields.guests), [fields.guests])
   const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
   const maker = provider?.meetings
-  const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
+  const made = event?.meeting && !initial.link && !event.location.includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
   const [picking, setPicking] = useState(false)
   const changeRepeat = (changed: Partial<Fields>) => (setFields((f) => ({ ...f, ...changed })), setError(null))

@@ -399,7 +399,7 @@ function mainPane(scope: AppLayoutScope) {
 
 function listPage(scope: AppLayoutScope) {
   const { calendar, tasks, people, feedIcons } = scope
-  const { settings, saveSettings, addToSetting, desktop, bodies, roleOf, folderLabelOf } = scope.data
+  const { settings, addToSetting, desktop, bodies, roleOf, folderLabelOf } = scope.data
   const { view, viewRole } = scope.looking
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer

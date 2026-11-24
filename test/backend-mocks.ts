@@ -56,12 +56,9 @@ export const mocks = (() => {
       draftReplies: fn(async () => []),
       source: fn(async () => 'Subject: Hi\r\n\r\nHello\r\n'),
       contacts: fn(async () => []),
-      makeFolder: fn(),
-      renameFolder: fn(),
       folderSize: fn(),
       folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
       emptyFolder: fn(async () => 0),
-      deleteFolder: fn(),
       destinationFor: fn(async (account, path, role) => ({ archive: 'Archive', trash: 'Trash', inbox: 'INBOX', spam: 'Spam' })[role]),
       noFolder: fn((account, role) => new Error(`${account.email} has no ${role} folder.`)),
       uidFor: fn(async () => null),
@@ -153,7 +150,7 @@ export function standInMocks() {
   standIn(
     folders,
     some(mocks.mail, [
-      'folders', 'shownFolders', 'onFoldersChanged', 'makeFolder', 'renameFolder', 'folderSize', 'folderFor', 'deleteFolder', 'destinationFor',
+      'folders', 'shownFolders', 'onFoldersChanged', 'folderSize', 'folderFor', 'destinationFor',
       'noFolder', 'folderTree', 'keptFolders', 'keepFolders', 'newFolder', 'renamedFolder', 'doomedFolders', 'makeFolderOnServer',
       'renameFolderOnServer', 'deleteFoldersOnServer',
     ]),

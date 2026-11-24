@@ -742,7 +742,7 @@ describe('attachments in the copy', () => {
     const plan = Buffer.from('Subject: Plan\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nSee attached.\r\n--b--\r\n')
     cache.putSources('a', 'INBOX', new Map([[2, plan], [1, null]]))
     expect(cache.wantingSources('a', 'INBOX', '2026-09-01T00:00:00.000Z', 10)).toEqual([4])
-    expect([cache.keptSource('a', 'INBOX', 2)?.equals(plan), cache.hasSource('a', 'INBOX', 1), cache.keptSource('a', 'INBOX', 4)]).toEqual([true, false, null])
+    expect([cache.keptSource('a', 'INBOX', 2)?.equals(plan), cache.keptSource('a', 'INBOX', 1), cache.keptSource('a', 'INBOX', 4)]).toEqual([true, null, null])
     expect(cache.sourceBytes()).toBeGreaterThan(0)
     const bytes = cache.sourceBytes()
     cache.copy('a', 'INBOX', 'Archive', [{ from: 2, to: 8 }], { keep: true })

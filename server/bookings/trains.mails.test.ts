@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { flightsOf } from './flights.ts'
-import { hotelsOf } from './hotels.ts'
-import { cancelledTrainsIn, trainsOf } from './trains.ts'
+import { staysIn } from './hotels.ts'
+import { journeysIn } from './trains.ts'
 
 const read = (folder) => {
   const dir = new URL(`../../test/${folder}/`, import.meta.url)
@@ -15,18 +15,18 @@ const read = (folder) => {
 }
 const trains = read('trains')
 
-describe('trainsOf, on train mail', () => {
+describe('journeysIn, on train mail', () => {
   it.each(trains.map((m) => [m.name, m]))('%s', (_, { html, subject, sent, trains, cancelled = [] }) => {
-    expect(trainsOf({ html, subject, date: sent })).toEqual(trains)
-    expect(cancelledTrainsIn({ html, subject, date: sent })).toEqual(cancelled)
+    const journeys = journeysIn({ html, subject, date: sent })
+    expect([journeys.booked, journeys.cancelled]).toEqual([trains, cancelled])
   })
 
   it.each([...read('flights'), ...read('hotels')].map((m) => [m.name, m]))('%s books no train', (_, { html, subject, sent }) => {
-    expect(trainsOf({ html, subject, date: sent })).toEqual([])
+    expect(journeysIn({ html, subject, date: sent }).booked).toEqual([])
   })
 
   it.each(trains.map((m) => [m.name, m]))('%s books no flight or stay', (_, { html, subject, sent }) => {
     expect(flightsOf({ html, date: sent })).toEqual([])
-    expect(hotelsOf({ html, subject, date: sent })).toEqual([])
+    expect(staysIn({ html, subject, date: sent }).booked).toEqual([])
   })
 })
