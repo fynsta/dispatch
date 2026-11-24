@@ -1,9 +1,5 @@
 .flight-stubs {
   container: flight-stubs / inline-size;
-  margin-top: var(--s5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
 .flight-stub-leg + .flight-stub-leg {

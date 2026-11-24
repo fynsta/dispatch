@@ -101,7 +101,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
   const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
   const adds = missing.length > 0 && onAddEvents
   return (
-    <section className="flight-stubs" aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
+    <section className="booked-cards flight-stubs" aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
       {flights.map((flight, k) => {
         const next = flights[k + 1]
         const waits = next && change(flight, next)
