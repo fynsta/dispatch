@@ -36,16 +36,15 @@ import { actionOf, onConversations, type ActionScope, type ConversationActionId 
 import { sectionBadges } from './badges'
 import { listOf, placeOf, SECTIONS } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
-import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIZES, TASK_DETAIL_WIDTH } from './sizes'
+import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, TASK_DETAIL_WIDTH } from './sizes'
 import type { AppScope } from './scope'
 import type * as React from 'react'
 
 export function AppLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
   const { overlays } = scope
-  const { sizeOf, listWidth, listHeight } = scope.space
+  const { sizeOf, sidebarWidth, listWidth, listHeight } = scope.space
   const { dropping, filesOver } = scope.fileDrop
-  const sidebarWidth = sizeOf('sidebar') > 0 && sizeOf('sidebar') < SIZES.sidebar[1] ? SIZES.sidebar[0] : sizeOf('sidebar')
   return (
     <Keys.Provider value={keymap}>
     <ZonesProvider settings={scope.data.settings} onSave={scope.data.saveSettings}>
@@ -118,19 +117,13 @@ function railPane(scope: AppLayoutScope) {
 
 function sidebarPane(scope: AppLayoutScope) {
   const { sidebar, hideSidebar } = scope.side
-  const { sash, setDragged } = scope.space
+  const { hidingSash } = scope.space
   return (
     <>
       {!sidebar.hidden && (
         <>
         {sectionSidebar(scope)}
-        <Sash
-          label="sidebar"
-          sizes="before"
-          {...sash('sidebar')}
-          snap={[{ below: SIDEBAR_HIDE, to: 0 }]}
-          onDone={(size) => (size === 0 ? (setDragged({}), hideSidebar(true)) : sash('sidebar').onDone(size))}
-        />
+        <Sash label="sidebar" sizes="before" {...hidingSash('sidebar', SIDEBAR_HIDE, () => hideSidebar(true))} />
         </>
       )}
     </>
@@ -283,7 +276,8 @@ function headerTools(scope: AppLayoutScope) {
 function besidePane(scope: AppLayoutScope) {
   const { openThread } = scope.list
   const { besideList, pane, messageList } = scope
-  const { sizeOf, measured, cramped, squeezed, measureRoom, sash, room, setDragged } = scope.space
+  const { sizeOf, measured, cramped, squeezed, measureRoom, sash, hidingSash, room } = scope.space
+  const [listSize, listHide, listMax] = pane === 'below' ? (['listHeight', LIST_HEIGHT_HIDE, room.height - READER_BELOW_LIST] as const) : (['list', LIST_HIDE, room.width - READER_BESIDE_LIST] as const)
   return (
         <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding', (sizeOf('list') === 0 || sizeOf('listHeight') === 0) && 'list-hiding'].filter(Boolean).join(' ')}>
         <div className="panes">
@@ -297,13 +291,7 @@ function besidePane(scope: AppLayoutScope) {
             label="list"
             down={pane === 'below'}
             sizes="before"
-            {...(pane === 'below' ? sash('listHeight', room.height - READER_BELOW_LIST) : sash('list', room.width - READER_BESIDE_LIST))}
-            snap={openThread ? [{ below: pane === 'below' ? LIST_HEIGHT_HIDE : LIST_HIDE, to: 0 }] : undefined}
-            onDone={(size) =>
-              size === 0
-                ? (setDragged({}), scope.settingsOps.placeReader('off'))
-                : sash(pane === 'below' ? 'listHeight' : 'list').onDone(size)
-            }
+            {...(openThread ? hidingSash(listSize, listHide, () => scope.settingsOps.placeReader('off'), listMax) : sash(listSize, listMax))}
           />
         )}
         {mainPane(scope)}
@@ -493,7 +481,7 @@ function sidePanels(scope: AppLayoutScope) {
   const { dayShown, setDayShown } = calendar
   const { personVisible, isOwn, shownPerson } = people
   const { accounts, inContacts, elsewhere } = scope
-  const { squeezed, cramped, measured, sash, panelMax, setDragged } = scope.space
+  const { squeezed, cramped, measured, sash, hidingSash, panelMax } = scope.space
   const meeting = calendar.calendarOn && !inContacts && !people.picked ? calendar.eventIn(openThread?.id) : null
   return (
     <>
@@ -501,9 +489,7 @@ function sidePanels(scope: AppLayoutScope) {
           <Sash
             label="person panel"
             sizes="after"
-            {...sash('person', panelMax)}
-            snap={inContacts ? undefined : [{ below: PERSON_HIDE, to: 0 }]}
-            onDone={(size) => (size === 0 ? (setDragged({}), people.setPersonOver(false), people.savePerson({ hidden: true })) : sash('person').onDone(size))}
+            {...(inContacts ? sash('person', panelMax) : hidingSash('person', PERSON_HIDE, () => (people.setPersonOver(false), people.savePerson({ hidden: true })), panelMax))}
           />
         )}
         {inContacts && people.markedPeople.length > 1 ? (
@@ -584,9 +570,7 @@ function sidePanels(scope: AppLayoutScope) {
           <Sash
             label="day"
             sizes="after"
-            {...sash('day', panelMax)}
-            snap={[{ below: DAY_HIDE, to: 0 }]}
-            onDone={(size) => (size === 0 ? (setDragged({}), setDayShown(null)) : sash('day').onDone(size))}
+            {...hidingSash('day', DAY_HIDE, () => setDayShown(null), panelMax)}
           />
         )}
         {dayShown && !elsewhere && (

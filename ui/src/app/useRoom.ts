@@ -26,6 +26,13 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
     onSize: (size: number | null) => setDragged({ [name]: size ?? undefined }),
     onDone: (size: number | null) => (setDragged({}), saveSettings({ sizes: { ...settings.sizes, [name]: size ?? undefined } })),
   })
+  const hidingSash = (name: keyof Sizes, below: number, onHide: () => void, max?: number) => ({
+    ...sash(name, max),
+    snap: [{ below, to: 0 }],
+    onDone: (size: number | null) => (size === 0 ? (setDragged({}), onHide()) : sash(name).onDone(size)),
+  })
+  const sidebar = sizeOf('sidebar')
+  const sidebarWidth = sidebar > 0 && sidebar < SIZES.sidebar[1] ? SIZES.sidebar[0] : sidebar
 
   function panels({ besideList, inContacts, dayShown }: { besideList: boolean; inContacts: boolean; dayShown: boolean }) {
     const panelRoom = room.width - (besideList && pane === 'right' ? listWidth : 0)
@@ -38,5 +45,5 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
     }
   }
 
-  return { room, measureRoom, measured, sizeOf, setDragged, listWidth, listHeight, paneFits, sash, panels }
+  return { room, measureRoom, measured, sizeOf, setDragged, sidebarWidth, listWidth, listHeight, paneFits, sash, hidingSash, panels }
 }
