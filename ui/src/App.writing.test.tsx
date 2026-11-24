@@ -190,27 +190,24 @@ describe('writing', () => {
     expect(framed(document.querySelector('.composer-forwarded iframe'))).toMatch(/Text of Lunch on Friday\?/)
   })
 
-  it('quotes the images the reader shows, and leaves the others off', async () => {
-    // Someone outside the user's organisation, whose images don't show unless allowed.
-    const outsider = { name: 'Ben Okafor', address: 'ben@northwind.example' }
-    const quoted = async (imagesFrom: string[], show = false) => {
-      const server = inbox()
-      server.mail.find((m) => m.messageId === '<numbers@test>')!.from = outsider
-      server.settings = { imagesFrom }
-      server.bodies.set('<numbers@test>', { html: '<p>The chart:</p><img src="https://charts.example.com/q3.png">' })
-      await start(server)
-      press('Enter')
-      if (show) fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
-      await waitFor(() => expect(framed(document.querySelector('.mail-frame iframe'))).toContain('The chart:'))
-      press('r')
-      fireEvent.click(await screen.findByRole('button', { name: 'Quoted message' }))
-      const frame = framed(document.querySelector('.quoted iframe'))
-      document.body.innerHTML = ''
-      return frame
-    }
-    expect(await quoted([])).toMatch(/data-blocked-src="https:\/\/charts\.example\.com\/q3\.png"/)
-    expect(await quoted([outsider.address])).toMatch(/<img src="https:\/\/charts\.example\.com\/q3\.png"/)
-    expect(await quoted([], true)).toMatch(/<img src="https:\/\/charts\.example\.com\/q3\.png"/)
+  // Someone outside the user's organisation, whose images don't show unless allowed.
+  const outsider = { name: 'Ben Okafor', address: 'ben@northwind.example' }
+  it.each([
+    ['leaves off images the reader blocks', [], false, /data-blocked-src="https:\/\/charts\.example\.com\/q3\.png"/],
+    ['quotes images from someone allowed', [outsider.address], false, /<img src="https:\/\/charts\.example\.com\/q3\.png"/],
+    ['quotes images shown with Show', [], true, /<img src="https:\/\/charts\.example\.com\/q3\.png"/],
+  ])('%s', async (_, imagesFrom: string[], show: boolean, quoted: RegExp) => {
+    const server = inbox()
+    server.mail.find((m) => m.messageId === '<numbers@test>')!.from = outsider
+    server.settings = { imagesFrom }
+    server.bodies.set('<numbers@test>', { html: '<p>The chart:</p><img src="https://charts.example.com/q3.png">' })
+    await start(server)
+    press('Enter')
+    if (show) fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    await waitFor(() => expect(framed(document.querySelector('.mail-frame iframe'))).toContain('The chart:'))
+    press('r')
+    fireEvent.click(await screen.findByRole('button', { name: 'Quoted message' }))
+    expect(framed(document.querySelector('.quoted iframe'))).toMatch(quoted)
   })
 
   it('quotes only the text chosen in a message', async () => {
