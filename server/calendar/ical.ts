@@ -1,6 +1,5 @@
 import { byDayOf, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
 import { components, line, unescape, type Component, type Line } from '../text/contentlines.ts'
-import { windowsZones } from './data/windows-zones.js'
 import { instantOf, knownZone, offsetMs } from '../text/zones.ts'
 import { DAY_MS, day, daysIn } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
@@ -182,7 +181,6 @@ export const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').rep
 
 export const cn = (name: string | null | undefined) => (name ?`;CN="${name.replace(/"/g, "'")}"` : '')
 
-export const ianaZone = (name: string | null | undefined) => (!name ? null : knownZone(name) ? name : ((windowsZones as Record<string, string>)[name] ?? null))
 
 const offsetText = (ms: number) => {
   const minutes = Math.round(Math.abs(ms) / 60_000)

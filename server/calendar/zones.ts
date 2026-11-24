@@ -1,6 +1,10 @@
 import { data, UNFOLDED, type ResourceRow } from './copy.ts'
-import { addressOf, calendarOf, first, ianaZone, time, tzidOf } from './ical.ts'
+import { addressOf, calendarOf, first, time, tzidOf } from './ical.ts'
+import { windowsZones } from './data/windows-zones.js'
+import { knownZone } from '../text/zones.ts'
 import type { Component } from '../text/contentlines.ts'
+
+export const ianaZone = (name: string | null | undefined) => (!name ? null : knownZone(name) ? name : ((windowsZones as Record<string, string>)[name] ?? null))
 
 const placeless = (zone: string) => zone === 'UTC' || zone.startsWith('Etc/')
 
