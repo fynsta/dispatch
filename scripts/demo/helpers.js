@@ -359,6 +359,7 @@ window.demo = (() => {
   document.documentElement.append(desk)
   new EventSource('/api/events').onmessage = (e) => {
     const event = JSON.parse(e.data)
+    if (event.type === 'demo-notification') return event.gone ? hideNotification(event.id) : showNotification(event)
     if (event.type !== 'demo-window') return
     if (event.main) mains.set(event.id, Boolean(event.link))
     if (event.open) opened.push(event.id)
@@ -405,6 +406,51 @@ window.demo = (() => {
     entry.frame.style.transform = 'scale(.96)'
     setTimeout(() => entry.frame.remove(), 300)
   }
+  // Notifications as the backend shows them in a demo run with NOTIFY=1, stacked in the top right corner as the Mac
+  // stacks its banners; `notified` keeps each one's text, for the driver to return.
+  const notified = []
+  const banners = new Map()
+  const stack = document.createElement('div')
+  stack.style.cssText = 'position:absolute;top:12px;right:12px;width:360px;display:flex;flex-direction:column;gap:8px'
+  desk.append(stack)
+
+  function showNotification({ id, title, subtitle, body, icon, actions = [] }) {
+    notified.push({ title, subtitle, body, actions })
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches
+    const banner = document.createElement('div')
+    banner.style.cssText = `display:flex;gap:10px;padding:12px 14px;border-radius:16px;backdrop-filter:blur(30px);background:${dark ? 'rgba(48,52,56,.86)' : 'rgba(246,246,246,.88)'};color:${dark ? '#f2f4f6' : '#1d1d1f'};box-shadow:0 0 0 1px ${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'},0 10px 30px rgba(0,0,0,.25);font-size:13px;line-height:1.3;opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s`
+    const escaped = (value) => value.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+    const text = (value, style) => (value ? `<div style="${style}">${escaped(value)}</div>` : '')
+    const muted = dark ? 'rgba(242,244,246,.6)' : 'rgba(29,29,31,.6)'
+    banner.innerHTML =
+      (icon ? `<img src="${icon}" style="flex:none;width:36px;height:36px;border-radius:50%">` : '') +
+      `<div style="min-width:0;flex:1">` +
+      `<div style="display:flex;justify-content:space-between;gap:8px">${text(title, 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap')}<span style="color:${muted};font-size:12px;flex:none">now</span></div>` +
+      text(subtitle, 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap') +
+      text(body, 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden') +
+      (actions.length
+        ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${actions.map((a) => `<span style="padding:3px 10px;border-radius:7px;background:${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.07)'};font-size:12px">${escaped(a)}</span>`).join('')}</div>`
+        : '') +
+      '</div>'
+    stack.prepend(banner)
+    banners.set(id, banner)
+    requestAnimationFrame(() => ((banner.style.opacity = 1), (banner.style.transform = 'none')))
+  }
+
+  function hideNotification(id) {
+    const banner = banners.get(id)
+    if (!banner) return
+    banners.delete(id)
+    banner.style.opacity = 0
+    setTimeout(() => banner.remove(), 300)
+  }
+
+  /** The notifications shown so far, each { title, subtitle, body, actions }, oldest first. */
+  const notifications = () => [...notified]
+
+  /** Takes every notification away, as dismissing them would. */
+  const dismissNotifications = () => [...banners.keys()].forEach(hideNotification)
+
   /** Whether the draft window `id` still shows. */
   const showing = (id) => shown.has(id)
   /** The helpers for the page in a draft's window, as showWindow returns it. */
@@ -560,7 +606,7 @@ window.demo = (() => {
   const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
 
   return {
-    ...{ sleep, until, $, shot, savedContacts, contactChanged, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent },
+    ...{ sleep, until, $, shot, savedContacts, contactChanged, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak, compose }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

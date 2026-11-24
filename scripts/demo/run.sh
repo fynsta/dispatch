@@ -15,7 +15,8 @@
 # (CUTS=0 keeps them): see record.cjs.
 # Printing and Save as PDF write PDFs to the work folder's saved/, with no print or save dialog, and the driver sees them.
 # Save all saves attachments into saved/Downloads without asking, and what it saved is listed at the end.
-# A draft opened in a window of its own shows over the app, in the page filmed (DISPATCH_WINDOWS=page; see helpers.js).
+# A draft opened in a window of its own shows over the app, in the page filmed (DISPATCH_WINDOWS=page; see helpers.js),
+# and with NOTIFY=1 notifications do, in its top right corner, as if Dispatch were in the background (DISPATCH_NOTIFY=page).
 # network(false) in a driver stops the Dovecot and Mailpit containers, as a lost connection would, and network(true) starts them.
 # PROVIDERS=1 (or GMAIL=1) films Google and Microsoft accounts instead, which Dovecot can't be: the backend runs with IMAP
 # hosts in memory and Google's and Microsoft's sign-in and APIs answered on this Mac (scripts/demo/providers/), seeded
@@ -125,7 +126,7 @@ if [[ $fake == 1 ]]; then
 else
 whisper=none
 [[ -n $seed ]] && grep -q '"voice"' "$seed" && whisper=http://127.0.0.1:$aiport
-DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" DISPATCH_WINDOWS=page DISPATCH_WHISPER=$whisper DISPATCH_SPEECH_HELPER=none npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
+DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" DISPATCH_WINDOWS=page DISPATCH_NOTIFY=${NOTIFY:+page} DISPATCH_WHISPER=$whisper DISPATCH_SPEECH_HELPER=none npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
 fi
 backend=$!
 wait_for "http://127.0.0.1:$port/"

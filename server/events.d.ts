@@ -43,6 +43,8 @@ export type ServerEvent<Draft = Record<string, unknown>> =
   | { type: 'command'; id: string }
   // Demo only: a window opened or closed in the filmed page (scripts/demo/helpers.js).
   | { type: 'demo-window'; id: string; open: boolean; main?: boolean; link?: string }
+  // A notification shown in a demo's page instead of the system's (DISPATCH_NOTIFY=page), or taken back (`gone`).
+  | { type: 'demo-notification'; id: string; gone?: true; title?: string; subtitle?: string; body?: string; icon?: string; actions?: string[] }
 
 /** Events sent to a draft window. */
 export type WindowEvent = { type: 'close' }

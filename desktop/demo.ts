@@ -1,4 +1,6 @@
+import { EventEmitter } from 'node:events'
 import { mkdirSync } from 'node:fs'
+import type { Notification } from 'electron'
 import { join } from 'node:path'
 import { safeName } from '../server/text/filenames.ts'
 import { writeFresh } from '../server/freshFile.ts'
@@ -7,6 +9,33 @@ import type { Abilities } from '../server/api/desktop.js'
 import type { Broadcast } from '../server/events.js'
 
 const made = (folder: string) => (mkdirSync(folder, { recursive: true }), folder)
+
+let shown = 0
+
+/**
+ * With DISPATCH_NOTIFY=page, a demo's notifications show in the filmed page rather than on the screen: each is told to
+ * it by `broadcast` with what the system's would show, and told again `gone` when it is taken back.
+ */
+export const pageNotifications = process.env.DISPATCH_NOTIFY === 'page'
+  ? (broadcast: Broadcast) => (options: Electron.NotificationConstructorOptions) => {
+      const id = String(++shown)
+      const { title, subtitle, body, icon, actions } = options
+      const notification = Object.assign(new EventEmitter(), {
+        show: () =>
+          broadcast({
+            type: 'demo-notification',
+            id,
+            title,
+            subtitle,
+            body,
+            ...(icon && typeof icon !== 'string' && { icon: icon.toDataURL() }),
+            actions: (actions ?? []).map((a) => a.text ?? ''),
+          }),
+        close: () => (broadcast({ type: 'demo-notification', id, gone: true }), notification.emit('close')),
+      })
+      return notification as unknown as Notification
+    }
+  : null
 
 /**
  * What a demo's headless backend (scripts/demo/run.sh) does where no dialog or window may show: with DISPATCH_PRINT_TO,

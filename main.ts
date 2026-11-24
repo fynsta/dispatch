@@ -17,7 +17,7 @@ import { menuBar } from './desktop/menu.ts'
 import { trayItem, unreadDot, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print } from './desktop/print.ts'
-import { demoAbilities } from './desktop/demo.ts'
+import { demoAbilities, pageNotifications } from './desktop/demo.ts'
 import { appWindows, keptZoom } from './desktop/windows.ts'
 import type { Abilities } from './server/api/desktop.js'
 import type { Senders, ServerEvent } from './server/events.js'
@@ -49,7 +49,9 @@ let origin: string
 let server: Senders & Record<string, any>
 // A link that launched Dispatch arrives before the server is up; it is opened once the server is ready.
 let launchedBy: ServerEvent | null = null
-const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ show, server: () => server, open: openFromMail })
+const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ show, server: () => server, open: openFromMail, inPage: pageNotifications?.((event) => server.broadcast(event)) })
+// Headless has no window for a notification to bring forward, unless a demo shows them in its page.
+const quiet = headless && !pageNotifications
 const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates, installCommand })
 
 // Dispatch is offered for mail links through the CFBundleURLTypes that scripts/package.sh writes (and, on Windows and
@@ -353,13 +355,12 @@ app.whenReady().then(async () => {
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url: string) => shell.openExternal(url),
     onBadge: badge,
-    // Headless has no window for a notification to bring forward.
-    onNewMail: headless ? undefined : notify,
-    onRead: headless ? undefined : withdraw,
-    onReminder: headless ? undefined : remind,
-    onTaskReminder: headless ? undefined : remindTask,
-    onTasksDue: headless ? undefined : tasksDue,
-    onAlert: headless ? undefined : alert,
+    onNewMail: quiet ? undefined : notify,
+    onRead: quiet ? undefined : withdraw,
+    onReminder: quiet ? undefined : remind,
+    onTaskReminder: quiet ? undefined : remindTask,
+    onTasksDue: quiet ? undefined : tasksDue,
+    onAlert: quiet ? undefined : alert,
     // Making the default mail app and opening at login need the app's own bundle; run from the repository, that would be Electron's.
     // `theme` is the theme set in Dispatch, which the window frame, mail and macOS's menus follow; `keys` are the keys the menu shows.
     desktop: headless

@@ -55,7 +55,18 @@ export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allD
  * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
  * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
  */
-export function notifier({ show, server, open }: { show: (event?: ServerEvent | null) => void; server: () => Record<string, any>; open: (url: string) => void }) {
+export function notifier({
+  show,
+  server,
+  open,
+  inPage,
+}: {
+  show: (event?: ServerEvent | null) => void
+  server: () => Record<string, any>
+  open: (url: string) => void
+  /** Makes each notification in a demo's page instead (`pageNotifications`). */
+  inPage?: ((options: Electron.NotificationConstructorOptions) => Notification) | null
+}) {
   // Strong references: a notification that is garbage collected loses its button handlers.
   const notifications: Set<Notification> = new Set()
   // The notification shown for each message, keyed by account and UID, withdrawn once the message is read.
@@ -248,7 +259,7 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
 
   /** Shows a notification, silent or with `tone`, that `onClick` answers; it is kept until it closes. */
   function put(options: Electron.NotificationConstructorOptions, { sound = true, tone }: Sound, onClick: () => void) {
-    const notification = new Notification({ ...options, silent: !sound, ...(sound && tone && { sound: tone }) })
+    const notification = inPage ? inPage(options) : new Notification({ ...options, silent: !sound, ...(sound && tone && { sound: tone }) })
     notification.on('click', onClick)
     notification.on('close', () => notifications.delete(notification))
     notifications.add(notification)

@@ -132,6 +132,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       case 'server':
         return booking.refreshBooking()
       case 'demo-window':
+      case 'demo-notification':
         return
       default:
         return event satisfies never

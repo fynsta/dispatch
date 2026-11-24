@@ -17,7 +17,8 @@ await client.append(
     messageId: `<${Date.now()}.${Math.random().toString(36).slice(2)}@demo.local>`,
     // More `headers`, such as a list's List-Id.
     headers: m.headers ?? [],
-    ...contentOf(m),
+    // A body built whole, such as a delivery report's, with its own `contentType`.
+    ...(m.contentType ? { contentType: m.contentType, body: m.body } : contentOf(m)),
   }),
 )
 await client.logout()
