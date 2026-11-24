@@ -29,6 +29,8 @@ import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
 import { useHistory } from './app/useHistory'
 import { useResults } from './search/useResults'
+import { useLive } from './search/useLive'
+import type { Other } from './search/results'
 import { useBooking } from './app/useBooking'
 import { useExtensions } from './extensions/useExtensions'
 import { useCalendar } from './app/useCalendar'
@@ -141,9 +143,11 @@ function Main() {
 
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   const searchedElsewhere = searching && !inFeeds && !inContacts ? search : ''
+  // What the field holds while it differs from the search shown, which the field's suggestions find as it is typed.
+  const typed = !inFeeds && looking.searchText?.trim() !== search ? (looking.searchText?.trim() ?? '') : ''
   const people = usePeople({
     inContacts,
-    everyoneWanted: peopleOn && Boolean(searchedElsewhere),
+    everyoneWanted: peopleOn && Boolean(searchedElsewhere || typed),
     elsewhere,
     listThread,
     dayShown,
@@ -286,8 +290,7 @@ function Main() {
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
 
-  const found = useFound({
-    searched: searchedElsewhere,
+  const findIn = {
     calendarOn: calendar.calendarOn,
     calendarVersion: calendar.calendarVersion,
     tasksOn: tasks.tasksOn,
@@ -296,14 +299,13 @@ function Main() {
     peopleOn,
     everyone: people.everyone,
     directories: people.directories,
-  })
-  const results = useResults({
-    list: lists.mail,
-    found,
-    search: searchedElsewhere,
-    order: settings.searchOrder ?? 'best',
-    onOpen: (o) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address, o.person)),
-  })
+  }
+  const found = useFound({ ...findIn, searched: searchedElsewhere })
+  const typedFound = useFound({ ...findIn, searched: typed, delay: 250 })
+  /** Opens an event, task or person found in its own section. */
+  const openFound = (o: Other) => (o.kind === 'event' ? nav.openEvent(o.event) : o.kind === 'task' ? tasks.showTask(o.task.id) : people.showPerson(o.person.address, o.person))
+  const results = useResults({ list: lists.mail, found, search: searchedElsewhere, order: settings.searchOrder ?? 'best', onOpen: openFound })
+  const live = useLive({ typed, found: typedFound, scope: looking.scope, order: settings.searchOrder ?? 'best', isOwn: data.isOwn, onMail: nav.openAlone, onOther: openFound })
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
@@ -330,7 +332,7 @@ function Main() {
   const scope: AppScope = {
     // With an event, task or person selected among a search's results, what acts on conversations has none.
     data, screen, looking, list: results.other ? { ...list, current: undefined, targets: () => [] } : list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results,
+    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, live,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,

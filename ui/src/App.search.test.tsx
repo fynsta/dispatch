@@ -90,6 +90,20 @@ describe('search and the palette', () => {
       await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
     })
 
+    it('shows what the words find under the field as they are typed, and opens one from there', async () => {
+      const server = withLunch()
+      await start(server)
+      press('/')
+      fireEvent.change(searchField()!, { target: { value: 'lunch' } })
+      const suggestion = (name: RegExp) => within(document.querySelector('.search-saved') as HTMLElement).queryByRole('option', { name })
+      await waitFor(() => expect(suggestion(/Book lunch with Anna/)).toBeInTheDocument())
+      await waitFor(() => expect(suggestion(/Lunch on Friday\?/)).toBeInTheDocument())
+      // Nothing is searched for until ↵; the dropdown asked the servers once typing paused.
+      expect(title()).not.toBe('Search')
+      fireEvent.click(suggestion(/Book lunch with Anna/)!)
+      await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
+    })
+
     it('searches the scope Tab picks in an empty field', async () => {
       await start(withLunch())
       press('/')

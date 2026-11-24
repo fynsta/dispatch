@@ -184,6 +184,7 @@ function searchBox(scope: AppLayoutScope) {
       asking={asking}
       placeholder={inFeeds ? t('Search feeds') : t(PLACEHOLDERS[results.scope])}
       scope={inFeeds ? undefined : { scope: results.scope, onScope: results.setScope }}
+      live={scope.live}
       searches={searches}
       recent={settings.recentSearches ?? []}
       shown={shownSaved}
@@ -629,5 +630,5 @@ type AppLayoutScope = SidebarScope &
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
-    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results'
+    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results' | 'live'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

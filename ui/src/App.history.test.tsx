@@ -57,6 +57,25 @@ describe('going back and ahead', () => {
     await waitFor(() => expect(title()).toBe('Sent'))
   })
 
+  it('takes a search as one step, whatever words it is changed to', async () => {
+    await start()
+    await waitFor(() => expect(subjects()).toContain('Quarterly numbers'))
+    const searchFor = (text: string) => {
+      press('/')
+      const field = screen.getByRole('combobox', { name: 'Search' })
+      fireEvent.change(field, { target: { value: text } })
+      fireEvent.submit(field.closest('form')!)
+    }
+    searchFor('lunch')
+    await waitFor(() => expect(title()).toBe('Search'))
+    searchFor('numbers')
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
+    back()
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    ahead()
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
+  })
+
   it('goes back and ahead with the mouse’s side buttons', async () => {
     await start()
     await waitFor(() => expect(subjects()).toContain('Quarterly numbers'))

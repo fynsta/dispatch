@@ -1,4 +1,4 @@
-import { BookmarkPlus, ChevronDown, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
+import { BookmarkPlus, CalendarDays, ChevronDown, CircleCheck, Clock, Columns2, CornerDownRight, Mail, Search, User, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
@@ -6,6 +6,7 @@ import { composingKey } from '../keys'
 import { Action } from '../components/Action'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { SCOPE_LABELS, SCOPES, scopeAfter } from '../search/results'
+import type { Live } from '../search/useLive'
 import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 import type { Contact } from '../../../server/api/people.js'
@@ -29,12 +30,20 @@ type Props = {
   onClose: () => void
   /** What the search looks through, shown at the field's start; Tab in the empty field picks the next, ⇧Tab the one before. */
   scope?: { scope: SearchScope; onScope: (scope: SearchScope) => void }
+  /** What the words typed so far find, each opened straight away. */
+  live?: Live[]
 }
 
-type Item = { kind: 'complete'; completion: Completion } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
-const HEADS = { complete: null, saved: phrase('Saved'), recent: phrase('Recent') }
+type Item = { kind: 'complete'; completion: Completion } | { kind: 'live'; live: Live } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
+const HEADS = { complete: null, live: phrase('Results'), saved: phrase('Saved'), recent: phrase('Recent') }
+const LIVE_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
 
-export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose, scope }: Props) {
+function LiveIcon({ kind }: { kind: Live['kind'] }) {
+  const Icon = LIVE_ICONS[kind]
+  return <Icon size={13} />
+}
+
+export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose, scope, live = [] }: Props) {
   const id = useId()
   const scopeMenu = useContextMenu()
   const [focused, setFocused] = useState(true)
@@ -52,6 +61,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
     focused && !asking
       ? [
           ...completions(text, people).map((completion): Item => ({ kind: 'complete', completion })),
+          ...live.map((result): Item => ({ kind: 'live', live: result })),
           ...suggested(searches, text, shown?.id).map((search): Item => ({ kind: 'saved', search })),
           ...recentOf(recent, text, searches).map((query): Item => ({ kind: 'recent', query })),
         ]
@@ -62,11 +72,12 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
   function choose(item: Item) {
     setAt(-1)
     if (item.kind === 'complete') return onText(item.completion.text)
+    if (item.kind === 'live') return (item.live.open(), (document.activeElement as HTMLElement | null)?.blur())
     if (item.kind === 'saved') return onPick(item.search)
     onText(item.query)
     onSubmit(item.query)
   }
-  const keyOf = (item: Item) => (item.kind === 'complete' ? `c:${item.completion.text}` : item.kind === 'saved' ? `s:${item.search.id}` : `r:${item.query}`)
+  const keyOf = (item: Item) => (item.kind === 'complete' ? `c:${item.completion.text}` : item.kind === 'live' ? `l:${item.live.key}` : item.kind === 'saved' ? `s:${item.search.id}` : `r:${item.query}`)
 
   return (
     <form
@@ -150,6 +161,12 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                       <CornerDownRight size={13} />
                       <span className="term">{item.completion.label}</span>
                       {(item.completion.name || item.completion.hint) && <span className="hint">{item.completion.name ?? t(item.completion.hint!)}</span>}
+                    </>
+                  ) : item.kind === 'live' ? (
+                    <>
+                      <LiveIcon kind={item.live.kind} />
+                      <span className="name">{item.live.title}</span>
+                      <span className="hint">{item.live.about}</span>
                     </>
                   ) : item.kind === 'saved' ? (
                     <>
