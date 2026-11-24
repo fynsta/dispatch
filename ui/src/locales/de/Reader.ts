@@ -90,8 +90,9 @@ export default {
   'Forward this message': 'Diese Nachricht weiterleiten',
   'to {name}': 'an {name}',
   'Find in the conversation': 'In der Konversation finden',
-  'An earlier message you weren’t sent': 'Eine frühere Nachricht, die du nicht bekommen hast',
-  '{n} earlier messages you weren’t sent': '{n} frühere Nachrichten, die du nicht bekommen hast',
-  'from your reply': 'aus deiner Antwort',
-  'from {name}’s reply': 'aus der Antwort von {name}',
+  'Quoted': 'Zitiert',
+  'Sent to or by you, but no longer in your mailbox.': 'An oder von dir gesendet, aber nicht mehr in deinem Postfach.',
+  'Sent before you were on the conversation.': 'Gesendet, bevor du an der Unterhaltung beteiligt warst.',
+  'Read from your reply.': 'Aus deiner Antwort gelesen.',
+  'Read from {name}’s reply.': 'Aus der Antwort von {name} gelesen.',
 } satisfies Record<string, string>

@@ -25,7 +25,7 @@ export const frameStyle = (dark: boolean, size: number) => {
   :root { color-scheme: ${scheme}; }
   /* break-word, not anywhere: anywhere lets tables shrink a narrow column to a letter a line. */
   ${appFont}
-  body { margin: 0; font: ${size}px/1.65 'DM Sans Variable', -apple-system, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: break-word; }
+  body { margin: 0; font: ${size}px/1.65 'DM Sans Variable', -apple-system, sans-serif; color: ${ink}; background: transparent; overflow-wrap: break-word; }
   body > :first-child, body > :first-child > :first-child { margin-top: 0; }
   body > :last-child, body > :last-child > :last-child { margin-bottom: 0; }
   /* Mail sized to its frame would grow the frame it is measured by, without end. :root outranks the mail's own

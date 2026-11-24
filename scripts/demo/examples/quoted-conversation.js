@@ -15,7 +15,7 @@ async ({ sleep, until, $, say, press, keyHere, click, top, typeIn, sent }) => {
   await click(messages()[1])
   await until('Tom’s message', () => messages()[1].querySelector('.meta'), 15000)
   await sleep(1500)
-  seen.push(`heading: ${line($('.quoted-run-head'))}`, `Tom’s: ${line(messages()[1].querySelector('.meta'))}`)
+  seen.push(`tag: ${$('.quoted-tag').title}`, `Tom’s: ${line(messages()[1].querySelector('.meta'))}`)
   await say('Each says who it went to, and when', 2400)
   await say('Reply all answers Tom’s mail itself', 1600)
   await click(messages()[1].querySelector('[aria-label="Reply all to this message"]'))

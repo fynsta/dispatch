@@ -22,6 +22,7 @@ import * as cachePages from './cachePages.ts'
 import * as reading from '../calendar/reading.ts'
 import * as mailFolders from './folders.ts'
 import * as finding from './finding.ts'
+import { answeringMissing } from './answering.ts'
 import * as mailMessages from './messages.ts'
 
 type ConversationOf = { threadId?: string | null; ids?: string[] }
@@ -149,8 +150,11 @@ function mailSource(account: MailAccount): Source {
     },
     async conversation(path: string, { threadId, ids }: ConversationOf) {
       const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
-      if (folders.length && folders.every((p) => cached.folder(account.id, p)?.complete))
-        return cachePages.conversation(account.id, folders, { threadId, ids })
+      if (folders.length && folders.every((p) => cached.folder(account.id, p)?.complete)) {
+        const kept = cachePages.conversation(account.id, folders, { threadId, ids })
+        // A folder synced later than the inbox, as Gmail's All Mail, may not hold yet what a new reply answers.
+        if (!answeringMissing(kept).length) return kept
+      }
       return finding.conversation(account, path, { threadId, ids })
     },
     // The conversation's messages that are in `path` itself, from the cache where it holds the whole folder.

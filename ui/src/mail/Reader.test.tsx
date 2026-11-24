@@ -425,11 +425,19 @@ describe('a message', () => {
     expect(quoted).toHaveClass('is-quoted')
     expect(quoted).toHaveTextContent('Anna Schmidt')
     expect(quoted).toHaveTextContent('Lunch on Friday?')
-    expect(document.querySelector('.quoted-run-head')).toHaveTextContent(/^An earlier message you weren’t sent.*from Ben Okafor’s reply$/)
+    expect(within(quoted).getByTitle('Sent before you were on the conversation. Read from Ben Okafor’s reply.')).toHaveTextContent('Quoted')
     fireEvent.click(quoted)
     const section = opened()[0] as HTMLElement
     fireEvent.click(within(section).getByRole('button', { name: 'Reply to this message' }))
     expect(onReply).toHaveBeenCalledWith('reply', { message: expect.objectContaining({ messageId: '<anna@test>', from: anna }) })
+  })
+
+  it('says a quoted message sent to the user is no longer in the mailbox', async () => {
+    const message = mail({ subject: 'Re: Lunch?', messageId: '<ben@test>', parents: ['<anna@test>'], from: ben, date: day(2) })
+    const html = `<p>Count me in.</p><div style="border-top:solid #E1E1E1 1.0pt"><p><b>From:</b> Anna Schmidt &lt;anna@example.com&gt;<br><b>Sent:</b> Tuesday, November 3, 2026 10:00 AM<br><b>To:</b> Ben Okafor &lt;ben@example.com&gt;<br><b>Cc:</b> Me &lt;me@example.com&gt;<br><b>Subject:</b> Lunch?</p></div><p>Lunch on Friday?</p>`
+    open([message], {}, { '<ben@test>': { html } })
+    await waitFor(() => expect(folded()).toHaveLength(1))
+    expect(within(folded()[0]).getByTitle('Sent to or by you, but no longer in your mailbox. Read from Ben Okafor’s reply.')).toBeInTheDocument()
   })
 
   it('answers a lone message from its own buttons', async () => {

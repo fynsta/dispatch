@@ -11,7 +11,8 @@ import { sameLanguage } from '../../../server/translation/translators.ts'
 import { SenderAvatar } from '../components/Avatar'
 import { useAppearance } from '../appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
-import { answeringMissing, isQuoted, quotedBy, withQuoted } from './quoted'
+import { isQuoted, withQuoted, type QuotedSummary } from './quoted'
+import { answeringMissing } from '../../../server/mail/answering.ts'
 import type { Bodies } from './bodies'
 import { Action } from '../components/Action'
 import { useContextMenu } from '../components/ContextMenu'
@@ -20,7 +21,7 @@ import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
 import { Label } from './MessageList'
 import { subjectOf, type Thread } from './threads'
-import { t, tn, tx } from '../i18n'
+import { t, tx } from '../i18n'
 import { describe, shortDate } from '../times'
 import { FindBar } from '../components/FindBar'
 import { useConversationFind } from './useConversationFind'
@@ -356,6 +357,9 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
   const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !own(m.from) ? () => onPerson(m.from) : undefined)
   const feedTitle = (m: Summary) => t('Show {feed}', { feed: displayName(m.from) })
   // Screen-reader label for a message: sender and date.
+  // By its headers, a quoted message the user sent or was sent was deleted here (or its headers lie); otherwise it came before they were on the conversation.
+  const quotedWhy = (m: QuotedSummary) =>
+    own(m.from) || [...m.to, ...m.quoted.cc].some(own) ? t('Sent to or by you, but no longer in your mailbox.') : t('Sent before you were on the conversation.')
   const heard = (m: Summary) => t('From {name}, {date}', { name: senderName(m.from, own), date: describe(new Date(m.date), new Date(), { inSentence: true }) })
 
   return (
@@ -413,11 +417,8 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
         )}
         <div className="conversation" ref={conversationBox}>
           {list.map((m, i) => {
-            // A run of messages read out of one reply's quote sits in a panel, whose heading says so once.
-            const by = quotedBy(m)
             // The N/P focus marker only shows when there is more than one message to move between.
             const marks = {
-              'data-run-end': (by && quotedBy(list[i + 1]) !== by) || undefined,
               'data-id': m.id,
               'data-focused': (list.length > 1 && i === focused) || undefined,
               'aria-current': (list.length > 1 && i === focused) || undefined,
@@ -436,21 +437,15 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
             )
             const going = m.draft ? sending?.(m) : undefined
             const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
-            const run = by && quotedBy(list[i - 1]) !== by ? list.slice(i).findIndex((next) => quotedBy(next) !== by) : 0
-            const head = by && run !== 0 && (
-              <div className="quoted-run-head">
-                <Quote size={13} aria-hidden />
-                {tn(run < 0 ? list.length - i : run, 'An earlier message you weren’t sent', '{n} earlier messages you weren’t sent')}
-                <span aria-hidden>·</span>
-                <button className="link" onClick={() => show(by)}>
-                  {own(by.from) ? t('from your reply') : t('from {name}’s reply', { name: displayName(by.from) })}
-                </button>
-              </div>
+            const quoteTag = isQuoted(m) && (
+              <span className="quoted-tag" title={`${quotedWhy(m)} ${own(m.quoted.in.from) ? t('Read from your reply.') : t('Read from {name}’s reply.', { name: displayName(m.quoted.in.from) })}`}>
+                <Quote size={12} aria-hidden />
+                {t('Quoted')}
+              </span>
             )
             return (
               <Fragment key={m.id}>
                 {jump}
-                {head}
                 {isOpen(m) ? (
                   <section className={m.draft ? `reader-message is-draft${going ? ' is-sending' : ''}` : isQuoted(m) ? 'reader-message is-quoted' : 'reader-message'} aria-label={heard(m)} {...marks}>
                     <div
@@ -502,6 +497,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                             </button>
                           )}
                           {m.draft && <span className="draft-tag">{tag}</span>}
+                          {quoteTag}
                         </div>
                         {m.accountId !== FEEDS && (
                           <Recipients
@@ -558,6 +554,7 @@ export function Reader({ thread, conversation, isOwn: own, bodies, images, dismi
                   <button className={isQuoted(m) ? 'reader-message folded is-quoted' : 'reader-message folded'} aria-expanded={false} onClick={() => toggle(m)} {...marks}>
                     {sender(m, true)}
                     <strong>{senderName(m.from, own)}</strong>
+                    {quoteTag}
                     <span className="snippet">{m.draft ? tag : snippetOf(m)}</span>
                     {!!m.files?.length && <FileCount n={m.files.length} className="folded-files" />}
                     <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : shortDate(m.date)}</time>

@@ -405,6 +405,21 @@ describe('the rest of a conversation the list has not loaded', () => {
   })
 })
 
+describe('a conversation', () => {
+  // As Gmail's All Mail, synced after the inbox: a reply arrives before the mail it answers is in the copy.
+  it('asks the server when the copy lacks a message a reply answers', async () => {
+    host.add('INBOX', [
+      { subject: 'Budget', messageId: '<a@example.com>' },
+      { subject: 'Re: Budget', messageId: '<c@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>' },
+    ])
+    kept(2, { messageId: '<c@example.com>', parents: ['<a@example.com>'] })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    cache.saveFolderList(account.id, [{ path: 'INBOX', role: 'inbox' }])
+    const found = await sourceOf(account.id).conversation('INBOX', { threadId: null, ids: ['<c@example.com>', '<a@example.com>'] })
+    expect(found.map((m) => m.messageId)).toEqual(['<a@example.com>', '<c@example.com>'])
+  })
+})
+
 describe('the mail that books or calls off an event', () => {
   it('is looked for in the copy of an inbox it keeps whole', async () => {
     kept(1, { subject: 'Your flight QR124', messageId: '<qr124@example.com>' })
