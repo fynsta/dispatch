@@ -150,6 +150,8 @@ const has = (haystack: string | null | undefined, needle: string) => hasText(hay
 
 const DATED = new Set(['before', 'after', 'since', 'older_than', 'newer_than'])
 
+export const isDated = (text: string) => tokens(text).some((token) => token.key && DATED.has(token.key))
+
 function onSide({ key, value }: Token, at: Date, now: Date) {
   const date = key?.endsWith('_than') ? ago(value, now) : day(value)
   if (!date) return null

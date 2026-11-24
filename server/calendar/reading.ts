@@ -6,7 +6,7 @@ import { messageOfLink } from '../text/addresses.ts'
 import { knownZone } from '../text/zones.ts'
 import { DAY_MS, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
-import { matchesEvent } from '../query.ts'
+import { isDated, matchesEvent } from '../query.ts'
 import { notesToMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
 import { MONTH } from './span.ts'
@@ -55,8 +55,6 @@ function eventsOf({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href'
   return events
 }
 
-const timed = (query: string) => /(^|\s)-?(before|after|since|older_than|newer_than):/i.test(query)
-
 export type Found = Parameters<typeof shape>[0] & { start_ms?: number; end_ms?: number; startMs?: number; endMs?: number }
 
 export function search(query: string, now = new Date(), { except = [] } = ({} as { except?: string[] })) {
@@ -71,6 +69,7 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
   const names = new Map(list().map((c) => [c.id, c.name]))
   const matches = (event: Described, o: Found, calendar: string) =>
     matchesEvent(query, { ...event, calendar: names.get(calendar), start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
+  const dated = isDated(query)
   const coming: Found[] = []
   const past: Found[] = []
   const resources = (data().prepare('SELECT calendar, href, ics FROM resources').all() as Pick<ResourceRow, 'calendar' | 'href' | 'ics'>[])
@@ -81,7 +80,7 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
         occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
         occurrencesOfResource(resource, Math.min(keptSpan.from, now.getTime() - LOOKED), Math.max(keptSpan.to, now.getTime() + LOOKED), sources).filter((o) => o.uid === event.uid)
       if (!all.length) continue
-      const hits = timed(query) ? all.filter((o) => matches(event, o, resource.calendar)) : matches(event, all[0], resource.calendar) ? all : []
+      const hits = dated ? all.filter((o) => matches(event, o, resource.calendar)) : matches(event, all[0], resource.calendar) ? all : []
       const next = hits.find((o) => (o.end_ms ?? o.endMs as number) > now.getTime())
       if (next) coming.push(next)
       else if (hits.length) past.push((hits.at(-1) as Found))
