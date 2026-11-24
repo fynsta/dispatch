@@ -114,6 +114,13 @@ export function useNavigation({ together, calendar, sections, besideList }: {
     if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
   }
 
+  function submitSearch(text: string) {
+    const question = text.trim().match(/^\?\s*(.+)/)?.[1]
+    if (question) return void searchAsSaid(question)
+    searchTyped(text.trim())
+    blurSearch()
+  }
+
   function searchAll(query: string) {
     setSearchText(query)
     searchTyped(query)
@@ -147,7 +154,7 @@ export function useNavigation({ together, calendar, sections, besideList }: {
   }
 
   return {
-    asking, searching, searchFor, showLabel, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped,
+    asking, searching, searchFor, showLabel, goTo, openSearch, openFound, openEvent, closeSearch, submitSearch,
     searchAll, cycleInbox, inboxFor, openAlone, openMail,
   }
 }

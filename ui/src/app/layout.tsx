@@ -215,7 +215,7 @@ function headerTools(scope: AppLayoutScope) {
   const { view, search, searchText, setSearchText } = scope.looking
   const { openThread, alone, index, threads, unloaded, step, hasMore } = scope.list
   const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
-  const { asking, searchAsSaid, searchTyped, closeSearch } = scope.nav
+  const { asking, submitSearch, closeSearch } = scope.nav
   const { linkHere } = scope.windows
   const { setOverlay } = scope.screen
   const { personThread } = people
@@ -260,12 +260,7 @@ function headerTools(scope: AppLayoutScope) {
               shown={shownSaved}
               savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
               saveKey={k('save-search')}
-              onSubmit={(text = searchText) => {
-                const question = text.trim().match(/^\?\s*(.+)/)?.[1]
-                if (question) return void searchAsSaid(question)
-                searchTyped(text.trim())
-                ;(document.activeElement as HTMLElement)?.blur()
-              }}
+              onSubmit={(text = searchText) => submitSearch(text)}
               onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}
               onSave={saveSearch}
               onSplit={splittable(view) && !inContacts && !shownSaved?.split && (search || searchText.trim()) ? () => splitOff((searchText || search).trim()) : undefined}
