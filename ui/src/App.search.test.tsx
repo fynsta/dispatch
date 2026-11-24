@@ -21,7 +21,7 @@ describe('search and the palette', () => {
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     expect(searchField()).toBeNull()
     press('/')
-    expect(searchField()).toHaveAttribute('placeholder', 'Search events and mail')
+    expect(searchField()).toHaveAttribute('placeholder', 'Mail, events, tasks and people: from:, is:unread… or ? and words')
     searchField()!.blur()
     press('Escape')
     expect(searchField()).toBeNull()
@@ -75,6 +75,23 @@ describe('search and the palette', () => {
       expect(server.requests('POST move')).toEqual([])
       press('o')
       await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
+    })
+
+    it('searches the scope Tab picks in an empty field', async () => {
+      await start(withLunch())
+      press('/')
+      const scope = () => screen.getByRole('button', { name: /^Search in/ })
+      expect(scope()).toHaveTextContent('All')
+      fireEvent.keyDown(searchField()!, { key: 'Tab' })
+      expect(scope()).toHaveTextContent('Mail')
+      fireEvent.keyDown(searchField()!, { key: 'Tab' })
+      fireEvent.keyDown(searchField()!, { key: 'Tab' })
+      expect(scope()).toHaveTextContent('Tasks')
+      fireEvent.keyDown(searchField()!, { key: 'Tab', shiftKey: true })
+      fireEvent.keyDown(searchField()!, { key: 'Tab' })
+      await userEvent.type(searchField()!, 'lunch{Enter}')
+      await waitFor(() => expect(rowNames()).toEqual([expect.stringMatching(/^Book lunch with Anna/)]))
+      expect(screen.getByRole('button', { name: /^1 Tasks$/ })).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('orders them as the menu says, and keeps the choice', async () => {
@@ -257,6 +274,8 @@ describe('search and the palette', () => {
   it("suggests Gmail's syntax, and ? and words", async () => {
     await start()
     press('/')
+    expect(searchField()).toHaveAttribute('placeholder', 'Mail, events, tasks and people: from:, is:unread… or ? and words')
+    fireEvent.keyDown(searchField()!, { key: 'Tab' })
     expect(searchField()).toHaveAttribute('placeholder', 'Search mail, as in Gmail: from:, is:unread… or ? and words')
   })
 

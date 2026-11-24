@@ -176,7 +176,7 @@ describe('from the Mac app', () => {
     emit({ type: 'command', id: 'palette' })
     expect(document.querySelector('.palette')).toBeNull()
     emit({ type: 'command', id: 'search' })
-    expect(screen.getByPlaceholderText(/Search/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Search' })).toBeInTheDocument()
     emit({ type: 'command', id: 'compose' })
     await waitFor(() => expect(field('Subject')).toHaveValue(''))
   })

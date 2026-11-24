@@ -1,9 +1,11 @@
-import { BookmarkPlus, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
+import { BookmarkPlus, ChevronDown, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { Action } from '../components/Action'
+import { below, useContextMenu } from '../components/ContextMenu'
+import { SCOPE_LABELS, SCOPES, scopeAfter, type Scope } from '../search/results'
 import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 import type { Contact } from '../../../server/api/people.js'
@@ -25,13 +27,16 @@ type Props = {
   onSave: () => void
   onSplit?: () => void
   onClose: () => void
+  /** What the search looks through, shown at the field's start; Tab in the empty field picks the next, ⇧Tab the one before. */
+  scope?: { scope: Scope; onScope: (scope: Scope) => void }
 }
 
 type Item = { kind: 'complete'; completion: Completion } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
 const HEADS = { complete: null, saved: phrase('Saved'), recent: phrase('Recent') }
 
-export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose }: Props) {
+export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose, scope }: Props) {
   const id = useId()
+  const scopeMenu = useContextMenu()
   const [focused, setFocused] = useState(true)
   const [at, setAt] = useState(-1)
   const [people, setPeople] = useState<Contact[] | null>(null)
@@ -73,6 +78,23 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
       }}
     >
       <Search size={17} />
+      {scope && (
+        <button
+          type="button"
+          className="search-scope"
+          aria-haspopup="menu"
+          aria-label={t('Search in {scope}', { scope: t(SCOPE_LABELS[scope.scope]) })}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            const { x, y } = below(e.currentTarget)
+            scopeMenu.openAt(x, y, SCOPES.map((s) => ({ id: `scope-${s}`, label: t(SCOPE_LABELS[s]), group: '', checked: s === scope.scope, run: () => scope.onScope(s) })))
+          }}
+        >
+          {t(SCOPE_LABELS[scope.scope])}
+          <ChevronDown size={12} aria-hidden />
+        </button>
+      )}
+      {scopeMenu.menu}
       <input
         autoFocus
         role="combobox"
@@ -90,6 +112,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         onKeyDown={(e) => {
           if (composingKey(e)) return
           if (e.key === 'Escape') return picked ? setAt(-1) : onClose()
+          if (e.key === 'Tab' && scope && !text) return (e.preventDefault(), scope.onScope(scopeAfter(scope.scope, e.shiftKey ? -1 : 1)))
           if (e.key === 'Tab' && !e.shiftKey) {
             const completion = picked?.kind === 'complete' ? picked : items.find((i) => i.kind === 'complete')
             if (completion) (e.preventDefault(), choose(completion))

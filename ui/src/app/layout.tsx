@@ -1,6 +1,8 @@
 import { ArrowLeft, ArrowRight, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t } from '../i18n'
+import { phrase } from '../../../server/text/i18n.ts'
+import type { Scope } from '../search/results'
 import { CalendarView } from '../calendar/CalendarView'
 import { focusedWindow } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
@@ -156,6 +158,14 @@ function windowBar(scope: AppLayoutScope) {
   )
 }
 
+const PLACEHOLDERS: Record<Scope, string> = {
+  all: phrase('Mail, events, tasks and people: from:, is:unread… or ? and words'),
+  mail: phrase('Search mail, as in Gmail: from:, is:unread… or ? and words'),
+  calendar: phrase('Search events: title:, in:, before:…'),
+  tasks: phrase('Search tasks: is:open, in:, before:…'),
+  people: phrase('Search people by name, address or organisation'),
+}
+
 const sidebarSwitch = (scope: AppLayoutScope) => actionButton(scope, 'sidebar', scope.side.sidebar.hidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />)
 
 function searchBox(scope: AppLayoutScope) {
@@ -164,17 +174,17 @@ function searchBox(scope: AppLayoutScope) {
   const { openThread } = scope.list
   const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
   const { asking, submitSearch, closeSearch } = scope.nav
-  const { lone, inFeeds, inContacts, section } = scope
+  const { lone, inFeeds, inContacts, section, results } = scope
   if (lone) return <span />
   if (section === 'tasks' || (section === 'people' && !openThread)) return <HeadSlot place="search" />
-  const where = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail')
-  if (searchText === null) return <SearchButton label={where} keys={k('search')} onOpen={actionOf('search', scope).run} />
+  if (searchText === null) return <SearchButton label={inFeeds ? t('Search feeds') : t('Search')} keys={k('search')} onOpen={actionOf('search', scope).run} />
   return (
     <SearchField
       text={searchText}
       onText={setSearchText}
       asking={asking}
-      placeholder={section === 'mail' ? t('Search mail, as in Gmail: from:, is:unread… or ? and words') : where}
+      placeholder={inFeeds ? t('Search feeds') : t(PLACEHOLDERS[results.scope])}
+      scope={inFeeds ? undefined : { scope: results.scope, onScope: results.setScope }}
       searches={searches}
       recent={settings.recentSearches ?? []}
       shown={shownSaved}
@@ -627,5 +637,5 @@ type AppLayoutScope = SidebarScope &
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
-    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
+    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

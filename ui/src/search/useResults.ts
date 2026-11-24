@@ -16,7 +16,10 @@ export function useResults({ list, found, search, order, onOpen }: { list: Listi
   const now = useNow()
   const [scope, setScope] = useState<Scope>('all')
   const [otherId, setOtherId] = useState<string | null>(null)
-  useEffect(() => (setOtherId(null), setScope('all')), [search])
+  useEffect(() => {
+    setOtherId(null)
+    if (!search) setScope('all')
+  }, [search])
 
   const all = useMemo(() => (search ? ranked(othersOf(found), search, order, now) : []), [found, search, order, now])
   const others = useMemo(() => all.filter((o) => shows(scope, o.kind)), [all, scope])

@@ -2,10 +2,9 @@ import { ChevronDown } from 'lucide-react'
 import { t } from '../i18n'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { phrase } from '../../../server/text/i18n.ts'
-import { SCOPES, type Scope } from './results'
+import { SCOPE_LABELS, SCOPES, type Scope } from './results'
 import type { SearchOrder } from '../../../server/api/settings.js'
 
-const SCOPE_LABELS: Record<Scope, string> = { all: phrase('All'), mail: phrase('Mail'), calendar: phrase('Events'), tasks: phrase('Tasks'), people: phrase('People') }
 const ORDERS: Record<SearchOrder, string> = { best: phrase('Best match'), newest: phrase('Newest'), oldest: phrase('Oldest') }
 
 /** Over a search's results: a chip for each kind found, with how many, which shows only that kind; and their order. */
