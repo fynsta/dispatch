@@ -14,11 +14,26 @@ import { mailEntry, mailId, ranked, tasksIn, threadsIn, type Entry } from '../li
 import { useEntries } from '../list/useEntries'
 import { foundEntries, inScope, type SearchFound } from '../search/results'
 import { useNow } from '../useNow'
-import type { Cursor, Summary } from '../../../server/api/mail.js'
+import type { Cursor, Page, Summary } from '../../../server/api/mail.js'
 
 type Hold =(ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
 
 const AHEAD = 10
+
+type Order = (a: Summary, b: Summary) => number
+
+const appended = (list: Summary[], more: Summary[], by: Order) => [...list, ...more.filter((m) => !list.some((l) => sameMessage(l, m)))].sort(by)
+
+function refreshed(list: Summary[], page: Page, { loadedTo, byOrder, below, keeps }: { loadedTo: Cursor | null; byOrder: Order; below: Order; keeps: (m: Summary) => boolean }) {
+  const pastLoaded = (m: Summary) => {
+    const last = loadedTo?.[m.accountId] && list.findLast((l) => l.accountId === m.accountId)
+    return Boolean(last && byOrder(last, m) < 0)
+  }
+  const fresh = page.messages.filter((m) => !pastLoaded(m))
+  const end = fresh.at(-1)
+  const unpaged = (m: Summary) => Boolean(end && below(end, m) < 0 && page.cursor?.[m.accountId] != null)
+  return [...fresh, ...list.filter((m) => (unpaged(m) || keeps(m)) && !fresh.some((p) => p.id === m.id))].sort(byOrder)
+}
 
 export function useMailList(view: View, search: string, shown: boolean) {
   const { accounts, accountIds, settings, notify, notifyEach, conversations } = useData()
@@ -120,105 +135,115 @@ export function useMailList(view: View, search: string, shown: boolean) {
 
   const splitsKey = JSON.stringify((settings.searches ?? []).filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
 
-  const loadPage = useCallback(
-    async (mode: 'replace' | 'more' | 'merge' = 'replace') => {
+  const fetchPage = useCallback(
+    async (asked: { oldest?: boolean; deep?: boolean; cursor?: Cursor | null }, started: number) => {
+      const page = await call('GET /api/messages', {
+        account: view.account,
+        folder: view.folder,
+        role: view.role,
+        split: view.split,
+        q: search || undefined,
+        order: (asked.oldest ?? oldestOnTop) ? 'oldest' : order === 'best' ? 'best' : undefined,
+        deep: asked.deep ? '1' : undefined,
+        cursor: asked.cursor ? JSON.stringify(asked.cursor) : undefined,
+      })
+      return { ...page, messages: asLeft(page.messages, started) }
+    },
+    [view, search, splitsKey, oldestOnTop, order],
+  )
+
+  const counted = () => {
+    setHasMore(Boolean(cursor.current || deeperCursor.current))
+    setUnloaded((cursor.current ? left.current.copy : 0) + (deeperCursor.current ? left.current.deeper : 0))
+  }
+  const takeCopy = (page: Page) => ((cursor.current = page.cursor), (left.current.copy = page.left ?? 0), counted())
+  const takeDeeper = (page: Page) => ((deeperCursor.current = page.cursor), (left.current.deeper = page.left ?? 0), counted())
+
+  const whileLoading = useCallback(
+    async (work: (current: () => boolean, started: number) => Promise<void>, failed?: () => void) => {
       const id = ++loadId.current
-      const started = ++ticks.current
+      const current = () => id === loadId.current
       setLoading(true)
-      const deep = mode === 'more' && !cursor.current && deeperCursor.current
-      const newestEnd = mode === 'merge' && oldestOnTop && !cursor.current
-      const shown = (list: Summary[], m: Summary) => list.some((l) => sameMessage(l, m))
-      const counted = () => {
-        setHasMore(Boolean(cursor.current || deeperCursor.current))
-        setUnloaded((cursor.current ? left.current.copy : 0) + (deeperCursor.current ? left.current.deeper : 0))
-      }
       try {
-        const page = await call('GET /api/messages', {
-          account: view.account,
-          folder: view.folder,
-          role: view.role,
-          split: view.split,
-          q: search || undefined,
-          order: oldestOnTop && !newestEnd ? 'oldest' : order === 'best' ? 'best' : undefined,
-          deep: deep ? '1' : undefined,
-          cursor: deep ? JSON.stringify(deeperCursor.current) : mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
-        })
-        if (id !== loadId.current) return
-        page.messages = asLeft(page.messages, started)
-        const kept = mode === 'replace' && keepOpen.current
+        await work(current, ++ticks.current)
+      } catch (e) {
+        if (!current()) return
+        notify((e as Error).message)
+        failed?.()
+      } finally {
+        if (current()) setLoading(false)
+      }
+    },
+    [notify],
+  )
+
+  const loadFirst = useCallback(() => {
+    const where = listKey(view, search)
+    return whileLoading(
+      async (current, started) => {
+        const page = await fetchPage({}, started)
+        if (!current()) return
+        const kept = keepOpen.current
         if (kept) {
           keepOpen.current = null
           const again = page.messages.find((m) => sameMessage(m, kept))
-          if (again) pendingOpen.current = { id: again.id, where: listKey(view, search) }
+          if (again) pendingOpen.current = { id: again.id, where }
         }
-        if (mode === 'replace') loadedFor.current = listKey(view, search)
-        setMessages((list) => {
-          if (mode === 'replace') return page.messages
-          if (deep) return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(newestFirst)
-          if (mode === 'more') return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(byOrder)
-          const readStays = ofFeeds && view.folder === 'unread'
-          const pastCursor = (m: Summary) => {
-            const loaded = cursor.current?.[m.accountId] && list.findLast((l) => l.accountId === m.accountId)
-            return Boolean(loaded && byOrder(loaded, m) < 0)
-          }
-          const merged = page.messages.filter((m) => !pastCursor(m))
-          const last = merged.at(-1)
-          const below = newestEnd ? newestFirst : byOrder
-          const unpaged = (m: Summary) => Boolean(last && below(last, m) < 0 && page.cursor?.[m.accountId] != null)
-          const stays = (m: Summary) => unpaged(m) || (readStays && m.seen) || read.current?.messages.some((o) => o.id === m.id)
-          return [...merged, ...list.filter((m) => stays(m) && !merged.some((p) => p.id === m.id))].sort(byOrder)
-        })
-        if (deep) {
-          deeperCursor.current = page.cursor
-          left.current.deeper = page.left ?? 0
-          counted()
-        } else if (mode !== 'merge') {
-          cursor.current = page.cursor
-          left.current.copy = page.left ?? 0
-          if (mode === 'replace') deeperCursor.current = null
-          counted()
-        }
+        loadedFor.current = where
+        setMessages(page.messages)
+        deeperCursor.current = null
+        takeCopy(page)
         notifyEach(page.errors)
-        if (page.deeper && mode === 'replace') {
-          const deeper = await call('GET /api/messages', { account: view.account, folder: view.folder, role: view.role, q: search, deep: '1' })
-          if (id !== loadId.current) return
-          deeper.messages = asLeft(deeper.messages, started)
-          setMessages((list) => [...list, ...deeper.messages.filter((m) => !shown(list, m))].sort(newestFirst))
-          deeperCursor.current = deeper.cursor
-          left.current.deeper = deeper.left ?? 0
-          counted()
-          notifyEach(deeper.errors)
-        }
-      } catch (e) {
-        if (id !== loadId.current) return
-        notify((e as Error).message)
-        if (mode === 'replace') loadedFor.current = listKey(view, search)
-      } finally {
-        if (id === loadId.current) setLoading(false)
-      }
-    },
-    [view, search, notify, notifyEach, splitsKey, oldestOnTop],
-  )
-  const load = useCallback(
-    async (mode: 'replace' | 'more' | 'merge' = 'replace'): Promise<void> => {
-      if (mode === 'merge' && replacing.current) {
-        while (replacing.current) await replacing.current
-        return latestLoad.current('merge')
-      }
-      if (mode !== 'replace') return loadPage(mode)
-      const loading = loadPage(mode)
-      replacing.current = loading
-      await loading
-      if (replacing.current === loading) replacing.current = null
-    },
-    [loadPage],
-  )
-  const latestLoad = useRef(load)
-  latestLoad.current = load
+        if (!page.deeper) return
+        const deeper = await fetchPage({ deep: true }, started)
+        if (!current()) return
+        setMessages((list) => appended(list, deeper.messages, newestFirst))
+        takeDeeper(deeper)
+        notifyEach(deeper.errors)
+      },
+      () => void (loadedFor.current = where),
+    )
+  }, [whileLoading, fetchPage, notifyEach, view, search])
+
+  const loadNext = useCallback(() => {
+    const deep = !cursor.current && Boolean(deeperCursor.current)
+    return whileLoading(async (current, started) => {
+      const page = await fetchPage(deep ? { deep, cursor: deeperCursor.current } : { cursor: cursor.current }, started)
+      if (!current()) return
+      setMessages((list) => appended(list, page.messages, deep ? newestFirst : byOrder))
+      ;(deep ? takeDeeper : takeCopy)(page)
+      notifyEach(page.errors)
+    })
+  }, [whileLoading, fetchPage, notifyEach, byOrder])
+
+  const refreshPage = useCallback(() => {
+    const newestEnd = oldestOnTop && !cursor.current
+    const keeps = (m: Summary) => (ofFeeds && view.folder === 'unread' && m.seen) || Boolean(read.current?.messages.some((o) => o.id === m.id))
+    return whileLoading(async (current, started) => {
+      const page = await fetchPage({ oldest: oldestOnTop && !newestEnd }, started)
+      if (!current()) return
+      setMessages((list) => refreshed(list, page, { loadedTo: cursor.current, byOrder, below: newestEnd ? newestFirst : byOrder, keeps }))
+      notifyEach(page.errors)
+    })
+  }, [whileLoading, fetchPage, notifyEach, byOrder, oldestOnTop, ofFeeds, view])
+
+  const reload = useCallback(async () => {
+    const loading = loadFirst()
+    replacing.current = loading
+    await loading
+    if (replacing.current === loading) replacing.current = null
+  }, [loadFirst])
+  const refresh = useCallback(async (): Promise<void> => {
+    if (!replacing.current) return refreshPage()
+    while (replacing.current) await replacing.current
+    return latest.current.refresh()
+  }, [refreshPage])
+  const latest = useRef({ reload, refresh })
+  latest.current = { reload, refresh }
 
   const loadMore = useCallback(() => {
-    if (!loading) load('more')
-  }, [load, loading])
+    if (!loading) loadNext()
+  }, [loadNext, loading])
 
   useEffect(() => {
     if (ofFeeds) call('POST /api/feeds/open', { path: view.folder || 'INBOX' }).catch(() => {})
@@ -242,14 +267,14 @@ export function useMailList(view: View, search: string, shown: boolean) {
     cursor.current = null
     deeperCursor.current = null
     if (pendingOpen.current && pendingOpen.current.where !== where) pendingOpen.current = null
-    load().then(hideSplash)
-  }, [accountIds, view, search, load, seen])
+    reload().then(hideSplash)
+  }, [accountIds, view, search, reload, seen])
 
   const hidden = useRef(false)
   useEffect(() => {
     if (!shown) return void (hidden.current = true)
     setSeen(true)
-    if (hidden.current && seen && !search) load('merge')
+    if (hidden.current && seen && !search) refresh()
     hidden.current = false
   }, [shown])
 
@@ -408,8 +433,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
     selectedLeftAt: selection.selectedLeftAt,
     listBeside,
     hold,
-    load,
-    latestLoad,
+    reload,
+    refresh,
+    latest,
     loadMore,
     targets,
     targetTasks,

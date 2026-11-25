@@ -40,7 +40,7 @@ export function useTriage({
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, makeFolder, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole, viewKey, latestView } = useView()
-  const { latestLoad, load, hold, threads, all: bulk, index, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, alone, close } = useList()
+  const { latest, reload, hold, threads, all: bulk, index, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, alone, close } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
   const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   const canOpen = desktop
@@ -105,7 +105,7 @@ export function useTriage({
         if (!undo) return notify(t('That can’t be undone.'))
         await call('POST /api/drafts/undelete', { undo })
         notify(tn(gone.length, 'Draft back in Drafts', '{n} drafts back in Drafts'))
-        if (viewRole === 'drafts') latestLoad.current('merge')
+        if (viewRole === 'drafts') latest.current.refresh()
         refreshUnread()
       },
     })
@@ -114,7 +114,7 @@ export function useTriage({
       await request
     } catch (e) {
       notify((e as Error).message)
-      load()
+      reload()
     }
     refreshUnread()
   }
@@ -157,7 +157,7 @@ export function useTriage({
       ? call('POST /api/snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
       : muting
         ? call('POST /api/mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
-            .then((r) => (mailingList && latestLoad.current('merge'), r))
+            .then((r) => (mailingList && latest.current.refresh(), r))
             .finally(refreshMuted)
         : call('POST /api/move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
     hold(ids, null, request)
@@ -176,7 +176,7 @@ export function useTriage({
           setMessages((ms) => [...ms.filter((m) => !back.some((b) => b.id === m.id)), ...back].sort(newestFirst))
           if (back[0]) selectMessage(back[0].id)
           else if (staying[0]) selectThread(staying[0])
-          if (back.length < restored.length) latestLoad.current('merge')
+          if (back.length < restored.length) latest.current.refresh()
         }
         notify(tn(list.length, 'Moved back', '{n} moved back'))
         refreshUnread()
@@ -190,7 +190,7 @@ export function useTriage({
       if (snoozing && list.some((t) => !folders[t.accountId]?.some((f) => f.role === 'snoozed'))) refreshFolders().catch(() => {})
     } catch (e) {
       notify((e as Error).message)
-      load()
+      reload()
     }
     refreshUnread()
   }
@@ -215,7 +215,7 @@ export function useTriage({
         await request
       } catch (e) {
         notify((e as Error).message)
-        load()
+        reload()
         set = false
       }
       if (name === 'seen') refreshUnread()

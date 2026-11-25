@@ -49,55 +49,16 @@ export async function personOf(address: string) {
   const saved = Boolean(contact)
   const others = addressesOfProfile(address, profile, own).filter((a) => a !== address)
   const theirs = new Set([address, ...others])
-  const seen = new Set()
-  const messages = accounts
-    .flatMap((account) => {
-      const skip = cached.leftOut(account.id)
-      return [...theirs].flatMap((a) => cachePages.withAddress(account.id, a, skip))
-    })
-    .filter((m) => !m.draft && !seen.has(`${m.accountId} ${m.messageId ?? m.id}`) && seen.add(`${m.accountId} ${m.messageId ?? m.id}`))
-    .sort((a, b) => b.date.localeCompare(a.date))
+  const messages = messagesWith(accounts, theirs)
   const isThem = (p?: { address?: string }) => theirs.has(p?.address?.toLowerCase() as string)
+  const isOwn = (p?: { address?: string }) => own.has(p?.address?.toLowerCase())
   const fromThem = messages.filter((m) => isThem(m.from))
-  const fromYou = messages.filter((m) => own.has(m.from?.address?.toLowerCase()))
-  const used = [...theirs]
-    .map((a) => ({ address: a, last: messages.find((m) => m.from?.address?.toLowerCase() === a || m.to.some((p) => p.address?.toLowerCase() === a))?.date ?? null }))
-    .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
-  const newest = fromThem[0]
-  const waiting =
-    newest &&
-    !newest.bulk &&
-    !newest.answered &&
-    newest.date > (fromYou[0]?.date ?? '') &&
-    newest.to.some((p) => own.has(p.address?.toLowerCase())) &&
-    !marked()(newest.accountId, newest.messageId)
-      ? cached.inInbox(newest.accountId, newest.messageId)
-      : null
-
-  const conversations = []
-  for (const group of conversationsOf(messages.filter((m) => !m.meeting), (m) => m.accountId)) {
-    conversations.push({
-      latest: group[0],
-      count: group.length,
-      threadId: group[0].threadId,
-      ids: [...new Set<string>(group.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))],
-    })
-    if (conversations.length === CONVERSATIONS) break
-  }
-  const files = messages
-    .flatMap((m) => m.files.map((f: { name: string; size: number; type: string }) => ({ ...f, date: m.date, fromYou: own.has(m.from?.address?.toLowerCase()), message: strip(m) })))
-    .slice(0, FILES)
-
-  const known = (await groupAddresses().catch(() => [])).find((g) => g.address === address)
-  const members = known ? await groupMembers(address).catch(() => null) : null
-  const allowing = known && !members ? await membersAllowed(address).catch(() => null) : null
-  const group = known && {
-    kind: known.kind,
-    size: members?.length ?? known.size,
-    members: members?.slice(0, MEMBERS) ?? null,
-    you: members ? members.some((m) => own.has(m.address)) : null,
-    ...(allowing && !allowing.allowed && { allow: allowing.account }),
-  }
+  const fromYou = messages.filter((m) => isOwn(m.from))
+  const used = lastUsed(theirs, messages)
+  const waiting = waitingFrom(fromThem[0], fromYou[0], isOwn)
+  const conversations = recentConversations(messages)
+  const files = filesIn(messages, isOwn)
+  const { known, group } = await groupOf(address, own)
 
   const relay = many(fromThem.map((m) => m.from.name))
   const bulk = fromThem.length > 0 && fromThem.every((m) => m.bulk)
@@ -130,9 +91,66 @@ export async function personOf(address: string) {
     whereabouts: relay || group ? null : (whereabouts([address])[address] ?? null),
     conversations: conversations.map((c) => ({ ...c, latest: strip(c.latest) })),
     files,
-    group: group || null,
+    group,
     syncing: accounts.some((a) => !cached.isCopied(a.id)),
   }
+}
+
+type Kept = ReturnType<typeof cachePages.withAddress>[number]
+type Owned = (p?: { address?: string }) => boolean
+
+function messagesWith(accounts: Pick<Account, 'id'>[], theirs: Set<string>) {
+  const seen = new Set<string>()
+  const once = (m: Kept) => {
+    const key = `${m.accountId} ${m.messageId ?? m.id}`
+    return !seen.has(key) && Boolean(seen.add(key))
+  }
+  return accounts
+    .flatMap((account) => [...theirs].flatMap((a) => cachePages.withAddress(account.id, a, cached.leftOut(account.id))))
+    .filter((m) => !m.draft && once(m))
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
+
+const lastUsed = (theirs: Set<string>, messages: Kept[]) =>
+  [...theirs]
+    .map((a) => ({ address: a, last: messages.find((m) => m.from?.address?.toLowerCase() === a || m.to.some((p) => p.address?.toLowerCase() === a))?.date ?? null }))
+    .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
+
+function waitingFrom(newest: Kept | undefined, yours: Kept | undefined, isOwn: Owned) {
+  const waits = newest && !newest.bulk && !newest.answered && newest.date > (yours?.date ?? '') && newest.to.some(isOwn) && !marked()(newest.accountId, newest.messageId)
+  return waits ? cached.inInbox(newest.accountId, newest.messageId) : null
+}
+
+function recentConversations(messages: Kept[]) {
+  const conversations = []
+  for (const group of conversationsOf(messages.filter((m) => !m.meeting), (m) => m.accountId)) {
+    conversations.push({
+      latest: group[0],
+      count: group.length,
+      threadId: group[0].threadId,
+      ids: [...new Set<string>(group.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))],
+    })
+    if (conversations.length === CONVERSATIONS) break
+  }
+  return conversations
+}
+
+const filesIn = (messages: Kept[], isOwn: Owned) =>
+  messages.flatMap((m) => m.files.map((f: { name: string; size: number; type: string }) => ({ ...f, date: m.date, fromYou: isOwn(m.from), message: strip(m) }))).slice(0, FILES)
+
+async function groupOf(address: string, own: Addresses) {
+  const known = (await groupAddresses().catch(() => [])).find((g) => g.address === address)
+  if (!known) return { known, group: null }
+  const members = await groupMembers(address).catch(() => null)
+  const allowing = members ? null : await membersAllowed(address).catch(() => null)
+  const group = {
+    kind: known.kind,
+    size: members?.length ?? known.size,
+    members: members?.slice(0, MEMBERS) ?? null,
+    you: members ? members.some((m) => own.has(m.address)) : null,
+    ...(allowing && !allowing.allowed && { allow: allowing.account }),
+  }
+  return { known, group }
 }
 
 export async function contactsOf({ senders = false } = {}) {

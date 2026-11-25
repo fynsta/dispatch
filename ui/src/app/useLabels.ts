@@ -28,7 +28,7 @@ export function useLabels({
   const { folders, makeFolder, notify, k, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
   const { view, viewKey, latestView } = useView()
-  const { latestLoad, load, hold, setMessages, selectThread, setChecked, setConversation, openThread, openConversation } = useList()
+  const { latest, reload, hold, setMessages, selectThread, setChecked, setConversation, openThread, openConversation } = useList()
 
   const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
   const shownLabels = (accountId: string, paths: string[]) => paths.map((path) => ({ name: path, color: shownColor(folderAt(folders, { account: accountId, folder: path })?.color) }))
@@ -95,7 +95,7 @@ export function useLabels({
           const back = JSON.parse(key) as Relabelling
           if (back.add.length || back.remove.length) await settled(applyLabels(threads, back).request)
         }
-        if (leaving && latestView.current === labelledIn) latestLoad.current('merge')
+        if (leaving && latestView.current === labelledIn) latest.current.refresh()
         notify(several ? t('{n} conversations labelled as before', vars) : t('Labelled as before'))
       },
     })
@@ -118,7 +118,7 @@ export function useLabels({
       await request
     } catch (e) {
       notify((e as Error).message)
-      load()
+      reload()
     }
   }
 

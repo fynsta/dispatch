@@ -101,7 +101,7 @@ function Main() {
   const list = lists[listOf(section)]
   const {
     selectThread, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
-    current, listBeside, load,
+    current, listBeside, reload, refresh: refreshList,
   } = list
   const appearance = settings.appearance ?? {}
   const openedOut = useOpenedOut({
@@ -186,10 +186,10 @@ function Main() {
     const timer = setInterval(() => {
       refreshUnread()
       refreshScheduled()
-      if (!search) load('merge')
+      if (!search) refreshList()
     }, 60_000)
     return () => clearInterval(timer)
-  }, [search, load, refreshUnread, refreshScheduled])
+  }, [search, refreshList, refreshUnread, refreshScheduled])
 
   useServerEvents({
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
@@ -249,7 +249,7 @@ function Main() {
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
   const history = useHistory()
 
-  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, inFeeds, setView, show, load, bodies })
+  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, inFeeds, setView, show, reload, bodies })
 
   const triage = useTriage({
     open,
@@ -269,7 +269,7 @@ function Main() {
 
   async function refresh() {
     if (inFeeds) await call('POST /api/feeds/refresh', { path: view.folder || 'INBOX' }).catch((e) => notify(e.message))
-    load(reading ? 'merge' : 'replace')
+    ;(reading ? refreshList : reload)()
     refreshUnread()
     if (inFeeds) refreshFolders().catch(() => {})
   }
@@ -285,9 +285,9 @@ function Main() {
   const runShortcut = (id: string): boolean => shortcut(id, scope)
 
   const windows = windowLinks({ ...shared, view, search, current, section, sections })
-  const outboxOps = outboxActions({ ...shared, outbox, scheduled, reminders: data.reminders, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
+  const outboxOps = outboxActions({ ...shared, outbox, scheduled, reminders: data.reminders, refreshOutbox, refreshScheduled, editScheduled, reload: refreshList })
 
-  const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, pickImport, exportFolder })
+  const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, reload, importFolder, pickImport, exportFolder })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
 

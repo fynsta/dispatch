@@ -28,7 +28,7 @@ export function feedActions({
   inFeeds,
   setView,
   show,
-  load,
+  reload,
   bodies,
 }: Shared &
   Pick<Looking, 'view' | 'inFeeds' | 'setView' | 'show'> & {
@@ -37,7 +37,7 @@ export function feedActions({
     refreshUnread: () => void
     sidebar: NonNullable<Settings['sidebar']>
     saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
-    load: () => void
+    reload: () => void
     bodies: Bodies
   }) {
   const feedAt = (path: string) => folderAt(folders, { account: FEEDS, folder: path })
@@ -88,7 +88,7 @@ export function feedActions({
       return notify((e as Error).message)
     }
     if (!uids.length) return notify(t('Nothing unread in {feed}', { feed: name }))
-    const after = () => (refreshUnread(), inFeeds && load())
+    const after = () => (refreshUnread(), inFeeds && reload())
     after()
     remember({
       run: async () => {
@@ -125,7 +125,7 @@ export function feedActions({
       await call('PATCH /api/feeds/:id', { id: feed.path }, { articles: on })
       bodies.outdateFeed(feed.path)
       await refreshFolders()
-      if (inFeeds) load()
+      if (inFeeds) reload()
       notify(on ? t('Showing whole articles in {feed}', { feed: feed.name }) : t('Showing only what {feed} sends', { feed: feed.name }))
     } catch (e) {
       notify((e as Error).message)
@@ -201,7 +201,7 @@ export function feedActions({
       await call('PATCH /api/feeds/:id', { id: feed.path }, { url })
       await refreshFolders()
       refreshUnread()
-      if (inFeeds) load()
+      if (inFeeds) reload()
       notify(t('Changed the address of {feed}', { feed: feed.name }))
     })
   }
@@ -276,7 +276,7 @@ export function feedActions({
     } catch (e) {
       return notify((e as Error).message)
     }
-    if (!inFeeds) load()
+    if (!inFeeds) reload()
     await refreshFolders().catch(() => {})
     refreshUnread()
     notify(ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: names[0] }))

@@ -252,7 +252,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { settings, desktop, setSettings, saveSettings, identities, bodies, refreshAccounts, refreshFolders, refreshUnread } = scope.data
   const { overlay, setOverlay, openSettings } = scope.screen
   const { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection } = scope.settingsOps
-  const { load } = scope.list
+  const { refresh } = scope.list
   const { bookable } = booking
   const { accounts, inFeeds } = scope
   const { setTouring } = scope.tour
@@ -326,7 +326,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               // Only macOS can open a page without bringing the browser to the front.
               onBehind={desktop.open && mac ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
               onSubscribe={() => setOverlay({ name: 'subscribe' })}
-              onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
+              onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && refresh())}
             />
           )}
           {overlay.section === 'searches' && (

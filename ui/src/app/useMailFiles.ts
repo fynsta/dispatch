@@ -21,8 +21,8 @@ import { mailAccountOf } from './sections'
 import type { Folder, Summary } from '../../../server/api/mail.js'
 
 export function useMailFiles({ reader, images }: { reader: RefObject<ReaderControl | null>; images: Images }) {
-  const { openThread, openConversation, latestLoad } = useList()
-  const reload = () => latestLoad.current('merge')
+  const { openThread, openConversation, latest } = useList()
+  const reload = () => latest.current.refresh()
   const { notify, bodies, desktop, folders, refreshFolders, clearToast } = useData()
   const { view, show } = useView()
   const { setOverlay } = useScreen()

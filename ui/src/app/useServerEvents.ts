@@ -24,7 +24,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
   const lists = useLists()
-  const { load, reading, setConversationAsked } = useList()
+  const { reload, refresh, reading, setConversationAsked } = useList()
   const { viewRole, search, show } = useView()
   const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
@@ -33,14 +33,14 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   const draftsChanged = () => {
     refreshUnread()
-    if (viewRole === 'drafts') load()
+    if (viewRole === 'drafts') reload()
   }
   const mailChanged = () => {
     refreshUnread()
     askGroupAddressesAgain()
     conversations.outdate()
     if (reading) setConversationAsked((n) => n + 1)
-    if (!search) load('merge')
+    if (!search) refresh()
   }
   const catchUp = useRef(() => {})
   catchUp.current = () => {

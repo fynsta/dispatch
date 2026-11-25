@@ -7,7 +7,7 @@ import { everything } from '../mail/everything'
 import type { Moved } from '../../../server/api/mail.js'
 
 export function useBlocking({ listAgain }: { listAgain: () => void }) {
-  const { openThread, setMessages, close, latestLoad } = useList()
+  const { openThread, setMessages, close, latest } = useList()
   const { refreshSettings, notify } = useData()
   const { remember } = useScreen()
 
@@ -32,7 +32,7 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
           await unblock(address)
           const { undo } = await moved
           if (undo.length) await call('POST /api/restore', { moves: undo })
-          latestLoad.current('merge')
+          latest.current.refresh()
           listAgain()
           notify(t('{name} is no longer blocked', { name }))
         },

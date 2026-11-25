@@ -41,7 +41,7 @@ export function folderActions({
   view,
   setView,
   show,
-  load,
+  reload,
   importFolder,
   pickImport,
   exportFolder,
@@ -53,7 +53,7 @@ export function folderActions({
   view: View
   setView: (view: View) => void
   show: (view: View) => void
-  load: () => void
+  reload: () => void
 }) {
   const foldersChanged = () => Promise.all([refreshFolders(), refreshSettings('sidebar')])
 
@@ -184,7 +184,7 @@ export function folderActions({
         failed.push(`${accountName(account)}: ${(e as Error).message}`)
       }
     }
-    if (view.role === 'trash' || trashes.some(({ account, folder }) => view.account === account.id && view.folder === folder.path)) load()
+    if (view.role === 'trash' || trashes.some(({ account, folder }) => view.account === account.id && view.folder === folder.path)) reload()
     if (failed.length) notify(failed.join(' · '))
     else notify(deleted ? tn(deleted, 'Deleted {n} message in Trash for good', 'Deleted {n} messages in Trash for good') : t('Trash was already empty'))
   }

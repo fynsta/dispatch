@@ -38,7 +38,7 @@ export function useCompose({
   images: Images
   writingAccount: () => string | undefined
 }) {
-  const { current, openThread, openConversation, latestLoad, load, setMessages, setConversationAsked, askSizes } = useList()
+  const { current, openThread, openConversation, latest, reload, setMessages, setConversationAsked, askSizes } = useList()
   const askConversation = () => setConversationAsked((n) => n + 1)
   const { accountOf, folders, settings, notify, notifySent, identities, isOwn, desktop, bodies, refreshScheduled, refreshUnread } = useData()
   const { setOverlay, remember, forget } = useScreen()
@@ -335,7 +335,7 @@ export function useCompose({
           setMessages((ms) => ms.map((m) => marks.reduce((m, [id, mark]) => (m.accountId === draft.accountId && m.messageId === id ? { ...m, [mark]: true } : m), m)))
           if (draft.inReplyTo) askSizes((n) => n + 1)
         }
-        if (draft.saved && viewRole === 'drafts') latestLoad.current()
+        if (draft.saved && viewRole === 'drafts') latest.current.reload()
         if (draft.saved) refreshUnread()
       } catch (e) {
         forget(undo)
@@ -353,7 +353,7 @@ export function useCompose({
       const { id } = await call('POST /api/schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
       notify(t('Scheduled for {time}', { time: describe(at, new Date(), { inSentence: true }) }), true)
-      if (draft.saved && viewRole === 'drafts') latestLoad.current()
+      if (draft.saved && viewRole === 'drafts') latest.current.reload()
     } catch (e) {
       back(draft, (e as Error).message)
     }
@@ -381,7 +381,7 @@ export function useCompose({
     const { saved, kept } = (await stored) ?? {}
     if (kept) notify(computer(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.')), false, 6000)
     else if (saved) notify(t('Saved to Drafts'))
-    if (viewRole === 'drafts') load()
+    if (viewRole === 'drafts') reload()
     refreshUnread()
   }
 
