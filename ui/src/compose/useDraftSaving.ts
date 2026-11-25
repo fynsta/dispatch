@@ -22,7 +22,8 @@ type Scope = {
 }
 
 export function useDraftSaving({ initial, draft, latest, forwarding, signatures, certified, windowed, onClose }: Scope) {
-  const [status, setStatus] = useState('')
+  const [notice, setStatus] = useState('')
+  const [notSaved, setNotSaved] = useState('')
   const saved = useRef(initial.saved)
   const lastSaved = useRef((initial.saved && !initial.newer) || forwarding ? contentOf(initial) : '')
   const saving = useRef(Promise.resolve())
@@ -67,7 +68,7 @@ export function useDraftSaving({ initial, draft, latest, forwarding, signatures,
       await call('POST /api/drafts/discard', { ...saved.current, ...(kept && { kept }) })
       saved.current = undefined
       lastSaved.current = ''
-      setStatus('')
+      setNotSaved('')
     } catch {}
   }
 
@@ -81,9 +82,9 @@ export function useDraftSaving({ initial, draft, latest, forwarding, signatures,
       try {
         saved.current = await call('POST /api/drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), protect: undefined, saved: saved.current })
         lastSaved.current = content
-        setStatus('')
+        setNotSaved('')
       } catch (e) {
-        if (!kept) setStatus(t('Not saved: {error}', { error: (e as Error).message }))
+        if (!kept) setNotSaved(t('Not saved: {error}', { error: (e as Error).message }))
       } finally {
         savingNow.current = false
       }
@@ -134,5 +135,5 @@ export function useDraftSaving({ initial, draft, latest, forwarding, signatures,
     onClose()
   }
 
-  return { status, setStatus, saved, isEmpty, arrived, going, handOver, close, discard }
+  return { status: notSaved || notice, setStatus, saved, isEmpty, arrived, going, handOver, close, discard }
 }

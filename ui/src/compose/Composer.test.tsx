@@ -1052,6 +1052,17 @@ describe('templates', () => {
     expect(body()).toHaveFocus()
   })
 
+  it('keeps saying the template was saved once the draft saves', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open({ to: 'anna@example.com', subject: 'Prices', text: 'Here they are.' }, { onSaveTemplate: vi.fn(async () => {}) })
+    await userEvent.click(screen.getByRole('button', { name: /Template/ }))
+    await userEvent.keyboard('price list{Enter}')
+    await waitFor(() => expect(status()).toBe('Saved as the template ;price-list'))
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    await waitFor(() => expect(server.requests('POST drafts')[0]?.result).toBeTruthy())
+    expect(status()).toBe('Saved as the template ;price-list')
+  })
+
   it('goes back to writing on Escape, without saving one', async () => {
     const onSaveTemplate = vi.fn(async () => {})
     const { onClose } = open({}, { onSaveTemplate })
