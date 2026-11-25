@@ -5,12 +5,13 @@ import type { View } from '../api/mail.js'
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }
 
-export const isInbox = ({ account, folder, role, q }: View) => !folder && (!role || role === 'inbox') && !q && account !== FEEDS
+export const isInbox = ({ account, folder, role }: Pick<View, 'account' | 'folder' | 'role'>) => !folder && (!role || role === 'inbox') && account !== FEEDS
 
-export const showsInInbox = (view: View, accountId: string, split?: string) => isInbox(view) && (!view.account || view.account === accountId) && (view.split || undefined) === split
+export const showsArrival = (view: View, accountId: string, split?: string) =>
+  isInbox(view) && !view.q && (!view.account || view.account === accountId) && (view.split || undefined) === split
 
 export const splitsOf: (searches: SavedSearch[] | undefined, accountId?: string) => SavedSearch[] = (searches = [], accountId): SavedSearch[] =>
-  searches.filter((s) => s.split && s.query?.trim() && !s.folder && (!s.role || s.role === 'inbox') && (!accountId || !s.account || s.account === accountId))
+  searches.filter((s) => s.split && s.query?.trim() && isInbox(s) && (!accountId || !s.account || s.account === accountId))
 
 export function inboxOf(searches: SavedSearch[] | undefined, accountId: string, id: string | null | undefined, own: string[] = []): Split | null {
   const list = splitsOf(searches, accountId)

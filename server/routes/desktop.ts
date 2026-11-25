@@ -7,7 +7,7 @@ import { accountNamed } from '../system/dispatchLinks.ts'
 import { sourceOf } from '../mail/sources.ts'
 import * as spotlight from '../system/spotlight.ts'
 import { activityOf, webpageOf } from '../system/handoff.ts'
-import { showingList } from '../onScreen.ts'
+import { listShown } from '../onScreen.ts'
 import { t } from '../text/words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { bugReport } from '../system/report.ts'
@@ -132,8 +132,8 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     if (turn === handingOff) desktop.reading({ ...activityOf(account, messageId), webpage })
   })
 
-  app.post('/api/looking', (req, res) => {
-    showingList(req.body.view)
+  app.post('/api/list-shown', (req, res) => {
+    listShown(req.body.view)
     res.json({})
   })
 

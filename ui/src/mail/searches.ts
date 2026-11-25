@@ -1,6 +1,6 @@
 import { suggest } from '../people/suggestions'
 import { has } from '../../../server/text/fold.ts'
-import { splitsOf } from '../../../server/mail/splits.ts'
+import { isInbox, splitsOf } from '../../../server/mail/splits.ts'
 import { sectionOf } from '../app/sections'
 import type { View } from '../app/view'
 import type { Contact } from '../../../server/api/people.js'
@@ -9,7 +9,7 @@ import { phrase } from '../../../server/text/i18n.ts'
 
 export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s.folder, role: s.role })
 
-export const splittable = (view: View) => !view.folder && (!view.role || view.role === 'inbox') && sectionOf(view) === 'mail'
+export const splittable = (view: View) => isInbox(view) && sectionOf(view) === 'mail'
 
 export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] => (splittable(view) ? splitsOf(searches, view.account) : [])
 

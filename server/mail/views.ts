@@ -16,7 +16,7 @@ type Expand = (query: string) => Promise<string>
 type Splitting = (searches?: SavedSearch[]) => Promise<SavedSearch[]>
 
 async function sourcesOf({ account, folder, role, split, q }: View, withSplitMail: Splitting) {
-  const inbox = isInbox({ account, folder, role, q })
+  const inbox = isInbox({ account, folder, role }) && !q
   const searches = inbox ? await withSplitMail(settings().searches) : []
   const splitOf = (source: Source) => (inbox ? inboxOf(searches, source.id, split, 'account' in source ? identities.addressesOf(source.account) : []) : null)
   const byRole = role && !folder && account !== FEEDS

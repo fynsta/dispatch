@@ -16,7 +16,7 @@ import * as schedule from './mail/schedule.ts'
 import { writtenTo } from './mail/written.ts'
 import * as sync from './mail/sync.ts'
 import * as unread from './unread.ts'
-import { listShows } from './onScreen.ts'
+import { arrivalOnScreen } from './onScreen.ts'
 import type { SavedSearch } from './api/settings.js'
 import type { Broadcast } from './events.d.ts'
 import type { Conversation } from './api/mail.js'
@@ -91,7 +91,7 @@ export function startArrivals({
           ...m,
           ...glanceOf(settings(), m, oneByOne && (await foundIn(account, m))),
           vip: isVip(settings(), m.from?.address),
-          ...(listShows(account.id, m.split) && { onScreen: true }),
+          ...(arrivalOnScreen(account.id, m.split) && { onScreen: true }),
         })),
       )
       onNewMail(account, shown, { sound: notified.sound, tone: notified.tone, accounts: listAccounts().length })

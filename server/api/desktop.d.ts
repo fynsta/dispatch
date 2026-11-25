@@ -120,7 +120,7 @@ export type Routes = {
   // The message the front window is reading, for Handoff; without a message, nothing is offered.
   'POST /api/reading': { body: { accountId?: string; messageId?: string | null }; answer: {} }
   // The mail list the front window shows, or null while it shows none; new mail in it is marked `onScreen`.
-  'POST /api/looking': { body: { view: View | null }; answer: {} }
+  'POST /api/list-shown':{ body: { view: View | null }; answer: {} }
   'POST /api/desktop/mail-app': { answer: { mailApp: Desktop['mailApp'] } }
   'POST /api/desktop/login': { body: { on: boolean }; answer: { login: boolean } }
   // `installing` is false when nothing was downloaded to install.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inboxOf, noisyOf, showsInInbox, splitOf, splitsOf } from './splits.ts'
+import { inboxOf, noisyOf, showsArrival, splitOf, splitsOf } from './splits.ts'
 
 const team = { id: 's1', name: 'Team', query: 'from:team.example', split: true, notify: true }
 const news = { id: 's2', name: 'Newsletters', query: 'is:bulk', split: true }
@@ -55,12 +55,12 @@ describe('splitOf', () => {
   })
 })
 
-describe('showsInInbox', () => {
+describe('showsArrival', () => {
   it('shows mail only in the inbox list its split puts it in', () => {
-    expect(showsInInbox({ account: 'a' }, 'a')).toBe(true)
-    expect(showsInInbox({ account: 'a', split: 's1' }, 'a', 's1')).toBe(true)
-    expect(showsInInbox({ account: 'a' }, 'a', 's1')).toBe(false)
-    expect(showsInInbox({ account: 'a', split: 's1' }, 'a')).toBe(false)
-    expect(showsInInbox({ account: 'b' }, 'a')).toBe(false)
+    expect(showsArrival({ account: 'a' }, 'a')).toBe(true)
+    expect(showsArrival({ account: 'a', split: 's1' }, 'a', 's1')).toBe(true)
+    expect(showsArrival({ account: 'a' }, 'a', 's1')).toBe(false)
+    expect(showsArrival({ account: 'a', split: 's1' }, 'a')).toBe(false)
+    expect(showsArrival({ account: 'b' }, 'a')).toBe(false)
   })
 })

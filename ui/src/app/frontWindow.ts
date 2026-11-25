@@ -23,5 +23,5 @@ export function useHandoff(conversation: Summary[] | null | undefined) {
 }
 
 export function useListShown(view: View | null) {
-  useToldWhileInFront(JSON.stringify(view), () => call('POST /api/looking', { view }).catch(() => {}))
+  useToldWhileInFront(JSON.stringify(view), () => call('POST /api/list-shown', { view }).catch(() => {}))
 }
