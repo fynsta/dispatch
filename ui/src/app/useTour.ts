@@ -14,6 +14,7 @@ export function useTour(now: Now) {
     contacts: () => latest.current.contacts,
     search: () => latest.current.search,
     searches: () => latest.current.searches,
+    listing: () => latest.current.listing,
   }
 
   useEffect(() => {

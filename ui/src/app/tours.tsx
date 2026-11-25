@@ -11,7 +11,7 @@ const key = (keys: string) => <Kbd key={keys} keys={keys} />
 const keyed = (pieces: ReactNode[]) => <>{pieces.map((piece, i) => <Fragment key={i}>{piece}</Fragment>)}</>
 const railItem = (name: string) => `.section-rail-item[title^="${name}"]`
 
-function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): TourStep[] {
+function windowTour({ kb, makeDefault, live }: { kb: Kb; makeDefault?: () => void; live: Live }): TourStep[] {
   const selectedAt = () => [...document.querySelectorAll('.list .list-row')].findIndex((row) => row.hasAttribute('data-selected'))
   return [
     {
@@ -19,6 +19,7 @@ function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): 
       title: t('Your inbox'),
       text: keyed(tx('Press {next} and {previous} to go down and up the list. Try it now.', { next: kb('next'), previous: kb('previous') })),
       optional: true,
+      ready: () => !live.listing(),
       watch: () => {
         let from = selectedAt()
         return () => {
@@ -143,6 +144,7 @@ export type Live = {
   contacts: () => number | null
   search: () => string
   searches: () => number
+  listing: () => boolean
 }
 
 const rows = () => [...document.querySelectorAll('.list .list-row')]

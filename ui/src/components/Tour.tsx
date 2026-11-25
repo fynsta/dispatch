@@ -18,7 +18,7 @@ type Box = { left: number; top: number; width: number; height: number }
 
 const PAD = 6
 const OPTIONAL_WAIT = 1500
-const READY_WAIT = 3000
+const READY_WAIT = 10000
 const GAP = 14
 const sameBox = (a: Box | null, b: Box | null | undefined) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
 

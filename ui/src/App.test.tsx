@@ -55,6 +55,18 @@ describe('starting', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('starts the first tour at its first step while a new account’s mail is still coming', async () => {
+    const hello = mail({ subject: 'Hello there', from: anna })
+    const server = new FakeServer({ accounts: [] })
+    server.on('GET messages', () => new Promise((resolve) => setTimeout(() => resolve({ messages: [hello], cursor: null, errors: [] }), 2000)))
+    await start(server)
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'me@example.com' } })
+    fireEvent.submit(screen.getByPlaceholderText('you@example.com'))
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } })
+    fireEvent.submit(screen.getByLabelText('Password'))
+    expect(await screen.findByRole('dialog', {}, { timeout: 4000 })).toHaveTextContent('1 of 6')
+  }, 8000)
+
   it('tours nobody who has an account already, until asked in the palette', async () => {
     await start()
     expect(screen.queryByRole('dialog')).toBeNull()

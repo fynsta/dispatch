@@ -328,6 +328,7 @@ function Main() {
     contacts: people.contacts?.length ?? null,
     search,
     searches: searches.length,
+    listing: list.loading,
   })
 
   const scope: AppScope = {
