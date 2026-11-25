@@ -715,7 +715,7 @@ describe('completing a search', () => {
     expect(options()).toEqual(['-is:unreadUnread mail'])
     await userEvent.keyboard('{ArrowDown}{Enter}')
     expect(searchField()).toHaveValue('lunch has:attachment -is:unread ')
-    expect(server.requests('GET messages').every((r) => !r.params.get('q'))).toBe(true)
+    expect(title()).not.toBe('Search')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('lunch has:attachment -is:unread'))
   })

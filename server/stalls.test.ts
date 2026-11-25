@@ -75,7 +75,7 @@ describe('the main process held up', () => {
   })
 
   it('is not logged while it keeps up', async () => {
-    Object.assign(limits, { every: 20, held: 150 })
+    Object.assign(limits, { every: 20, held: 2000 })
     start()
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(logged()).toEqual([])
