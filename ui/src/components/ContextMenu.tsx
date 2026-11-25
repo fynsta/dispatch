@@ -1,8 +1,8 @@
 import { Check } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { motionAllowed } from '../appearance'
 import { commandRan } from '../focusBack'
+import { useFadeOut } from '../useFadeOut'
 import { ariaKey } from '../keys'
 import { stepOf, stepped } from '../listKeys'
 import { clamp } from '../../../server/numbers.ts'
@@ -20,12 +20,7 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
     if (y + height <= room) setTop(y)
     else setTop(above !== undefined && above - height >= 8 ? above - height : clamp(room - height, 0, y))
   }, [y, above, items.length, Boolean(about)])
-  useLayoutEffect(() => {
-    const menu = ref.current
-    return () => {
-      if (menu) fadeAway(menu)
-    }
-  }, [])
+  useFadeOut(ref)
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -108,16 +103,3 @@ export function below(element: Element): MenuPlace {
 }
 
 export const menuPlace = (e: MouseEvent): MenuPlace => (e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : below(e.currentTarget as Element))
-
-function fadeAway(menu: HTMLElement) {
-  if (!motionAllowed()) return
-  const ghost = menu.cloneNode(true) as HTMLElement
-  const picked = [...menu.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
-  ghost.querySelectorAll('button')[picked]?.classList.add('picked')
-  ghost.classList.add('leaving')
-  ghost.removeAttribute('role')
-  ghost.setAttribute('aria-hidden', 'true')
-  ghost.inert = true
-  document.body.append(ghost)
-  setTimeout(() => ghost.remove(), 200)
-}

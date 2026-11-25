@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field, comp
     const r = el.getBoundingClientRect()
     el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: at ?? r.top + r.height / 2 }))
     await sleep(80)
-    seen.push(`menu opens: ${motion($('.context-menu:not(.leaving)'))}`)
+    seen.push(`menu opens: ${motion($('.context-menu:not(.fading-out)'))}`)
     await sleep(1200)
   }
 
@@ -15,8 +15,8 @@ async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field, comp
   await say('and fades once something is picked', 600)
   let ghost = 'gone at once'
   const watch = new MutationObserver(() => {
-    const el = $('.context-menu.leaving')
-    if (el) ghost = `${getComputedStyle(el).animationName}, lit: ${el.querySelector('.picked')?.firstChild.textContent}`
+    const el = $('.context-menu.fading-out')
+    if (el) ghost = `${getComputedStyle(el).animationName}, lit: ${el.querySelector('.was-focused')?.firstChild.textContent}`
   })
   watch.observe(document.body, { childList: true })
   await click(menuItem('Star'))

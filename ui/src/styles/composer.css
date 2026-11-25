@@ -861,12 +861,7 @@
   animation: pop var(--slow) var(--ease-out);
 }
 
-.context-menu.leaving {
-  pointer-events: none;
-  animation: fade-out 160ms ease-in forwards;
-}
-
-.context-menu button.picked {
+.context-menu button.was-focused {
   background: var(--selected);
 }
 

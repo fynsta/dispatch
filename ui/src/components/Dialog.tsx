@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type FormHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { useFadeOut } from '../useFadeOut'
 import { Action } from './Action'
 
 export const CloseButton = ({ onClick }: { onClick: () => void }) => <Action className="close" icon={<X size={16} />} label={t('Close')} keys="Esc" onClick={onClick} />
@@ -27,6 +28,8 @@ export function Dialog({
   children: ReactNode
 } & Omit<FormHTMLAttributes<HTMLElement>, 'className' | 'children' | 'role' | 'aria-label'>) {
   const box = useRef<HTMLElement>(null)
+  const scrim = useRef<HTMLDivElement>(null)
+  useFadeOut(scrim)
   useEffect(() => {
     if (box.current && !box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true })
   }, [])
@@ -43,7 +46,7 @@ export function Dialog({
   }
 
   return (
-    <div className={high ? 'scrim high' : 'scrim'} onMouseDown={onClose}>
+    <div ref={scrim} className={high ? 'scrim high' : 'scrim'} onMouseDown={onClose}>
       <Tag
         ref={box as never}
         className={`${className} dialog`}

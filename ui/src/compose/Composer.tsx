@@ -22,6 +22,7 @@ import type { Edit } from './rich'
 import { nudgeKey } from './NudgeAsk'
 import { t } from '../i18n'
 import { composerKey, composingKey } from '../keys'
+import { useFadeOut } from '../useFadeOut'
 import { COMPOSING } from '../../../server/keys.ts'
 import { useFind } from './useFind'
 import { useWriteWithAi } from './useWriteWithAi'
@@ -89,6 +90,8 @@ export function Composer(props: Props) {
   const [asking, setAsking] = useState<Asking | null>(null)
   const subject = useRef<HTMLInputElement>(null)
   const body = useRef<RichText | null>(null)
+  const scrim = useRef<HTMLDivElement>(null)
+  useFadeOut(scrim)
   const caret = useRef<[number, number] | null>(null)
   const placed = useRef(Boolean(initial.saved))
 
@@ -277,7 +280,7 @@ export function Composer(props: Props) {
   const waitingFor = queued && (files.uploading.length ? t('Waiting for your {cloud}…', { cloud: files.cloud }) : t('Waiting for the attachments…'))
   const backToText = () => body.current?.focus()
   return (
-    <div className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
+    <div ref={windowed ? undefined : scrim} className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
       <div className={['composer', windowed && 'windowed', files.filesOver && 'taking-files'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
         {!windowed && <ComposerHead subject={draft.subject} onPopOut={onPopOut && popOut} onClose={close} />}
         <ComposerFields
