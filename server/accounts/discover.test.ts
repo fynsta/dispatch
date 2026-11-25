@@ -1,7 +1,7 @@
 import * as dns from 'node:dns/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
-import { discover, googleServers, loginError, microsoftServers, passwordNote } from './discover.ts'
+import { appPasswordNote, discover, googleServers, loginError, microsoftServers } from './discover.ts'
 import { here } from '../text/system.ts'
 import { setLanguage } from '../text/words.ts'
 
@@ -137,13 +137,12 @@ describe('servers by provider', () => {
   })
 })
 
-describe('passwordNote', () => {
-  it('says which hosts take an app password', () => {
-    expect(passwordNote('imap.mail.me.com')).toEqual({ note: expect.stringContaining('app-specific password'), url: 'https://account.apple.com/', appPassword: true })
-    expect(passwordNote('imap.mail.yahoo.com')?.appPassword).toBe(true)
-    expect(passwordNote('imap.gmx.net')?.appPassword).toBeUndefined()
-    expect(passwordNote(' IMAP.GMX.NET ')?.note).toContain('turn on IMAP')
-    expect(passwordNote('imap.example.com')).toBeNull()
+describe('appPasswordNote', () => {
+  it('says which hosts need an app password', () => {
+    expect(appPasswordNote('imap.mail.me.com')).toEqual({ note: expect.stringContaining('app-specific password'), url: 'https://account.apple.com/' })
+    expect(appPasswordNote(' IMAP.MAIL.YAHOO.COM ')?.note).toContain('app password')
+    expect(appPasswordNote('imap.gmx.net')).toBeNull()
+    expect(appPasswordNote('imap.example.com')).toBeNull()
   })
 
   it('comes with what discovery finds', async () => {
@@ -190,10 +189,10 @@ describe('loginError', () => {
     setLanguage('de')
     const gmx = { ...account, email: 'me@gmx.de', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } }
     expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), gmx, 'imap').message).toBe(
-      'imap.gmx.net hat das Passwort für me@gmx.de nicht angenommen. Um GMX mit Dispatch zu nutzen, schalte IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ ein.',
+      'imap.gmx.net hat das Passwort für me@gmx.de nicht angenommen. Prüfe es und ob IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ eingeschaltet ist.',
     )
     expect(loginError(said({ code: 'ENOTFOUND' }), account, 'imap').message).toMatch(/^Es gibt keinen IMAP-Server imap\.example\.com, oder diese[rm]? (Mac|Computer) ist offline\./)
-    expect(passwordNote('imap.mail.yahoo.com')?.note).toMatch(/^Um Yahoo mit Dispatch zu nutzen, erstelle ein App-Passwort/)
+    expect(appPasswordNote('imap.mail.yahoo.com')?.note).toMatch(/^Um Yahoo mit Dispatch zu nutzen, erstelle ein App-Passwort/)
     await expect(discover('nobody')).rejects.toThrow('Gib deine vollständige E-Mail-Adresse ein.')
   })
 

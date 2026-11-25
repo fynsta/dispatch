@@ -29,7 +29,7 @@ export async function discover(email: string): Promise<Discovery> {
   const mxDomain = siteOf(mx[0])
   const known = (await providerServers(domain)) ?? (mxDomain ? await providerServers(mxDomain) : null)
   const imap = known?.imap ?? { host: `imap.${domain}`, port: 993 }
-  const note = passwordNote(imap.host)
+  const note = appPasswordNote(imap.host)
   const service = serviceOf(imap.host)
   return {
     kind: 'password',
@@ -59,8 +59,8 @@ const NOTES: Record<HostId, string> = {
   yahoo: phrase('To use Yahoo with Dispatch, make an app password in your Yahoo account’s security settings.'),
   aol: phrase('To use AOL with Dispatch, make an app password in your AOL account’s security settings.'),
   fastmail: phrase('To use Fastmail with Dispatch, make an app password in Fastmail’s settings, under Privacy & Security.'),
-  gmx: phrase('To use GMX with Dispatch, turn on IMAP in GMX’s mail settings, under POP3 & IMAP.'),
-  webde: phrase('To use WEB.DE with Dispatch, turn on IMAP in WEB.DE’s mail settings, under POP3/IMAP.'),
+  gmx: phrase('Check it, and that IMAP is turned on in GMX’s mail settings, under POP3 & IMAP.'),
+  webde: phrase('Check it, and that IMAP is turned on in WEB.DE’s mail settings, under POP3/IMAP.'),
 }
 
 const hostIdOf = (host: string | undefined) => (Object.keys(HOSTS) as HostId[]).find((id) => HOSTS[id].imap.includes(host?.trim().toLowerCase() ?? ''))
@@ -70,11 +70,11 @@ export function serviceOf(host: string | undefined): HostService | null {
   return id ? { id, name: HOSTS[id].name } : null
 }
 
-export function passwordNote(host: string | undefined) {
+export function appPasswordNote(host: string | undefined) {
   const id = hostIdOf(host)
-  if (!id) return null
-  const { url, appPassword } = HOSTS[id]
-  return { note: t(NOTES[id]), ...(url && { url }), ...(appPassword && { appPassword: true }) }
+  if (!id || !HOSTS[id].appPassword) return null
+  const { url } = HOSTS[id]
+  return { note: t(NOTES[id]), ...(url && { url }) }
 }
 
 export function loginError(error: { code?: string; message?: string; authenticationFailed?: boolean }, account: Pick<NewAccount, 'email' | 'username' | 'imap' | 'smtp'>, which: 'imap' | 'smtp') {
@@ -83,7 +83,8 @@ export function loginError(error: { code?: string; message?: string; authenticat
   const errorText = `${error.code ?? ''} ${error.message ?? ''}`
   const words = (text: string, servers = false) => Object.assign(new Error(computer(text)), { servers })
   if (error.authenticationFailed || error.code === 'EAUTH') {
-    const hint = passwordNote(account.imap.host)?.note ?? t('Check it and the username under Server settings. Some hosts need an app password.')
+    const id = hostIdOf(account.imap.host)
+    const hint = id ? t(NOTES[id]) : t('Check it and the username under Server settings. Some hosts need an app password.')
     return words(t('{host} did not take the password for {user}. {hint}', { host, user: loginOf(account), hint }))
   }
   if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(errorText)) return words(t('There is no {name} server {host}, or this Mac is offline. Check its name under Server settings.', { name, host }), true)

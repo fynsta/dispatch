@@ -404,7 +404,7 @@ describe('accounts', () => {
     await api('settings', { language: 'de' })
     const { body } = await api('accounts', { email: 'me@gmx.de', password: 'wrong', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } })
     await api('settings', { language: 'en' })
-    expect(body.error).toMatch(/^imap\.gmx\.net hat das Passwort für me@gmx\.de nicht angenommen\. Um GMX mit Dispatch zu nutzen/)
+    expect(body.error).toMatch(/^imap\.gmx\.net hat das Passwort für me@gmx\.de nicht angenommen\. Prüfe es und ob IMAP/)
   })
 
   it('adds nothing when the SMTP server does not answer', async () => {
