@@ -44,9 +44,9 @@ export function unreadDot() {
   return nativeImage.createFromBitmap(pixels, { width: size, height: size })
 }
 
-export const trayIcon = (mac: boolean, unread: string) => (!mac ? 'Dispatch.png' : unread ? 'TrayUnreadTemplate.png' : 'TrayTemplate.png')
+export const trayIcon = (unread: string) => (unread ? 'TrayUnreadTemplate.png' : 'TrayTemplate.png')
 
-export function trayItem({ icon, mac, windows, show, address }: { icon: (name: string) => string; mac: boolean; windows: boolean; show: (event?: ServerEvent) => void; address: () => string }) {
+export function trayItem({ icon, appIcon, mac, windows, show, address }: { icon: (name: string) => string; appIcon: string; mac: boolean; windows: boolean; show: (event?: ServerEvent) => void; address: () => string }) {
   let tray: Tray | null = null
   let on = false
   let badged = ''
@@ -60,7 +60,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
   }
 
   function image() {
-    const made = nativeImage.createFromPath(icon(trayIcon(mac, badged)))
+    const made = nativeImage.createFromPath(icon(mac ? trayIcon(badged) : appIcon))
     return mac ? made : made.resize({ width: windows ? 16 : 22 })
   }
 

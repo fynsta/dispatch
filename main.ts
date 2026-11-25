@@ -26,6 +26,7 @@ const headless = process.env.DISPATCH_HEADLESS === '1'
 const mac = process.platform === 'darwin'
 const windows = process.platform === 'win32'
 const icon = (name: string) => fileURLToPath(new URL(`./assets/${name}`, import.meta.url))
+const appIcon = windows ? 'Dispatch.ico' : 'Dispatch.png'
 
 const cliIndex = process.argv.indexOf('--cli')
 if (cliIndex >= 0) {
@@ -111,7 +112,7 @@ function zoomBy(by: number) {
   for (const window of [...mainWindows(), ...drafts.values()]) window.webContents.setZoomLevel(level)
 }
 
-const appWindow = appWindows({ mac, icon: icon('Dispatch.png'), origin: () => origin, openFromMail, zoomLevel: zoom.level, takeKeysFrom: (window) => menu.takeKeysFrom(window) })
+const appWindow = appWindows({ mac, icon: icon(appIcon), origin: () => origin, openFromMail, zoomLevel: zoom.level, takeKeysFrom: (window) => menu.takeKeysFrom(window) })
 
 function openWindow({ id = randomUUID(), link, told = false }: { id?: string; link?: string; told?: boolean } = {}) {
   const previous = foremost && mainWindows().includes(foremost) ? foremost : mainWindows().at(-1)
@@ -176,7 +177,7 @@ function closeDraft(id: string) {
   if (window && !window.isDestroyed()) window.destroy()
 }
 
-const tray = trayItem({ icon, mac, windows, show, address: () => origin })
+const tray = trayItem({ icon, appIcon, mac, windows, show, address: () => origin })
 
 let badged = ''
 function badge(text: string) {

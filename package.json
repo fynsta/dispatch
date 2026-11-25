@@ -140,6 +140,7 @@
       "extensions/*/manifest.json",
       "extensions/*/main.js",
       "assets/Dispatch.png",
+      "assets/Dispatch.ico",
       "assets/Tray*Template*.png",
       "package.json",
       "LICENSE",
@@ -163,13 +164,12 @@
       "target": [
         "nsis"
       ],
-      "icon": "assets/Dispatch.png"
+      "icon": "assets/Dispatch.ico"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "shortcutName": "Dispatch",
-      "installerHeaderIcon": "assets/Installer.ico",
       "include": "assets/installer.nsh",
       "deleteAppDataOnUninstall": true
     },

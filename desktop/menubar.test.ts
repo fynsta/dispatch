@@ -4,9 +4,8 @@ vi.mock('electron', () => ({ BrowserWindow: class {}, Menu: {}, nativeImage: {},
 const { popoverAt, popoverSize, POPOVER, trayIcon, trayTemplate, unreadWords } = await import('./menubar.ts')
 
 describe('the tray icon', () => {
-  it('is the stamp on a Mac and the app icon elsewhere', () => {
-    expect([trayIcon(true, ''), trayIcon(true, '3'), trayIcon(true, '•')]).toEqual(['TrayTemplate.png', 'TrayUnreadTemplate.png', 'TrayUnreadTemplate.png'])
-    expect(trayIcon(false, '3')).toBe('Dispatch.png')
+  it('marks unread mail on a Mac', () => {
+    expect([trayIcon(''), trayIcon('3'), trayIcon('•')]).toEqual(['TrayTemplate.png', 'TrayUnreadTemplate.png', 'TrayUnreadTemplate.png'])
   })
 })
 

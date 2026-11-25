@@ -1152,8 +1152,13 @@ describe('on Windows and Linux', () => {
     await launch({ system: 'win32' })
     const [window] = fake.windows
     expect(window.options.titleBarStyle).toBeUndefined()
-    expect(window.options).toMatchObject({ autoHideMenuBar: true, icon: expect.stringMatching(/assets[/\\]Dispatch\.png$/) })
+    expect(window.options).toMatchObject({ autoHideMenuBar: true, icon: expect.stringMatching(/assets[/\\]Dispatch\.ico$/) })
     expect(fake.app.setAppUserModelId).toHaveBeenCalledWith('com.fynsta.dispatch')
+  })
+
+  it('takes the app icon as a PNG on Linux', async () => {
+    await launch({ system: 'linux' })
+    expect(fake.windows[0].options.icon).toMatch(/assets[/\\]Dispatch\.png$/)
   })
 
   it('writes to the link it was started with', async () => {
