@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
@@ -6,7 +7,7 @@ process.env.TZ = 'Europe/Berlin'
 export default defineConfig({
   test: {
     pool: 'threads',
-    maxWorkers: 4,
+    maxWorkers: Math.min(4, availableParallelism()),
     projects: [
       {
         test: {
