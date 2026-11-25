@@ -1,4 +1,4 @@
-import { knownOf, rankedMail, relevance, type Ranked } from '../../../server/query.ts'
+import { knownOf, peopleNamed, rankedMail, relevance, type Ranked } from '../../../server/query.ts'
 import { msOf } from '../../../server/text/dates.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import type { Thread } from '../mail/threads'
@@ -57,4 +57,8 @@ function sendersAfterPeople(entries: Entry[]) {
   return entries.map((e) => (e.kind === 'person' ? people.shift()! : e))
 }
 
-export const ranked = (entries: Entry[], query: string, order: SearchOrder, now: Date) => sendersAfterPeople(inOrder(entries, query, order, now))
+export function ranked(entries: Entry[], query: string, order: SearchOrder, now: Date) {
+  const named = peopleNamed(query)
+  const sought = (e: Entry) => e.kind === 'person' && named.has(e.person.address.toLowerCase())
+  return [...entries.filter(sought), ...sendersAfterPeople(inOrder(entries.filter((e) => !sought(e)), query, order, now))]
+}

@@ -34,4 +34,10 @@ describe('ranked', () => {
     expect(titles(ranked(entries, 'tap', 'best', NOW)).at(-1)).toBe('Tap News')
     expect(titles(ranked(entries, 'tap', 'newest', NOW)).at(-1)).toBe('Tap News')
   })
+
+  it('puts the person searched for first', () => {
+    const entries = [mail('Newer', '2026-11-23T10:00:00Z'), person('anna', '2026-11-20T10:00:00Z', 3), mail('Older', '2026-11-01T10:00:00Z')]
+    expect(titles(ranked(entries, 'with:other@example.com OR with:Anna@example.com', 'best', NOW))[0]).toBe('anna')
+    expect(titles(ranked(entries, 'with:anna@example.com', 'oldest', NOW))[0]).toBe('anna')
+  })
 })

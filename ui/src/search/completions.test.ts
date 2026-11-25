@@ -28,4 +28,8 @@ describe('completing a search', () => {
     expect(completions('x TO:an', people)).toEqual([{ text: 'x to:anna@example.com ', label: 'to:anna@example.com', name: 'Anna Schmidt' }])
     expect(completions('from:', people).map((c) => c.label)).toEqual(['from:ben@example.com', 'from:anna@example.com'])
   })
+
+  it('offers no person already typed in full', () => {
+    expect(completions('with:anna@example.com', [{ name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 }])).toEqual([])
+  })
 })

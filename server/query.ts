@@ -216,7 +216,11 @@ export function matchesWords(text: string, query: string) {
 export const withinDates = (text: string, at: Date, now: Date = new Date()) =>
   holds(text, (token) => (token.key && DATED.has(token.key) ? (onSide(token, at, now) ?? !token.negated) : !token.negated))
 
-export const KEYS = new Set(['from', 'to', 'cc', 'bcc', 'with', 'subject', 'has', 'is', 'in', 'rfc822msgid', 'label', 'filename', ...DATED, ...SERVERS])
+export const PEOPLE_KEYS = ['from', 'to', 'cc', 'bcc', 'with']
+
+export const peopleNamed = (text: string) => new Set(tokens(text).filter((t) => !t.negated && t.key && PEOPLE_KEYS.includes(t.key)).map((t) => t.value.toLowerCase()))
+
+export const KEYS = new Set([...PEOPLE_KEYS, 'subject', 'has', 'is', 'in', 'rfc822msgid', 'label', 'filename', ...DATED, ...SERVERS])
 
 type Reads = Partial<Record<string, (value: string) => boolean>>
 
