@@ -149,6 +149,7 @@ function Main() {
     everyoneWanted: peopleOn && Boolean(searchedElsewhere || typed),
     elsewhere,
     listThread,
+    previewedPerson: besideList && list.selected?.kind === 'person' ? list.selected.person : null,
     dayShown,
     roomForPerson: space.roomForPerson,
     writingAccount,

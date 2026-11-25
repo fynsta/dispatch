@@ -24,7 +24,7 @@ import { useScreen } from './screen'
 import { imagesAllowed } from '../mail/reading'
 import { useCalled } from '../useCalled'
 import type { Account } from '../../../server/api/accounts.js'
-import type { AddressBook, ContactGroup, PersonFile, PersonInfo } from '../../../server/api/people.js'
+import type { AddressBook, ContactGroup, Correspondent, PersonFile, PersonInfo } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 import { toClipboard } from '../clipboard'
 import { personId } from '../list/entries'
@@ -35,6 +35,7 @@ export function usePeople({
   everyoneWanted,
   elsewhere,
   listThread,
+  previewedPerson,
   dayShown,
   roomForPerson,
   writingAccount,
@@ -50,6 +51,7 @@ export function usePeople({
   everyoneWanted: boolean
   elsewhere: boolean
   listThread: Thread | null
+  previewedPerson: Correspondent | null
   dayShown: Date | null
   roomForPerson: () => boolean
   writingAccount: () => string | undefined
@@ -111,8 +113,9 @@ export function usePeople({
     ).values(),
   ]
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
-  const shownPerson: Person | undefined = pickedContact
-    ? { name: pickedContact.name, address: pickedContact.address }
+  const listedPerson = pickedContact ?? previewedPerson
+  const shownPerson: Person | undefined = listedPerson
+    ? { name: listedPerson.name, address: listedPerson.address }
     : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
       personOfMessage(focusedHere) ??
       personOfMessage(newestFromOthers(readList, isOwn) ?? readList.at(-1)))
@@ -121,7 +124,7 @@ export function usePeople({
   const personGroups = personInfo ? (groups ?? []).filter((g) => g.members.some((m) => m.address === personInfo.address || personInfo.addresses.includes(m.address))) : []
   const mailWith = (address: string) => withAll({ address, addresses: people[address]?.addresses })
   const personVisible =
-    Boolean(pickedContact && !dayShown) ||
+    Boolean(listedPerson && !dayShown) ||
     Boolean(personThread && shownPerson && !dayShown && ((!personSettings.hidden && roomForPerson()) || personOver))
   const personRows = rowsOf(personInfo, { threadId: personThread?.latest.threadId ?? null, ids: idsOf(readList) })
 

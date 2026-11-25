@@ -40,6 +40,7 @@ import { listOf, placeOf } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, TASK_DETAIL_WIDTH } from './sizes'
 import type { AppScope } from './scope'
+import type { Person } from '../../../server/api/mail.js'
 import type * as React from 'react'
 
 export function AppLayout(scope: AppLayoutScope) {
@@ -417,8 +418,10 @@ function listPage(scope: AppLayoutScope) {
   const { isOwn } = people
   const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail, results, accounts } = scope
   const labels = openThread ? shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages)) : []
-  return besideList && results.previewed ? (
-            <EntryPreview entry={results.previewed} calendar={calendar} tasks={tasks} accounts={accounts} kb={kb} onPerson={people.showPerson} onClose={scope.list.selectNearestConversation} />
+  return previewsPerson(scope) && people.shownPerson ? (
+            <div className="result-preview">{personPanel(scope, people.shownPerson)}</div>
+          ) : besideList && results.previewed ? (
+            <EntryPreview entry={results.previewed} calendar={calendar} tasks={tasks} accounts={accounts} onPerson={people.showPerson} onClose={scope.list.selectNearestConversation} />
           ) : openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
@@ -489,17 +492,76 @@ function listPage(scope: AppLayoutScope) {
           )
 }
 
+const previewsPerson = (scope: AppLayoutScope) => scope.besideList && scope.results.previewed?.kind === 'person'
+
+function personPanel(scope: AppLayoutScope, person: Person) {
+  const { calendar, people, accounts, inContacts } = scope
+  const whole = inContacts || previewsPerson(scope)
+  return (
+    <PersonPanel
+      person={person}
+      people={people.peopleHere}
+      info={people.personInfo}
+      rows={people.personRows}
+      accounts={accounts}
+      isOwn={people.isOwn}
+      selected={people.personRow}
+      over={people.personOver}
+      always={whole}
+      onPerson={(p) => people.pick(p.address!)}
+      onWrite={() => people.writeToPerson()}
+      onSearch={people.searchWith}
+      onAllowed={people.askAgain}
+      onMenu={(at) => people.openPersonMenu(person, at)}
+      onClose={previewsPerson(scope) ? scope.list.selectNearestConversation : people.hidePerson}
+      onOpen={people.openPersonRow}
+      onCopy={people.copyAddress}
+      quickLook={people.fileLook}
+      onWriteTo={(address) => people.writeToPerson({ name: person.name, address })}
+      onDone={(summary) => people.doneWith(summary, scope.triage.markDone)}
+      onEdit={() => people.editPerson(person.address!.toLowerCase())}
+      editor={people.editing && people.personInfo && <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />}
+      after={
+        whole &&
+        people.personInfo && (
+          <PersonFoot
+            info={people.personInfo}
+            groups={people.personGroups}
+            onGroup={(g) => people.showContacts('groups', g.id)}
+            onAddToGroup={people.canGroup ? () => people.addToGroup([person]) : undefined}
+            onStopSyncing={() => void people.stopSyncing(people.personInfo!.address, people.personInfo!.name)}
+          />
+        )
+      }
+    >
+      {whole && people.personInfo && (
+        <PersonInPeople
+          info={people.personInfo}
+          calendars={calendar.calendars}
+          accounts={accounts}
+          onEvent={(o) => calendar.showEvent(new Date(msOf(o.start)), o.id)}
+          onSave={people.canSave(person.address!) ? () => people.saveShown() : undefined}
+          onAddToContact={people.canAddToContact(person.address!) ? () => people.addShownToContact() : undefined}
+          copyTo={people.copyShownTo}
+          onCopy={(account) => void people.copyShown(account)}
+          onKeepApart={() => void people.keepShownApart()}
+        />
+      )}
+    </PersonPanel>
+  )
+}
+
 function sidePanels(scope: AppLayoutScope) {
   const { calendar, tasks, people } = scope
   const { openThread } = scope.list
   const { dayShown, setDayShown } = calendar
-  const { personVisible, isOwn, shownPerson } = people
+  const { personVisible, shownPerson } = people
   const { accounts, inContacts, elsewhere } = scope
   const { squeezed, cramped, measured, sash, hidingSash, panelMax } = scope.space
   const meeting = calendar.calendarOn && !inContacts && !people.picked ? calendar.eventIn(openThread?.id) : null
   return (
     <>
-        {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && (
+        {personVisible && shownPerson && !previewsPerson(scope) && (inContacts ? !squeezed : !cramped || !measured) && (
           <Sash
             label="person panel"
             sizes="after"
@@ -528,58 +590,7 @@ function sidePanels(scope: AppLayoutScope) {
               onOpenMail={tasks.openTaskMail}
             />
           </div>
-        ) : personVisible && shownPerson && (
-          <PersonPanel
-            person={shownPerson}
-            people={people.peopleHere}
-            info={people.personInfo}
-            rows={people.personRows}
-            accounts={accounts}
-            isOwn={isOwn}
-            selected={people.personRow}
-            over={people.personOver}
-            always={inContacts}
-            onPerson={(p) => people.pick(p.address!)}
-            onWrite={() => people.writeToPerson()}
-            onSearch={people.searchWith}
-            onAllowed={people.askAgain}
-            onMenu={(at) => people.openPersonMenu(shownPerson, at)}
-            onClose={people.hidePerson}
-            onOpen={people.openPersonRow}
-            onCopy={people.copyAddress}
-            quickLook={people.fileLook}
-            onWriteTo={(address) => people.writeToPerson({ name: shownPerson.name, address })}
-            onDone={(summary) => people.doneWith(summary, scope.triage.markDone)}
-            onEdit={() => people.editPerson(shownPerson.address!.toLowerCase())}
-            editor={people.editing && people.personInfo && <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />}
-            after={
-              inContacts &&
-              people.personInfo && (
-                <PersonFoot
-                  info={people.personInfo}
-                  groups={people.personGroups}
-                  onGroup={(g) => people.showContacts('groups', g.id)}
-                  onAddToGroup={people.canGroup ? () => people.addToGroup([shownPerson]) : undefined}
-                  onStopSyncing={() => void people.stopSyncing(people.personInfo!.address, people.personInfo!.name)}
-                />
-              )
-            }
-          >
-            {inContacts && people.personInfo && (
-              <PersonInPeople
-                info={people.personInfo}
-                calendars={calendar.calendars}
-                accounts={accounts}
-                onEvent={(o) => calendar.showEvent(new Date(msOf(o.start)), o.id)}
-                onSave={people.canSave(shownPerson.address!) ? () => people.saveShown() : undefined}
-                onAddToContact={people.canAddToContact(shownPerson.address!) ? () => people.addShownToContact() : undefined}
-                copyTo={people.copyShownTo}
-                onCopy={(account) => void people.copyShown(account)}
-                onKeepApart={() => void people.keepShownApart()}
-              />
-            )}
-          </PersonPanel>
-        )}
+        ) : personVisible && shownPerson && !previewsPerson(scope) && personPanel(scope, shownPerson)}
         {dayShown && !elsewhere && (!cramped || !measured) && (
           <Sash
             label="day"

@@ -103,6 +103,19 @@ describe('search and the palette', () => {
       await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
     })
 
+    it('previews a person beside the list as People shows them, without leaving the search', async () => {
+      const server = withLunch()
+      server.settings = { appearance: { readingPane: 'right' } }
+      await start(server)
+      await lunch()
+      fireEvent.click(await screen.findByRole('option', { name: /^Anna Lunchtime/ }))
+      await waitFor(() => expect(firstShown('.result-preview')).toBeTruthy())
+      expect(within(firstShown('.result-preview')!).getByRole('complementary', { name: 'Anna Lunchtime' })).toBeInTheDocument()
+      await waitFor(() => expect(server.requests('GET person').map((r) => r.params.get('address'))).toContain('anna@lunch.example'))
+      expect(subjects()).toContain('Lunch on Friday?')
+      expect(onScreen('aside.person')).toHaveLength(1)
+    })
+
     it('shows what the words find under the field as they are typed, and opens one from there', async () => {
       const server = withLunch()
       await start(server)

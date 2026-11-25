@@ -1,13 +1,11 @@
 import { useRef } from 'react'
-import { t } from '../i18n'
 import { EventDetail } from '../calendar/EventDetail'
 import { useCalendarLooks } from '../calendar/grid'
 import { TaskPage } from '../tasks/TaskPage'
-import { displayName } from '../../../server/text/addresses.ts'
 import type { Entry } from './entries'
 import type { AppScope } from '../app/scope'
 
-export function EntryPreview({ entry, calendar, tasks, accounts, kb, onPerson, onClose }: { entry: Entry; onPerson: (address: string) => void; onClose: () => void } & Pick<AppScope, 'calendar' | 'tasks' | 'accounts' | 'kb'>) {
+export function EntryPreview({ entry, calendar, tasks, accounts, onPerson, onClose }: { entry: Entry; onPerson: (address: string) => void; onClose: () => void } & Pick<AppScope, 'calendar' | 'tasks' | 'accounts'>) {
   const titleField = useRef<HTMLInputElement>(null)
   const { colors } = useCalendarLooks(calendar.calendars, accounts)
   if (entry.kind === 'event')
@@ -24,9 +22,5 @@ export function EntryPreview({ entry, calendar, tasks, accounts, kb, onPerson, o
         <TaskPage key={task.id} task={task} all={data.tasks} lists={data.lists} accounts={accounts} actions={tasks.actions} titleField={titleField} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onPerson={onPerson} />
       </div>
     )
-  return (
-    <div className="empty">
-      {entry.kind === 'person' && <span>{kb('open')} {t('Open {name} in People', { name: displayName(entry.person) })}</span>}
-    </div>
-  )
+  return <div className="empty" />
 }

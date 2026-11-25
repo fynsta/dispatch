@@ -60,7 +60,8 @@
   min-width: 0;
 }
 
-.result-preview .event-detail {
+.result-preview .event-detail,
+.result-preview .person {
   flex: 1;
   width: auto;
   border-left: 0;
