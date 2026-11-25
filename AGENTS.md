@@ -247,12 +247,11 @@ Dispatch runs on Windows and Linux too: off the Mac, Ctrl is ⌘ (`ui/src/platfo
 `ui/src/keys.ts`), `main.ts` has the tray and links as arguments, and `desktop/menu.ts` the menu without the app menu. A change that
 shows keys or says "this Mac" goes through `shown` and `here`. To check them from this Mac:
 
-- `.github/workflows/ci.yml` runs the tests and builds the installers on `windows-latest` and `ubuntu-latest` for every
-  push; the runs' artifacts are the installers.
+- `.github/workflows/ci.yml` runs the tests and builds the installers on `windows-latest` and `ubuntu-latest`, for a
+  version tag or when started (`gh workflow run ci.yml --ref main`); the runs' artifacts are the installers. Build them
+  there: this Mac's Docker emulates amd64 with qemu, under which Wine, which the Windows installer needs, crashes.
 - The unit tests on Linux: copy the worktree without `node_modules` into the scratchpad and run
   `npm ci && npm test` there in `node:24` in Docker, with `ELECTRON_SKIP_BINARY_DOWNLOAD=1`.
-- The installers: `npm run package:linux` and `package:windows` in `electronuserland/builder:wine` with
-  `--platform linux/amd64`, from such a copy; an Apple silicon Mac can't run the tools they need itself.
 - `SYSTEM=windows` (or `linux`) with `scripts/demo/run.sh` films the UI as it is there.
 
 ## Testing the packaged app's links

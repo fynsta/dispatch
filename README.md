@@ -154,7 +154,7 @@ npm run typecheck                         # the UI's types
 npm run test:servers                      # the backend against Dovecot and Mailpit in Docker
 ```
 
-CI (`.github/workflows/ci.yml`) runs the tests on Windows and Linux for every push.
+CI (`.github/workflows/ci.yml`) runs the tests on Windows and Linux for a version tag or when started with `gh workflow run ci.yml --ref main`.
 
 The offline lookalike-domain snapshot is regenerated with `node scripts/update-lookalike-domains.mjs`. The script pins
 its source revisions; update Chromium's revision there to refresh it, then review the data diff and run
