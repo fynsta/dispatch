@@ -3,6 +3,7 @@ import type { Invite } from './calendar.js'
 import type { App as AppOf } from './routes.js'
 import type { TaskMail } from './tasks.js'
 import type { Security } from './trust.js'
+import type { SearchOrder } from './settings.js'
 
 export type Person = { name?: string; address?: string }
 /**
@@ -51,6 +52,8 @@ export type Summary = {
   forwarded?: boolean
   /** Whether it came through a mailing list or was sent by a machine. */
   bulk?: boolean
+  /** In search results, how well the user knows its sender: 1 written to, 0 not, -1 bulk. Search ranks by it. */
+  known?: number
   /** On Gmail, the user's own labels on it, as their folder paths. */
   labels?: string[]
   snippet: string
@@ -378,7 +381,8 @@ export type Routes = {
   'PUT /api/filters/:id': { body: { accountId: string; rule: Pick<Filter, 'when' | 'then'> }; answer: Filters }
   'DELETE /api/filters/:id': { body: { account: string }; answer: Filters }
   // `cursor` is a page's Cursor as JSON; `deep: '1'` also asks the servers when the local copy found all it could (Page's `deeper`).
-  'GET /api/messages': { query: View & { order?: ListOrder; deep?: string; cursor?: string }; answer: Page }
+  // With `order` best, a search's first page also holds its best matches from the copy, however old.
+  'GET /api/messages': { query: View & { order?: SearchOrder; deep?: string; cursor?: string }; answer: Page }
   // `more` is set when an account has more than the maximum returned.
   'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
   'GET /api/message': { query: { account: string; folder: string; uid: string; whole?: string }; answer: Message }

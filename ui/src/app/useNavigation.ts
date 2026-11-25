@@ -16,7 +16,6 @@ import { useScreen } from './screen'
 import { listKey, useView } from './view'
 import { useCalendar } from './useCalendar'
 import type { Summary } from '../../../server/api/mail.js'
-import type { AskFound } from '../../../server/api/ai.js'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
 const blurSearch = () => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur()
@@ -73,10 +72,10 @@ export function useNavigation({ together, calendar, sections, besideList }: {
     setSearchText(listOf(section) === section ? search : '')
   }
 
-  function openAskFound(found: AskFound) {
-    setOverlay(null)
-    if ('event' in found) return openEvent(found.event)
-    openAlone(found.summary)
+  function showResults(query: string) {
+    leaveContacts()
+    searchFor(query)
+    blurSearch()
   }
 
   const openEvent = (o: Occurrence) => calendar.showEvent(new Date(msOf(o.start)), o.id)
@@ -84,10 +83,7 @@ export function useNavigation({ together, calendar, sections, besideList }: {
   async function searchAsSaid(text: string) {
     setAsking(true)
     try {
-      const { query } = await call('POST /api/ai/query', { text })
-      leaveContacts()
-      searchFor(query)
-      blurSearch()
+      showResults((await call('POST /api/ai/query', { text })).query)
     } catch (e) {
       notify((e as Error).message)
     } finally {
@@ -149,7 +145,7 @@ export function useNavigation({ together, calendar, sections, besideList }: {
   }
 
   return {
-    asking, searching, searchFor, showLabel, goTo, openSearch, openAskFound, openEvent, closeSearch, submitSearch,
+    asking, searching, searchFor, showLabel, goTo, openSearch, showResults, openEvent, closeSearch, submitSearch,
     cycleInbox, inboxFor, openAlone, openMail,
   }
 }

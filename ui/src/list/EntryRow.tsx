@@ -38,6 +38,18 @@ export function KindIcon({ kind }: { kind: Entry['kind'] }) {
   return <Icon size={13} aria-hidden />
 }
 
+export function EntryLine({ entry, context }: { entry: Entry; context: EntryContext }) {
+  const { title, detail, date } = entryText(entry, context)
+  return (
+    <>
+      <KindIcon kind={entry.kind} />
+      <span className="name">{title}</span>
+      <span className="hint">{detail}</span>
+      {date && <time className="when">{date}</time>}
+    </>
+  )
+}
+
 export function EntryRow({ entry, selected, checked, selecting, context, onOpen, onCheck }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; context: Omit<EntryContext, 'now'>; onOpen: () => void; onCheck: (range: boolean) => void }) {
   const { density = 'comfortable' } = useAppearance()
   const { title, detail, date, over } = entryText(entry, { ...context, now: useNow() })

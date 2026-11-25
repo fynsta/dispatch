@@ -5,12 +5,13 @@ import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
 import * as finding from './finding.ts'
 import * as identities from './identities.ts'
-import { EVERY, FEEDS, newestFirst } from './listed.ts'
+import { EVERY, FEEDS, newestFirst, oncePerMessage } from './listed.ts'
+import { withKnown } from './relevant.ts'
 import * as schedule from './schedule.ts'
 import { roleView, sourceOf, type Source } from './sources.ts'
 import { inboxOf, isInbox } from './splits.ts'
-import type { ListOrder, Page, View } from '../api/mail.js'
-import type { SavedSearch } from '../api/settings.js'
+import type { Page, View } from '../api/mail.js'
+import type { SavedSearch, SearchOrder } from '../api/settings.js'
 
 type Expand = (query: string) => Promise<string>
 type Splitting = (searches?: SavedSearch[]) => Promise<SavedSearch[]>
@@ -33,20 +34,25 @@ const notSnoozedHere = (q: string | undefined) => {
   return (m: Parameters<typeof snoozedHere>[0]) => !snoozedHere(m)
 }
 
-export async function pageOf(view: View & { order?: ListOrder; deep?: string; cursor?: string }, { expand, withSplitMail }: { expand: Expand; withSplitMail: Splitting }): Promise<Page> {
+export async function pageOf(view: View & { order?: SearchOrder; deep?: string; cursor?: string }, { expand, withSplitMail }: { expand: Expand; withSplitMail: Splitting }): Promise<Page> {
   const oldest = view.order === 'oldest'
   const cursor = view.cursor ? JSON.parse(view.cursor) : null
   const { all, pathOf, splitOf, queryOf } = await sourcesOf(view, withSplitMail)
   const sources = all.filter((source) => !cursor || cursor[source.id])
+  const bestToo = view.order === 'best' && !cursor && !view.deep
   const results = await perAccount(view.q ? 'search' : 'messages', sources, async (source) => {
     const asked = queryOf(source)
-    if (asked) return { accountId: source.id, next: null, ...(await source.search(pathOf(source), await expand(asked), Boolean(view.deep), cursor?.[source.id])) }
-    return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
+    if (!asked) return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
+    const q = await expand(asked)
+    const found = await source.search(pathOf(source), q, Boolean(view.deep), cursor?.[source.id])
+    const best = bestToo ? await source.best(pathOf(source), q) : []
+    return { accountId: source.id, next: null, ...found, messages: oncePerMessage([...found.messages, ...best], (m) => m.messageId ?? m.id) }
   })
   const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
   const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
+  const messages = results.flatMap((r) => r.messages ?? [])
   return {
-    messages: results.flatMap((r) => r.messages ?? []).filter(notSnoozedHere(view.q)).sort(oldest ? (a, b) => newestFirst(b, a) : newestFirst),
+    messages: (view.q ? messages.map((m) => withKnown(m)) : messages).filter(notSnoozedHere(view.q)).sort(oldest ? (a, b) => newestFirst(b, a) : newestFirst),
     cursor: Object.keys(next).length ? next : null,
     ...(lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
     errors: results.filter((r) => r.error),

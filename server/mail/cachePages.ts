@@ -138,14 +138,32 @@ export function search(accountId: string, places: Place[], text: string, now = n
   return searchPage(accountId, places, text, { now, own, most }).messages
 }
 
+function matchingIn(accountId: string, places: Place[], text: string, now: Date, own: string[]) {
+  const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
+  const found = matching(text, now, own)
+  return {
+    where: ['account = ?', `(${inPlace.join(' OR ')})`, `(${found.sql})`],
+    params: [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path])), ...found.params],
+  }
+}
+
+const RANKED = 2000
+
+export function bestOf(accountId: string, places: Place[], text: string, { own = [], now = new Date(), rank, most }: { own?: string[]; now?: Date; rank: (m: Summary) => number; most: number }): Summary[] {
+  const db = database()
+  if (!db || !places.length) return []
+  const { where, params } = matchingIn(accountId, places, text, now, own)
+  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, RANKED) as MessageRow[]
+  const messages = withWoke(accountId, once(rows.map(summary), places.map((p) => p.path)))
+  const ranks = new Map(messages.map((m) => [m, rank(m)]))
+  return messages.toSorted((a, b) => ranks.get(b)! - ranks.get(a)! || b.date.localeCompare(a.date)).slice(0, most)
+}
+
 export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND }: { after?: After | null; own?: string[]; now?: Date; most?: number } = {}): { messages: Summary[]; left: number } {
   const db = database()
   if (!db || !places.length) return { messages: [], left: 0 }
   const folders = places.map((p) => p.path)
-  const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
-  const found = matching(text, now, own)
-  const where = ['account = ?', `(${inPlace.join(' OR ')})`, `(${found.sql})`]
-  const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path])), ...found.params]
+  const { where, params } = matchingIn(accountId, places, text, now, own)
   const beyond: (at: After) => Condition = (at): Condition => ({ sql: "(date, uid, folder) < (?, ?, ?) AND (? = '' OR coalesce(message_id, '') != ?)", params: [at.date, at.uid, at.folder ?? '', at.id ?? '', at.id ?? ''] })
   const from = after ? beyond(after) : { sql: '1', params: [] }
   const select = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY date DESC, uid DESC, folder DESC LIMIT ?`)

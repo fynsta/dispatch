@@ -89,7 +89,7 @@ import Links from './de/links'
 import Print from './de/print'
 import Tasks from './de/tasks'
 import Times from './de/times'
-import Searches from './de/searches'
+import Query from './de/query'
 import ServerSettings from './de/ServerSettings'
 import Voice from './de/voice'
 
@@ -185,7 +185,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   links: Links,
   print: Print,
   tasks: Tasks,
-  searches: Searches,
+  query: Query,
   times: Times,
   voice: Voice,
 }

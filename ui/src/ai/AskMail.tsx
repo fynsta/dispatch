@@ -1,12 +1,11 @@
-import { CalendarDays, Sparkles } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Sparkles } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { apiStream } from '../api'
-import { msOf } from '../../../server/text/dates.ts'
-import { displayName } from '../../../server/text/addresses.ts'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tn, tx } from '../i18n'
-import { subjectOf } from '../mail/threads'
-import { dayText, shortDate } from '../times'
+import { threadsOf } from '../mail/threads'
+import { eventEntry, mailEntry, personEntry, taskEntry, type Entry } from '../list/entries'
+import { EntryLine, type EntryContext } from '../list/EntryRow'
 import { PaletteFrame } from '../components/Palette'
 import { useListKeys } from '../listKeys'
 import { computer } from '../platform'
@@ -20,7 +19,7 @@ function Cited({ text, count, onCite }: { text: string; count: number; onCite: (
         const n = Number(piece.match(/^\[(\d+)\]$/)?.[1])
         if (n >= 1 && n <= count)
           return (
-            <button key={i} className="cite" onClick={() => onCite(n - 1)} title={t('Open message {n}', { n })}>
+            <button key={i} className="cite" onClick={() => onCite(n - 1)} title={t('Open result {n}', { n })}>
               {n}
             </button>
           )
@@ -75,26 +74,28 @@ function Answer({ text, count, onCite }: { text: string; count: number; onCite: 
   )
 }
 
-function reading(sources: AskFound[]) {
-  const messages = sources.filter((s) => 'summary' in s).length
-  return messages ? tn(messages, 'Reading {n} message…', 'Reading {n} messages…') : tn(sources.length, 'Reading {n} event…', 'Reading {n} events…')
-}
+const reading = (sources: AskFound[]) => tn(sources.length, 'Reading {n} result…', 'Reading {n} results…')
 
-const searchList = (queries: string[]) =>
-  queries.map((q, i) => (
-    <code key={q}>
-      {i ? ' · ' : ''}
-      {q}
-    </code>
-  ))
+const entryOf = (found: AskFound): Entry =>
+  'summary' in found ? mailEntry(threadsOf([found.summary])[0]) : 'event' in found ? eventEntry(found.event) : 'task' in found ? taskEntry(found.task) : personEntry(found.person)
 
-export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: AskFound) => void; onClose: () => void; voice?: VoiceState }) {
+export function AskMail({ context, onOpen, onSearch, onClose, voice }: { context: EntryContext; onOpen: (entry: Entry) => void; onSearch: (query: string) => void; onClose: () => void; voice?: VoiceState }) {
+  const searchList = (queries: string[]) =>
+    queries.map((q, i) => (
+      <Fragment key={q}>
+        {i ? ' · ' : ''}
+        <button className="ask-query" title={t('Show the results')} onClick={() => onSearch(q)}>
+          {q}
+        </button>
+      </Fragment>
+    ))
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
   const [answer, setAnswer] = useState('')
   const [queries, setQueries] = useState<string[] | null>(null)
   const [followed, setFollowed] = useState<string[]>([])
   const [sources, setSources] = useState<AskFound[]>([])
+  const entries = useMemo(() => sources.map(entryOf), [sources])
   const [picked, setPicked] = useState(-1)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -129,7 +130,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: AskFound) 
 
   function onKey(e: KeyboardEvent) {
     if (dictation.key(e)) return true
-    if (e.key === 'Enter' && picked >= 0) onOpen(sources[picked])
+    if (e.key === 'Enter' && picked >= 0) onOpen(entries[picked])
     else if (e.key === 'Enter' && question.trim() && (question.trim() !== asked || !running)) ask()
     else return false
     return true
@@ -147,7 +148,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: AskFound) 
     >
       <DictationStrip d={dictation} voice={voice} onVoice={() => {}} />
       <div className="palette-list">
-        {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail and calendars on this Mac; only what they find goes to the model.'))}</div>}
+        {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail, calendars, tasks and contacts on this Mac; only what they find goes to the model.'))}</div>}
         {asked && queries === null && !error && (
           <div className="palette-item muted">
             <span className="spinner inline" /> {t('Searching…')}
@@ -161,7 +162,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: AskFound) 
         {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}
         {(answer || (running && sources.length > 0)) && (
           <div className="ask-answer" aria-busy={running || undefined}>
-            {answer ? <Answer text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <p className="muted">{reading(sources)}</p>}
+            {answer ? <Answer text={answer} count={entries.length} onCite={(i) => onOpen(entries[i])} /> : <p className="muted">{reading(sources)}</p>}
           </div>
         )}
         {error && (
@@ -169,24 +170,10 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: AskFound) 
             {error}
           </div>
         )}
-        {sources.map((s, i) => (
-          <button key={'event' in s ? s.event.id : s.summary.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseEnter={() => setPicked(i)} onClick={() => onOpen(s)}>
+        {entries.map((entry, i) => (
+          <button key={entry.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseMove={() => i !== picked && setPicked(i)} onClick={() => onOpen(entry)}>
             <span className="ask-number">{i + 1}</span>
-            {'event' in s ? (
-              <>
-                <strong>
-                  <CalendarDays size={14} aria-label={t('Event')} />
-                </strong>
-                <span className="ask-subject">{s.event.summary || t('Untitled event')}</span>
-                <time className="muted small">{dayText(new Date(msOf(s.event.start)))}</time>
-              </>
-            ) : (
-              <>
-                <strong>{displayName(s.summary.from)}</strong>
-                <span className="ask-subject">{subjectOf(s.summary.subject)}</span>
-                <time className="muted small">{shortDate(s.summary.date)}</time>
-              </>
-            )}
+            <EntryLine entry={entry} context={context} />
           </button>
         ))}
       </div>

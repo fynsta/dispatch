@@ -9,8 +9,8 @@ import * as ai from './ai.ts'
 import {
   answering,
   contextOf,
-  eventsFound,
   followUps,
+  othersFound,
   following,
   found,
   querying,
@@ -20,6 +20,7 @@ import {
 } from './ask.ts'
 import { keyOf, summarizing, tasksIn, transcript } from './summary.ts'
 import { own, ownHtml } from '../mail/own.ts'
+import { SEARCH_TERMS } from '../query.ts'
 import { languageName, piecesOf, translating } from './translate.ts'
 import { writing } from './write.ts'
 
@@ -515,46 +516,15 @@ describe('what Ask your mail asks', () => {
     const { system } = querying('dentist next week', { now })
     expect(system).toContain('Today is Thu Oct 22 2026 (2026-10-22).')
     expect(system).toContain('next week is 2026-10-26 to 2026-11-01')
-    expect(system).toContain('Calendar events are searched by the same search')
+    expect(system).toContain('Calendar events, tasks and people are searched by the same search')
   })
 
   it('tells the model every term Dispatch’s search reads', () => {
     const { system } = querying('anything')
-    const terms = [
-      'from:',
-      'to:',
-      'cc:',
-      'bcc:',
-      'with:',
-      'subject:',
-      'has:attachment',
-      'has:task',
-      'is:unread',
-      'is:read',
-      'is:starred',
-      'is:bulk',
-      'after:',
-      'before:',
-      'newer_than:',
-      'older_than:',
-      ' OR ',
-      '"a phrase"',
-      'leading -',
-    ]
-    const places = [
-      'in:inbox',
-      'in:sent',
-      'in:archive',
-      'in:drafts',
-      'in:snoozed',
-      'in:spam',
-      'in:trash',
-      'in:anywhere',
-    ]
-    for (const term of [...terms, ...places]) expect(system).toContain(term)
-    expect(system).toContain('there is no filename: or has:pdf')
+    for (const { term, hint } of SEARCH_TERMS) expect(system).toContain(`${term} — ${hint}`)
+    for (const term of [' OR ', '"a phrase"', 'leading -']) expect(system).toContain(term)
     expect(system).toContain('to: whoever is invited')
-    expect(system).toContain('finds no events')
+    expect(system).toContain('finds only mail')
     expect(system).toContain('invoice OR rechnung')
     expect(system).toContain('one to three searches to try')
   })
@@ -663,20 +633,15 @@ describe('what Ask your mail asks', () => {
     expect(followUps('Done.', [])).toEqual([])
   })
 
-  it('takes found events in turn from each search, none twice', () => {
-    const e = (id) => ({ id, summary: id })
-    const lists = { a: ['x', 'y'].map(e), b: ['y', 'z', 'w', 'v', 'u'].map(e) }
-    expect(eventsFound(['a', 'b'], (q) => lists[q]).map((h) => `${h.query}:${h.event.id}`)).toEqual([
-      'a:x',
-      'b:y',
-      'b:z',
-      'b:w',
-      'b:v',
-    ])
-    expect(eventsFound(['none'], () => [])).toEqual([])
+  it('takes found events, tasks and people in turn from each search, none twice', () => {
+    const e = (id) => ({ event: { id, summary: id } })
+    const lists = { a: [e('x'), e('y'), { task: { id: 'y', title: 'y' } }], b: [e('y'), e('z'), { person: { address: 'w@x', name: 'W' } }, e('v'), e('u'), e('t')] }
+    const name = (h) => h.event?.id ?? h.task?.id ?? h.person.address
+    expect(othersFound(['a', 'b'], (q) => lists[q]).map((h) => `${h.query}:${name(h)}`)).toEqual(['a:x', 'b:y', 'b:z', 'a:y', 'b:w@x', 'b:v'])
+    expect(othersFound(['none'], () => [])).toEqual([])
   })
 
-  it('numbers events after the messages', () => {
+  it('numbers events, tasks and people after the messages', () => {
     const lease = {
       summary: { from: { address: 'l@x' }, to: [], date: '2026-01-05', subject: 'Lease' },
       text: 'Ends 31 March.',
@@ -703,8 +668,12 @@ describe('what Ask your mail asks', () => {
         attendees: [],
       },
     }
-    const { system, prompt } = answering('when is the dentist?', [lease, dentist, holiday], { email: 'me@example.com' })
-    expect(system).toContain('mail and calendar of me@example.com')
+    const card = { task: { id: 't', title: 'Find the insurance card', notes: 'Blue folder', due: '2026-11-04', done: null } }
+    const praxis = { person: { name: 'Praxis Weber', address: 'praxis@example.com', organization: null, fromThem: 3, fromYou: 1, last: '2026-10-01T09:00:00Z' } }
+    const { system, prompt } = answering('when is the dentist?', [lease, dentist, holiday, card, praxis], { email: 'me@example.com' })
+    expect(system).toContain('mail, calendar, tasks and contacts of me@example.com')
+    expect(prompt).toContain('<task number="4" title="Find the insurance card" due="2026-11-04">\nBlue folder\n</task>')
+    expect(prompt).toContain('<person number="5" name="Praxis Weber" address="praxis@example.com" messages-from-them="3" messages-from-you="1" last="2026-10-01T09:00:00Z"></person>')
     expect(system).toContain('Their time zone is Europe/Berlin')
     expect(system).toContain('say it once and name them all')
     expect(prompt).toContain('<message number="1"')

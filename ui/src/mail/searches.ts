@@ -5,7 +5,7 @@ import { sectionOf } from '../app/sections'
 import type { View } from '../app/view'
 import type { Contact } from '../../../server/api/people.js'
 import type { SavedSearch, SearchScope } from '../../../server/api/settings.js'
-import { phrase } from '../../../server/text/i18n.ts'
+import { SEARCH_TERMS } from '../../../server/query.ts'
 
 export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s.folder, role: s.role })
 
@@ -36,37 +36,6 @@ export function suggested(searches: SavedSearch[], typed: string, shown?: string
   return searches.filter((s) => s.id !== shown && (!text || has(s.name, text) || has(s.query, text))).slice(0, 8)
 }
 
-const OPERATORS: { term: string; hint: string }[] = [
-  { term: 'from:', hint: phrase('Mail from someone') },
-  { term: 'to:', hint: phrase('Mail to someone, or copied to them') },
-  { term: 'with:', hint: phrase('Mail from, to or copied to someone') },
-  { term: 'cc:', hint: phrase('Mail copied to someone') },
-  { term: 'subject:', hint: phrase('Words in the subject') },
-  { term: 'title:', hint: phrase('Words in a title or subject') },
-  { term: 'has:attachment', hint: phrase('Mail with files') },
-  { term: 'has:task', hint: phrase('Mail with a task not yet done') },
-  { term: 'filename:', hint: phrase('Mail with a file of that name or kind') },
-  { term: 'label:', hint: phrase('Mail with a Gmail label') },
-  { term: 'larger:', hint: phrase('Mail bigger than 5M or 500K') },
-  { term: 'smaller:', hint: phrase('Mail smaller than 5M or 500K') },
-  { term: 'is:unread', hint: phrase('Unread mail') },
-  { term: 'is:read', hint: phrase('Read mail') },
-  { term: 'is:starred', hint: phrase('Starred mail') },
-  { term: 'is:important', hint: phrase('Important mail') },
-  { term: 'is:bulk', hint: phrase('Newsletters, lists and mail machines send') },
-  { term: 'is:done', hint: phrase('Done tasks') },
-  { term: 'is:open', hint: phrase('Tasks not yet done') },
-  { term: 'in:inbox', hint: phrase('Only the inbox') },
-  { term: 'in:sent', hint: phrase('Only Sent') },
-  { term: 'in:drafts', hint: phrase('Only Drafts') },
-  { term: 'in:done', hint: phrase('Only Done') },
-  { term: 'in:snoozed', hint: phrase('Only Snoozed') },
-  { term: 'in:anywhere', hint: phrase('Spam and Trash too') },
-  { term: 'before:', hint: phrase('Mail from before a date') },
-  { term: 'after:', hint: phrase('Mail from after a date') },
-  { term: 'older_than:', hint: phrase('Older than 3d, 2w, 6m or 1y') },
-  { term: 'newer_than:', hint: phrase('Newer than 3d, 2w, 6m or 1y') },
-]
 const PEOPLE = /^(from|to|cc|bcc|with):(.*)$/i
 
 export type Completion = { text: string; label: string; hint?: string; name?: string }
@@ -83,7 +52,7 @@ export function completions(text: string, people: Contact[] | null, most = 6): C
     return found.slice(0, most).map((p) => ({ text: done(`${key.toLowerCase()}:${p.address}`), label: `${key.toLowerCase()}:${p.address}`, name: p.name || undefined }))
   }
   const lower = term.toLowerCase()
-  return OPERATORS.filter((o) => o.term.startsWith(lower) && o.term !== lower).slice(0, most).map((o) => ({ text: done(o.term), label: `${minus}${o.term}`, hint: o.hint }))
+  return SEARCH_TERMS.filter((o) => o.term.startsWith(lower) && o.term !== lower).slice(0, most).map((o) => ({ text: done(o.term), label: `${minus}${o.term}`, hint: o.hint }))
 }
 
 export const wantsPeople = (text: string) => PEOPLE.test(text.match(/-?([^\s"]*)$/)?.[1] ?? '')

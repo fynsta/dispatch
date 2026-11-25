@@ -666,6 +666,14 @@ describe('search in the copy', () => {
     expect([...first.messages, ...second.messages].every((m) => m.folder === 'INBOX')).toBe(true)
   })
 
+  it('finds the best matches however old, by the rank given', () => {
+    const many = Array.from({ length: 250 }, (_, i) => record({ uid: 1000 + i, subject: i === 3 ? 'The quarterly report' : `Report ${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString() }))
+    cache.put('a', 'INBOX', many)
+    const rank = (m) => (m.subject.startsWith('The') ? 1 : 0)
+    expect(cachePages.searchPage('a', [{ path: 'INBOX' }], 'report').messages.map((m) => m.subject)).not.toContain('The quarterly report')
+    expect(cachePages.bestOf('a', [{ path: 'INBOX' }], 'report', { rank, most: 2 }).map((m) => m.subject)).toEqual(['The quarterly report', 'Report 249'])
+  })
+
   const pages = (places) => {
     const first = cachePages.searchPage('a', places, 'report')
     const last = first.messages.at(-1)

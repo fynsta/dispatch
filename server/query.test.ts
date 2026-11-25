@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, clauses, day, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
+import { bytes, clauses, day, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, relevance, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -184,6 +184,25 @@ describe('matchesWords', () => {
     const pay = 'Pay the invoice'
     expect(['invoice -paid', '"pay the invoice"', 'rent OR invoice', 'inv from:anna'].map((q) => matchesWords(pay, q))).toEqual([true, true, true, true])
     expect(['invoice -pay', '"invoice pay"', 'voice', 'rent'].map((q) => matchesWords(pay, q))).toEqual([false, false, false, false])
+  })
+})
+
+describe('relevance', () => {
+  const at = (title: string, extra: Partial<Parameters<typeof relevance>[1]> = {}) => relevance('tap air', { title, date: '2026-10-20T10:00:00Z', ...extra }, NOW)
+
+  it('weighs the words in order in the title over all of them, over the people, over the text alone', () => {
+    const order = [at('Tap Air refund'), at('Air miles on tap'), at('Tapas in the air'), at('Refund', { people: 'Tap Air Portugal' }), at('Refund')]
+    expect(order).toEqual(order.toSorted((a, b) => b - a))
+    expect(new Set(order).size).toBe(order.length)
+  })
+
+  it('puts someone you wrote to over a stranger, and a newsletter last', () => {
+    expect([at('Tap air', { known: 1 }), at('Tap air'), at('Tap air', { known: -1 })]).toEqual([at('Tap air', { known: 1 }), at('Tap air'), at('Tap air', { known: -1 })].toSorted((a, b) => b - a))
+  })
+
+  it('fades with age, without letting a fresh weak match pass a strong one', () => {
+    expect(at('Tap air', { date: '2026-10-20T10:00:00Z' })).toBeGreaterThan(at('Tap air', { date: '2025-10-20T10:00:00Z' }))
+    expect(at('Tap air', { date: '2020-01-01T10:00:00Z' })).toBeGreaterThan(at('Refund', { people: 'Tap Air', date: '2026-10-21T09:00:00Z' }))
   })
 })
 

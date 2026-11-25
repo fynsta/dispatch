@@ -39,6 +39,14 @@ describe('the list on this Mac', () => {
     expect(reading.all()).toEqual([made])
   })
 
+  it('finds tasks by a search, in their list too', async () => {
+    const passport = await tasks.create('local', { title: 'Renew the passport' })
+    await tasks.create('local', { title: 'Buy milk' })
+    expect(reading.search('passport').map((t) => t.id)).toEqual([passport.id])
+    expect(reading.search('in:"On this Mac" milk').map((t) => t.title)).toEqual(['Buy milk'])
+    expect(reading.search('is:done')).toEqual([])
+  })
+
   it('keeps the tasks and the changes waiting for a server in a file of the first version', async () => {
     const made = await tasks.create('local', { title: 'Renew the passport' })
     db.close()

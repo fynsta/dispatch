@@ -15,10 +15,10 @@ export function useFoundWhileTyping({ typed, found, scope, order }: { typed: str
   const now = useNow()
   const [mail, setMail] = useState<Summary[]>([])
   const asked = typed && !typed.startsWith('?') && inScope(scope, 'mail') ? typed : null
-  useCalled('GET /api/messages', asked ? [{ q: asked }] : null, [asked], (page) => setMail(page.messages), { delay: PAUSE, failed: () => setMail([]) })
+  useCalled('GET /api/messages', asked ? [{ q: asked, order }] : null, [asked, order], (page) => setMail(page.messages), { delay: PAUSE, failed: () => setMail([]) })
   return useMemo(() => {
     if (!typed || typed.startsWith('?')) return []
-    const threads = asked ? threadsOf(mail).slice(0, MAIL).map(mailEntry) : []
+    const threads = asked ? ranked(threadsOf(mail).map(mailEntry), typed, order, now).slice(0, MAIL) : []
     return [...threads, ...ranked(foundEntries(found).filter((e) => inScope(scope, e.kind)), typed, order, now).slice(0, OTHERS)]
   }, [typed, asked, mail, found, scope, order, now])
 }

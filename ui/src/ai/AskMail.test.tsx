@@ -18,11 +18,29 @@ describe('Ask your mail', () => {
   function open() {
     const server = new FakeServer({ accounts: [me] }).install()
     const onOpen = vi.fn()
-    render(<AskMail onOpen={onOpen} onClose={() => {}} />)
+    const onSearch = vi.fn()
+    const context = { now: new Date(), lists: [], accounts: [me], isOwn: () => false }
+    render(<AskMail context={context} onOpen={onOpen} onSearch={onSearch} onClose={() => {}} />)
     const field = screen.getByRole('textbox', { name: 'Ask your mail' })
     const ask = (question: string) => (fireEvent.change(field, { target: { value: question } }), fireEvent.keyDown(field, { key: 'Enter' }))
-    return { server, onOpen, field, ask }
+    return { server, onOpen, onSearch, field, ask }
   }
+  const opened = (summary: object) => expect.objectContaining({ kind: 'mail', thread: expect.objectContaining({ latest: summary }) })
+
+  it('lists the tasks and people it read too, and shows a search’s results', async () => {
+    const { server, onOpen, onSearch, ask } = open()
+    const task = { id: 't1', list: 'local', title: 'Renew the lease', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-01T09:00:00.000Z', attachments: [], mail: null }
+    const landlord = { name: 'Lena Landlord', address: 'l@example.com', organization: null, title: null, domain: null, saved: false, count: 2, fromYou: 0, fromThem: 2, last: null }
+    server.on('POST ai/ask', () => lines({ queries: ['lease'], sources: [{ task, query: 'lease' }, { person: landlord, query: 'lease' }] }, { text: 'Renew it [1], ask Lena [2].' }))
+    ask('what about my lease?')
+    expect(await screen.findByText(/Renew it/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Lena Landlord/ }))
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'person', person: landlord }))
+    fireEvent.click(screen.getByRole('button', { name: /Renew the lease/ }))
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'task', task }))
+    fireEvent.click(screen.getByRole('button', { name: 'lease' }))
+    expect(onSearch).toHaveBeenCalledWith('lease')
+  })
 
   it('goes through the messages it read with ↑ and ↓', async () => {
     const { server, onOpen, field, ask } = open()
@@ -33,7 +51,7 @@ describe('Ask your mail', () => {
     fireEvent.keyDown(field, { key: 'ArrowDown' })
     fireEvent.keyDown(field, { key: 'ArrowDown' })
     fireEvent.keyDown(field, { key: 'Enter' })
-    expect(onOpen).toHaveBeenCalledWith({ summary: deposit, query: 'lease' })
+    expect(onOpen).toHaveBeenCalledWith(opened(deposit))
     expect(server.requests('POST ai/ask')).toHaveLength(1)
   })
 
@@ -66,7 +84,7 @@ describe('Ask your mail', () => {
     expect(screen.getByText('Safe travels.').tagName).toBe('P')
     expect(document.querySelector('.ask-answer')!.textContent).not.toMatch(/\*\*|^- /m)
     fireEvent.click(screen.getByRole('button', { name: '2' }))
-    expect(onOpen).toHaveBeenCalledWith({ summary: deposit, query: 'flight' })
+    expect(onOpen).toHaveBeenCalledWith(opened(deposit))
   })
 
   it('says when nothing matched, and why it could not ask', async () => {

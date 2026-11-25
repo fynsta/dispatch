@@ -1,6 +1,8 @@
 // AI's routes (server/routes/ai.ts): the provider, Ask, summaries, translating and writing.
 import type { Occurrence } from './calendar.js'
 import type { Summary } from './mail.js'
+import type { Task } from './tasks.js'
+import type { Correspondent } from './people.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'
@@ -32,7 +34,7 @@ export type AiChanges = Partial<Pick<AiState, 'on' | 'provider' | 'model' | 'qui
 /** What the provider offers: its models with display names, and the model families with the model each currently resolves to. */
 export type AiCatalog = { models: string[]; names: Record<string, string>; families: { name: string; id: string }[]; resolved: AiState['resolved'] }
 /** A source of an Ask answer: a message or a calendar event, with the search that found it. */
-export type AskFound = { summary: Summary; query: string } | { event: Occurrence; query: string }
+export type AskFound = ({ summary: Summary } | { event: Occurrence } | { task: Task } | { person: Correspondent }) & { query: string }
 /** One streamed line from the AI routes: model text, or other parts such as Ask's sources. */
 /** `download`, with an error: the language to download for Apple's translation first. */
 export type StreamPart = { text?: string; index?: number; error?: string; download?: string; kept?: boolean; queries?: string[]; followed?: string[]; sources?: AskFound[] }

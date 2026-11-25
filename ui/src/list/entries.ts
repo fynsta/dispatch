@@ -1,4 +1,4 @@
-import { inTitle } from '../../../server/query.ts'
+import { knownOf, rankedMail, relevance, type Ranked } from '../../../server/query.ts'
 import { msOf } from '../../../server/text/dates.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import type { Thread } from '../mail/threads'
@@ -38,19 +38,18 @@ export const titleOf = (e: Entry) => (e.kind === 'mail' ? e.thread.subject : e.k
 const timeOf = (e: Entry) =>
   msOf(e.kind === 'mail' ? e.thread.date : e.kind === 'event' ? e.event.start : e.kind === 'task' ? (e.task.due ?? e.task.created) : (e.person.last ?? '1970-01-01'))
 
-function before(a: Entry, b: Entry, query: string, order: SearchOrder, now: Date) {
-  const at = (e: Entry) => Math.min(timeOf(e), now.getTime())
-  if (order === 'best') {
-    const hit = Number(inTitle(query, titleOf(b))) - Number(inTitle(query, titleOf(a)))
-    if (hit) return hit < 0
-  }
-  return order === 'oldest' ? at(a) < at(b) : at(a) > at(b)
+function rankedAs(e: Entry): Ranked {
+  if (e.kind === 'mail') return { ...rankedMail(e.thread.latest), date: e.thread.date, known: Math.max(...e.thread.messages.map((m) => m.known ?? 0)) }
+  if (e.kind === 'person') return { title: displayName(e.person), people: e.person.address, date: e.person.last, known: knownOf({ wrote: Boolean(e.person.fromYou || e.person.saved) }) }
+  return { title: titleOf(e), date: new Date(timeOf(e)).toISOString() }
 }
 
 const onlyWroteToYou = (e: Entry) => e.kind === 'person' && !e.person.fromYou && !e.person.saved
 
 export function ranked(entries: Entry[], query: string, order: SearchOrder, now: Date) {
-  const sorted = entries.toSorted((a, b) => (before(a, b, query, order, now) ? -1 : before(b, a, query, order, now) ? 1 : 0))
+  const at = (e: Entry) => Math.min(timeOf(e), now.getTime())
+  const scores = new Map(order === 'best' ? entries.map((e) => [e, relevance(query, rankedAs(e), now)]) : [])
+  const sorted = entries.toSorted((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || (order === 'oldest' ? at(a) - at(b) : at(b) - at(a)))
   const people = sorted.filter((e) => e.kind === 'person').toSorted((a, b) => Number(onlyWroteToYou(a)) - Number(onlyWroteToYou(b)))
   return sorted.map((e) => (e.kind === 'person' ? people.shift()! : e))
 }

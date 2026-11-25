@@ -6,7 +6,7 @@ import { composingKey } from '../keys'
 import { Action } from '../components/Action'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { SCOPE_LABELS, SCOPES, scopeAfter } from '../search/results'
-import { entryText, KindIcon, type EntryContext } from '../list/EntryRow'
+import { EntryLine, type EntryContext } from '../list/EntryRow'
 import type { Entry } from '../list/entries'
 import { useListKeys } from '../listKeys'
 import { fadesOut } from '../fadesOut'
@@ -159,7 +159,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                       {(item.completion.name || item.completion.hint) && <span className="hint">{item.completion.name ?? t(item.completion.hint!)}</span>}
                     </>
                   ) : item.kind === 'found' ? (
-                    <EntrySuggestion entry={item.entry} context={found!.context} />
+                    <EntryLine entry={item.entry} context={found!.context} />
                   ) : item.kind === 'saved' ? (
                     <>
                       <Search size={13} />
@@ -179,16 +179,5 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         </div>
       )}
     </form>
-  )
-}
-
-function EntrySuggestion({ entry, context }: { entry: Entry; context: EntryContext }) {
-  const { title, detail } = entryText(entry, context)
-  return (
-    <>
-      <KindIcon kind={entry.kind} />
-      <span className="name">{title}</span>
-      <span className="hint">{detail}</span>
-    </>
   )
 }

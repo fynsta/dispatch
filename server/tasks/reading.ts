@@ -4,6 +4,7 @@ import { REMINDERS, SOURCES, kindOf } from './sources.ts'
 import { current, waitsUnreached } from './waiting.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { displayName } from '../text/addresses.ts'
+import { matchesTask } from '../query.ts'
 import type { Task, TaskFile, TaskList, TaskMail } from '../api/tasks.js'
 import { DONE_SHOWN } from './due.ts'
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
@@ -73,7 +74,12 @@ export function all(now = Date.now()) {
     .map((t) => shape(t, files.get(t.id)))
 }
 
-export const mailWithTasks = () => [...new Set(all().flatMap((t) => (!t.done && t.mail ? [t.mail.messageId] : [])))]
+export function search(query: string, now = new Date()) {
+  const names = new Map(lists().map((l) => [l.id, l.name]))
+  return all(now.getTime()).filter((t) => matchesTask(query, { ...t, list: names.get(t.list) }, now))
+}
+
+export const mailWithTasks =() => [...new Set(all().flatMap((t) => (!t.done && t.mail ? [t.mail.messageId] : [])))]
 
 export function task(id: string) {
   id = current(id)

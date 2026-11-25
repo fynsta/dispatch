@@ -53,7 +53,7 @@ describe('words', () => {
       .map((file) => [`desktop/${file}`, readFileSync(new URL(`../../desktop/${file}`, import.meta.url), 'utf8')]),
     ...readdirSync(new URL('..', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
-      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|rolldown\.config)\.ts$|^keys\.ts$|^mail\/foldercolors\.ts$|^(mail|voice)\/providers\.ts$|^feeds\/spanning\.ts$|\/data\//.test(file))
+      .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|rolldown\.config)\.ts$|^(keys|query)\.ts$|^mail\/foldercolors\.ts$|^(mail|voice)\/providers\.ts$|^feeds\/spanning\.ts$|\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`

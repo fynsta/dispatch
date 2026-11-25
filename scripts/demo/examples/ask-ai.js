@@ -34,7 +34,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) =>
   await typeIn($('.ask-mail input'), 'when does my lease end?', 45)
   await press('↵', () => keyHere('Enter'))
   await until('the answer from the mail', () => $('.ask-answer') && !busy('.ask-answer')).catch(() => null)
-  seen.push(`searched for: ${[...document.querySelectorAll('.ask-mail code')].map((c) => c.textContent).join('')}`)
+  seen.push(`searched for: ${[...document.querySelectorAll('.ask-query')].map((c) => c.textContent).join('')}`)
   seen.push(`ask: ${$('.ask-answer')?.textContent}`)
   seen.push(`read: ${[...document.querySelectorAll('.ask-source')].map((s) => s.textContent).join(' | ')}`)
   await say('It searched in English and German, and answers from what it found', 3000)

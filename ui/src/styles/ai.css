@@ -484,6 +484,22 @@
   font-size: var(--text-sm);
 }
 
+.ask-query {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: var(--text-sm);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ask-query:hover {
+  color: var(--accent);
+}
+
 .ask-answer {
   margin: var(--s1) var(--s3) var(--s3);
   line-height: 1.6;
@@ -551,13 +567,32 @@
   flex: none;
 }
 
-.ask-subject {
-  flex: 1;
+.ask-source > svg,
+.ask-source .when {
+  flex: none;
+}
+
+.ask-source .name,
+.ask-source .hint {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ask-source .name {
+  flex: 0 1 auto;
+  font-weight: 600;
+}
+
+.ask-source .hint {
+  flex: 1;
   color: var(--muted);
+}
+
+.ask-source .when {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .settings-body h3,

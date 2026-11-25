@@ -109,7 +109,8 @@ function sheetOverlays(scope: AppOverlaysScope) {
   const { inboxView, makeSplit, searches } = scope.saved
   const { settings, folders, notify } = scope.data
   const { overlay, setOverlay, openSettings } = scope.screen
-  const { openAskFound } = scope.nav
+  const { showResults } = scope.nav
+  const { foundWhileTyping } = scope
   const { bookable } = booking
   const { accounts, accountsOf, sections } = scope
   return (
@@ -231,7 +232,15 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'ask' && <AskMail onOpen={openAskFound} onClose={() => setOverlay(null)} voice={settings.voice} />}
+      {overlay?.name === 'ask' && (
+        <AskMail
+          context={foundWhileTyping.context}
+          onOpen={(entry) => (setOverlay(null), foundWhileTyping.onOpen(entry))}
+          onSearch={(query) => (setOverlay(null), showResults(query))}
+          onClose={() => setOverlay(null)}
+          voice={settings.voice}
+        />
+      )}
     </>
   )
 }
@@ -410,5 +419,5 @@ type AppOverlaysScope =Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
   | 'calendar' | 'tasks' | 'people' | 'booking' | 'extensions' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
-  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'sendAndDone' | 'sections'
+  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'sendAndDone' | 'sections' | 'foundWhileTyping'
 > & { commands: () => Command[] }

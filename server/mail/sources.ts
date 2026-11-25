@@ -21,6 +21,7 @@ import { splitsOf, type Split } from './splits.ts'
 import type { SavedSearch } from '../api/settings.js'
 import type { Parsed } from './messages.ts'
 import * as cachePages from './cachePages.ts'
+import { rankOf } from './relevant.ts'
 import * as reading from '../calendar/reading.ts'
 import * as mailFolders from './folders.ts'
 import * as finding from './finding.ts'
@@ -38,6 +39,7 @@ export type Source = {
   folders(): Promise<Folder[]>
   page(path: string, at?: string | number | null, split?: Split | null, oldest?: boolean, size?: number): Promise<Paged>
   search(path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<Omit<Paged, 'next'> & { next?: string | number | null; deeper?: boolean }>
+  best(path: string, q: string): Promise<Summary[]>
   message(path: string, uid: number | string, options?: MessageOptions): Promise<Message>
   conversation(path: string, of: ConversationOf): Promise<Summary[]>
   inFolder(path: string, of: ConversationOf): Promise<Summary[]>
@@ -116,6 +118,7 @@ function mailSource(account: MailAccount): Source {
       return finding.page(account, path, at, oldest, size)
     },
     search: (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => find(account, path, q, deep, at, most),
+    best: (path: string, q: string) => bestIn(account, path, q),
     async message(path: string, uid: number | string, { writtenTo = () => new Map() }: MessageOptions = {}): Promise<Message> {
       let parsed: Parsed
       try {
@@ -177,19 +180,23 @@ function kept(account: MailAccount, path: string, at: string | number | null | u
   return { messages, next: left && last ? `cache:${last.woke ?? last.date} ${last.uid}` : null, left }
 }
 
+const BEST = 20
+
+const ownFor = async (account: MailAccount, q: string) => (tokens(q).some((t) => t.key && isMe(t.value)) ? (await identities(account)).map((i) => i.email) : [])
+const inCopy = (account: MailAccount, q: string) => Boolean(cached.folder(account.id, 'INBOX')?.complete) && !serversOnly(q, providerOf(account))
+
+async function bestIn(account: MailAccount, path: string, q: string) {
+  if (!inCopy(account, q)) return []
+  const places = (await finding.searchFolders(account, path, q)).filter((p) => cached.folder(account.id, p.path))
+  return cachePages.bestOf(account.id, places, q, { own: await ownFor(account, q), rank: rankOf(q), most: BEST })
+}
+
 async function find(account: MailAccount, path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
-  const own = tokens(q).some((t) => t.key && isMe(t.value))
-    ? (await identities(account)).map((i) => i.email)
-    : []
+  const own = await ownFor(account, q)
   if (String(at ?? '').startsWith('cache:') && !cached.folder(account.id, 'INBOX')?.complete)
     return { messages: [], next: null, left: 0 }
   const server = () => finding.searchPage(account, path, q, at, own, most)
-  if (
-    !cached.folder(account.id, 'INBOX')?.complete ||
-    serversOnly(q, providerOf(account)) ||
-    (!deep && String(at ?? '').startsWith('imap:'))
-  )
-    return server()
+  if (!inCopy(account, q) || (!deep && String(at ?? '').startsWith('imap:'))) return server()
   const places = await finding.searchFolders(account, path, q)
   const known = places.filter((p) => cached.folder(account.id, p.path))
   const everywhere = known.length < places.length

@@ -513,6 +513,12 @@
   text-overflow: ellipsis;
 }
 
+.search-saved .when {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.85em;
+}
+
 .search-saved .query.recent {
   color: var(--fg);
 }

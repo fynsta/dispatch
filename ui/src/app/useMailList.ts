@@ -139,7 +139,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
           role: view.role,
           split: view.split,
           q: search || undefined,
-          order: oldestOnTop && !newestEnd ? 'oldest' : undefined,
+          order: oldestOnTop && !newestEnd ? 'oldest' : order === 'best' ? 'best' : undefined,
           deep: deep ? '1' : undefined,
           cursor: deep ? JSON.stringify(deeperCursor.current) : mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
         })

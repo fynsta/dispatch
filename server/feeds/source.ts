@@ -13,6 +13,7 @@ const feedSource: Source = {
   folders: async () => reading.folders(),
   page: async (path, at, split, oldest) => reading.page(path, at, oldest),
   search: async (path, q, deep, at, most) => ({ messages: reading.search(path, q, undefined, most), deeper: undefined }),
+  best: async () => [],
   message: async (path, uid, { whole }: MessageOptions = {}): Promise<Message> => reading.message(uid, { whole }),
   conversation: async () => [],
   inFolder: async () => [],

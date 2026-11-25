@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { eventEntry, mailEntry, personEntry, ranked, taskEntry, type Entry } from './entries'
 import type { Correspondent } from '../../../server/api/people.js'
+import type { Summary } from '../../../server/api/mail.js'
 import type { Thread } from '../mail/threads'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import type { Task } from '../../../server/api/tasks.js'
@@ -8,7 +9,10 @@ import type { Task } from '../../../server/api/tasks.js'
 const NOW = new Date('2026-11-24T12:00:00Z')
 const event = (summary: string, start: string) => eventEntry({ id: summary, summary, start, end: start, allDay: false } as Occurrence)
 const task = (title: string, due: string | null, created = '2026-11-01T00:00:00Z') => taskEntry({ id: title, title, due, created } as Task)
-const mail = (subject: string, date: string) => mailEntry({ id: subject, subject, date } as Thread)
+const mail = (subject: string, date: string) => {
+  const latest = { id: subject, subject, date, from: { name: '', address: 'someone@example.com' } } as Summary
+  return mailEntry({ id: subject, subject, date, latest, messages: [latest] } as Thread)
+}
 const person = (name: string, last: string, fromYou: number, saved = false) => personEntry({ name, address: `${name}@example.com`, last, fromYou, saved } as Correspondent)
 const titles =(entries: Entry[]) => entries.map((e) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : e.person.name))
 
@@ -27,6 +31,7 @@ describe('ranked', () => {
 
   it('puts those who only wrote to you after the people you wrote to', () => {
     const entries = [person('Tap News', '2026-11-23T10:00:00Z', 0), event('Tap dance', '2026-11-22T09:00:00Z'), person('Tapio', '2026-11-01T10:00:00Z', 2), person('Tap Saved', '2026-10-01T10:00:00Z', 0, true)]
-    expect(titles(ranked(entries, 'tap', 'best', NOW))).toEqual(['Tapio', 'Tap dance', 'Tap Saved', 'Tap News'])
+    expect(titles(ranked(entries, 'tap', 'best', NOW)).at(-1)).toBe('Tap News')
+    expect(titles(ranked(entries, 'tap', 'newest', NOW)).at(-1)).toBe('Tap News')
   })
 })

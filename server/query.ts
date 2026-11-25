@@ -1,6 +1,7 @@
 import { fold as folded, has as hasText, variants } from './text/fold.ts'
 import { bracketed, idQuery, ownBy } from './text/addresses.ts'
 import { DAY_MS, dayOf, isDayOf, msOf } from './text/dates.ts'
+import { phrase } from './text/i18n.ts'
 import type { Person } from './api/mail.js'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
@@ -14,6 +15,41 @@ export type MatchedTask = { title: string; notes?: string | null; due?: string |
 export type MatchedPerson = { name?: string | null; address: string; addresses?: string[]; organization?: string | null; domain?: string | null }
 
 export const SYNONYMS: Record<string, string> = { title: 'subject' }
+
+export const SEARCH_TERMS: { term: string; hint: string }[] = [
+  { term: 'from:', hint: phrase('Mail from someone') },
+  { term: 'to:', hint: phrase('Mail to someone, or copied to them') },
+  { term: 'with:', hint: phrase('Mail from, to or copied to someone') },
+  { term: 'cc:', hint: phrase('Mail copied to someone') },
+  { term: 'bcc:', hint: phrase('Mail sent to someone as a blind copy') },
+  { term: 'subject:', hint: phrase('Words in the subject') },
+  { term: 'title:', hint: phrase('Words in a title or subject') },
+  { term: 'has:attachment', hint: phrase('Mail with files') },
+  { term: 'has:task', hint: phrase('Mail with a task not yet done') },
+  { term: 'filename:', hint: phrase('Mail with a file of that name or kind') },
+  { term: 'label:', hint: phrase('Mail with a Gmail label') },
+  { term: 'larger:', hint: phrase('Mail bigger than 5M or 500K') },
+  { term: 'smaller:', hint: phrase('Mail smaller than 5M or 500K') },
+  { term: 'is:unread', hint: phrase('Unread mail') },
+  { term: 'is:read', hint: phrase('Read mail') },
+  { term: 'is:starred', hint: phrase('Starred mail') },
+  { term: 'is:important', hint: phrase('Important mail') },
+  { term: 'is:bulk', hint: phrase('Newsletters, lists and mail machines send') },
+  { term: 'is:done', hint: phrase('Done tasks') },
+  { term: 'is:open', hint: phrase('Tasks not yet done') },
+  { term: 'in:inbox', hint: phrase('Only the inbox') },
+  { term: 'in:sent', hint: phrase('Only Sent') },
+  { term: 'in:drafts', hint: phrase('Only Drafts') },
+  { term: 'in:done', hint: phrase('Only Done') },
+  { term: 'in:snoozed', hint: phrase('Only Snoozed') },
+  { term: 'in:spam', hint: phrase('Only Spam') },
+  { term: 'in:trash', hint: phrase('Only Trash') },
+  { term: 'in:anywhere', hint: phrase('Spam and Trash too') },
+  { term: 'before:', hint: phrase('Mail from before a date') },
+  { term: 'after:', hint: phrase('Mail from after a date') },
+  { term: 'older_than:', hint: phrase('Older than 3d, 2w, 6m or 1y') },
+  { term: 'newer_than:', hint: phrase('Newer than 3d, 2w, 6m or 1y') },
+]
 
 const UNITS: Record<string, number> = { d: DAY_MS, w: 7 * DAY_MS, m: 30 * DAY_MS, y: 365 * DAY_MS }
 const PLACES: Record<string, string> = {
@@ -209,7 +245,28 @@ function placed(text: string, names: (string | null | undefined)[]) {
 
 const timeOf = (at: string, allDay = at.length === 10) => (allDay ? dayOf(at.slice(0, 10)) : new Date(msOf(at)))
 
-export const inTitle = (text: string, title: string | null | undefined) => Boolean(plainWords(text)) && matchesWords(title ?? '', text)
+export type Ranked = { title?: string | null; people?: string; date: string | null; known?: number }
+
+const FADES_OVER = 90 * DAY_MS
+
+export const knownOf = ({ bulk, wrote }: { bulk?: boolean; wrote: boolean }) => (bulk ? -1 : wrote ? 1 : 0)
+
+export const rankedMail = (m: { subject?: string | null; from?: Person | null; date: string; known?: number }): Ranked => ({ title: m.subject, people: named(m.from), date: m.date, known: m.known })
+
+export function relevance(text: string, { title, people, date, known = 0 }: Ranked, now: Date) {
+  const age = date ? Math.max(0, now.getTime() - msOf(date)) : Infinity
+  return 2 * strengthOf(plainWords(text), title ?? '', people ?? '') + known + Math.exp(-age / FADES_OVER)
+}
+
+function strengthOf(words: string, title: string, people: string) {
+  if (!words) return 0
+  const parts = tokens(words)
+  const plain = parts.every((t) => !t.negated && t.raw !== 'OR')
+  if (plain && matchesWords(title, `"${parts.map((t) => t.value).join(' ')}"`)) return 4
+  if (plain && matchesWords(title, parts.map((t) => `"${t.value}"`).join(' '))) return 3
+  if (matchesWords(title, words)) return 2
+  return matchesWords(people, words) ? 1 : 0
+}
 
 export function matches(text: string, message: Matched, now: Date = new Date(), own: string[] = []) {
   const lists: Record<'from' | 'to' | 'cc' | 'bcc' | 'with', (Person | Person[] | null | undefined)[]> = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
