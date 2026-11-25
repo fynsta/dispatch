@@ -20,7 +20,6 @@ import type { Person, Summary } from '../../../server/api/mail.js'
 
 type Props = {
   threads: Thread[]
-  /** The selected entry's id. */
   selectedId: string | null
   checked: (thread: Thread) => boolean
   selecting: boolean
@@ -72,7 +71,6 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
   const shown = entries ?? threads.map(mailEntry)
   if (!shown.length && loading) return <div className="empty"><span className="spinner" /></div>
   if (!shown.length && !hasMore) return <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
-  // The handlers go by a conversation's place among the conversations, whatever else the list shows.
   const indexOf = new Map(threads.map((thread, i) => [thread.id, i]))
 
   const spokenOf = (thread: Thread) =>
@@ -96,8 +94,6 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
     const action = newestWith(thread, (m) => m.action)
     const tasked = task?.(thread)
     const count = messageCount(thread, size?.(thread))
-    // In the messages listing, a conversation of several messages can open out; in the row listing, one with
-    // unread mail on more than one branch shows each branch's newest message, which the snippet alone would hide.
     const opens = listing === 'messages' && !!openedOut && count > 1
     const open = opens && openedOut.isOpen(thread)
     const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
@@ -182,8 +178,6 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
               ))}
             </span>
           )}
-          {/* The row's end: labels, task, date and star; the hover buttons replace it. The star slot is last, where the
-              Star button appears, so it stays put (and is reserved in rows without a star). */}
           <span className="row-end">
             {(tag || folderLabel || labelled.length > 0) && (
               <span className="tags">
@@ -221,7 +215,6 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
         </ListRow>
         {open && (
           <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: subjectOf(thread.subject) })}>
-            {/* Newest first, like Outlook; clicking opens the conversation at that message. */}
             {openedOut.messagesOf(thread).toReversed().map((m) => (
               <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
                 <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : recipientName(m.from, isOwn)}</span>

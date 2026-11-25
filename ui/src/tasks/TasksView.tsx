@@ -209,7 +209,6 @@ export const TasksView = forwardRef<
     : null
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)
   const cleared = useEmptied(`${mode} ${focus}`, shownCount, !data)
-  // Where each task shown is: its group, and whether it is folded away until asked for.
   const placeOf = new Map(
     groups.flatMap((g) => [
       ...g.tasks.map((task): [string, { g: TaskGroup; folded: boolean }] => [task.id, { g, folded: false }]),
@@ -314,7 +313,6 @@ export const TasksView = forwardRef<
   )
 })
 
-/** A group's heading: its day or list, how many it holds, and for overdue tasks a button to move them all to today. */
 function GroupHeading({ group: g, accounts, onMenu, onToday }: { group: TaskGroup; accounts: Account[]; onMenu?: (x: number, y: number) => void; onToday: () => void }) {
   return (
     <div className={g.late ? 'task-group late' : 'task-group'} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(e.clientX, e.clientY)))}>
@@ -344,7 +342,6 @@ function GroupHeading({ group: g, accounts, onMenu, onToday }: { group: TaskGrou
   )
 }
 
-/** The button that shows or hides a group's later or done tasks. */
 function Folded({ open, onFold, children }: { open: boolean; onFold: () => void; children: ReactNode }) {
   return (
     <button className="task-folded" aria-expanded={open} onClick={onFold}>

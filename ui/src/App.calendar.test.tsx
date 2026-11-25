@@ -37,7 +37,6 @@ async function start(server = withCalendar()) {
   return server
 }
 
-// The window bar asks for the next half hour's events too.
 const viewRequests = (server: FakeServer) => server.requests('GET occurrences').filter((c) => Date.parse(c.params.get('to')!) - Date.parse(c.params.get('from')!) > 30 * 60_000)
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const go = (key: string) => (press('g'), press(key))

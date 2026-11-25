@@ -10,21 +10,15 @@ import type { Occurrence } from '../../../server/api/calendar.js'
 const MINUTE = 60_000
 const SOON = 30 * MINUTE
 
-/** The timed event on now, else the first to start within half an hour; none declined or cancelled. */
 export function nextEvent(occurrences: Occurrence[], now: Date): Occurrence | null {
   const at = now.getTime()
   const coming = occurrences.filter((o) => !o.allDay && o.answer !== 'declined' && o.status !== 'cancelled' && msOf(o.end) > at && msOf(o.start) <= at + SOON)
   return coming.sort((a, b) => msOf(a.start) - msOf(b.start))[0] ?? null
 }
 
-/**
- * What the window's bar says on its right, the most pressing first: that an account can't be reached, that mail is
- * being sent, or the event on now or soon, which opens on a click, with its meeting's Join.
- */
 export function StatusChip({ offline, sending, events, version, onOffline, onEvent }: {
   offline: boolean
   sending: boolean
-  /** Whether to say what is on now or soon: not in the calendar, which shows it. */
   events: boolean
   version: number
   onOffline: () => void

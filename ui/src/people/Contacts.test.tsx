@@ -612,7 +612,6 @@ describe('address books', () => {
     search('kra')
     const found = await screen.findByRole('option', { name: /^Lena Kraus/ })
     expect(server.requests('GET directory').at(-1)!.params.get('q')).toBe('kra')
-    // A click opens them in People, after everyone it lists.
     fireEvent.click(found)
     await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet', 'Lena Kraus']))
     await waitFor(() => expect(document.querySelector('.list-row.contact[data-selected] strong')?.textContent).toBe('Lena Kraus'))

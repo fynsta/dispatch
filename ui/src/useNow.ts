@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 
-/** The time now, updated each minute as the clock turns over, so what shows it moves on with the clock. */
 export function useNow() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {

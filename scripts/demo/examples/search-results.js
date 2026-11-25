@@ -1,5 +1,3 @@
-// A search's results: the mail, events and tasks it finds in one list, ranked by the best match; J moves through all
-// of them, a chip shows one kind, and the menu orders them by time.
 async ({ sleep, until, $, say, press, keydown, setValue, click, shot }) => {
   const seen = []
   const nameOf = (r) => r.querySelector('.subject')?.textContent ?? r.querySelector('.sender')?.textContent

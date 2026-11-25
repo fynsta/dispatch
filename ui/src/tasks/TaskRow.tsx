@@ -13,13 +13,8 @@ import { dayKey, startOfDay } from '../../../server/text/dates.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 
-/** Drag-to-reorder state of a row: its drag handlers, and where a task dragged over it would land. */
 export type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
 
-/**
- * A task as a row of Tasks' list: tick ring, title and star, the first line of the notes, and below it the due date,
- * list, steps and source mail.
- */
 export function TaskRow({
   id,
   task,

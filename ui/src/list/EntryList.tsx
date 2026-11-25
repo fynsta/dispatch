@@ -6,14 +6,8 @@ import { useSelectedInView } from '../listKeys'
 import { useRowMotion } from '../useRowMotion'
 import type { Entry } from './entries'
 
-/** What a list shows between its entries: a heading, a folded group's button, a line. */
 export type Between = { key: string; between: ReactNode }
 
-/**
- * A list of entries, in Mail, Feeds, a search, Tasks or People: each drawn by `row`, with what goes `between` them,
- * the selected one kept in view, rows gliding as they come and go, and, with `more`, the next page loaded as its end
- * nears. `banner` goes above the rows, `children` below them.
- */
 export function EntryList({
   items,
   row,
@@ -35,11 +29,9 @@ export function EntryList({
   className: string
   multiselectable?: boolean
   banner?: ReactNode
-  /** What a screen reader says of the selected row as J and K move, while focus stays on the page. */
   announce?: string
   more?: { has: boolean; load: () => void }
   listRef?: RefObject<HTMLDivElement | null>
-  /** What, changed, moves the rows; the items by default. */
   motion?: unknown
   children?: ReactNode
 }) {
@@ -51,8 +43,7 @@ export function EntryList({
   useSelectedInView(list, selectedId)
   useRowMotion(rows, ghosts, motion)
 
-  // Loads the next page while the end is still three screens away, so scrolling never waits. The root is the
-  // scrolling element: a margin on the window would stop at its edge.
+  // A root margin on the window would stop at its edge, so the root is the scrolling element.
   useEffect(() => {
     if (!end.current || !more?.has) return
     const observer = new IntersectionObserver(([e]) => e.isIntersecting && more.load(), { root: scrollerOf(end.current), rootMargin: '0px 0px 300% 0px' })
@@ -82,7 +73,6 @@ export function EntryList({
   )
 }
 
-/** The nearest scrolling ancestor of `element`; null means the window. */
 function scrollerOf(element: Element): Element | null {
   for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
   return null
@@ -92,19 +82,14 @@ type RowProps = {
   id: string
   selected: boolean
   checked?: boolean
-  /** Whether any row is checked, when a row says whether it is. */
   selecting?: boolean
-  /** A click; ⌘-click (Ctrl-click off the Mac) checks the row instead, ⇧-click every row from the last checked. */
   onClick: () => void
   onCheck?: (range: boolean) => void
-  /** Right-click, with the pointer position. */
   onMenu?: (x: number, y: number) => void
-  /** The checkbox in the dot's place, with the shortcut that checks the row, as `onCheck` does. */
   pick?: { key: string; label?: string }
   children: ReactNode
 } & Omit<HTMLAttributes<HTMLDivElement>, 'id' | 'onClick' | 'role'>
 
-/** A row of an entry list: what is selected and checked, and how a click, ⌘-click and right-click act on it. */
 export function ListRow({ id, selected, checked = false, selecting, onClick, onCheck, onMenu, pick, children, ...rest }: RowProps) {
   const key = useKey()
   return (

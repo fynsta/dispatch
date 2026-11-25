@@ -338,7 +338,6 @@ export function useMailList(view: View, search: string, shown: boolean) {
     return all ?? threadsIn(selection.actedOn)
   }
 
-  /** The tasks among the checked entries, or the task selected, which an action on conversations acts on too. */
   const targetTasks = () => (onOpenOne ? [] : tasksIn(selection.actedOn))
 
   function step(delta: number) {
@@ -363,7 +362,6 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }
 
   const pickedWith = (row: Thread) => (isChecked(row) ? threads.filter(isChecked) : [row])
-  // A list just switched to still shows the one before until its own first page arrives.
   const stale = loadedFor.current !== where
 
   return {

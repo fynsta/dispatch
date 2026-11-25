@@ -83,7 +83,6 @@ export type AppScope = {
   lone: boolean
   mailOnly: boolean
   open: (i: number, messageId?: string) => void
-  /** Opens an event, task or person found by a search in its own section; a conversation on its own. */
   openEntry: (entry: Entry) => void
   openedOut: ReturnType<typeof useOpenedOut>
   openConversationLength: number

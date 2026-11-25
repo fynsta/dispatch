@@ -28,7 +28,6 @@ export function usePeopleList({
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [place, setPlace] = usePlace('people', { shown: 'all', group: null, person: null })
   const { shown: contactsShown, group: groupShown } = place
-  // Someone shown who isn't among everyone, as a company directory's entry found by a search, listed after them.
   const [visiting, setVisiting] = useState<Correspondent | null>(null)
   const wanted = useRef<string | null>(null)
   const pickWhenListed = useRef<string | null>(null)

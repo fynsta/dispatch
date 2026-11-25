@@ -130,7 +130,6 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
     </div>
   )
 
-  /** The rows with their headings between: recency or first letter, none in a group; for birthdays, the month of the next one; and whom a company directory has. */
   function items(rows: ContactRow[]) {
     return rows.flatMap((c, i): (Entry | Between)[] => {
       const band = banded ? bandFor(c) : null

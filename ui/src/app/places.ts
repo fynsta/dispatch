@@ -28,8 +28,6 @@ export function usePlace<S extends SectionId>(section: S, start: Places[S]) {
   return [place, setPlace] as const
 }
 
-/** A section's place as it is now; undefined until the section has one. */
 export const placeNow = (section: SectionId): unknown => held.get(section)?.now()
 
-/** Puts a section back at `place`. */
 export const placeAgain = (section: SectionId, place: unknown) => held.get(section)?.set(place as never)

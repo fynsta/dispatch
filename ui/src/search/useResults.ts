@@ -5,10 +5,6 @@ import type { Listing } from '../app/listing'
 import { useView } from '../app/view'
 import type { SearchScope } from '../../../server/api/settings.js'
 
-/**
- * The results of a search: Mail's list, which lists what else was `found` among its conversations as entries of its
- * own, and how many of each kind it found for the chips above them.
- */
 export function useResults({ list, found, search }: { list: Listing; found: SearchFound; search: string }) {
   const { scope, setScope } = useView()
   const { setFound, threads, selected } = list
@@ -20,7 +16,6 @@ export function useResults({ list, found, search }: { list: Listing; found: Sear
     setScope,
     counts,
     mailShown: inScope(scope, 'mail'),
-    /** The event or task selected, or person, which shows beside the list where a conversation would. */
     previewed: selected && selected.kind !== 'mail' ? selected : null,
   }
 }

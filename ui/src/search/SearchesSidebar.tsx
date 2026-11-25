@@ -6,12 +6,9 @@ import type { SavedSearch } from '../../../server/api/settings.js'
 const SAVED = 'searches-saved'
 const RECENT = 'searches-recent'
 
-/** The sidebar while a search shows: the saved searches, then the recent ones, the one shown marked. */
 export function SearchesSidebar({ saved, recent, shown, query, collapsed, onCollapse, onSaved, onRecent, onManage }: {
   saved: SavedSearch[]
-  /** Recent searches, newest first. */
   recent: string[]
-  /** The saved search shown, if the search is one. */
   shown?: SavedSearch
   query: string
   collapsed: string[]

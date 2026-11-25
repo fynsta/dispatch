@@ -143,7 +143,6 @@ function Main() {
 
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   const searchedElsewhere = searching && !inFeeds && !inContacts ? search : ''
-  // What the field holds while it differs from the search shown, which the field's suggestions find as it is typed.
   const typed = !inFeeds && looking.searchText?.trim() !== search ? (looking.searchText?.trim() ?? '') : ''
   const people = usePeople({
     inContacts,
@@ -302,7 +301,6 @@ function Main() {
   }
   const found = useFound({ ...findIn, searched: searchedElsewhere })
   const foundForTyped = useFound({ ...findIn, searched: typed, delay: 250 })
-  /** Opens an entry in its own section; a conversation on its own. */
   const openEntry = (e: Entry) =>
     e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? nav.openEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
   const results = useResults({ list: lists.mail, found, search: searchedElsewhere })

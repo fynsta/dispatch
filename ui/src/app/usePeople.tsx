@@ -488,7 +488,6 @@ export function usePeople({
     contacts: list.listed,
     everyone: contacts,
     writeToGroup,
-    /** Whether a company directory is among the address books, which a search then asks too. */
     directories: addressBooks.some((b) => b.kind === 'ldap'),
     contactsShown: list.contactsShown,
     order,

@@ -1715,7 +1715,6 @@ describe('sidebar', () => {
     fireEvent.change(searchField()!, { target: { value: 'news' } })
     fireEvent.submit(searchField()!)
     await waitFor(() => expect(title()).toBe('Search'))
-    // The sidebar lists searches while one shows.
     expect(screen.getByRole('navigation', { name: 'Searches' })).toBeInTheDocument()
     go('i')
     await waitFor(() => expect(title()).toBe('Inbox'))

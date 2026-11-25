@@ -7,7 +7,6 @@ import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
 
 const ORDERS: Record<SearchOrder, string> = { best: phrase('Best match'), newest: phrase('Newest'), oldest: phrase('Oldest') }
 
-/** Over a search's results: a chip for each kind found, with how many, which shows only that kind; and their order. */
 export function ResultsHead({ scope, counts, more, onScope, order, onOrder }: { scope: SearchScope; counts: Record<SearchScope, number>; more: boolean; onScope: (scope: SearchScope) => void; order: SearchOrder; onOrder: (order: SearchOrder) => void }) {
   const { openAt, menu } = useContextMenu()
   return (

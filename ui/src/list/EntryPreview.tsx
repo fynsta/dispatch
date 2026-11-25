@@ -7,10 +7,6 @@ import { displayName } from '../../../server/text/addresses.ts'
 import type { Entry } from './entries'
 import type { AppScope } from '../app/scope'
 
-/**
- * Beside a list, the event or task selected in it as its own section shows it, so it can be read and changed where
- * it was found; for a person, how to open them in People.
- */
 export function EntryPreview({ entry, calendar, tasks, accounts, kb, onPerson, onClose }: { entry: Entry; onPerson: (address: string) => void; onClose: () => void } & Pick<AppScope, 'calendar' | 'tasks' | 'accounts' | 'kb'>) {
   const titleField = useRef<HTMLInputElement>(null)
   const { colors } = useCalendarLooks(calendar.calendars, accounts)

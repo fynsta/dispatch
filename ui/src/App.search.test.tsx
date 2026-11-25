@@ -111,7 +111,6 @@ describe('search and the palette', () => {
       const suggestion = (name: RegExp) => within(document.querySelector('.search-saved') as HTMLElement).queryByRole('option', { name })
       await waitFor(() => expect(suggestion(/Book lunch with Anna/)).toBeInTheDocument())
       await waitFor(() => expect(suggestion(/Lunch on Friday\?/)).toBeInTheDocument())
-      // Nothing is searched for until ↵; the dropdown asked the servers once typing paused.
       expect(title()).not.toBe('Search')
       fireEvent.click(suggestion(/Book lunch with Anna/)!)
       await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())

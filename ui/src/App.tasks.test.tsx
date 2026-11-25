@@ -232,7 +232,6 @@ describe('the Tasks view', () => {
   it('shows whom a task’s mail is from in People, as an event’s guests', async () => {
     const server = withTasks()
     server.tasks[0] = { ...server.tasks[0], mail: { ...server.tasks[0].mail!, address: 'anna@acme.de' } }
-    // People lists no one, so they are listed to be shown.
     server.on('GET people', () => [])
     await openTasks(server)
     fireEvent.click(screen.getByRole('button', { name: /Anna Weber in People/ }))

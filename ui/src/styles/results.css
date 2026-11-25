@@ -1,5 +1,3 @@
-/* A search's results (search/): the chips of what was found over the list, and the events, tasks and people among
-   its conversations. */
 .results-head {
   display: flex;
   flex-wrap: wrap;
@@ -51,7 +49,6 @@
   color: var(--fg);
 }
 
-/* An event or task previewed beside the results (ResultPreview.tsx), filling the reader's place. */
 .result-preview {
   height: 100%;
   display: flex;

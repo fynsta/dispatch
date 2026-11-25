@@ -1,5 +1,3 @@
-// Back and forward through the places looked at: a folder, a conversation in it, another section, then ⌘[ back
-// through them, ⌘] and the bar's arrow ahead again.
 async ({ sleep, until, $, say, press, keydown, click, button, row }) => {
   const seen = []
   const where = () => {

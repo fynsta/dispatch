@@ -1,5 +1,3 @@
-// The window bar's status: the event about to start with its meeting's Join, and Offline in its place while the mail
-// server can't be reached.
 async ({ sleep, until, $, say, shot, network, click }) => {
   const seen = []
   const status = () => $('.window-bar-status')?.textContent.trim() ?? 'nothing'

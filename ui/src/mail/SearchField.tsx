@@ -29,9 +29,7 @@ type Props = {
   onSave: () => void
   onSplit?: () => void
   onClose: () => void
-  /** What the search looks through, shown at the field's start; Tab in the empty field picks the next, ⇧Tab the one before. */
   scope?: { scope: SearchScope; onScope: (scope: SearchScope) => void }
-  /** What the words typed so far find, each opened straight away. */
   found?: FoundWhileTyping
 }
 
@@ -183,7 +181,6 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
   )
 }
 
-/** A suggestion that is an entry the typed words find: what it is, its title and its detail. */
 function EntrySuggestion({ entry, context }: { entry: Entry; context: EntryContext }) {
   const { title, detail } = entryText(entry, context)
   return (
