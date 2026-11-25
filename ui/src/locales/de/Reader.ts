@@ -31,6 +31,7 @@ export default {
   'The link says {says}, but goes to {goes}.': 'Der Link nennt {says}, führt aber zu {goes}.',
   'Open this link?': 'Diesen Link öffnen?',
   'It goes to': 'Er führt zu',
+  'Open {site}': '{site} öffnen',
   'Open anyway': 'Trotzdem öffnen',
   'Don’t open': 'Nicht öffnen',
   Dismiss: 'Ausblenden',

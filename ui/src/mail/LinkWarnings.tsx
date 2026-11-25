@@ -8,7 +8,7 @@ import type { Props } from './Reader'
 import { standingWarnings } from '../../../server/trust/warnings.ts'
 import type { Message } from '../../../server/api/mail.js'
 
-type Asking = { url: string; reasons: string[]; onOpen?: () => void }
+type Asking = { url: string; reasons: string[]; says?: string; onOpen?: () => void }
 
 export function useLinkWarnings(
   message: Message | null,
@@ -35,7 +35,7 @@ export function useLinkWarnings(
     const listed = unsafeLinks.filter((link) => sameUrl(link.href, url)).map(reputationReason)
     const reasons = [...listed, ...(deceptiveLink ? [t('The link says {says}, but goes to {goes}.', { says: deceptiveLink.says, goes: deceptiveLink.goes })] : []), ...hints]
     if (!reasons.length) return false
-    setAsking({ url, reasons, onOpen })
+    setAsking({ url, reasons, says: deceptiveLink?.says, onOpen })
     return true
   }
 
@@ -103,10 +103,12 @@ function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: 
   )
 }
 
-function LinkAsk({ url, reasons, onOpen, onClose }: Asking & { onClose: () => void }) {
+function LinkAsk({ url, reasons, says, onOpen, onClose }: Asking & { onClose: () => void }) {
   const open = () => (onOpen ? onOpen() : browse(url))
+  const shownSite = says ? [{ label: t('Open {site}', { site: says }), run: () => browse(`https://${says}/`) }] : []
+  const answers = [...shownSite, { label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]
   return (
-    <Ask className="confirm-alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={[{ label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]} onClose={onClose}>
+    <Ask className="confirm-alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={answers} onClose={onClose}>
       <p className="link-goes">{t('It goes to')}</p>
       <LinkAddress url={url} className="link-where" />
       <div className="link-why">

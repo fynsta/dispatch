@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "PayPal <service@paypal.com>",
+      "subject": "Confirm your account",
+      "text": "Please confirm your account at www.paypal.com",
+      "html": "<p>Please confirm your account.</p><p><a href=\"https://paypal-login.example/verify\">www.paypal.com</a></p>",
+      "minutesAgo": 15
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below.\n\nLena",
+      "minutesAgo": 240
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import { fromUser, senderCheck, senderOf } from './authentication.ts'
 import type { Receiver } from './authentication.ts'
 import { home } from './domains.ts'
 import { destinationOf, isTracker } from './links.ts'
+import { brandedClick } from './trackers.ts'
 
 const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em|rem|%)?|opacity\s*:\s*0|max-height\s*:\s*0|width\s*:\s*0)\s*(?:!important\s*)?(?:;|$)/i
 
@@ -26,8 +27,8 @@ function shownText(element: Element) {
 
 export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
   if (!parsed.html || fromUser(parsed, own, account)) return []
-  const sender = home(domainOf(senderOf(parsed)?.address))
-  const confirmedSender = confirmedSite(parsed, account)
+  const sender = confirmedSite(parsed, account)
+  const senderClick = (url: URL) => home(url.hostname) === sender && brandedClick(url.pathname + url.search)
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
@@ -38,8 +39,8 @@ export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?
     if (!parts.isIcann || !parts.domain) continue
     if (namesFile(text, href, parts.publicSuffix)) continue
     const says = home(asciiHost(textHost) || textHost)
-    const destination = destinationOf(href), goes = home(new URL(destination).hostname)
-    if (says === goes || says === sender || goes === confirmedSender || isTracker(destination)) continue
+    const destination = new URL(destinationOf(href)), goes = home(destination.hostname)
+    if (says === goes || says === sender || senderClick(destination) || isTracker(destination.href)) continue
     if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
   }
   return found

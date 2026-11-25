@@ -1,4 +1,4 @@
-export type Tracking = { host: RegExp; by: string; pixel?: RegExp; clicks?: true }
+export type Tracking = { host: RegExp; by: string; pixel?: RegExp; clicks?: true; brandedClicks?: RegExp }
 
 const EVERY_IMAGE = /^/
 
@@ -41,10 +41,12 @@ export const TRACKING: Tracking[] = [
   { host: /(?:^|\.)zendesk\.com$/, by: 'Zendesk', pixel: /\/tracking\/open/ },
   { host: /(?:^|\.)salesloft\.com$/, by: 'Salesloft', pixel: /\/t\// },
   { host: /(?:^|\.)outreach\.io$/, by: 'Outreach', pixel: /\/(?:api\/)?(?:t|o)\// },
-  { host: /./, by: 'SendGrid', pixel: /^\/wf\/open\?upn=/ },
-  { host: /./, by: 'Oracle Responsys', pixel: /^\/ee\/v1\/open\?|^\/pub\/as\?_ri_=/ },
+  { host: /./, by: 'SendGrid', pixel: /^\/wf\/open\?upn=/, brandedClicks: /^\/ls\/click\?upn=/ },
+  { host: /./, by: 'Oracle Responsys', pixel: /^\/ee\/v1\/open\?|^\/pub\/as\?_ri_=/, brandedClicks: /^\/pub\/cc\?_ri_=/ },
 ]
 
 export const pixelOf = (host: string, path: string) => TRACKING.find((t) => t.pixel?.test(path) && t.host.test(host))?.by
 
 export const clicksThrough = (host: string) => TRACKING.some((t) => t.clicks && t.host.test(host))
+
+export const brandedClick = (path: string) => TRACKING.some((t) => t.brandedClicks?.test(path))

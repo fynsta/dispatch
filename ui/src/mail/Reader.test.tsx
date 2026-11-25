@@ -1418,6 +1418,14 @@ describe('links in mail', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
+  it('offers the site the link’s text names instead', async () => {
+    const deceptive = [{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }]
+    const { doc, click } = await inFrame('<a href="https://paypal-verify.ru/login">www.paypal.com</a>', { deceptive })
+    click(doc.querySelector('a')!)
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Open paypal.com' }))
+    expect(window.open).toHaveBeenCalledWith('https://paypal.com/', '_blank', 'noopener,noreferrer')
+  })
+
   it('asks before a middle click opens such a link', async () => {
     const deceptive = [{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }]
     const { doc } = await inFrame('<a href="https://paypal-verify.ru/login">www.paypal.com</a>', { deceptive })

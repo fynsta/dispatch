@@ -554,24 +554,38 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(await mail(`<a href="${tracked}">www.paypal.com</a>`))).toEqual([{ href: tracked, says: 'paypal.com', goes: 'paypal-verify.ru' }])
   })
 
-  describe('to the sender’s own domain', () => {
+  describe('and the sender’s own domain', () => {
     const tracked = '<a href="http://link.crm.example.com/ls/click?upn=u001.abc">buwei.de</a>'
     const delivered = (from, results, html = tracked) =>
       simpleParser([...google(results), `From: ${from}`, 'To: me@gmail.com', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', html].join('\r\n'))
 
-    it('leaves them out when the sender is confirmed', async () => {
+    it('leaves out a confirmed sender’s own click tracking', async () => {
       const parsed = await delivered('Shop <mail@crm.example.com>', ['dmarc=pass header.from=crm.example.com'])
+      expect(deceptiveLinks(parsed, { account: gmail })).toEqual([])
+    })
+
+    it('leaves out a confirmed sender naming itself', async () => {
+      const parsed = await delivered('Shop <mail@crm.example.com>', ['dmarc=pass header.from=crm.example.com'], '<a href="https://click.esp.example.net/x">www.example.com</a>')
       expect(deceptiveLinks(parsed, { account: gmail })).toEqual([])
     })
 
     it('warns when nothing confirms the sender', async () => {
       const parsed = await delivered('Shop <mail@crm.example.com>', ['dmarc=fail header.from=crm.example.com'])
       expect(deceptiveLinks(parsed, { account: gmail })).toHaveLength(1)
+      const forged = await mail('<a href="https://paypal-verify.ru/login">www.paypal.com</a>', 'PayPal <service@paypal.com>')
+      expect(deceptiveLinks(forged, { account: uni })).toHaveLength(1)
     })
 
     it('warns when anyone can send from the domain', async () => {
       const parsed = await delivered('PayPal <service.paypal@gmail.com>', ['dmarc=pass header.from=gmail.com'], '<a href="https://gmail.com/x">paypal.com</a>')
       expect(deceptiveLinks(parsed, { account: gmail })).toHaveLength(1)
+      const named = await delivered('Google <security.google@gmail.com>', ['dmarc=pass header.from=gmail.com'], '<a href="https://evil.example.net/">gmail.com</a>')
+      expect(deceptiveLinks(named, { account: gmail })).toHaveLength(1)
+    })
+
+    it('warns of a page on the sender’s own site', async () => {
+      const shared = await delivered('Mallory (via Google Drive) <drive-shares-dm-noreply@google.com>', ['dmarc=pass header.from=google.com'], '<a href="https://docs.google.com/document/d/abc/edit">www.paypal.com</a>')
+      expect(deceptiveLinks(shared, { account: gmail })).toHaveLength(1)
     })
   })
 
@@ -595,10 +609,6 @@ describe('links that say one address and go to another', () => {
     ['words before a site', '<a href="https://pages.trip.com/service-guideline/privacy-policy-de-ch.html">Datenschutzerklärung von Trip.com</a>'],
   ])('says nothing of %s', async (_, html) => {
     expect(deceptiveLinks(await mail(html))).toEqual([])
-  })
-
-  it('says nothing of a link whose text is the sender’s own site', async () => {
-    expect(deceptiveLinks(await mail('<a href="https://click.mailservice.example/abc">www.shop.com</a>', 'Shop <news@shop.com>'))).toEqual([])
   })
 })
 
