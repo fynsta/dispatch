@@ -1,3 +1,6 @@
+import { showsInInbox } from './mail/splits.ts'
+import type { View } from './api/mail.js'
+
 const QUIET_AFTER = 5 * 60_000
 const QUIET_EVERY = 30 * 60_000
 
@@ -20,4 +23,10 @@ export function mayRead(area: string) {
   return true
 }
 
-export const whenShownAgain = (area: string, round: () => unknown) => void catchingUp.set(area, round)
+let listShown: View | null = null
+
+export const showingList = (view: View | null) => void (listShown = view)
+
+export const listShows = (accountId: string, split?: string) => Boolean(listShown && showsInInbox(listShown, accountId, split))
+
+export const whenShownAgain =(area: string, round: () => unknown) => void catchingUp.set(area, round)

@@ -8,7 +8,7 @@ import * as identities from './identities.ts'
 import { EVERY, FEEDS, newestFirst } from './listed.ts'
 import * as schedule from './schedule.ts'
 import { roleView, sourceOf, type Source } from './sources.ts'
-import { inboxOf } from './splits.ts'
+import { inboxOf, isInbox } from './splits.ts'
 import type { ListOrder, Page, View } from '../api/mail.js'
 import type { SavedSearch } from '../api/settings.js'
 
@@ -16,7 +16,7 @@ type Expand = (query: string) => Promise<string>
 type Splitting = (searches?: SavedSearch[]) => Promise<SavedSearch[]>
 
 async function sourcesOf({ account, folder, role, split, q }: View, withSplitMail: Splitting) {
-  const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
+  const inbox = isInbox({ account, folder, role, q })
   const searches = inbox ? await withSplitMail(settings().searches) : []
   const splitOf = (source: Source) => (inbox ? inboxOf(searches, source.id, split, 'account' in source ? identities.addressesOf(source.account) : []) : null)
   const byRole = role && !folder && account !== FEEDS

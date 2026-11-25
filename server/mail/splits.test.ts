@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inboxOf, noisyOf, splitOf, splitsOf } from './splits.ts'
+import { inboxOf, noisyOf, showsInInbox, splitOf, splitsOf } from './splits.ts'
 
 const team = { id: 's1', name: 'Team', query: 'from:team.example', split: true, notify: true }
 const news = { id: 's2', name: 'Newsletters', query: 'is:bulk', split: true }
@@ -52,5 +52,15 @@ describe('splitOf', () => {
   it('hands the account’s own addresses to what lists a split', () => {
     expect(inboxOf(searches, 'a', 's2', ['fynn@example.com']).own).toEqual(['fynn@example.com'])
     expect(noisyOf(searches, 'a', ['fynn@example.com']).own).toEqual(['fynn@example.com'])
+  })
+})
+
+describe('showsInInbox', () => {
+  it('shows mail only in the inbox list its split puts it in', () => {
+    expect(showsInInbox({ account: 'a' }, 'a')).toBe(true)
+    expect(showsInInbox({ account: 'a', split: 's1' }, 'a', 's1')).toBe(true)
+    expect(showsInInbox({ account: 'a' }, 'a', 's1')).toBe(false)
+    expect(showsInInbox({ account: 'a', split: 's1' }, 'a')).toBe(false)
+    expect(showsInInbox({ account: 'b' }, 'a')).toBe(false)
   })
 })

@@ -1,7 +1,13 @@
 import { matches, type Matched } from '../query.ts'
+import { FEEDS } from './listed.ts'
 import type { SavedSearch } from '../api/settings.js'
+import type { View } from '../api/mail.js'
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }
+
+export const isInbox = ({ account, folder, role, q }: View) => !folder && (!role || role === 'inbox') && !q && account !== FEEDS
+
+export const showsInInbox = (view: View, accountId: string, split?: string) => isInbox(view) && (!view.account || view.account === accountId) && (view.split || undefined) === split
 
 export const splitsOf: (searches: SavedSearch[] | undefined, accountId?: string) => SavedSearch[] = (searches = [], accountId): SavedSearch[] =>
   searches.filter((s) => s.split && s.query?.trim() && !s.folder && (!s.role || s.role === 'inbox') && (!accountId || !s.account || s.account === accountId))

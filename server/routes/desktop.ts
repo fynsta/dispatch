@@ -7,6 +7,7 @@ import { accountNamed } from '../system/dispatchLinks.ts'
 import { sourceOf } from '../mail/sources.ts'
 import * as spotlight from '../system/spotlight.ts'
 import { activityOf, webpageOf } from '../system/handoff.ts'
+import { showingList } from '../onScreen.ts'
 import { t } from '../text/words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { bugReport } from '../system/report.ts'
@@ -131,7 +132,12 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     if (turn === handingOff) desktop.reading({ ...activityOf(account, messageId), webpage })
   })
 
-  app.post('/api/desktop/mail-app', async (req, res) => {
+  app.post('/api/looking', (req, res) => {
+    showingList(req.body.view)
+    res.json({})
+  })
+
+  app.post('/api/desktop/mail-app',async (req, res) => {
     await needsApp(desktop, 'mailApp', t('Only the app can open mail links.')).mailApp.makeDefault()
     res.json({ mailApp: await mailApp() })
   })

@@ -16,6 +16,7 @@ import * as schedule from './mail/schedule.ts'
 import { writtenTo } from './mail/written.ts'
 import * as sync from './mail/sync.ts'
 import * as unread from './unread.ts'
+import { listShows } from './onScreen.ts'
 import type { SavedSearch } from './api/settings.js'
 import type { Broadcast } from './events.d.ts'
 import type { Conversation } from './api/mail.js'
@@ -56,7 +57,7 @@ export function startArrivals({
   showWhatIsAllowed,
 }: {
   broadcast: Broadcast
-  onNewMail?: (account: Account, messages: (Listed & Glance & { vip: boolean })[], about: { sound: boolean; tone?: string; accounts: number }) => void
+  onNewMail?: (account: Account, messages: (Listed & Glance & { vip: boolean; onScreen?: boolean })[], about: { sound: boolean; tone?: string; accounts: number }) => void
   onRead?: (accountId: string, uid: number) => void
   onBadge?: (text: string) => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
@@ -85,7 +86,14 @@ export function startArrivals({
     const notified = toNotify({ ...settings(), searches }, account, news, writtenTo, identities.addressesOf(account))
     if (notified.messages.length && onNewMail) {
       const oneByOne = notified.messages.length <= ONE_BY_ONE
-      const shown = await Promise.all(notified.messages.map(async (m) => ({ ...m, ...glanceOf(settings(), m, oneByOne && (await foundIn(account, m))), vip: isVip(settings(), m.from?.address) })))
+      const shown = await Promise.all(
+        notified.messages.map(async (m) => ({
+          ...m,
+          ...glanceOf(settings(), m, oneByOne && (await foundIn(account, m))),
+          vip: isVip(settings(), m.from?.address),
+          ...(listShows(account.id, m.split) && { onScreen: true }),
+        })),
+      )
       onNewMail(account, shown, { sound: notified.sound, tone: notified.tone, accounts: listAccounts().length })
       notifiedMail.add(account.id, notified.messages)
     }

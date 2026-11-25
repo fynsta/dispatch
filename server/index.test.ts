@@ -1743,6 +1743,30 @@ describe('events', () => {
     stream.close()
   })
 
+  it('marks new mail the window already shows in its list', async () => {
+    const one = account('one@example.com')
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    const stream = await events()
+    const arrive = async (uid) => {
+      const message = { id: `${one.id}:INBOX:${uid}`, parents: [] }
+      onNew(watched, [message], { uidvalidity: '1' })
+      await stream.next()
+      return caller.onNewMail.mock.lastCall[1][0].onScreen
+    }
+    await api('looking', { view: { account: one.id } })
+    expect(await arrive(5)).toBe(true)
+    await api('looking', { view: {} })
+    expect(await arrive(6)).toBe(true)
+    await api('looking', { view: { account: one.id, folder: 'Archive' } })
+    expect(await arrive(7)).toBeUndefined()
+    await api('looking', { view: { account: one.id, q: 'from:anna' } })
+    expect(await arrive(8)).toBeUndefined()
+    await api('looking', { view: null })
+    expect(await arrive(9)).toBeUndefined()
+    stream.close()
+  })
+
   it('tells the caller of new mail as Settings → Notifications say, and shows the Dock’s badge as General says', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(3)

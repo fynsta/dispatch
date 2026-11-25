@@ -1,6 +1,6 @@
 // Desktop routes (server/routes/desktop.ts): windows, system integration and Shortcuts actions.
 import type { Draft } from './compose.js'
-import type { DraftReply } from './mail.js'
+import type { DraftReply, View } from './mail.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 import type { Appearance } from './settings.js'
 import type { MessageAt } from './files.js'
@@ -119,6 +119,8 @@ export type Routes = {
   'GET /api/bug-report': { answer: Pick<Draft, 'to' | 'subject' | 'attachments'> & { about: string } }
   // The message the front window is reading, for Handoff; without a message, nothing is offered.
   'POST /api/reading': { body: { accountId?: string; messageId?: string | null }; answer: {} }
+  // The mail list the front window shows, or null while it shows none; new mail in it is marked `onScreen`.
+  'POST /api/looking': { body: { view: View | null }; answer: {} }
   'POST /api/desktop/mail-app': { answer: { mailApp: Desktop['mailApp'] } }
   'POST /api/desktop/login': { body: { on: boolean }; answer: { login: boolean } }
   // `installing` is false when nothing was downloaded to install.

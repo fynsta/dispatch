@@ -22,7 +22,7 @@ import type { Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
 import { useFound } from './search/useFound'
-import { useHandoff } from './app/useHandoff'
+import { useHandoff, useListShown } from './app/frontWindow'
 import { useOpenedOut } from './app/useOpenedOut'
 import { providerOf } from '../../server/mail/providers.ts'
 import { useRoom } from './app/useRoom'
@@ -163,6 +163,7 @@ function Main() {
   })
 
   useHandoff(desktop.handoff ? shownConversation : undefined)
+  useListShown(section === 'mail' ? { ...view, ...(search && { q: search }) } : null)
 
   useEffect(() => focusBack(), [])
 

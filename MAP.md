@@ -249,7 +249,9 @@ in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its 
 store, written in one transaction with the copy's change (mail's in mail.db, through `mail/cacheDb.ts`). `server/scheduler.ts` starts every
 loop that runs while the server does (`every`, `after` for once, `retrying` for one that waits longer each time, and `pause`
 to wait in the middle of work), so closing it is one `stopAll`; use it in place of `setInterval` or `setTimeout`. `server/onScreen.ts` is whether a window shows, which the desktop app
-tells: once none has for a while, the loops that only keep the copy current read at most every half hour (`mayRead`). `server/syncing.ts` is what calendars, task lists and feeds share in
+tells: once none has for a while, the loops that only keep the copy current read at most every half hour (`mayRead`);
+it also keeps which mail list the front window shows (`ui/src/app/frontWindow.ts` tells it), so new mail already in view
+doesn't notify while Dispatch is focused. `server/syncing.ts` is what calendars, task lists and feeds share in
 being fetched: their rows kept, what a fetch brought taken in, a row marked fetched or failing (or left alone, as its site asks), and the `rounds` that fetch each when it is due.
 `server/arrivals.ts` watches every account's inbox and tells of new mail (the window, notifications, the unread counts,
 which `unread.ts` counts, mail and feeds). `eventStream.ts` sends the windows the server's events, and `query.ts` reads

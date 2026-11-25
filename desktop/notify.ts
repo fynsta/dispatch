@@ -31,7 +31,7 @@ const listed = (names: string[]) => names.slice(0, 3).join(', ') + (names.length
 const AWAY = 120
 
 type Sound = { sound?: boolean; tone?: string }
-type Arrived = Summary & Partial<Glance> & { vip?: boolean; split?: string }
+type Arrived = Summary & Partial<Glance> & { vip?: boolean; split?: string; onScreen?: boolean }
 type Button = { text: string; run: () => void }
 type Reminded = Occurrence & { meeting?: string | null; color?: string | null }
 type RemindedTask = Task & { color?: string | null }
@@ -63,8 +63,9 @@ export function notifier({
   const missed: Map<string, { notification: Notification; occurrence: Reminded; sound: Sound }> = new Map()
   let waiting: NodeJS.Timeout | null = null
 
-  async function notify(account: Account, messages: Arrived[], { sound = true, tone, accounts = 1 }: Sound & { accounts?: number } = {}) {
-    if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+  async function notify(account: Account, arrived: Arrived[], { sound = true, tone, accounts = 1 }: Sound & { accounts?: number } = {}) {
+    const messages = BrowserWindow.getFocusedWindow() ? arrived.filter((m) => !m.onScreen) : arrived
+    if (!messages.length || !Notification.isSupported()) return
     const to = accounts > 1 ? accountName(account) : null
     const senders = [...new Set((messages.map((m) => m.from.name || m.from.address).filter(Boolean) as string[]))]
     const shown: { title: string; subtitle?: string; body: string; message?: Arrived; group: string }[] =
