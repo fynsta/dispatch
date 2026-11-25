@@ -1,9 +1,8 @@
 import type { ParsedMail } from 'mailparser'
 import { parse } from 'tldts'
-import { asciiDomainOf, asciiHost } from '../net/hosts.ts'
-import { domainOf, isFreeMail } from '../text/addresses.ts'
+import { asciiHost } from '../net/hosts.ts'
 import { linksIn } from '../text/html.ts'
-import { fromUser, senderCheck, senderOf } from './authentication.ts'
+import { confirmedSite, fromUser } from './authentication.ts'
 import type { Receiver } from './authentication.ts'
 import { home } from './domains.ts'
 import { destinationOf, isTracker } from './links.ts'
@@ -44,13 +43,6 @@ export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?
     if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
   }
   return found
-}
-
-function confirmedSite(parsed: ParsedMail, account?: Receiver) {
-  const address = senderOf(parsed)?.address?.toLowerCase()
-  if (!address?.includes('@') || isFreeMail(domainOf(address))) return null
-  const domain = asciiDomainOf(address)
-  return senderCheck(parsed, account, domain) === 'confirmed' ? home(domain) : null
 }
 
 const FILE_ENDS = new Set(['zip', 'mov', 'md', 'py', 'sh', 'ps', 'pm'])

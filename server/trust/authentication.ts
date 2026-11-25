@@ -1,7 +1,7 @@
 import type { ParsedMail } from 'mailparser'
 import type { Account } from '../accounts/accounts.ts'
 import { asciiDomainOf, asciiHost } from '../net/hosts.ts'
-import { domainOf, peopleIn } from '../text/addresses.ts'
+import { domainOf, isFreeMail, peopleIn } from '../text/addresses.ts'
 import { unfold } from '../text/mime.ts'
 import { home } from './domains.ts'
 
@@ -16,6 +16,13 @@ const PROVIDERS: Record<string, string[]> = {
 const CHECKERS: Record<string, string[]> = { 'fastmail.com': ['messagingengine.com'], 'icloud.com': ['apple.com', 'me.com'], 'me.com': ['apple.com', 'icloud.com'] }
 
 export const senderOf = (parsed: ParsedMail) => peopleIn(parsed.from)[0]
+
+export function confirmedSite(parsed: ParsedMail, account?: Receiver) {
+  const address = senderOf(parsed)?.address?.toLowerCase()
+  if (!address?.includes('@') || isFreeMail(domainOf(address))) return null
+  const domain = asciiDomainOf(address)
+  return senderCheck(parsed, account, domain) === 'confirmed' ? home(domain) : null
+}
 
 export function senderCheck(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
   const results = trustedResults(parsed.headerLines ?? [], account)

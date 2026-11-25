@@ -1,5 +1,6 @@
+import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
-import { actionOf } from './actions.ts'
+import { actionOf, shownAction } from './actions.ts'
 
 const json = (action, type = 'ViewAction') =>
   `<html><body><p>Hi</p><script type="application/ld+json">${JSON.stringify([
@@ -49,5 +50,27 @@ describe('actionOf', () => {
     expect(actionOf('<p>schema.org is a site</p>', 'a@github.com')).toBeNull()
     expect(actionOf('<script type="application/ld+json">{ schema.org</script>', 'a@github.com')).toBeNull()
     expect(actionOf(null, 'a@github.com')).toBeNull()
+  })
+})
+
+describe('shownAction', () => {
+  const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
+  const html = json({ url: 'https://github.com/fynsta/dispatch/pull/7', name: 'View on GitHub' })
+  const mail = (results) =>
+    simpleParser(
+      [
+        'Received: from out.github.com by mx.google.com with ESMTPS id y; Wed, 21 Oct 2026 01:02:02 -0700',
+        ...results.map((r) => `Authentication-Results: mx.google.com; ${r}`),
+        'From: GitHub <notifications@github.com>',
+        'To: me@gmail.com',
+        'Content-Type: text/html',
+        '',
+        html,
+      ].join('\r\n'),
+    )
+
+  it('keeps the sender’s name only when its domain is confirmed', async () => {
+    expect(shownAction(await mail(['dmarc=pass header.from=github.com']), gmail)).toEqual({ name: 'View on GitHub', url: 'https://github.com/fynsta/dispatch/pull/7' })
+    expect(shownAction(await mail([]), gmail)).toEqual({ name: '', url: 'https://github.com/fynsta/dispatch/pull/7' })
   })
 })

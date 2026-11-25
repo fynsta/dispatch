@@ -1,9 +1,17 @@
+import type { ParsedMail } from 'mailparser'
 import { getDomain } from 'tldts'
 import { webUrl } from '../net/hosts.ts'
 import { domainOf } from '../text/addresses.ts'
 import { first, itemsOf } from '../text/markup.ts'
+import { confirmedSite, senderOf } from '../trust/authentication.ts'
+import type { Receiver } from '../trust/authentication.ts'
 
 const LONGEST = 40
+
+export function shownAction(parsed: ParsedMail, account?: Receiver) {
+  const action = actionOf(parsed.html || null, senderOf(parsed)?.address)
+  return action && !confirmedSite(parsed, account) ? { ...action, name: '' } : action
+}
 
 export function actionOf(html: string | null | undefined, from: string | null | undefined) {
   if (!html || !/schema\.org/i.test(html)) return null

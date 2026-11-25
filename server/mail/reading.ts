@@ -2,7 +2,7 @@ import libmime from 'libmime'
 import { ownAddresses } from './identities.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
-import { actionOf } from './actions.ts'
+import { shownAction } from './actions.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { peopleIn } from '../text/addresses.ts'
 import { codeOf } from './codes.ts'
@@ -89,7 +89,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     mark,
     receipt,
     asksReceipt: parsed.flags && receiptAsked(parsed, { flags: parsed.flags, own, careful: !trusted }),
-    action: trusted && actionOf(parsed.html || null, people(parsed.from)[0]?.address),
+    action: trusted && shownAction(parsed, account),
     code: trusted && !flights.length && !hotels.length && !Object.keys(others).length && codeOf({ subject: parsed.subject, text: parsed.text, html: parsed.html || null }),
     flights,
     hotels,
