@@ -170,7 +170,8 @@
       "perMachine": false,
       "shortcutName": "Dispatch",
       "installerHeaderIcon": "assets/Installer.ico",
-      "include": "assets/installer.nsh"
+      "include": "assets/installer.nsh",
+      "deleteAppDataOnUninstall": true
     },
     "linux": {
       "target": [
