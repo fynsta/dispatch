@@ -51,7 +51,7 @@ const PIECES = {
         const of = <P extends 'body' | 'headers' | 'html' | 'images' | 'files'>(piece: P) => new Map([...kept].flatMap(([uid, m]): [number, NonNullable<typeof m>[P]][] => (m ? [[uid, m[piece]]] : [])))
         cache.putBodies(account.id, path, of('body'))
         cache.putHeaders(account.id, path, of('headers'))
-        cache.putHtml(account.id, path, of('html'))
+        cache.putHtml(account, path, of('html'))
         cache.putImages(account.id, path, of('images'))
         cache.putFiles(account.id, path, of('files'))
         originalsKept(account, path, [...kept].flatMap(([uid, m]) => (m?.source ? [uid] : [])))
@@ -73,7 +73,7 @@ const PIECES = {
     most: HTMLS,
     round: 100,
     wanting: (accountId, path, limit) => cache.wantingHtml(accountId, path, keptSince(), limit),
-    keep: (run, uids) => eachKept(run, uids, mailMessages.htmlOf, (html) => html, '', (html) => cache.putHtml(run.account.id, run.path, html)),
+    keep: (run, uids) => eachKept(run, uids, mailMessages.htmlOf, (html) => html, '', (html) => cache.putHtml(run.account, run.path, html)),
   }),
   images: piece({
     most: IMAGES,

@@ -2,10 +2,11 @@ import type { ParsedMail } from 'mailparser'
 import type { Account } from '../accounts/accounts.ts'
 import { asciiDomainOf, asciiHost } from '../net/hosts.ts'
 import { domainOf, isFreeMail, peopleIn } from '../text/addresses.ts'
-import { unfold } from '../text/mime.ts'
+import { headerLines, headerName, unfold } from '../text/mime.ts'
 import { home } from './domains.ts'
 
 export type Receiver = { id?: string; kind?: Account['kind']; email: string; imap?: { host?: string } }
+export type Headed = Pick<ParsedMail, 'headerLines' | 'from'>
 type HeaderLines = ParsedMail['headerLines']
 type AuthResult = { method: string; result: string; props: Record<string, string> }
 
@@ -15,16 +16,21 @@ const PROVIDERS: Record<string, string[]> = {
 }
 const CHECKERS: Record<string, string[]> = { 'fastmail.com': ['messagingengine.com'], 'icloud.com': ['apple.com', 'me.com'], 'me.com': ['apple.com', 'icloud.com'] }
 
-export const senderOf = (parsed: ParsedMail) => peopleIn(parsed.from)[0]
+export const senderOf = (parsed: Headed) => peopleIn(parsed.from)[0]
 
-export function confirmedSite(parsed: ParsedMail, account?: Receiver) {
+export const headedOf = (head: string, sender: { name?: string; address?: string }): Headed => ({
+  headerLines: headerLines(head).map((line) => ({ key: headerName(line), line })),
+  from: { value: [{ name: sender.name ?? '', address: sender.address }], html: '', text: '' },
+})
+
+export function confirmedSite(parsed: Headed, account?: Receiver) {
   const address = senderOf(parsed)?.address?.toLowerCase()
   if (!address?.includes('@') || isFreeMail(domainOf(address))) return null
   const domain = asciiDomainOf(address)
   return senderCheck(parsed, account, domain) === 'confirmed' ? home(domain) : null
 }
 
-export function senderCheck(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
+export function senderCheck(parsed: Headed, account: Receiver | undefined, domain: string) {
   const results = trustedResults(parsed.headerLines ?? [], account)
   if (!results) return null
   const aligned = alignedWith(domain)
@@ -34,7 +40,7 @@ export function senderCheck(parsed: ParsedMail, account: Receiver | undefined, d
   return results.some((r) => r.result === 'pass' && ties(r)) ? 'confirmed' : 'unconfirmed'
 }
 
-function failed(parsed: ParsedMail, results: AuthResult[], aligned: (d?: string) => boolean) {
+function failed(parsed: Headed, results: AuthResult[], aligned: (d?: string) => boolean) {
   const of = (method: string) => results.filter((r) => r.method === method)
   // Microsoft's composite authentication result accounts for forwarding (via ARC), unlike DMARC.
   if (of('compauth').some((r) => r.result === 'pass')) return false
@@ -63,7 +69,7 @@ const alignedWith = (domain: string) => (d?: string) => Boolean(d) && home(d) ==
 
 const signer = (r: AuthResult) => r.props['header.d'] ?? domainOf(r.props['header.i'])
 
-function listDomain(parsed: ParsedMail) {
+function listDomain(parsed: Headed) {
   const line = parsed.headerLines?.find((l) => l.key === 'list-id')?.line ?? ''
   const name = line.match(/<([^<>]+)>/)?.[1] ?? line.replace(/^[^:]*:/, '')
   return name.includes('.') ? name.trim().toLowerCase() : null

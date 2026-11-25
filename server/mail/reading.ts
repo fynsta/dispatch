@@ -89,7 +89,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     mark,
     receipt,
     asksReceipt: parsed.flags && receiptAsked(parsed, { flags: parsed.flags, own, careful: !trusted }),
-    action: trusted && shownAction(parsed, account),
+    action: trusted && shownAction(parsed, parsed.html || null, account),
     code: trusted && !flights.length && !hotels.length && !Object.keys(others).length && codeOf({ subject: parsed.subject, text: parsed.text, html: parsed.html || null }),
     flights,
     hotels,

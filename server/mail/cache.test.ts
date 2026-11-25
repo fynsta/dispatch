@@ -14,6 +14,7 @@ import * as cacheGmail from './cacheGmail.ts'
 
 let dir
 let made = 0
+const account = { id: 'a', kind: 'password', email: 'me@example.com', imap: { host: 'imap.example.com' } }
 
 function record({ uid = ++made, subject = 'Hello', from = { name: 'Anna Schmidt', address: 'anna@example.com' }, date = '2026-10-01T10:00:00.000Z', ...rest } = {}) {
   return { uid, messageId: `<m${uid}@example.com>`, parents: [], threadId: null, from, to: [{ name: 'Me', address: 'me@example.com' }], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', ...rest }
@@ -210,7 +211,7 @@ describe('the copy of mail', () => {
     ])
     expect(cache.wantingHtml('a', 'INBOX', '2026-09-01', 10)).toEqual([2, 1])
     const html = `<p>${'Quarterly numbers. '.repeat(500)}</p>`
-    cache.putHtml('a', 'INBOX', new Map([[1, html], [2, '']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, html], [2, '']]))
     expect(cache.wantingHtml('a', 'INBOX', '2026-09-01', 10)).toEqual([])
     expect(cache.kept('a', 'INBOX', 1).html).toBe(html)
     expect(cache.kept('a', 'INBOX', 2).html).toBeNull()
@@ -222,14 +223,14 @@ describe('the copy of mail', () => {
   it('previews a message by the hidden line its HTML opens with', () => {
     const junk = '<link rel=stylesheet href=https://example.com/font.css> The Economist'
     cache.put('a', 'INBOX', [record({ uid: 1, snippet: junk }), record({ uid: 2, snippet: 'Plain words.' })])
-    cache.putHtml('a', 'INBOX', new Map([[1, '<div class="preheader" style="display: none !important;">Also: Germany’s chancellor goes East</div><p>Hi</p>'], [2, '<p>Plain words.</p>']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, '<div class="preheader" style="display: none !important;">Also: Germany’s chancellor goes East</div><p>Hi</p>'], [2, '<p>Plain words.</p>']]))
     cache.put('a', 'INBOX', [record({ uid: 1, snippet: junk }), record({ uid: 2, snippet: 'Plain words.' })])
     expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => m.snippet).sort()).toEqual(['Also: Germany’s chancellor goes East', 'Plain words.'])
   })
 
   it('lets go of the content of older messages', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-01-01T00:00:00.000Z' })])
-    cache.putHtml('a', 'INBOX', new Map([[1, '<img src="cid:a">'], [2, '<img src="cid:a">']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, '<img src="cid:a">'], [2, '<img src="cid:a">']]))
     cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'a', type: 'image/png', data: Buffer.from('x') }]], [2, [{ cid: 'a', type: 'image/png', data: Buffer.from('yy') }]]]))
     cache.dropOld('2026-06-01T00:00:00.000Z')
     expect(cache.kept('a', 'INBOX', 1).html).toContain('data:image/png')
@@ -241,7 +242,7 @@ describe('the copy of mail', () => {
 
   it('keeps the images a message’s HTML shows from its own parts', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-10-02T00:00:00.000Z' })])
-    cache.putHtml('a', 'INBOX', new Map([[1, '<p>Hi <img src="cid:logo"> <img src="cid:Missing"></p>'], [2, '']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, '<p>Hi <img src="cid:logo"> <img src="cid:Missing"></p>'], [2, '']]))
     expect(cache.wantingImages('a', 'INBOX', '2026-09-01', 10).map((m) => m.uid)).toEqual([1])
     cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('PNG!') }]]]))
     expect(cache.wantingImages('a', 'INBOX', '2026-09-01', 10)).toEqual([])
@@ -261,9 +262,11 @@ describe('the copy of mail', () => {
   it('keeps the page a message’s HTML points to', () => {
     const github = { name: 'GitHub', address: 'notifications@github.com' }
     const pr = '<script type="application/ld+json">{"@context":"http://schema.org","@type":"ViewAction","url":"https://github.com/o/r/pull/7","name":"View Pull Request"}</script>'
-    cache.put('a', 'INBOX', [record({ uid: 1, from: github }), record({ uid: 2 })])
-    cache.putHtml('a', 'INBOX', new Map([[1, pr], [2, pr]]))
+    cache.put('a', 'INBOX', [record({ uid: 1, from: github }), record({ uid: 2 }), record({ uid: 3, from: github })])
+    cache.putHeaders('a', 'INBOX', new Map([[1, 'Authentication-Results: mx.example.com; dmarc=pass header.from=github.com\r\nFrom: GitHub <notifications@github.com>']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, pr], [2, pr], [3, pr]]))
     expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.action])).toEqual([
+      [3, { name: '', url: 'https://github.com/o/r/pull/7' }],
       [2, undefined],
       [1, { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }],
     ])
@@ -393,7 +396,7 @@ describe('a message in two folders, as on Gmail', () => {
   function fetched(uid) {
     cache.putBodies('a', 'INBOX', new Map([[uid, 'See you at eight']]))
     cache.putHeaders('a', 'INBOX', new Map([[uid, 'Subject: Hello']]))
-    cache.putHtml('a', 'INBOX', new Map([[uid, '<p>See you at <b>eight</b></p>']]))
+    cache.putHtml(account, 'INBOX', new Map([[uid, '<p>See you at <b>eight</b></p>']]))
     cache.putFiles('a', 'INBOX', new Map([[uid, [{ name: 'menu.pdf', size: 10, type: 'application/pdf' }]]]))
     cache.putImages('a', 'INBOX', new Map([[uid, [{ cid: 'logo', type: 'image/png', data: Buffer.from('png') }]]]))
     cache.putSources('a', 'INBOX', new Map([[uid, Buffer.from('Subject: Hello\r\n\r\nSee you at eight\r\n')]]))

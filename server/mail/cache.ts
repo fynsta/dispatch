@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { actionOf } from './actions.ts'
+import { shownAction } from './actions.ts'
+import { headedOf } from '../trust/authentication.ts'
+import type { Receiver } from '../trust/authentication.ts'
 import { named } from '../text/addresses.ts'
 import { decodedUri } from '../net/hosts.ts'
 import { fromMail } from '../contacts/saved-names.ts'
@@ -342,16 +344,16 @@ export function dropOld(since: string) {
   })
 }
 
-export function putHtml(accountId: string, path: string, html: Map<number, string>) {
+export function putHtml(account: Receiver & { id: string }, path: string, html: Map<number, string>) {
   if (!db || !html.size) return
-  const sender = db.prepare('SELECT sender, subject, snippet FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const sender = db.prepare('SELECT sender, subject, snippet, headers FROM messages WHERE account = ? AND folder = ? AND uid = ?')
   const set = db.prepare('UPDATE messages SET html = ?, action = ?, snippet = ? WHERE account = ? AND folder = ? AND uid = ?')
   inTransaction(() => {
     html.forEach((text, uid) => {
-      const row = (sender.get(accountId, path, uid) as Pick<MessageRow, 'sender' | 'subject' | 'snippet'> | undefined)
-      if (row) set.run(text ? gzipSync(text) : new Uint8Array(), actionText(text, row.sender), previewOf(row.snippet, text, row.subject), accountId, path, uid)
+      const row = (sender.get(account.id, path, uid) as Pick<MessageRow, 'sender' | 'subject' | 'snippet' | 'headers'> | undefined)
+      if (row) set.run(text ? gzipSync(text) : new Uint8Array(), actionText(text, row, account), previewOf(row.snippet, text, row.subject), account.id, path, uid)
     })
-    share(accountId, path, [...html.keys()])
+    share(account.id, path, [...html.keys()])
   })
 }
 
@@ -425,8 +427,9 @@ function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data
   })
 }
 
-const actionText: (html: string, sender: string) => string = (html, sender): string => {
-  const action = actionOf(html, JSON.parse(sender)?.address)
+function actionText(html: string, row: Pick<MessageRow, 'sender' | 'headers'>, account: Receiver) {
+  const head = row.headers ? gunzipSync(row.headers).toString() : ''
+  const action = shownAction(headedOf(head, JSON.parse(row.sender) ?? {}), html, account)
   return action ? JSON.stringify(action) : ''
 }
 

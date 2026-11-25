@@ -229,7 +229,7 @@ describe('a message the server won’t send', () => {
     host.add('INBOX', { subject: 'Hello' })
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     kept(1)
-    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Hi there</p>']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, '<p>Hi there</p>']]))
     expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ subject: 'Hello', html: expect.stringContaining('Hi there'), offline: true })
   })
 
@@ -237,7 +237,7 @@ describe('a message the server won’t send', () => {
     host.add('INBOX', { subject: 'Hello' })
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     kept(1)
-    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, '<p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
     expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({
       deceptive: [{ href: 'https://evil.example/collect', says: 'paypal.com', goes: 'evil.example' }],
       offline: true,
@@ -247,7 +247,7 @@ describe('a message the server won’t send', () => {
   it('brings the code a sign-in mail carries', async () => {
     host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
     kept(1)
-    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p>']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p>']]))
     expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ code: '482913', offline: true })
   })
 
@@ -275,7 +275,7 @@ describe('a message the server won’t send', () => {
   it('brings no code from mail with a deceptive link', async () => {
     host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
     kept(1)
-    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p><p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
+    cache.putHtml(account, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p><p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
     expect((await sourceOf(account.id).message('INBOX', 1)).code).toBeFalsy()
   })
 

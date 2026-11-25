@@ -89,7 +89,7 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: List
     }
     cache.putBodies(account.id, 'INBOX', bodies)
     cache.putHeaders(account.id, 'INBOX', headers)
-    cache.putHtml(account.id, 'INBOX', await htmlOf(client, uids))
+    cache.putHtml(account, 'INBOX', await htmlOf(client, uids))
   } catch (error) {
     log.warn('watcher: could not keep new mail', { ...about(account), error })
   }

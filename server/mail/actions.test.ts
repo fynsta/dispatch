@@ -70,7 +70,7 @@ describe('shownAction', () => {
     )
 
   it('keeps the sender’s name only when its domain is confirmed', async () => {
-    expect(shownAction(await mail(['dmarc=pass header.from=github.com']), gmail)).toEqual({ name: 'View on GitHub', url: 'https://github.com/fynsta/dispatch/pull/7' })
-    expect(shownAction(await mail([]), gmail)).toEqual({ name: '', url: 'https://github.com/fynsta/dispatch/pull/7' })
+    expect(shownAction(await mail(['dmarc=pass header.from=github.com']), html, gmail)).toEqual({ name: 'View on GitHub', url: 'https://github.com/fynsta/dispatch/pull/7' })
+    expect(shownAction(await mail([]), html, gmail)).toEqual({ name: '', url: 'https://github.com/fynsta/dispatch/pull/7' })
   })
 })

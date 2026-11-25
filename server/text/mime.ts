@@ -64,7 +64,7 @@ export function textIn(bytes: Uint8Array, charset?: string | null) {
   return textOfBytes(bytes)
 }
 
-const headerName = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
+export const headerName = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
 export const valuesOf = (headers: string[], name: string) => headers.filter((l) => headerName(l) === name).map((l) => unfold(l.slice(l.indexOf(':') + 1)).trim())
 export const valueOf = (headers: string[], name: string) => valuesOf(headers, name)[0] ?? ''
 const isContent = (line: string) => headerName(line).startsWith('content-')
