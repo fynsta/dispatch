@@ -302,11 +302,15 @@ describe('new mail notifications', () => {
     expect(fake.notifications.map((n) => n.options)).toEqual([{ groupId: 'a', title: '4 new messages', body: 'Anna, Ben', silent: false }])
   })
 
-  it('shows none while Dispatch is in front', async () => {
+  it('shows none for mail already on screen while Dispatch is in front', async () => {
     await launch()
     fake.focused = fake.windows[0]
-    await fake.options.onNewMail(account, [message()])
-    expect(fake.notifications).toEqual([])
+    await fake.options.onNewMail(account, [message({ onScreen: true }), message({ id: 'a:INBOX:2', uid: 2, messageId: '<2@test>', subject: 'Elsewhere' })])
+    expect(fake.notifications.map((n) => n.options.subtitle)).toEqual(['Elsewhere'])
+    fake.notifications.length = 0
+    fake.focused = null
+    await fake.options.onNewMail(account, [message({ id: 'a:INBOX:3', uid: 3, messageId: '<3@test>', onScreen: true })])
+    expect(fake.notifications).toHaveLength(1)
   })
 
   it('shows none where notifications are not supported', async () => {
