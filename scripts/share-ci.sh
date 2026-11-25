@@ -23,17 +23,19 @@ mkdir -p $work/download $work/Dispatch
 gh run download $run --name dispatch-$system --dir $work/download
 version=$(sed -n 's/^version: //p' $work/download/latest*.yml)
 folder=$work/Dispatch
-cp $oauth $folder/oauth.json
 if [[ $system == linux ]]; then
+  cp $oauth $folder/oauth.json
   cp $work/download/*.AppImage $folder/
   chmod +x $folder/*.AppImage
   cp assets/share/linux/setup.sh $folder/
   chmod +x $folder/setup.sh
   cp 'assets/share/linux/How to run Dispatch.txt' $folder/
 else
-  cp $work/download/*.exe $folder/
+  mkdir $folder/files
+  cp $oauth $folder/files/oauth.json
+  cp $work/download/*.exe $folder/files/
   # Windows reads these with its own line ends.
-  for file in setup.cmd 'How to run Dispatch.txt'; do perl -pe 's/\r?\n/\r\n/' "assets/share/windows/$file" > "$folder/$file"; done
+  for file in 'Install Dispatch.cmd' 'How to run Dispatch.txt'; do perl -pe 's/\r?\n/\r\n/' "assets/share/windows/$file" > "$folder/$file"; done
 fi
 zip=dist/Dispatch-$version-$system.zip
 rm -f $zip

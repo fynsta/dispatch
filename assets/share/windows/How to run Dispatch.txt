@@ -11,7 +11,7 @@ You need Windows 10 or 11, 64-bit.
 
 2. Install it
 
-   Double-click setup.cmd. It puts the sign-in settings for Google and Microsoft where
+   Double-click Install Dispatch. It puts the sign-in settings for Google and Microsoft where
    Dispatch finds them, then runs the installer, which installs Dispatch for you alone
    and starts it. No administrator is needed.
 
@@ -33,7 +33,7 @@ You need Windows 10 or 11, 64-bit.
 
 4. Updates
 
-   This version doesn't update itself. When you get a new copy, run its setup.cmd again.
+   This version doesn't update itself. When you get a new copy, run its Install Dispatch again.
    Your accounts and settings stay.
 
 Your mail stays on your computer and with your mail provider. Nothing goes to me.
