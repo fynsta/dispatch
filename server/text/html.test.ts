@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToMarkdown, htmlToText, notesToMarkdown } from './html.ts'
+import { htmlToText } from './html.ts'
+import { htmlToMarkdown, notesToMarkdown } from './htmlToMarkdown.ts'
 import { quoteOf } from '../mail/drafts.ts'
 import { firstLineOf, inline, isFormatted, linkMarkdown, markdownToHtml, messageHtml, pictureMarkdown, plainOf } from '../mail/markdown.ts'
 
