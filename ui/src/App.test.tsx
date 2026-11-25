@@ -419,6 +419,19 @@ describe('moving around', () => {
     expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3)
   })
 
+  it('keeps showing a conversation fetched ahead while changed mail fetches it again', async () => {
+    const server = await start()
+    press('j')
+    await waitFor(() => expect(server.requests('POST conversation').some((r) => r.body.ids.includes('<lunch-1@test>') && r.result)).toBe(true))
+    const held: (() => void)[] = []
+    const lunch = () => server.mail.filter((m) => m.subject.includes('Lunch'))
+    server.on('POST conversation', () => new Promise<Summary[]>((resolve) => held.push(() => resolve(lunch()))))
+    press('Enter')
+    await act(async () => emit({ type: 'mail', accountId: 'a1' }))
+    expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3)
+    await act(async () => held.forEach((answer) => answer()))
+  })
+
   it('shows the folder’s own messages of a conversation that can’t be looked up', async () => {
     const server = inbox()
     server.on('POST conversation', () => {

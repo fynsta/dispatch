@@ -38,7 +38,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const mailChanged = () => {
     refreshUnread()
     askGroupAddressesAgain()
-    conversations.forget()
+    conversations.outdate()
     if (reading) setConversationAsked((n) => n + 1)
     if (!search) load('merge')
   }
@@ -91,7 +91,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
         return show(where)
       }
       case 'calendar':
-        bodies.forgetCalendared()
+        bodies.outdateCalendared()
         return calendar.refreshCalendars(event.renamed)
       case 'tasks':
         return tasks.refreshTasks(event.renamed)

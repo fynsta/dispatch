@@ -266,7 +266,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
               onChanged={refreshAccounts}
-              onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
+              onCertificate={() => (bodies.outdateSecured(), refreshAccounts())}
             />
           )}
           {overlay.section === 'calendars' && <SectionHeading title={t('Calendar')} section="calendar" settings={settings} onTurn={turnSection} />}

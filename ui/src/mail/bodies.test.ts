@@ -57,14 +57,16 @@ describe('a body', () => {
     expect((await bodies.get(corrected)).html).toBe('<p>As corrected</p>')
     expect(server.requests('GET message')).toHaveLength(2)
   })
-  it('recomputes safety evidence for mail after a feed update', async () => {
+  it('recomputes safety evidence for mail after a feed update, showing the old until then', async () => {
     const message = mail()
     const server = new FakeServer({ accounts: [me], mail: [message] }).install()
     const store = bodyStore()
-    await store.get(message)
-    expect(store.ready(message)).toBeDefined()
-    store.forgetSafety()
-    expect(store.ready(message)).toBeUndefined()
+    const first = await store.get(message)
+    store.outdateSafety()
+    expect(store.ready(message)).toBe(first)
+    const again = store.get(message)
+    expect(store.ready(message)).toBe(first)
+    await again
     await store.get(message)
     expect(server.requests('GET message')).toHaveLength(2)
   })
@@ -80,9 +82,9 @@ describe('a body', () => {
     }))
     const bodies = bodyStore()
     await Promise.all([bodies.get(plain), bodies.get(secured)])
-    bodies.forgetSecured()
-    expect(bodies.ready(plain)).toBeDefined()
-    expect(bodies.ready(secured)).toBeUndefined()
+    bodies.outdateSecured()
+    await Promise.all([bodies.get(plain), bodies.get(secured)])
+    expect(server.requests('GET message').map((c) => Number(c.params.get('uid')))).toEqual([plain.uid, secured.uid, secured.uid])
   })
 
   it('of an invitation is let go only when mail moves its meeting', async () => {
@@ -97,9 +99,8 @@ describe('a body', () => {
     const bodies = bodyStore()
     await Promise.all([bodies.get(invitation), bodies.get(other)])
     await bodies.get(update)
-    expect(bodies.ready(invitation)).toBeUndefined()
-    expect(bodies.ready(other)).toBeDefined()
-    expect(bodies.ready(update)).toBeDefined()
+    await Promise.all([bodies.get(invitation), bodies.get(other), bodies.get(update)])
+    expect(server.requests('GET message').map((c) => Number(c.params.get('uid')))).toEqual([invitation.uid, other.uid, update.uid, invitation.uid])
   })
 
   it('is fetched once, without marking it read, and kept', async () => {

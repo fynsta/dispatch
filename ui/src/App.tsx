@@ -90,7 +90,7 @@ function Main() {
   const room = useRoom({ pane, settings, saveSettings })
   const [safetyVersion, setSafetyVersion] = useState(0)
   const recheckSafety = () => {
-    bodies.forgetSafety()
+    bodies.outdateSafety()
     setSafetyVersion((n) => n + 1)
   }
   const hovered = useRef<Thread | null>(null)

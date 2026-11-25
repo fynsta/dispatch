@@ -7,7 +7,7 @@ import { idsOf, sameMessage, sizeKey, threadsOf, type Thread } from '../mail/thr
 import { EVERY, newestFirst } from '../../../server/mail/listed.ts'
 import { isFeed } from '../mail/threadFacts'
 import { sectionOf } from './sections'
-import { withOwn } from '../mail/conversations'
+import { withListed } from '../mail/conversations'
 import { useData } from './data'
 import { useAsked } from '../useCalled'
 import { mailEntry, mailId, ranked, tasksIn, threadsIn, type Entry } from '../list/entries'
@@ -114,7 +114,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const openConversation = useMemo(() => {
     if (!openThread) return null
     const found = conversation?.threadId === openThread.id ? conversation.messages : conversations.ready(openThread)
-    return found ? withOwn(openThread, found) : null
+    return found ? withListed(openThread, found) : null
   }, [openThread, conversation])
   const current = openThread ?? selectedThread
 

@@ -25,4 +25,15 @@ describe('whole conversations fetched ahead of the reader', () => {
     conversations.refresh(thread)
     expect(conversations.ready(thread)).toEqual([message])
   })
+
+  it('keeps what it found once outdated, and fetches it again when asked', async () => {
+    const conversations = conversationStore()
+    const first = conversations.get(thread)
+    answers[0]([message])
+    await first
+    conversations.outdate()
+    expect(conversations.ready(thread)).toEqual([message])
+    conversations.get(thread)
+    expect(answers).toHaveLength(2)
+  })
 })

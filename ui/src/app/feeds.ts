@@ -123,7 +123,7 @@ export function feedActions({
   async function setArticles(feed: Folder, on: boolean) {
     try {
       await call('PATCH /api/feeds/:id', { id: feed.path }, { articles: on })
-      bodies.forgetFeed(feed.path)
+      bodies.outdateFeed(feed.path)
       await refreshFolders()
       if (inFeeds) load()
       notify(on ? t('Showing whole articles in {feed}', { feed: feed.name }) : t('Showing only what {feed} sends', { feed: feed.name }))
