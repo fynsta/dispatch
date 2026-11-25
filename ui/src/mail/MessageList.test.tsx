@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MessageList } from './MessageList'
 import { shortDate } from '../times'
 import { threadsOf, type Thread } from './threads'
+import { mailId } from '../list/entries'
 import { applyAppearance } from '../appearance'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
@@ -53,7 +54,7 @@ function setup(threads: Thread[], props: Partial<Props> = {}) {
   const view = render(
     <MessageList
       threads={threads}
-      index={0}
+      selectedId={threads[0] ? mailId(threads[0]) : null}
       checked={() => false}
       selecting={false}
       isOwn={(p) => p.address === me.address}
@@ -152,7 +153,7 @@ describe('MessageList', () => {
 
   it('marks unread, selected and checked conversations', () => {
     const threads = threadsOf([message(), message({ seen: false })])
-    const { rows } = setup(threads, { index: 1, checked: (t) => t === threads[0], selecting: true })
+    const { rows } = setup(threads, { selectedId: mailId(threads[1]), checked: (t) => t === threads[0], selecting: true })
     const [first, second] = rows()
     expect(first).toHaveClass('unread')
     expect(second).not.toHaveClass('unread')
@@ -166,7 +167,7 @@ describe('MessageList', () => {
 
   it('is a list of conversations to a screen reader', () => {
     const threads = threadsOf([message({ subject: 'Lunch?', seen: false, starred: true }), ...conversation(anna, me, ben)])
-    const { rows } = setup(threads, { index: 1 })
+    const { rows } = setup(threads, { selectedId: mailId(threads[1]) })
     expect(screen.getByRole('listbox', { name: 'Conversations' })).toBeInTheDocument()
     const options = screen.getAllByRole('option')
     expect(options).toEqual(rows())
@@ -184,7 +185,7 @@ describe('MessageList', () => {
     const said = () => document.querySelector('.list [aria-live="polite"]')
     expect(said()).toHaveTextContent(/^Anna Schmidt, Newer, /)
     view.rerender(
-      <MessageList threads={threads} index={1} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
+      <MessageList threads={threads} selectedId={mailId(threads[1])} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
     )
     expect(said()).toHaveTextContent(/^Anna Schmidt, Older, /)
   })
@@ -308,9 +309,9 @@ describe('MessageList', () => {
     const { rows, onOpen, onCheck } = setup(threadsOf([message(), message()]))
     fireEvent.click(rows()[1], { metaKey: true })
     fireEvent.click(rows()[0], { shiftKey: true })
-    expect(onCheck.mock.calls.map(([index, event]) => [index, event.metaKey, event.shiftKey])).toEqual([
-      [1, true, false],
-      [0, false, true],
+    expect(onCheck.mock.calls).toEqual([
+      [1, false],
+      [0, true],
     ])
     expect(onOpen).not.toHaveBeenCalled()
   })
@@ -318,7 +319,7 @@ describe('MessageList', () => {
   it('picks a conversation with its box, without opening it', async () => {
     const { rows, onOpen, onCheck, user } = setup(threadsOf([message(), message()]))
     await user.click(within(rows()[1]).getByRole('button', { name: 'Select' }))
-    expect(onCheck).toHaveBeenCalledWith(1, expect.anything())
+    expect(onCheck).toHaveBeenCalledWith(1, false)
     expect(onOpen).not.toHaveBeenCalled()
   })
 
@@ -338,7 +339,7 @@ describe('MessageList', () => {
     view.rerender(
       <MessageList
         threads={[]}
-        index={0}
+        selectedId={null}
         checked={() => false}
         selecting={false}
         isOwn={() => false}
@@ -390,7 +391,7 @@ describe('MessageList', () => {
     main.style.overflowY = 'auto'
     try {
       render(
-        <MessageList threads={threadsOf([message()])} index={0} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
+        <MessageList threads={threadsOf([message()])} selectedId={null} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
         { container: main },
       )
       expect(options.at(-1)?.root).toBe(main)
@@ -424,7 +425,7 @@ describe('mail that came through a group', () => {
     const view = render(
       <List
         threads={threadsOf([message({ to: [team, carla], subject: 'Offsite' }), message({ subject: 'Lunch', to: [me, team] })])}
-        index={0}
+        selectedId={null}
         checked={() => false}
         selecting={false}
         isOwn={(p) => p.address === me.address}

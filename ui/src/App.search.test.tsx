@@ -63,7 +63,7 @@ describe('search and the palette', () => {
       await waitFor(() => expect(subjects()).toContain('Lunch on Friday?'))
     })
 
-    it('steps onto them with J, where mail’s actions act on nothing, and opens one with O', async () => {
+    it('steps onto them with J, where E does to a task what it means for one, and opens one with O', async () => {
       const server = withLunch()
       await start(server)
       await lunch()
@@ -72,9 +72,22 @@ describe('search and the palette', () => {
       expect(task()).toHaveAttribute('aria-selected', 'true')
       expect(onScreen('.rows [aria-selected=true]')).toHaveLength(1)
       press('e')
+      await waitFor(() => expect(server.calls.filter((c) => c.method === 'PATCH' && c.path === 'tasks/t1').map((c) => c.body)).toEqual([{ done: true }]))
       expect(server.requests('POST move')).toEqual([])
       press('o')
       await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
+    })
+
+    it('marks a conversation and a task checked together done with E', async () => {
+      const server = withLunch()
+      await start(server)
+      await lunch()
+      const row = (name: RegExp) => screen.getByRole('option', { name })
+      fireEvent.click(row(/^Book lunch with Anna/), { metaKey: true })
+      fireEvent.click(row(/Lunch on Friday\?/), { metaKey: true })
+      press('e')
+      await waitFor(() => expect(server.calls.filter((c) => c.method === 'PATCH' && c.path === 'tasks/t1').map((c) => c.body)).toEqual([{ done: true }]))
+      await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
     })
 
     it('previews a task beside the list as Tasks shows it, without leaving the search', async () => {

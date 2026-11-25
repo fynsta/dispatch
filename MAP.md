@@ -39,11 +39,14 @@ or component by name. A new area or a folder that moves updates this map in the 
   head through `components/SectionHead.tsx`. Each section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
   it (`components/Kept.tsx`), so it comes back as it was left.
   A list's entries are conversations, events, tasks and people alike (`list/entries.ts`: the `Entry` type, how one
-  describes itself and how they rank); `list/EntryRow.tsx` draws one that isn't a conversation among conversations,
-  and `list/EntryPreview.tsx` shows an event or task selected beside a list as its section does.
-  A search's results are Mail's list with what else it found among the conversations: `search/useFound.ts` finds the
-  events, tasks and people, asking a company directory too, `search/results.ts` says which kinds each scope shows,
-  `search/useResults.ts` ranks the entries and keeps one selected, `search/ResultsHead.tsx` draws the chips above, and
+  describes itself and how they rank); `list/useEntries.ts` which one is selected and which are checked, by id, for
+  every list; `list/EntryList.tsx` the list itself and the chrome of its rows (`ListRow`), which Mail's conversations,
+  Tasks' tasks and People's people fill in; `list/EntryRow.tsx` draws one that isn't a conversation among
+  conversations, and `list/EntryPreview.tsx` shows an event or task selected beside a list as its section does.
+  A search's results are Mail's list with what else it found ranked among the conversations, by `app/useMailList.ts`
+  as it ranks them: `search/useFound.ts` finds the events, tasks and people, asking a company directory too,
+  `search/results.ts` says which kinds each scope shows, `search/useResults.ts` hands Mail's list what was found and
+  counts each kind, `search/ResultsHead.tsx` draws the chips above, and
   `search/useLive.ts` gives the search field's dropdown what the words typed so far find, and
   `search/SearchesSidebar.tsx` the saved and recent searches beside the results.
   App hands `commands.tsx`, `overlays.tsx`, `layout.tsx`, `list.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, files dragged onto the window, `useFileDrop.ts`, the room panels have and the sizes they are dragged to, `useRoom.ts`, the sidebar, `useSidebar.ts`, and going places and searching, `useNavigation.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);

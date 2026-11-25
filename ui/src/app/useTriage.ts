@@ -40,7 +40,7 @@ export function useTriage({
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, makeFolder, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole, viewKey, latestView } = useView()
-  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, pickedWith, setMessages, setSelectedId, setConversation, openThread, alone, close } = useList()
+  const { latestLoad, load, hold, threads, all: bulk, index, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, alone, close } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
   const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   const canOpen = desktop
@@ -94,7 +94,7 @@ export function useTriage({
     const next = nextAfter(new Set(threads.filter((t) => t.messages.every((m) => ids.has(m.id)))))
     setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
     setConversation((c) => c && { ...c, messages: c.messages.filter((m) => !ids.has(m.id)) })
-    if (next) setSelectedId(next.latest.id)
+    if (next) selectThread(next)
     setChecked(new Set())
     uncountDrafts(gone.filter((m) => roleOf(m.accountId, m.folder) === 'drafts'))
     const request = call('POST /api/drafts/delete', { items: gone.map(itemOf) })
@@ -147,7 +147,7 @@ export function useTriage({
     const next = nextAfter(new Set(list))
     setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
     if (alone && list.some((t) => t.id === openThread?.id)) close()
-    else setSelectedId(next?.latest.id ?? null)
+    else selectThread(next)
     setChecked(new Set())
     const movedFrom = viewKey
     const snoozing = typeof to === 'object' && 'until' in to
@@ -174,8 +174,8 @@ export function useTriage({
         })
         if (latestView.current === movedFrom) {
           setMessages((ms) => [...ms.filter((m) => !back.some((b) => b.id === m.id)), ...back].sort(newestFirst))
-          if (back[0]) setSelectedId(back[0].id)
-          else if (staying[0]) setSelectedId(staying[0].latest.id)
+          if (back[0]) selectMessage(back[0].id)
+          else if (staying[0]) selectThread(staying[0])
           if (back.length < restored.length) latestLoad.current('merge')
         }
         notify(tn(list.length, 'Moved back', '{n} moved back'))
@@ -453,9 +453,9 @@ export function useTriage({
     const row = threads[i]
     if (!row) return
     const list = pickedWith(row)
-    if (!checked.has(row.id)) {
+    if (!isChecked(row)) {
       setChecked(new Set())
-      setSelectedId(row.latest.id)
+      selectThread(row)
     }
     openAt(x, y, rowCommands(i, list))
   }

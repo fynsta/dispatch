@@ -1,5 +1,5 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
-import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import { type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { isFeed } from './threadFacts'
 import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
@@ -9,19 +9,19 @@ import { shortDate } from '../times'
 import { filesOf, newestFromOthers, newestWith, subjectOf, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
-import { commandHeld, titled, useKey } from '../keys'
-import { useSelectedInView } from '../listKeys'
+import { titled, useKey } from '../keys'
 import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
-import { useRowMotion } from '../useRowMotion'
 import { mailEntry, type Entry } from '../list/entries'
+import { EntryList, ListRow } from '../list/EntryList'
 import type { GroupAddress } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
 type Props = {
   threads: Thread[]
-  index: number
+  /** The selected entry's id. */
+  selectedId: string | null
   checked: (thread: Thread) => boolean
   selecting: boolean
   isOwn: (person: Person) => boolean
@@ -53,7 +53,7 @@ type Props = {
   onOpen: (index: number) => void
   onMenu?: (index: number, x: number, y: number) => void
   onHover?: (thread: Thread) => void
-  onCheck: (index: number, event: MouseEvent) => void
+  onCheck: (index: number, range: boolean) => void
   onDrag?: (index: number, event: DragEvent<HTMLElement>) => void
   onDragEnd?: () => void
   onMore: () => void
@@ -63,32 +63,16 @@ type Props = {
 
 type Quick = { label: string; available: boolean; run: () => void }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
+export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const key = useKey()
   const groups = useGroupAddresses()
   const { density = 'comfortable', listing = 'row' } = useAppearance()
   const roomy = density === 'comfortable'
-  const list = useRef<HTMLDivElement>(null)
-  const end = useRef<HTMLDivElement>(null)
-  const rows = useRef<HTMLDivElement>(null)
-  const ghosts = useRef<HTMLDivElement>(null)
-
-  useSelectedInView(list, index)
-  useRowMotion(rows, ghosts, threads)
-
-  useEffect(() => {
-    if (!end.current || !hasMore) return
-    // The root must be the scrolling element: a margin on the window would stop at its edge.
-    const root = scrollerOf(end.current)
-    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && onMore(), { root, rootMargin: '0px 0px 300% 0px' })
-    observer.observe(end.current)
-    return () => observer.disconnect()
-  }, [hasMore, onMore])
 
   const shown = entries ?? threads.map(mailEntry)
   if (!shown.length && loading) return <div className="empty"><span className="spinner" /></div>
   if (!shown.length && !hasMore) return <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
-  // The keys and handlers go by a conversation's place among the conversations, whatever else the list shows.
+  // The handlers go by a conversation's place among the conversations, whatever else the list shows.
   const indexOf = new Map(threads.map((thread, i) => [thread.id, i]))
 
   const spokenOf = (thread: Thread) =>
@@ -102,164 +86,167 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
       wakes: wake?.(thread),
       task: task?.(thread),
     })
-  const current = threads[index]
+  const current = shown.find((e) => e.id === selectedId)
+
+  function conversationRow(thread: Thread, id: string) {
+    const i = indexOf.get(thread.id)!
+    const wakes = wake?.(thread)
+    const tag = accountTag?.(thread.accountId)
+    const labelled = labels?.(thread) ?? []
+    const action = newestWith(thread, (m) => m.action)
+    const tasked = task?.(thread)
+    const count = messageCount(thread, size?.(thread))
+    // In the messages listing, a conversation of several messages can open out; in the row listing, one with
+    // unread mail on more than one branch shows each branch's newest message, which the snippet alone would hide.
+    const opens = listing === 'messages' && !!openedOut && count > 1
+    const open = opens && openedOut.isOpen(thread)
+    const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
+    const files = filesOf(thread)
+    return (
+      <>
+        <ListRow
+          id={id}
+          className={`list-row${thread.seen ? '' : ' unread'}`}
+          aria-label={spokenOf(thread)}
+          selected={id === selectedId}
+          checked={checked(thread)}
+          selecting={selecting}
+          onClick={() => onOpen(i)}
+          onCheck={(range) => onCheck(i, range)}
+          pick={{ key: 'select' }}
+          onMouseEnter={() => onHover?.(thread)}
+          onMenu={onMenu && ((x, y) => onMenu(i, x, y))}
+          draggable={!!onDrag}
+          onDragStart={onDrag && ((e) => onDrag(i, e))}
+          onDragEnd={onDragEnd}
+        >
+          {roomy && <SenderAvatar person={face(thread, isOwn, sent)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
+          <span className="sender">
+            {answered?.(thread) && (
+              <Reply className="answered" size={12} aria-label={t('Answered')}>
+                <title>{t('Answered')}</title>
+              </Reply>
+            )}
+            {forwarded?.(thread) && (
+              <Forward className="answered" size={12} aria-label={t('Forwarded')}>
+                <title>{t('Forwarded')}</title>
+              </Forward>
+            )}
+            {opens && (
+              <button
+                className="opener"
+                aria-expanded={open}
+                aria-label={open ? t('Hide its messages') : t('Show its messages')}
+                title={titled(open ? t('Hide its messages') : t('Show its messages'), key(open ? 'fold-in' : 'open-out'))}
+                onClick={(e) => (e.stopPropagation(), openedOut.onToggle(thread, !open))}
+              >
+                <ChevronRight size={14} />
+              </button>
+            )}
+            <People thread={thread} isOwn={isOwn} sent={sent} size={size?.(thread)} groups={groups} />
+            {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
+          </span>
+          <span className="line">
+            <span className="subject">{subjectOf(thread.subject)}</span>
+            {thread.latest.origin && (
+              <span className="list-origin" title={t('Forwarded from {name}', { name: senderName(thread.latest.origin, isOwn) })}>
+                <Forward size={11} aria-hidden />
+                <span>{senderName(thread.latest.origin, isOwn)}</span>
+              </span>
+            )}
+            {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
+            {roomy && files.length > 0 && <RowFiles files={files} />}
+            {action && (
+              <a
+                className="row-action"
+                href={action.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={titled(action.url, key('browser'))}
+                draggable={false}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {action.name || t('View page')}
+                <ArrowUpRight size={12} />
+              </a>
+            )}
+          </span>
+          {tips.length > 1 && (
+            <span className="tips">
+              {tips.slice(0, 3).map((m) => (
+                <span key={m.id} className="tip">
+                  <GitBranch size={12} aria-hidden />
+                  <strong>{isOwn(m.from) ? t('me') : firstNameOf(m.from)}</strong>
+                  <span className="snippet">{m.snippet}</span>
+                </span>
+              ))}
+            </span>
+          )}
+          {/* The row's end: labels, task, date and star; the hover buttons replace it. The star slot is last, where the
+              Star button appears, so it stays put (and is reserved in rows without a star). */}
+          <span className="row-end">
+            {(tag || folderLabel || labelled.length > 0) && (
+              <span className="tags">
+                {labelled.map((l) => (
+                  <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
+                ))}
+                {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
+                {tag && (
+                  <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
+                    {tag.label}
+                  </span>
+                )}
+              </span>
+            )}
+            {!roomy && files.length > 0 && (
+              <Paperclip className="has-files" size={13} aria-label={attachmentCount(files.length)}>
+                <title>{attachmentCount(files.length)}</title>
+              </Paperclip>
+            )}
+            {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
+            {wakes ? (
+              <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
+                <AlarmClock size={12} /> {wakes}
+              </span>
+            ) : thread.woke ? (
+              <span className="date wakes woke" title={t('Back from snoozing')}>
+                <AlarmClock size={12} /> {t('Snoozed · {when}', { when: shortDate(thread.date) })}
+              </span>
+            ) : (
+              <span className="date">{shortDate(thread.date)}</span>
+            )}
+            <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
+          </span>
+          <QuickButtons thread={thread} actions={quick(thread)} />
+        </ListRow>
+        {open && (
+          <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: subjectOf(thread.subject) })}>
+            {/* Newest first, like Outlook; clicking opens the conversation at that message. */}
+            {openedOut.messagesOf(thread).toReversed().map((m) => (
+              <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
+                <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : recipientName(m.from, isOwn)}</span>
+                <span className="snippet">{m.snippet}</span>
+                <span className="date">{shortDate(m.date)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </>
+    )
+  }
 
   return (
-    <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
-      {banner}
-      <div className="rows" ref={rows} role="listbox" aria-label={t('Conversations')} aria-multiselectable={selecting || undefined}>
-        <div className="row-ghosts" ref={ghosts} aria-hidden />
-        {shown.map((entry) => {
-          if (entry.kind !== 'mail') return <Fragment key={entry.id}>{entryRow?.(entry)}</Fragment>
-          const { thread } = entry
-          const i = indexOf.get(thread.id)!
-          const wakes = wake?.(thread)
-          const tag = accountTag?.(thread.accountId)
-          const labelled = labels?.(thread) ?? []
-          const action = newestWith(thread, (m) => m.action)
-          const tasked = task?.(thread)
-          const count = messageCount(thread, size?.(thread))
-          const opens = listing === 'messages' && !!openedOut && count > 1
-          const open = opens && openedOut.isOpen(thread)
-          const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
-          const files = filesOf(thread)
-          return (
-            <Fragment key={entry.id}>
-            <div
-              className={`list-row${thread.seen ? '' : ' unread'}`}
-              data-id={thread.id}
-              role="option"
-              aria-label={spokenOf(thread)}
-              aria-selected={i === index}
-              aria-checked={selecting ? checked(thread) : undefined}
-              data-selected={i === index || undefined}
-              data-checked={checked(thread) || undefined}
-              onClick={(e) => (commandHeld(e) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
-              onMouseEnter={() => onHover?.(thread)}
-              onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(i, e.clientX, e.clientY)))}
-              draggable={!!onDrag}
-              onDragStart={onDrag && ((e) => onDrag(i, e))}
-              onDragEnd={onDragEnd}
-            >
-              <button className="pick" title={titled(t('Select'), key('select'))} aria-label={t('Select')} onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
-                <span className="dot" />
-                <span className="box">{checked(thread) && <Check size={11} strokeWidth={3} />}</span>
-              </button>
-              {roomy && <SenderAvatar person={face(thread, isOwn, sent)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
-              <span className="sender">
-                {answered?.(thread) && (
-                  <Reply className="answered" size={12} aria-label={t('Answered')}>
-                    <title>{t('Answered')}</title>
-                  </Reply>
-                )}
-                {forwarded?.(thread) && (
-                  <Forward className="answered" size={12} aria-label={t('Forwarded')}>
-                    <title>{t('Forwarded')}</title>
-                  </Forward>
-                )}
-                {opens && (
-                  <button
-                    className="opener"
-                    aria-expanded={open}
-                    aria-label={open ? t('Hide its messages') : t('Show its messages')}
-                    title={titled(open ? t('Hide its messages') : t('Show its messages'), key(open ? 'fold-in' : 'open-out'))}
-                    onClick={(e) => (e.stopPropagation(), openedOut.onToggle(thread, !open))}
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                )}
-                <People thread={thread} isOwn={isOwn} sent={sent} size={size?.(thread)} groups={groups} />
-                {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
-              </span>
-              <span className="line">
-                <span className="subject">{subjectOf(thread.subject)}</span>
-                {thread.latest.origin && (
-                  <span className="list-origin" title={t('Forwarded from {name}', { name: senderName(thread.latest.origin, isOwn) })}>
-                    <Forward size={11} aria-hidden />
-                    <span>{senderName(thread.latest.origin, isOwn)}</span>
-                  </span>
-                )}
-                {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
-                {roomy && files.length > 0 && <RowFiles files={files} />}
-                {action && (
-                  <a
-                    className="row-action"
-                    href={action.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={titled(action.url, key('browser'))}
-                    draggable={false}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {action.name || t('View page')}
-                    <ArrowUpRight size={12} />
-                  </a>
-                )}
-              </span>
-              {tips.length > 1 && (
-                <span className="tips">
-                  {tips.slice(0, 3).map((m) => (
-                    <span key={m.id} className="tip">
-                      <GitBranch size={12} aria-hidden />
-                      <strong>{isOwn(m.from) ? t('me') : firstNameOf(m.from)}</strong>
-                      <span className="snippet">{m.snippet}</span>
-                    </span>
-                  ))}
-                </span>
-              )}
-              <span className="row-end">
-                {(tag || folderLabel || labelled.length > 0) && (
-                  <span className="tags">
-                    {labelled.map((l) => (
-                      <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
-                    ))}
-                    {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
-                    {tag && (
-                      <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
-                        {tag.label}
-                      </span>
-                    )}
-                  </span>
-                )}
-                {!roomy && files.length > 0 && (
-                  <Paperclip className="has-files" size={13} aria-label={attachmentCount(files.length)}>
-                    <title>{attachmentCount(files.length)}</title>
-                  </Paperclip>
-                )}
-                {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
-                {wakes ? (
-                  <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
-                    <AlarmClock size={12} /> {wakes}
-                  </span>
-                ) : thread.woke ? (
-                  <span className="date wakes woke" title={t('Back from snoozing')}>
-                    <AlarmClock size={12} /> {t('Snoozed · {when}', { when: shortDate(thread.date) })}
-                  </span>
-                ) : (
-                  <span className="date">{shortDate(thread.date)}</span>
-                )}
-                <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
-              </span>
-              <QuickButtons thread={thread} actions={quick(thread)} />
-            </div>
-            {open && (
-              <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: subjectOf(thread.subject) })}>
-                {openedOut.messagesOf(thread).toReversed().map((m) => (
-                  <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
-                    <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : recipientName(m.from, isOwn)}</span>
-                    <span className="snippet">{m.snippet}</span>
-                    <span className="date">{shortDate(m.date)}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            </Fragment>
-          )
-        })}
-      </div>
-      <div className="visually-hidden announce" aria-live="polite" aria-atomic="true">{current ? spokenOf(current) : ''}</div>
-      <div ref={end} className="end">{hasMore && <span className="spinner" />}</div>
-    </div>
+    <EntryList
+      className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')}
+      items={shown}
+      row={(entry) => (entry.kind === 'mail' ? conversationRow(entry.thread, entry.id) : entryRow?.(entry))}
+      selectedId={selectedId}
+      label={t('Conversations')}
+      multiselectable={selecting}
+      banner={banner}
+      announce={current?.kind === 'mail' ? spokenOf(current.thread) : ''}
+      more={{ has: hasMore, load: onMore }}
+    />
   )
 }
 
@@ -277,11 +264,6 @@ function QuickButtons({ thread, actions }: { thread: Thread; actions: Record<'do
       {button('star', <Star size={14} className={thread.starred ? 'star' : undefined} />)}
     </span>
   )
-}
-
-function scrollerOf(element: Element): Element | null {
-  for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
-  return null
 }
 
 function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {

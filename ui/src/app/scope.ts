@@ -2,6 +2,7 @@ import type { JSX, RefObject } from 'react'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import type { Thread } from '../mail/threads'
+import type { Entry } from '../list/entries'
 import { useNavigation } from './useNavigation'
 import { useHistory } from './useHistory'
 import { useResults } from '../search/useResults'
@@ -82,6 +83,8 @@ export type AppScope = {
   lone: boolean
   mailOnly: boolean
   open: (i: number, messageId?: string) => void
+  /** Opens an event, task or person found by a search in its own section; a conversation on its own. */
+  openEntry: (entry: Entry) => void
   openedOut: ReturnType<typeof useOpenedOut>
   openConversationLength: number
   openMail: (messageId: string, accountId?: string, split?: string) => void

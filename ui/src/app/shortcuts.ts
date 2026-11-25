@@ -21,7 +21,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   const { goTo, closeSearch } = scope.nav
   const { splits, showSplit } = scope.saved
   const { search, searchText, showSection } = scope.looking
-  const { openThread, step, extend, check, index, close, threads } = scope.list
+  const { openThread, step, extend, check, index, close, threads, selected } = scope.list
   const { setOverlay } = scope.screen
   const { personThread, shownPerson } = people
   const off = turnedOffFor(id, scope.data.settings)
@@ -43,19 +43,18 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'next':
     case 'previous':
       if (lone) return false
-      if (search && (!openThread || besideList)) scope.results.step(id === 'next' ? 1 : -1)
-      else step(id === 'next' ? 1 : -1)
+      step(id === 'next' ? 1 : -1)
       return true
     case 'select-next':
     case 'select-previous':
       if (!openThread || besideList) extend(id === 'select-next' ? 1 : -1)
       return true
     case 'select':
-      if (!openThread || besideList) check(index)
+      if ((!openThread || besideList) && selected) check(selected.id)
       return true
     case 'open':
       if (openThread) return false
-      if (scope.results.chosen) scope.results.open(scope.results.chosen)
+      if (selected && selected.kind !== 'mail') scope.openEntry(selected)
       else open(index)
       return true
     case 'back':
@@ -111,8 +110,8 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
 }
 
 type ShortcutScope = ActionScope &
-  Pick<AppScope, 'open' | 'openedOut' | 'results'> & {
-    list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'close' | 'threads'>
+  Pick<AppScope, 'open' | 'openEntry' | 'openedOut'> & {
+    list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'close' | 'threads' | 'selected'>
     triage: Pick<AppScope['triage'], 'openRowMenu'>
     nav: Pick<AppScope['nav'], 'closeSearch'>
     looking: Pick<AppScope['looking'], 'search' | 'searchText' | 'viewRole' | 'showSection'>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { newestFromOthers, pickedAfter, sameMessage, threadsOf } from './threads'
+import { newestFromOthers, sameMessage, threadsOf } from './threads'
+import { heirsOf, mailEntry } from '../list/entries'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
 let uid = 0
@@ -80,16 +81,16 @@ describe('threadsOf', () => {
     expect(before).toBe('a:INBOX:<1@x>')
   })
 
-  it('keeps a conversation picked when an older message renames it', () => {
+  it('is the same entry when an older message renames it, by the messages it had', () => {
     const first = message({ messageId: '<1@x>', date: '2026-10-01T10:00:00.000Z' })
     const second = message({ messageId: '<2@x>', parents: ['<1@x>'], date: '2026-10-02T10:00:00.000Z' })
     const third = message({ messageId: '<3@x>', parents: ['<2@x>'], date: '2026-10-03T10:00:00.000Z' })
-    const loaded = threadsOf([third])
-    const more = threadsOf([second, third])
+    const loaded = threadsOf([third]).map(mailEntry)
+    const more = threadsOf([second, third]).map(mailEntry)
     expect(loaded[0].id).not.toBe(more[0].id)
-    expect(pickedAfter(new Set([loaded[0].id]), loaded, more)).toEqual(new Set([more[0].id]))
-    expect(pickedAfter(new Set([loaded[0].id]), loaded, threadsOf([third])).has(loaded[0].id)).toBe(true)
-    expect(pickedAfter(new Set([loaded[0].id]), loaded, threadsOf([first]))).toEqual(new Set())
+    expect(heirsOf(loaded, more)(loaded[0].id)).toBe(more[0].id)
+    expect(heirsOf(loaded, loaded)(loaded[0].id)).toBe(loaded[0].id)
+    expect(heirsOf(loaded, threadsOf([first]).map(mailEntry))(loaded[0].id)).toBeUndefined()
   })
 
   it('is unread while any message is, and starred when any is', () => {

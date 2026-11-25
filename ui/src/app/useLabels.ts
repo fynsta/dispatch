@@ -28,7 +28,7 @@ export function useLabels({
   const { folders, makeFolder, notify, k, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
   const { view, viewKey, latestView } = useView()
-  const { latestLoad, load, hold, setMessages, setSelectedId, setChecked, setConversation, openThread, openConversation } = useList()
+  const { latestLoad, load, hold, setMessages, selectThread, setChecked, setConversation, openThread, openConversation } = useList()
 
   const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
   const shownLabels = (accountId: string, paths: string[]) => paths.map((path) => ({ name: path, color: shownColor(folderAt(folders, { account: accountId, folder: path })?.color) }))
@@ -133,7 +133,7 @@ export function useLabels({
     if (leaving) {
       const next = nextAfter(new Set(list))
       setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
-      setSelectedId(next?.latest.id ?? null)
+      selectThread(next)
       setChecked(new Set())
     } else {
       setMessages((ms) => ms.map(after))

@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react'
 import { CalendarDays, Circle, CircleCheck, Mail, User } from 'lucide-react'
 import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { useNow } from '../useNow'
 import { msOf } from '../../../server/text/dates.ts'
 import { describeEntry, type Describing, type Entry } from './entries'
+import { ListRow } from './EntryList'
 
 const KIND_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
 
@@ -18,20 +18,19 @@ export function KindIcon({ kind }: { kind: Entry['kind'] }) {
  * An event, task or person as a row among conversations: the same places for what it is, its title, a line about it
  * and its date, with what it is in the dot's place and, in comfortable rows, the picture's.
  */
-export function EntryRow({ entry, selected, describing, onOpen }: { entry: Entry; selected: boolean; describing: Omit<Describing, 'now'>; onOpen: () => void }) {
+export function EntryRow({ entry, selected, checked, selecting, describing, onOpen, onCheck }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; describing: Omit<Describing, 'now'>; onOpen: () => void; onCheck: (range: boolean) => void }) {
   const { density = 'comfortable' } = useAppearance()
-  const row = useRef<HTMLDivElement>(null)
-  useEffect(() => void (selected && row.current?.scrollIntoView?.({ block: 'nearest' })), [selected])
   const { title, about, when, past } = describeEntry(entry, { ...describing, now: useNow() })
   return (
-    <div
-      ref={row}
+    <ListRow
+      id={entry.id}
       className={['list-row', 'result-row', past && 'past'].filter(Boolean).join(' ')}
-      role="option"
-      aria-selected={selected}
       aria-label={[title, about, when].filter(Boolean).join(', ')}
-      data-selected={selected || undefined}
+      selected={selected}
+      checked={checked}
+      selecting={selecting}
       onClick={onOpen}
+      onCheck={onCheck}
     >
       <span className="pick">
         <KindIcon kind={entry.kind} />
@@ -45,7 +44,7 @@ export function EntryRow({ entry, selected, describing, onOpen }: { entry: Entry
         <span className="date">{when}</span>
         <span className="star-slot" />
       </span>
-    </div>
+    </ListRow>
   )
 }
 

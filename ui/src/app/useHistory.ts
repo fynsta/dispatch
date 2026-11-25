@@ -31,7 +31,7 @@ export function useHistory() {
     const place = placeNow(section)
     if (place === undefined) return
     // A list switching to another folder still holds the conversation open in the one before until it has loaded.
-    const open = shown?.reading && !shown.stale ? shown.selectedId : null
+    const open = shown?.reading && !shown.stale ? (shown.openThread?.messages[0].id ?? null) : null
     const here: Step = { section, place, search: searched[list].search, open }
     const current = steps[at]
     if (current && keyOf(current) === keyOf(here)) return void (returning.current = null)
@@ -54,7 +54,7 @@ export function useHistory() {
       const sameList = where === listKey(searched[list].view, searched[list].search)
       // A list gone to again opens the message once it has loaded; one already shown opens it at once.
       if (step.open && !sameList) lists[list].pendingOpen.current = { id: step.open, where }
-      if (step.open && sameList) lists[list].setSelectedId(step.open)
+      if (step.open && sameList) lists[list].selectMessage(step.open)
       lists[list].setReading(Boolean(step.open && sameList))
     }
     if (step.place !== undefined) placeAgain(step.section, step.place)

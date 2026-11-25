@@ -10,6 +10,7 @@ import type { SectionId } from '../../../server/sections.ts'
 import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import type { Acting } from './useTriage'
+import { onTasks, type TaskActionId } from '../tasks/TaskMenu'
 
 export type ActionScope = Pick<
   AppScope,
@@ -18,7 +19,7 @@ export type ActionScope = Pick<
   | 'openConversationLength'
 > & {
   composer: Pick<AppScope['composer'], 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'>
-  list: Pick<AppScope['list'], 'current' | 'openThread' | 'targets' | 'pickAll'>
+  list: Pick<AppScope['list'], 'current' | 'openThread' | 'targets' | 'targetTasks' | 'pickAll'>
   triage: Pick<AppScope['triage'], 'acting' | 'mailingListOf'>
   data: Pick<AppScope['data'], 'keymap' | 'desktop' | 'settings' | 'bodies'>
   screen: Pick<AppScope['screen'], 'undoLast' | 'setOverlay'>
@@ -28,7 +29,7 @@ export type ActionScope = Pick<
   files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'withFiles' | 'saveAttachments' | 'saveMbox' | 'importFolder' | 'pickImport' | 'exportFolder'>
   windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere' | 'openHereLabel'>
   calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView'>
-  tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'tasksView'>
+  tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'tasksView' | 'taskData'>
   people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson' | 'actContacts' | 'markedPeople' | 'shownGroup'>
   folderOps: Pick<AppScope['folderOps'], 'newFolder' | 'chooseAccounts'>
 }
@@ -126,12 +127,24 @@ export function onConversations(id: ConversationActionId, list: Thread[], a: Act
 export const runsOnce = (id: string) => id in ON_CONVERSATIONS || ONCE_ELSEWHERE.has(id)
 const ONCE_ELSEWHERE = new Set(['undo', 'task-done', 'task-important', 'task-delete', 'calendar-delete', 'people-remove'])
 
+const ON_TASKS: Partial<Record<ConversationActionId, TaskActionId>> = { done: 'task-done', delete: 'task-delete', star: 'task-important' }
+
+function onTargetTasks(id: ConversationActionId, s: ActionScope) {
+  const tasks = s.list.targetTasks()
+  const taskId = ON_TASKS[id]
+  return taskId && tasks.length ? onTasks(tasks, s.tasks.taskData?.lists ?? [], s.tasks.actions)[taskId] : undefined
+}
+
 const onTargets = (id: ConversationActionId, group: string = ACTIONS): Action => ({
   group,
-  label: (s) => ON_CONVERSATIONS[id].label(targets(s), s.triage.acting),
-  available: (s) => (s.mailOnly || s.section === 'feeds') && availableOn(id, targets(s), s.triage.acting),
+  label: (s) => (targets(s).length ? ON_CONVERSATIONS[id].label(targets(s), s.triage.acting) : (onTargetTasks(id, s)?.label ?? ON_CONVERSATIONS[id].label([], s.triage.acting))),
+  available: (s) => (s.mailOnly || s.section === 'feeds') && (availableOn(id, targets(s), s.triage.acting) || Boolean(onTargetTasks(id, s)?.available)),
   pressable: always,
-  run: (s) => ON_CONVERSATIONS[id].run(targets(s), s.triage.acting),
+  run: (s) => {
+    const tasks = onTargetTasks(id, s)
+    if (tasks?.available) tasks.run()
+    return tasks && !targets(s).length ? true : ON_CONVERSATIONS[id].run(targets(s), s.triage.acting)
+  },
 })
 
 function ownPlace(id: string) {

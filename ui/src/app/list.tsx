@@ -7,6 +7,7 @@ import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
 import { MessageList } from '../mail/MessageList'
 import { EntryRow } from '../list/EntryRow'
+import { mailId } from '../list/entries'
 import { ResultsHead } from '../search/ResultsHead'
 import { shown } from '../keys'
 import { labelsOn, sizeKey, type Thread } from '../mail/threads'
@@ -22,11 +23,11 @@ export function MailList(scope: AppListScope) {
   const { splits, splitsShown, splitShown, inboxView, showSplit, splitOff, moveSearch, doneWithAll } = scope.saved
   const { search, view, viewRole } = scope.looking
   const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders } = scope.data
-  const { threads, index, checked, sizes, loading, hasMore, onCheck, loadMore, setSelectedId } = scope.list
+  const { threads, entries, selectedId, select, selectThread, isChecked, check, sizes, loading, hasMore, loadMore } = scope.list
   const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, flag, openInBrowser, acting } = scope.triage
   const { searching, showLabel } = scope.nav
   const { setOverlay } = scope.screen
-  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, tasks, people, folderOps, folderOfView, results, besideList, hovered, fetchAhead } = scope
+  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, openEntry, tasks, people, folderOps, folderOfView, results, besideList, hovered, fetchAhead } = scope
   const { saveSettings } = scope.data
   const { accountOf } = scope.data
   const accountOfView = accountOf(view.account)
@@ -39,10 +40,9 @@ export function MailList(scope: AppListScope) {
         : []
 
   function clickRow(i: number) {
-    results.deselect()
     const thread = threads[i]
     if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
-    setSelectedId(thread.latest.id)
+    selectThread(thread)
     openInBrowser([thread])
     if (!thread.seen) flag([thread.latest], 'seen', true)
   }
@@ -63,8 +63,8 @@ export function MailList(scope: AppListScope) {
     )}
     <MessageList
       threads={threads}
-      index={results.chosen ? -1 : index}
-      checked={(thread) => checked.has(thread.id)}
+      selectedId={selectedId}
+      checked={isChecked}
       selecting={picked > 0}
       isOwn={isOwn}
       accountTag={accounts.length > 1 && !view.account ? (id) => {
@@ -96,13 +96,16 @@ export function MailList(scope: AppListScope) {
       empty={search ? t('Nothing matches.') : cleared ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptied={cleared}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
-      entries={searching ? results.entries : undefined}
+      entries={entries}
       entryRow={(entry) => (
         <EntryRow
           entry={entry}
-          selected={entry === results.chosen}
+          selected={entry.id === selectedId}
+          checked={scope.list.checked.has(entry.id)}
+          selecting={picked > 0}
+          onCheck={(range) => check(entry.id, range)}
           describing={{ lists: tasks.taskData?.lists ?? [], accounts, isOwn }}
-          onOpen={() => (besideList ? results.select(entry) : results.open(entry))}
+          onOpen={() => (select(entry.id), besideList || openEntry(entry))}
         />
       )}
       banner={
@@ -137,7 +140,7 @@ export function MailList(scope: AppListScope) {
       onOpen={clickRow}
       onMenu={openRowMenu}
       onHover={(thread) => ((hovered.current = thread), fetchAhead())}
-      onCheck={onCheck}
+      onCheck={(i, range) => check(mailId(threads[i]), range)}
       onDrag={dragRows}
       onDragEnd={dragEnd}
       onMore={loadMore}
@@ -155,7 +158,7 @@ export function MailList(scope: AppListScope) {
 type AppListScope = Pick<
   AppScope,
   | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
-  | 'feedIcons' | 'openedOut' | 'open' | 'tasks' | 'people' | 'folderOps' | 'folderOfView' | 'results' | 'besideList'
+  | 'feedIcons' | 'openedOut' | 'open' | 'openEntry' | 'tasks' | 'people' | 'folderOps' | 'folderOfView' | 'results' | 'besideList'
 > & {
   hovered: RefObject<Thread | null>
   fetchAhead: () => void

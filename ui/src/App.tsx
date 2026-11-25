@@ -100,7 +100,7 @@ function Main() {
   const lists = useLists()
   const list = lists[listOf(section)]
   const {
-    setSelectedId, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
+    selectThread, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
     current, listBeside, load,
   } = list
   const appearance = settings.appearance ?? {}
@@ -212,7 +212,7 @@ function Main() {
     if (!thread) return
     if (messageId && openThread?.id === thread.id) return void reader.current?.show(messageId)
     setStartAt(messageId ? { thread: thread.id, message: messageId } : undefined)
-    setSelectedId(thread.latest.id)
+    selectThread(thread)
     if (thread.latest.draft || roleOf(thread.accountId, thread.folder) === 'drafts') return editDraft(thread.latest)
     setReading(true)
   }
@@ -305,7 +305,7 @@ function Main() {
   /** Opens an entry in its own section; a conversation on its own. */
   const openEntry = (e: Entry) =>
     e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? nav.openEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
-  const results = useResults({ list: lists.mail, found, search: searchedElsewhere, order: settings.searchOrder ?? 'best', onOpen: openEntry })
+  const results = useResults({ list: lists.mail, found, search: searchedElsewhere })
   const typedEntries = useLive({ typed, found: typedFound, scope: looking.scope, order: settings.searchOrder ?? 'best' })
   const typedResults = { entries: typedEntries, describing: { now: new Date(), lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
@@ -313,7 +313,7 @@ function Main() {
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
   const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
-  const picked = openThread ? 0 : all ? all.length : threads.filter((t) => checked.has(t.id)).length
+  const picked = openThread ? 0 : all ? all.length : checked.size
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
   const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : Boolean(accounts?.some((a) => providerOf(a).labels)))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
@@ -332,8 +332,7 @@ function Main() {
   })
 
   const scope: AppScope = {
-    // With an event, task or person selected among a search's results, what acts on conversations has none.
-    data, screen, looking, list: results.chosen ? { ...list, current: undefined, targets: () => [] } : list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
+    data, screen, looking, list, openEntry, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, typedResults,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,

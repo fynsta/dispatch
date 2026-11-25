@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
-import { listKey, type View } from './view'
+import { listKey, useView, type View } from './view'
 import { hideSplash } from '../splash'
 import { locale, t } from '../i18n'
-import { idsOf, pickedAfter, sameMessage, sizeKey, threadsOf, type Thread } from '../mail/threads'
+import { idsOf, sameMessage, sizeKey, threadsOf, type Thread } from '../mail/threads'
 import { EVERY, newestFirst } from '../../../server/mail/listed.ts'
 import { isFeed } from '../mail/threadFacts'
 import { sectionOf } from './sections'
-import { clamp } from '../../../server/numbers.ts'
 import { withOwn } from '../mail/conversations'
 import { useData } from './data'
 import { useAsked } from '../useCalled'
-import { mailEntry, ranked } from '../list/entries'
+import { mailEntry, mailId, ranked, tasksIn, threadsIn, type Entry } from '../list/entries'
+import { useEntries } from '../list/useEntries'
+import { foundEntries, shows, type SearchFound } from '../search/results'
+import { useNow } from '../useNow'
 import type { Cursor, Summary } from '../../../server/api/mail.js'
 
 export type Hold = (ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
@@ -19,19 +21,20 @@ export type Hold = (ids: Iterable<string>, change: ((m: Summary) => Summary) | n
 const AHEAD = 10
 
 export function useMailList(view: View, search: string, shown: boolean) {
-  const { accountIds, settings, notify, notifyEach, conversations } = useData()
+  const { accounts, accountIds, settings, notify, notifyEach, conversations } = useData()
+  const { scope } = useView()
+  const now = useNow()
   const ofFeeds = sectionOf(view) === 'feeds'
   const [seen, setSeen] = useState(shown)
   const [messages, setMessages] = useState<Summary[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [unloaded, setUnloaded] = useState(0)
   const [loading, setLoading] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [found, setFound] = useState<SearchFound | null>(null)
   const [reading, setReading] = useState(false)
   const [startAt, setStartAt] = useState<{ thread: string; message: string }>()
   const [conversation, setConversation] = useState<{ threadId: string; messages: Summary[] } | null>(null)
   const [conversationAsked, setConversationAsked] = useState(0)
-  const [checked, setChecked] = useState<Set<string>>(new Set())
   const [everything, setEverything] = useState<Thread[] | null>(null)
   const [gathering, setGathering] = useState(false)
   const listBeside = useRef(false)
@@ -57,7 +60,6 @@ export function useMailList(view: View, search: string, shown: boolean) {
       return !h ? [m] : h.change ? [h.change(m)] : []
     })
   }
-  const anchor = useRef<number | null>(null)
   const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string } | null>(null)
   const [alone, setAlone] = useState<{ thread: Thread; back: () => void } | null>(null)
   const where = listKey(view, search)
@@ -70,14 +72,29 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
   const threads = useMemo(() => {
     const inOrder = oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)
-    return order === 'best' ? ranked(inOrder.map(mailEntry), search, 'best', new Date()).flatMap((e) => (e.kind === 'mail' ? [e.thread] : [])) : inOrder
+    return order === 'best' ? threadsIn(ranked(inOrder.map(mailEntry), search, 'best', new Date())) : inOrder
   }, [messages, oldestOnTop, order, search])
-
-  const listed = useRef<Thread[]>([])
-  useEffect(() => {
-    setChecked((c) => pickedAfter(c, listed.current, threads))
-    listed.current = threads
+  const entries = useMemo(() => {
+    const mail = threads.map(mailEntry)
+    return found ? ranked([...mail, ...foundEntries(found)].filter((e) => shows(scope, e.kind)), search, order ?? 'newest', now) : mail
+  }, [threads, found, scope, search, order, now])
+  const aloneId = alone ? mailId(alone.thread) : undefined
+  const selection = useEntries(entries, { unlisted: aloneId })
+  const { selected, selectedId, select, checked, setChecked } = selection
+  const selectedThread = selected?.kind === 'mail' ? selected.thread : undefined
+  const selectThread = (thread: Thread | null | undefined) => select(thread ? mailId(thread) : null)
+  const toSelect = useRef<string | null>(null)
+  const holding = (id: string) => threads.find((t) => t.messages.some((m) => m.id === id))
+  function selectMessage(id: string) {
+    const thread = holding(id)
+    toSelect.current = thread ? null : id
+    if (thread) selectThread(thread)
+  }
+  useLayoutEffect(() => {
+    const thread = toSelect.current && holding(toSelect.current)
+    if (thread) (selectThread(thread), (toSelect.current = null))
   }, [threads])
+  const isChecked = (thread: Thread) => checked.has(mailId(thread))
 
   const [sizes, setSizes] = useState<Record<string, number>>({})
   const [sizesAsked, askSizes] = useState(0)
@@ -88,12 +105,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
     (r) => setSizes(r.sizes),
     { delay: 200 },
   )
-  const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
-  const lastIndex = useRef(0)
-  const index = found >= 0 ? found : clamp(lastIndex.current, 0, Math.max(0, threads.length - 1))
-  if (found >= 0) lastIndex.current = found
-  const aloneOpen = reading && alone?.thread.messages.some((m) => m.id === selectedId) ? alone : null
-  const opened = reading && found >= 0 ? threads[found] : (aloneOpen?.thread ?? null)
+  const index = selectedThread ? threads.indexOf(selectedThread) : -1
+  const aloneOpen = reading && aloneId !== undefined && selectedId === aloneId ? alone : null
+  const opened = reading && selectedThread ? selectedThread : (aloneOpen?.thread ?? null)
   const openThread = shown ? opened : null
   const read = useRef<Thread | null>(null)
   read.current = opened
@@ -102,15 +116,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     const found = conversation?.threadId === openThread.id ? conversation.messages : conversations.ready(openThread)
     return found ? withOwn(openThread, found) : null
   }, [openThread, conversation])
-  const current = openThread ?? threads.at(index)
-  const movedUnder = useRef(0)
-  useLayoutEffect(() => {
-    if (found >= 0 || !threads.length || aloneOpen) return
-    const gone = selectedId
-    const pinned = threads[index].latest.id
-    if (gone !== null) movedUnder.current = Date.now()
-    setSelectedId(pinned)
-  }, [found, threads])
+  const current = openThread ?? selectedThread
 
   const splitsKey = JSON.stringify((settings.searches ?? []).filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
 
@@ -143,7 +149,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
         if (kept) {
           keepOpen.current = null
           const again = page.messages.find((m) => sameMessage(m, kept))
-          if (again) (setSelectedId(again.id), setReading(true))
+          if (again) pendingOpen.current = { id: again.id, where: listKey(view, search) }
         }
         if (mode === 'replace') loadedFor.current = listKey(view, search)
         setMessages((list) => {
@@ -224,10 +230,8 @@ export function useMailList(view: View, search: string, shown: boolean) {
       hideSplash()
       return
     }
-    setSelectedId(null)
-    lastIndex.current = 0
+    selection.reset()
     setReading(false)
-    setChecked(new Set())
     shownAt.current++
     const before = loadedFor.current
     setMessages((list) => {
@@ -258,7 +262,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     if (!thread || !message) return
     pendingOpen.current = null
     setStartAt({ thread: thread.id, message: message.id })
-    setSelectedId(message.id)
+    selectThread(thread)
     setReading(true)
   }, [threads, loading])
 
@@ -267,10 +271,10 @@ export function useMailList(view: View, search: string, shown: boolean) {
     const listed = found.filter((m) => m.accountId === message.accountId && m.folder === message.folder && m.id !== message.id)
     const thread = threadsOf([...listed, message]).find((t) => t.messages.includes(message))!
     const before = { selectedId, reading }
-    setAlone({ thread, back: () => (setSelectedId(before.selectedId), setReading(before.reading), back()) })
+    setAlone({ thread, back: () => (select(before.selectedId), setReading(before.reading), back()) })
     setConversation({ threadId: thread.id, messages: found })
     setStartAt({ thread: thread.id, message: message.id })
-    setSelectedId(message.id)
+    selectThread(thread)
     setReading(true)
     reveal()
   }
@@ -292,21 +296,23 @@ export function useMailList(view: View, search: string, shown: boolean) {
     if (reading && !opened) setReading(false)
   }, [reading, opened])
 
-  const allPicked = threads.length > 0 && threads.every((t) => checked.has(t.id))
+  const allPicked = threads.length > 0 && threads.every(isChecked)
   const more = (hasMore || Boolean(search)) && threads.length > 0
   const all = allPicked ? everything : null
   const covered = useRef(new Set<string>())
+  const listed = useRef(threads)
+  listed.current = threads
   useEffect(() => {
     if (!everything) return
     if (!threads.length) return setEverything(null)
-    const unpicked = threads.filter((t) => !checked.has(t.id))
+    const unpicked = threads.filter((t) => !isChecked(t))
     if (!unpicked.length) covered.current = new Set(threads.map((t) => t.id))
-    else if (unpicked.every((t) => !covered.current.has(t.id))) setChecked(new Set(threads.map((t) => t.id)))
+    else if (unpicked.every((t) => !covered.current.has(t.id))) setChecked((c) => new Set([...c, ...threads.map(mailId)]))
     else setEverything(null)
   }, [everything, checked, threads])
 
   async function pickAll() {
-    setChecked(new Set(threads.map((t) => t.id)))
+    selection.pickAll()
     if (!more || all || gathering) return
     const at = shownAt.current
     const started = ++ticks.current
@@ -325,18 +331,20 @@ export function useMailList(view: View, search: string, shown: boolean) {
     }
   }
 
+  const onOpenOne = Boolean(openThread && !(listBeside.current && (all || checked.size)))
+
   function targets(): Thread[] {
-    if (openThread && !(listBeside.current && (all || checked.size))) return [openThread]
-    if (all) return all
-    const picked = threads.filter((t) => checked.has(t.id))
-    return picked.length ? picked : current ? [current] : []
+    if (onOpenOne) return [openThread!]
+    return all ?? threadsIn(selection.chosen)
   }
+
+  /** The tasks among the checked entries, or the task selected, which an action on conversations acts on too. */
+  const targetTasks = () => (onOpenOne ? [] : tasksIn(selection.chosen))
 
   function step(delta: number) {
     if (aloneOpen) return
-    const next = threads[index + delta]
-    if (next) setSelectedId(next.latest.id)
-    if (delta > 0 && hasMore && index + delta >= threads.length - AHEAD) {
+    const next = selection.step(delta, (e) => e.kind === 'mail' || !openThread || listBeside.current)
+    if (delta > 0 && hasMore && selection.index + delta >= entries.length - AHEAD) {
       if (!next) stepWhenLoaded.current = true
       loadMore()
     }
@@ -345,40 +353,16 @@ export function useMailList(view: View, search: string, shown: boolean) {
   useEffect(() => {
     if (!stepWhenLoaded.current || loading) return
     stepWhenLoaded.current = false
-    const next = threads[index + 1]
-    if (next) setSelectedId(next.latest.id)
-  }, [threads, loading])
+    selection.step(1)
+  }, [entries, loading])
 
-  function check(i: number, range = false) {
-    const thread = threads[i]
-    if (!thread) return
-    // React may run the update after the anchor below has moved to `i`.
-    const from = range ? anchor.current : null
-    setChecked((picked) => {
-      const next = new Set(picked)
-      if (from !== null) {
-        threads.slice(Math.min(from, i), Math.max(from, i) + 1).forEach((t) => next.add(t.id))
-      } else if (next.has(thread.id)) next.delete(thread.id)
-      else next.add(thread.id)
-      return next
-    })
-    anchor.current = i
+  function selectNearestConversation() {
+    const at = selection.index
+    const near = entries.slice(at).find((e) => e.kind === 'mail') ?? entries.slice(0, at).findLast((e) => e.kind === 'mail')
+    if (near) select(near.id)
   }
 
-  function extend(delta: number) {
-    const here = threads[index]
-    const next = threads[index + delta]
-    if (!here) return
-    setChecked((picked) => new Set(picked).add(here.id).add((next ?? here).id))
-    if (next) setSelectedId(next.latest.id)
-    anchor.current = index + (next ? delta : 0)
-  }
-
-  function onCheck(i: number, e: MouseEvent) {
-    check(i, e.shiftKey)
-  }
-
-  const pickedWith = (row: Thread) => (checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row])
+  const pickedWith = (row: Thread) => (isChecked(row) ? threads.filter(isChecked) : [row])
   // A list just switched to still shows the one before until its own first page arrives.
   const stale = loadedFor.current !== where
 
@@ -389,8 +373,15 @@ export function useMailList(view: View, search: string, shown: boolean) {
     unloaded,
     loading: loading || stale,
     stale,
+    entries,
+    setFound,
+    selected,
     selectedId,
-    setSelectedId,
+    select,
+    selectThread,
+    selectNearestConversation,
+    selectMessage,
+    isChecked,
     reading: shown && reading,
     setReading,
     alone: Boolean(aloneOpen),
@@ -416,16 +407,16 @@ export function useMailList(view: View, search: string, shown: boolean) {
     openThread,
     openConversation,
     current,
-    movedUnder,
+    movedUnder: selection.movedAt,
     listBeside,
     hold,
     load,
     latestLoad,
     loadMore,
     targets,
+    targetTasks,
     step,
-    check,
-    extend,
-    onCheck,
+    check: selection.check,
+    extend: selection.extend,
   }
 }

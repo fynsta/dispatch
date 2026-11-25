@@ -20,10 +20,31 @@ export type Entry =
   | { kind: 'task'; id: string; task: Task }
   | { kind: 'person'; id: string; person: Correspondent }
 
-export const mailEntry = (thread: Thread): Entry => ({ kind: 'mail', id: `mail ${thread.id}`, thread })
+export const mailId = (thread: Thread) => `mail ${thread.id}`
+export const mailEntry = (thread: Thread): Entry => ({ kind: 'mail', id: mailId(thread), thread })
+/** The conversations among `entries`. */
+export const threadsIn = (entries: Entry[]) => entries.flatMap((e) => (e.kind === 'mail' ? [e.thread] : []))
+/** The tasks among `entries`. */
+export const tasksIn = (entries: Entry[]) => entries.flatMap((e) => (e.kind === 'task' ? [e.task] : []))
 export const eventEntry = (event: Occurrence): Entry => ({ kind: 'event', id: `event ${event.id}`, event })
-export const taskEntry = (task: Task): Entry => ({ kind: 'task', id: `task ${task.id}`, task })
+export const taskId = (id: string) => `task ${id}`
+export const taskEntry = (task: Task): Entry => ({ kind: 'task', id: taskId(task.id), task })
 export const personEntry = (person: Correspondent): Entry => ({ kind: 'person', id: `person ${person.address}`, person })
+
+/**
+ * What the entry `id` of `before` is in `after`, by id: itself while listed, else for a conversation the one holding a
+ * message it held, as its id changes when an older message loads; undefined once it is gone.
+ */
+export function heirsOf(before: Entry[], after: Entry[]) {
+  const listed = new Set(after.map((e) => e.id))
+  const held = new Map(after.flatMap((e) => (e.kind === 'mail' ? e.thread.messages.map((m) => [m.id, e.id] as const) : [])))
+  const was = new Map(before.map((e) => [e.id, e]))
+  return (id: string) => {
+    if (listed.has(id)) return id
+    const entry = was.get(id)
+    return entry?.kind === 'mail' ? entry.thread.messages.map((m) => held.get(m.id)).find(Boolean) : undefined
+  }
+}
 
 const titleOf = (e: Entry) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : displayName(e.person))
 const timeOf = (e: Entry) =>

@@ -80,19 +80,5 @@ export function filesOf(thread: Thread) {
   return [...new Map(all.map((f) => [f.name, f])).values()]
 }
 
-export function pickedAfter(picked: Set<string>, before: Thread[], after: Thread[]): Set<string> {
-  const now = new Set(after.map((t) => t.id))
-  if ([...picked].every((id) => now.has(id))) return picked
-  const next = new Set<string>()
-  for (const id of picked) {
-    if (now.has(id)) next.add(id)
-    else {
-      const had = new Set(before.find((t) => t.id === id)?.messages.map((m) => m.id))
-      const heir = after.find((t) => t.messages.some((m) => had.has(m.id)))
-      if (heir) next.add(heir.id)
-    }
-  }
-  return next
-}
 
 export const newestFromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) => boolean) => messages.findLast((m) => !m.draft && !isOwn(m.from))
