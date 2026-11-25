@@ -20,7 +20,7 @@ export function useResults({ list, found, search }: { list: Listing; found: Sear
     setScope,
     counts,
     mailShown: shows(scope, 'mail'),
-    /** The event, task or person selected, if one is. */
-    other: selected && selected.kind !== 'mail' ? selected : null,
+    /** The event or task selected, or person, which shows beside the list where a conversation would. */
+    previewed: selected && selected.kind !== 'mail' ? selected : null,
   }
 }

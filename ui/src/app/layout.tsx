@@ -417,8 +417,8 @@ function listPage(scope: AppLayoutScope) {
   const { isOwn } = people
   const { besideList, arrived, lone, kb, messageList, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail, results, accounts } = scope
   const labels = openThread ? shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages)) : []
-  return besideList && results.other ? (
-            <EntryPreview entry={results.other} calendar={calendar} tasks={tasks} accounts={accounts} kb={kb} onPerson={people.showPerson} onClose={scope.list.selectNearestConversation} />
+  return besideList && results.previewed ? (
+            <EntryPreview entry={results.previewed} calendar={calendar} tasks={tasks} accounts={accounts} kb={kb} onPerson={people.showPerson} onClose={scope.list.selectNearestConversation} />
           ) : openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
