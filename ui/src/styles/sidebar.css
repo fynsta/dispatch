@@ -14,7 +14,7 @@
 .sidebar-list {
   flex: 1;
   overflow-y: auto;
-  padding: var(--s3) var(--s2) var(--s4);
+  padding: var(--s1) var(--s2) var(--s4);
 }
 
 .sidebar .item {
