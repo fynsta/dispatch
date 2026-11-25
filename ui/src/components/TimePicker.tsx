@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useState, type KeyboardEvent } from 'react'
+import { useFadingRef } from '../fadesOut'
 import { clock } from '../times'
 import { read } from '../typedTimes'
 import { stepOf, stepped } from '../listKeys'
@@ -19,7 +20,7 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   const [text, setText] = useState(shownAs(value))
   const [at, setAt] = useState(0)
   const [moved, setMoved] = useState(false)
-  const list = useRef<HTMLUListElement>(null)
+  const [list, held] = useFadingRef<HTMLUListElement>()
   useEffect(() => setText(shownAs(value)), [value])
   useLayoutEffect(() => {
     const item = list.current?.children[at] as HTMLElement | undefined
@@ -68,7 +69,7 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
         onKeyDown={onKeyDown}
       />
       {open && (
-        <ul className="time-picker-list" role="listbox" aria-label={label} ref={list}>
+        <ul className="time-picker-list popover" role="listbox" aria-label={label} ref={held}>
           {TIMES.map((time, i) => (
             <li key={time} role="option" aria-selected={time === value} className={i === at ? 'time-picker-at' : undefined} onMouseDown={(e) => (e.preventDefault(), commit(time))}>
               {shownAs(time)}

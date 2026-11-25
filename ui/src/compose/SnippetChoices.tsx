@@ -1,4 +1,5 @@
 import { LayoutTemplate, Paperclip } from 'lucide-react'
+import { fadesOut } from '../fadesOut'
 import { t, tx } from '../i18n'
 import { filesOf } from './largest'
 import type { Offer, useSnippets } from './snippets'
@@ -10,7 +11,7 @@ type Offers = ReturnType<typeof useSnippets>
 export function SnippetChoices({ offers: { offered, choice, setChoice, insert } }: { offers: Offers }) {
   if (!offered.length) return null
   return (
-    <div className="snippets" role="listbox">
+    <div ref={fadesOut} className="snippets popover" role="listbox">
       {offered.map((offer, i) => (
         <div
           key={`${'template' in offer ? 'template' : 'snippet'} ${nameOf(offer)}`}

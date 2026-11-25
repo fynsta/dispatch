@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Dialog } from './components/Dialog'
+import { fadesOut } from './fadesOut'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -27,6 +28,28 @@ it('leaves a closed dialog fading where it was, as it was typed in', () => {
   expect(ghost.hasAttribute('role')).toBe(false)
   vi.advanceTimersByTime(250)
   expect(document.querySelector('.fading-out')).toBeNull()
+})
+
+it('fades a popover out where it was, without its ids and names', () => {
+  function Field({ open }: { open: boolean }) {
+    return (
+      <form className="field">
+        {open && (
+          <ul ref={fadesOut} id="choices">
+            <li id="choice-0">
+              <input name="pick" />
+            </li>
+          </ul>
+        )}
+      </form>
+    )
+  }
+  const { container, rerender } = render(<Field open />)
+  rerender(<Field open={false} />)
+  const ghost = container.querySelector('.field > .fading-out')!
+  expect(ghost).not.toBeNull()
+  expect(ghost.querySelectorAll('[id], [name]')).toHaveLength(0)
+  expect(ghost.id).toBe('')
 })
 
 it('leaves nothing behind with reduced motion', () => {

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type Ref, type RefObject } from 'react'
+import { fadesOut } from '../fadesOut'
 import { useWeekStart } from '../weekStart'
 import { locale, t } from '../i18n'
 import { dayText } from '../times'
@@ -49,7 +50,8 @@ export function DatePicker({ label, value, min, onChange }: { label: string; val
       </button>
       {open && (
         <MonthGrid
-          className="date-picker-month"
+          ref={fadesOut}
+          className="date-picker-month popover"
           role="dialog"
           aria-label={label}
           chosen={day}
@@ -74,6 +76,7 @@ export function MonthGrid({
   onEscape,
   grid,
   className,
+  ref,
   ...rest
 }: {
   chosen: Date
@@ -83,6 +86,7 @@ export function MonthGrid({
   allowed?: (day: Date) => boolean
   onEscape?: () => void
   grid?: RefObject<HTMLDivElement | null>
+  ref?: Ref<HTMLDivElement>
 } & Omit<HTMLAttributes<HTMLDivElement>, 'onFocus'>) {
   function onKeyDown(e: KeyboardEvent) {
     const moves: Record<string, () => Date> = {
@@ -106,7 +110,7 @@ export function MonthGrid({
   const weekday = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' })
   const today = new Date()
   return (
-    <div className={['date-picker-panel', className].filter(Boolean).join(' ')} {...rest} onKeyDown={onKeyDown}>
+    <div ref={ref} className={['date-picker-panel', className].filter(Boolean).join(' ')} {...rest} onKeyDown={onKeyDown}>
       <div className="date-picker-head">
         <Action icon={<ChevronLeft size={15} />} label={t('Month before')} keys="PageUp" onClick={() => onFocus(addMonths(focus, -1))} />
         <b>{first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</b>

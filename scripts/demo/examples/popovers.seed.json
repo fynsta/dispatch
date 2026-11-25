@@ -1,0 +1,46 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "messages": [
+    {
+      "from": "Shop News <news@shop.test>",
+      "subject": "Autumn sale starts today",
+      "text": "Everything is 30% off until Sunday.",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Anna Schmidt <anna@test.local>",
+      "subject": "Lunch on Friday?",
+      "text": "Shall we try the new place by the river?",
+      "minutesAgo": 180
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Here are the numbers for the third quarter.",
+      "minutesAgo": 120
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Offsite agenda",
+      "text": "A first draft of the agenda for the offsite.",
+      "minutesAgo": 60
+    }
+  ],
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "summary": "Contract review",
+          "day": 1,
+          "at": "11:00",
+          "minutes": 45
+        }
+      ]
+    }
+  ]
+}

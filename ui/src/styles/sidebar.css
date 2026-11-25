@@ -460,7 +460,6 @@
   background: var(--raised);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  animation: drop var(--fast) var(--ease-out);
 }
 
 .search-saved [role='option'] {

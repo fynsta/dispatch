@@ -9,6 +9,7 @@ import { SCOPE_LABELS, SCOPES, scopeAfter } from '../search/results'
 import { entryText, KindIcon, type EntryContext } from '../list/EntryRow'
 import type { Entry } from '../list/entries'
 import { useListKeys } from '../listKeys'
+import { fadesOut } from '../fadesOut'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 import type { Contact } from '../../../server/api/people.js'
 import type { SavedSearch, SearchScope } from '../../../server/api/settings.js'
@@ -132,7 +133,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
       {onSplit && <Action className="small" icon={<Columns2 size={14} />} label={t('Split the inbox by this search')} onClick={onSplit} />}
       <Action className="small" icon={<X size={14} />} label={t('Close')} keys="Esc" onClick={onClose} />
       {items.length > 0 && (
-        <div className="search-saved" role="listbox" id={`${id}-list`} aria-label={t('Suggestions')}>
+        <div ref={fadesOut} className="search-saved popover" role="listbox" id={`${id}-list`} aria-label={t('Suggestions')}>
           {items.map((item, i) => {
             const head = HEADS[item.kind]
             return (

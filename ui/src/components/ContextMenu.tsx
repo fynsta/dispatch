@@ -2,7 +2,7 @@ import { Check } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { commandRan } from '../focusBack'
-import { useFadeOut } from '../useFadeOut'
+import { useFadingRef } from '../fadesOut'
 import { ariaKey } from '../keys'
 import { stepOf, stepped } from '../listKeys'
 import { clamp } from '../../../server/numbers.ts'
@@ -12,7 +12,7 @@ import type { Command } from './Palette'
 export type MenuPlace = { x: number; y: number; above?: number }
 
 export function ContextMenu({ x, y, above, items, about, withKeys = false, onClose }: MenuPlace & { items: Command[]; about?: ReactNode; withKeys?: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const [ref, held] = useFadingRef<HTMLDivElement>()
   const [top, setTop] = useState(y)
   useLayoutEffect(() => {
     const height = ref.current?.offsetHeight ?? 0
@@ -20,7 +20,6 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
     if (y + height <= room) setTop(y)
     else setTop(above !== undefined && above - height >= 8 ? above - height : clamp(room - height, 0, y))
   }, [y, above, items.length, Boolean(about)])
-  useFadeOut(ref)
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -42,8 +41,8 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
   const left = Math.min(x, window.innerWidth - 260)
   return createPortal(
     <div
-      ref={ref}
-      className="context-menu"
+      ref={held}
+      className="context-menu popover"
       role="menu"
       // React portal events bubble to the opener's ancestors, whose row handlers must not fire on a menu click
       onClick={(e) => e.stopPropagation()}

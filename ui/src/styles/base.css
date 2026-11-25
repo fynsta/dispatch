@@ -234,6 +234,11 @@ a {
   margin: 0;
 }
 
+.popover {
+  transform-origin: top left;
+  animation: pop var(--fast) var(--ease-out);
+}
+
 .fading-out {
   pointer-events: none;
   animation: fade-out 160ms ease-in forwards !important;
