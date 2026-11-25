@@ -200,13 +200,12 @@ describe('dictating through a speech provider', () => {
   beforeEach(() => voice.change({ engine: 'provider', provider: 'other', url: stub.url, providerModel: 'stub-whisper' }))
 
   it('sends each phrase as it ends', async () => {
-    let n = 0
-    stub.transcribe = async () => {
-      const mine = ++n
-      if (mine === 1) await new Promise((resolve) => setTimeout(resolve, 80))
-      return ['Hallo Anna,', 'Donnerstag passt.', 'Bis dann.'][mine - 1]
+    const first = 1.8
+    stub.transcribe = async ({ seconds }) => {
+      if (seconds > first) await new Promise((resolve) => setTimeout(resolve, 80))
+      return seconds > first ? 'Hallo Anna,' : seconds > 1.2 ? 'Donnerstag passt.' : 'Bis dann.'
     }
-    const { lines, engine, language, reason } = await dictate(joined(quiet(0.5), said(1), quiet(1), said(1), quiet(1), said(0.6)))
+    const { lines, engine, language, reason } = await dictate(joined(quiet(0.5), said(1.6), quiet(1), said(1), quiet(1), said(0.6)))
     expect({ engine, language, reason }).toEqual({ engine: 'provider', language: 'de', reason: 'stopped' })
     expect(lines).toEqual([{ final: 'Hallo Anna,' }, { final: 'Donnerstag passt.' }, { final: 'Bis dann.' }])
     expect(transcriptions().map((r) => r.body)).toEqual(Array(3).fill(expect.objectContaining({ model: 'stub-whisper', language: 'de' })))
