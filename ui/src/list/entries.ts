@@ -1,17 +1,11 @@
 import { inTitle } from '../../../server/query.ts'
 import { msOf } from '../../../server/text/dates.ts'
 import { displayName } from '../../../server/text/addresses.ts'
-import { t } from '../i18n'
-import { shortDate, spanText } from '../times'
-import { senderName } from '../mail/Recipients'
-import { subjectOf, type Thread } from '../mail/threads'
-import { dueText, listName } from '../tasks/tasks'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Thread } from '../mail/threads'
 import type { Occurrence } from '../../../server/api/calendar.js'
-import type { Person } from '../../../server/api/mail.js'
 import type { Correspondent } from '../../../server/api/people.js'
 import type { SearchOrder } from '../../../server/api/settings.js'
-import type { Task, TaskList } from '../../../server/api/tasks.js'
+import type { Task } from '../../../server/api/tasks.js'
 
 /** What a list holds: a conversation, an event, a task or a person, by an `id` that says which, wherever it is listed. */
 export type Entry =
@@ -47,29 +41,9 @@ export function heirsOf(before: Entry[], after: Entry[]) {
   }
 }
 
-const titleOf = (e: Entry) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : displayName(e.person))
+export const titleOf = (e: Entry) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : displayName(e.person))
 const timeOf = (e: Entry) =>
   msOf(e.kind === 'mail' ? e.thread.date : e.kind === 'event' ? e.event.start : e.kind === 'task' ? (e.task.due ?? e.task.created) : (e.person.last ?? '1970-01-01'))
-
-/** What the words and names in an entry's description are read with. */
-export type Describing = { now: Date; lists: TaskList[]; accounts: Account[]; isOwn: (person: Person) => boolean }
-
-/** What an entry says of itself: its title, a line about it, its date, and whether it is over. */
-export function describeEntry(entry: Entry, { now, lists, accounts, isOwn }: Describing) {
-  const title = titleOf(entry)
-  if (entry.kind === 'mail') return { title: subjectOf(title), about: senderName(entry.thread.latest.from, isOwn), when: shortDate(entry.thread.date), past: false }
-  if (entry.kind === 'event') {
-    const o = entry.event
-    // The row's date says the day, so its line says only the hours.
-    return { title: title || t('Untitled event'), about: [spanText(o, { within: true }), o.location].filter(Boolean).join(' · '), when: shortDate(o.start), past: msOf(o.end) <= now.getTime() }
-  }
-  if (entry.kind === 'task') {
-    const task = entry.task
-    return { title, about: listName(lists.find((l) => l.id === task.list), accounts), when: task.done ? t('Done') : task.due ? dueText(task.due, now) : '', past: Boolean(task.done) }
-  }
-  const p = entry.person
-  return { title, about: [p.address, p.organization].filter(Boolean).join(' · '), when: p.last ? shortDate(p.last) : '', past: false }
-}
 
 /**
  * Whether `a` comes before `b`: for the best match, a title `query`'s words are in first, then the newest; else by

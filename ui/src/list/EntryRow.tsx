@@ -3,8 +3,36 @@ import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { useNow } from '../useNow'
 import { msOf } from '../../../server/text/dates.ts'
-import { describeEntry, type Describing, type Entry } from './entries'
+import { t } from '../i18n'
+import { shortDate, spanText } from '../times'
+import { senderName } from '../mail/Recipients'
+import { subjectOf } from '../mail/threads'
+import { dueText, listName } from '../tasks/tasks'
+import { titleOf, type Entry } from './entries'
 import { ListRow } from './EntryList'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Person } from '../../../server/api/mail.js'
+import type { TaskList } from '../../../server/api/tasks.js'
+
+/** What the words and names in an entry's description are read with. */
+export type Describing = { now: Date; lists: TaskList[]; accounts: Account[]; isOwn: (person: Person) => boolean }
+
+/** What an entry says of itself in a row or a suggestion: its title, a line about it, its date, and whether it is over. */
+export function describeEntry(entry: Entry, { now, lists, accounts, isOwn }: Describing) {
+  const title = titleOf(entry)
+  if (entry.kind === 'mail') return { title: subjectOf(title), about: senderName(entry.thread.latest.from, isOwn), when: shortDate(entry.thread.date), past: false }
+  if (entry.kind === 'event') {
+    const o = entry.event
+    // The row's date says the day, so its line says only the hours.
+    return { title: title || t('Untitled event'), about: [spanText(o, { within: true }), o.location].filter(Boolean).join(' · '), when: shortDate(o.start), past: msOf(o.end) <= now.getTime() }
+  }
+  if (entry.kind === 'task') {
+    const task = entry.task
+    return { title, about: listName(lists.find((l) => l.id === task.list), accounts), when: task.done ? t('Done') : task.due ? dueText(task.due, now) : '', past: Boolean(task.done) }
+  }
+  const p = entry.person
+  return { title, about: [p.address, p.organization].filter(Boolean).join(' · '), when: p.last ? shortDate(p.last) : '', past: false }
+}
 
 const KIND_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
 

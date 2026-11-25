@@ -38,11 +38,11 @@ or component by name. A new area or a folder that moves updates this map in the 
   and commands. Under it, each section's title, what is done to what is picked in it and its controls go in the section's
   head through `components/SectionHead.tsx`. Each section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
   it (`components/Kept.tsx`), so it comes back as it was left.
-  A list's entries are conversations, events, tasks and people alike (`list/entries.ts`: the `Entry` type, how one
-  describes itself and how they rank); `list/useEntries.ts` which one is selected and which are checked, by id, for
+  A list's entries are conversations, events, tasks and people alike (`list/entries.ts`: the `Entry` type and how they
+  rank); `list/useEntries.ts` which one is selected and which are checked, by id, for
   every list; `list/EntryList.tsx` the list itself and the chrome of its rows (`ListRow`), which Mail's conversations,
   Tasks' tasks and People's people fill in; `list/EntryRow.tsx` draws one that isn't a conversation among
-  conversations, and `list/EntryPreview.tsx` shows an event or task selected beside a list as its section does.
+  conversations, with the words it is described in there and in the search field's suggestions, and `list/EntryPreview.tsx` shows an event or task selected beside a list as its section does.
   A search's results are Mail's list with what else it found ranked among the conversations, by `app/useMailList.ts`
   as it ranks them: `search/useFound.ts` finds the events, tasks and people, asking a company directory too,
   `search/results.ts` says which kinds each scope shows, `search/useResults.ts` hands Mail's list what was found and

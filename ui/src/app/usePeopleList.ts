@@ -33,14 +33,13 @@ export function usePeopleList({
   const wanted = useRef<string | null>(null)
   const pickWhenListed = useRef<string | null>(null)
   const returnTo = useRef<string | null>(null)
-  const pickFirst = () => selection.reset()
 
   useLayoutEffect(() => {
     if (!inContacts || !accountIds) return
     if (wanted.current !== null) pickWhenListed.current = wanted.current
     else returnTo.current = place.person
     wanted.current = null
-    pickFirst()
+    selection.reset()
   }, [inContacts, accountIds])
   useCalled('GET /api/people', (inContacts || everyoneWanted) && accountIds ? [] : null, [inContacts, everyoneWanted, accountIds], setContacts, {
     failed: (e) => (inContacts ? notify(e.message) : setContacts([])),
@@ -66,7 +65,7 @@ export function usePeopleList({
   const entries = useMemo(() => shownContacts.map(personEntry), [shownContacts])
   const selection = useEntries(entries)
   const { select, checked } = selection
-  const showContacts = (shown: ContactsShown, group: string | null = null) => (setPlace({ shown, group, person: null }), pickFirst())
+  const showContacts = (shown: ContactsShown, group: string | null = null) => (setPlace({ shown, group, person: null }), selection.reset())
   useEffect(() => {
     if (contactsShown === 'groups' && groups && !shownGroup) showContacts('all')
   }, [contactsShown, groups, shownGroup])
