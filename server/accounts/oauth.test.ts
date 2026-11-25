@@ -47,9 +47,9 @@ afterEach(() => {
 describe('startSignIn', () => {
   it('needs the app registered with the provider', () => {
     resetData()
-    expect(() => startSignIn('google', '', 4517)).toThrow('Google sign-in is not set up yet; the README says how.')
+    expect(() => startSignIn('google', '', 4517)).toThrow('Google sign-in isn’t set up in this copy of Dispatch.')
     register({ google: { clientId: 'g' } })
-    expect(() => startSignIn('microsoft', '', 4517)).toThrow('Microsoft sign-in is not set up yet; the README says how.')
+    expect(() => startSignIn('microsoft', '', 4517)).toThrow('Microsoft sign-in isn’t set up in this copy of Dispatch.')
   })
 
   it('opens Google’s sign-in', () => {

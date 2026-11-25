@@ -663,7 +663,7 @@ export const GERMAN = {
   '{account} can’t be reached.': '{account} ist nicht erreichbar.',
   'A password was sealed elsewhere, as on a Mac, and doesn’t open here: add the account again.':
     'Ein Passwort wurde anderswo versiegelt, etwa auf einem Mac, und öffnet sich hier nicht: Füg das Konto noch einmal hinzu.',
-  '{provider} sign-in is not set up yet; the README says how.': 'Die Anmeldung bei {provider} ist noch nicht eingerichtet; die README sagt, wie.',
+  '{provider} sign-in isn’t set up in this copy of Dispatch.': 'Die Anmeldung bei {provider} ist in dieser Kopie von Dispatch nicht eingerichtet.',
   'This sign-in has expired. Start it again in Dispatch.': 'Diese Anmeldung ist abgelaufen. Starte sie in Dispatch noch einmal.',
   '{provider} hasn’t allowed it. At work or school, your organisation’s admin may have to approve it first.':
     '{provider} hat es nicht erlaubt. Bei der Arbeit oder an der Hochschule muss es vielleicht erst der Admin deiner Organisation genehmigen.',

@@ -101,7 +101,7 @@ function bundledOauthClients(): OauthClients {
 
 function registration(provider: Provider) {
   const client = oauthClients()[provider]
-  if (!client?.clientId) throw new Error(t('{provider} sign-in is not set up yet; the README says how.', { provider: PROVIDERS[provider].title }))
+  if (!client?.clientId) throw new Error(t('{provider} sign-in isn’t set up in this copy of Dispatch.', { provider: PROVIDERS[provider].title }))
   return { ...client, clientId: client.clientId }
 }
 

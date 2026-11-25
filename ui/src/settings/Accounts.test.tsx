@@ -300,10 +300,10 @@ describe('signing in with Google or Microsoft', () => {
 
   it('shows why the sign-in could not start', async () => {
     await toSignIn('google', () => ({ body: { status: 'waiting' } }))
-    routes['POST /api/oauth'] = () => ({ status: 500, body: { error: 'Google sign-in is not set up yet; the README says how.' } })
+    routes['POST /api/oauth'] = () => ({ status: 500, body: { error: 'Google sign-in isn’t set up in this copy of Dispatch.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
     await settle()
-    expect(screen.getByText('Google sign-in is not set up yet; the README says how.')).toBeInTheDocument()
+    expect(screen.getByText('Google sign-in isn’t set up in this copy of Dispatch.')).toBeInTheDocument()
   })
 })
 
