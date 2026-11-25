@@ -380,15 +380,12 @@ function mainPane(scope: AppLayoutScope) {
             <Contacts
               contacts={people.contacts}
               shown={people.contactsShown}
-              index={people.contactAt}
-              onSelect={people.pickContact}
+              selection={people.selection}
               onOpen={(c) => people.searchWith(withAll(c))}
               onWriteGroup={people.writeToGroup}
               onMenu={(c, at) => people.openPersonMenu({ name: c.name, address: c.address, inGroup: c.inGroup }, at)}
               order={people.order}
               onOrder={people.showOrder}
-              marked={people.marked}
-              onMark={people.mark}
               group={people.shownGroup}
               onAddPeople={people.addPeople}
               onGroupMenu={people.openGroupMenu}
@@ -516,7 +513,7 @@ function sidePanels(scope: AppLayoutScope) {
             onAddToGroup={() => people.addToGroup(people.markedPeople)}
             onNewGroup={() => people.newGroupOf(people.markedPeople)}
             onSearch={people.searchChosen}
-            onClear={people.clearMarked}
+            onClear={people.selection.clear}
           />
         ) : personVisible && shownPerson && meeting ? (
           <div className={['person', 'person-event-panel', people.personOver && 'over'].filter(Boolean).join(' ')}>

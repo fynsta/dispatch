@@ -27,6 +27,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup, PersonFile, PersonInfo } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 import { toClipboard } from '../clipboard'
+import { personId } from '../list/entries'
 import type { Settings } from '../../../server/api/settings.js'
 
 export function usePeople({
@@ -76,7 +77,7 @@ export function usePeople({
   const groupOrder = settings.sidebar?.order?.peopleGroups
   const groups = useMemo(() => unordered && inOrder(unordered, (g) => g.id, groupOrder), [unordered, groupOrder])
   const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, showPeople })
-  const { everyone: contacts, shownContacts, shownGroup, order, contactAt, pickedContact, marked, setMarked, markedRows, mark, markOn, showContacts } = list
+  const { everyone: contacts, shownGroup, order, selection, pickedContact, markedRows, showContacts } = list
   const [editing, setEditing] = useState<string | null>(null)
   const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person & { inGroup?: string } } | null>(null)
   const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; group: ContactGroup } | null>(null)
@@ -305,17 +306,17 @@ export function usePeople({
     switch (id) {
       case 'people-next':
       case 'people-previous':
-        list.pickContact(list.steppedTo(id === 'people-next' ? 1 : -1))
+        selection.step(id === 'people-next' ? 1 : -1)
         return true
       case 'people-select':
-        if (pickedContact) mark(pickedContact.address)
+        if (pickedContact) selection.check(personId(pickedContact.address))
         return Boolean(pickedContact)
       case 'people-select-next':
       case 'people-select-previous':
-        markOn(id === 'people-select-next' ? 1 : -1)
+        selection.extend(id === 'people-select-next' ? 1 : -1)
         return true
       case 'people-select-all':
-        setMarked(new Set(shownContacts.map((c) => c.address)))
+        selection.pickAll()
         return true
       case 'people-open':
         searchChosen()
@@ -339,7 +340,7 @@ export function usePeople({
       case 'people-remove':
         if (!shownGroup || !chosen.length) return false
         for (const c of chosen) void takeOut(shownGroup, c)
-        setMarked(new Set())
+        selection.clear()
         return true
       case 'people-rename':
         if (shownGroup) renameGroup(shownGroup)
@@ -363,7 +364,7 @@ export function usePeople({
         return Boolean(next)
       }
       case 'people-close':
-        if (marked.size) setMarked(new Set())
+        if (selection.checked.size) selection.clear()
         else if (editing) setEditing(null)
         else return false
         return true
@@ -496,12 +497,8 @@ export function usePeople({
     shownGroup,
     showContacts,
     showPerson: list.showPerson,
-    contactAt,
-    pickContact: list.pickContact,
-    marked,
-    mark,
+    selection,
     markedPeople: asPeople(markedRows),
-    clearMarked: () => setMarked(new Set()),
     writeToPeople,
     addToGroup: (list: Person[]) => void addToGroup(list),
     newGroupOf: (list: Person[]) => newGroup(list),

@@ -1,11 +1,13 @@
-import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, SquarePen, UserPlus, X } from 'lucide-react'
-import { Fragment, useRef, type MouseEvent } from 'react'
+import { ArrowUpRight, Bookmark, Combine, Ellipsis, SquarePen, UserPlus, X } from 'lucide-react'
+import type { MouseEvent } from 'react'
 import { nextBirthday } from '../../../server/contacts/details.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { daysBetween } from '../../../server/text/dates.ts'
 import { locale, t, tn } from '../i18n'
-import { commandHeld, labelOf, titled, useKey } from '../keys'
-import { useSelectedInView } from '../listKeys'
+import { labelOf, titled, useKey } from '../keys'
+import { EntryList, ListRow, type Between } from '../list/EntryList'
+import { personEntry, personId, type Entry } from '../list/entries'
+import type { Selection } from '../list/useEntries'
 import { dayText, monthText, shortDate } from '../times'
 import { Action } from '../components/Action'
 import { below, menuPlace } from '../components/ContextMenu'
@@ -33,15 +35,12 @@ function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
 type Props = {
   contacts: ContactRow[] | null
   shown: ContactsShown
-  index: number
-  onSelect: (index: number) => void
+  selection: Pick<Selection, 'selected' | 'checked' | 'select' | 'check'>
   onOpen: (contact: Correspondent) => void
   onWriteGroup: (group: ContactGroup) => void
   onMenu: (contact: ContactRow, at: { x: number; y: number }) => void
   order: 'recent' | 'name'
   onOrder: (order: 'recent' | 'name') => void
-  marked: Set<string>
-  onMark: (address: string) => void
   group: ContactGroup | null
   onAddPeople: (group: ContactGroup) => void
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
@@ -50,19 +49,19 @@ type Props = {
   onDuplicates?: () => void
 }
 
-export function Contacts({ contacts, shown, index, onSelect, onOpen, onWriteGroup, onMenu, order, onOrder, marked, onMark, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates }: Props) {
+export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onMenu, order, onOrder, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates }: Props) {
   const key = useKey()
-  const list = useRef<HTMLDivElement>(null)
-  useSelectedInView(list, index)
-  const picking = marked.size > 0
+  const { selected, checked, select, check } = selection
+  const picking = checked.size > 0
+  const byId = new Map(contacts?.map((c) => [personId(c.address), c]))
   const banded = shown !== 'groups'
   const now = new Date()
   const bandFor = (c: Correspondent) => (shown === 'birthdays' ? birthdayBand(c, now) : bandOf(c, order, now))
 
-  const menu = (contact: ContactRow, i: number) => (e: MouseEvent<HTMLElement>) => {
+  const menu = (contact: ContactRow) => (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
     e.stopPropagation()
-    onSelect(i)
+    select(personId(contact.address))
     onMenu(contact, menuPlace(e))
   }
 
@@ -118,48 +117,47 @@ export function Contacts({ contacts, shown, index, onSelect, onOpen, onWriteGrou
                   : t('The people you write to show here.')}
         </Empty>
       ) : (
-        <div className={['list', picking && 'selecting'].filter(Boolean).join(' ')} ref={list} role="listbox" aria-label={group ? group.name : t('People')} aria-multiselectable>
-          {contacts.map((c, i) => {
-            const band = banded ? bandFor(c) : null
-            const heading = band && (i === 0 || bandFor(contacts[i - 1]) !== band) ? band : null
-            const directory = c.directory && !contacts[i - 1]?.directory ? t('In a company directory') : null
-            return (
-              <Fragment key={c.address}>
-                {(heading || directory) && (
-                  <div className="contacts-band" role="presentation">
-                    {heading ?? directory}
-                  </div>
-                )}
-                {row(c, i)}
-              </Fragment>
-            )
-          })}
-        </div>
+        <EntryList
+          className={['list', picking && 'selecting'].filter(Boolean).join(' ')}
+          items={items(contacts)}
+          row={(entry) => row(entry.id, byId.get(entry.id)!)}
+          selectedId={selected?.id}
+          label={group ? group.name : t('People')}
+          multiselectable
+          motion={contacts}
+        />
       )}
     </div>
   )
 
-  function row(c: ContactRow, i: number) {
+  /** The rows with their headings between: recency or first letter, none in a group; for birthdays, the month of the next one; and whom a company directory has. */
+  function items(rows: ContactRow[]) {
+    return rows.flatMap((c, i): (Entry | Between)[] => {
+      const band = banded ? bandFor(c) : null
+      const heading = band && (i === 0 || bandFor(rows[i - 1]) !== band) ? band : null
+      const directory = c.directory && !rows[i - 1]?.directory ? t('In a company directory') : null
+      const between: Between[] = heading || directory ? [{ key: `band ${c.address}`, between: <div className="contacts-band" role="presentation">{heading ?? directory}</div> }] : []
+      return [...between, personEntry(c)]
+    })
+  }
+
+  function row(id: string, c: ContactRow) {
     const place = [c.title, c.organization].filter(Boolean).join(' · ') || c.domain
     const name = c.name || displayName({ address: c.address })
-    const checked = marked.has(c.address)
     const others = c.addresses?.length ?? 0
     return (
-      <div
+      <ListRow
+        id={id}
         className={['list-row contact', c.unanswered && 'unread'].filter(Boolean).join(' ')}
-        role="option"
-        aria-selected={i === index}
-        aria-checked={picking ? checked : undefined}
-        data-selected={i === index || undefined}
-        data-checked={checked || undefined}
-        onClick={(e) => (commandHeld(e) || e.shiftKey ? onMark(c.address) : onSelect(i))}
+        selected={id === selected?.id}
+        checked={checked.has(id)}
+        selecting={picking}
+        onClick={() => select(id)}
+        onCheck={(range) => check(id, range)}
+        pick={{ key: 'people-select', label: t('Select {name}', { name }) }}
         onDoubleClick={() => onOpen(c)}
-        onContextMenu={menu(c, i)}
+        onContextMenu={menu(c)}
       >
-        <button className="pick" title={titled(t('Select'), key('people-select'))} aria-label={t('Select {name}', { name })} onClick={(e) => (e.stopPropagation(), onMark(c.address))}>
-          <span className="dot" />
-          <span className="box">{checked && <Check size={11} strokeWidth={3} />}</span>
-        </button>
         <Avatar person={{ name: c.name, address: c.address }} small />
         <span className="contact-who">
           <strong>{name}</strong>
@@ -183,9 +181,9 @@ export function Contacts({ contacts, shown, index, onSelect, onOpen, onWriteGrou
             onClick={(e) => (e.stopPropagation(), onTakeOut(group, c))}
           />
         ) : (
-          <Action className="small more" icon={<Ellipsis size={15} />} label={t('Actions for {name}', { name })} tip={t('Actions')} keys={key('people-menu')} onClick={menu(c, i)} />
+          <Action className="small more" icon={<Ellipsis size={15} />} label={t('Actions for {name}', { name })} tip={t('Actions')} keys={key('people-menu')} onClick={menu(c)} />
         )}
-      </div>
+      </ListRow>
     )
   }
 }

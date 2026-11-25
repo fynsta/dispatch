@@ -29,7 +29,8 @@ export const tasksIn = (entries: Entry[]) => entries.flatMap((e) => (e.kind === 
 export const eventEntry = (event: Occurrence): Entry => ({ kind: 'event', id: `event ${event.id}`, event })
 export const taskId = (id: string) => `task ${id}`
 export const taskEntry = (task: Task): Entry => ({ kind: 'task', id: taskId(task.id), task })
-export const personEntry = (person: Correspondent): Entry => ({ kind: 'person', id: `person ${person.address}`, person })
+export const personId = (address: string) => `person ${address}`
+export const personEntry = (person: Correspondent): Entry => ({ kind: 'person', id: personId(person.address), person })
 
 /**
  * What the entry `id` of `before` is in `after`, by id: itself while listed, else for a conversation the one holding a

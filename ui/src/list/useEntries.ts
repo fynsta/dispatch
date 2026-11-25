@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { clamp } from '../../../server/numbers.ts'
 import { heirsOf, type Entry } from './entries'
 
+export type Selection = ReturnType<typeof useEntries>
+
 /**
  * Which of a list's entries is selected and which are checked, by id, so they stay with their entries as others come,
  * go and move. When the selected one leaves, the one now in its place is selected, and it again if it comes back while
