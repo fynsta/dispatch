@@ -763,4 +763,42 @@ describe('completing a search', () => {
     await toasted('Cleared recent searches')
     expect(server.settings.recentSearches).toEqual([])
   })
+
+  it('forgets a recent search with ⇧⌫ or from its menu in the sidebar', async () => {
+    const server = inbox()
+    server.settings.recentSearches = ['numbers', 'sale', 'lunch']
+    await start(server)
+    press('/')
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Shift>}{Backspace}{/Shift}')
+    await waitFor(() => expect(server.settings.recentSearches).toEqual(['numbers', 'lunch']))
+    expect(options()).toEqual(['numbers', 'lunch'])
+    expect(searchField()).toHaveValue('')
+    await userEvent.type(searchField()!, 'lunch{Enter}')
+    fireEvent.contextMenu(sidebarRow('numbers'))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Remove from recent/ }))
+    await waitFor(() => expect(server.settings.recentSearches).toEqual(['lunch']))
+    fireEvent.contextMenu(sidebarRow('lunch'))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Remove from recent/ }))
+    await waitFor(() => expect(sidebar()).toHaveTextContent('RecentNo recent searches'))
+  })
+
+  it('renames and removes a saved search from its menu in the sidebar', async () => {
+    const server = inbox()
+    server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
+    server.settings.recentSearches = ['sale']
+    await start(server)
+    press('/')
+    await userEvent.type(searchField()!, 'sale{Enter}')
+    fireEvent.contextMenu(sidebarRow('Lunch'))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open', 'Rename…', 'Make a filter from this search', 'Split the inbox by this search', 'Copy', 'Remove'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    typeInPalette('New name for Lunch…', 'Team lunch')
+    fireEvent.keyDown(screen.getByPlaceholderText('New name for Lunch…'), { key: 'Enter' })
+    await toasted('Renamed Lunch to Team lunch')
+    expect(server.settings.searches).toEqual([{ id: 's1', name: 'Team lunch', query: 'lunch' }])
+    fireEvent.contextMenu(sidebarRow('Team lunch'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    await toasted('Removed Team lunch')
+    expect(server.settings.searches).toEqual([])
+  })
 })

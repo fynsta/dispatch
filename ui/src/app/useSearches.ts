@@ -12,7 +12,8 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import { askName } from './shared'
+import { askName, askRename } from './shared'
+import { toClipboard } from '../clipboard'
 import { everything } from '../mail/everything'
 import type { SavedSearch } from '../../../server/api/settings.js'
 
@@ -63,8 +64,9 @@ export function useSearches({
     if (list.length) markDone(list)
   }
 
-  function saveSearch() {
-    const query = (searchText ?? search).trim()
+  const saveSearch = () => saveQuery((searchText ?? search).trim())
+
+  function saveQuery(query: string) {
     if (!query) return notify(t('Search for something first, then save it.'))
     const known = savedShown(searches, view, query, scope)
     if (known) return notify(t('This search is saved as {name}', { name: known.name }))
@@ -105,6 +107,42 @@ export function useSearches({
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
   }
 
+  const recent = settings.recentSearches ?? []
+  const forgetRecent = (query: string) => saveSettings({ recentSearches: recent.filter((q) => q !== query) })
+
+  function removeSaved(saved: SavedSearch) {
+    saveSearches(searches.filter((s) => s.id !== saved.id))
+    notify(t('Removed {name}', { name: saved.name }))
+  }
+
+  const renameSaved = (saved: SavedSearch) =>
+    askRename(setOverlay, saved.name, t('Searches'), (name, done) => (saveSearches(searches.map((s) => (s.id === saved.id ? { ...s, name } : s))), notify(done)))
+
+  const madeFrom = (query: string, where: View): Command[] => [
+    { id: 'menu:filter', label: t('Make a filter from this search'), group: 'make', run: () => filterIn({ ...where, query }) },
+    ...(splittable(inboxView) ? [{ id: 'menu:split', label: t('Split the inbox by this search'), group: 'make', run: () => splitOff(query) }] : []),
+    { id: 'menu:copy', label: t('Copy'), group: 'make', run: () => void toClipboard(query) },
+  ]
+
+  const recentMenu = (query: string): Command[] => [
+    { id: 'menu:search', label: t('Search'), group: 'open', run: () => searchFor(query) },
+    { id: 'menu:save', label: t('Save this search…'), group: 'open', run: () => saveQuery(query) },
+    ...madeFrom(query, view),
+    { id: 'menu:forget', label: t('Remove from recent'), group: 'remove', danger: true, run: () => forgetRecent(query) },
+  ]
+
+  const recentsMenu = (): Command[] =>
+    recent.length
+      ? [{ id: 'clear-recent-searches', label: t('Clear recent searches'), group: t('Searches'), run: () => (saveSettings({ recentSearches: [] }), notify(t('Cleared recent searches'))) }]
+      : []
+
+  const savedMenu = (saved: SavedSearch): Command[] => [
+    { id: 'menu:open', label: t('Open'), group: 'open', run: () => openSaved(saved) },
+    { id: 'menu:rename', label: t('Rename…'), group: 'open', run: () => renameSaved(saved) },
+    ...madeFrom(saved.query, viewOf(saved)),
+    { id: 'menu:remove', label: t('Remove'), group: 'remove', danger: true, run: () => removeSaved(saved) },
+  ]
+
   const searchCommands = (): Command[] => [
     ...(search && !inFeeds && !inContacts
       ? [
@@ -127,9 +165,7 @@ export function useSearches({
         ]
       : []),
     ...searches.map((s) => ({ id: `saved:${s.id}`, label: s.name, group: t('Saved searches'), run: () => openSaved(s) })),
-    ...(settings.recentSearches?.length
-      ? [{ id: 'clear-recent-searches', label: t('Clear recent searches'), group: t('Searches'), run: () => (saveSettings({ recentSearches: [] }), notify(t('Cleared recent searches'))) }]
-      : []),
+    ...recentsMenu(),
   ]
 
   return {
@@ -147,6 +183,10 @@ export function useSearches({
     doneWithAll,
     saveSearch,
     openSaved,
+    forgetRecent,
+    recentMenu,
+    recentsMenu,
+    savedMenu,
     filterIn,
     whereOf,
     commands: searchCommands,

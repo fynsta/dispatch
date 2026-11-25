@@ -165,7 +165,7 @@ const sidebarSwitch = (scope: AppLayoutScope) => actionButton(scope, 'sidebar', 
 function searchBox(scope: AppLayoutScope) {
   const { k, settings } = scope.data
   const { view, search, searchText, setSearchText } = scope.looking
-  const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
+  const { searches, shownSaved, openSaved, saveSearch, splitOff, forgetRecent } = scope.saved
   const { asking, submitSearch, closeSearch } = scope.nav
   const { lone, inFeeds, inContacts, results } = scope
   if (lone) return <span />
@@ -178,6 +178,7 @@ function searchBox(scope: AppLayoutScope) {
       placeholder={inFeeds ? t('Search feeds') : t(SCOPE_PLACEHOLDERS[results.scope])}
       scope={inFeeds ? undefined : { scope: results.scope, onScope: results.setScope }}
       found={scope.foundWhileTyping}
+      onForget={forgetRecent}
       searches={searches}
       recent={settings.recentSearches ?? []}
       shown={shownSaved}

@@ -126,6 +126,9 @@ export function sectionSidebar(scope: SidebarScope) {
             onSaved={scope.saved.openSaved}
             onRecent={(query) => scope.nav.searchFor(query)}
             onManage={() => openSettings('searches')}
+            savedMenu={scope.saved.savedMenu}
+            recentMenu={scope.saved.recentMenu}
+            recentsMenu={scope.saved.recentsMenu}
           />
         )
       return (

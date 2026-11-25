@@ -43,6 +43,13 @@
   text-transform: uppercase;
 }
 
+.sidebar-empty {
+  margin: 0;
+  padding: var(--s1) var(--s2) var(--s1) var(--rows-start, 29px);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 .sidebar .item .label-icon[style] {
   color: var(--label);
   fill: color-mix(in srgb, var(--label) 35%, transparent);

@@ -1,12 +1,14 @@
 import { Bookmark, Clock, Settings2 } from 'lucide-react'
 import { t } from '../i18n'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { useContextMenu } from '../components/ContextMenu'
+import type { Command } from '../components/Palette'
 import type { SavedSearch } from '../../../server/api/settings.js'
 
 const SAVED = 'searches-saved'
 const RECENT = 'searches-recent'
 
-export function SearchesSidebar({ saved, recent, shown, query, collapsed, onCollapse, onSaved, onRecent, onManage }: {
+export function SearchesSidebar({ saved, recent, shown, query, collapsed, onCollapse, onSaved, onRecent, onManage, savedMenu, recentMenu, recentsMenu }: {
   saved: SavedSearch[]
   recent: string[]
   shown?: SavedSearch
@@ -16,23 +18,27 @@ export function SearchesSidebar({ saved, recent, shown, query, collapsed, onColl
   onSaved: (search: SavedSearch) => void
   onRecent: (query: string) => void
   onManage: () => void
+  savedMenu: (search: SavedSearch) => Command[]
+  recentMenu: (query: string) => Command[]
+  recentsMenu: () => Command[]
 }) {
+  const { open, menu } = useContextMenu()
   return (
     <SideNav label={t('Searches')} foot={<NavItem icon={Settings2} label={t('Manage searches')} onClick={onManage} />}>
       {saved.length > 0 && (
         <NavGroup name={t('Saved')} open={!collapsed.includes(SAVED)} onToggle={() => onCollapse(SAVED)}>
           {saved.map((s) => (
-            <NavItem key={s.id} icon={Bookmark} label={s.name} title={s.query} current={s.id === shown?.id} onClick={() => onSaved(s)} />
+            <NavItem key={s.id} icon={Bookmark} label={s.name} title={s.query} current={s.id === shown?.id} onClick={() => onSaved(s)} onContextMenu={(e) => open(e, savedMenu(s))} />
           ))}
         </NavGroup>
       )}
-      {recent.length > 0 && (
-        <NavGroup name={t('Recent')} open={!collapsed.includes(RECENT)} onToggle={() => onCollapse(RECENT)}>
-          {recent.map((q) => (
-            <NavItem key={q} icon={Clock} label={q} current={!shown && q === query} onClick={() => onRecent(q)} />
-          ))}
-        </NavGroup>
-      )}
+      <NavGroup name={t('Recent')} open={!collapsed.includes(RECENT)} onToggle={() => onCollapse(RECENT)} head={{ onContextMenu: (e) => open(e, recentsMenu()) }}>
+        {recent.map((q) => (
+          <NavItem key={q} icon={Clock} label={q} current={!shown && q === query} onClick={() => onRecent(q)} onContextMenu={(e) => open(e, recentMenu(q))} />
+        ))}
+        {!recent.length && <p className="sidebar-empty">{t('No recent searches')}</p>}
+      </NavGroup>
+      {menu}
     </SideNav>
   )
 }

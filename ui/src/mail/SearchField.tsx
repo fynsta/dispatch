@@ -31,6 +31,7 @@ type Props = {
   onPick: (search: SavedSearch) => void
   onSave: () => void
   onSplit?: () => void
+  onForget: (query: string) => void
   onClose: () => void
   scope?: { scope: SearchScope; onScope: (scope: SearchScope) => void }
   found?: FoundWhileTyping
@@ -41,7 +42,7 @@ export type FoundWhileTyping = { entries: Entry[]; context: EntryContext; onOpen
 type Item = { kind: 'complete'; completion: Completion } | { kind: 'found'; entry: Entry } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
 const HEADS = { complete: null, found: phrase('Results'), saved: phrase('Saved'), recent: phrase('Recent') }
 
-export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose, scope, found }: Props) {
+export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onForget, onClose, scope, found }: Props) {
   const id = useId()
   const scopeMenu = useContextMenu()
   const [focused, setFocused] = useState(true)
@@ -121,6 +122,11 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
             const completion = picked?.kind === 'complete' ? picked : items.find((i) => i.kind === 'complete')
             if (completion) (e.preventDefault(), choose(completion))
             return
+          }
+          if (picked?.kind === 'recent' && e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete')) {
+            e.preventDefault()
+            setAt(Math.min(at, items.length - 2))
+            return onForget(picked.query)
           }
           if (move(e)) e.preventDefault()
         }}
