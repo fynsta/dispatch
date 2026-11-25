@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { eventEntry, mailEntry, ranked, taskEntry, type Entry } from './entries'
+import { eventEntry, mailEntry, personEntry, ranked, taskEntry, type Entry } from './entries'
+import type { Correspondent } from '../../../server/api/people.js'
 import type { Thread } from '../mail/threads'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import type { Task } from '../../../server/api/tasks.js'
@@ -8,7 +9,8 @@ const NOW = new Date('2026-11-24T12:00:00Z')
 const event = (summary: string, start: string) => eventEntry({ id: summary, summary, start, end: start, allDay: false } as Occurrence)
 const task = (title: string, due: string | null, created = '2026-11-01T00:00:00Z') => taskEntry({ id: title, title, due, created } as Task)
 const mail = (subject: string, date: string) => mailEntry({ id: subject, subject, date } as Thread)
-const titles = (entries: Entry[]) => entries.map((e) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : e.person.name))
+const person = (name: string, last: string, fromYou: number, saved = false) => personEntry({ name, address: `${name}@example.com`, last, fromYou, saved } as Correspondent)
+const titles =(entries: Entry[]) => entries.map((e) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : e.person.name))
 
 describe('ranked', () => {
   it('puts title matches first, then the newest, with what is still to come counting as now', () => {
@@ -21,5 +23,10 @@ describe('ranked', () => {
   it('ranks conversations among the rest by the same rule', () => {
     const entries = [mail('Hello', '2026-11-01T10:00:00Z'), mail('Re: lunch', '2026-11-21T10:00:00Z'), mail('Offsite in May', '2026-11-23T10:00:00Z'), event('Offsite planning', '2026-11-22T09:00:00Z'), task('Call the bank', '2026-11-30')]
     expect(titles(ranked(entries, 'offsite', 'best', NOW))).toEqual(['Offsite in May', 'Offsite planning', 'Call the bank', 'Re: lunch', 'Hello'])
+  })
+
+  it('puts those who only wrote to you after the people you wrote to', () => {
+    const entries = [person('Tap News', '2026-11-23T10:00:00Z', 0), event('Tap dance', '2026-11-22T09:00:00Z'), person('Tapio', '2026-11-01T10:00:00Z', 2), person('Tap Saved', '2026-10-01T10:00:00Z', 0, true)]
+    expect(titles(ranked(entries, 'tap', 'best', NOW))).toEqual(['Tapio', 'Tap dance', 'Tap Saved', 'Tap News'])
   })
 })

@@ -149,7 +149,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                   aria-selected={i === at}
                   className={[item.kind, i === at && 'on'].filter(Boolean).join(' ')}
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setAt(i)}
+                  onMouseMove={() => i !== at && setAt(i)}
                   onClick={() => choose(item)}
                 >
                   {item.kind === 'complete' ? (

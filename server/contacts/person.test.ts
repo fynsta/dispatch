@@ -315,6 +315,17 @@ describe('contacts', () => {
     expect(list[1]).toMatchObject({ name: 'Ben', domain: null, count: 2, fromYou: 2, fromThem: 0, last: '2026-10-19T10:00:00.000Z' })
   })
 
+  it('adds those who only wrote to you when asked', async () => {
+    cache.put(work.id, 'INBOX', [
+      record({ date: '2026-10-20T10:00:00.000Z' }),
+      record({ date: '2026-10-21T10:00:00.000Z', from: { name: 'Newsletter', address: 'news@shop.example' }, bulk: true }),
+      record({ date: '2026-10-18T10:00:00.000Z', from: { name: 'Stranger', address: 'who@else.example' } }),
+    ])
+    cache.put(work.id, 'Sent', [record({ date: '2026-10-15T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ name: 'Anna', address: 'anna@acme.de' }] })])
+    expect((await contactsOf()).map((c) => c.address)).toEqual(['anna@acme.de'])
+    expect((await contactsOf({ senders: true })).map((c) => c.address)).toEqual(['news@shop.example', 'anna@acme.de', 'who@else.example'])
+  })
+
   it('adds the contacts saved in Google after those you have mail with', async () => {
     cache.put(work.id, 'Sent', [record({ from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }] })])
     vi.mocked(saved.savedContacts).mockResolvedValue(

@@ -52,6 +52,16 @@ describe('search and the palette', () => {
       await waitFor(() => expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Anna Lunchtime'))
     })
 
+    it('finds those who only wrote to you, as People does not list them', async () => {
+      const server = inbox()
+      const sender = { name: 'Lunch Club News', address: 'news@lunch.example', organization: null, title: null, domain: null, saved: false, count: 3, fromYou: 0, fromThem: 3, last: null }
+      server.on('GET people', (c) => (c.params.get('senders') === '1' ? [sender] : []))
+      await start(server)
+      press('/')
+      await userEvent.type(searchField()!, 'lunch club')
+      await waitFor(() => expect(firstShown('.search-saved .found .name')).toHaveTextContent('Lunch Club News'))
+    })
+
     it('shows one kind with its chip', async () => {
       await start(withLunch())
       await lunch()
@@ -481,6 +491,16 @@ describe('saved searches', () => {
     const last = server.requests('GET messages').at(-1)!.params
     expect([last.get('q'), last.get('account')]).toEqual(['home', 'a1'])
     expect(suggestions()).toEqual([])
+  })
+
+  it('marks the suggestion the pointer moves on, though it was already under it', async () => {
+    const server = inbox()
+    server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
+    await start(server)
+    press('/')
+    const first = document.querySelector('.search-saved [role="option"]')!
+    fireEvent.mouseMove(first)
+    expect(first).toHaveAttribute('aria-selected', 'true')
   })
 
   it('searches for what is typed with ↵, not a saved search', async () => {

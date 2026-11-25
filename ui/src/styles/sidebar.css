@@ -477,8 +477,16 @@
   background: var(--selected);
 }
 
-.search-saved .name {
+.search-saved [role='option'] > svg {
   flex: none;
+}
+
+.search-saved .name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--fg);
   font-weight: 500;
 }

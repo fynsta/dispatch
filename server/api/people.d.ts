@@ -144,7 +144,8 @@ export type Routes = {
   'GET /api/people/zones': { query: { people: string }; answer: Record<string, Whereabouts> }
   'POST /api/block': { body: { address: string }; answer: { blocked: boolean } }
   'POST /api/unblock': { body: { address: string }; answer: {} }
-  'GET /api/people': { answer: Correspondent[] }
+  // Saved contacts and those you wrote to, newest first; `senders` adds those who only wrote to you, for search.
+  'GET /api/people': { query: { senders?: '1' }; answer: Correspondent[] }
   // From the person panel, leaving the message in the inbox: marks it as needing no answer, or with `value` false undoes that.
   'POST /api/no-answer': { body: { accountId: string; messageId: string; value: boolean }; answer: {} }
   'GET /api/groups': { answer: ContactGroup[] }

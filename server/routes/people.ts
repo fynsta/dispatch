@@ -38,7 +38,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
 
   app.post('/api/unblock', (req, res) => res.json(unblock(String(req.body.address ?? ''))))
 
-  app.get('/api/people', async (req, res) => res.json(await contactsOf()))
+  app.get('/api/people', async (req, res) => res.json(await contactsOf({ senders: req.query.senders === '1' })))
 
   app.post('/api/no-answer', (req, res) => {
     const { accountId, messageId, value } = req.body

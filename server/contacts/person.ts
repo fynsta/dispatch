@@ -135,7 +135,7 @@ export async function personOf(address: string) {
   }
 }
 
-export async function contactsOf() {
+export async function contactsOf({ senders = false } = {}) {
   const accounts = listAccounts()
   const own: Addresses = await everyOwnAddress()
   const saved = await savedContacts().catch(() => new Map<string, Profile>())
@@ -147,7 +147,7 @@ export async function contactsOf() {
     contacts.push(contact({ ...merged, address: main }, saved.get(main) ?? saved.get(addresses.find((a) => saved.has(a))!), addresses.filter((a) => a !== main)))
     for (const a of addresses) people.delete(a)
   }
-  for (const person of people.values()) if (person.fromYou) contacts.push(contact(person, undefined, []))
+  for (const person of people.values()) if (senders || person.fromYou) contacts.push(contact(person, undefined, []))
   return contacts.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || (a.name || a.address).localeCompare(b.name || b.address))
 }
 

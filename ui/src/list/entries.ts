@@ -47,5 +47,10 @@ function before(a: Entry, b: Entry, query: string, order: SearchOrder, now: Date
   return order === 'oldest' ? at(a) < at(b) : at(a) > at(b)
 }
 
-export const ranked = (entries: Entry[], query: string, order: SearchOrder, now: Date) =>
-  entries.toSorted((a, b) => (before(a, b, query, order, now) ? -1 : before(b, a, query, order, now) ? 1 : 0))
+const onlyWroteToYou = (e: Entry) => e.kind === 'person' && !e.person.fromYou && !e.person.saved
+
+export function ranked(entries: Entry[], query: string, order: SearchOrder, now: Date) {
+  const sorted = entries.toSorted((a, b) => (before(a, b, query, order, now) ? -1 : before(b, a, query, order, now) ? 1 : 0))
+  const people = sorted.filter((e) => e.kind === 'person').toSorted((a, b) => Number(onlyWroteToYou(a)) - Number(onlyWroteToYou(b)))
+  return sorted.map((e) => (e.kind === 'person' ? people.shift()! : e))
+}

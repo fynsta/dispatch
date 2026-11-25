@@ -40,7 +40,7 @@ export function usePeopleList({
     wanted.current = null
     selection.reset()
   }, [inContacts, accountIds])
-  useCalled('GET /api/people', (inContacts || everyoneWanted) && accountIds ? [] : null, [inContacts, everyoneWanted, accountIds], setContacts, {
+  useCalled('GET /api/people', (inContacts || everyoneWanted) && accountIds ? [inContacts ? {} : { senders: '1' }] : null, [inContacts, everyoneWanted, accountIds], setContacts, {
     failed: (e) => (inContacts ? notify(e.message) : setContacts([])),
   })
 
