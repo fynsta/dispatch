@@ -34,6 +34,8 @@ export function asciiHost(host: string | null | undefined) {
   }
 }
 
+export const asciiDomainOf = (address: string) => asciiHost(domainOf(address)) || domainOf(address)
+
 export const SHARED_PORTALS = ['admin.ch', 'gv.at', 'gov.uk']
 
 export const siteOf = (host: string | null | undefined) => {

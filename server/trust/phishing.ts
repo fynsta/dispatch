@@ -2,35 +2,26 @@ import { domainToUnicode } from 'node:url'
 import libmime from 'libmime'
 import type { ParsedMail } from 'mailparser'
 import { parse } from 'tldts'
-import type { Account } from '../accounts/accounts.ts'
 import type { Person } from '../api/mail.js'
 import { forwardInText, writtenPerson } from '../mail/forwarded.ts'
 import { bareSubject } from '../mail/subjects.ts'
-import { domainOf, peopleIn } from '../text/addresses.ts'
+import { domainOf } from '../text/addresses.ts'
 import { linksIn } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
-import { headerIn, headOf, unfold } from '../text/mime.ts'
+import { headerIn, headOf } from '../text/mime.ts'
 import { phrase } from '../text/i18n.ts'
 import { language, t } from '../text/words.ts'
+import { fromUser, senderCheck, senderOf } from './authentication.ts'
+import type { Receiver } from './authentication.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
 import { home, labelOf, related } from './domains.ts'
-import { destinationOf, isTracker } from './links.ts'
-import { asciiHost, siteOf } from '../net/hosts.ts'
+import { destinationOf } from './links.ts'
+import { asciiDomainOf, asciiHost, siteOf } from '../net/hosts.ts'
 import { escapeRegExp } from '../text/patterns.ts'
 import { catalogue, catalogueCurrent, represents } from './identity.ts'
 import type { Entity } from './identity.ts'
 import { nameKey, skeleton as unicodeSkeleton } from './confusables.ts'
-
-type Receiver = { id?: string; kind?: Account['kind']; email: string; imap?: { host?: string } }
-type HeaderLines = ParsedMail['headerLines']
-type AuthResult = { method: string; result: string; props: Record<string, string> }
-
-const PROVIDERS: Record<string, string[]> = {
-  google: ['google.com'],
-  microsoft: ['outlook.com', 'office365.com', 'microsoft.com'],
-}
-const CHECKERS: Record<string, string[]> = { 'fastmail.com': ['messagingengine.com'], 'icloud.com': ['apple.com', 'me.com'], 'me.com': ['apple.com', 'icloud.com'] }
 
 const FILLER = new Set(
   'the your from by official team support service services customer customers care help helpdesk center centre desk department security secure account accounts billing payment payments notification notifications alert alerts info information online update updates verification verify confirm confirmation login signin sign in logon unlock recovery restore protection fraud resolution noreply no reply admin administrator administration mail email id store developer bank banking delivery tracking parcel shipping shipment paket sendung refund refunds invoice rechnung wallet member members rewards inc ltd llc gmbh ag kundenservice kundendienst sicherheit konto benachrichtigung de en deutschland germany schweiz switzerland europe international global mein ihr ihre my portal app tax steuer erstattung gov uk us usa österreich austria'.split(
@@ -38,17 +29,15 @@ const FILLER = new Set(
   ),
 )
 
-const senderOf = (parsed: ParsedMail) => peopleIn(parsed.from)[0]
 const shown = (domain: string) => (domain.includes('xn--') ? `${domainToUnicode(domain)} (${domain})` : domain)
 
 export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = [] }: { account?: Receiver; known?: Set<string>; own?: string[] } = {}) {
   const from = senderOf(parsed)
   const address = from?.address?.toLowerCase()
   if (!address?.includes('@')) return []
-  const domain = asciiHost(domainOf(address)) || domainOf(address)
+  const domain = asciiDomainOf(address)
   const hints: string[] = []
-  const failed = unauthenticated(parsed, account, domain)
-  if (failed) hints.push(t('Your mail provider could not confirm that this came from {domain}.', { domain: shown(failed) }))
+  if (senderCheck(parsed, account, domain) === 'failed') hints.push(t('Your mail provider could not confirm that this came from {domain}.', { domain: shown(home(domain)) }))
   if (!known.has(address)) {
     const claimed = claimedSender(from.name ?? '', domain)
     if (claimed) hints.push(saysItsFrom(MESSAGE.self, claimed, domain))
@@ -66,7 +55,7 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
   }
   for (const inner of forwardedSenders(parsed)) {
     if (known.has(inner.address) || own.some((o) => o.toLowerCase() === inner.address)) continue
-    const at = asciiHost(domainOf(inner.address)) || domainOf(inner.address)
+    const at = asciiDomainOf(inner.address)
     const what = inner.attached ? MESSAGE.attached : MESSAGE.forwarded
     const claimed = claimedSender(inner.name, at)
     if (claimed) hints.push(saysItsFrom(what, claimed, at))
@@ -86,11 +75,11 @@ export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: 
   const from = senderOf(parsed)
   const address = from?.address?.toLowerCase()
   if (!address?.includes('@') || names.has(address)) return []
-  const domain = asciiHost(domainOf(address)) || domainOf(address)
+  const domain = asciiDomainOf(address)
   const hints: string[] = []
   const elsewhere = addressesNamed(from.name ?? '', names)
   if (elsewhere.length) hints.push(t('You write to {name} at {addresses}, not at {address}.', { name: from.name, addresses: new Intl.ListFormat(language()).format(elsewhere), address }))
-  if (!unauthenticated(parsed, account, domain) && unconfirmed(parsed, account, domain)) hints.push(t('Nothing confirms that this came from {domain}.', { domain: shown(home(domain)) }))
+  if (senderCheck(parsed, account, domain) === 'unconfirmed') hints.push(t('Nothing confirms that this came from {domain}.', { domain: shown(home(domain)) }))
   return hints
 }
 
@@ -102,54 +91,6 @@ function addressesNamed(name: string, names: ReadonlyMap<string, string>) {
 
 const personKey = (name: string) => nameKey(name.split('|')[0]).replace(/\s+/g, ' ').trim()
 
-
-const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em|rem|%)?|opacity\s*:\s*0|max-height\s*:\s*0|width\s*:\s*0)\s*(?:!important\s*)?(?:;|$)/i
-
-function shownText(element: Element) {
-  let text = ''
-  const stack: Node[] = [element]
-  while (stack.length) {
-    const node = stack.pop()!
-    if (node.nodeType === 3) text += (node as Text).data
-    else if (node.nodeType === 1) {
-      const el = node as Element
-      if (el === element || !(el.hasAttribute('hidden') || HIDDEN.test(el.getAttribute('style') ?? ''))) for (let i = el.childNodes.length - 1; i >= 0; i--) stack.push(el.childNodes[i])
-    }
-  }
-  return text
-}
-
-export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
-  if (!parsed.html || fromUser(parsed, own, account)) return []
-  const sender = home(domainOf(senderOf(parsed)?.address))
-  const found: { href: string; says: string; goes: string }[] = []
-  for (const { href, element: anchor } of linksIn(parsed.html)) {
-    if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
-    const text = shownText(anchor).replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ').trim().replace(/^<|>$/g, '').replace(/\.+$/, '')
-    const textHost = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]
-    if (!textHost) continue
-    const parts = parse(textHost)
-    if (!parts.isIcann || !parts.domain) continue
-    if (namesFile(text, href, parts.publicSuffix)) continue
-    const says = home(asciiHost(textHost) || textHost)
-    const destination = destinationOf(href), goes = home(new URL(destination).hostname)
-    if (says === goes || says === sender || isTracker(destination)) continue
-    if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
-  }
-  return found
-}
-
-const FILE_ENDS = new Set(['zip', 'mov', 'md', 'py', 'sh', 'ps', 'pm'])
-
-function namesFile(text: string, href: string, suffix: string | null) {
-  if (!suffix || !FILE_ENDS.has(suffix)) return false
-  try {
-    const path = decodeURIComponent(new URL(href).pathname).toLowerCase()
-    return path.endsWith(`/${text.toLowerCase()}`)
-  } catch {
-    return false
-  }
-}
 
 function forwardedSenders(parsed: ParsedMail) {
   const found: { name: string; address: string; attached: boolean }[] = []
@@ -200,112 +141,7 @@ function openStorageIn(parsed: ParsedMail) {
   return null
 }
 
-function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
-  const address = senderOf(parsed)?.address?.toLowerCase()
-  if (!address || !own.some((o) => o.toLowerCase() === address)) return false
-  const lines = parsed.headerLines ?? []
-  const domain = domainOf(address)
-  if (trustedResults(lines, account)) return !unauthenticated(parsed, account, asciiHost(domain) || domain)
-  return account?.kind === 'google' || account?.kind === 'microsoft' || !lines.some((l) => l.key === 'return-path' || l.key === 'delivered-to')
-}
-
-function unauthenticated(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
-  const results = trustedResults(parsed.headerLines ?? [], account)
-  if (!results) return null
-  const of = (method: string) => results.filter((r) => r.method === method)
-  const aligned = alignedWith(domain)
-  // Microsoft's composite authentication result accounts for forwarding (via ARC), unlike DMARC.
-  if (of('compauth').some((r) => r.result === 'pass')) return null
-  const dmarc = of('dmarc')
-  if (dmarc.some((r) => r.result === 'pass')) return null
-  const dkimPassed = of('dkim').filter((r) => r.result === 'pass')
-  if (dmarc.some((r) => r.result === 'fail')) {
-    // Mailing lists modify messages, which breaks the original DKIM; the list signs them itself instead.
-    const list = listDomain(parsed)
-    if (list && dkimPassed.some((r) => home(signer(r)) === home(list))) return null
-    return home(domain)
-  }
-  const spfFailed = of('spf').some((r) => r.result === 'fail' && aligned(domainOf(r.props['smtp.mailfrom']) || r.props['smtp.helo']))
-  if (spfFailed && !dkimPassed.some((r) => aligned(signer(r)))) return home(domain)
-  return null
-}
-
-function unconfirmed(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
-  const results = trustedResults(parsed.headerLines ?? [], account)
-  if (!results) return false
-  const aligned = alignedWith(domain)
-  const ties = (r: AuthResult) =>
-    r.method === 'dmarc' || r.method === 'compauth' || (r.method === 'dkim' && aligned(signer(r))) || (r.method === 'spf' && aligned(domainOf(r.props['smtp.mailfrom'])))
-  return !results.some((r) => r.result === 'pass' && ties(r))
-}
-
-const alignedWith = (domain: string) => (d?: string) => Boolean(d) && home(d) === home(domain)
-
-const signer = (r: AuthResult) => r.props['header.d'] ?? domainOf(r.props['header.i'])
-
-function listDomain(parsed: ParsedMail) {
-  const line = parsed.headerLines?.find((l) => l.key === 'list-id')?.line ?? ''
-  const name = line.match(/<([^<>]+)>/)?.[1] ?? line.replace(/^[^:]*:/, '')
-  return name.includes('.') ? name.trim().toLowerCase() : null
-}
-
-function trustedResults(lines: HeaderLines, account?: Receiver) {
-  const headers = lines.map((l, index) => ({ ...l, index })).filter((l) => l.key === 'authentication-results')
-  if (!headers.length) return null
-  const parsed = headers.map((h) => ({ ...readResults(h.line.replace(/^[^:]*:/, '')), index: h.index }))
-  const ids = checkers(account)
-  const trusted =
-    parsed.find((p) => p.authserv && ids.some((id) => p.authserv === id || p.authserv?.endsWith(`.${id}`))) ??
-    // Microsoft's header has no authserv-id; it is the topmost one because Microsoft removes headers that arrived with the message.
-    (account?.kind === 'microsoft' ? parsed.find((p) => !p.authserv) : null) ??
-    (account?.kind !== 'google' && account?.kind !== 'microsoft' && parsed[0].index < firstReceived(lines) ? parsed[0] : null)
-  return trusted?.results ?? null
-}
-
-const firstReceived = (lines: HeaderLines) => {
-  const at = lines.findIndex((l) => l.key === 'received')
-  return at === -1 ? Infinity : at
-}
-
-function checkers(account?: Receiver): string[] {
-  if (!account) return []
-  if (account.kind && PROVIDERS[account.kind]) return PROVIDERS[account.kind]
-  const own = [account.imap?.host, domainOf(account.email)].filter(Boolean).map(home)
-  return [...new Set([...own, ...own.flatMap((d) => CHECKERS[d] ?? [])])]
-}
-
-export function readResults(value: string) {
-  let text = unfold(value)
-  for (let last = null; last !== text; ) (last = text), (text = text.replace(/\([^()]*\)/g, ' '))
-  const parts = text.split(';').map((p) => p.trim()).filter(Boolean)
-  const authserv = parts[0] && !/^[\w.-]+\s*=/.test(parts[0]) ? parts.shift()!.split(/\s+/)[0].toLowerCase() : null
-  const results = parts
-    .filter((p) => /^[\w.-]+\s*=/.test(p) && !/^none$/i.test(p))
-    .map((p): AuthResult => {
-      const [first, ...rest] = p.split(/\s+/).filter(Boolean)
-      const [method, result] = first.split('=')
-      const props = Object.fromEntries(rest.filter((r) => r.includes('=')).map((r) => [r.slice(0, r.indexOf('=')).toLowerCase(), r.slice(r.indexOf('=') + 1).replace(/^"|"$/g, '').toLowerCase()]))
-      return { method: method.toLowerCase(), result: (result || '').toLowerCase(), props }
-    })
-  return { authserv, results }
-}
-
 const ADDRESS_IN_NAME = /(?<![^\s<>"'(),;:@])[^\s<>"'(),;:@]+@(?:[a-z0-9-]+\.)+[a-z]{2,}/gi
-
-export function validatedMark(parsed: ParsedMail, account?: Receiver) {
-  const known = (account?.kind && PROVIDERS[account.kind]) || Object.keys(CHECKERS).some((d) => home(account?.imap?.host) === d)
-  if (!known) return null
-  const domain = asciiHost(domainOf(senderOf(parsed)?.address ?? ''))
-  if (!domain) return null
-  const results = trustedResults(parsed.headerLines ?? [], account) ?? []
-  const dmarc = results.find((r) => r.method === 'dmarc')
-  if (dmarc?.result !== 'pass' || home(dmarc.props['header.from']) !== home(domain)) return null
-  const mark = results.find((r) => r.method === 'bimi')
-  const marked = mark?.props['header.d']
-  if (mark?.result !== 'pass' || mark.props['policy.authority'] !== 'pass' || !marked || !mark.props['header.selector']) return null
-  if (marked !== domain && marked !== home(domain)) return null
-  return { domain: marked, evidence: 'receiver-bimi' as const }
-}
 
 export function claimedSender(fullName: string, domain: string) {
   if (!fullName || patternsFor('onBehalf').some((p) => p.test(fullName))) return null

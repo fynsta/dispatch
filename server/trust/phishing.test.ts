@@ -1,7 +1,9 @@
 import { simpleParser } from 'mailparser'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../text/words.ts'
-import { claimedSender, deceptiveLinks, hintsOf, looksLike, readResults, spamHintsOf, validatedMark } from './phishing.ts'
+import { readResults, validatedMark } from './authentication.ts'
+import { deceptiveLinks } from './deceptive.ts'
+import { claimedSender, hintsOf, looksLike, spamHintsOf } from './phishing.ts'
 import { destinationOf } from './links.ts'
 
 const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
@@ -550,6 +552,27 @@ describe('links that say one address and go to another', () => {
   it('looks through a click tracker that shows where it goes', async () => {
     const tracked = 'https://tracking.inflection.io/38af/redirect?redirect=https://paypal-verify.ru/login'
     expect(deceptiveLinks(await mail(`<a href="${tracked}">www.paypal.com</a>`))).toEqual([{ href: tracked, says: 'paypal.com', goes: 'paypal-verify.ru' }])
+  })
+
+  describe('to the sender’s own domain', () => {
+    const tracked = '<a href="http://link.crm.example.com/ls/click?upn=u001.abc">buwei.de</a>'
+    const delivered = (from, results, html = tracked) =>
+      simpleParser([...google(results), `From: ${from}`, 'To: me@gmail.com', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', html].join('\r\n'))
+
+    it('leaves them out when the sender is confirmed', async () => {
+      const parsed = await delivered('Shop <mail@crm.example.com>', ['dmarc=pass header.from=crm.example.com'])
+      expect(deceptiveLinks(parsed, { account: gmail })).toEqual([])
+    })
+
+    it('warns when nothing confirms the sender', async () => {
+      const parsed = await delivered('Shop <mail@crm.example.com>', ['dmarc=fail header.from=crm.example.com'])
+      expect(deceptiveLinks(parsed, { account: gmail })).toHaveLength(1)
+    })
+
+    it('warns when anyone can send from the domain', async () => {
+      const parsed = await delivered('PayPal <service.paypal@gmail.com>', ['dmarc=pass header.from=gmail.com'], '<a href="https://gmail.com/x">paypal.com</a>')
+      expect(deceptiveLinks(parsed, { account: gmail })).toHaveLength(1)
+    })
   })
 
   it.each(['https://evil.substack.com/p/login?r=https://paypal.com', 'https://evil.ck.page/login', 'https://us1.campaign-archive.com/?u=1', 'https://mcusercontent.com/1/files/login.html'])(
