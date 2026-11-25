@@ -24,7 +24,7 @@ const port = Number(process.env.DISPATCH_PORT) || 4517
 const host = process.env.DISPATCH_HOST || '0.0.0.0'
 
 const server = await startServer({
-  platform: { dataDir: data, secrets: sealer(key), version, packaged: false },
+  platform: { dataDir: data, secrets: sealer(key), version, packaged: false, alwaysOn: true },
   host,
   anyHost: true,
   booking: true,

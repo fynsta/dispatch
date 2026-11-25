@@ -3,6 +3,7 @@ import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import * as changes from './changes.ts'
 import * as finding from './finding.ts'
+import * as forwarding from './forwarding.ts'
 import { file, sweep } from './filing.ts'
 import { ran, rulesRun, saveLocalRules, saveRulesRun } from './rules.ts'
 import { saveMuted } from './mute.ts'
@@ -10,9 +11,11 @@ import { saveAccount } from '../accounts/accounts.ts'
 
 vi.mock('./changes.ts', { spy: true })
 vi.mock('./finding.ts', { spy: true })
+vi.mock('./forwarding.ts', { spy: true })
 
 beforeEach(() => {
   standIn(changes, { refresh: async () => {}, setFlag: async () => {}, move: async () => null })
+  standIn(forwarding, { forwardCopy: async () => {} })
   standIn(finding, { arrivedSince: async () => undefined, inList: async () => [], inConversation: async () => [] })
 })
 
@@ -48,6 +51,30 @@ describe('file', () => {
     ])
     expect(changes.move).toHaveBeenCalledTimes(1)
     expect(changes.move).toHaveBeenCalledWith(a, 'INBOX', [{ uid: 1, messageId: '<m1@x>' }], { path: 'Receipts' })
+  })
+
+  it('forwards a copy before moving the mail, and leaves mail only forwarded in the inbox', async () => {
+    saveLocalRules({
+      [a.id]: [
+        { id: 'r1', when: { from: 'shop.com' }, then: { forward: 'phone@example.com', archive: true } },
+        { id: 'r2', when: { from: 'boss' }, then: { forward: 'phone@example.com' } },
+      ],
+    })
+    const shop = message(1)
+    const boss = message(2, { from: { address: 'boss@example.com' }, subject: 'Hi' })
+    expect(await file(a, [shop, boss])).toEqual([boss])
+    expect(vi.mocked(forwarding.forwardCopy).mock.calls).toEqual([
+      [a, shop, 'phone@example.com'],
+      [a, boss, 'phone@example.com'],
+    ])
+    expect(vi.mocked(forwarding.forwardCopy).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.move).mock.invocationCallOrder[0])
+  })
+
+  it('files mail whose copy could not be forwarded', async () => {
+    saveLocalRules({ [a.id]: [{ id: 'r1', when: { from: 'shop.com' }, then: { forward: 'phone@example.com', archive: true } }] })
+    vi.mocked(forwarding.forwardCopy).mockRejectedValueOnce(new Error('Refused'))
+    expect(await file(a, [message(1)])).toEqual([])
+    expect(changes.move).toHaveBeenCalledTimes(1)
   })
 
   it('leaves mail in the inbox where a move fails', async () => {

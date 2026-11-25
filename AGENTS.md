@@ -202,7 +202,8 @@ To show your change:
    (`dictation.seed.json`); film it with `SPEED=1`, as the audio keeps real time.
    `shared` makes folders other users share with the account, each `{ owner, folder, rights, messages }` (`shared-folders.seed.json`).
    With `PROVIDERS=1`, `busy` is when other people are busy, by address `[{ day, at, minutes }]`, as Google and Microsoft tell
-   it; whom it leaves out, their calendars aren't shared (`guest-free-busy.seed.json`).
+   it; whom it leaves out, their calendars aren't shared (`guest-free-busy.seed.json`). `forwarding` is the addresses Gmail has
+   confirmed for forwarding, by account (`filter-forward.seed.json`).
    `"welcome": true` leaves the mail on the servers but no account in Dispatch, to film a first run; the driver adds it
    with the test servers' ports from `servers` (`first-run.js`).
    `"server": true` runs a Dispatch server beside the backend (`server/standalone.ts`, as the Docker image does), whose

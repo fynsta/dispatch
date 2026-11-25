@@ -212,10 +212,48 @@ const onlyOf = (when: FilterWhen, can: (keyof FilterWhen)[]): FilterWhen => Obje
 
 const targetsOf = (folders: Folder[]) => folders.filter((f) => !f.role || f.role === 'snoozed').map((f) => f.path)
 
-function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave, onCancel }: {
+type Can = Pick<Filters, 'where' | 'when' | 'then' | 'forwardsTo'>
+type Together = Omit<Can, 'where'> & { note: string | null }
+
+const shared = <T,>(lists: T[][]) => lists[0].filter((item) => lists.every((list) => list.includes(item)))
+
+function together(cans: Can[]): Together {
+  const then = shared(cans.map((c) => c.then))
+  const gmails = cans.flatMap((c) => (c.forwardsTo ? [c.forwardsTo] : []))
+  const forwardsTo = gmails.length ? shared(gmails) : undefined
+  const serverless = !then.includes('forward') && cans.some((c) => c.where === 'dispatch' && !c.then.includes('forward'))
+  const unconfirmed = then.includes('forward') && forwardsTo?.length === 0
+  return {
+    when: shared(cans.map((c) => c.when)),
+    then,
+    ...(forwardsTo && { forwardsTo }),
+    note: serverless ? t('Forwarding needs a Dispatch server of your own.') : unconfirmed ? t('To forward, add an address under Forwarding in Gmail’s settings first.') : null,
+  }
+}
+
+function ForwardField({ value, forwardsTo, onChange }: { value: string; forwardsTo?: string[]; onChange: (forward: string | undefined) => void }) {
+  return (
+    <label className="stacked">
+      <span>{t('Forward it to')}</span>
+      {forwardsTo ? (
+        <select value={value} onChange={(e) => onChange(e.target.value || undefined)}>
+          <option value="">{t('Don’t forward it')}</option>
+          {forwardsTo.map((address) => (
+            <option key={address} value={address}>
+              {address}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input type="email" value={value} onChange={(e) => onChange(e.target.value || undefined)} placeholder={t('phone@example.com')} spellCheck={false} />
+      )}
+    </label>
+  )
+}
+
+function FilterForm({ draft, can, targets, busy, label, onChange, onSave, onCancel }: {
   draft: Draft
-  when: (keyof FilterWhen)[]
-  then: (keyof FilterThen)[]
+  can: Together
   targets: string[]
   busy: boolean
   label: string
@@ -223,6 +261,7 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
   onSave: () => void
   onCancel: () => void
 }) {
+  const { when, then, forwardsTo, note } = can
   const setWhen = (change: Partial<FilterWhen>) => onChange({ ...draft, when: { ...draft.when, ...change } })
   const setThen = (change: Partial<FilterThen>) => onChange({ ...draft, then: { ...draft.then, ...change } })
   const places = targets.map((path) => (
@@ -275,6 +314,8 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
           <span>{t(c.label)}</span>
         </label>
       ))}
+      {then.includes('forward') && (forwardsTo?.length !== 0) && <ForwardField value={draft.then.forward ?? ''} forwardsTo={forwardsTo} onChange={(forward) => setThen({ forward })} />}
+      {note && <p className="muted small">{note}</p>}
       <div className="buttons">
         <button type="button" className="ghost" onClick={onCancel}>
           {t('Cancel')}
@@ -334,8 +375,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
           {editing ? (
             <FilterForm
               draft={editing}
-              when={loaded.value.when}
-              then={loaded.value.then}
+              can={together([loaded.value])}
               targets={targetsOf(folders)}
               busy={busy}
               label={t('Save filter')}
@@ -392,8 +432,8 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   const problems = loaded.filter(failed)
   const ready = loaded.flatMap((each) => (failed(each) ? [] : [{ account: each.account, can: each.value }]))
   if (!ready.length) return <Sheet title={title} onClose={onClose}><Problems problems={problems} named={accounts.length > 1} onAllowed={reload} /></Sheet>
-  const when = ready[0].can.when.filter((w) => ready.every((r) => r.can.when.includes(w)))
-  const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
+  const can = together(ready.map((r) => r.can))
+  const { when, then } = can
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
   const whole = when.includes('search')
   const fromSearch = start ? filterOf(start, { whole }) : null
@@ -445,8 +485,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
       )}
       <FilterForm
         draft={draft}
-        when={when}
-        then={then}
+        can={can}
         targets={targets}
         busy={Boolean(saving?.busy)}
         label={ready.length > 1 ? t('Add to {n} accounts', { n: ready.length - done.length }) : t('Add filter')}

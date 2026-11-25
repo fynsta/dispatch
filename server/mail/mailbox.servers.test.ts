@@ -1,10 +1,12 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as cache from './cache.ts'
 import { saveAccount } from '../accounts/accounts.ts'
-import { deliver, eventually, raw, seeder, serversReady, SIEVE, testAccount } from '../../test/mail-servers.ts'
+import { deliver, delivered, deliveredRaw, eventually, raw, seeder, serversReady, SIEVE, testAccount } from '../../test/mail-servers.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as link from '../link.ts'
 import { settled } from '../contacts/writing.ts'
 import { block, unblock } from './block.ts'
 import * as mailbox from './mailbox.ts'
@@ -12,6 +14,8 @@ import { setAutoReply } from './autoreply.ts'
 import * as filing from './filing.ts'
 import * as sieve from './sieve.ts'
 import * as connections from './connections.ts'
+
+vi.mock('../link.ts', { spy: true })
 
 let account
 let client
@@ -43,7 +47,7 @@ describe('Sieve on Dovecot', () => {
   it('finds what the host’s Sieve can do', async () => {
     expect(await mailbox.capabilities(account)).toEqual({
       autoReply: { where: 'sieve', audiences: ['all', 'organisation'], schedule: true },
-      filters: { where: 'sieve', when: ['from', 'to', 'subject', 'words', 'unless', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'] },
+      filters: { where: 'sieve', when: ['from', 'to', 'subject', 'words', 'unless', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash', 'forward'] },
     })
   })
 
@@ -108,6 +112,13 @@ describe('Sieve on Dovecot', () => {
     await mailbox.deleteFilter(account, rules[0].id)
   })
 
+  it('takes a filter that forwards a copy', async () => {
+    const { rules } = await mailbox.saveFilter(account, { when: { from: 'boss.example' }, then: { forward: 'phone@example.com', star: true } })
+    expect(rules).toEqual([{ id: expect.any(String), when: { from: 'boss.example' }, then: { forward: 'phone@example.com', star: true } }])
+    expect(await sieve.script(account, 'dispatch')).toContain('redirect :copy "phone@example.com";')
+    await mailbox.deleteFilter(account, rules[0].id)
+  })
+
   it('says why the server refuses a script', async () => {
     await expect(sieve.putActive(account, 'broken', () => 'if nonsense {')).rejects.toThrow(/error/i)
   })
@@ -143,5 +154,23 @@ describe('filters Dispatch runs, for a host without Sieve', () => {
     } finally {
       lock.release()
     }
+  })
+
+  it('forwards a copy as an attached message where a Dispatch server runs them', async () => {
+    const phone = `phone-${other.id}@example.com`
+    expect((await mailbox.capabilities(other)).filters.then).not.toContain('forward')
+    standIn(link, { serverRuns: () => true })
+    const { rules } = await mailbox.saveFilter(other, { when: { subject: 'Boarding pass' }, then: { forward: phone } })
+    await otherClient.append('INBOX', raw({ from: 'checkin@airline.example', to: other.email, subject: 'Boarding pass', body: 'Gate B12' }), [])
+    expect(await filing.sweep(other)).toBe(0)
+    await eventually(async () => (await delivered(`to:${phone}`)).length === 1)
+    const [sent] = await delivered(`to:${phone}`)
+    expect(sent.Subject).toBe('Fwd: Boarding pass')
+    expect(sent.From.Address).toBe(other.email)
+    const source = await deliveredRaw(sent.ID)
+    expect(source).toContain('Content-Type: message/rfc822; name=message.eml')
+    expect(source).toContain('Subject: Boarding pass')
+    expect(source).toContain('Gate B12')
+    await mailbox.deleteFilter(other, rules[0].id)
   })
 })

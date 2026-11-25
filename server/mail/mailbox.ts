@@ -4,6 +4,7 @@ import { organisationOf } from '../net/hosts.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
 import { settings } from '../settings.ts'
+import { serverRuns } from '../link.ts'
 import { gmail, graph } from '../accounts/apis.ts'
 import { forgetGraphFolders, graphFolders, type GraphFolders } from './graphmail.ts'
 import { identities } from './identities.ts'
@@ -35,16 +36,16 @@ export type Keeping = { list: (account: Account) => Promise<Listed>; save: (acco
 
 const WHEN: (keyof FilterWhen)[] = ['from', 'to', 'subject', 'words', 'unless', 'attachment']
 const BY_SEARCH = WHEN.map((w) => (w === 'words' ? 'search' : w))
-const THEN: (keyof FilterThen)[] = ['folder', 'label', 'archive', 'read', 'star', 'trash']
+const THEN: (keyof FilterThen)[] = ['folder', 'label', 'archive', 'read', 'star', 'trash', 'forward']
 const UNLABELLED = THEN.filter((t) => t !== 'label')
-const KEPT_HERE: FilterCan = { where: 'dispatch', when: BY_SEARCH, then: UNLABELLED }
+const keptHere = (): FilterCan => ({ where: 'dispatch', when: BY_SEARCH, then: UNLABELLED.filter((t) => t !== 'forward' || serverRuns()) })
 const LABELS_TTL = 10 * 60_000
 const SCRIPT = 'dispatch'
 const REPLY_DAYS = 4
 
 export async function capabilities(account: Account): Promise<{ autoReply: ReplyCan | null; filters: FilterCan }> {
   const { keeper } = providerOf(account)
-  if (keeper === 'dispatch') return { autoReply: null, filters: KEPT_HERE }
+  if (keeper === 'dispatch') return { autoReply: null, filters: keptHere() }
   if (keeper !== 'sieve') {
     const { where, audiences, stars } = keeper
     const gmail = where === 'google'
@@ -54,14 +55,15 @@ export async function capabilities(account: Account): Promise<{ autoReply: Reply
     }
   }
   const found = await sieve.available(account)
-  if (!found) return { autoReply: null, filters: KEPT_HERE }
+  if (!found) return { autoReply: null, filters: keptHere() }
   const has = (...names: string[]) => names.every((n) => found.extensions.includes(n))
+  const NEEDS: Partial<Record<keyof FilterThen, string>> = { read: 'imap4flags', star: 'imap4flags', forward: 'copy' }
   return {
     autoReply: has('vacation') ? { where: 'sieve', audiences: ['all', 'organisation'], schedule: has('date', 'relational') } : null,
     filters: {
       where: 'sieve',
       when: WHEN.filter((w) => !['words', 'unless'].includes(w) || has('body')),
-      then: UNLABELLED.filter((t) => (['read', 'star'].includes(t) ? has('imap4flags') : has('fileinto'))),
+      then: UNLABELLED.filter((t) => has(NEEDS[t] ?? 'fileinto')),
     },
   }
 }
@@ -70,7 +72,12 @@ export async function filters(account: Account) {
   const can = (await capabilities(account)).filters
   const { rules, foreign } = await keeper(can.where).list(account)
   const blocking = new Set((settings().blockFilters?.[account.id] ?? []).map((f: { id: string }) => f.id))
-  return { ...can, rules: rules.filter((r) => !blocking.has(r.id)), foreign: foreign.filter((r) => !blocking.has(r.id)) }
+  return {
+    ...can,
+    ...(can.where === 'google' && { forwardsTo: await gmailForwardsTo(account) }),
+    rules: rules.filter((r) => !blocking.has(r.id)),
+    foreign: foreign.filter((r) => !blocking.has(r.id)),
+  }
 }
 
 export async function saveFilter(account: Account, rule: Pick<Rule, 'when' | 'then'>, id?: string) {
@@ -164,8 +171,12 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
     delete when.from
     when.sender = sender
   }
-  const named = (k: string) => k === 'folder' || k === 'label'
+  const named = (k: string) => k === 'folder' || k === 'label' || k === 'forward'
   const then = Object.fromEntries(can.then.flatMap((k): [string, string | true][] => (named(k) ? (text(rule?.then?.[k]) ? [[k, text(rule.then[k])]] : []) : rule?.then?.[k] ? [[k, true]] : []))) as Rule['then']
+  if (then.forward) {
+    then.forward = then.forward.toLowerCase()
+    if (!isAddress(then.forward)) throw new Error(t('“{address}” is no address.', { address: then.forward }))
+  }
   if (!Object.keys(when).length) throw new Error(t('Say which mail the filter is for.'))
   if (!Object.keys(then).length) throw new Error(t('Say what the filter does with that mail.'))
   if (then.label && then.archive && !then.folder) then.folder = then.label
@@ -233,7 +244,7 @@ type GmailFilter = {
 
 function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<string, GmailLabel>) {
   const KNOWN = ['from', 'to', 'subject', 'query', 'negatedQuery', 'hasAttachment']
-  if (Object.keys(criteria).some((k) => !KNOWN.includes(k)) || action.forward) return null
+  if (Object.keys(criteria).some((k) => !KNOWN.includes(k))) return null
   const when = {
     ...(criteria.from && { from: criteria.from }),
     ...(criteria.to && { to: criteria.to }),
@@ -254,8 +265,14 @@ function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<st
     ...(remove.includes('UNREAD') && { read: true }),
     ...(system.includes('STARRED') && { star: true }),
     ...(system.includes('TRASH') && { trash: true }),
+    ...(action.forward && { forward: action.forward }),
   }
   return readRule(id, when, then)
+}
+
+async function gmailForwardsTo(account: Account): Promise<string[]> {
+  const { forwardingAddresses = [] }: { forwardingAddresses?: { forwardingEmail: string; verificationStatus: string }[] } = await gmail(account, 'settings/forwardingAddresses')
+  return forwardingAddresses.filter((f) => f.verificationStatus === 'accepted').map((f) => f.forwardingEmail.toLowerCase())
 }
 
 function describeGmail({ criteria = {}, action = {} }: GmailFilter, byId: Map<string, GmailLabel>) {
@@ -274,6 +291,7 @@ async function saveGmailFilter(account: Account, { when, then }: NewRule, id?: s
   const labelled = then.folder ?? then.label
   const label = labelled && byName.get(labelled)
   if (labelled && !label) throw new Error(t('Gmail has no label “{label}”.', { label: labelled }))
+  if (then.forward && !(await gmailForwardsTo(account)).includes(then.forward)) throw new Error(t('Gmail forwards only to addresses confirmed under Forwarding in its settings.'))
   const body = {
     criteria: {
       ...((when.senders || when.sender || when.from) && { from: when.senders?.join(' OR ') ?? when.sender ?? when.from }),
@@ -286,6 +304,7 @@ async function saveGmailFilter(account: Account, { when, then }: NewRule, id?: s
     action: {
       addLabelIds: [...(label ? [label.id] : []), ...(then.star ? ['STARRED'] : []), ...(then.trash ? ['TRASH'] : [])],
       removeLabelIds: [...(then.folder || then.archive || then.trash ? ['INBOX'] : []), ...(then.read ? ['UNREAD'] : [])],
+      ...(then.forward && { forward: then.forward }),
     },
   }
   // Gmail filters are immutable and Gmail refuses one identical to another: a change keeps the matching filter or makes one, then deletes the old.
@@ -337,6 +356,7 @@ function filterOfRule({ id, conditions = {}, actions = {}, exceptions, isEnabled
     else if (k === 'stopProcessingRules') continue
     else if (k === 'moveToFolder' && v === folders.archive) then.archive = true
     else if (k === 'moveToFolder' && folders.byId.has(v)) then.folder = folders.byId.get(v)
+    else if ((k === 'redirectTo' || k === 'forwardTo') && one(v) && v[0]?.emailAddress?.address && !then.forward) then.forward = v[0].emailAddress.address.toLowerCase()
     else return null
   }
   return readRule(id, when, then)
@@ -366,6 +386,7 @@ async function saveGraphRule(account: Account, { when, then, name }: NewRule, id
       ...(then.read && { markAsRead: true }),
       // A mailbox without a Junk folder sends mail that would go there to Deleted Items.
       ...((then.trash || (then.spam && !junk)) && { delete: true }),
+      ...(then.forward && { redirectTo: [{ emailAddress: { address: then.forward } }] }),
     },
   }
   if (!id) return (await graph(account, 'me/mailFolders/inbox/messageRules', { method: 'POST', body })).id
@@ -442,6 +463,10 @@ export function sieveScript(
     if (flags.length) {
       needs.add('imap4flags')
       marks.push(`if ${test} {\n  addflag "${flags.join(' ')}";\n}`)
+    }
+    if (then.forward) {
+      needs.add('copy')
+      marks.push(`if ${test} {\n  redirect :copy ${sieve.quote(then.forward)};\n}`)
     }
     if (to) {
       needs.add('fileinto')

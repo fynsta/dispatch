@@ -1,0 +1,9 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "signature": "Mila",
+  "forwarding": { "mila@gmail.com": ["mila.phone@example.com"] },
+  "messages": [
+    { "from": "Lufthansa <checkin@lufthansa.test>", "subject": "Your boarding pass for LH1166", "text": "Gate B12, boarding 09:10.", "minutesAgo": 300, "thread": "3001" },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 60, "thread": "3002" }
+  ]
+}

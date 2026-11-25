@@ -6,6 +6,7 @@ import { fetchFrom } from './net/reach.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
+import { alwaysOn } from './platform.ts'
 import { isOn, settings, updateSettings } from './settings.ts'
 import * as log from './log.ts'
 import { during } from './stalls.ts'
@@ -120,6 +121,8 @@ export const hearing = () => listening
 let state: { reachable: boolean | null; error: string | null; at: string | null } = { reachable: null, error: null, at: null }
 
 export const linked = () => Boolean(settings().server?.url) && hasSecret(TOKEN)
+
+export const serverRuns = () => alwaysOn() || linked()
 
 export const publicAddress = () => (linked() ? (settings().server?.public ?? null) : null)
 

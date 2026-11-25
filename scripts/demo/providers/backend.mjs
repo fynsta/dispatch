@@ -36,7 +36,7 @@ const photographed = Object.fromEntries(
     })])),
   ]),
 )
-const fake = providers({ accounts, zero: dayZero(seed), calendars: seed.calendars, busy: seed.busy, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, denied: seed.denied, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
+const fake = providers({ accounts, zero: dayZero(seed), calendars: seed.calendars, busy: seed.busy, vacation: seed.vacation, forwarding: seed.forwarding, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, denied: seed.denied, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
   threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
   sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
 }, groups: seed.groups, shared: sharedMailboxes, outlookMail: {

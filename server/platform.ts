@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 export type Secrets = { encryptString: (text: string) => Buffer; decryptString: (sealed: Buffer) => string }
 
-export type Platform = { dataDir: string; secrets: Secrets; version: string; packaged?: boolean }
+export type Platform = { dataDir: string; secrets: Secrets; version: string; packaged?: boolean; alwaysOn?: boolean }
 
 let current: Platform | null = null
 
@@ -20,5 +20,6 @@ export const dataDir = () => platform().dataDir
 export const secrets = () => platform().secrets
 export const version = () => platform().version
 export const packaged = () => Boolean(current?.packaged)
+export const alwaysOn = () => Boolean(current?.alwaysOn)
 
 export const helperPath = (name: string) => (packaged() ? join(process.resourcesPath, name) : fileURLToPath(new URL(`../dist/helper/${name}`, import.meta.url)))

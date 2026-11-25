@@ -1,7 +1,7 @@
 import { answeringAs, entriesIn, firstNameOf, formatPerson, ownBy, peopleOnLine, personIn } from '../../../server/text/addresses.ts'
 import { signatureBlock, signatureOf } from './signatures'
 import { isFormatted, messageHtml, plainOf, QUOTE_STYLE } from '../../../server/mail/markdown.ts'
-import { forwardSubject, replySubject } from '../../../server/mail/subjects.ts'
+import { prefixed } from '../../../server/mail/subjects.ts'
 import { t } from '../i18n'
 import { keptTime } from '../times'
 import { plainAsMarkdown } from './rich'
@@ -35,7 +35,6 @@ export const blankDraft =(accountId: string, signature?: string): Draft => ({
 })
 
 const list = (people: Person[]) => people.map(formatPerson).join(', ')
-const prefixed = (prefix: 'Re:' | 'Fwd:', subject: string) => ((prefix === 'Re:' ? replySubject : forwardSubject)(subject) ? subject : `${prefix} ${subject}`)
 const when = (message: Message) => keptTime(new Date(message.date))
 // A <head> would leak its styles outside the quote.
 const bodyOf = (html: string) => (html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html.replace(/<head[\s\S]*?<\/head>/i, '')).replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, '')

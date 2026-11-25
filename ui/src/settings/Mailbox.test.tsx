@@ -180,6 +180,35 @@ describe('NewFilterSheet', () => {
     expect(sent.find((s) => s.key === 'POST filters')?.body).toEqual({ accountId: 'g', rule: { when: { search: 'from:shop OR from:store -draft', unless: 'refund' }, then: { label: 'Receipts' } } })
   })
 
+  it('forwards to any address, on Gmail to those it has confirmed', async () => {
+    const outlook: Account = { id: 'm', kind: 'microsoft', name: 'Max', email: 'max@company.com' }
+    answers['GET filters'] = { ...caps('microsoft', ['folder', 'read', 'forward']) }
+    answers['POST filters'] = caps('microsoft', [])
+    const onSaved = vi.fn()
+    const { unmount } = render(<NewFilterSheet accounts={[outlook]} folders={{ m: folders }} onSaved={onSaved} onClose={() => {}} />)
+    fireEvent.change(await screen.findByLabelText('From'), { target: { value: 'boss' } })
+    fireEvent.change(screen.getByLabelText('Forward it to'), { target: { value: 'phone@example.com' } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add filter' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(sent.find((s) => s.key === 'POST filters')?.body).toEqual({ accountId: 'm', rule: { when: { from: 'boss' }, then: { forward: 'phone@example.com' } } })
+    unmount()
+
+    answers['GET filters'] = { ...caps('google', ['folder', 'forward']), forwardsTo: ['phone@example.com'] }
+    render(<NewFilterSheet accounts={[gmail]} folders={{ g: folders }} onSaved={() => {}} onClose={() => {}} />)
+    expect(within(await screen.findByLabelText('Forward it to')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Don’t forward it', 'phone@example.com'])
+  })
+
+  it('says where forwarding can be set up where it can’t be yet', async () => {
+    answers['GET filters'] = { ...caps('google', ['folder', 'forward']), forwardsTo: [] }
+    const { unmount } = render(<NewFilterSheet accounts={[gmail]} folders={{ g: folders }} onSaved={() => {}} onClose={() => {}} />)
+    expect(await screen.findByText('To forward, add an address under Forwarding in Gmail’s settings first.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Forward it to')).toBeNull()
+    unmount()
+    answers['GET filters'] = caps('dispatch', ['folder', 'read'])
+    render(<NewFilterSheet accounts={[imap]} folders={{ p: folders }} onSaved={() => {}} onClose={() => {}} />)
+    expect(await screen.findByText('Forwarding needs a Dispatch server of your own.')).toBeInTheDocument()
+  })
+
   it('takes the words a search leaves out as what mail must not have', async () => {
     answers['GET filters'] = { ...caps('microsoft', ['folder', 'read']), when: ['from', 'to', 'subject', 'words', 'unless', 'attachment'] }
     render(<NewFilterSheet accounts={[imap]} folders={{ p: folders }} query="budget -draft" onSaved={() => {}} onClose={() => {}} />)

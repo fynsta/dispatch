@@ -10,6 +10,7 @@ import * as folderPaths from './folderpaths.ts'
 import { autoReply, setAutoReply } from './autoreply.ts'
 import { localRules } from './rules.ts'
 import * as sieve from './sieve.ts'
+import * as link from '../link.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 
@@ -17,6 +18,7 @@ vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('./identities.ts', { spy: true })
 vi.mock('./folders.ts', { spy: true })
 vi.mock('./sieve.ts', { spy: true })
+vi.mock('../link.ts', { spy: true })
 
 let routes
 let calls
@@ -36,6 +38,7 @@ beforeEach(() => {
   standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
   standIn(identities, { identities: async (account) => [{ email: account.email }] })
   standIn(sieve, { available: async () => null, script: async () => null, putActive: async () => {} })
+  standIn(link, { serverRuns: () => false })
   standIn(folders, {
     folders: async () => [
       { path: 'INBOX', role: 'inbox' },
@@ -47,7 +50,7 @@ beforeEach(() => {
     ],
     folderFor: async (account, role) => ({ archive: 'Archive', trash: 'Trash' })[role],
   })
-  routes = {}
+  routes = { 'GET settings/forwardingAddresses': { forwardingAddresses: [] } }
   calls = []
   vi.stubGlobal('fetch', fetch)
 })
@@ -78,11 +81,20 @@ describe('capabilities', () => {
     expect((await mailbox.capabilities(account('google', 'me@gmail.com'))).filters).toEqual({
       where: 'google',
       when: ['from', 'to', 'subject', 'search', 'unless', 'attachment'],
-      then: ['folder', 'label', 'archive', 'read', 'star', 'trash'],
+      then: ['folder', 'label', 'archive', 'read', 'star', 'trash', 'forward'],
     })
     expect((await mailbox.capabilities(account('microsoft', 'me@company.com'))).filters.when).toEqual(['from', 'to', 'subject', 'words', 'unless', 'attachment'])
     vi.mocked(sieve.available).mockResolvedValueOnce({ extensions: ['fileinto', 'body'] })
     expect((await mailbox.capabilities(account('password', 'me@example.com'))).filters.when).toEqual(['from', 'to', 'subject', 'words', 'unless', 'attachment'])
+  })
+
+  it('forwards where the host does, or a Dispatch server runs the filters', async () => {
+    const own = account('password', 'me@example.com')
+    vi.mocked(sieve.available).mockResolvedValueOnce({ extensions: ['fileinto', 'copy'] })
+    expect((await mailbox.capabilities(own)).filters.then).toEqual(['folder', 'archive', 'trash', 'forward'])
+    expect((await mailbox.capabilities(own)).filters.then).not.toContain('forward')
+    standIn(link, { serverRuns: () => true })
+    expect((await mailbox.capabilities(own)).filters.then).toContain('forward')
   })
 
   it('offers personal Gmail and Outlook no organisation to reply to alone', async () => {
@@ -90,7 +102,7 @@ describe('capabilities', () => {
     expect(google.autoReply.audiences).toEqual(['all', 'contacts'])
     expect((await mailbox.capabilities(account('google', 'me@company.com'))).autoReply.audiences).toEqual(['all', 'contacts', 'organisation'])
     expect((await mailbox.capabilities(account('microsoft', 'me@outlook.com'))).autoReply.audiences).toEqual(['all', 'contacts'])
-    expect((await mailbox.capabilities(account('microsoft', 'me@company.com'))).filters.then).toEqual(['folder', 'archive', 'read', 'trash'])
+    expect((await mailbox.capabilities(account('microsoft', 'me@company.com'))).filters.then).toEqual(['folder', 'archive', 'read', 'trash', 'forward'])
   })
 })
 
@@ -235,6 +247,13 @@ describe('sieveScript', () => {
     expect(text).toContain('if allof (address :all :is "from" "anne@company.com") {\n  fileinto "Trash";\n}')
   })
 
+  it('forwards a copy, keeping the mail', () => {
+    const text = mailbox.sieveScript({ rules: [{ id: 'r1', when: { from: 'boss' }, then: { forward: 'phone@example.com', folder: 'Work/Projects' } }] }, { ...options, extensions: [...options.extensions, 'copy'] })
+    expect(text).toContain('if allof (header :contains "from" "boss") {\n  redirect :copy "phone@example.com";\n}')
+    expect(text).toContain('"copy"')
+    expect(text.indexOf('redirect :copy')).toBeLessThan(text.indexOf('fileinto "Work/Projects"'))
+  })
+
   it('leaves out mail with any of the words it must not have', () => {
     const text = mailbox.sieveScript({ rules: [{ id: 'r1', when: { from: 'shop', unless: 'draft "old copy"' }, then: { read: true } }] }, options)
     expect(text).toContain('if allof (header :contains "from" "shop", not anyof (header :contains "subject" "draft", body :text :contains "draft", header :contains "subject" "old copy", body :text :contains "old copy")) {')
@@ -281,6 +300,26 @@ describe('filters', () => {
     })
   })
 
+  it('forwards Gmail mail only to the addresses Gmail has confirmed', async () => {
+    routes['GET labels'] = labels
+    routes['GET settings/forwardingAddresses'] = {
+      forwardingAddresses: [
+        { forwardingEmail: 'phone@example.com', verificationStatus: 'accepted' },
+        { forwardingEmail: 'new@example.com', verificationStatus: 'pending' },
+      ],
+    }
+    routes['GET settings/filters'] = { filter: [{ id: 'f1', criteria: { from: 'boss' }, action: { forward: 'phone@example.com' } }] }
+    routes['POST settings/filters'] = { id: 'f2' }
+    const a = account('google', 'me@gmail.com')
+    const found = await mailbox.filters(a)
+    expect(found.forwardsTo).toEqual(['phone@example.com'])
+    expect(found.rules).toEqual([{ id: 'f1', when: { from: 'boss' }, then: { forward: 'phone@example.com' } }])
+    await mailbox.saveFilter(a, { when: { from: 'shop' }, then: { forward: ' Phone@Example.com ', read: true } })
+    expect(calls.find((c) => c.key === 'POST settings/filters').body.action).toEqual({ addLabelIds: [], removeLabelIds: ['UNREAD'], forward: 'phone@example.com' })
+    await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { forward: 'new@example.com' } })).rejects.toThrow('Gmail forwards only to addresses confirmed under Forwarding in its settings.')
+    await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { forward: 'phone' } })).rejects.toThrow('“phone” is no address.')
+  })
+
   it('moves mail labelled and archived to the label', async () => {
     routes['GET labels'] = labels
     routes['POST settings/filters'] = { id: 'f9' }
@@ -297,7 +336,7 @@ describe('filters', () => {
     routes['DELETE settings/filters/f1'] = null
     routes['GET settings/filters'] = { filter: [] }
     await mailbox.saveFilter(account('google', 'me@gmail.com'), { when: { from: ' shop.com ', to: '' }, then: { folder: 'Receipts', archive: true } }, 'f1')
-    expect(calls.map((c) => c.key)).toEqual(['GET labels', 'GET settings/filters', 'POST settings/filters', 'DELETE settings/filters/f1', 'GET settings/filters'])
+    expect(calls.map((c) => c.key)).toEqual(['GET labels', 'GET settings/filters', 'POST settings/filters', 'DELETE settings/filters/f1', 'GET settings/filters', 'GET settings/forwardingAddresses'])
     expect(calls[2].body).toEqual({ criteria: { from: 'shop.com' }, action: { addLabelIds: ['Label_1'], removeLabelIds: ['INBOX'] } })
   })
 
@@ -345,18 +384,30 @@ describe('filters', () => {
         { id: 'r3', displayName: 'Forward to my phone', conditions: { senderContains: ['boss'] }, actions: { forwardTo: [{ emailAddress: { address: 'p@x' } }] } },
         { id: 'r4', displayName: 'z', conditions: { senderContains: ['shop'] }, exceptions: { bodyOrSubjectContains: ['draft', 'old copy'] }, actions: { markAsRead: true } },
         { id: 'r5', displayName: 'Not from the boss', conditions: { senderContains: ['shop'] }, exceptions: { senderContains: ['boss'] }, actions: { markAsRead: true } },
+        { id: 'r6', displayName: 'To both', conditions: { senderContains: ['boss'] }, actions: { redirectTo: [{ emailAddress: { address: 'a@x' } }, { emailAddress: { address: 'b@x' } }] } },
       ],
     }
     const found = await mailbox.filters(account('microsoft', 'me@company.com'))
     expect(found.rules).toEqual([
       { id: 'r1', when: { from: 'news' }, then: { folder: 'INBOX/Newsletters' } },
       { id: 'r2', when: { subject: 'Invoice', attachment: true }, then: { archive: true, read: true } },
+      { id: 'r3', when: { from: 'boss' }, then: { forward: 'p@x' } },
       { id: 'r4', when: { from: 'shop', unless: 'draft "old copy"' }, then: { read: true } },
     ])
     expect(found.foreign).toEqual([
-      { id: 'r3', description: 'Forward to my phone' },
       { id: 'r5', description: 'Not from the boss' },
+      { id: 'r6', description: 'To both' },
     ])
+  })
+
+  it('redirects with an Outlook rule, so mail keeps its sender', async () => {
+    routes['GET me/mailFolders/inbox'] = { id: 'in' }
+    routes['GET me/mailFolders/archive'] = { id: 'ar' }
+    routes['GET me/mailFolders'] = { value: [] }
+    routes['GET me/mailFolders/inbox/messageRules'] = { value: [] }
+    routes['POST me/mailFolders/inbox/messageRules'] = {}
+    await mailbox.saveFilter(account('microsoft', 'me@company.com'), { when: { from: 'boss' }, then: { forward: 'phone@example.com' } })
+    expect(calls.find((c) => c.key === 'POST me/mailFolders/inbox/messageRules').body.actions).toEqual({ redirectTo: [{ emailAddress: { address: 'phone@example.com' } }] })
   })
 
   it('adds an Outlook rule after the others', async () => {

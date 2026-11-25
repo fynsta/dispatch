@@ -42,7 +42,8 @@ export function filings<M extends Message>(account: Account, messages: M[]) {
     ? messages.map((message) => {
         const hits = rules.filter((r) => matches(r, message))
         const flags = [hits.some((r) => r.then.read) && '\\Seen', hits.some((r) => r.then.star) && '\\Flagged'].filter((f) => typeof f === 'string')
-        return { message, flags, to: hits.map(destinationOf).find(Boolean) ?? null }
+        const forwards = [...new Set(hits.flatMap((r) => (r.then.forward ? [r.then.forward] : [])))]
+        return { message, flags, forwards, to: hits.map(destinationOf).find(Boolean) ?? null }
       })
     : []
 }

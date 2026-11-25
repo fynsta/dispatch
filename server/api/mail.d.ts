@@ -359,11 +359,14 @@ export type AutoReplyState = { where: Keeper; audiences: Audience[]; schedule: b
  * `unless` is words none of which the mail may have. `search` is a whole search, as typed in Dispatch, for hosts that filter by one.
  */
 export type FilterWhen = { from?: string; sender?: string; to?: string; subject?: string; words?: string; search?: string; unless?: string; attachment?: boolean }
-/** `folder` moves the mail there; `label` adds a Gmail label and leaves it in the inbox. */
-export type FilterThen = { folder?: string; label?: string; archive?: boolean; read?: boolean; star?: boolean; trash?: boolean }
+/** `folder` moves the mail there; `label` adds a Gmail label and leaves it in the inbox; `forward` sends it on to that address and keeps it. */
+export type FilterThen = { folder?: string; label?: string; archive?: boolean; read?: boolean; star?: boolean; trash?: boolean; forward?: string }
 export type Filter = { id: string; when: FilterWhen; then: FilterThen }
-/** The account's filters, what its host lets them do, and filters made elsewhere that can only be shown as text. */
-export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof FilterThen)[]; rules: Filter[]; foreign: { id: string; description: string }[] }
+/**
+ * The account's filters, what its host lets them do, and filters made elsewhere that can only be shown as text.
+ * `forwardsTo` is the addresses Gmail has confirmed for forwarding, the only ones its filters forward to; other hosts forward to any.
+ */
+export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof FilterThen)[]; forwardsTo?: string[]; rules: Filter[]; foreign: { id: string; description: string }[] }
 
 export type Routes = {
   // Each account's folders, or why they couldn't be fetched.

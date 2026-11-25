@@ -27,6 +27,7 @@ export function describeFilter(
     then.spam && t('mark as spam'),
     then.read && t('mark read'),
     then.star && t('star'),
+    then.forward && t('forward to {address}', { address: then.forward }),
   ].filter(Boolean)
   return t('Mail {which} → {does}', { which: which.join(', '), does: does.join(', ') })
 }

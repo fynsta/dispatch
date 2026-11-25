@@ -27,7 +27,7 @@ function mailFolders(rest, prefix = '') {
 }
 const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' })).toString('base64url'), 'demo'].join('.')
 
-export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, realFetch }) {
+export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, forwarding = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -98,6 +98,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     if (path === 'settings/sendAs') return answer({ sendAs: own.sendAs })
     if (path.startsWith('settings/sendAs/') && method === 'PATCH') return answer(Object.assign(own.sendAs[0], body))
     if (path === 'settings/vacation') return answer(method === 'PUT' ? Object.assign(own.vacation, body) : own.vacation)
+    if (path === 'settings/forwardingAddresses') return answer({ forwardingAddresses: (forwarding[email] ?? []).map((forwardingEmail) => ({ forwardingEmail, verificationStatus: 'accepted' })) })
     if (path === 'settings/filters' && method === 'GET') return answer({ filter: own.filters })
     if (path === 'settings/filters' && method === 'POST') return answer((own.filters.push({ id: `filter${own.filters.length + 1}`, ...body }), own.filters.at(-1)))
     if (path.startsWith('settings/filters/') && method === 'DELETE') {

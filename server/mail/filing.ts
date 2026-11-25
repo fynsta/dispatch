@@ -2,16 +2,24 @@ import type { Account } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import * as changes from './changes.ts'
 import * as finding from './finding.ts'
+import * as forwarding from './forwarding.ts'
 import * as mute from './mute.ts'
 import * as rules from './rules.ts'
 import type { To } from './outboxActions.ts'
 
-type Filing<M> = { message: M; flags: string[]; to: To | null }
+type Filing<M> = { message: M; flags: string[]; forwards?: string[]; to: To | null }
 
-async function fileAs<M extends { uid: number; messageId?: string | null }>(account: Account, filings: Filing<M>[]): Promise<M[]> {
-  const acting = filings.filter((f) => f.flags.length || f.to)
+async function forward<M extends { uid: number; subject?: string | null }>(account: Account, filings: Filing<M>[]) {
+  for (const { message, forwards = [] } of filings) {
+    for (const to of forwards) await forwarding.forwardCopy(account, message, to).catch((error) => log.warn('filing: could not forward new mail', { account: account.id, error }))
+  }
+}
+
+async function fileAs<M extends { uid: number; messageId?: string | null; subject?: string | null }>(account: Account, filings: Filing<M>[]): Promise<M[]> {
+  const acting = filings.filter((f) => f.flags.length || f.to || f.forwards?.length)
   if (!acting.length) return []
   await changes.refresh(account, 'INBOX')
+  await forward(account, acting)
   const flagged = Map.groupBy(acting.flatMap((f) => f.flags.map((flag) => ({ flag, uid: f.message.uid }))), (f) => f.flag)
   for (const [flag, list] of flagged) await changes.setFlag(account, 'INBOX', list.map((f) => f.uid), flag, true)
   const left: M[] = []
