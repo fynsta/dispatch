@@ -109,6 +109,23 @@ something they need and wouldn't guess. Leave out:
 - a question that repeats the buttons below it;
 - a path into system settings, unless the user has to go there.
 
+Say it plainly, as you would tell someone at your desk:
+
+- What the user does comes first, as an instruction: "Turn it on in Settings → AI", "Sign in again to let Dispatch
+  read this account's calendars", not "Settings → AI turns it on" or "Dispatch may not read… yet. Signing in again
+  allows it". The account sign-in hints are the model: "Make sure that IMAP is turned on in GMX's mail settings,
+  under POP3 & IMAP."
+- Providers, servers and settings don't act like people: not "GMX lets mail apps in once…", "{name} says to slow
+  down", "Google lets no other app move it". Say what is true or what to do: "Gmail made this event, so it can't be
+  moved."
+- Say what a word means: "needs", "accepts" or "refused", not "takes" ("iCloud takes an app-specific password here",
+  "the server didn't take it"), "would not" or "came changed on the way". "Gmail takes labels of up to {n}
+  characters" is fine: it states a limit.
+- No reasons, asides or narration the user can't act on: "…which encrypted mail needs so you can read it later",
+  "Dispatch can't tell it from that username", "It is kept:". Cut them, and the sentence still says all it must.
+- Nothing the screen already says: not "Edit contact adds one" under an Edit contact button, nor "macOS asks once"
+  before macOS asks.
+
 ## Commands
 
 A command's label that names something, in ⌘K or a right-click menu (a list, a feed, a folder, a person, a subject, a
