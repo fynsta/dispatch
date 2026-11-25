@@ -155,20 +155,20 @@ export const GERMAN = {
   'Feeds in New Window': 'Feeds in neuem Fenster',
   Help: 'Hilfe',
   'Enter your full email address.': 'Gib deine vollständige E-Mail-Adresse ein.',
-  'iCloud takes an app-specific password here, not your Apple Account’s, which Apple lets no other mail app use, Outlook’s included: make one in your Apple Account, under Sign-In and Security → App-Specific Passwords.':
-    'iCloud nimmt hier ein app-spezifisches Passwort, nicht das deines Apple Accounts, das Apple keine andere Mail-App nutzen lässt, auch Outlook nicht: Erstelle eines in deinem Apple Account unter „Anmeldung und Sicherheit“ → „App-spezifische Passwörter“.',
-  'Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.':
-    'Yahoo nimmt hier ein App-Passwort, nicht dein übliches: Erstelle eines in den Sicherheitseinstellungen deines Yahoo-Kontos.',
-  'AOL takes an app password here, not your usual one: make one in your AOL account’s security settings.':
-    'AOL nimmt hier ein App-Passwort, nicht dein übliches: Erstelle eines in den Sicherheitseinstellungen deines AOL-Kontos.',
-  'Fastmail takes an app password here, not your usual one: make one in Fastmail’s settings, under Privacy & Security.':
-    'Fastmail nimmt hier ein App-Passwort, nicht dein übliches: Erstelle eines in den Einstellungen von Fastmail unter „Privacy & Security“.',
-  'GMX lets mail apps in once IMAP is turned on: in GMX’s mail settings, under POP3 & IMAP.':
-    'GMX lässt Mail-Apps herein, sobald IMAP eingeschaltet ist: in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“.',
-  'WEB.DE lets mail apps in once IMAP is turned on: in WEB.DE’s mail settings, under POP3/IMAP.':
-    'WEB.DE lässt Mail-Apps herein, sobald IMAP eingeschaltet ist: in den E-Mail-Einstellungen von WEB.DE unter „POP3/IMAP“.',
-  'Check it, and the username under Server settings; some hosts take an app password for mail apps.':
-    'Prüfe es und den Benutzernamen unter „Servereinstellungen“; manche Anbieter nehmen für Mail-Apps ein App-Passwort.',
+  'To use iCloud with Dispatch, make an app-specific password in your Apple Account, under Sign-In and Security → App-Specific Passwords.':
+    'Um iCloud mit Dispatch zu nutzen, erstelle ein app-spezifisches Passwort in deinem Apple Account unter „Anmeldung und Sicherheit“ → „App-spezifische Passwörter“.',
+  'To use Yahoo with Dispatch, make an app password in your Yahoo account’s security settings.':
+    'Um Yahoo mit Dispatch zu nutzen, erstelle ein App-Passwort in den Sicherheitseinstellungen deines Yahoo-Kontos.',
+  'To use AOL with Dispatch, make an app password in your AOL account’s security settings.':
+    'Um AOL mit Dispatch zu nutzen, erstelle ein App-Passwort in den Sicherheitseinstellungen deines AOL-Kontos.',
+  'To use Fastmail with Dispatch, make an app password in Fastmail’s settings, under Privacy & Security.':
+    'Um Fastmail mit Dispatch zu nutzen, erstelle ein App-Passwort in den Einstellungen von Fastmail unter „Privacy & Security“.',
+  'To use GMX with Dispatch, turn on IMAP in GMX’s mail settings, under POP3 & IMAP.':
+    'Um GMX mit Dispatch zu nutzen, schalte IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ ein.',
+  'To use WEB.DE with Dispatch, turn on IMAP in WEB.DE’s mail settings, under POP3/IMAP.':
+    'Um WEB.DE mit Dispatch zu nutzen, schalte IMAP in den E-Mail-Einstellungen von WEB.DE unter „POP3/IMAP“ ein.',
+  'Check it and the username under Server settings. Some hosts need an app password.':
+    'Prüfe es und den Benutzernamen unter „Servereinstellungen“. Manche Anbieter brauchen ein App-Passwort.',
   '{host} did not take the password for {user}. {hint}': '{host} hat das Passwort für {user} nicht angenommen. {hint}',
   'There is no {name} server {host}, or this Mac is offline. Check its name under Server settings.':
     'Es gibt keinen {name}-Server {host}, oder dieser Mac ist offline. Prüfe seinen Namen unter „Servereinstellungen“.',

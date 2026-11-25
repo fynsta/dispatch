@@ -184,18 +184,18 @@ describe('adding the first account', () => {
   })
 
   it('says what the host takes in place of the password', async () => {
-    const note = { note: 'GMX lets mail apps in once IMAP is turned on.', url: 'https://www.gmx.net/' }
+    const note = { note: 'To use GMX with Dispatch, turn on IMAP.', url: 'https://www.gmx.net/' }
     serve({ 'POST /api/discover': () => ({ body: { ...found, note } }) })
     const user = userEvent.setup()
     render(<Accounts accounts={[]} onChanged={() => {}} />)
     await user.type(screen.getByPlaceholderText('you@example.com'), 'me@gmx.net{Enter}')
-    expect(await screen.findByText(/GMX lets mail apps in once IMAP is turned on\./)).toBeInTheDocument()
+    expect(await screen.findByText(/To use GMX with Dispatch, turn on IMAP\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open www.gmx.net' })).toHaveAttribute('href', 'https://www.gmx.net/')
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
   })
 
   it('asks iCloud for an app-specific password', async () => {
-    const note = { note: 'iCloud takes an app-specific password here.', url: 'https://account.apple.com/', appPassword: true }
+    const note = { note: 'To use iCloud with Dispatch, make an app-specific password.', url: 'https://account.apple.com/', appPassword: true }
     serve({ 'POST /api/discover': () => ({ body: { ...found, note, service: { id: 'icloud', name: 'iCloud' } } }) })
     const user = userEvent.setup()
     render(<Accounts accounts={[]} onChanged={() => {}} />)

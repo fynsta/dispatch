@@ -55,12 +55,12 @@ async function providerServers(domain: string): Promise<{ imap: Server; smtp: Se
 }
 
 const NOTES: Record<HostId, string> = {
-  icloud: phrase('iCloud takes an app-specific password here, not your Apple Account’s, which Apple lets no other mail app use, Outlook’s included: make one in your Apple Account, under Sign-In and Security → App-Specific Passwords.'),
-  yahoo: phrase('Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.'),
-  aol: phrase('AOL takes an app password here, not your usual one: make one in your AOL account’s security settings.'),
-  fastmail: phrase('Fastmail takes an app password here, not your usual one: make one in Fastmail’s settings, under Privacy & Security.'),
-  gmx: phrase('GMX lets mail apps in once IMAP is turned on: in GMX’s mail settings, under POP3 & IMAP.'),
-  webde: phrase('WEB.DE lets mail apps in once IMAP is turned on: in WEB.DE’s mail settings, under POP3/IMAP.'),
+  icloud: phrase('To use iCloud with Dispatch, make an app-specific password in your Apple Account, under Sign-In and Security → App-Specific Passwords.'),
+  yahoo: phrase('To use Yahoo with Dispatch, make an app password in your Yahoo account’s security settings.'),
+  aol: phrase('To use AOL with Dispatch, make an app password in your AOL account’s security settings.'),
+  fastmail: phrase('To use Fastmail with Dispatch, make an app password in Fastmail’s settings, under Privacy & Security.'),
+  gmx: phrase('To use GMX with Dispatch, turn on IMAP in GMX’s mail settings, under POP3 & IMAP.'),
+  webde: phrase('To use WEB.DE with Dispatch, turn on IMAP in WEB.DE’s mail settings, under POP3/IMAP.'),
 }
 
 const hostIdOf = (host: string | undefined) => (Object.keys(HOSTS) as HostId[]).find((id) => HOSTS[id].imap.includes(host?.trim().toLowerCase() ?? ''))
@@ -83,7 +83,7 @@ export function loginError(error: { code?: string; message?: string; authenticat
   const errorText = `${error.code ?? ''} ${error.message ?? ''}`
   const words = (text: string, servers = false) => Object.assign(new Error(computer(text)), { servers })
   if (error.authenticationFailed || error.code === 'EAUTH') {
-    const hint = passwordNote(account.imap.host)?.note ?? t('Check it, and the username under Server settings; some hosts take an app password for mail apps.')
+    const hint = passwordNote(account.imap.host)?.note ?? t('Check it and the username under Server settings. Some hosts need an app password.')
     return words(t('{host} did not take the password for {user}. {hint}', { host, user: loginOf(account), hint }))
   }
   if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(errorText)) return words(t('There is no {name} server {host}, or this Mac is offline. Check its name under Server settings.', { name, host }), true)

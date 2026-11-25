@@ -25,7 +25,7 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   await back()
   await lookUp('nora@icloud.com')
   seen.push(`icloud → ${service()}; guide: ${$('.app-password h3')?.textContent}`)
-  await say('…iCloud, saying it takes an app password…', 2600)
+  await say('…iCloud, saying it needs an app password…', 2600)
   await back()
   await lookUp('nora@test.local')
   seen.push(`test.local → ${service()}`)

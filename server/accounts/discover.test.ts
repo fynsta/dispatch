@@ -142,7 +142,7 @@ describe('passwordNote', () => {
     expect(passwordNote('imap.mail.me.com')).toEqual({ note: expect.stringContaining('app-specific password'), url: 'https://account.apple.com/', appPassword: true })
     expect(passwordNote('imap.mail.yahoo.com')?.appPassword).toBe(true)
     expect(passwordNote('imap.gmx.net')?.appPassword).toBeUndefined()
-    expect(passwordNote(' IMAP.GMX.NET ')?.note).toContain('IMAP is turned on')
+    expect(passwordNote(' IMAP.GMX.NET ')?.note).toContain('turn on IMAP')
     expect(passwordNote('imap.example.com')).toBeNull()
   })
 
@@ -160,11 +160,11 @@ describe('loginError', () => {
 
   it('says a refused password in words', () => {
     expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), account, 'imap')).toMatchObject({
-      message: 'imap.example.com did not take the password for me@example.com. Check it, and the username under Server settings; some hosts take an app password for mail apps.',
+      message: 'imap.example.com did not take the password for me@example.com. Check it and the username under Server settings. Some hosts need an app password.',
       servers: false,
     })
     const icloud = { ...account, email: 'me@icloud.com', imap: { host: 'imap.mail.me.com', port: 993 }, smtp: { host: 'smtp.mail.me.com', port: 587 } }
-    expect(loginError(said({ message: 'Invalid login', code: 'EAUTH' }), icloud, 'smtp').message).toMatch(/^smtp\.mail\.me\.com did not take the password for me@icloud\.com\. iCloud takes an app-specific password/)
+    expect(loginError(said({ message: 'Invalid login', code: 'EAUTH' }), icloud, 'smtp').message).toMatch(/^smtp\.mail\.me\.com did not take the password for me@icloud\.com\. To use iCloud with Dispatch, make an app-specific password/)
   })
 
   it('points at the server settings for a server that is not there', () => {
@@ -190,10 +190,10 @@ describe('loginError', () => {
     setLanguage('de')
     const gmx = { ...account, email: 'me@gmx.de', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } }
     expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), gmx, 'imap').message).toBe(
-      'imap.gmx.net hat das Passwort für me@gmx.de nicht angenommen. GMX lässt Mail-Apps herein, sobald IMAP eingeschaltet ist: in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“.',
+      'imap.gmx.net hat das Passwort für me@gmx.de nicht angenommen. Um GMX mit Dispatch zu nutzen, schalte IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ ein.',
     )
     expect(loginError(said({ code: 'ENOTFOUND' }), account, 'imap').message).toMatch(/^Es gibt keinen IMAP-Server imap\.example\.com, oder diese[rm]? (Mac|Computer) ist offline\./)
-    expect(passwordNote('imap.mail.yahoo.com')?.note).toMatch(/^Yahoo nimmt hier ein App-Passwort/)
+    expect(passwordNote('imap.mail.yahoo.com')?.note).toMatch(/^Um Yahoo mit Dispatch zu nutzen, erstelle ein App-Passwort/)
     await expect(discover('nobody')).rejects.toThrow('Gib deine vollständige E-Mail-Adresse ein.')
   })
 
