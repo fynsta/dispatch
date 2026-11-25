@@ -111,16 +111,25 @@ export async function folders(account: MailAccount): Promise<Folder[]> {
 let listedOtherwise: (accountId: string) => void = () => {}
 export const onFoldersChanged = (changed: (accountId: string) => void) => (listedOtherwise = changed)
 
-const relisting: Set<string> = new Set()
+const askedAgainWhileRelisting: Map<string, boolean> = new Map()
 
 export async function shownFolders(account: MailAccount): Promise<Folder[]> {
   const kept = lastListed(account)
   if (!kept) return folders(account)
-  if (!relisting.has(account.id)) {
-    relisting.add(account.id)
-    folders(account).catch(() => {}).finally(() => relisting.delete(account.id))
-  }
+  relist(account)
   return kept
+}
+
+function relist(account: MailAccount) {
+  if (askedAgainWhileRelisting.has(account.id)) return void askedAgainWhileRelisting.set(account.id, true)
+  askedAgainWhileRelisting.set(account.id, false)
+  folders(account)
+    .catch(() => {})
+    .finally(() => {
+      const again = askedAgainWhileRelisting.get(account.id)
+      askedAgainWhileRelisting.delete(account.id)
+      if (again) relist(account)
+    })
 }
 
 export const graphMissing: Map<string, number> = new Map()
