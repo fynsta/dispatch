@@ -163,13 +163,13 @@ export const GERMAN = {
     'Um AOL mit Dispatch zu nutzen, erstelle ein App-Passwort in den Sicherheitseinstellungen deines AOL-Kontos.',
   'To use Fastmail with Dispatch, make an app password in Fastmail’s settings, under Privacy & Security.':
     'Um Fastmail mit Dispatch zu nutzen, erstelle ein App-Passwort in den Einstellungen von Fastmail unter „Privacy & Security“.',
-  'Check it, and that IMAP is turned on in GMX’s mail settings, under POP3 & IMAP.':
-    'Prüfe es und ob IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ eingeschaltet ist.',
-  'Check it, and that IMAP is turned on in WEB.DE’s mail settings, under POP3/IMAP.':
-    'Prüfe es und ob IMAP in den E-Mail-Einstellungen von WEB.DE unter „POP3/IMAP“ eingeschaltet ist.',
+  'Make sure that IMAP is turned on in GMX’s mail settings, under POP3 & IMAP.':
+    'Stelle sicher, dass IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ eingeschaltet ist.',
+  'Make sure that IMAP is turned on in WEB.DE’s mail settings, under POP3/IMAP.':
+    'Stelle sicher, dass IMAP in den E-Mail-Einstellungen von WEB.DE unter „POP3/IMAP“ eingeschaltet ist.',
   'Check it and the username under Server settings. Some hosts need an app password.':
     'Prüfe es und den Benutzernamen unter „Servereinstellungen“. Manche Anbieter brauchen ein App-Passwort.',
-  '{host} did not take the password for {user}. {hint}': '{host} hat das Passwort für {user} nicht angenommen. {hint}',
+  '{host} did not accept the password for {user}. {hint}': '{host} hat das Passwort für {user} nicht angenommen. {hint}',
   'There is no {name} server {host}, or this Mac is offline. Check its name under Server settings.':
     'Es gibt keinen {name}-Server {host}, oder dieser Mac ist offline. Prüfe seinen Namen unter „Servereinstellungen“.',
   '{host} shows a certificate this Mac doesn’t trust, so Dispatch won’t send it the password. Check the {name} server’s name under Server settings.':

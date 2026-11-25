@@ -246,7 +246,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   }, [serversWrong])
   const { note, service } = step.discovery
   const hostName = service?.name ?? t('This host')
-  const app = note?.appPassword && service ? APP_PASSWORDS[service.id] : undefined
+  const app = note && service ? APP_PASSWORDS[service.id] : undefined
   const notAppPassword = Boolean(app && blurred && password.trim() && !app.shape.test(password.trim()))
   const link = note?.url && (
     <a href={note.url} target="_blank" rel="noreferrer">
@@ -274,7 +274,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
         <span>{t('Your name, as recipients see it')}</span>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      {note?.appPassword && (
+      {note && (
         <section className="app-password" aria-label={t('Which password')}>
           <h3>{app ? t(app.heading) : t('{service} needs an app password, not your usual one', { service: hostName })}</h3>
           <p>
@@ -295,7 +295,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
         </section>
       )}
       <label className="stacked">
-        <span>{app ? t(app.name) : note?.appPassword ? t('App password') : t('Password')}</span>
+        <span>{app ? t(app.name) : note ? t('App password') : t('Password')}</span>
         <input
           type="password"
           value={password}
@@ -306,12 +306,6 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
         />
       </label>
       {notAppPassword && app && <p className="small password-warning">{t('That isn’t an app-specific password: four groups of four letters, like {example}.', { example: app.example })}</p>}
-      {note && !note.appPassword && (
-        <p className="muted small password-note">
-          {note.note}
-          {link && <> {link}</>}
-        </p>
-      )}
       <details open={serversShown} onToggle={(e) => setServersShown(e.currentTarget.open)}>
         <summary>{step.discovery.found ? t('Server settings (found automatically)') : t('Server settings — check them against your provider’s help page')}</summary>
         {server(imap, setImap, 'IMAP')}

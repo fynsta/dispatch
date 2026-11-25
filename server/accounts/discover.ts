@@ -59,8 +59,8 @@ const NOTES: Record<HostId, string> = {
   yahoo: phrase('To use Yahoo with Dispatch, make an app password in your Yahoo account’s security settings.'),
   aol: phrase('To use AOL with Dispatch, make an app password in your AOL account’s security settings.'),
   fastmail: phrase('To use Fastmail with Dispatch, make an app password in Fastmail’s settings, under Privacy & Security.'),
-  gmx: phrase('Check it, and that IMAP is turned on in GMX’s mail settings, under POP3 & IMAP.'),
-  webde: phrase('Check it, and that IMAP is turned on in WEB.DE’s mail settings, under POP3/IMAP.'),
+  gmx: phrase('Make sure that IMAP is turned on in GMX’s mail settings, under POP3 & IMAP.'),
+  webde: phrase('Make sure that IMAP is turned on in WEB.DE’s mail settings, under POP3/IMAP.'),
 }
 
 const hostIdOf = (host: string | undefined) => (Object.keys(HOSTS) as HostId[]).find((id) => HOSTS[id].imap.includes(host?.trim().toLowerCase() ?? ''))
@@ -85,7 +85,7 @@ export function loginError(error: { code?: string; message?: string; authenticat
   if (error.authenticationFailed || error.code === 'EAUTH') {
     const id = hostIdOf(account.imap.host)
     const hint = id ? t(NOTES[id]) : t('Check it and the username under Server settings. Some hosts need an app password.')
-    return words(t('{host} did not take the password for {user}. {hint}', { host, user: loginOf(account), hint }))
+    return words(t('{host} did not accept the password for {user}. {hint}', { host, user: loginOf(account), hint }))
   }
   if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(errorText)) return words(t('There is no {name} server {host}, or this Mac is offline. Check its name under Server settings.', { name, host }), true)
   if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME/.test(errorText))

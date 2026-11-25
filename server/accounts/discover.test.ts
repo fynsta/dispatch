@@ -159,11 +159,11 @@ describe('loginError', () => {
 
   it('says a refused password in words', () => {
     expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), account, 'imap')).toMatchObject({
-      message: 'imap.example.com did not take the password for me@example.com. Check it and the username under Server settings. Some hosts need an app password.',
+      message: 'imap.example.com did not accept the password for me@example.com. Check it and the username under Server settings. Some hosts need an app password.',
       servers: false,
     })
     const icloud = { ...account, email: 'me@icloud.com', imap: { host: 'imap.mail.me.com', port: 993 }, smtp: { host: 'smtp.mail.me.com', port: 587 } }
-    expect(loginError(said({ message: 'Invalid login', code: 'EAUTH' }), icloud, 'smtp').message).toMatch(/^smtp\.mail\.me\.com did not take the password for me@icloud\.com\. To use iCloud with Dispatch, make an app-specific password/)
+    expect(loginError(said({ message: 'Invalid login', code: 'EAUTH' }), icloud, 'smtp').message).toMatch(/^smtp\.mail\.me\.com did not accept the password for me@icloud\.com\. To use iCloud with Dispatch, make an app-specific password/)
   })
 
   it('points at the server settings for a server that is not there', () => {
@@ -189,7 +189,7 @@ describe('loginError', () => {
     setLanguage('de')
     const gmx = { ...account, email: 'me@gmx.de', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } }
     expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), gmx, 'imap').message).toBe(
-      'imap.gmx.net hat das Passwort für me@gmx.de nicht angenommen. Prüfe es und ob IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ eingeschaltet ist.',
+      'imap.gmx.net hat das Passwort für me@gmx.de nicht angenommen. Stelle sicher, dass IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ eingeschaltet ist.',
     )
     expect(loginError(said({ code: 'ENOTFOUND' }), account, 'imap').message).toMatch(/^Es gibt keinen IMAP-Server imap\.example\.com, oder diese[rm]? (Mac|Computer) ist offline\./)
     expect(appPasswordNote('imap.mail.yahoo.com')?.note).toMatch(/^Um Yahoo mit Dispatch zu nutzen, erstelle ein App-Passwort/)

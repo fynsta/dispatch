@@ -393,7 +393,7 @@ describe('accounts', () => {
     mail.verify.mockRejectedValue(Object.assign(new Error('Command failed'), { authenticationFailed: true }))
     const { status, body } = await api('accounts', { email: 'me@example.com', password: 'wrong', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     expect(status).toBe(400)
-    expect(body).toEqual({ error: expect.stringMatching(/^imap\.example\.com did not take the password for me@example\.com\./), servers: false })
+    expect(body).toEqual({ error: expect.stringMatching(/^imap\.example\.com did not accept the password for me@example\.com\./), servers: false })
     expect(smtp.verify).not.toHaveBeenCalled()
     expect(listAccounts()).toEqual([])
     expect(dataFile('secrets.json')).toBeUndefined()
@@ -404,7 +404,7 @@ describe('accounts', () => {
     await api('settings', { language: 'de' })
     const { body } = await api('accounts', { email: 'me@gmx.de', password: 'wrong', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } })
     await api('settings', { language: 'en' })
-    expect(body.error).toMatch(/^imap\.gmx\.net hat das Passwort für me@gmx\.de nicht angenommen\. Prüfe es und ob IMAP/)
+    expect(body.error).toMatch(/^imap\.gmx\.net hat das Passwort für me@gmx\.de nicht angenommen\. Stelle sicher, dass IMAP/)
   })
 
   it('adds nothing when the SMTP server does not answer', async () => {

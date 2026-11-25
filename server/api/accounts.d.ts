@@ -45,15 +45,15 @@ export type Server = { host: string; port: number }
 export type HostService = { id: HostId; name: string }
 /**
  * How to sign in to an address: Google, Microsoft, or a password plus the servers found for it (`found`: from
- * Thunderbird's provider database, not guessed). `note` says what the host requires instead of the usual password
- * (e.g. an app password, `appPassword`) and where to create it. `service` is the host's identity, if known.
+ * Thunderbird's provider database, not guessed). `note`, for a host that needs an app password in place of the usual
+ * one, says where to make it. `service` is the host's identity, if known.
  */
 export type Discovery = {
   kind: Account['kind']
   imap: Server
   smtp: Server
   found?: boolean
-  note?: { note: string; url?: string; appPassword?: boolean }
+  note?: { note: string; url?: string }
   service?: HostService
 }
 /** A password account to add: its servers and login. */

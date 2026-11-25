@@ -595,14 +595,6 @@
   padding: 7px var(--s4);
 }
 
-.password-note {
-  margin: calc(-1 * var(--s1)) 0 var(--s3);
-}
-
-.password-note a {
-  color: var(--accent);
-}
-
 .app-password {
   margin-top: var(--s4);
   padding: var(--s3) var(--s4);

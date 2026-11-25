@@ -183,19 +183,19 @@ describe('adding the first account', () => {
     expect(container.querySelector('details')).toHaveAttribute('open')
   })
 
-  it('says what the host takes in place of the password', async () => {
-    const note = { note: 'To use GMX with Dispatch, turn on IMAP.', url: 'https://www.gmx.net/' }
-    serve({ 'POST /api/discover': () => ({ body: { ...found, note } }) })
+  it('says where to make an app password', async () => {
+    const note = { note: 'To use Yahoo with Dispatch, make an app password.', url: 'https://login.yahoo.com/account/security' }
+    serve({ 'POST /api/discover': () => ({ body: { ...found, note, service: { id: 'yahoo', name: 'Yahoo' } } }) })
     const user = userEvent.setup()
     render(<Accounts accounts={[]} onChanged={() => {}} />)
-    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@gmx.net{Enter}')
-    expect(await screen.findByText(/To use GMX with Dispatch, turn on IMAP\./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open www.gmx.net' })).toHaveAttribute('href', 'https://www.gmx.net/')
-    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@yahoo.com{Enter}')
+    expect(await screen.findByText('To use Yahoo with Dispatch, make an app password.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open login.yahoo.com' })).toHaveAttribute('href', 'https://login.yahoo.com/account/security')
+    expect(screen.getByLabelText('App password')).toBeInTheDocument()
   })
 
   it('asks iCloud for an app-specific password', async () => {
-    const note = { note: 'To use iCloud with Dispatch, make an app-specific password.', url: 'https://account.apple.com/', appPassword: true }
+    const note = { note: 'To use iCloud with Dispatch, make an app-specific password.', url: 'https://account.apple.com/' }
     serve({ 'POST /api/discover': () => ({ body: { ...found, note, service: { id: 'icloud', name: 'iCloud' } } }) })
     const user = userEvent.setup()
     render(<Accounts accounts={[]} onChanged={() => {}} />)
