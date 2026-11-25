@@ -30,7 +30,7 @@ beforeEach(() => {
   sent = []
   vi.stubGlobal('fetch', fetch)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => (vi.unstubAllGlobals(), fetch.mockReset()))
 
 const replyState = (value = {}): AutoReplyState => ({
   where: 'google',
@@ -165,5 +165,25 @@ describe('NewFilterSheet', () => {
       { accountId: 'p', rule: { when: { subject: 'Invoice' }, then: { folder: 'Receipts' } } },
       { accountId: 'm', rule: { when: { subject: 'Invoice' }, then: { folder: 'Receipts' } } },
     ])
+  })
+
+  it('keeps a whole search where the host filters by one, and labels mail', async () => {
+    answers['GET filters'] = { where: 'google', when: ['from', 'to', 'subject', 'search', 'unless', 'attachment'], then: ['folder', 'label', 'archive', 'read', 'star', 'trash'], rules: [], foreign: [] }
+    const onSaved = vi.fn()
+    render(<NewFilterSheet accounts={[gmail]} folders={{ g: folders }} query="from:shop OR from:store -draft in:inbox" onSaved={onSaved} onClose={() => {}} />)
+    expect(await screen.findByLabelText('Matches the search')).toHaveValue('from:shop OR from:store -draft')
+    expect(screen.getByText('From the search “from:shop OR from:store -draft in:inbox”. A filter can’t be for in:inbox, so it leaves that out.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Doesn’t have any of'), { target: { value: 'refund' } })
+    fireEvent.change(screen.getByLabelText('Label it'), { target: { value: 'Receipts' } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add filter' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(1))
+    expect(sent.find((s) => s.key === 'POST filters')?.body).toEqual({ accountId: 'g', rule: { when: { search: 'from:shop OR from:store -draft', unless: 'refund' }, then: { label: 'Receipts' } } })
+  })
+
+  it('takes the words a search leaves out as what mail must not have', async () => {
+    answers['GET filters'] = { ...caps('microsoft', ['folder', 'read']), when: ['from', 'to', 'subject', 'words', 'unless', 'attachment'] }
+    render(<NewFilterSheet accounts={[imap]} folders={{ p: folders }} query="budget -draft" onSaved={() => {}} onClose={() => {}} />)
+    expect(await screen.findByLabelText('Has the words')).toHaveValue('budget')
+    expect(screen.getByLabelText('Doesn’t have any of')).toHaveValue('draft')
   })
 })

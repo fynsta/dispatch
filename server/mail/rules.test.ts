@@ -8,7 +8,7 @@ describe('matches', () => {
   it('matches every part a filter names, in any case', () => {
     expect(matches({ when: { from: 'SHOP.com', subject: 'order' } }, m)).toBe(true)
     expect(matches({ when: { from: 'anna', to: 'team' } }, m)).toBe(true)
-    expect(matches({ when: { words: 'buying', attachment: true } }, m)).toBe(true)
+    expect(matches({ when: { search: 'buying', attachment: true } }, m)).toBe(true)
     expect(matches({ when: { from: 'anna', subject: 'invoice' } }, m)).toBe(false)
     expect(matches({ when: { attachment: true } }, message(2))).toBe(false)
   })
@@ -19,8 +19,20 @@ describe('matches', () => {
     expect(matches({ when: { from: 'MUELLER' } }, big)).toBe(true)
     expect(matches({ when: { from: 'jurgen' } }, big)).toBe(true)
     expect(matches({ when: { subject: 'strase' } }, big)).toBe(false)
-    expect(matches({ when: { words: 'thanks order' } }, m)).toBe(true)
-    expect(matches({ when: { words: '"buying thanks"' } }, m)).toBe(false)
+    expect(matches({ when: { search: 'thanks order' } }, m)).toBe(true)
+    expect(matches({ when: { search: '"buying thanks"' } }, m)).toBe(false)
+  })
+
+  it('matches a whole search', () => {
+    expect(matches({ when: { search: 'from:bob OR from:anna -invoice is:unread' } }, m)).toBe(true)
+    expect(matches({ when: { search: 'from:bob OR from:anna -invoice is:unread' } }, { ...m, seen: true })).toBe(false)
+    expect(matches({ when: { search: 'from:bob OR from:carl' } }, m)).toBe(false)
+  })
+
+  it('leaves out mail with any of the words it must not have', () => {
+    expect(matches({ when: { from: 'anna', unless: 'invoice "old copy"' } }, m)).toBe(true)
+    expect(matches({ when: { from: 'anna', unless: 'invoice buying' } }, m)).toBe(false)
+    expect(matches({ when: { from: 'anna', unless: '"your order"' } }, m)).toBe(false)
   })
 
   it('matches a sender’s whole address only, in any case', () => {

@@ -354,9 +354,13 @@ export type Audience = 'all' | 'contacts' | 'organisation'
 export type AutoReply = { enabled: boolean; subject: string; text: string; start: string | null; end: string | null; audience: Audience }
 /** What the account's host supports for auto-replies, and the current one; null when it supports none. */
 export type AutoReplyState = { where: Keeper; audiences: Audience[]; schedule: boolean; value: AutoReply } | null
-/** `from` matches a sender's address or name containing the words; `sender` matches exactly that address (as a block saves it). */
-export type FilterWhen = { from?: string; sender?: string; to?: string; subject?: string; words?: string; attachment?: boolean }
-export type FilterThen = { folder?: string; archive?: boolean; read?: boolean; star?: boolean; trash?: boolean }
+/**
+ * `from` matches a sender's address or name containing the words; `sender` matches exactly that address (as a block saves it).
+ * `unless` is words none of which the mail may have. `search` is a whole search, as typed in Dispatch, for hosts that filter by one.
+ */
+export type FilterWhen = { from?: string; sender?: string; to?: string; subject?: string; words?: string; search?: string; unless?: string; attachment?: boolean }
+/** `folder` moves the mail there; `label` adds a Gmail label and leaves it in the inbox. */
+export type FilterThen = { folder?: string; label?: string; archive?: boolean; read?: boolean; star?: boolean; trash?: boolean }
 export type Filter = { id: string; when: FilterWhen; then: FilterThen }
 /** The account's filters, what its host lets them do, and filters made elsewhere that can only be shown as text. */
 export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof FilterThen)[]; rules: Filter[]; foreign: { id: string; description: string }[] }

@@ -1,5 +1,5 @@
 import { readData, writeData } from '../files.ts'
-import { matches as matchesQuery, matchesWords } from '../query.ts'
+import { matches as matchesQuery, matchesWords, tokens } from '../query.ts'
 import { handOver } from '../link.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Rule } from './mailbox.ts'
@@ -20,11 +20,12 @@ const term = (key: string, value: string | undefined) => (value ? `${key}:"${val
 
 export function matches({ when }: Pick<Rule, 'when'>, m: Message) {
   const sender = (m.from?.address ?? '').toLowerCase()
+  const text = `${m.subject} ${m.snippet}`
   return (
-    matchesQuery([term('from', when.from), term('to', when.to), term('subject', when.subject), when.attachment ? 'has:attachment' : ''].join(' '), m) &&
+    matchesQuery([term('from', when.from), term('to', when.to), term('subject', when.subject), when.attachment ? 'has:attachment' : '', when.search ?? ''].join(' '), m) &&
     (!when.sender || sender === when.sender.toLowerCase()) &&
     (!when.senders || when.senders.includes(sender)) &&
-    (!when.words || matchesWords(`${m.subject} ${m.snippet}`, when.words))
+    (!when.unless || !tokens(when.unless).some((token) => matchesWords(text, token.raw)))
   )
 }
 

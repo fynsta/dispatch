@@ -1,4 +1,4 @@
-import { tokens } from '../query.ts'
+import { clauses, tokens, type Token } from '../query.ts'
 import type { Filter, FilterWhen } from '../api/mail.js'
 
 type Said = (text: string, values?: Record<string, unknown>) => string
@@ -15,10 +15,13 @@ export function describeFilter(
     when.to && t('to {who}', { who: when.to }),
     when.subject && t('subject “{words}”', { words: when.subject }),
     when.words && t('with “{words}”', { words: when.words }),
+    when.search && t('matching “{search}”', { search: when.search }),
+    when.unless && t('without “{words}”', { words: when.unless }),
     when.attachment && t('with attachments'),
   ].filter(Boolean)
   const does = [
     then.folder && t('move to {folder}', { folder: folderName(then.folder) }),
+    then.label && t('label {label}', { label: folderName(then.label) }),
     then.archive && t('archive'),
     then.trash && t('delete'),
     then.spam && t('mark as spam'),
@@ -28,19 +31,42 @@ export function describeFilter(
   return t('Mail {which} → {does}', { which: which.join(', '), does: does.join(', ') })
 }
 
-export function filterOf(query: string): { when: FilterWhen; left: string[] } {
+const aboutArriving = ({ key, value }: Token) => key !== 'in' && !(key === 'has' && /^tasks?$/i.test(value)) && !(key === 'is' && /^(done|open)$/i.test(value))
+
+export function filterOf(query: string, { whole = false } = {}): { when: FilterWhen; left: string[] } {
+  return whole ? wholeFilterOf(query) : fieldsOf(query)
+}
+
+function wholeFilterOf(query: string) {
+  const left = tokens(query).filter((token) => !aboutArriving(token)).map((token) => token.raw)
+  const search = clauses(query)
+    .map((group) => group.filter((token) => aboutArriving(token) && token.raw !== 'OR').map((token) => token.raw).join(' OR '))
+    .filter(Boolean)
+    .join(' ')
+  return { when: search ? { search } : {}, left }
+}
+
+function fieldsOf(query: string) {
   const when: FilterWhen = {}
   const words: string[] = []
+  const unless: string[] = []
   const left: string[] = []
   for (const { negated, key, value, raw } of tokens(query)) {
-    if (negated || raw === 'OR') left.push(raw)
+    if (negated && !key) unless.push(raw.slice(1))
+    else if (negated || raw === 'OR') left.push(raw)
     else if (!key) words.push(raw)
     else if ((key === 'from' || key === 'to' || key === 'subject') && !when[key]) when[key] = value
     else if (key === 'has' && /^attachments?$/i.test(value)) when.attachment = true
     else left.push(raw)
   }
   if (words.length) when.words = words.join(' ')
+  if (unless.length) when.unless = unless.join(' ')
   return { when, left }
 }
 
-export const termOf = (key: keyof FilterWhen, when: FilterWhen) => (key === 'attachment' ? 'has:attachment' : key === 'words' ? String(when.words) : `${key}:${when[key]}`)
+export function termOf(key: keyof FilterWhen, when: FilterWhen) {
+  if (key === 'attachment') return 'has:attachment'
+  if (key === 'words' || key === 'search') return String(when[key])
+  if (key === 'unless') return tokens(String(when.unless)).map((token) => `-${token.raw}`).join(' ')
+  return `${key}:${when[key]}`
+}

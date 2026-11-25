@@ -62,7 +62,7 @@ describe('capabilities', () => {
   it('keeps filters in Dispatch where the host takes no Sieve', async () => {
     expect(await mailbox.capabilities(account('password', 'me@example.com'))).toEqual({
       autoReply: null,
-      filters: { where: 'dispatch', when: ['from', 'to', 'subject', 'words', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'] },
+      filters: { where: 'dispatch', when: ['from', 'to', 'subject', 'search', 'unless', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'] },
     })
   })
 
@@ -72,6 +72,17 @@ describe('capabilities', () => {
       autoReply: { where: 'sieve', audiences: ['all', 'organisation'], schedule: false },
       filters: { where: 'sieve', when: ['from', 'to', 'subject', 'attachment'], then: ['folder', 'archive', 'trash'] },
     })
+  })
+
+  it('filters Gmail by a whole search and adds its labels, and others by words', async () => {
+    expect((await mailbox.capabilities(account('google', 'me@gmail.com'))).filters).toEqual({
+      where: 'google',
+      when: ['from', 'to', 'subject', 'search', 'unless', 'attachment'],
+      then: ['folder', 'label', 'archive', 'read', 'star', 'trash'],
+    })
+    expect((await mailbox.capabilities(account('microsoft', 'me@company.com'))).filters.when).toEqual(['from', 'to', 'subject', 'words', 'unless', 'attachment'])
+    vi.mocked(sieve.available).mockResolvedValueOnce({ extensions: ['fileinto', 'body'] })
+    expect((await mailbox.capabilities(account('password', 'me@example.com'))).filters.when).toEqual(['from', 'to', 'subject', 'words', 'unless', 'attachment'])
   })
 
   it('offers personal Gmail and Outlook no organisation to reply to alone', async () => {
@@ -224,6 +235,12 @@ describe('sieveScript', () => {
     expect(text).toContain('if allof (address :all :is "from" "anne@company.com") {\n  fileinto "Trash";\n}')
   })
 
+  it('leaves out mail with any of the words it must not have', () => {
+    const text = mailbox.sieveScript({ rules: [{ id: 'r1', when: { from: 'shop', unless: 'draft "old copy"' }, then: { read: true } }] }, options)
+    expect(text).toContain('if allof (header :contains "from" "shop", not anyof (header :contains "subject" "draft", body :text :contains "draft", header :contains "subject" "old copy", body :text :contains "old copy")) {')
+    expect(text).toContain('"body"')
+  })
+
   it('needs the extensions it uses', () => {
     expect(() => mailbox.sieveScript({ rules: [{ when: { words: 'x' }, then: { read: true } }] }, { extensions: ['imap4flags'] })).toThrow('lacks body')
   })
@@ -240,17 +257,38 @@ describe('filters', () => {
         { id: 'f2', criteria: { from: 'boss' }, action: { addLabelIds: ['STARRED'] } },
         { id: 'f3', criteria: { from: 'x', size: 100 }, action: { forward: 'me@else.com' } },
         { id: 'f4', criteria: { from: 'y' }, action: { addLabelIds: ['Label_1'] } },
+        { id: 'f5', criteria: { query: 'from:a OR from:b', negatedQuery: '{draft "old copy"}' }, action: { removeLabelIds: ['UNREAD'] } },
       ],
     }
     const found = await mailbox.filters(account('google', 'me@gmail.com'))
     expect(found.rules).toEqual([
       { id: 'f1', when: { from: 'shop.com' }, then: { folder: 'Receipts', read: true } },
       { id: 'f2', when: { from: 'boss' }, then: { star: true } },
+      { id: 'f4', when: { from: 'y' }, then: { label: 'Receipts' } },
+      { id: 'f5', when: { search: 'from:a OR from:b', unless: 'draft "old copy"' }, then: { read: true } },
     ])
-    expect(found.foreign).toEqual([
-      { id: 'f3', description: 'from: x, size: 100 → forward to me@else.com' },
-      { id: 'f4', description: 'from: y → add Receipts' },
-    ])
+    expect(found.foreign).toEqual([{ id: 'f3', description: 'from: x, size: 100 → forward to me@else.com' }])
+  })
+
+  it('gives Gmail the search as Gmail reads it, what mail must not have, and the label', async () => {
+    routes['GET labels'] = labels
+    routes['POST settings/filters'] = { id: 'f9' }
+    routes['GET settings/filters'] = { filter: [] }
+    await mailbox.saveFilter(account('google', 'me@gmail.com'), { when: { search: 'with:anna is:bulk', unless: 'draft "old copy"' }, then: { label: 'Receipts', read: true } })
+    expect(calls.find((c) => c.key === 'POST settings/filters').body).toEqual({
+      criteria: { query: '{from:anna to:anna cc:anna} {category:promotions category:updates category:forums}', negatedQuery: '{draft "old copy"}' },
+      action: { addLabelIds: ['Label_1'], removeLabelIds: ['UNREAD'] },
+    })
+  })
+
+  it('moves mail labelled and archived to the label', async () => {
+    routes['GET labels'] = labels
+    routes['POST settings/filters'] = { id: 'f9' }
+    routes['GET settings/filters'] = { filter: [] }
+    const a = account('google', 'me@gmail.com')
+    await mailbox.saveFilter(a, { when: { from: 'shop' }, then: { label: 'Receipts', archive: true } })
+    expect(calls.find((c) => c.key === 'POST settings/filters').body.action).toEqual({ addLabelIds: ['Label_1'], removeLabelIds: ['INBOX'] })
+    await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { label: 'Sent' } })).rejects.toThrow('A filter labels mail with a label of your own.')
   })
 
   it('changes a Gmail filter by making a new one', async () => {
@@ -305,14 +343,20 @@ describe('filters', () => {
         { id: 'r1', displayName: 'x', conditions: { senderContains: ['news'] }, actions: { moveToFolder: 'sub', stopProcessingRules: true } },
         { id: 'r2', displayName: 'y', conditions: { subjectContains: ['Invoice'], hasAttachments: true }, actions: { moveToFolder: 'ar', markAsRead: true } },
         { id: 'r3', displayName: 'Forward to my phone', conditions: { senderContains: ['boss'] }, actions: { forwardTo: [{ emailAddress: { address: 'p@x' } }] } },
+        { id: 'r4', displayName: 'z', conditions: { senderContains: ['shop'] }, exceptions: { bodyOrSubjectContains: ['draft', 'old copy'] }, actions: { markAsRead: true } },
+        { id: 'r5', displayName: 'Not from the boss', conditions: { senderContains: ['shop'] }, exceptions: { senderContains: ['boss'] }, actions: { markAsRead: true } },
       ],
     }
     const found = await mailbox.filters(account('microsoft', 'me@company.com'))
     expect(found.rules).toEqual([
       { id: 'r1', when: { from: 'news' }, then: { folder: 'INBOX/Newsletters' } },
       { id: 'r2', when: { subject: 'Invoice', attachment: true }, then: { archive: true, read: true } },
+      { id: 'r4', when: { from: 'shop', unless: 'draft "old copy"' }, then: { read: true } },
     ])
-    expect(found.foreign).toEqual([{ id: 'r3', description: 'Forward to my phone' }])
+    expect(found.foreign).toEqual([
+      { id: 'r3', description: 'Forward to my phone' },
+      { id: 'r5', description: 'Not from the boss' },
+    ])
   })
 
   it('adds an Outlook rule after the others', async () => {
@@ -322,12 +366,13 @@ describe('filters', () => {
     routes['GET me/mailFolders'] = { value: [{ id: 'w', displayName: 'Work', childFolderCount: 0 }] }
     routes['GET me/mailFolders/inbox/messageRules'] = { value: [{ id: 'r1', sequence: 3 }] }
     routes['POST me/mailFolders/inbox/messageRules'] = {}
-    await mailbox.saveFilter(account('microsoft', 'me@company.com'), { when: { to: 'team' }, then: { folder: 'Work', star: true } })
+    await mailbox.saveFilter(account('microsoft', 'me@company.com'), { when: { to: 'team', unless: 'draft "old copy"' }, then: { folder: 'Work', star: true } })
     expect(calls.find((c) => c.key === 'POST me/mailFolders/inbox/messageRules').body).toEqual({
-      displayName: 'Mail to team → move to Work',
+      displayName: 'Mail to team, without “draft "old copy"” → move to Work',
       isEnabled: true,
       sequence: 4,
       conditions: { recipientContains: ['team'] },
+      exceptions: { bodyOrSubjectContains: ['draft', 'old copy'] },
       actions: { moveToFolder: 'w' },
     })
   })

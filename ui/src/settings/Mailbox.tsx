@@ -195,6 +195,8 @@ const WHEN_FIELDS = [
   { key: 'to', label: phrase('To or Cc'), placeholder: phrase('team@example.com') },
   { key: 'subject', label: phrase('Subject has'), placeholder: phrase('Invoice') },
   { key: 'words', label: phrase('Has the words'), placeholder: phrase('unsubscribe') },
+  { key: 'search', label: phrase('Matches the search'), placeholder: phrase('from:shop.com OR has:attachment') },
+  { key: 'unless', label: phrase('Doesn’t have any of'), placeholder: phrase('refund “order cancelled”') },
 ] as const
 
 const THEN_CHECKS = [
@@ -223,6 +225,11 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
 }) {
   const setWhen = (change: Partial<FilterWhen>) => onChange({ ...draft, when: { ...draft.when, ...change } })
   const setThen = (change: Partial<FilterThen>) => onChange({ ...draft, then: { ...draft.then, ...change } })
+  const places = targets.map((path) => (
+    <option key={path} value={path}>
+      {path}
+    </option>
+  ))
   return (
     <form className="filter-edit" onSubmit={(e) => (e.preventDefault(), onSave())}>
       <h3>{t('Mail that is')}</h3>
@@ -244,11 +251,16 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
           <span>{t('Move it to')}</span>
           <select value={draft.then.folder ?? ''} onChange={(e) => setThen({ folder: e.target.value || undefined })} disabled={draft.then.trash}>
             <option value="">{t('Leave it where it is')}</option>
-            {targets.map((path) => (
-              <option key={path} value={path}>
-                {path}
-              </option>
-            ))}
+            {places}
+          </select>
+        </label>
+      )}
+      {then.includes('label') && (
+        <label className="stacked">
+          <span>{t('Label it')}</span>
+          <select value={draft.then.label ?? ''} onChange={(e) => setThen({ label: e.target.value || undefined })} disabled={Boolean(draft.then.folder || draft.then.trash)}>
+            <option value="">{t('No label')}</option>
+            {places}
           </select>
         </label>
       )}
@@ -371,7 +383,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
 }) {
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
   const [start, setStart] = useState(initialQuery ?? '')
-  const [draft, setDraft] = useState<Draft>(() => ({ when: initialQuery ? filterOf(initialQuery).when : {}, then: {} }))
+  const [edited, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Problem[] } | null>(null)
   const [done, setDone] = useState<string[]>([])
 
@@ -383,9 +395,11 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   const when = ready[0].can.when.filter((w) => ready.every((r) => r.can.when.includes(w)))
   const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
-  const fromSearch = start ? filterOf(start) : null
+  const whole = when.includes('search')
+  const fromSearch = start ? filterOf(start, { whole }) : null
+  const draft = edited ?? { when: fromSearch?.when ?? {}, then: {} }
   const leftOut = fromSearch ? [...fromSearch.left, ...(Object.keys(fromSearch.when) as (keyof FilterWhen)[]).filter((key) => !when.includes(key)).map((key) => termOf(key, fromSearch.when))] : []
-  const startFrom = (query: string) => (setStart(query), setDraft({ ...draft, when: query ? filterOf(query).when : {} }))
+  const startFrom = (query: string) => (setStart(query), setDraft({ ...draft, when: query ? filterOf(query, { whole }).when : {} }))
 
   async function save() {
     setSaving({ busy: true })
@@ -406,7 +420,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
 
   return (
     <Sheet title={title} onClose={onClose}>
-      {ready.length > 1 && then.length < THEN_CHECKS.length + 1 && <p className="muted small">{t('It offers what every one of these accounts can do.')}</p>}
+      {ready.some((r) => r.can.then.length > then.length || r.can.when.length > when.length) && <p className="muted small">{t('It offers what every one of these accounts can do.')}</p>}
       {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
       {saving?.problems && <Problems problems={saving.problems} named={accounts.length > 1} onAllowed={() => setSaving(null)} />}
       {searches.length > 0 && (

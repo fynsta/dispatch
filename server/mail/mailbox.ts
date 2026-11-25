@@ -17,6 +17,7 @@ import type { AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen
 import type { Account } from '../accounts/accounts.ts'
 import { describeFilter } from './filterwords.ts'
 import { tokens } from '../query.ts'
+import { forGmail } from './criteria.ts'
 import * as mailFolders from './folders.ts'
 import { ATTACHED } from './messages.ts'
 
@@ -32,31 +33,35 @@ type NewRule = Omit<Rule, 'id'>
 
 export type Keeping = { list: (account: Account) => Promise<Listed>; save: (account: Account, rule: NewRule, id?: string | null) => Promise<string>; remove: (account: Account, id: string) => Promise<unknown> }
 
-const WHEN: (keyof FilterWhen)[] = ['from', 'to', 'subject', 'words', 'attachment']
-const THEN: (keyof FilterThen)[] = ['folder', 'archive', 'read', 'star', 'trash']
+const WHEN: (keyof FilterWhen)[] = ['from', 'to', 'subject', 'words', 'unless', 'attachment']
+const BY_SEARCH = WHEN.map((w) => (w === 'words' ? 'search' : w))
+const THEN: (keyof FilterThen)[] = ['folder', 'label', 'archive', 'read', 'star', 'trash']
+const UNLABELLED = THEN.filter((t) => t !== 'label')
+const KEPT_HERE: FilterCan = { where: 'dispatch', when: BY_SEARCH, then: UNLABELLED }
 const LABELS_TTL = 10 * 60_000
 const SCRIPT = 'dispatch'
 const REPLY_DAYS = 4
 
 export async function capabilities(account: Account): Promise<{ autoReply: ReplyCan | null; filters: FilterCan }> {
   const { keeper } = providerOf(account)
-  if (keeper === 'dispatch') return { autoReply: null, filters: { where: 'dispatch', when: WHEN, then: THEN } }
+  if (keeper === 'dispatch') return { autoReply: null, filters: KEPT_HERE }
   if (keeper !== 'sieve') {
     const { where, audiences, stars } = keeper
+    const gmail = where === 'google'
     return {
       autoReply: { where, audiences: audiences.filter((a) => a !== 'organisation' || organisationOf(account.email)), schedule: true },
-      filters: { where, when: WHEN, then: THEN.filter((t) => t !== 'star' || stars) },
+      filters: { where, when: gmail ? BY_SEARCH : WHEN, then: (gmail ? THEN : UNLABELLED).filter((t) => t !== 'star' || stars) },
     }
   }
   const found = await sieve.available(account)
-  if (!found) return { autoReply: null, filters: { where: 'dispatch', when: WHEN, then: THEN } }
+  if (!found) return { autoReply: null, filters: KEPT_HERE }
   const has = (...names: string[]) => names.every((n) => found.extensions.includes(n))
   return {
     autoReply: has('vacation') ? { where: 'sieve', audiences: ['all', 'organisation'], schedule: has('date', 'relational') } : null,
     filters: {
       where: 'sieve',
-      when: WHEN.filter((w) => w !== 'words' || has('body')),
-      then: THEN.filter((t) => (['read', 'star'].includes(t) ? has('imap4flags') : has('fileinto'))),
+      when: WHEN.filter((w) => !['words', 'unless'].includes(w) || has('body')),
+      then: UNLABELLED.filter((t) => (['read', 'star'].includes(t) ? has('imap4flags') : has('fileinto'))),
     },
   }
 }
@@ -159,20 +164,28 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
     delete when.from
     when.sender = sender
   }
-  const then = Object.fromEntries(can.then.flatMap((k): [string, string | true][] => (k === 'folder' ? (text(rule?.then?.folder) ? [[k, text(rule.then.folder)]] : []) : rule?.then?.[k] ? [[k, true]] : []))) as Rule['then']
+  const named = (k: string) => k === 'folder' || k === 'label'
+  const then = Object.fromEntries(can.then.flatMap((k): [string, string | true][] => (named(k) ? (text(rule?.then?.[k]) ? [[k, text(rule.then[k])]] : []) : rule?.then?.[k] ? [[k, true]] : []))) as Rule['then']
   if (!Object.keys(when).length) throw new Error(t('Say which mail the filter is for.'))
   if (!Object.keys(then).length) throw new Error(t('Say what the filter does with that mail.'))
+  if (then.label && then.archive && !then.folder) then.folder = then.label
   if (then.trash) {
     delete then.folder
     delete then.archive
   }
+  if (then.folder || then.trash) delete then.label
   if (then.folder) {
     delete then.archive
-    const folder = (await mailFolders.folders(account)).find((f) => f.path === then.folder)
-    if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: then.folder }))
-    if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role ?? '')) throw new Error(t('A filter moves mail to a folder of your own, Archive or Trash.'))
+    await ownFolder(account, then.folder, t('A filter moves mail to a folder of your own, Archive or Trash.'))
   }
+  if (then.label) await ownFolder(account, then.label, t('A filter labels mail with a label of your own.'))
   return { when, then }
+}
+
+async function ownFolder(account: Account, path: string, refusal: string) {
+  const folder = (await mailFolders.folders(account)).find((f) => f.path === path)
+  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: path }))
+  if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role ?? '')) throw new Error(refusal)
 }
 
 const ruleOf = (id: string, when: Rule['when'], then: Rule['then']) => ({ id, when, then })
@@ -212,16 +225,21 @@ async function gmailFilters(account: Account): Promise<Listed> {
   return listed(list, (f) => fromGmail(f, byId), (f) => describeGmail(f, byId))
 }
 
-type GmailFilter = { id: string; criteria?: { from?: string; to?: string; subject?: string; query?: string; hasAttachment?: boolean }; action?: { addLabelIds?: string[]; removeLabelIds?: string[]; forward?: string } }
+type GmailFilter = {
+  id: string
+  criteria?: { from?: string; to?: string; subject?: string; query?: string; negatedQuery?: string; hasAttachment?: boolean }
+  action?: { addLabelIds?: string[]; removeLabelIds?: string[]; forward?: string }
+}
 
 function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<string, GmailLabel>) {
-  const KNOWN = ['from', 'to', 'subject', 'query', 'hasAttachment']
+  const KNOWN = ['from', 'to', 'subject', 'query', 'negatedQuery', 'hasAttachment']
   if (Object.keys(criteria).some((k) => !KNOWN.includes(k)) || action.forward) return null
   const when = {
     ...(criteria.from && { from: criteria.from }),
     ...(criteria.to && { to: criteria.to }),
     ...(criteria.subject && { subject: criteria.subject }),
-    ...(criteria.query && { words: criteria.query }),
+    ...(criteria.query && { search: criteria.query }),
+    ...(criteria.negatedQuery && { unless: criteria.negatedQuery.replace(/^\{(.*)\}$/s, '$1') }),
     ...(criteria.hasAttachment && { attachment: true }),
   }
   const add = action.addLabelIds ?? []
@@ -229,9 +247,9 @@ function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<st
   const own = add.filter((l) => byId.get(l)?.type === 'user')
   const system = add.filter((l) => byId.get(l)?.type !== 'user')
   if (own.length > 1 || system.some((l) => !['STARRED', 'TRASH'].includes(l)) || remove.some((l) => !['INBOX', 'UNREAD'].includes(l))) return null
-  if (own.length && !remove.includes('INBOX')) return null
+  const label = own.length ? (byId.get(own[0]) as GmailLabel).name : null
   const then = {
-    ...(own.length && { folder: (byId.get(own[0]) as GmailLabel).name }),
+    ...(label && (remove.includes('INBOX') ? { folder: label } : { label })),
     ...(!own.length && remove.includes('INBOX') && { archive: true }),
     ...(remove.includes('UNREAD') && { read: true }),
     ...(system.includes('STARRED') && { star: true }),
@@ -253,14 +271,16 @@ function describeGmail({ criteria = {}, action = {} }: GmailFilter, byId: Map<st
 
 async function saveGmailFilter(account: Account, { when, then }: NewRule, id?: string | null) {
   const byName = new Map((await labels(account, { fresh: true })).map((l) => [l.name, l]))
-  const label = then.folder && byName.get(then.folder)
-  if (then.folder && !label) throw new Error(t('Gmail has no label “{label}”.', { label: then.folder }))
+  const labelled = then.folder ?? then.label
+  const label = labelled && byName.get(labelled)
+  if (labelled && !label) throw new Error(t('Gmail has no label “{label}”.', { label: labelled }))
   const body = {
     criteria: {
       ...((when.senders || when.sender || when.from) && { from: when.senders?.join(' OR ') ?? when.sender ?? when.from }),
       ...(when.to && { to: when.to }),
       ...(when.subject && { subject: when.subject }),
-      ...(when.words && { query: when.words }),
+      ...(when.search && { query: forGmail(when.search) }),
+      ...(when.unless && { negatedQuery: `{${when.unless}}` }),
       ...(when.attachment && { hasAttachment: true }),
     },
     action: {
@@ -297,9 +317,11 @@ type GraphRule = { id: string; displayName?: string; sequence?: number; conditio
 function filterOfRule({ id, conditions = {}, actions = {}, exceptions, isEnabled }: GraphRule, folders: GraphFolders) {
   const KNOWN: Record<string, 'from' | 'to' | 'subject' | 'words'> = { senderContains: 'from', recipientContains: 'to', subjectContains: 'subject', bodyOrSubjectContains: 'words' }
   const one = (v: unknown) => Array.isArray(v) && v.length === 1
-  if (exceptions && Object.values(exceptions).some((v) => v != null && !(Array.isArray(v) && !v.length))) return null
+  const excepted = Object.entries(exceptions ?? {}).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length))
+  if (excepted.some(([k, v]) => k !== 'bodyOrSubjectContains' || !Array.isArray(v))) return null
   if (isEnabled === false) return null
   const when: Rule['when'] = {}
+  if (excepted.length) when.unless = (excepted[0][1] as string[]).map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(' ')
   for (const [k, v] of Object.entries(conditions)) {
     if (v == null || (Array.isArray(v) && !v.length)) continue
     if (KNOWN[k] && one(v)) when[KNOWN[k]] = v[0]
@@ -338,6 +360,7 @@ async function saveGraphRule(account: Account, { when, then, name }: NewRule, id
       ...(when.words && { bodyOrSubjectContains: [when.words] }),
       ...(when.attachment && { hasAttachments: true }),
     },
+    ...((when.unless || id) && { exceptions: when.unless ? { bodyOrSubjectContains: tokens(when.unless).map((token) => token.value) } : {} }),
     actions: {
       ...(folderId && { moveToFolder: folderId }),
       ...(then.read && { markAsRead: true }),
@@ -409,6 +432,7 @@ export function sieveScript(
         const text = sieve.quote(key ? raw.replace(/^-/, '') : value)
         return `${negated ? 'not ' : ''}anyof (header :contains "subject" ${text}, body :text :contains ${text})`
       })) : []),
+      when.unless && (needs.add('body'), `not anyof (${tokens(when.unless).flatMap(({ value }) => [`header :contains "subject" ${sieve.quote(value)}`, `body :text :contains ${sieve.quote(value)}`]).join(', ')})`),
       when.attachment && `header :contains "content-type" "${ATTACHED}"`,
     ].filter(Boolean)
     const flags = [then.read && '\\\\Seen', then.star && '\\\\Flagged'].filter(Boolean)

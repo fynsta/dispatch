@@ -43,7 +43,7 @@ describe('Sieve on Dovecot', () => {
   it('finds what the host’s Sieve can do', async () => {
     expect(await mailbox.capabilities(account)).toEqual({
       autoReply: { where: 'sieve', audiences: ['all', 'organisation'], schedule: true },
-      filters: { where: 'sieve', when: ['from', 'to', 'subject', 'words', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'] },
+      filters: { where: 'sieve', when: ['from', 'to', 'subject', 'words', 'unless', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'] },
     })
   })
 
@@ -95,6 +95,17 @@ describe('Sieve on Dovecot', () => {
     unblock('ben@company.com')
     await settled()
     expect(await sieve.script(account, 'dispatch')).not.toContain('company.com')
+  })
+
+  it('leaves out mail with words it must not have', async () => {
+    const { rules } = await mailbox.saveFilter(account, { when: { from: 'store.example', unless: 'refund "order cancelled"' }, then: { folder: 'Receipts' } })
+    await deliver(account, raw({ from: 'orders@store.example', to: account.email, subject: 'Your order' }))
+    await deliver(account, raw({ from: 'orders@store.example', to: account.email, subject: 'Your refund' }))
+    await deliver(account, raw({ from: 'orders@store.example', to: account.email, subject: 'Your order cancelled' }))
+    await eventually(async () => (await inFolder('INBOX')).filter((m) => m.subject.startsWith('Your')).length === 2)
+    expect((await inFolder('Receipts')).map((m) => m.subject)).toContain('Your order')
+    expect((await inFolder('INBOX')).map((m) => m.subject)).toEqual(expect.arrayContaining(['Your refund', 'Your order cancelled']))
+    await mailbox.deleteFilter(account, rules[0].id)
   })
 
   it('says why the server refuses a script', async () => {
