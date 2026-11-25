@@ -7,7 +7,7 @@ import * as books from './addressbooks.ts'
 import { noDetails } from './details.ts'
 import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from './merge.ts'
 import * as saved from './saved.ts'
-import { onWrite, reset, settled, waitingOf } from './writing.ts'
+import { onWrite, reset, resume, rewrite, settled, waitingOf } from './writing.ts'
 import { contactLinks } from './links.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
@@ -127,10 +127,12 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
   })
 
   it('keeps a change made on the phone while the merge waits', async () => {
-    await mergeAll(30)
+    await mergeAll(60_000)
     const later = new Date(Date.now() + 1000).toISOString()
     const changed = record({ account: outlook.id, contact: 'AAMk1' }, { ...anna, title: 'Art Director', details: { ...noDetails(), phones: [{ kind: 'work', value: '+49 151 9998887' }] }, updated: later })
     vi.mocked(saved.recordAt).mockImplementation(async (place: { account?: string; contact: string }) => (place.contact === 'AAMk1' ? changed : (await saved.savedRecords()).find((r: { id: string }) => r.id.endsWith(` ${place.contact}`))))
+    rewrite((action) => ({ ...action, after: Date.now() }))
+    resume()
     await done()
     const outlookPatch = requests.find((r) => r.method === 'PATCH' && r.host === 'graph.microsoft.com')?.body
     expect(outlookPatch).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example' }, { address: 'anna@home.example' }], jobTitle: 'Art Director' })
