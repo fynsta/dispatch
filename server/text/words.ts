@@ -163,10 +163,10 @@ export const GERMAN = {
     'Um AOL mit Dispatch zu nutzen, erstelle ein App-Passwort in den Sicherheitseinstellungen deines AOL-Kontos.',
   'To use Fastmail with Dispatch, make an app password in Fastmail’s settings, under Privacy & Security.':
     'Um Fastmail mit Dispatch zu nutzen, erstelle ein App-Passwort in den Einstellungen von Fastmail unter „Privacy & Security“.',
-  'To use GMX with Dispatch, turn on IMAP in GMX’s mail settings, under POP3 & IMAP.':
-    'Um GMX mit Dispatch zu nutzen, schalte IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ ein.',
-  'To use WEB.DE with Dispatch, turn on IMAP in WEB.DE’s mail settings, under POP3/IMAP.':
-    'Um WEB.DE mit Dispatch zu nutzen, schalte IMAP in den E-Mail-Einstellungen von WEB.DE unter „POP3/IMAP“ ein.',
+  'Check it, and that IMAP is turned on in GMX’s mail settings, under POP3 & IMAP.':
+    'Prüfe es und ob IMAP in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“ eingeschaltet ist.',
+  'Check it, and that IMAP is turned on in WEB.DE’s mail settings, under POP3/IMAP.':
+    'Prüfe es und ob IMAP in den E-Mail-Einstellungen von WEB.DE unter „POP3/IMAP“ eingeschaltet ist.',
   'Check it and the username under Server settings. Some hosts need an app password.':
     'Prüfe es und den Benutzernamen unter „Servereinstellungen“. Manche Anbieter brauchen ein App-Passwort.',
   '{host} did not take the password for {user}. {hint}': '{host} hat das Passwort für {user} nicht angenommen. {hint}',
