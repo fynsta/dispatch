@@ -6,7 +6,7 @@ process.env.TZ = 'Europe/Berlin'
 export default defineConfig({
   test: {
     pool: 'threads',
-    maxWorkers: process.env.CI && process.platform === 'win32' ? 2 : 4,
+    maxWorkers: 4,
     projects: [
       {
         test: {
