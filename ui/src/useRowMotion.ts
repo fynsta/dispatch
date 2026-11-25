@@ -22,7 +22,7 @@ export function useRowMotion(box: RefObject<HTMLElement | null>, ghosts: RefObje
     const shown = onScreen(box.current)
     for (const [id, { row, top }] of now) {
       const was = before.get(id)
-      if (was && was.top !== top && (shown(was.top) || shown(top))) row.animate([{ translate: `0 ${was.top - top}px` }, { translate: 'none' }], GLIDE)
+      if (was && Math.abs(was.top - top) >= 1 && (shown(was.top) || shown(top))) row.animate([{ translate: `0 ${was.top - top + gliding(row).y}px` }, { translate: 'none' }], GLIDE)
     }
     const arrived = [...now].filter(([id, { top }]) => !before.has(id) && shown(top))
     if (arrived.length <= 5) for (const [, { row }] of arrived) row.animate([{ opacity: 0 }, { opacity: 1 }], GLIDE)
@@ -35,9 +35,15 @@ function placesIn(box: HTMLElement) {
   return new Map(
     [...box.querySelectorAll<HTMLElement>('[data-id]')].map((row) => {
       const { top, left, width } = row.getBoundingClientRect()
-      return [row.dataset.id!, { row, top: top - at.top + box.scrollTop, left: left - at.left + box.scrollLeft, width }]
+      const { x, y } = gliding(row)
+      return [row.dataset.id!, { row, top: top - y - at.top + box.scrollTop, left: left - x - at.left + box.scrollLeft, width }]
     }),
   )
+}
+
+function gliding(row: HTMLElement) {
+  const [x = 0, y = 0] = getComputedStyle(row).translate.split(' ').map(parseFloat).filter((n) => !isNaN(n))
+  return { x, y }
 }
 
 function onScreen(box: HTMLElement) {
