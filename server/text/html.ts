@@ -17,7 +17,17 @@ export const parseHtmlFragment = (html: string) => parseHtml(`<!doctype html><ht
 
 export const linksIn = (html: string) => [...parseHtmlFragment(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
 
+const DEEPEST_CONVERTED = 1000
+
+function deepestNesting(html: string) {
+  let depth = 0
+  let deepest = 0
+  for (const [, closing] of html.matchAll(/<(\/?)(?:blockquote|div|span|table|ul|ol|font)\b/gi)) deepest = Math.max(deepest, (depth += closing ? -1 : 1))
+  return deepest
+}
+
 export function htmlToText(html: string | null | undefined): string {
+  if (deepestNesting(String(html ?? '')) > DEEPEST_CONVERTED) return stripTags(String(html ?? ''))
   try {
     return convertToText(withBreaks(html))
   } catch (error) {
