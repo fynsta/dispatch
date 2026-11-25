@@ -74,13 +74,13 @@ export const TasksView = forwardRef<
   const entries = useMemo(() => rows.map(taskEntry), [rows])
   const renamedEntries = useMemo(() => Object.fromEntries(Object.entries(renamed ?? {}).map(([was, is]) => [taskId(was), taskId(is)])), [renamed])
   const selection = useEntries(entries, { renamed: renamedEntries })
-  const { selected, selectedId, select, checked, check, clear } = selection
-  const picked = selected?.kind === 'task' ? selected.task : null
+  const { selected, selectedId, select, checked, check, uncheckAll } = selection
+  const selectedTask = selected?.kind === 'task' ? selected.task : null
   const at = selection.index
   const [shut, setShut] = useState(false)
   useEffect(() => setShut(false), [selected?.id])
 
-  const chosen = tasksIn(selection.chosen)
+  const actedOn = tasksIn(selection.actedOn)
   const withPickers: TaskActions = { ...actions, pickList: onPickList, openMail: onOpenMail }
 
   const openPicked = () => (setShut(false), setTimeout(() => titleField.current?.focus()))
@@ -91,13 +91,13 @@ export const TasksView = forwardRef<
   }
 
   function pick(id: string, range?: boolean) {
-    if (range === undefined) return clear(), select(id)
+    if (range === undefined) return uncheckAll(), select(id)
     if (!checked.size && selected && selected.id !== id) check(selected.id)
     check(id, range)
     select(id)
   }
 
-  const draggedTasks = dragging ? (checked.has(taskId(dragging.id)) ? chosen : all.filter((t) => t.id === dragging.id)) : null
+  const draggedTasks = dragging ? (checked.has(taskId(dragging.id)) ? actedOn : all.filter((t) => t.id === dragging.id)) : null
   const draggedIds = draggedTasks?.map((t) => t.id).join() ?? ''
   useEffect(() => onDragging(draggedTasks), [draggedIds])
 
@@ -123,7 +123,7 @@ export const TasksView = forwardRef<
 
   useImperativeHandle(ref, () => ({
     act(id) {
-      const task = picked
+      const task = selectedTask
       switch (id) {
         case 'task-next':
         case 'task-previous':
@@ -139,7 +139,7 @@ export const TasksView = forwardRef<
           selection.extend(id === 'task-select-next' ? 1 : -1)
           return true
         case 'task-select-all':
-          selection.pickAll()
+          selection.checkAll()
           return true
         case 'task-done':
         case 'task-due':
@@ -149,10 +149,10 @@ export const TasksView = forwardRef<
         case 'task-delete':
         case 'task-important':
         case 'task-mail': {
-          const action = onTasks(chosen, lists, withPickers)[id]
+          const action = onTasks(actedOn, lists, withPickers)[id]
           if (action.available) action.run()
           else if (action.why) actions.notify(action.why)
-          return chosen.length > 0
+          return actedOn.length > 0
         }
         case 'task-menu': {
           const title = list.current?.querySelector('[data-selected] .task-title')
@@ -169,8 +169,8 @@ export const TasksView = forwardRef<
           actions.create(mode === 'lists' ? { list: task?.list ?? focus ?? undefined } : {})
           return true
         case 'task-close':
-          if (checked.size) return clear(), true
-          if (shut || !picked) return false
+          if (checked.size) return uncheckAll(), true
+          if (shut || !selectedTask) return false
           setShut(true)
           return true
         case 'tasks-today':
@@ -187,7 +187,7 @@ export const TasksView = forwardRef<
     show(id) {
       const task = all.find((t) => t.id === id)
       if (task && !groups.some((g) => g.tasks.some((t) => t.id === id))) (onMode('lists'), onFocus(null))
-      clear()
+      uncheckAll()
       select(taskId(id))
     },
     setMode: switchTo,
@@ -297,15 +297,15 @@ export const TasksView = forwardRef<
           </EntryList>
           {sash && <Sash label="tasks" sizes="before" {...sash} />}
           {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
-          {menu && <TaskMenu {...menu} tasks={chosen} lists={lists} actions={withPickers} onClose={() => setMenu(null)} />}
+          {menu && <TaskMenu {...menu} tasks={actedOn} lists={lists} actions={withPickers} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
-            {chosen.length > 0 && !(shut && !checked.size) && (
-              <TaskTools tasks={chosen} lists={lists} actions={withPickers} onClose={() => (checked.size ? clear() : setShut(true))} />
+            {actedOn.length > 0 && !(shut && !checked.size) && (
+              <TaskTools tasks={actedOn} lists={lists} actions={withPickers} onClose={() => (checked.size ? uncheckAll() : setShut(true))} />
             )}
-            {chosen.length > 1 ? (
-              <Picked tasks={chosen} />
+            {actedOn.length > 1 ? (
+              <Picked tasks={actedOn} />
             ) : (
-              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} onPerson={onPerson} />
+              selectedTask && !shut && <TaskPage key={selectedTask.id} task={selectedTask} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} onPerson={onPerson} />
             )}
           </div>
         </div>

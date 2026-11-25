@@ -14,24 +14,24 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Person } from '../../../server/api/mail.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
-/** What the words and names in an entry's description are read with. */
-export type Describing = { now: Date; lists: TaskList[]; accounts: Account[]; isOwn: (person: Person) => boolean }
+/** What an entry's text needs besides the entry: the time, the task lists and accounts it names, and who is you. */
+export type EntryContext = { now: Date; lists: TaskList[]; accounts: Account[]; isOwn: (person: Person) => boolean }
 
-/** What an entry says of itself in a row or a suggestion: its title, a line about it, its date, and whether it is over. */
-export function describeEntry(entry: Entry, { now, lists, accounts, isOwn }: Describing) {
+/** An entry's text in a row or a suggestion: its title, a line of detail, its date, and whether it is over. */
+export function entryText(entry: Entry, { now, lists, accounts, isOwn }: EntryContext) {
   const title = titleOf(entry)
-  if (entry.kind === 'mail') return { title: subjectOf(title), about: senderName(entry.thread.latest.from, isOwn), when: shortDate(entry.thread.date), past: false }
+  if (entry.kind === 'mail') return { title: subjectOf(title), detail: senderName(entry.thread.latest.from, isOwn), date: shortDate(entry.thread.date), over: false }
   if (entry.kind === 'event') {
     const o = entry.event
     // The row's date says the day, so its line says only the hours.
-    return { title: title || t('Untitled event'), about: [spanText(o, { within: true }), o.location].filter(Boolean).join(' · '), when: shortDate(o.start), past: msOf(o.end) <= now.getTime() }
+    return { title: title || t('Untitled event'), detail: [spanText(o, { within: true }), o.location].filter(Boolean).join(' · '), date: shortDate(o.start), over: msOf(o.end) <= now.getTime() }
   }
   if (entry.kind === 'task') {
     const task = entry.task
-    return { title, about: listName(lists.find((l) => l.id === task.list), accounts), when: task.done ? t('Done') : task.due ? dueText(task.due, now) : '', past: Boolean(task.done) }
+    return { title, detail: listName(lists.find((l) => l.id === task.list), accounts), date: task.done ? t('Done') : task.due ? dueText(task.due, now) : '', over: Boolean(task.done) }
   }
   const p = entry.person
-  return { title, about: [p.address, p.organization].filter(Boolean).join(' · '), when: p.last ? shortDate(p.last) : '', past: false }
+  return { title, detail: [p.address, p.organization].filter(Boolean).join(' · '), date: p.last ? shortDate(p.last) : '', over: false }
 }
 
 const KIND_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
@@ -46,14 +46,14 @@ export function KindIcon({ kind }: { kind: Entry['kind'] }) {
  * An event, task or person as a row among conversations: the same places for what it is, its title, a line about it
  * and its date, with what it is in the dot's place and, in comfortable rows, the picture's.
  */
-export function EntryRow({ entry, selected, checked, selecting, describing, onOpen, onCheck }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; describing: Omit<Describing, 'now'>; onOpen: () => void; onCheck: (range: boolean) => void }) {
+export function EntryRow({ entry, selected, checked, selecting, context, onOpen, onCheck }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; context: Omit<EntryContext, 'now'>; onOpen: () => void; onCheck: (range: boolean) => void }) {
   const { density = 'comfortable' } = useAppearance()
-  const { title, about, when, past } = describeEntry(entry, { ...describing, now: useNow() })
+  const { title, detail, date, over } = entryText(entry, { ...context, now: useNow() })
   return (
     <ListRow
       id={entry.id}
-      className={['list-row', 'result-row', past && 'past'].filter(Boolean).join(' ')}
-      aria-label={[title, about, when].filter(Boolean).join(', ')}
+      className={['list-row', 'result-row', over && 'past'].filter(Boolean).join(' ')}
+      aria-label={[title, detail, date].filter(Boolean).join(', ')}
       selected={selected}
       checked={checked}
       selecting={selecting}
@@ -63,13 +63,13 @@ export function EntryRow({ entry, selected, checked, selecting, describing, onOp
       <span className="pick">
         <KindIcon kind={entry.kind} />
       </span>
-      {density === 'comfortable' && <Lead entry={entry} />}
+      {density === 'comfortable' && <RowPicture entry={entry} />}
       <span className="sender">{title}</span>
       <span className="line">
-        <span className="snippet">{about}</span>
+        <span className="snippet">{detail}</span>
       </span>
       <span className="row-end">
-        <span className="date">{when}</span>
+        <span className="date">{date}</span>
         <span className="star-slot" />
       </span>
     </ListRow>
@@ -77,7 +77,7 @@ export function EntryRow({ entry, selected, checked, selecting, describing, onOp
 }
 
 /** What a comfortable row shows in the picture's place: the event's day, a task's circle, the person's picture. */
-function Lead({ entry }: { entry: Entry }) {
+function RowPicture({ entry }: { entry: Entry }) {
   if (entry.kind === 'mail') return <SenderAvatar person={entry.thread.latest.from} small />
   if (entry.kind === 'person') return <SenderAvatar person={{ name: entry.person.name, address: entry.person.address }} small />
   if (entry.kind === 'task') return <span className="avatar result-lead">{entry.task.done ? <CircleCheck size={18} /> : <Circle size={18} />}</span>

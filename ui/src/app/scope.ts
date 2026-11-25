@@ -63,7 +63,7 @@ export type AppScope = {
   side: ReturnType<typeof useSidebar>
   history: ReturnType<typeof useHistory>
   results: ReturnType<typeof useResults>
-  typedResults: FoundWhileTyping
+  foundWhileTyping: FoundWhileTyping
   accounts: Account[]
   accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined

@@ -6,7 +6,7 @@ import { composingKey } from '../keys'
 import { Action } from '../components/Action'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { SCOPE_LABELS, SCOPES, scopeAfter } from '../search/results'
-import { describeEntry, KindIcon, type Describing } from '../list/EntryRow'
+import { entryText, KindIcon, type EntryContext } from '../list/EntryRow'
 import type { Entry } from '../list/entries'
 import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
@@ -35,7 +35,7 @@ type Props = {
   found?: FoundWhileTyping
 }
 
-export type FoundWhileTyping = { entries: Entry[]; describing: Describing; onOpen: (entry: Entry) => void }
+export type FoundWhileTyping = { entries: Entry[]; context: EntryContext; onOpen: (entry: Entry) => void }
 
 type Item = { kind: 'complete'; completion: Completion } | { kind: 'found'; entry: Entry } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
 const HEADS = { complete: null, found: phrase('Results'), saved: phrase('Saved'), recent: phrase('Recent') }
@@ -160,7 +160,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                       {(item.completion.name || item.completion.hint) && <span className="hint">{item.completion.name ?? t(item.completion.hint!)}</span>}
                     </>
                   ) : item.kind === 'found' ? (
-                    <EntrySuggestion entry={item.entry} describing={found!.describing} />
+                    <EntrySuggestion entry={item.entry} context={found!.context} />
                   ) : item.kind === 'saved' ? (
                     <>
                       <Search size={13} />
@@ -183,14 +183,14 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
   )
 }
 
-/** A suggestion that is an entry the typed words find: what it is, its title and a line about it. */
-function EntrySuggestion({ entry, describing }: { entry: Entry; describing: Describing }) {
-  const { title, about } = describeEntry(entry, describing)
+/** A suggestion that is an entry the typed words find: what it is, its title and its detail. */
+function EntrySuggestion({ entry, context }: { entry: Entry; context: EntryContext }) {
+  const { title, detail } = entryText(entry, context)
   return (
     <>
       <KindIcon kind={entry.kind} />
       <span className="name">{title}</span>
-      <span className="hint">{about}</span>
+      <span className="hint">{detail}</span>
     </>
   )
 }

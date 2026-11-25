@@ -104,7 +104,7 @@ export function MailList(scope: AppListScope) {
           checked={scope.list.checked.has(entry.id)}
           selecting={picked > 0}
           onCheck={(range) => check(entry.id, range)}
-          describing={{ lists: tasks.taskData?.lists ?? [], accounts, isOwn }}
+          context={{ lists: tasks.taskData?.lists ?? [], accounts, isOwn }}
           onOpen={() => (select(entry.id), besideList || openEntry(entry))}
         />
       )}

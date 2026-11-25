@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { clamp } from '../../../server/numbers.ts'
-import { heirsOf, type Entry } from './entries'
+import { idsNow, type Entry } from './entries'
 
 export type Selection = ReturnType<typeof useEntries>
 
@@ -19,8 +19,8 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
   const index = at >= 0 ? at : clamp(lastAt.current, 0, Math.max(0, entries.length - 1))
   if (at >= 0) lastAt.current = at
   const selected: Entry | undefined = selectedId !== null && selectedId === unlisted ? undefined : entries[index]
-  // When the selection last moved on its own, its entry having left; keys that act once wait a moment after.
-  const movedAt = useRef(0)
+  // When the selected entry last left the list and the one in its place was selected; keys that act once wait a moment after.
+  const selectedLeftAt = useRef(0)
 
   const listed = useRef(entries)
   // The entry shown selected when the list last drew, which nothing selected yet is the first.
@@ -30,8 +30,8 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
   useLayoutEffect(() => {
     const before = listed.current
     listed.current = entries
-    const followed = heirsOf(before, entries)
-    const heir = (id: string) => followed(id) ?? (renamed?.[id] ? followed(renamed[id]) : undefined)
+    const idNow = idsNow(before, entries)
+    const heir = (id: string) => idNow(id) ?? (renamed?.[id] ? idNow(renamed[id]) : undefined)
     const current = selectedId ?? shown.current
     const back = left.current
     // The entry that left, when the one in its place is still selected, comes back as it is listed again or renamed.
@@ -47,7 +47,7 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
     const following = current === null ? undefined : heir(current)
     if (following) return select(following)
     const instead = entries[index].id
-    if (current !== null) (left.current = { gone: current, instead }), (movedAt.current = Date.now())
+    if (current !== null) (left.current = { gone: current, instead }), (selectedLeftAt.current = Date.now())
     select(instead)
   }, [entries, renamed])
   useLayoutEffect(() => void (shown.current = selectedId === unlisted ? selectedId : (selected?.id ?? null)))
@@ -88,7 +88,7 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
     anchor.current = next.id
   }
 
-  const picked = entries.filter((e) => checked.has(e.id))
+  const checkedEntries = entries.filter((e) => checked.has(e.id))
   return {
     entries,
     selectedId,
@@ -98,14 +98,14 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
     checked,
     setChecked,
     /** The checked entries in the list's order. */
-    picked,
+    checkedEntries,
     /** What an action acts on: the checked entries, else the selected one. */
-    chosen: picked.length ? picked : selected ? [selected] : [],
+    actedOn: checkedEntries.length ? checkedEntries : selected ? [selected] : [],
     check,
     step,
     extend,
-    pickAll: () => setChecked(new Set(entries.map((e) => e.id))),
-    clear: () => setChecked(new Set()),
+    checkAll: () => setChecked(new Set(entries.map((e) => e.id))),
+    uncheckAll: () => setChecked(new Set()),
     /** Starts again at the top with nothing checked, as for another list. */
     reset() {
       select(null)
@@ -114,6 +114,6 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
       left.current = null
       shown.current = null
     },
-    movedAt,
+    selectedLeftAt,
   }
 }

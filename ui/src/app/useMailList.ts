@@ -12,7 +12,7 @@ import { useData } from './data'
 import { useAsked } from '../useCalled'
 import { mailEntry, mailId, ranked, tasksIn, threadsIn, type Entry } from '../list/entries'
 import { useEntries } from '../list/useEntries'
-import { foundEntries, shows, type SearchFound } from '../search/results'
+import { foundEntries, inScope, type SearchFound } from '../search/results'
 import { useNow } from '../useNow'
 import type { Cursor, Summary } from '../../../server/api/mail.js'
 
@@ -76,7 +76,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }, [messages, oldestOnTop, order, search])
   const entries = useMemo(() => {
     const mail = threads.map(mailEntry)
-    return found ? ranked([...mail, ...foundEntries(found)].filter((e) => shows(scope, e.kind)), search, order ?? 'newest', now) : mail
+    return found ? ranked([...mail, ...foundEntries(found)].filter((e) => inScope(scope, e.kind)), search, order ?? 'newest', now) : mail
   }, [threads, found, scope, search, order, now])
   const aloneId = alone ? mailId(alone.thread) : undefined
   const selection = useEntries(entries, { unlisted: aloneId })
@@ -312,7 +312,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }, [everything, checked, threads])
 
   async function pickAll() {
-    selection.pickAll()
+    selection.checkAll()
     if (!more || all || gathering) return
     const at = shownAt.current
     const started = ++ticks.current
@@ -335,11 +335,11 @@ export function useMailList(view: View, search: string, shown: boolean) {
 
   function targets(): Thread[] {
     if (onOpenOne) return [openThread!]
-    return all ?? threadsIn(selection.chosen)
+    return all ?? threadsIn(selection.actedOn)
   }
 
   /** The tasks among the checked entries, or the task selected, which an action on conversations acts on too. */
-  const targetTasks = () => (onOpenOne ? [] : tasksIn(selection.chosen))
+  const targetTasks = () => (onOpenOne ? [] : tasksIn(selection.actedOn))
 
   function step(delta: number) {
     if (aloneOpen) return
@@ -407,7 +407,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     openThread,
     openConversation,
     current,
-    movedUnder: selection.movedAt,
+    selectedLeftAt: selection.selectedLeftAt,
     listBeside,
     hold,
     load,

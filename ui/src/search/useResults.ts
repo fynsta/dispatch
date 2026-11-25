@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo } from 'react'
 import { mailEntry } from '../list/entries'
-import { foundEntries, SCOPES, shows, type SearchFound } from './results'
+import { foundEntries, inScope, SCOPES, type SearchFound } from './results'
 import type { Listing } from '../app/listing'
 import { useView } from '../app/view'
 import type { SearchScope } from '../../../server/api/settings.js'
@@ -14,12 +14,12 @@ export function useResults({ list, found, search }: { list: Listing; found: Sear
   const { setFound, threads, selected } = list
   useLayoutEffect(() => setFound(search ? found : null), [setFound, search, found])
   const all = useMemo(() => (search ? [...threads.map(mailEntry), ...foundEntries(found)] : []), [threads, found, search])
-  const counts = Object.fromEntries(SCOPES.map((s) => [s, all.filter((e) => shows(s, e.kind)).length])) as Record<SearchScope, number>
+  const counts = Object.fromEntries(SCOPES.map((s) => [s, all.filter((e) => inScope(s, e.kind)).length])) as Record<SearchScope, number>
   return {
     scope,
     setScope,
     counts,
-    mailShown: shows(scope, 'mail'),
+    mailShown: inScope(scope, 'mail'),
     /** The event or task selected, or person, which shows beside the list where a conversation would. */
     previewed: selected && selected.kind !== 'mail' ? selected : null,
   }

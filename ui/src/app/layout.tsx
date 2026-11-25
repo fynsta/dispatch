@@ -175,7 +175,7 @@ function searchBox(scope: AppLayoutScope) {
       asking={asking}
       placeholder={inFeeds ? t('Search feeds') : t(SCOPE_PLACEHOLDERS[results.scope])}
       scope={inFeeds ? undefined : { scope: results.scope, onScope: results.setScope }}
-      found={scope.typedResults}
+      found={scope.foundWhileTyping}
       searches={searches}
       recent={settings.recentSearches ?? []}
       shown={shownSaved}
@@ -513,7 +513,7 @@ function sidePanels(scope: AppLayoutScope) {
             onAddToGroup={() => people.addToGroup(people.markedPeople)}
             onNewGroup={() => people.newGroupOf(people.markedPeople)}
             onSearch={people.searchChosen}
-            onClear={people.selection.clear}
+            onClear={people.selection.uncheckAll}
           />
         ) : personVisible && shownPerson && meeting ? (
           <div className={['person', 'person-event-panel', people.personOver && 'over'].filter(Boolean).join(' ')}>
@@ -618,5 +618,5 @@ type AppLayoutScope = SidebarScope &
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
-    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results' | 'typedResults'
+    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results' | 'foundWhileTyping'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

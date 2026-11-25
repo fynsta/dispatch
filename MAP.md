@@ -47,7 +47,7 @@ or component by name. A new area or a folder that moves updates this map in the 
   as it ranks them: `search/useFound.ts` finds the events, tasks and people, asking a company directory too,
   `search/results.ts` says which kinds each scope shows, `search/useResults.ts` hands Mail's list what was found and
   counts each kind, `search/ResultsHead.tsx` draws the chips above, and
-  `search/useLive.ts` gives the search field's dropdown what the words typed so far find, and
+  `search/useFoundWhileTyping.ts` gives the search field's dropdown what the words typed so far find, and
   `search/SearchesSidebar.tsx` the saved and recent searches beside the results.
   App hands `commands.tsx`, `overlays.tsx`, `layout.tsx`, `list.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, files dragged onto the window, `useFileDrop.ts`, the room panels have and the sizes they are dragged to, `useRoom.ts`, the sidebar, `useSidebar.ts`, and going places and searching, `useNavigation.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);
   the window takes the routes' types from `server/api/<area>.d.ts` itself. `styles.css` and `styles/` style it; `locales/` holds the translations.

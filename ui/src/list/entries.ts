@@ -27,10 +27,10 @@ export const personId = (address: string) => `person ${address}`
 export const personEntry = (person: Correspondent): Entry => ({ kind: 'person', id: personId(person.address), person })
 
 /**
- * What the entry `id` of `before` is in `after`, by id: itself while listed, else for a conversation the one holding a
+ * For an entry id of `before`, its id in `after`: itself while listed, else for a conversation the one holding a
  * message it held, as its id changes when an older message loads; undefined once it is gone.
  */
-export function heirsOf(before: Entry[], after: Entry[]) {
+export function idsNow(before: Entry[], after: Entry[]) {
   const listed = new Set(after.map((e) => e.id))
   const held = new Map(after.flatMap((e) => (e.kind === 'mail' ? e.thread.messages.map((m) => [m.id, e.id] as const) : [])))
   const was = new Map(before.map((e) => [e.id, e]))

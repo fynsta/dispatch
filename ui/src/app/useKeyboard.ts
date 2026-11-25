@@ -16,7 +16,7 @@ const SETTLING = 600
 const CONTROLS = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"]'
 
 export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people }: UseKeyboardScope) {
-  const { openThread, checked, setChecked, movedUnder } = useList()
+  const { openThread, checked, setChecked, selectedLeftAt } = useList()
   const { keymap, accounts } = useData()
   const { overlay, setOverlay } = useScreen()
   const { section } = useView()
@@ -72,7 +72,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         if (found) runShortcut(found)
         return
       }
-      if (found && runsOnce(found) && (e.repeat || Date.now() - movedUnder.current < SETTLING)) return e.preventDefault()
+      if (found && runsOnce(found) && (e.repeat || Date.now() - selectedLeftAt.current < SETTLING)) return e.preventDefault()
       if (calendarOpen) {
         if (key === 'Esc' ? calendarView.current?.act('calendar-close') || runShortcut('close-search') : found && runShortcut(found)) e.preventDefault()
         return

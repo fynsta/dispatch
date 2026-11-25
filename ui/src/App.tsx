@@ -29,7 +29,7 @@ import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
 import { useHistory } from './app/useHistory'
 import { useResults } from './search/useResults'
-import { useLive } from './search/useLive'
+import { useFoundWhileTyping } from './search/useFoundWhileTyping'
 import type { Entry } from './list/entries'
 import { useBooking } from './app/useBooking'
 import { useExtensions } from './extensions/useExtensions'
@@ -301,13 +301,13 @@ function Main() {
     directories: people.directories,
   }
   const found = useFound({ ...findIn, searched: searchedElsewhere })
-  const typedFound = useFound({ ...findIn, searched: typed, delay: 250 })
+  const foundForTyped = useFound({ ...findIn, searched: typed, delay: 250 })
   /** Opens an entry in its own section; a conversation on its own. */
   const openEntry = (e: Entry) =>
     e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? nav.openEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
   const results = useResults({ list: lists.mail, found, search: searchedElsewhere })
-  const typedEntries = useLive({ typed, found: typedFound, scope: looking.scope, order: settings.searchOrder ?? 'best' })
-  const typedResults = { entries: typedEntries, describing: { now: new Date(), lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
+  const typedEntries = useFoundWhileTyping({ typed, found: foundForTyped, scope: looking.scope, order: settings.searchOrder ?? 'best' })
+  const foundWhileTyping = { entries: typedEntries, context: { now: new Date(), lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
@@ -333,7 +333,7 @@ function Main() {
 
   const scope: AppScope = {
     data, screen, looking, list, openEntry, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, typedResults,
+    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, foundWhileTyping,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,

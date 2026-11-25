@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newestFromOthers, sameMessage, threadsOf } from './threads'
-import { heirsOf, mailEntry } from '../list/entries'
+import { idsNow, mailEntry } from '../list/entries'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
 let uid = 0
@@ -88,9 +88,9 @@ describe('threadsOf', () => {
     const loaded = threadsOf([third]).map(mailEntry)
     const more = threadsOf([second, third]).map(mailEntry)
     expect(loaded[0].id).not.toBe(more[0].id)
-    expect(heirsOf(loaded, more)(loaded[0].id)).toBe(more[0].id)
-    expect(heirsOf(loaded, loaded)(loaded[0].id)).toBe(loaded[0].id)
-    expect(heirsOf(loaded, threadsOf([first]).map(mailEntry))(loaded[0].id)).toBeUndefined()
+    expect(idsNow(loaded, more)(loaded[0].id)).toBe(more[0].id)
+    expect(idsNow(loaded, loaded)(loaded[0].id)).toBe(loaded[0].id)
+    expect(idsNow(loaded, threadsOf([first]).map(mailEntry))(loaded[0].id)).toBeUndefined()
   })
 
   it('is unread while any message is, and starred when any is', () => {

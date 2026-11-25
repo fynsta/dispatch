@@ -24,7 +24,7 @@ export const SCOPE_PLACEHOLDERS: Record<SearchScope, string> = {
 /** The scope `delta` places on from `scope`, round. */
 export const scopeAfter = (scope: SearchScope, delta: number) => SCOPES[(SCOPES.indexOf(scope) + delta + SCOPES.length) % SCOPES.length]
 
-const SCOPE_OF = { mail: 'mail', event: 'calendar', task: 'tasks', person: 'people' } as const
+const KIND_SCOPES = { mail: 'mail', event: 'calendar', task: 'tasks', person: 'people' } as const
 
 /** Whether an entry of `kind` shows while searching `scope`. */
-export const shows = (scope: SearchScope, kind: Entry['kind']) => scope === 'all' || scope === SCOPE_OF[kind]
+export const inScope = (scope: SearchScope, kind: Entry['kind']) => scope === 'all' || scope === KIND_SCOPES[kind]

@@ -316,7 +316,7 @@ export function usePeople({
         selection.extend(id === 'people-select-next' ? 1 : -1)
         return true
       case 'people-select-all':
-        selection.pickAll()
+        selection.checkAll()
         return true
       case 'people-open':
         searchChosen()
@@ -340,7 +340,7 @@ export function usePeople({
       case 'people-remove':
         if (!shownGroup || !chosen.length) return false
         for (const c of chosen) void takeOut(shownGroup, c)
-        selection.clear()
+        selection.uncheckAll()
         return true
       case 'people-rename':
         if (shownGroup) renameGroup(shownGroup)
@@ -364,7 +364,7 @@ export function usePeople({
         return Boolean(next)
       }
       case 'people-close':
-        if (selection.checked.size) selection.clear()
+        if (selection.checked.size) selection.uncheckAll()
         else if (editing) setEditing(null)
         else return false
         return true
