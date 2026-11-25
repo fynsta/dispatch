@@ -256,7 +256,7 @@ export function MessageBody({
       )}
       {message.action && (
         <a className="item-link" href={message.action.url} target="_blank" rel="noopener noreferrer" title={titled(message.action.url, key('browser'))} onContextMenu={(e) => (e.preventDefault(), linkMenu(message.action!.url, e.clientX, e.clientY))}>
-          {tx('{action} on {site}', { action: message.action.name || t('View page'), site: <span key="site" className="host">{shownHost(message.action.url)}</span> })}
+          {message.action.name || tx('View page on {site}', { site: <span key="site" className="host">{shownHost(message.action.url)}</span> })}
           <ArrowUpRight size={14} />
         </a>
       )}

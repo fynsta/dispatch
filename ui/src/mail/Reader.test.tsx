@@ -448,7 +448,7 @@ describe('a message', () => {
   it('links to the page the message points to, as Gmail’s buttons do', async () => {
     const message = mail({ messageId: '<pr@test>' })
     open([message], {}, { '<pr@test>': { text: 'A review was requested.', action: { name: 'View Pull Request', url: 'https://github.com/fynsta/dispatch/pull/7' } } })
-    const link = await screen.findByRole('link', { name: /View Pull Request on github\.com/ })
+    const link = await screen.findByRole('link', { name: 'View Pull Request' })
     expect(link).toHaveAttribute('href', 'https://github.com/fynsta/dispatch/pull/7')
     expect(link).toHaveAttribute('target', '_blank')
   })
