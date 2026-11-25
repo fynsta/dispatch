@@ -6,6 +6,7 @@ import { hereZone } from '../text/dates.ts'
 import { DEFAULTS } from './availability.ts'
 import { linkId } from './booking.ts'
 import * as writing from './writing.ts'
+import { t } from '../text/words.ts'
 
 export function bookingSettings() {
   const kept = settings().booking ?? {}
@@ -31,11 +32,11 @@ export function bookingDefaults() {
     ...DEFAULTS,
     busy: {},
     bookedIn: into?.id ?? null,
-    title: name ? `{name} and ${name.split(' ')[0]}` : '{name}',
+    title: name ? t('{name} and {host}', { host: name.split(' ')[0] }) : '{name}',
     place: ['google', 'microsoft'].includes(kind ?? '') ? 'meeting' : '',
     notes: '',
     name,
-    line: 'Pick a time for a call.',
+    line: t('Pick a time for a call.'),
   }
 }
 

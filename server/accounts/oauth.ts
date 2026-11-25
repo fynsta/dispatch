@@ -10,6 +10,7 @@ import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAP
 import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
+import { phrase } from '../text/i18n.ts'
 import { fetchFrom } from '../net/reach.ts'
 import { refusal } from '../refusal.ts'
 import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.js'
@@ -42,36 +43,36 @@ export const PROVIDERS = {
 
 export const PERMISSIONS: Record<Provider, Permission[]> = {
   google: [
-    { id: 'settings', what: 'Change the auto-reply, filters and signatures', scopes: [GMAIL_SETTINGS_SCOPE], atSignIn: true },
+    { id: 'settings', what: phrase('Change the auto-reply, filters and signatures'), scopes: [GMAIL_SETTINGS_SCOPE], atSignIn: true },
     {
       id: 'contacts',
-      what: 'Show your contacts’ pictures and who they are',
+      what: phrase('Show your contacts’ pictures and who they are'),
       scopes: [GOOGLE_CONTACTS_READ_SCOPE, 'https://www.googleapis.com/auth/contacts.other.readonly'],
       atSignIn: true,
     },
-    { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
-    { id: 'free-busy', what: 'Show when guests are free', scopes: [GOOGLE_FREE_BUSY_SCOPE], atSignIn: true },
-    { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], atSignIn: true },
-    { id: 'tasks', what: 'Show and change your tasks', scopes: [GOOGLE_TASKS_SCOPE], atSignIn: true },
-    { id: 'files', what: 'Show the names of Drive files you link to', scopes: [GOOGLE_DRIVE_SCOPE], atSignIn: true },
-    { id: 'uploads', what: 'Send files too large for mail as links to your Drive', scopes: [GOOGLE_UPLOAD_SCOPE], atSignIn: true },
+    { id: 'calendars', what: phrase('Show your calendars'), scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
+    { id: 'free-busy', what: phrase('Show when guests are free'), scopes: [GOOGLE_FREE_BUSY_SCOPE], atSignIn: true },
+    { id: 'save-contacts', what: phrase('Save people to your contacts'), scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], atSignIn: true },
+    { id: 'tasks', what: phrase('Show and change your tasks'), scopes: [GOOGLE_TASKS_SCOPE], atSignIn: true },
+    { id: 'files', what: phrase('Show the names of Drive files you link to'), scopes: [GOOGLE_DRIVE_SCOPE], atSignIn: true },
+    { id: 'uploads', what: phrase('Send files too large for mail as links to your Drive'), scopes: [GOOGLE_UPLOAD_SCOPE], atSignIn: true },
   ],
   microsoft: [
-    { id: 'send', what: 'Send mail', scopes: [GRAPH_SEND_SCOPE], atSignIn: true },
-    { id: 'settings', what: 'Change the auto-reply and filters', scopes: MAILBOX_SCOPES.split(' '), atSignIn: true },
-    { id: 'report', what: 'Report junk to Microsoft', scopes: [MAIL_WRITE_SCOPE], atSignIn: true },
-    { id: 'pictures', what: 'Show colleagues’ pictures', scopes: [PHOTO_SCOPE], admin: true },
-    { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: [PROFILE_SCOPE], admin: true },
-    { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: [CONTACTS_SCOPE] },
-    { id: 'calendars', what: 'Show your calendars', scopes: [CALENDAR_SCOPE] },
-    { id: 'shared', what: 'Open shared mailboxes and send from them', scopes: [SHARED_READ_SCOPE, SHARED_SEND_SCOPE], work: true },
-    { id: 'shared-calendars', what: 'Show shared mailboxes’ calendars', scopes: [SHARED_CALENDAR_SCOPE], work: true },
-    { id: 'groups', what: 'Suggest your organisation’s groups', scopes: [PEOPLE_SCOPE], work: true },
-    { id: 'group-members', what: 'Show who is in your organisation’s groups', scopes: GROUP_MEMBERS_SCOPES, admin: true, work: true },
-    { id: 'save-contacts', what: 'Save people to your contacts', scopes: [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE] },
-    { id: 'tasks', what: 'Show and change your tasks', scopes: [TASKS_SCOPE] },
-    { id: 'files', what: 'Show the names of OneDrive and SharePoint files you link to', scopes: [FILES_SCOPE], atSignIn: true },
-    { id: 'uploads', what: 'Send files too large for mail as links to your OneDrive', scopes: [UPLOAD_SCOPE], atSignIn: true },
+    { id: 'send', what: phrase('Send mail'), scopes: [GRAPH_SEND_SCOPE], atSignIn: true },
+    { id: 'settings', what: phrase('Change the auto-reply and filters'), scopes: MAILBOX_SCOPES.split(' '), atSignIn: true },
+    { id: 'report', what: phrase('Report junk to Microsoft'), scopes: [MAIL_WRITE_SCOPE], atSignIn: true },
+    { id: 'pictures', what: phrase('Show colleagues’ pictures'), scopes: [PHOTO_SCOPE], admin: true },
+    { id: 'profiles', what: phrase('Show colleagues’ titles and departments'), scopes: [PROFILE_SCOPE], admin: true },
+    { id: 'contacts', what: phrase('Show your contacts in People and who they are'), scopes: [CONTACTS_SCOPE] },
+    { id: 'calendars', what: phrase('Show your calendars'), scopes: [CALENDAR_SCOPE] },
+    { id: 'shared', what: phrase('Open shared mailboxes and send from them'), scopes: [SHARED_READ_SCOPE, SHARED_SEND_SCOPE], work: true },
+    { id: 'shared-calendars', what: phrase('Show shared mailboxes’ calendars'), scopes: [SHARED_CALENDAR_SCOPE], work: true },
+    { id: 'groups', what: phrase('Suggest your organisation’s groups'), scopes: [PEOPLE_SCOPE], work: true },
+    { id: 'group-members', what: phrase('Show who is in your organisation’s groups'), scopes: GROUP_MEMBERS_SCOPES, admin: true, work: true },
+    { id: 'save-contacts', what: phrase('Save people to your contacts'), scopes: [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE] },
+    { id: 'tasks', what: phrase('Show and change your tasks'), scopes: [TASKS_SCOPE] },
+    { id: 'files', what: phrase('Show the names of OneDrive and SharePoint files you link to'), scopes: [FILES_SCOPE], atSignIn: true },
+    { id: 'uploads', what: phrase('Send files too large for mail as links to your OneDrive'), scopes: [UPLOAD_SCOPE], atSignIn: true },
   ],
 }
 
@@ -230,7 +231,7 @@ export async function permissions(account: Account): Promise<ApiPermission[]> {
   const granted = await Promise.all(
     all.map(async (permission) => (account.kind === 'google' ? (await Promise.all(permission.scopes.map((scope) => hasScope(account, scope)))).every(Boolean) : mayUse(account, permission.scopes))),
   )
-  return all.map(({ id, what, scopes, admin = false }, index) => ({ id, what, scopes, admin, granted: granted[index] }))
+  return all.map(({ id, what, scopes, admin = false }, index) => ({ id, what: t(what), scopes, admin, granted: granted[index] }))
 }
 
 async function redeem(provider: Provider, grant: Record<string, string>): Promise<Tokens> {

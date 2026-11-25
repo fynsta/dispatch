@@ -3,6 +3,7 @@ import { likeStart } from './events.ts'
 import { formatPerson } from '../text/addresses.ts'
 import { block, contentText, escapeText, line, PRODID, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
+import { phrase } from '../text/i18n.ts'
 import { isAnswer } from './answers.ts'
 import { textIn } from '../text/mime.ts'
 import { isCalendarFile } from '../mail/filekinds.ts'
@@ -65,25 +66,26 @@ function iTip(ics: string, method: string, extraNames: string[], lines: string[]
 const itipText = (method: string, zones: Component[], body: string[]) =>
   contentText(['BEGIN:VCALENDAR', PRODID, 'VERSION:2.0', `METHOD:${method}`, ...zones.flatMap(block), ...body, 'END:VCALENDAR'])
 
-const ANSWER_WORDS: Record<string, string> = { accepted: 'Accepted', tentative: 'Tentatively accepted', declined: 'Declined' }
+const ANSWERS: Record<string, { word: string; text: string }> = {
+  accepted: { word: phrase('Accepted'), text: phrase('{name} has accepted this invitation.') },
+  tentative: { word: phrase('Tentatively accepted'), text: phrase('{name} has tentatively accepted this invitation.') },
+  declined: { word: phrase('Declined'), text: phrase('{name} has declined this invitation.') },
+}
 
-const WORDS: Record<string, string> = { REQUEST: 'Invitation', CANCEL: 'Cancelled', COUNTER: 'New time proposed', DECLINECOUNTER: 'New time declined' }
+const SENT: Record<string, { word: string; text: string }> = {
+  REQUEST: { word: phrase('Invitation'), text: phrase('{name} invites you to {what}.') },
+  CANCEL: { word: phrase('Cancelled'), text: phrase('{name} has called off {what}.') },
+  COUNTER: { word: phrase('New time proposed'), text: phrase('{name} proposes another time for {what}.') },
+  DECLINECOUNTER: { word: phrase('New time declined'), text: phrase('{name} keeps {what} at its time.') },
+}
 
 export function imip({ method, ics, to, summary, name, from, said = '' }: { method: string; ics: string; to: Person[]; summary?: string | null; name: string; from?: string | null; said?: string }) {
   const answered = method === 'REPLY' && ics.match(/PARTSTAT=([A-Z-]+)/)?.[1]
-  const word = answered ? ANSWER_WORDS[answered.toLowerCase()] : WORDS[method]
-  const what = summary || 'an event'
-  const text =
-    ({
-      REQUEST: `${name} invites you to ${what}.`,
-      CANCEL: `${name} has called off ${what}.`,
-      COUNTER: `${name} proposes another time for ${what}.`,
-      DECLINECOUNTER: `${name} keeps ${what} at its time.`,
-    } as Record<string, string>)[method] ?? `${name} has ${word.toLowerCase()} this invitation.`
+  const { word, text } = answered ? ANSWERS[answered.toLowerCase()] : SENT[method]
   return {
     to: to.map(formatPerson).join(', '),
-    subject: `${word}: ${summary || 'Event'}`,
-    text: [text, said.trim()].filter(Boolean).join('\n\n'),
+    subject: `${t(word)}: ${summary || t('Event')}`,
+    text: [t(text, { name, what: summary || t('an event') }), said.trim()].filter(Boolean).join('\n\n'),
     icalEvent: { method, content: ics },
     ...(from && { from }),
   }

@@ -1,6 +1,7 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
 import { components } from '../text/contentlines.ts'
+import { setLanguage } from '../text/words.ts'
 import { counterTo, declineCounterTo, imip, inviteText, readInvite, replyTo } from './invite.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
@@ -164,6 +165,18 @@ describe('imip', () => {
       icalEvent: { method: 'COUNTER', content: '' },
       from: 'me@alias.example',
     })
+  })
+
+  it('writes in the language picked', () => {
+    setLanguage('de')
+    try {
+      expect(imip({ method: 'REQUEST', ics: '', to: [], summary: 'Q3 budget review', name: 'Anna' })).toMatchObject({
+        subject: 'Einladung: Q3 budget review',
+        text: 'Anna lädt dich zu Q3 budget review ein.',
+      })
+    } finally {
+      setLanguage('en')
+    }
   })
 })
 
