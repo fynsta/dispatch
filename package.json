@@ -168,7 +168,9 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "Dispatch"
+      "shortcutName": "Dispatch",
+      "installerHeaderIcon": "assets/Installer.ico",
+      "include": "assets/installer.nsh"
     },
     "linux": {
       "target": [
