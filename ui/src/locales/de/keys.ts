@@ -89,6 +89,7 @@ export default {
   '{key} is the Mac’s': '{key} ist für macOS reserviert',
   'Duplicate an event': 'Ereignis duplizieren',
   'Move an event to another calendar': 'Ereignis in einen anderen Kalender verschieben',
+  'Color an event': 'Ereignis färben',
   'What to do with an event': 'Aktionen für ein Ereignis',
   'Open in the browser: a feed item’s page, or the page a message points to': 'Im Browser öffnen: die Seite eines Feed-Beitrags oder die Seite, auf die eine Nachricht verweist',
   'Save this search': 'Diese Suche speichern',

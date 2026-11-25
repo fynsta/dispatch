@@ -32,6 +32,8 @@ export type Occurrence = {
   mine: boolean
   /** Whether the user may change its time where its calendar can be written (drafted.ts mayChange). */
   reschedulable: boolean
+  /** Its own color, as its COLOR line has it (a CSS color name or #rrggbb; colors.ts shownEventColor); null for its calendar's. */
+  color: string | null
   /**
    * The kind of event, where Dispatch knows it: a birthday (from the Birthdays calendar) or a booking kind, derived from
    * the mail that booked it or from Gmail's title; as /api/occurrences returns it.
@@ -51,7 +53,7 @@ export type EventKind = 'birthday' | keyof Booked
  */
 export type Booking = { mail: TaskMail; changed?: TaskMail } & ({ [K in keyof Booked]: { kind: K; booked: Booked[K][number] } }[keyof Booked] | { kind?: undefined; booked?: undefined })
 /** An occurrence of an event in full: who organizes it and attends, and the link to join online. */
-export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
+export type CalendarEvent = Omit<Invite, 'method' | 'answer' | 'color'> & {
   id: string
   calendar: string
   calendarName: string
@@ -80,7 +82,14 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   endTimeZone: string | null
   /** How its series repeats, as an RRULE value; null when it doesn't or Dispatch can't tell. */
   repeat: string | null
+  /** Its own color, as Occurrence's. */
+  color: string | null
 }
+/**
+ * A color an event in a calendar can be given: `id` is what its provider calls it (Google's colorId, Outlook's category,
+ * a CSS color name for CalDAV), `color` its COLOR line, and `name` what to call it.
+ */
+export type EventColor = { id: string; color: string; name: string }
 /**
  * An event as created or changed: times are ISO instants, or YYYY-MM-DD days for all-day events (the end is the day
  * after the last). `reminders` are minutes before ([] for none; negative for after an all-day event's midnight);
@@ -103,6 +112,8 @@ export type EventDraft = {
   files?: EventFile[]
   /** The mail it was created from, which it links to (as a replacement for an event Gmail made would). */
   mail?: { messageId: string; subject: string | null }
+  /** One of its calendar's colors ('GET /api/calendars/:id/colors'), or null for its calendar's. */
+  color?: Pick<EventColor, 'id' | 'color'> | null
 }
 /** A file an event links to (on Drive, OneDrive or elsewhere on the web); `type` is its MIME type, if known. */
 export type EventFile = { name: string; url: string; type: string | null }
@@ -183,6 +194,8 @@ export type Routes = {
   'POST /api/accounts/:id/calendar': { body: { url?: string }; answer: Account }
   'DELETE /api/accounts/:id/calendar': { answer: Account }
   'GET /api/calendars': { answer: CalendarInfo[] }
+  /** The colors its events can be given; [] when they can't have their own. */
+  'GET /api/calendars/:id/colors': { answer: EventColor[] }
   'POST /api/calendars': { body: { url: string; name?: string }; answer: CalendarInfo }
   // `name` '' restores the server's name; `color` null restores its color.
   'PATCH /api/calendars/:id': { body: { name?: string; color?: string | null; hidden?: boolean }; answer: CalendarInfo }

@@ -163,7 +163,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const day = (n) => at(n, '00:00').slice(0, 10)
       const times = e.birthday ? { start: { date: day(e.day) }, end: { date: day(e.day + 1) }, recurrence: ['RRULE:FREQ=YEARLY'], eventType: 'birthday', transparency: 'transparent' } : { start: { dateTime: at(e.day, e.at), timeZone: e.zone }, end: { dateTime: at(e.day, e.at, e.minutes), timeZone: e.zone } }
       const organizer = e.organizer ? { email: e.organizer.email, displayName: e.organizer.name } : { email }
-      return { id, status: 'confirmed', summary: e.summary, location: e.location, ...times, updated: new Date().toISOString(), organizer, attachments, ...gmail, ...patched.get(id) }
+      return { id, status: 'confirmed', summary: e.summary, location: e.location, colorId: e.colorId, ...times, updated: new Date().toISOString(), organizer, attachments, ...gmail, ...patched.get(id) }
     })
     items.push(...made.filter((m) => m.calendar === calendarId).map((m) => ({ ...m.event, updated: new Date().toISOString(), ...patched.get(m.event.id) })))
     const since = url.searchParams.get('syncToken')

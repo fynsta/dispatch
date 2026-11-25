@@ -169,6 +169,16 @@ describe('writing', () => {
     expect((await dav(`${path}standup.ics`, 'GET')).status).toBe(404)
   })
 
+  it('colors an event on the server', async () => {
+    await put(path, 'lunch', event('lunch', 'Lunch', soon))
+    await calendars.refreshNow(account.id)
+    const [offered] = await writing.colorsOf(calendarId)
+    await done(writing.change(shown()[0].id, { color: { id: offered.id, color: offered.color } }))
+    expect(await onServer('lunch')).toContain(`COLOR:${offered.color}\r\n`)
+    await calendars.refreshNow(account.id)
+    expect(shown()[0].color).toBe(offered.color)
+  })
+
   it('makes a repeating event and changes its occurrences', async () => {
     await done(writing.create(calendarId, { summary: 'Yoga', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), repeat: 'FREQ=DAILY;COUNT=4' }))
     expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga', 'Yoga', 'Yoga'])

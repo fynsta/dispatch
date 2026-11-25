@@ -106,6 +106,11 @@ function movedAlong(s: { start: string }, was: { start: string }, shown: { start
   return { start, end: later(start, Date.parse(shown.end ?? shown.start) - Date.parse(shown.start)), allDay }
 }
 
+export async function colorsOf(calendarId: string) {
+  const { account, writer } = writerFor(calendarId)
+  return (await writer.colors?.(account)) ?? []
+}
+
 export async function create(calendarId: string, draft: Draft) {
   const { calendar, account, writer } = writerFor(calendarId)
   const kept = Array.isArray(draft.reminders) ? keptBy(writer.REMINDERS, draft.reminders) : null

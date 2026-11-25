@@ -69,6 +69,7 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
     set(name, patch[field].trim() ? `${name}:${escapeText(patch[field].trim())}` : null)
   }
   if (patch.mail) set('URL', `URL:${midOf(patch.mail.messageId)}`)
+  if ('color' in patch) set('COLOR', patch.color ? `COLOR:${patch.color.color}` : null)
   if (patch.start) {
     const allDay = Boolean(patch.allDay)
     const zone = allDay ? null : (patch.timeZone ?? zoneOf(event))

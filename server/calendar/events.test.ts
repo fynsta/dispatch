@@ -108,6 +108,12 @@ describe('changing an event', () => {
     expect(occurrences(twice)[1].summary).toBe('Twice')
   })
 
+  it('sets and takes off its color', () => {
+    const colored = changeEvent(weekly, second, { color: { id: 'tomato', color: 'tomato' } }, { which: 'all' }).ics
+    expect(colored).toContain('COLOR:tomato\r\n')
+    expect(changeEvent(colored, second, { color: null }, { which: 'all' }).ics).not.toContain('COLOR')
+  })
+
   it('moves every occurrence a day on across the clock change', () => {
     const saturdays = crlf([
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//t//t//EN',

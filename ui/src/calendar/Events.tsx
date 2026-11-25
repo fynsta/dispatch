@@ -10,11 +10,11 @@ import { t } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
 import { EventEditor } from './EventEditor'
-import { defaultCalendar, NO_CALENDAR, notesOf, remember, writableOf, type Pending } from './eventDrafts'
+import { colorCommands, defaultCalendar, NO_CALENDAR, notesOf, remember, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
 import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.js'
+import type { Booking, CalendarEvent, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
 import { eventDraft, movable } from '../../../server/calendar/drafted.ts'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -31,6 +31,7 @@ export type EventActions = {
   copy: (o: Pick<Occurrence, 'id'>, start: Date, end: Date) => Promise<boolean>
   duplicate: (id: string) => void
   moveTo: (id: string) => void
+  colorTo: (id: string) => void
   makeAll: (drafts: Partial<EventDraft>[], account: string) => void
 }
 
@@ -243,6 +244,19 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
               })),
             t('Move “{title}” to…', { title: event.summary || t('Untitled event') }),
           )
+        })
+        .catch(failed(t('The event could not be opened'))),
+    colorTo: (id) =>
+      call('GET /api/event', { id })
+        .then(async (event) => {
+          if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
+          const offered = await call('GET /api/calendars/:id/colors', { id: event.calendar })
+          if (!offered.length) return notify(t('Events in {calendar} can’t have colors of their own.', { calendar: event.calendarName }))
+          const recolor = (color: EventColor | null) =>
+            call('PATCH /api/event', { id, which: 'all', color: color && { id: color.id, color: color.color } })
+              .then(() => notify(color ? t('Colored {event} {color}', { event: named(event), color: color.name }) : t('Gave {event} its calendar’s color', { event: named(event) })))
+              .catch(failed(t('The event was not colored')))
+          choose(colorCommands(offered, event.calendarName, recolor), t('Color for {event}…', { event: named(event) }))
         })
         .catch(failed(t('The event could not be opened'))),
     duplicate: (id) =>

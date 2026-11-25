@@ -56,7 +56,7 @@ export function DayPanel({
   const [open, setOpen] = useState<Occurrence | null>(null)
   useFollow(renamed, (to) => setOpen((o) => (o && to[o.id] ? { ...o, id: to[o.id] } : o)))
   const from = startOfDay(day)
-  const { list, colors, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to: addDays(day, 1), calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
+  const { list, styleOf, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to: addDays(day, 1), calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
   const second = useZoneHours([day])
@@ -75,7 +75,7 @@ export function DayPanel({
         <Action icon={<X size={16} />} label={t('Hide the day')} keys={key('day-panel')} onClick={onClose} />
       </div>
       {open ? (
-        <EventDetail id={open.id} occurrence={open} renamed={renamed} color={colors(open)} calendar={named(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+        <EventDetail id={open.id} occurrence={open} renamed={renamed} style={styleOf(open)} calendar={named(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet. Set them up in ⌘K → Manage calendars.'))}</p>}
@@ -83,7 +83,7 @@ export function DayPanel({
             <AllDay
               day={day}
               occurrences={allDay}
-              colors={colors}
+              styleOf={styleOf}
               selected={null}
               onOpen={setOpen}
               onNew={onNew}
@@ -97,7 +97,7 @@ export function DayPanel({
             <DayColumn
               day={day}
               occurrences={list}
-              colors={colors}
+              styleOf={styleOf}
               proposed={proposed && onDay(proposed, day) ? proposed : null}
               onOpen={setOpen}
               actions={actions}

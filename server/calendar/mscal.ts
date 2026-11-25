@@ -1,4 +1,4 @@
-import { asMailbox, askGraph, graphPages, graphToken, ifMatch, needsAccess } from '../accounts/apis.ts'
+import { asMailbox, askGraph, graph as askMailbox, graphPages, graphToken, ifMatch, needsAccess } from '../accounts/apis.ts'
 import { staleEvent } from '../net/dav.ts'
 import type { Call } from '../accounts/apis.ts'
 import { hexColor } from '../colors.ts'
@@ -20,7 +20,7 @@ import { movedPattern, recurrenceOf, ruleFrom } from './graphRepeats.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { Resource } from './copy.ts'
-import type { Answering, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
+import type { Answering, EventColor, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Calendar, Draft, Written } from './sources.ts'
 import { joinedNotes, splitNotes, TEAMS_RULE } from './notes.ts'
 import { phrase } from '../text/i18n.ts'
@@ -110,18 +110,42 @@ const parse = (cursor: string | null): { version: 2; deltaLink: string; from: nu
   }
 }
 
+const CATEGORY_COLORS = [
+  '#e74856', '#ff8c00', '#ab620d', '#e8c300', '#4fb14c', '#00b294', '#8e9e3d', '#3a96dd', '#8764b8', '#c239b3', '#7a8b99', '#4c5c6b', '#a0a0a0',
+  '#6b6b6b', '#3b3b3b', '#a4262c', '#ca5010', '#8e562e', '#c19c00', '#107c10', '#038387', '#5c6b2a', '#004e8c', '#5c2e91', '#881798',
+]
+
+type CategoryColors = Map<string, string>
+
+async function categoryColors(account: CalendarAccount): Promise<CategoryColors> {
+  try {
+    const { value = [] }: { value?: Json[] } = await askMailbox(account, 'me/outlook/masterCategories')
+    return new Map(value.flatMap((c) => {
+      const color = CATEGORY_COLORS[Number(/^preset(\d+)$/.exec(c.color)?.[1])]
+      return color && c.displayName ? [[c.displayName, color]] : []
+    }))
+  } catch (error) {
+    log.warn('mscal: could not read the categories', { account: account.id, error })
+    return new Map()
+  }
+}
+
+export const colors = async (account: CalendarAccount): Promise<EventColor[]> => [...(await categoryColors(account))].map(([name, color]) => ({ id: name, color, name }))
+
 async function sync(account: CalendarAccount, start: string, from: number, everything: boolean): Promise<Changes> {
   const changed: Resource[] = []
   const removed: string[] = []
   const series: Map<string, Promise<Json>> = new Map()
   const files: Map<string, Promise<LinkedFile[]>> = new Map()
+  let asked: Promise<CategoryColors> | undefined
   const { items, deltaLink } = await fetchAll(account, start)
   for (const event of items) {
     // A meeting its organizer cancelled stays in a guest's calendar until the guest removes it.
     if (event['@removed'] || event.type === 'seriesMaster') removed.push(event.id)
     else {
       const filled = await filledIn(account, event, series)
-      changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, filled, await filesOn(account, filled, files)) })
+      const byCategory = filled.categories?.length ? await (asked ??= categoryColors(account)) : undefined
+      changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, filled, await filesOn(account, filled, files), byCategory) })
     }
   }
   const cursor = deltaLink && JSON.stringify({ version: 2, deltaLink, from })
@@ -170,7 +194,7 @@ async function linkFiles(account: CalendarAccount, id: string, files: EventFile[
 
 const PARTSTAT: Record<string, string> = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
 
-function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
+function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = [], byCategory: CategoryColors = new Map()) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${event.iCalUId ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
   const allDay = Boolean(event.isAllDay)
   if (event.start?.dateTime) lines.push(zonedLine('DTSTART', fromGraph(event.start), { allDay, zone: ianaZone(event.originalStartTimeZone) }))
@@ -183,6 +207,8 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
   const notes = notesOf(event)
   if (notes) lines.push(`DESCRIPTION:${escapeText(notes)}`)
   if (event.showAs === 'free') lines.push('TRANSP:TRANSPARENT')
+  const color = (event.categories ?? []).map((name: string) => byCategory.get(name)).find(Boolean)
+  if (color) lines.push(`COLOR:${color}`)
   if (event.isCancelled) lines.push('STATUS:CANCELLED')
   if (event.organizer?.emailAddress?.address) lines.push(`ORGANIZER${cn(event.organizer.emailAddress.name)}:mailto:${event.organizer.emailAddress.address}`)
   const accountAddress = account.email.toLowerCase()
@@ -263,6 +289,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
     Object.assign(body, nearest === undefined ? { isReminderOn: false } : { isReminderOn: true, reminderMinutesBeforeStart: nearest })
   }
   if (draft.meeting) body.isOnlineMeeting = true
+  if ('color' in draft) body.categories = draft.color ? [draft.color.id] : []
   if (draft.repeat && body.start) body.recurrence = recurrenceOf(draft.repeat, body.start.dateTime.slice(0, 10), body.start.timeZone)
   else if (draft.repeat === null) body.recurrence = null
   return body
@@ -286,7 +313,7 @@ function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<Written> {
   const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf({ ...draft, timeZone: draft.timeZone || hereZone() }, account) })
   if (draft.files?.length) await linkFiles(account, made.id, draft.files).catch((error) => log.warn('mscal: could not link files to an event made', { error: error.message }))
-  const resource = made.type === 'singleInstance' ? { href: made.id, etag: made['@odata.etag'] ?? null, ics: icsOf(account, made) } : undefined
+  const resource = made.type === 'singleInstance' ? { href: made.id, etag: made['@odata.etag'] ?? null, ics: icsOf(account, made, [], draft.color ? await categoryColors(account) : undefined) } : undefined
   return { href: made.id, resource }
 }
 

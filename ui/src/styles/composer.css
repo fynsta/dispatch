@@ -917,6 +917,17 @@
   color: var(--accent);
 }
 
+.context-menu-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.context-menu-swatch[data-none] {
+  border: 1.5px solid var(--muted);
+}
+
 .context-menu button kbd {
   margin-left: auto;
   color: var(--faint);

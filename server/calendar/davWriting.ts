@@ -7,7 +7,8 @@ import type { Component } from '../text/contentlines.ts'
 import { replyTo, requestFor } from './invite.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Target } from './caldav.ts'
-import type { Answering, Rsvp, Which } from '../api/calendar.js'
+import { EVENT_COLORS } from '../colors.ts'
+import type { Answering, EventColor, Rsvp, Which } from '../api/calendar.js'
 import type { Person } from '../api/mail.js'
 import type { Account } from '../accounts/accounts.ts'
 import type { Calendar, Draft } from './sources.ts'
@@ -15,6 +16,8 @@ import type { Calendar, Draft } from './sources.ts'
 export type Mail = { method: string; ics: string; to: Person[]; summary: string; from?: string }
 
 export const meOf = (account: CalendarAccount) => ({ name: account.name ?? '', address: account.email })
+
+export const davColors = (): EventColor[] => EVENT_COLORS.map((c) => ({ id: c.color, color: c.color, name: t(c.name) }))
 
 const absoluteHref = (calendar: Calendar, href: string) => new URL(href, calendar.remote).href
 

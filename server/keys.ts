@@ -135,6 +135,7 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-delete', phrase('Delete an event'), '#', '⌘⌫'),
   calendar('calendar-duplicate', phrase('Duplicate an event'), '⌘D'),
   calendar('calendar-move', phrase('Move an event to another calendar'), 'V'),
+  calendar('calendar-color', phrase('Color an event'), 'L'),
   calendar('calendar-menu', phrase('What to do with an event'), '.'),
   calendar('calendar-yes', phrase('Going: Yes'), 'Y'),
   calendar('calendar-maybe', phrase('Going: Maybe'), '⇧M'),

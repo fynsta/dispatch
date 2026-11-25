@@ -218,6 +218,37 @@ describe('Google calendars', () => {
     expect(calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).map((o) => o.summary)).toEqual([lunch.summary])
   })
 
+  it('shows the color Google gives an event', async () => {
+    events['me@gmail.com'] = [{ ...lunch, colorId: '11' }, trip]
+    await calendars.refreshNow()
+    expect(calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).map((o) => [o.summary, o.color])).toEqual([
+      [lunch.summary, 'red'],
+      ['Trip', null],
+    ])
+  })
+
+  it('sets and takes off an event’s color', async () => {
+    events['me@gmail.com'] = [lunch]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect((await writing.colorsOf(found.calendar))[1]).toEqual({ id: '2', color: 'mediumseagreen', name: 'Sage' })
+    await (await writing.change(found.id, { color: { id: '2', color: 'mediumseagreen' } })).done
+    expect(written.at(-1)).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/lunch', body: { colorId: '2' } })
+    expect(calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)[0].color).toBe('mediumseagreen')
+    await (await writing.change(found.id, { color: null })).done
+    expect(written.at(-1).body).toEqual({ colorId: null })
+  })
+
+  it('colors invitations and events Gmail made', async () => {
+    events['me@gmail.com'] = [
+      { ...lunch, organizer: standup.organizer, attendees: standup.attendees },
+      { ...trip, eventType: 'fromGmail', organizer: { email: 'me@gmail.com', self: true } },
+    ]
+    await calendars.refreshNow()
+    for (const found of calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)) await (await writing.change(found.id, { color: { id: '5', color: 'goldenrod' } })).done
+    expect(written.map((w) => w.body)).toEqual([{ colorId: '5' }, { colorId: '5' }])
+  })
+
   it('changes only the reminders of an event Gmail made', async () => {
     events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', organizer: { email: 'me@gmail.com', self: true } }]
     await calendars.refreshNow()

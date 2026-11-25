@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, stateOf } from './calendar'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, stateOf } from './calendar'
 import { clamp } from '../../../server/numbers.ts'
 import { daysBetween, msOf, on, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
@@ -48,7 +48,7 @@ function dragged(o: Occurrence, drag: Drag): [Date, Date] {
 export function DayColumn({
   day,
   occurrences,
-  colors,
+  styleOf,
   selected,
   proposed,
   onOpen,
@@ -63,7 +63,7 @@ export function DayColumn({
 }: {
   day: Date
   occurrences: Occurrence[]
-  colors: (o: Occurrence) => string
+  styleOf: (o: Occurrence) => CSSProperties
   selected?: string | null
   proposed?: { start: string; end: string; summary: string } | null
   onOpen: (o: Occurrence) => void
@@ -247,7 +247,7 @@ export function DayColumn({
               ]
                 .filter(Boolean)
                 .join(' ')}
-              style={{ ...eventStyle(colors(o)), ...box, height: (shownHeight / 60) * HOUR - 2 }}
+              style={{ ...styleOf(o), ...box, height: (shownHeight / 60) * HOUR - 2 }}
               title={eventTip(o)}
               onPointerDown={(e) => down(e, o)}
               onPointerMove={moveTo}
@@ -267,7 +267,7 @@ export function DayColumn({
               <div
                 className={moving.copy ? 'event ghost copying' : 'event ghost'}
                 aria-hidden
-                style={{ ...eventStyle(colors(o)), ...box, height: (height / 60) * HOUR - 2, transform: `translate(${moving.dx}px, ${(moving.minutes / 60) * HOUR}px)` }}
+                style={{ ...styleOf(o), ...box, height: (height / 60) * HOUR - 2, transform: `translate(${moving.dx}px, ${(moving.minutes / 60) * HOUR}px)` }}
               >
                 <span className="event-title">
                   {moving.copy ? '+ ' : ''}

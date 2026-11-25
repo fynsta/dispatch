@@ -1,6 +1,5 @@
 import { Bookmark, Copy, Hash, Plus, RefreshCw, UserPlus } from 'lucide-react'
 import { Offer } from '../components/Offer'
-import { eventStyle } from '../calendar/calendar'
 import { spanText } from '../times'
 import { EventName } from '../calendar/EventName'
 import { useCalendarLooks } from '../calendar/grid'
@@ -23,9 +22,9 @@ export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onA
   onKeepApart: () => void
 }) {
   const first = firstNameOf(info)
-  const { colors } = useCalendarLooks(calendars, accounts)
+  const { styleOf } = useCalendarLooks(calendars, accounts)
   const meeting = (o: Occurrence, past = false) => (
-    <button key={o.id} className={past ? 'entry person-event person-event-past' : 'entry person-event'} style={eventStyle(colors(o))} onClick={() => onEvent(o)}>
+    <button key={o.id} className={past ? 'entry person-event person-event-past' : 'entry person-event'} style={styleOf(o)} onClick={() => onEvent(o)}>
       <span className="title">
         <span>
           <EventName o={o} />

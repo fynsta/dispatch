@@ -4,7 +4,7 @@ import { findAccount } from '../accounts/accounts.ts'
 import { isAnswer, ownAddresses } from './answers.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
 import { mayChange } from './drafted.ts'
-import { addressOf, alarmsIn, calendarOf, first, statusOf, text, time } from './ical.ts'
+import { addressOf, alarmsIn, calendarOf, colorIn, first, statusOf, text, time } from './ical.ts'
 import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { dataDir } from '../platform.ts'
@@ -17,7 +17,7 @@ import { BIRTHDAYS } from './birthdays.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
 import type { Occurrence, Rsvp } from '../api/calendar.js'
 
-const VERSION = 18
+const VERSION = 19
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -43,6 +43,7 @@ const SCHEMA = `
     alarms TEXT, lead INTEGER, mine INTEGER NOT NULL DEFAULT 1,
     -- Whether the user may change its time (drafted.ts mayChange).
     reschedulable INTEGER NOT NULL DEFAULT 1,
+    color TEXT,
     PRIMARY KEY (calendar, href, uid, key)
   );
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
@@ -58,7 +59,7 @@ export type CalendarRow = { id: string; source: string; remote: string; name: st
 
 export type ResourceRow = { calendar: string; href: string; etag: string | null; ics: string }
 
-export type OccurrenceRow = { calendar: string; href: string; uid: string; key: string; start: string; end: string; all_day: number; start_ms: number; end_ms: number; summary: string; location: string; status: string; busy: number; answer: string | null; repeats: number; alarms: string | null; lead: number | null; mine: number; reschedulable: number }
+export type OccurrenceRow = { calendar: string; href: string; uid: string; key: string; start: string; end: string; all_day: number; start_ms: number; end_ms: number; summary: string; location: string; status: string; busy: number; answer: string | null; repeats: number; alarms: string | null; lead: number | null; mine: number; reschedulable: number; color: string | null }
 
 export type BookedRow = { uid: string; account: string; message_id: string; kind: string; booking: string }
 
@@ -110,8 +111,8 @@ export const forgetOwners = (source?: string | undefined) => (source === undefin
 
 function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, span: Window) {
   const insert = data().prepare(
-    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, alarms, lead, mine, reschedulable)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, alarms, lead, mine, reschedulable, color)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const source = (data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar) as Pick<CalendarRow, 'source'> | undefined)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
@@ -136,6 +137,7 @@ function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 
       o.alarms?.length ? Math.max(...o.alarms) : null,
       o.mine ? 1 : 0,
       o.reschedulable ? 1 : 0,
+      o.color,
     )
   }
 }
@@ -165,6 +167,7 @@ export function occurrencesIn(ics: string, from: number, to: number, ownAddresse
       alarms: alarmsOf(o.event, { zones: read.zones, subscribed }),
       mine,
       reschedulable: mayChange({ mine, fromGmail: Boolean(first(o.event, FROM_GMAIL)), guestsCanModify: Boolean(first(o.event, GUESTS_MODIFY)) }, 'start'),
+      color: colorIn(o.event),
     }
   })
 }
@@ -222,7 +225,7 @@ const ids = standIns()
 export const current = ids.current
 export const rename = ids.renamed
 
-export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean; reschedulable?: number | boolean }): Occurrence => ({
+export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean; reschedulable?: number | boolean; color?: string | null }): Occurrence => ({
   id: idOf(o),
   calendar: o.calendar,
   uid: o.uid,
@@ -237,6 +240,7 @@ export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | '
   repeats: Boolean(o.repeats),
   mine: Boolean(o.mine ?? true),
   reschedulable: Boolean(o.reschedulable ?? true),
+  color: o.color ?? null,
   ...(o.calendar.startsWith(`${BIRTHDAYS}:`) && { kind: 'birthday' as const }),
 })
 

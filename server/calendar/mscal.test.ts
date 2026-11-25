@@ -32,6 +32,7 @@ let written = []
 let failing = null
 let attached = {}
 let schedules = {}
+let categories = []
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, base)
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -61,6 +62,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/me/events/standup-series')
     return send(200, { id: 'standup-series', start: graphTime(soon), end: graphTime(soon + HOUR / 4), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', startDate: day(soon), numberOfOccurrences: 4 } } })
   if (url.pathname === '/me/calendars') return send(200, { value: list })
+  if (url.pathname === '/me/outlook/masterCategories') return send(200, { value: categories })
   const delta = url.searchParams.get('delta')
   if (delta && gone.has(delta)) return send(410, { error: { code: 'SyncStateNotFound', message: 'The sync state is gone.' } })
   if (delta) return send(200, { value: changes[delta] ?? [], '@odata.deltaLink': `${base}/delta?delta=${delta}%2B` })
@@ -117,6 +119,7 @@ beforeEach(() => {
   failing = null
   stored = {}
   attached = {}
+  categories = []
   standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   copy.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
@@ -151,6 +154,29 @@ describe('Microsoft calendars', () => {
       'someone@gmail.com': null,
     })
     expect(written.at(-1).body.startTime).toEqual({ dateTime: iso(soon).replace('Z', ''), timeZone: 'UTC' })
+  })
+
+  it('colors an event by its first category with a color', async () => {
+    categories = [{ displayName: 'Holiday', color: 'none' }, { displayName: 'Clients', color: 'preset4' }]
+    occurrences = { 'AAMk-cal': [{ ...lunch, categories: ['Holiday', 'Clients'] }, trip], 'AAMk-team': [] }
+    await calendars.refreshNow()
+    expect(found().map((o) => [o.summary, o.color])).toEqual([
+      [lunch.subject, '#4fb14c'],
+      ['Trip', null],
+    ])
+  })
+
+  it('offers the categories with a color, and gives an event one', async () => {
+    categories = [{ displayName: 'Holiday', color: 'none' }, { displayName: 'Clients', color: 'preset4' }]
+    occurrences = { 'AAMk-cal': [lunch], 'AAMk-team': [] }
+    await calendars.refreshNow()
+    const [one] = found()
+    expect(await writing.colorsOf(one.calendar)).toEqual([{ id: 'Clients', color: '#4fb14c', name: 'Clients' }])
+    await (await writing.change(one.id, { color: { id: 'Clients', color: '#4fb14c' } })).done
+    expect(written.at(-1)).toMatchObject({ method: 'PATCH', path: '/me/events/lunch', body: { categories: ['Clients'] } })
+    expect(found()[0].color).toBe('#4fb14c')
+    await (await writing.change(one.id, { color: null })).done
+    expect(written.at(-1).body).toEqual({ categories: [] })
   })
 
   it('sees no one’s calendar from a personal account', async () => {

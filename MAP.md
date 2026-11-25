@@ -290,7 +290,7 @@ The rest of the top of `server/`, by what it is for:
   the user's network, Retry-After, a permanent move, the size capped), `hosts.ts` (a URL's host, to tell servers apart,
   and as people name it, its site, and its % escapes decoded, for the server and the window alike), `asking.ts` (asking AI's and speech's providers: their keys,
   the models they list, and what they answer when they can't be reached or refuse).
-- The rest: `colors.ts` (the colors of accounts, calendars, task lists and people, and people's initials, for the
+- The rest: `colors.ts` (the colors of accounts, calendars, events (Google's palette, which CalDAV's COLOR shares), task lists and people, and people's initials, for the
   window and notifications' icons, and the page's background, which windows open with), `refusal.ts` (an error a route answers with its status), `settings-file.ts`
   (settings exported to another Mac), `stalls.ts` (what held the main process up), `log.ts`.
 

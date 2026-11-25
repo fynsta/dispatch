@@ -4,10 +4,9 @@ import { dialInOf, placeOf, type DialIn } from '../../../server/calendar/meeting
 import { NotesEditor } from '../compose/NotesEditor'
 import { useCopied } from '../clipboard'
 import { turns } from '../../../server/contacts/details.ts'
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
-import { eventStyle } from './calendar'
 import { msOf } from '../../../server/text/dates.ts'
 import { repeatText } from './repeat'
 import { GUEST_ANSWERS } from './answers'
@@ -125,7 +124,7 @@ function Attendees({ guests, organizes, onPerson }: { guests: Guest[]; organizes
   )
 }
 
-export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, keyed, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; keyed?: boolean; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
+export function EventDetail({ id, occurrence, renamed, style, calendar, version, actions, keyed, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; style: CSSProperties; calendar?: string; version?: number; actions?: EventActions; keyed?: boolean; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [booking, setBooking] = useState<Booking | null>(null)
@@ -146,7 +145,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   const { notes, block } = splitNotes(event ? notesOf(event, booking) : '')
   const dialIn = block && dialInOf(block)
   return (
-    <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
+    <aside className="event-detail" aria-label={t('Event')} style={style}>
       <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
         {actions &&
           event &&

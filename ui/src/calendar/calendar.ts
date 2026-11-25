@@ -10,6 +10,8 @@ import { locale, t } from '../i18n'
 import { hourIn } from '../dates'
 import { spanText, type Span } from '../times'
 import { stepped } from '../listKeys'
+import { colorOf } from '../placing'
+import { shownEventColor } from '../../../server/colors.ts'
 
 export const HOUR = 64
 
@@ -22,7 +24,12 @@ export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'm
   return calendar.main ? owner : `${owner} · ${calendar.name}`
 }
 
-export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
+export const eventStyle = (color: string, calendar?: string): CSSProperties => ({ '--event': color, ...(calendar && calendar !== color && { '--calendar': calendar }) }) as CSSProperties
+
+export function ownedEventStyle(event: Pick<Occurrence, 'color'>, calendar: CalendarInfo | undefined, accounts: Account[]) {
+  const line = colorOf(calendar, accounts)
+  return eventStyle(shownEventColor(event.color) ?? line, line)
+}
 
 export function stateOf(o: Occurrence) {
   if (o.status === 'cancelled') return ['cancelled']

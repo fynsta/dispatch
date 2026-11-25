@@ -5,7 +5,7 @@ import type { Occurrence } from '../../../server/api/calendar.js'
 const NOW = new Date('2026-11-24T10:00:00Z')
 const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000).toISOString()
 const event = (summary: string, from: number, to: number, more: Partial<Occurrence> = {}): Occurrence =>
-  ({ id: summary, calendar: 'c', uid: summary, start: at(from), end: at(to), allDay: false, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: true, reschedulable: true, ...more })
+  ({ id: summary, calendar: 'c', uid: summary, start: at(from), end: at(to), allDay: false, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: true, reschedulable: true, color: null, ...more })
 
 describe('nextEvent', () => {
   it('picks what is on now, or else what starts within half an hour', () => {

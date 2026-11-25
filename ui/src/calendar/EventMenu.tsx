@@ -1,4 +1,4 @@
-import { Copy, FolderInput, Pencil, Trash2 } from 'lucide-react'
+import { Copy, FolderInput, Palette, Pencil, Trash2 } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 import { browse } from '../browser'
 import { useCalled } from '../useCalled'
@@ -14,11 +14,12 @@ import { labelOf, useKey } from '../keys'
 import type { CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
 import { answerable, movable } from '../../../server/calendar/drafted.ts'
 
-export type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-duplicate' | 'calendar-delete'
+export type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-color' | 'calendar-duplicate' | 'calendar-delete'
 
 export const EVENT_ICONS: Record<EventActionId, ReactElement> = {
   'calendar-edit': <Pencil size={16} />,
   'calendar-move': <FolderInput size={16} />,
+  'calendar-color': <Palette size={16} />,
   'calendar-duplicate': <Copy size={16} />,
   'calendar-delete': <Trash2 size={16} />,
 }
@@ -27,6 +28,7 @@ export function onEvent(event: CalendarEvent, actions: EventActions): Record<Eve
   return {
     'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
     'calendar-move': { label: t('Move to calendar…'), available: event.writable && movable(event), run: () => actions.moveTo(event.id) },
+    'calendar-color': { label: t('Color…'), available: event.writable, run: () => actions.colorTo(event.id) },
     'calendar-duplicate': { label: t('Duplicate'), available: true, run: () => actions.duplicate(event.id) },
     'calendar-delete': { label: t('Delete'), available: event.writable && (event.mine || event.cancelled), run: () => actions.remove(event) },
   }
@@ -61,6 +63,7 @@ function EventMenu({
     ...(event.meeting ? [{ id: 'event-join', ...named('Join {meeting}', { meeting: meetingName(event.meeting) }), group: 'Event', run: () => browse(event.meeting!) }] : []),
     ...item('calendar-edit'),
     ...item('calendar-move'),
+    ...item('calendar-color'),
     ...item('calendar-duplicate'),
     ...(answerable(event)
       ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, key: answerKey }) => ({

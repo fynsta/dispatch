@@ -1,7 +1,7 @@
 import { calendarChoices } from './choices.ts'
 import * as mscal from './mscal.ts'
 import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, isMine, seriesZone } from './events.ts'
-import { calendarOf, first, personOf, readEvent, text, tzidOf } from './ical.ts'
+import { calendarOf, colorIn, first, personOf, readEvent, text, tzidOf } from './ical.ts'
 import { messageOfLink } from '../text/addresses.ts'
 import { knownZone } from '../text/zones.ts'
 import { DAY_MS, msOf } from '../text/dates.ts'
@@ -142,6 +142,7 @@ export function event(id: string): CalendarEvent | null {
     repeats: Boolean(first(occurrence.event, 'RRULE') || first(occurrence.event, 'RECURRENCE-ID')),
     repeat: first(series, 'RRULE')?.value ?? (text(occurrence.event, mscal.RULE) || null),
     url: text(occurrence.event, 'URL') || null,
+    color: colorIn(occurrence.event),
     fromGmail: Boolean(first(occurrence.event, FROM_GMAIL)),
     guestsCanModify: Boolean(first(occurrence.event, GUESTS_MODIFY)),
     birthday: text(occurrence.event, BIRTHDAY) ? { born: text(occurrence.event, BIRTHDAY), of: text(occurrence.event, BIRTHDAY_OF) || null } : null,

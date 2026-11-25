@@ -1,7 +1,7 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import { isOn, settings } from '../settings.ts'
 import * as calendars from '../calendar/calendars.ts'
-import { ownedColor } from '../colors.ts'
+import { ownedColor, ownedEventColor } from '../colors.ts'
 import { soundOf } from './notifications.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
@@ -39,7 +39,7 @@ export function startReminding({
         const due = [...calendars.due(since, now), ...snoozedReminders.filter((snoozed) => snoozed.at <= now).map((snoozed) => snoozed.occurrence)]
         snoozedReminders = snoozedReminders.filter((snoozed) => snoozed.at > now)
         const shown = due.length ? list() : []
-        for (const occurrence of due) onReminder?.({ ...occurrence, color: ownedColor(shown.find((calendar) => calendar.id === occurrence.calendar), listAccounts()) }, sound)
+        for (const occurrence of due) onReminder?.({ ...occurrence, color: ownedEventColor(occurrence, shown.find((calendar) => calendar.id === occurrence.calendar), listAccounts()) }, sound)
       }
     } catch (error) {
       log.warn('calendars: could not look for reminders', { error })

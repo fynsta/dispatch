@@ -107,7 +107,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['calendar-next', 'calendar-previous'], phrase('Next / previous event'), { also: '↓ / ↑' }],
       [['calendar-open', 'calendar-close'], phrase('Open / close an event'), { also: '↵ / Esc' }],
       one('new-event', ANYWHERE),
-      ...['calendar-new', 'calendar-edit', 'calendar-duplicate', 'calendar-move', 'calendar-delete', 'calendar-menu'].map((id) => one(id)),
+      ...['calendar-new', 'calendar-edit', 'calendar-duplicate', 'calendar-move', 'calendar-color', 'calendar-delete', 'calendar-menu'].map((id) => one(id)),
       [['calendar-yes', 'calendar-maybe', 'calendar-no'], phrase('Going: yes / maybe / no')],
       [['calendar-yes-quietly', 'calendar-maybe-quietly', 'calendar-no-quietly'], phrase('The same, without telling the organizer')],
       [['calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'], phrase('Day / week / month / agenda')],

@@ -68,6 +68,7 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
             onClick={(e) => (commandRan(e.currentTarget), onClose(), item.run())}
           >
             {ticks && <span className="context-menu-tick">{item.checked === true && <Check size={13} strokeWidth={3} />}</span>}
+            {item.swatch !== undefined && <span className="context-menu-swatch" style={item.swatch ? { background: item.swatch } : undefined} data-none={!item.swatch || undefined} />}
             {item.shown ?? item.label}
             {withKeys && item.keys && <Kbd keys={item.keys} />}
           </button>

@@ -5,7 +5,7 @@ import { msOf } from '../server/text/dates.ts'
 import { FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
 import type { Account, Identity } from '../server/api/accounts.js'
 import type { AutoReply, Filter, Folder, Message, Moved, Muted, Summary } from '../server/api/mail.js'
-import type { Booking, CalendarEvent, CalendarInfo, Occurrence } from '../server/api/calendar.js'
+import type { Booking, CalendarEvent, CalendarInfo, EventColor, Occurrence } from '../server/api/calendar.js'
 import type { Contact, ContactGroup } from '../server/api/people.js'
 import type { Draft, Outbox, Template } from '../server/api/compose.js'
 import type { Imported, Offered } from '../server/api/feeds.js'
@@ -41,7 +41,7 @@ export const FOLDERS: Folder[] = [
 export const account = (id: string, email: string, name = ''): Account => ({ id, kind: 'password', name, email })
 
 export function occurrence(summary: string, start: string, end: string, fields: Partial<Occurrence> = {}): Occurrence {
-  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: !fields.answer, reschedulable: !fields.answer, ...fields }
+  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: !fields.answer, reschedulable: !fields.answer, color: null, ...fields }
 }
 
 export const day = (n: number, hour = 9) => new Date(Date.UTC(2026, 9, n, hour)).toISOString()
@@ -112,6 +112,7 @@ export class FakeServer {
   feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null; folder?: string | null; articles?: boolean }[] = []
   feedFolders: string[] = []
   calendars: CalendarInfo[] = []
+  eventColors: Record<string, EventColor[]> = {}
   occurrences: Occurrence[] = []
   offered: Record<string, Offered[]> = {}
   imported: Imported = { added: 0, known: 0, failed: [] }
@@ -507,6 +508,7 @@ export class FakeServer {
       this.closed.set(id, body)
     },
     'GET calendars': () => [...this.calendars],
+    'GET calendars/:id/colors': ({ path }) => this.eventColors[path.split('/')[1]] ?? [],
     'PATCH calendars/:id': ({ path, body }) => {
       const id = path.split('/')[1]
       this.calendars = this.calendars.map((c) => (c.id === id ? { ...c, ...body } : c))
@@ -677,7 +679,7 @@ export class FakeServer {
     },
     'PATCH event': ({ body }) => {
       this.changed.push({ changed: body })
-      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, ...(body.summary != null && { summary: body.summary }), ...(body.start && { start: body.start, end: body.end }), ...(body.calendar && { calendar: body.calendar }) } : o))
+      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, ...(body.summary != null && { summary: body.summary }), ...(body.start && { start: body.start, end: body.end }), ...(body.calendar && { calendar: body.calendar }), ...('color' in body && { color: body.color?.color ?? null }) } : o))
       return {}
     },
     'DELETE event': ({ body }) => {

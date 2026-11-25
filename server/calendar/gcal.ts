@@ -1,7 +1,7 @@
 import { askGoogle, googlePages, ifMatch, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { staleEvent } from '../net/dav.ts'
-import { hexColor } from '../colors.ts'
+import { EVENT_COLORS, hexColor } from '../colors.ts'
 import { alarmLines, attachLine, calendarOf, cn, dateValue, first, stamp, wallTime, wallValue } from './ical.ts'
 import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { block, components, contentText, escapeText } from '../text/contentlines.ts'
@@ -15,7 +15,7 @@ import { DAY_MS, day, hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { Resource } from './copy.ts'
-import type { Answering, Rsvp, Span, Which } from '../api/calendar.js'
+import type { Answering, EventColor, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Calendar, Draft, Written } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
 import { formattedHtml } from '../mail/markdown.ts'
@@ -56,6 +56,8 @@ export async function calendars(account: CalendarAccount): Promise<RemoteCalenda
       main: Boolean(c.primary),
     }))
 }
+
+export const colors = (): EventColor[] => EVENT_COLORS.map((c) => ({ id: c.google, color: c.color, name: t(c.name) }))
 
 export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, Span[] | null>> {
   if (!(await hasScope(account, GOOGLE_FREE_BUSY_SCOPE))) throw needsAccess('google', NO_FREE_BUSY, 'free-busy')
@@ -143,6 +145,8 @@ function veventOf(event: Json): string[] {
   const source = event.source?.url?.startsWith(GMAIL_SOURCE) && decodeURIComponent(event.source.url.slice(GMAIL_SOURCE.length))
   if (source) lines.push(`URL:${midOf(source)}`)
   if (event.transparency === 'transparent') lines.push('TRANSP:TRANSPARENT')
+  const color = EVENT_COLORS.find((c) => c.google === event.colorId)?.color
+  if (color) lines.push(`COLOR:${color}`)
   if (event.organizer?.email) lines.push(`ORGANIZER${cn(event.organizer.displayName)}:mailto:${event.organizer.email}`)
   for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${cn(a.displayName)}:mailto:${a.email}`)
   const meeting = event.hangoutLink ?? event.conferenceData?.entryPoints?.find((p: Json) => p.entryPointType === 'video')?.uri
@@ -177,6 +181,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(bareId(draft.mail.messageId))}` }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
+  if ('color' in draft) body.colorId = draft.color?.id ?? null
   if (draft.repeat) zonedHere(body)
   return body
 }

@@ -53,6 +53,8 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json(list())
   })
 
+  app.get('/api/calendars/:id/colors', async (req, res) => res.json(await writing.colorsOf(req.params.id)))
+
   app.post('/api/calendars', async (req, res) => {
     const calendar = await calendars.subscribe(req.body.url, { name: req.body.name })
     broadcast({ type: 'calendar' })

@@ -8,6 +8,7 @@ import { focusedWindow } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { DayPanel } from '../calendar/DayPanel'
 import { EventDetail } from '../calendar/EventDetail'
+import { eventStyle } from '../calendar/calendar'
 import { SearchField } from '../mail/SearchField'
 import { splittable } from '../mail/searches'
 import { Contacts } from '../people/Contacts'
@@ -583,7 +584,7 @@ function sidePanels(scope: AppLayoutScope) {
           <div className={['person', 'person-event-panel', people.personOver && 'over'].filter(Boolean).join(' ')}>
             <EventDetail
               id={meeting.id}
-              color={meeting.color ?? 'var(--accent)'}
+              style={eventStyle(meeting.color ?? 'var(--accent)')}
               version={calendar.calendarVersion}
               renamed={calendar.renamed}
               actions={calendar.dialogs.actions}

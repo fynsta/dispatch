@@ -6,9 +6,9 @@ import * as mscal from './mscal.ts'
 import * as birthdays from './birthdays.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { SUBSCRIPTION, subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
-import { davCreate, davRemove, davRespond, davUpdate, type Mail } from './davWriting.ts'
+import { davColors, davCreate, davRemove, davRespond, davUpdate, type Mail } from './davWriting.ts'
 import { data, type CalendarRow, type Resource } from './copy.ts'
-import type { Answering, CalendarInfo, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
+import type { Answering, CalendarInfo, EventColor, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { CalendarAccount, Synced, Target } from './caldav.ts'
 
 type Account = CalendarAccount
@@ -60,11 +60,12 @@ export type Writer = {
   respond(account: Account, calendar: CalendarRow, resource: Target, answer: Rsvp, options: { tell?: boolean; proposal?: Proposal; which?: Answering }): Promise<Written | void>
   move?(account: Account, calendar: CalendarRow, resource: Target, to: CalendarRow): Promise<Written | void>
   busy?(account: Account, addresses: string[], from: string, to: string): Promise<Record<string, Span[] | null>>
+  colors?(account: Account): EventColor[] | Promise<EventColor[]>
   REMINDERS?: number
 }
 
 const writers: Record<string, Writer> = {
-  caldav: { create: davCreate, update: davUpdate, remove: davRemove, respond: davRespond },
+  caldav: { create: davCreate, update: davUpdate, remove: davRemove, respond: davRespond, colors: davColors },
   google: gcal,
   microsoft: mscal,
 }

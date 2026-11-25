@@ -11,8 +11,8 @@ const calendar = (source: string): CalendarInfo => ({ id: `${source}-cal`, sourc
 const google: Account = { ...account('a1', 'me@gmail.com', 'Me'), kind: 'google' }
 const link = (name: string) => `https://drive.google.com/file/d/${name}/view`
 
-function open(accounts: Account[], event: CalendarEvent | null = null) {
-  const server = new FakeServer({ accounts }).install()
+function open(accounts: Account[], event: CalendarEvent | null = null, eventColors: FakeServer['eventColors'] = {}) {
+  const server = Object.assign(new FakeServer({ accounts }), { eventColors }).install()
   server.on('POST cloud/upload', ({ body }) => ({ link: link((body as { filename: string }).filename), scope: 'anyone' }))
   const onSave = vi.fn(async () => {})
   render(<EventEditor event={event} draft={event ? null : { summary: 'Review' }} calendars={accounts.map((a) => calendar(a.id))} accounts={accounts} onSave={onSave} onClose={() => {}} />)
@@ -27,7 +27,7 @@ describe('the notes', () => {
     const event = {
       id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: `Bring the plans.\n\n${block}`,
       start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [], files: [],
-      url: null, meeting: 'https://teams.microsoft.com/l/meetup-join/1', writable: true, kind: 'microsoft', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null,
+      url: null, meeting: 'https://teams.microsoft.com/l/meetup-join/1', writable: true, kind: 'microsoft', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
     } satisfies CalendarEvent
     const { onSave, editor } = open([google], event)
     const notes = within(editor).getByRole('textbox', { name: 'Notes' })
@@ -44,6 +44,24 @@ describe('the calendar picker', () => {
     const work: Account = { ...account('a2', 'anna@launch.example', 'Anna'), label: 'LAUNCH' }
     const { editor } = open([google, work])
     expect(within(within(editor).getByLabelText('Calendar')).getAllByRole('option').map((o) => o.textContent)).toEqual(['me@gmail.com · Work', 'LAUNCH · Work'])
+  })
+})
+
+describe('the color', () => {
+  it('saves one picked from its calendar’s colors, with the new event', async () => {
+    const { onSave, editor } = open([google], null, { 'a1-cal': [{ id: '11', color: 'red', name: 'Tomato' }] })
+    fireEvent.click(await within(editor).findByRole('button', { name: 'Color' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tomato' }))
+    expect(editor.style.getPropertyValue('--event')).toBe('#d50000')
+    fireEvent.click(within(editor).getByRole('button', { name: /Make event/ }))
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect((onSave.mock.calls[0] as unknown[])[1]).toMatchObject({ color: { id: '11', color: 'red' } })
+  })
+
+  it('has no button where events can’t have colors', async () => {
+    const { server, editor } = open([google])
+    await waitFor(() => expect(server.calls.some((c) => c.path === 'calendars/a1-cal/colors')).toBe(true))
+    expect(within(editor).queryByRole('button', { name: 'Color' })).toBeNull()
   })
 })
 
@@ -70,7 +88,7 @@ describe('an event’s files', () => {
       id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: '',
       start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [],
       files: [{ name: 'Old.pdf', url: 'https://drive.google.com/file/d/old/view', type: 'application/pdf' }],
-      url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null,
+      url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
     } satisfies CalendarEvent
     const { onSave, editor } = open([google], event)
     fireEvent.click(within(editor).getByRole('button', { name: 'Remove Old.pdf' }))

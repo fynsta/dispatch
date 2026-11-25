@@ -1126,16 +1126,16 @@ describe('making and changing events', () => {
     const party = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Party'))!
     fireEvent.contextMenu(party, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Duplicate⌘D', 'Going: YesY', 'Going: Maybe⇧M', 'Going: NoN'])
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Color…L', 'Duplicate⌘D', 'Going: YesY', 'Going: Maybe⇧M', 'Going: NoN'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: /Going: Maybe/ }))
     await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'tentative' }]))
     pick('Party')
     await waitFor(() => expect(document.querySelector('.event-detail-tools')).toBeTruthy())
-    expect([...document.querySelectorAll('.event-detail-tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Edit', 'Duplicate', 'Close'])
+    expect([...document.querySelectorAll('.event-detail-tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Edit', 'Color…', 'Duplicate', 'Close'])
     const dentist = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const own = await screen.findByRole('menu')
-    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Move to calendar…V', 'Duplicate⌘D', 'Delete#'])
+    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Move to calendar…V', 'Color…L', 'Duplicate⌘D', 'Delete#'])
   })
 
   it('moves an event to another calendar with V, and opens its menu with .', async () => {
@@ -1152,6 +1152,26 @@ describe('making and changing events', () => {
     await screen.findByPlaceholderText('Move “Dentist” to…')
     fireEvent.click(palette().getByText('Work'))
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', calendar: 'c3' } }]))
+  })
+
+  it('colors an event with L from its calendar’s colors', async () => {
+    const server = withHome()
+    server.eventColors = { c2: [{ id: '11', color: 'red', name: 'Tomato' }, { id: '2', color: 'mediumseagreen', name: 'Sage' }] }
+    server.occurrences = server.occurrences.map((o) => (o.summary === 'Party' ? { ...o, color: 'red' } : o))
+    await start(server)
+    await openAgenda()
+    const row = (summary: string) => [...document.querySelectorAll<HTMLElement>('.agenda-row')].find((r) => r.textContent?.includes(summary))!
+    expect([row('Party'), row('Dentist')].map((r) => [r.style.getPropertyValue('--event'), r.style.getPropertyValue('--calendar')])).toEqual([
+      ['#d50000', '#ff2968'],
+      ['#ff2968', ''],
+    ])
+    pick('Dentist')
+    press('l')
+    await screen.findByPlaceholderText('Color for “Dentist”…')
+    expect([...document.querySelectorAll('.palette-item > .dot + span')].map((o) => o.textContent)).toEqual(['Tomato', 'Sage', 'The calendar’s color'])
+    fireEvent.click(palette().getByText('Sage'))
+    const id = 'Dentist@' + at(0, 16)
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id, which: 'all', color: { id: '2', color: 'mediumseagreen' } } }]))
   })
 
   it('moves an event to another calendar', async () => {
@@ -1241,7 +1261,7 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit', 'Move to calendar…', 'Duplicate', 'Delete'])
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit', 'Move to calendar…', 'Color…', 'Duplicate', 'Delete'])
   })
 
   it('edits an event of one’s own with E, sending only what changed', async () => {

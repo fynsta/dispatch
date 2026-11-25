@@ -29,6 +29,7 @@ export type Fields = {
   until: string
   count: number
   files: EventFile[]
+  color: EventDraft['color']
 }
 
 export const KEPT = 'kept'
@@ -75,6 +76,7 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
     until: ending && 'until' in ending ? ending.until : dayKey(addDays(start, 28)),
     count: ending && 'count' in ending ? ending.count : 10,
     files: source?.files ?? [],
+    color: event?.color ? { id: '', color: event.color } : (draft?.color ?? null),
   }
 }
 
@@ -102,6 +104,7 @@ export function draftFrom(fields: Fields): EventDraft {
     ...(fields.meeting && { meeting: true }),
     ...(ruleFrom(fields) !== undefined && { repeat: ruleFrom(fields) }),
     files: fields.files,
+    ...(fields.color && { color: fields.color }),
   }
 }
 
@@ -122,6 +125,7 @@ export function changes(before: EventDraft, after: EventDraft): Partial<EventDra
   if (after.meeting) patch.meeting = true
   if (before.files?.map((f) => f.url).join() !== after.files?.map((f) => f.url).join()) patch.files = after.files
   if (before.repeat !== after.repeat && after.repeat !== undefined) patch.repeat = after.repeat
+  if (before.color?.color !== after.color?.color) patch.color = after.color ?? null
   return patch
 }
 

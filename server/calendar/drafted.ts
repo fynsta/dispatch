@@ -6,8 +6,8 @@ export const movable =(event: Pick<CalendarEvent, 'mine' | 'fromGmail'>) => even
 export const answerable = (event: Pick<CalendarEvent, 'mine' | 'answer' | 'cancelled'>) => !event.mine && Boolean(event.answer) && !event.cancelled
 
 export function mayChange(event: Pick<CalendarEvent, 'mine' | 'fromGmail' | 'guestsCanModify'>, field: keyof EventDraft) {
-  if (field === 'reminders') return true
-  // Google lets other apps change only the reminders of an event Gmail made.
+  if (field === 'reminders' || field === 'color') return true
+  // Google lets other apps change only the reminders and color of an event Gmail made.
   if (event.fromGmail) return false
   return event.mine || (event.guestsCanModify && field !== 'guests')
 }

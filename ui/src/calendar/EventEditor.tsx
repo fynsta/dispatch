@@ -1,5 +1,7 @@
-import { AlignLeft, Bell, ChevronDown, CircleAlert, Clock, MapPin, Paperclip, Repeat, Sun, Users, Video, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { AlignLeft, Bell, ChevronDown, CircleAlert, Clock, MapPin, Palette, Paperclip, Repeat, Sun, Users, Video, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { below, useContextMenu } from '../components/ContextMenu'
+import { useCalled } from '../useCalled'
 import { AddressInput } from '../compose/AddressInput'
 import { NotesEditor } from '../compose/NotesEditor'
 import { Action } from '../components/Action'
@@ -11,15 +13,14 @@ import { t, tn } from '../i18n'
 import { spanText } from '../times'
 import { composingKey, keyOf } from '../keys'
 import { Kbd } from '../components/Kbd'
-import { calendarName, linkOf, meetingName } from './calendar'
-import { colorOf } from '../placing'
+import { calendarName, linkOf, meetingName, ownedEventStyle } from './calendar'
 import { instantIn, wallOf } from '../dates'
 import { repeatText } from './repeat'
 import { RepeatPicker } from './RepeatPicker'
 import { endOf, withoutEnd } from '../../../server/calendar/rrule.ts'
 import { changes, draftFrom, endKept, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
 import { peopleOnLine } from '../../../server/text/addresses.ts'
-import { defaultCalendar, remember, writableOf } from './eventDrafts'
+import { colorCommands, defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
 import { useGuestClocks } from './GuestClocks'
 import { GuestTimes } from './GuestTimes'
@@ -27,7 +28,7 @@ import { PlaceInput } from './PlaceInput'
 import { ZonePicker } from './ZonePicker'
 import { defaultReminders, keptBy, MOST_REMINDERS } from '../../../server/calendar/reminders.ts'
 import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
+import type { CalendarEvent, CalendarInfo, EventColor, EventDraft } from '../../../server/api/calendar.js'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
 import { addDays, dayKey, dayOf, daysBetween, msOf, nextDay } from '../../../server/text/dates.ts'
@@ -89,6 +90,16 @@ export function EventEditor({
   const maker = provider?.meetings
   const made = event?.meeting && !initial.link && !event.location.includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
+  const [offered, setOffered] = useState<EventColor[]>([])
+  useCalled('GET /api/calendars/:id/colors', fields.calendar ? [{ id: fields.calendar }] : null, [fields.calendar], (found) => {
+    setOffered(found)
+    if (fields.calendar !== initial.calendar && !found.some((c) => c.color === fields.color?.color)) set('color', null)
+  })
+  const colorMenu = useContextMenu()
+  const pickColor = (e: MouseEvent<HTMLButtonElement>) => {
+    const { x, y } = below(e.currentTarget)
+    colorMenu.openAt(x, y, colorCommands(offered, '', (c) => set('color', c && { id: c.id, color: c.color })))
+  }
   const [picking, setPicking] = useState(false)
   const changeRepeat = (changed: Partial<Fields>) => (setFields((f) => ({ ...f, ...changed })), setError(null))
   const pickRepeat = (rule: string | null) => {
@@ -171,7 +182,7 @@ export function EventEditor({
       high
       className="sheet event-editor"
       label={event || replacing ? t('Edit event') : t('New event')}
-      style={{ '--event': colorOf(calendar, accounts) } as CSSProperties}
+      style={ownedEventStyle({ color: fields.color?.color ?? null }, calendar, accounts)}
       onClose={onClose}
       onKeyDown={onKeyDown}
       onSubmit={save}
@@ -190,6 +201,12 @@ export function EventEditor({
           </select>
           {moves && <ChevronDown size={13} />}
         </label>
+        {offered.length > 0 && (
+          <button type="button" className="event-color-pick" title={t('Color')} aria-label={t('Color')} aria-haspopup="menu" onClick={pickColor}>
+            <Palette size={15} />
+          </button>
+        )}
+        {colorMenu.menu}
       </div>
       {replacing && (
         <p className="small event-editor-replacing" role="note">

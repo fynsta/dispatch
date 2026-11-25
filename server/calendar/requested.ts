@@ -1,4 +1,4 @@
-import { hexColor } from '../colors.ts'
+import { cssColor, hexColor } from '../colors.ts'
 import { isAddress } from '../text/addresses.ts'
 import { isDay, isTime, msOf } from '../text/dates.ts'
 import { t } from '../text/words.ts'
@@ -28,6 +28,14 @@ export function colorOf(color: unknown) {
   return hex
 }
 
+function eventColorOf(given: unknown) {
+  if (given == null) return null
+  const { id, color } = given as { id?: unknown; color?: unknown }
+  const css = cssColor(color)
+  if (typeof id !== 'string' || !id.trim() || !css) throw new Error(t('That is not a color.'))
+  return { id: id.trim().slice(0, 255), color: css }
+}
+
 export function draftOf(body: Record<string, any> = {}): Draft {
   const draft: Draft = {}
   for (const field of (['summary', 'location', 'description'] as const)) if (typeof body[field] === 'string') draft[field] = body[field].slice(0, 20_000)
@@ -55,6 +63,7 @@ export function draftOf(body: Record<string, any> = {}): Draft {
       .map((f) => ({ name: typeof f.name === 'string' ? f.name.trim().slice(0, 255) : '', url: f.url, type: typeof f.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(f.type) ? f.type : null }))
   }
   if ('repeat' in body) draft.repeat = ruleOf(body.repeat)
+  if ('color' in body) draft.color = eventColorOf(body.color)
   if (typeof body.mail?.messageId === 'string' && body.mail.messageId.trim())
     draft.mail = { messageId: body.mail.messageId.trim(), subject: typeof body.mail.subject === 'string' ? body.mail.subject.slice(0, 1000) : null }
   return draft

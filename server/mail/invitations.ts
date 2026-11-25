@@ -3,7 +3,7 @@ import { bookingIn } from '../calendar/booking.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { list } from '../calendar/sources.ts'
 import { listAccounts } from '../accounts/accounts.ts'
-import { ownedColor } from '../colors.ts'
+import { ownedEventColor } from '../colors.ts'
 import { addressesOf } from './identities.ts'
 import { inviteChanges } from '../calendar/inviteChanges.ts'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
@@ -54,7 +54,7 @@ function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'u
   const event = id && reading.event(id)
   if (!event || event.cancelled) return null
   const said = new Map(invite.attendees.map((a) => [a.address?.toLowerCase(), a.status]))
-  const color = ownedColor(list().find((c) => c.id === event.calendar), listAccounts())
+  const color = ownedEventColor(event, list().find((c) => c.id === event.calendar), listAccounts())
   return {
     event: event.id,
     ...(color && { color }),

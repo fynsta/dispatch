@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react'
 import { useWeekStart } from '../weekStart'
 import { useMeasured } from '../useMeasured'
-import { daysOf, eventAfter, eventStyle, isAllDay, keyOf, spanOf, stateOf, step, titleOf, type Mode } from './calendar'
+import { daysOf, eventAfter, isAllDay, keyOf, spanOf, stateOf, step, titleOf, type Mode } from './calendar'
 import { zoneName } from '../dates'
 import { daysBetween, msOf, onDay, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import { AllDay, emptyMenuOn, eventTip, Hours, useDayGrid, useFollow, useScrolledTo } from './grid'
@@ -89,7 +89,7 @@ function MonthGrid({
   days,
   month,
   occurrences,
-  colors,
+  styleOf,
   selected,
   onOpen,
   onShowDay,
@@ -103,7 +103,7 @@ function MonthGrid({
   days: Date[]
   month: number
   occurrences: Occurrence[]
-  colors: (o: Occurrence) => string
+  styleOf: (o: Occurrence) => CSSProperties
   selected: string | null
   onOpen: (o: Occurrence) => void
   onShowDay: (day: Date) => void
@@ -153,7 +153,7 @@ function MonthGrid({
                     className={['event', 'month-event', allDay ? 'all-day-event' : 'timed', o.id === selected && 'selected', ...stateOf(o)]
                       .filter(Boolean)
                       .join(' ')}
-                    style={eventStyle(colors(o))}
+                    style={styleOf(o)}
                     title={eventTip(o)}
                     {...drag.from(o, day)}
                     onClick={() => onOpen(o)}
@@ -224,7 +224,7 @@ export const CalendarView = forwardRef<
   const days = useMemo(() => daysOf(mode, anchor, weekStart), [mode, anchor.getTime(), weekStart])
   const second = useZoneHours(days)
   const { from, to } = spanOf(days)
-  const { list, loaded, error, colors, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
+  const { list, loaded, error, styleOf, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
   const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
   useEffect(() => {
     if (!wanted || !loaded) return
@@ -295,6 +295,9 @@ export const CalendarView = forwardRef<
           return Boolean(chosen)
         case 'calendar-move':
           if (chosen) actions.moveTo(chosen.id)
+          return Boolean(chosen)
+        case 'calendar-color':
+          if (chosen) actions.colorTo(chosen.id)
           return Boolean(chosen)
         case 'calendar-menu': {
           const shown = document.querySelector('.calendar .selected')
@@ -369,7 +372,7 @@ export const CalendarView = forwardRef<
               days={days}
               month={anchor.getMonth()}
               occurrences={list}
-              colors={colors}
+              styleOf={styleOf}
               selected={selected}
               onOpen={openOne}
               onShowDay={(day) => (setAnchor(startOfDay(day)), setMode('day'))}
@@ -398,7 +401,7 @@ export const CalendarView = forwardRef<
                         key={keyOf(o)}
                         role="listitem"
                         className={['agenda-row', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')}
-                        style={eventStyle(colors(o))}
+                        style={styleOf(o)}
                         onClick={() => openOne(o)}
                         onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
                       >
@@ -425,7 +428,7 @@ export const CalendarView = forwardRef<
                     <AllDay
                       day={day}
                       occurrences={list}
-                      colors={colors}
+                      styleOf={styleOf}
                       selected={selected}
                       onOpen={openOne}
                       onNew={onNew}
@@ -445,7 +448,7 @@ export const CalendarView = forwardRef<
                     day={day}
                     zoneHours={second?.apart[i]}
                     occurrences={list}
-                    colors={colors}
+                    styleOf={styleOf}
                     selected={selected}
                     onOpen={openOne}
                     actions={actions}
@@ -462,7 +465,7 @@ export const CalendarView = forwardRef<
           )}
           {menus}
           {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
-          {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} color={colors(opened)} calendar={named(opened)} version={version} actions={actions} keyed onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
+          {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} style={styleOf(opened)} calendar={named(opened)} version={version} actions={actions} keyed onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
         </div>
       )}
       {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden. Show them in Manage calendars.')}</p>}

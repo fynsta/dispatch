@@ -1,5 +1,8 @@
 import { store, stored } from '../stored'
-import type { Booking, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
+import type { Booking, CalendarInfo, EventColor, EventDraft } from '../../../server/api/calendar.js'
+import type { Command } from '../components/Palette'
+import { shownEventColor } from '../../../server/colors.ts'
+import { t } from '../i18n'
 import { bookingText } from '../mail/bookingText'
 import { addDays, dayKey, startOfDay } from '../../../server/text/dates.ts'
 import { placeFor } from '../placing'
@@ -16,6 +19,11 @@ export const writableOf = (calendars: CalendarInfo[]) => calendars.filter((c) =>
 export const defaultCalendar = (calendars: CalendarInfo[], account?: string) => placeFor(writableOf(calendars), (c) => Boolean(c.main) && c.source === account, stored<string>(LAST_CALENDAR))
 
 export const remember = (calendar: string) => store(LAST_CALENDAR, calendar)
+
+export const colorCommands = (offered: EventColor[], group: string, pick: (color: EventColor | null) => void): Command[] => [
+  ...offered.map((c) => ({ id: `color:${c.id}`, label: c.name, group, swatch: shownEventColor(c.color), run: () => pick(c) })),
+  { id: 'color:none', label: t('The calendar’s color'), group, swatch: null, run: () => pick(null) },
+]
 
 export const notesOf = (event: { description?: string | null }, booked: Booking | null | undefined) => event.description || (booked ? bookingText(booked) : '')
 

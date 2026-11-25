@@ -4,12 +4,15 @@ import { instantOf, knownZone, offsetMs } from '../text/zones.ts'
 import { DAY_MS, day, daysIn } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
 import { meetingLinksIn } from './meetings.ts'
+import { cssColor } from '../colors.ts'
 import type { EventFile } from '../api/calendar.js'
 
 export type Wall = { wall: number; allDay: boolean; instant: (wall: number) => number }
 
 export const first = (component: Component, name: string) => component.lines.find((l) => l.name === name)
 export const text = (component: Component, name: string) => unescape(first(component, name)?.value).trim()
+
+export const colorIn = (event: Component) => cssColor(text(event, 'COLOR'))
 
 export const addressOf = (line: Pick<Line, 'value'>) => mailtoAddress(line.value)
 

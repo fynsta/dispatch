@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
-import { colorOf } from '../placing'
-import { calendarName, eventStyle, HOUR, HOUR_LINES, isAllDay, movableIn, stateOf, withStayTimes, type ZoneHours } from './calendar'
+import { calendarName, HOUR, HOUR_LINES, isAllDay, movableIn, ownedEventStyle, stateOf, withStayTimes, type ZoneHours } from './calendar'
 import { spanText } from '../times'
 import { zoneName } from '../dates'
 import { msOf, onDay } from '../../../server/text/dates.ts'
@@ -78,7 +77,7 @@ function useSettled(list: Occurrence[], pending: Pending | null | undefined, onS
 export function useCalendarLooks(calendars: CalendarInfo[], accounts: Account[]) {
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   return {
-    colors: (o: Occurrence) => colorOf(byId.get(o.calendar), accounts),
+    styleOf: (o: Occurrence) => ownedEventStyle(o, byId.get(o.calendar), accounts),
     named: (o: Occurrence) => {
       const calendar = byId.get(o.calendar)
       return calendar && calendarName(calendar, accounts)
@@ -117,7 +116,7 @@ export const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEven
 export function AllDay({
   day,
   occurrences,
-  colors,
+  styleOf,
   selected,
   onOpen,
   onNew,
@@ -128,7 +127,7 @@ export function AllDay({
 }: {
   day: Date
   occurrences: Occurrence[]
-  colors: (o: Occurrence) => string
+  styleOf: (o: Occurrence) => CSSProperties
   selected: string | null
   onOpen: (o: Occurrence) => void
   onNew?: (day: Date) => void
@@ -143,7 +142,7 @@ export function AllDay({
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
-          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} {...drag?.(o)} onClick={() => onOpen(o)} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}>
+          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={styleOf(o)} title={o.summary} {...drag?.(o)} onClick={() => onOpen(o)} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}>
             <EventName o={o} />
           </button>
         ))}
