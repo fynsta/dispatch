@@ -36,7 +36,13 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
 
   const shown = groups?.filter((g) => !skipped.includes(g.id)) ?? []
   const group = shown[0]
-  useEffect(() => (setKeep(null), setLeft([]), setError(null)), [group?.id])
+  const [choosingIn, setChoosingIn] = useState(group?.id)
+  if (choosingIn !== group?.id) {
+    setChoosingIn(group?.id)
+    setKeep(null)
+    setLeft([])
+    setError(null)
+  }
 
   const kept = group?.records.find((r) => r.id === keep) ?? group?.records[0]
   const merging = group && kept ? [kept, ...group.records.filter((r) => r !== kept && !left.includes(r.id))] : []

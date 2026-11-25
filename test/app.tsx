@@ -65,14 +65,15 @@ export const title = () => document.querySelector('header h1')?.firstChild?.text
 export const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 export const go = (key: string) => (press('g'), press(key))
 export const reading = () => firstShown('.reader')
-export const focusedAsShown = (find: () => Element | null) =>
-  new Promise<boolean>((resolve) => {
+export const whenShown = <T,>(find: () => Element | null | undefined, then: (shown: Element) => T) =>
+  new Promise<T>((resolve) => {
     const changes = new MutationObserver(() => {
       const shown = find()
-      if (shown) (changes.disconnect(), resolve(shown.contains(document.activeElement)))
+      if (shown) (changes.disconnect(), resolve(then(shown)))
     })
-    changes.observe(document.body, { childList: true, subtree: true, attributes: true })
+    changes.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true })
   })
+export const focusedAsShown = (find: () => Element | null) => whenShown(find, (shown) => shown.contains(document.activeElement))
 export const paletteItems = () => [...document.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)
 export const field = (name: string) => fieldRow(name)?.querySelector('input, select') as HTMLInputElement | undefined
 export const body = () => screen.getByPlaceholderText(/Write your message/) as RichText

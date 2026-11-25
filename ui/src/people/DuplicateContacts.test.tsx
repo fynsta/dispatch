@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { noDetails } from '../../../server/contacts/details.ts'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
+import { whenShown } from '../../../test/app'
 import { DuplicateContacts } from './DuplicateContacts'
 import type { DuplicateGroup } from '../../../server/api/people.js'
 
@@ -49,6 +50,13 @@ describe('merging duplicate contacts', () => {
     await waitFor(() => expect(server.requests('POST contacts/merge')).toHaveLength(1))
     expect(server.requests('POST contacts/merge')[0].body).toEqual({ keep: 'c2', merge: ['c1'] })
     await waitFor(() => expect(onMerged).toHaveBeenCalledWith('Anna Weber', 'merge-1'))
+  })
+
+  it('takes a key pressed the moment the copies show', async () => {
+    setup([anna])
+    await whenShown(() => document.querySelector('.contact-merge-kept strong'), () => key('ArrowDown'))
+    await screen.findByText('1 person saved more than once')
+    expect(kept()).toBe('Anna')
   })
 
   it('keeps copies in other accounts in sync', async () => {
