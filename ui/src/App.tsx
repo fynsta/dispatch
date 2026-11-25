@@ -112,6 +112,7 @@ function Main() {
   })
 
   const calendar = useCalendar()
+  const history = useHistory({ calendar: () => calendar.calendarView.current?.today() })
   const booking = useBooking()
   const extensions = useExtensions({ settings, saveSettings, notify, remember: screen.remember, keymap: data.keymap })
   const { dayShown } = calendar
@@ -127,7 +128,7 @@ function Main() {
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
   const writingAccount = () => mailAccountOf(view) ?? accounts?.[0]?.id
 
-  const nav = useNavigation({ together, calendar, sections, besideList })
+  const nav = useNavigation({ together, calendar, sections, besideList, openSection: history.openSection })
   const { searching, searchFor, cycleInbox, inboxFor, openAlone, openMail } = nav
   const tasks = useTasks({ openMail })
 
@@ -247,7 +248,6 @@ function Main() {
   const settingsOps = useSettingsActions({ recheckSafety })
 
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
-  const history = useHistory()
 
   const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, inFeeds, setView, show, reload, bodies })
 

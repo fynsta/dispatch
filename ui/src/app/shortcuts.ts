@@ -20,7 +20,8 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   const { section, besideList, open, lone, reader, openedOut, people, sections, inFeeds } = scope
   const { goTo, closeSearch } = scope.nav
   const { splits, showSplit } = scope.saved
-  const { search, searchText, showSection } = scope.looking
+  const { search, searchText } = scope.looking
+  const { openSection } = scope.history
   const { openThread, step, extend, check, index, close, threads, selected, selectNearestConversation } = scope.list
   const { setOverlay } = scope.screen
   const { personThread, shownPerson } = people
@@ -31,7 +32,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   if (GO_TO[id]) return goTo(GO_TO[id]), true
   if (id.startsWith('section-')) {
     const to = sections[Number(id.slice('section-'.length)) - 1]
-    if (to) showSection(to.id)
+    if (to) openSection(to.id)
     return Boolean(to)
   }
   if (id.startsWith('split-')) {
@@ -115,7 +116,7 @@ type ShortcutScope = ActionScope &
     list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'close' | 'threads' | 'selected' | 'selectNearestConversation'>
     triage: Pick<AppScope['triage'], 'openRowMenu'>
     nav: Pick<AppScope['nav'], 'closeSearch'>
-    looking: Pick<AppScope['looking'], 'search' | 'searchText' | 'viewRole' | 'showSection'>
+    looking: Pick<AppScope['looking'], 'search' | 'searchText' | 'viewRole'>
     saved: Pick<AppScope['saved'], 'splits' | 'showSplit'>
     people: Pick<AppScope['people'], 'intoPerson' | 'stepPerson' | 'openPersonMenu' | 'shownPerson'>
     data: Pick<AppScope['data'], 'notify'>

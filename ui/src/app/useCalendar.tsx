@@ -55,10 +55,9 @@ export function useCalendar() {
     choose: (commands, placeholder) => setOverlay({ name: 'palette', commands, placeholder }),
   })
   const [calendarMode, setCalendarMode] = usePlace('calendar', 'week')
-  const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode; uid?: string } | null>(null)
+  const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; uid?: string } | null>(null)
   useEffect(() => {
     if (!showInCalendar || !calendarOpen || !calendarView.current) return
-    if (showInCalendar.mode) setCalendarMode(showInCalendar.mode)
     calendarView.current.show(showInCalendar.day, showInCalendar.id, showInCalendar.uid)
     setShowInCalendar(null)
   }, [showInCalendar, calendarOpen])
@@ -72,7 +71,8 @@ export function useCalendar() {
     if (!calendarOn) return
     setOverlay(null)
     openCalendar()
-    setShowInCalendar({ day, id, mode, uid })
+    if (mode) setCalendarMode(mode)
+    setShowInCalendar({ day, id, uid })
   }
   const showInvite = (invite: Invite) => showEvent(invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start), undefined, undefined, invite.uid)
 

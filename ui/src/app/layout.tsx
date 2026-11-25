@@ -88,11 +88,11 @@ export function AppLayout(scope: AppLayoutScope) {
 function railPane(scope: AppLayoutScope) {
   const { k, desktop } = scope.data
   const { openSettings, overlay } = scope.screen
-  const { showSection } = scope.looking
   const { draggedOne, markDone } = scope.triage
   const { linkOf, newWindow } = scope.windows
   const { turnSection, moveSection } = scope.settingsOps
   const { tasks, sections, section } = scope
+  const { openSection } = scope.history
   if (focusedWindow) return null
   const badges = sectionBadges(scope)
   const settingsOpen = overlay?.name === 'settings'
@@ -108,7 +108,7 @@ function railPane(scope: AppLayoutScope) {
           keys: k(`section-${i + 1}`) ?? k(s.shortcut),
           badge: badges[s.id],
           current: s.id === section && !settingsOpen,
-          open: () => showSection(id),
+          open: () => openSection(id),
           inWindow: link ? () => newWindow(link) : undefined,
           takes: s.id === 'tasks' ? { fits: () => Boolean(draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined, markDone) } : undefined,
           hide: id === 'mail' ? undefined : () => turnSection(id, false),

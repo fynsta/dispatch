@@ -15,13 +15,15 @@ import { listKey, useView } from './view'
 import { useCalendar } from './useCalendar'
 import { blurSearch, useSearching } from './useSearching'
 import type { Summary } from '../../../server/api/mail.js'
+import type { SectionId } from '../../../server/sections.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
-export function useNavigation({ together, calendar, sections, besideList }: {
+export function useNavigation({ together, calendar, sections, besideList, openSection }: {
   together: boolean
   calendar: Pick<ReturnType<typeof useCalendar>, 'showEvent'>
   sections: Section[]
   besideList: boolean
+  openSection: (section: SectionId) => void
 }) {
   const { notify, accounts, accountOf, folders } = useData()
   const { section, inFeeds, inContacts, view, setView, show, showSection, search } = useView()
@@ -43,7 +45,7 @@ export function useNavigation({ together, calendar, sections, besideList }: {
 
   function goTo(role: string) {
     const section = SECTIONS.find((s) => s.shortcut === role)
-    if (section) return sections.some((s) => s.id === section.id) && showSection(section.id)
+    if (section) return sections.some((s) => s.id === section.id) && openSection(section.id)
     if (role === 'inbox') return show(view.account && !inContacts && !inFeeds ? { account: view.account } : {})
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     const found = roleViews(role, candidates)
