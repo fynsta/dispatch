@@ -27,7 +27,7 @@ export async function attach(id: string, given: TaskUpload) {
   const type = fileType(given.contentType)
   const size = Buffer.from(content, 'base64').length
   const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
-  if (size > most) throw new Error(t('{file} is too large for {list}, which takes files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))
+  if (size > most) throw new Error(t('{file} is too large: {list} allows files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))
   const fileId = source ? `w${randomUUID()}` : randomUUID()
   data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(fileId, id, name, type, size, Buffer.from(content, 'base64'))
   if (source) await reaching(list, null, () => wait(list, { kind: 'attach', task: id, file: fileId, name, title: before.title }))

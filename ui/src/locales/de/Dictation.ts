@@ -8,8 +8,8 @@ export default {
   'Listening…': 'Hört zu …',
   'Let go of {key} to stop': '{key} loslassen zum Beenden',
   '{stop} stops': '{stop} beendet',
-  'This Mac can’t keep up with Whisper’s model. The smaller one in Settings → Writing is faster.':
-    'Dieser Mac kommt mit Whispers Modell nicht mit. Das kleinere in Einstellungen → Schreiben ist schneller.',
+  'This Mac can’t keep up with Whisper’s model. Pick the smaller one in Settings → Writing.':
+    'Dieser Mac kommt mit Whispers Modell nicht mit. Wähl das kleinere unter Einstellungen → Schreiben.',
   'Open Settings': 'Einstellungen öffnen',
   Stop: 'Stopp',
   Downloaded: 'Geladen',
@@ -18,10 +18,9 @@ export default {
   'Dictation needs a speech provider, such as Groq, and your key.': 'Diktieren braucht einen Sprachdienst wie Groq und deinen Schlüssel.',
   'Download Whisper': 'Whisper laden',
   'Use a speech provider': 'Einen Sprachdienst nutzen',
-  'Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.':
-    'Whisper braucht sein Sprachmodell, {size}, einmal geladen. Nichts, was du sagst, verlässt diesen Mac.',
+  'Whisper needs a one-time download of its speech model, {size}.': 'Whisper muss sein Sprachmodell einmal laden, {size}.',
   Download: 'Herunterladen',
-  '{language} needs a download, once, before this Mac can hear it.': '{language} muss einmal geladen werden, bevor dieser Mac es hören kann.',
+  '{language} needs a one-time download.': '{language} muss einmal geladen werden.',
   'Open settings': 'Einstellungen öffnen',
   'Then start Dispatch again.': 'Starte Dispatch danach neu.',
   'Stop dictating': 'Diktieren beenden',

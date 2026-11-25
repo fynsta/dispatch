@@ -185,7 +185,7 @@ describe('auto-reply', () => {
 
   it('says a host without Sieve has none', async () => {
     expect(await autoReply(account('password', 'me@example.com'))).toBeNull()
-    await expect(setAutoReply(account('password', 'me@example.com'), { enabled: true, text: 'x' })).rejects.toThrow('has no auto-reply Dispatch can set')
+    await expect(setAutoReply(account('password', 'me@example.com'), { enabled: true, text: 'x' })).rejects.toThrow('doesn’t let apps set an auto-reply')
   })
 
   it('keeps it in the Sieve script', async () => {

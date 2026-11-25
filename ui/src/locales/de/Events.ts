@@ -11,8 +11,8 @@ export default {
   'Say yes to {event}?': '{event} zusagen?',
   'Say maybe to {event}?': '{event} mit Vielleicht beantworten?',
   'Say no to {event}?': '{event} absagen?',
-  'No calendar can have events yet: ⌘K → Manage calendars shows an account’s.':
-    'Noch kein Kalender kann Ereignisse haben: ⌘K → „Kalender verwalten“ zeigt die eines Kontos.',
+  'No calendar to add events to yet. Show an account’s in ⌘K → Manage calendars.':
+    'Noch kein Kalender für Ereignisse. Zeige die eines Kontos unter ⌘K → „Kalender verwalten“.',
   'Untitled event': 'Ereignis ohne Titel',
   Cancel: 'Abbrechen',
   'All events': 'Alle Ereignisse',
@@ -27,7 +27,7 @@ export default {
   'Deleted {event}, and told its guests': '{event} gelöscht und die Teilnehmer benachrichtigt',
   'Deleted {event}': '{event} gelöscht',
   'The event was not deleted': 'Das Ereignis wurde nicht gelöscht',
-  'It goes from the calendar, and its guests hear that it is called off.': 'Es wird aus dem Kalender entfernt, und die Teilnehmer erfahren, dass es abgesagt ist.',
+  'It goes from the calendar, and its guests are told it is cancelled.': 'Es wird aus dem Kalender entfernt, und die Teilnehmer erfahren, dass es abgesagt ist.',
   'It goes from the calendar.': 'Es wird aus dem Kalender entfernt.',
   Delete: 'Löschen',
   'The invitation was not answered': 'Die Einladung wurde nicht beantwortet',
@@ -35,7 +35,7 @@ export default {
   'Moved the end of {event} to {when}': 'Ende von {event} auf {when} verschoben',
   'Moved {event} to {calendar}': '{event} nach {calendar} verschoben',
   'Move to calendar…': 'In Kalender verschieben …',
-  'Google lets no other app move {event}, which Gmail made.': 'Google lässt keine andere App {event} verschieben, das Gmail angelegt hat.',
+  'Gmail made {event}, so it can’t be moved.': 'Gmail hat {event} angelegt, darum lässt es sich nicht verschieben.',
   'Only {organizer} can move {event}.': 'Nur {organizer} kann {event} verschieben.',
   'The event was not moved': 'Das Ereignis wurde nicht verschoben',
   'Saved {event}': '{event} gespeichert',

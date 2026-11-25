@@ -93,7 +93,7 @@ describe('Ask your mail', () => {
     ask('where is my passport?')
     expect(await screen.findByText('Nothing in your mail matched.')).toBeInTheDocument()
     server.on('POST ai/ask', () => {
-      throw new Refusal('AI is off. Settings → AI turns it on.', 409)
+      throw new Refusal('AI is off. Turn it on in Settings → AI.', 409)
     })
     ask('again?')
     expect(await screen.findByRole('alert')).toHaveTextContent('AI is off.')

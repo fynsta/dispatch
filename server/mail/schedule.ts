@@ -384,7 +384,7 @@ const backInDrafts = async (account: Account, draft: Draft) => mailDrafts.saveDr
 
 const notSent = (draft: Draft, gone: boolean, error: string) =>
   gone
-    ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name: draftName(draft), error })
+    ? t('{name} may not have been sent: the connection broke ({error}). It is in Drafts; check Sent before sending it again.', { name: draftName(draft), error })
     : t('{name} was not sent ({error}). It is in Drafts.', { name: draftName(draft), error })
 
 async function send(job: Send) {
@@ -472,7 +472,7 @@ async function unsure(job: Send) {
     if (!(job.held && draft.saved)) await backInDrafts(account, draft)
     drop(job.id)
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
-    emit({ type: 'notice', text: t('{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.', { name: draftName(draft) }), alert: true })
+    emit({ type: 'notice', text: t('{name} may not have been sent: Dispatch quit while sending it. It is in Drafts; check Sent before sending it again.', { name: draftName(draft) }), alert: true })
   } catch (e) {
     setJob(job.id, { retry: retryAt(), error: reason(e) })
     log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
@@ -484,7 +484,7 @@ function orphaned(job: Send) {
   setJob(job.id, { retry: retryAt(), error: t('its account was removed from Dispatch'), orphaned: true })
   if (!job.orphaned) {
     log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
-    emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name: draftName(job.draft) }), alert: true })
+    emit({ type: 'notice', text: t('{name} was not sent: its account was removed. Edit it to send it from another account.', { name: draftName(job.draft) }), alert: true })
   }
   changed()
 }

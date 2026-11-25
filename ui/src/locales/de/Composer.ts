@@ -52,7 +52,7 @@ export default {
   'The attachments come to {size}, more than {limit}: it may come back undelivered.': 'Die Anhänge sind {size} groß, mehr als {limit}: Die E-Mail kommt vielleicht unzugestellt zurück.',
   'Remove the largest': 'Den größten entfernen',
   'The attachments come to {size}, more than {account} can send: up to {limit}.': 'Die Anhänge sind {size} groß, mehr als {account} senden kann: bis zu {limit}.',
-  'The attachments come to {size}; most mail servers take up to {limit}.': 'Die Anhänge sind {size} groß; die meisten Mailserver nehmen bis zu {limit}.',
+  'The attachments come to {size}; most mail servers accept up to {limit}.': 'Die Anhänge sind {size} groß; die meisten Mailserver nehmen bis zu {limit} an.',
   'Remove some, or share them as a link.': 'Entferne einige oder teile sie als Link.',
   'Remove some, or share them as links to your {cloud}.': 'Entferne einige oder teile sie als Links zu deinem {cloud}.',
   'Share it as a link': 'Als Link teilen',
@@ -61,7 +61,7 @@ export default {
   'Putting it in your {cloud}…': 'Wird in dein {cloud} gelegt …',
   'Waiting for your {cloud}…': 'Warte auf dein {cloud} …',
   'Couldn’t put it in your {cloud}: {error}': 'Konnte nicht in dein {cloud} gelegt werden: {error}',
-  'Your organisation allows no links for anyone, so only its people can open them.': 'Deine Organisation erlaubt keine Links für alle, daher können nur ihre Mitglieder sie öffnen.',
+  'Only people in your organisation can open these links.': 'Nur Leute in deiner Organisation können diese Links öffnen.',
   '“{name}” isn’t shared with {people}.': '„{name}“ ist nicht mit {people} geteilt.',
   'The document linked to isn’t shared with {people}.': 'Das verlinkte Dokument ist nicht mit {people} geteilt.',
   'Try again': 'Erneut versuchen',
@@ -106,8 +106,8 @@ export default {
   'Edit name': 'Namen bearbeiten',
   'Edit address': 'Adresse bearbeiten',
   'Move to {field}': 'In {field} verschieben',
-  'Send the password another way, by text or call. Dispatch doesn’t keep it; your copy in Sent needs it too.':
-    'Gib ihnen das Passwort auf anderem Weg, per SMS oder Anruf. Dispatch behält es nicht; auch deine Kopie in „Gesendet“ braucht es.',
+  'Send the password another way, such as by text. Keep it: your copy in Sent needs it too.':
+    'Gib ihnen das Passwort auf anderem Weg, etwa per SMS. Bewahre es auf: Auch deine Kopie in „Gesendet“ braucht es.',
   'Send it as it is': 'So senden, wie sie ist',
   'Protect it with a password, for people encryption can’t reach': 'Mit einem Passwort schützen, für alle, die Verschlüsselung nicht erreicht',
   Password: 'Passwort',
@@ -150,6 +150,6 @@ export default {
   'Remove it': 'Entfernen',
   'Remove them': 'Entfernen',
   'Sending was refused': 'Senden wurde abgelehnt',
-  'Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.':
-    'Exchange hat deine letzte Nachricht von {address} abgelehnt: Deine Organisation hatte dir das Senden davon nicht erlaubt. Hat ein Admin es inzwischen erlaubt, geht sie raus.',
+  'Exchange refused your last message from {address}: your organisation doesn’t let you send from it. If an admin has allowed it since, send anyway.':
+    'Exchange hat deine letzte Nachricht von {address} abgelehnt: Deine Organisation lässt dich nicht davon senden. Hat ein Admin es inzwischen erlaubt, sende trotzdem.',
 } satisfies Record<string, string>

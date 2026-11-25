@@ -110,7 +110,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
         {unsupported.length > 0 && <p className="muted">{unsupported.length === 1 && accounts.length === 1 && unsupported[0].via
               ? t('A shared mailbox’s auto-reply is set in Outlook on the web.')
               : unsupported.length === 1 && accounts.length === 1
-              ? t('This mail server doesn’t let apps set an auto-reply. Its website may have one.')
+              ? t('This mail server doesn’t let apps set an auto-reply. Try its website.')
               : t('{accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: unsupported.map(accountName).join(', ') })}</p>}
       </Sheet>
     )

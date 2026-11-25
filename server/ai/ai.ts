@@ -44,10 +44,10 @@ const keyOf = (provider: AiProvider) => keyAt(secretId(provider))
 const baseFor = ({ provider, url }: Pick<AiConfig, 'provider' | 'url'>) => baseOf(url, provider && AI_PROVIDERS[provider]?.url)
 
 function readiness(c = config()) {
-  if (!c.on) return t('AI is off. Settings → AI turns it on.')
+  if (!c.on) return t('AI is off. Turn it on in Settings → AI.')
   if (!c.provider || !AI_PROVIDERS[c.provider]) return t('Pick a provider in Settings → AI.')
-  if (c.provider === 'other' && !c.url?.trim()) return t('Settings → AI needs the address of the server.')
-  if (c.provider !== 'other' && !hasSecret(secretId(c.provider))) return t('Settings → AI needs your {name} key.', { name: AI_PROVIDERS[c.provider].name })
+  if (c.provider === 'other' && !c.url?.trim()) return t('Enter the server’s address in Settings → AI.')
+  if (c.provider !== 'other' && !hasSecret(secretId(c.provider))) return t('Add your {name} key in Settings → AI.', { name: AI_PROVIDERS[c.provider].name })
   if (!c.model?.trim()) return t('Pick a model in Settings → AI.')
   return null
 }

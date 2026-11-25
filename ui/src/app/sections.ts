@@ -32,7 +32,7 @@ export const SECTIONS: Section[] = [
     icon: CalendarDays,
     shortcut: 'calendar',
     inWindow: phrase('Calendar in a new window'),
-    off: phrase('The calendar is off: Settings → Sections turns it on.'),
+    off: phrase('The calendar is off. Turn it on in Settings → Sections.'),
   },
   {
     id: 'tasks',
@@ -40,7 +40,7 @@ export const SECTIONS: Section[] = [
     icon: CircleCheck,
     shortcut: 'tasks',
     inWindow: phrase('Tasks in a new window'),
-    off: phrase('Tasks are off: Settings → Sections turns them on.'),
+    off: phrase('Tasks are off. Turn them on in Settings → Sections.'),
   },
   {
     id: 'people',
@@ -48,7 +48,7 @@ export const SECTIONS: Section[] = [
     icon: Users,
     shortcut: 'contacts',
     inWindow: phrase('People in a new window'),
-    off: phrase('People are off: Settings → Sections turns them on.'),
+    off: phrase('People are off. Turn them on in Settings → Sections.'),
   },
   {
     id: 'feeds',
@@ -56,7 +56,7 @@ export const SECTIONS: Section[] = [
     icon: Rss,
     shortcut: 'feeds',
     inWindow: phrase('Feeds in a new window'),
-    off: phrase('Feeds are off: Settings → Sections turns them on.'),
+    off: phrase('Feeds are off. Turn them on in Settings → Sections.'),
   },
 ]
 

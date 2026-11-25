@@ -111,7 +111,6 @@ describe('the German table', () => {
   it('names the Mac and the Dock only through the platform’s words', () => {
     const MAC_ONLY = [
       'settings/Settings.tsx: Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.',
-      'voice/Dictation.tsx: {language} needs a download, once, before this Mac can hear it.',
       'settings/Dictation.tsx: This Mac',
       'settings/Dictation.tsx: On this Mac',
     ]

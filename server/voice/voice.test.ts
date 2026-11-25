@@ -129,7 +129,7 @@ describe('speech providers', () => {
     stub.fail = { status: 401, message: 'Unauthorized' }
     await expect(speech.transcribe({ provider: 'mistral', url: stub.url }, wav(said(1)))).rejects.toThrow('Mistral didn’t accept the key.')
     stub.fail = { status: 429, message: 'Rate limit' }
-    await expect(speech.transcribe({ provider: 'mistral', url: stub.url }, wav(said(1)))).rejects.toThrow('Mistral says to slow down')
+    await expect(speech.transcribe({ provider: 'mistral', url: stub.url }, wav(said(1)))).rejects.toThrow('Mistral is getting too many requests')
     await expect(speech.transcribe({ provider: 'other', url: 'http://127.0.0.1:1' }, wav(said(1)))).rejects.toThrow('Nothing answers at http://127.0.0.1:1')
   })
 
@@ -137,7 +137,7 @@ describe('speech providers', () => {
     speech.saveKey('groq', 'gsk_1')
     stub.models = ['llama-4', 'whisper-large-v3', 'whisper-large-v3-turbo']
     expect(await speech.models({ provider: 'groq', url: stub.url })).toEqual(['whisper-large-v3', 'whisper-large-v3-turbo', 'llama-4'])
-    await expect(speech.models({ provider: 'mistral' })).rejects.toThrow('needs your Mistral key')
+    await expect(speech.models({ provider: 'mistral' })).rejects.toThrow('Add your Mistral key')
   })
 })
 
@@ -167,7 +167,7 @@ describe('Settings → Writing → Dictation', () => {
     expect(JSON.stringify(settings())).not.toContain('secret')
     expect(readFileSync(join(userData, 'secrets.json'), 'utf8')).not.toContain('gsk_')
     expect(dataFile('secrets.json')).toHaveProperty(['speech:groq'])
-    expect(voice.change({ key: '' })).toMatchObject({ key: null, needs: 'provider', why: 'Settings → Writing needs your Groq key.' })
+    expect(voice.change({ key: '' })).toMatchObject({ key: null, needs: 'provider', why: 'Add your Groq key in Settings → Writing.' })
   })
 
   it('needs Whisper’s model downloaded, and Whisper itself', () => {
@@ -285,7 +285,7 @@ describe('Whisper’s models', () => {
 
       served = Buffer.from('a model changed on the way')
       Object.assign(whisper.MODELS.small, { size: served.length })
-      await expect(whisper.download('small', () => {}, undefined, source())).rejects.toThrow('came changed on the way')
+      await expect(whisper.download('small', () => {}, undefined, source())).rejects.toThrow('download was damaged')
       expect(existsSync(whisper.pathOf('small'))).toBe(false)
       expect(existsSync(`${whisper.pathOf('small')}.part`)).toBe(false)
 
@@ -334,7 +334,7 @@ if (command === 'listen') {
   it('says a language must be downloaded before it listens', async () => {
     process.env.FAKE_MISSING = 'de-DE'
     await voice.appleStatus()
-    expect(() => voice.listen({ language: 'de' }, () => {})).toThrow(expect.objectContaining({ message: 'German needs a download, once, before this Mac can hear it.', needs: 'language', status: 409 }))
+    expect(() => voice.listen({ language: 'de' }, () => {})).toThrow(expect.objectContaining({ message: 'German needs a one-time download.', needs: 'language', status: 409 }))
     const { session } = voice.listen({ language: 'en' }, () => {})
     session.abort()
   })

@@ -86,7 +86,7 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
       res.send(
         notice({
           title: t('You are signed in'),
-          text: missing.length ? t('Not everything Dispatch asked for was allowed. The account’s settings in Dispatch list what is missing, and ask for it again:') : '',
+          text: missing.length ? t('Not everything was allowed. Allow the rest in the account’s settings in Dispatch:') : '',
           list: missing,
           footer: t('Close this tab and go back to Dispatch.'),
         }),

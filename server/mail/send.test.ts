@@ -139,7 +139,7 @@ describe('compose', () => {
     })
 
     it('says why it can’t encrypt', async () => {
-      await expect(compose(account(), draft({ encrypt: true }))).rejects.toThrow('me@example.com has no certificate or PGP key, which encrypted mail needs so you can read it later.')
+      await expect(compose(account(), draft({ encrypt: true }))).rejects.toThrow('me@example.com has no certificate or PGP key to encrypt with.')
       const mine = account()
       saveSmime(mine.id, me)
       await expect(compose(mine, draft({ encrypt: true }))).rejects.toThrow('It can’t be encrypted. Dispatch has no certificate for anna@example.com')

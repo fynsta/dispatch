@@ -94,5 +94,5 @@ doer('blocked', {
     if (old.length) updateSettings({ blocked: Object.fromEntries(Object.entries(blocked()).map(([address, list]) => [address, list.filter((e) => e.accountId !== account.id)])) })
     log.info('block: filters hold who is blocked', { account: account.id, old: old.length })
   },
-  refused: (action: Action, error: Error) => say(t('{account} would not change its filters for blocked senders: {error}', { account: accountName(getAccount(action.accountId)), error: error.message }), true),
+  refused: (action: Action, error: Error) => say(t('{account} refused to change its filters for blocked senders: {error}', { account: accountName(getAccount(action.accountId)), error: error.message }), true),
 })

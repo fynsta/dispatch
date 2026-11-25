@@ -78,7 +78,7 @@ export function DayPanel({
         <EventDetail id={open.id} occurrence={open} renamed={renamed} color={colors(open)} calendar={named(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
-          {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}
+          {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet. Set them up in ⌘K → Manage calendars.'))}</p>}
           {(allDay.length > 0 || (tasks && tasksOnDay(tasks.data?.tasks ?? [], day).length > 0)) && (
             <AllDay
               day={day}

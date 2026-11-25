@@ -21,7 +21,7 @@ export const sealer = (key: Buffer): Secrets => ({
     return Buffer.concat([Buffer.from([VERSION]), iv, cipher.getAuthTag(), sealed])
   },
   decryptString(sealed) {
-    if (sealed[0] !== VERSION) throw new Error(t('A password was sealed elsewhere, as on a Mac, and doesn’t open here: add the account again.'))
+    if (sealed[0] !== VERSION) throw new Error(t('A password saved on another computer can’t be read here. Add the account again.'))
     const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(1, 13))
     decipher.setAuthTag(sealed.subarray(13, 29))
     return Buffer.concat([decipher.update(sealed.subarray(29)), decipher.final()]).toString('utf8')

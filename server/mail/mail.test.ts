@@ -885,9 +885,9 @@ describe('why a message would not come', () => {
 
   it('says in words what the server answered', () => {
     expect(mailImap.failedWhy(gmail, failed('[ALERT] Too many simultaneous connections. (Failure)')).message).toBe(
-      'Gmail has too many connections open for me@gmail.com just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.',
+      'Gmail has too many connections open for me@gmail.com. Try again in a few minutes.',
     )
-    expect(mailImap.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a passing problem/)
+    expect(mailImap.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a temporary problem/)
     expect(mailImap.failedWhy(gmail, Object.assign(new Error('Connection not available'), { code: 'NoConnection' })).message).toBe('Gmail broke off the connection before it sent this message. Try again in a moment.')
     expect(mailImap.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com wouldn’t send this message: “Message is too large.”')
   })
@@ -1475,8 +1475,8 @@ describe('folders of the user’s own', () => {
     const gmail = { id: 'g', kind: 'google', email: 'me@gmail.com' }
     const tree = { list: [{ path: 'Work', name: 'Work', role: null, parent: null }], delimiter: '/' }
     expect(mailFolders.newFolder(gmail, tree, 'Two\twords').path).toBe('Two words')
-    expect(() => mailFolders.newFolder(gmail, tree, 'Two  words')).toThrow('Gmail takes no two spaces in a row in a label’s name.')
-    expect(() => mailFolders.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('no two spaces')
+    expect(() => mailFolders.newFolder(gmail, tree, 'Two  words')).toThrow('A Gmail label can’t have two spaces in a row.')
+    expect(() => mailFolders.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('two spaces in a row')
     expect(mailFolders.newFolder(gmail, tree, 'x'.repeat(225)).path).toHaveLength(225)
     expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
     expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')

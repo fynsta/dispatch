@@ -195,7 +195,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           setDialog({
             name: 'confirm',
             title: t('Delete {event}?', { event: named(event) }),
-            detail: guests ? t('It goes from the calendar, and its guests hear that it is called off.') : t('It goes from the calendar.'),
+            detail: guests ? t('It goes from the calendar, and its guests are told it is cancelled.') : t('It goes from the calendar.'),
             confirm: t('Delete'),
             onConfirm: () => go('all'),
           })
@@ -227,7 +227,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .then((event) => {
           if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
           if (!movable(event))
-            return notify(event.mine ? t('Google lets no other app move {event}, which Gmail made.', { event: named(event) }) : t('Only {organizer} can move {event}.', { event: named(event), organizer: organizerOf(event) }))
+            return notify(event.mine ? t('Gmail made {event}, so it can’t be moved.', { event: named(event) }) : t('Only {organizer} can move {event}.', { event: named(event), organizer: organizerOf(event) }))
           choose(
             writableOf(calendars)
               .filter((c) => c.id !== event.calendar)

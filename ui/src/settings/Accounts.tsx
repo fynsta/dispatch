@@ -222,7 +222,7 @@ function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy
     <form onSubmit={submit}>
       {onBack && <Back onClick={onBack} />}
       <h2>{t('Add an account')}</h2>
-      <p className="muted">{t('Enter your email address. Dispatch finds out how to sign in.')}</p>
+      <p className="muted">{t('Enter your email address.')}</p>
       <input className="big" type="email" autoFocus placeholder={t('you@example.com')} value={email} onChange={(e) => setEmail(e.target.value)} />
       <button className="primary wide" disabled={busy || !email.includes('@')}>
         {busy ? t('Looking it up…') : t('Continue')}

@@ -91,7 +91,7 @@ describe('AutoReplySheet', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Google hasn’t allowed Dispatch to change this account’s Gmail settings.')).toBeInTheDocument()
-    expect(screen.getByText('Signing in to Google again asks for it.')).toBeInTheDocument()
+    expect(screen.getByText('Sign in to Google again to allow it.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sign in to Google again' }))
     expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'google', email: 'gina@gmail.com', ask: ['settings'] })
     expect(await screen.findByRole('button', { name: 'Waiting for Google…' })).toBeDisabled()

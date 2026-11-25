@@ -277,7 +277,7 @@ describe('groups', () => {
     press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
-    await waitFor(() => expect(screen.getByText('No saved contact has a birthday yet. Edit contact adds one.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('No saved contact has a birthday yet. Add one with Edit contact.')).toBeTruthy())
     press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('Saved 1 person')

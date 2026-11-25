@@ -4,6 +4,6 @@ export default {
   Today: 'Heute',
   'Day after': 'Nächster Tag',
   'Hide the day': 'Tag ausblenden',
-  'No calendars yet: ⌘K → Manage calendars sets them up.': 'Noch keine Kalender: ⌘K → „Kalender verwalten“ richtet sie ein.',
+  'No calendars yet. Set them up in ⌘K → Manage calendars.': 'Noch keine Kalender. Richte sie unter ⌘K → „Kalender verwalten“ ein.',
   'Untitled event': 'Ereignis ohne Titel',
 } satisfies Record<string, string>

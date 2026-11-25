@@ -270,7 +270,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
   if (d.notice === 'slow')
     return (
       <div className="dictation" role="status">
-        <span className="said">{computer(t('This Mac can’t keep up with Whisper’s model. The smaller one in Settings → Writing is faster.'))}</span>
+        <span className="said">{computer(t('This Mac can’t keep up with Whisper’s model. Pick the smaller one in Settings → Writing.'))}</span>
         {onSetup && (
           <button className="ghost small" onClick={onSetup}>
             {t('Open Settings')}
@@ -345,7 +345,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   } else if (problem.needs === 'download')
     body = (
       <>
-        <span className="said">{computer(t('Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.', { size: size(voice?.models[voice.model].size ?? 0) }))}</span>
+        <span className="said">{t('Whisper needs a one-time download of its speech model, {size}.', { size: size(voice?.models[voice.model].size ?? 0) })}</span>
         {downloading}
         {!got && voice && (
           <button className="ghost small" onClick={() => fetchModel({ model: voice.model })}>
@@ -357,7 +357,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   else if (problem.reason === 'apple-download')
     body = (
       <>
-        <span className="said">{t('{language} needs a download, once, before this Mac can hear it.', { language: ownName(d.language) })}</span>
+        <span className="said">{t('{language} needs a one-time download.', { language: ownName(d.language) })}</span>
         {downloading}
         {!got && (
           <button className="ghost small" onClick={() => fetchModel({ language: d.language })}>

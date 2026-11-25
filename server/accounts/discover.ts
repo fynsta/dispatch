@@ -89,15 +89,15 @@ export function loginError(error: { code?: string; message?: string; authenticat
   }
   if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(errorText)) return words(t('There is no {name} server {host}, or this Mac is offline. Check its name under Server settings.', { name, host }), true)
   if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME/.test(errorText))
-    return words(t('{host} shows a certificate this Mac doesn’t trust, so Dispatch won’t send it the password. Check the {name} server’s name under Server settings.', { host, name }), true)
+    return words(t('{host}’s certificate isn’t trusted. Check the {name} server’s name under Server settings.', { host, name }), true)
   if (/SSL|TLS|wrong version number/i.test(errorText))
     return words(
       name === 'IMAP'
-        ? t('{host} did not start a secure connection on port {port}. IMAP usually takes 993; check the port under Server settings.', { host, port })
-        : t('{host} did not start a secure connection on port {port}. SMTP usually takes 465 or 587; check the port under Server settings.', { host, port }),
+        ? t('{host} did not start a secure connection on port {port}. IMAP usually uses 993; check the port under Server settings.', { host, port })
+        : t('{host} did not start a secure connection on port {port}. SMTP usually uses 465 or 587; check the port under Server settings.', { host, port }),
       true,
     )
   if (unreachable(error))
     return words(t('{host} did not answer on port {port}. Check the {name} server and port under Server settings, or try again in a moment.', { host, port, name }), true)
-  return words(error.message ? t('{host} would not let Dispatch in: {error}', { host, error: error.message }) : t('{host} would not let Dispatch in.', { host }), true)
+  return words(error.message ? t('{host} refused the connection: {error}', { host, error: error.message }) : t('{host} refused the connection.', { host }), true)
 }

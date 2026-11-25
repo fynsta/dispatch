@@ -360,7 +360,7 @@ describe('a change its server refuses', () => {
     await expect(done).rejects.toThrow('Gone at the server')
     await writing.settled()
     expect(summaries()).toEqual(['Lunch'])
-    expect(notices).toEqual([{ text: 'me@example.com would not do this: Delete “Lunch” (Gone at the server).', alert: true }])
+    expect(notices).toEqual([{ text: 'me@example.com refused this: Delete “Lunch” (Gone at the server).', alert: true }])
     expect(mailed).toEqual([])
   })
 
@@ -403,7 +403,7 @@ describe('a change its server can’t be reached for', () => {
     await writing.settled()
     await writing.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
     await writing.settled()
-    expect(notices).toEqual([{ text: 'me@example.com can’t be reached. Dispatch makes your changes to its calendar once it can.', alert: undefined }])
+    expect(notices).toEqual([{ text: 'me@example.com can’t be reached. Your changes to its calendar go through once it can.', alert: undefined }])
     expect(asked).toHaveLength(1)
     copy.close()
     copy.open(dir)

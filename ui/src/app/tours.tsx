@@ -226,7 +226,7 @@ function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer('.composer-text'),
       title: t('Your signature'),
-      text: <>{t('Your signature is already below, and follows the From line. Settings → Writing sets it.')}</>,
+      text: <>{t('Your signature is already below, and follows the From line. Change it in Settings → Writing.')}</>,
       optional: true,
       over: true,
     },
@@ -465,7 +465,7 @@ function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolea
           {
             target: 'header .section-head-title',
             title: t('No one here yet'),
-            text: <>{t('People fills up as you write to people. Add an address book to have your contacts here now.')}</>,
+            text: <>{t('Everyone you write to shows here. Add an address book to see your contacts now.')}</>,
             optional: true,
             ready: () => live.contacts() !== null,
             watch: () => () => (live.contacts() ?? 0) > 0,

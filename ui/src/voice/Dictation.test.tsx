@@ -242,7 +242,7 @@ describe('when dictation can’t listen', () => {
     const { VoiceError } = await import('./voice')
     let german = false
     ear.refuse = (language) => {
-      if (language === 'de' && !german) throw new VoiceError('German needs a download, once, before this Mac can hear it.', 'needs', 'language')
+      if (language === 'de' && !german) throw new VoiceError('German needs a one-time download.', 'needs', 'language')
     }
     const { server } = open()
     server.on('POST voice/download', () => ((german = true), new Response(`${JSON.stringify({ progress: 1 })}\n${JSON.stringify({ done: true })}\n`)))
@@ -250,7 +250,7 @@ describe('when dictation can’t listen', () => {
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('Listening…'))
     dictate({ shiftKey: true })
-    await waitFor(() => expect(strip()).toHaveTextContent('Deutsch needs a download, once, before this Mac can hear it.'))
+    await waitFor(() => expect(strip()).toHaveTextContent('Deutsch needs a one-time download.'))
     fireEvent.click(screen.getByRole('button', { name: /Download/ }))
     await waitFor(() => expect(ear.started.at(-1)?.language).toBe('de'))
     expect(server.requests('POST voice/download')[0].body).toEqual({ language: 'de' })

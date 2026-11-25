@@ -544,7 +544,7 @@ describe('mailing lists', () => {
     cleanup()
     await readSale(inbox(), { id: talk.id, name: talk.name })
     press('L', { shiftKey: true })
-    await toasted('Shop Talk takes no replies: only its owners write to it.')
+    await toasted('Shop Talk doesn’t accept replies.')
     expect(field('To')).toBeUndefined()
   })
 
@@ -929,7 +929,7 @@ describe('folders', () => {
       fireEvent.change(field, { target: { value: name } })
       return paletteItems()
     }
-    expect(typed('Receipts  2026')).toEqual(['Gmail takes no two spaces in a row in a label’s name.'])
+    expect(typed('Receipts  2026')).toEqual(['A Gmail label can’t have two spaces in a row.'])
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(server.requests('POST folders')).toEqual([])
     expect(typed('x'.repeat(226))).toEqual(['Gmail takes labels of up to 225 characters.'])

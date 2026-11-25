@@ -59,7 +59,7 @@ async function baseOf(client: Client, book: AddressBook) {
   const { searchEntries } = await client.search('', { scope: 'base', filter: '(objectClass=*)', attributes: ['namingContexts', 'defaultNamingContext'] })
   const root = searchEntries[0]
   const base = [root?.defaultNamingContext, root?.namingContexts].flat().find(Boolean)
-  if (!base) throw new Error(t('The directory names no base to search under; give one.'))
+  if (!base) throw new Error(t('Enter a base to search under.'))
   return String(base)
 }
 

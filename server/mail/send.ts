@@ -163,7 +163,7 @@ function gossipTo(found: { address: string; key?: string | Buffer }[], sender: s
 
 async function encryptingTo(account: MailAccount, recipients: string[]) {
   const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
-  if (!own.smime && !own.pgp) throw new Error(t('{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Accounts, or send it unencrypted.', { account: accountName(account) }))
+  if (!own.smime && !own.pgp) throw new Error(t('{account} has no certificate or PGP key to encrypt with. Add one in Settings → Accounts, or send it unencrypted.', { account: accountName(account) }))
   const { method, keys, found, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
   if (problem) throw new Error(t('It can’t be encrypted. {problem} Send it unencrypted, or without them.', { problem }))
   return { method, keys: [method === 'smime' ? own.smime!.certificates[0] : own.pgp!.publicKey, ...keys], found }
@@ -249,7 +249,7 @@ const delivering: Record<MailProvider['sends'], (account: MailAccount, raw: Buff
   },
   graph: async (account, raw, { recipients }) => {
     // Refused when the organization's admin approved reading mail but not sending it.
-    const token = await graphToken(account, GRAPH_SEND_SCOPE, () => needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.'), 'send'))
+    const token = await graphToken(account, GRAPH_SEND_SCOPE, () => needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Allow it in the account’s settings.'), 'send'))
     await sendMime(token, raw)
     log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
     return {}

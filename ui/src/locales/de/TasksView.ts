@@ -85,7 +85,7 @@ export default {
   '{n} file': '{n} Datei',
   '{n} files': '{n} Dateien',
   'New list': 'Neue Liste',
-  'What you change in it waits until its server can be reached.': 'Was du darin änderst, wartet, bis ihr Server erreichbar ist.',
+  'Your changes go through once its server can be reached.': 'Deine Änderungen werden übernommen, sobald ihr Server erreichbar ist.',
   'changes waiting': 'Änderungen warten',
   'All lists': 'Alle Listen',
   '{n} without a day, to plan in': '{n} ohne Tag, zum Einplanen',

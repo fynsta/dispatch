@@ -120,7 +120,7 @@ describe('a group address in the panel', () => {
     show({ kind: 'microsoft365', size: null, members: null, you: null })
     expect(panel()!.querySelector('.allow-access')).toBeNull()
     expect(within(panel()!).getByText('Microsoft 365 group')).toBeInTheDocument()
-    expect(within(panel()!).getByText('Who is in it, only your organisation’s admin can let Dispatch see')).toBeInTheDocument()
+    expect(within(panel()!).getByText('Only your organisation’s admin can let Dispatch see who is in it')).toBeInTheDocument()
     expect(panel()!.querySelector('.entry.member')).toBeNull()
   })
 })

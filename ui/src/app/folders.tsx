@@ -70,7 +70,7 @@ export function folderActions({
     const commands = (accounts ?? []).flatMap((a) =>
       (folders[a.id] ?? []).filter(fits).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
     )
-    if (!commands.length) return notify(shown(t('There are no folders of your own yet; ⌘K → New folder makes one.')))
+    if (!commands.length) return notify(shown(t('No folders of your own yet. Make one with ⌘K → New folder.')))
     setOverlay({ name: 'palette', commands, placeholder })
   }
 

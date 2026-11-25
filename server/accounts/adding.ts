@@ -36,7 +36,7 @@ export async function takeHanded(id: string, account: Account | undefined, secre
     fitsHere(account.imap) &&
     fitsHere(account.smtp) &&
     (account.via ? typeof account.via === 'string' && Boolean(findAccount(account.via)) && secret === undefined : typeof secret === 'string')
-  if (!fits) throw refusal(400, t('An account comes with its address, kind and secret.'))
+  if (!fits) throw refusal(400, t('An account needs an address, kind and secret.'))
   const known = findAccount(id)
   if (known && known.email !== account.email) await forgetAccount(known.id)
   return started(saveAccountWithSecret({ ...account, id }, account.via ? undefined : (secret as string)), 'link: took an account')

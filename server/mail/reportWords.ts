@@ -5,7 +5,7 @@ type Say = { t: (text: string, vars?: Vars) => string; tn: (n: number, one: stri
 
 export const WHY: Record<string, string> = {
   address: phrase('There is no such address.'),
-  domain: phrase('{domain} takes no mail, or doesn’t exist.'),
+  domain: phrase('{domain} doesn’t accept mail, or doesn’t exist.'),
   moved: phrase('The address has moved.'),
   off: phrase('The mailbox is turned off.'),
   full: phrase('The mailbox is full.'),

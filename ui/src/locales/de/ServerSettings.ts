@@ -5,7 +5,7 @@ export default {
   'Linking…': 'Wird verbunden …',
   'Link this Mac': 'Diesen Mac verbinden',
   'Linked to {host}.': 'Verbunden mit {host}.',
-  'It can’t be reached: {error} What you snooze or send later waits on this Mac until it answers.': 'Er ist nicht erreichbar: {error} Was du zurückstellst oder später sendest, wartet auf diesem Mac, bis er antwortet.',
+  'It can’t be reached: {error} Snooze and send later wait until it can.': 'Er ist nicht erreichbar: {error} Zurückstellen und später Senden warten, bis es geht.',
   'It holds {n} account': 'Er hat {n} Konto',
   'It holds {n} accounts': 'Er hat {n} Konten',
   '{n} snooze, reminder or message to send': '{n} Zurückgestelltes, Erinnerung oder zu sendende E-Mail',

@@ -273,8 +273,8 @@ async function booking(id: string, form: Form, now: number) {
       guests.length ? t('Guests: {guests}', { guests: guests.join(', ') }) : '',
       note ? t('Note: “{note}”', { note }) : '',
       guests.length
-        ? t('It is in your calendar, and the invitation went to them. Answering this mail answers {name}.', { name })
-        : t('It is in your calendar, and the invitation went to {name}. Answering this mail answers {name}.', { name }),
+        ? t('It is in your calendar, and the invitation went to them. Replies to this mail go to {name}.', { name })
+        : t('It is in your calendar, and the invitation went to {name}. Replies to this mail go to {name}.', { name }),
       t('To cancel it: {link}', { link: cancelUrl }),
     ]
       .filter(Boolean)

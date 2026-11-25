@@ -65,7 +65,7 @@ describe('GuestTimes', () => {
 
   it('offers to sign in again where Google hasn’t allowed it', async () => {
     show(() => {
-      throw Object.assign(new Refusal('Dispatch may not see when guests are free yet. Sign in again to allow it.', 403), { access: 'google', permission: 'free-busy' })
+      throw Object.assign(new Refusal('Sign in again to let Dispatch see when guests are free.', 403), { access: 'google', permission: 'free-busy' })
     })
     expect(await screen.findByRole('button', { name: 'Sign in to Google again' })).toBeInTheDocument()
   })

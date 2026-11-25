@@ -237,9 +237,9 @@ describe('a folder another user shares to be read only', () => {
   it('is not offered to rename or delete from ⌘K, as its menu doesn’t', async () => {
     await startIn()
     runCommand('Rename folder')
-    expect(toast()).toHaveTextContent('There are no folders of your own yet')
+    expect(toast()).toHaveTextContent('No folders of your own yet')
     runCommand('Delete folder')
-    expect(toast()).toHaveTextContent('There are no folders of your own yet')
+    expect(toast()).toHaveTextContent('No folders of your own yet')
   })
 
   it('has no row buttons that would move or star its mail', async () => {

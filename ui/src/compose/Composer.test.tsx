@@ -1829,7 +1829,7 @@ describe('asking before sending', () => {
       expect(note()).toBeNull()
       cleanup()
       open({ attachments: [file('video.mov', 26_000_000)] })
-      await waitFor(() => expect(note()).toHaveTextContent('The attachments come to 26 MB; most mail servers take up to 25 MB.'))
+      await waitFor(() => expect(note()).toHaveTextContent('The attachments come to 26 MB; most mail servers accept up to 25 MB.'))
     })
 
     it('asks before sending, and sends anyway on ↵', async () => {
@@ -1921,7 +1921,7 @@ describe('asking before sending', () => {
         fireEvent.click(screen.getByRole('menuitem', { name: 'Share as a link to your OneDrive' }))
         await waitFor(() => expect(body().value).toBe('Here it is.\n\n[deck.pdf](https://northwindco.sharepoint.com/:b:/g/deck) (1 KB)\n'))
         expect(server.requests('POST cloud/upload')).toHaveLength(1)
-        expect(screen.getByText('Your organisation allows no links for anyone, so only its people can open them.')).toBeInTheDocument()
+        expect(screen.getByText('Only people in your organisation can open these links.')).toBeInTheDocument()
       })
 
       it('offers to sign in again where Google hasn’t allowed it, and shares it once it has', async () => {

@@ -183,7 +183,7 @@ describe('the settings file', () => {
     expect(sent).toEqual([{ url: expect.stringMatching(/^\/api\/settings\/file/), body: { text: '{"kind":"dispatch-settings"}' } }])
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent('Imported 12 settings. Added 1 template. Subscribed to 3 feeds.')
-    expect(status).toHaveTextContent('Add them, then import the file again:me@home.example')
+    expect(status).toHaveTextContent('Add the accounts, then import the file again:me@home.example')
   })
 
   it('says why a file can’t be imported', async () => {

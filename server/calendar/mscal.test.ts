@@ -280,7 +280,7 @@ describe('Microsoft calendars', () => {
 
   it('asks to sign in again while Microsoft refuses the token', async () => {
     oauth.accessToken.mockRejectedValue(new Error('AADSTS65001: The user or administrator has not consented to use the application.'))
-    await expect(mscal.checkAccess(account)).rejects.toMatchObject({ access: 'microsoft', message: expect.stringMatching(/^Dispatch may not read this account’s calendars yet\. Sign in again to allow it; at work or school/) })
+    await expect(mscal.checkAccess(account)).rejects.toMatchObject({ access: 'microsoft', message: expect.stringMatching(/^Sign in again to let Dispatch read this account’s calendars\. At work or school/) })
     oauth.accessToken.mockRejectedValue(new Error('Could not reach Microsoft.'))
     await expect(mscal.checkAccess(account)).rejects.not.toHaveProperty('access')
   })

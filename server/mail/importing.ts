@@ -60,7 +60,7 @@ export async function importInto(account: MailAccount, path: string, messages: A
       }
       try {
         const flags = [m.seen && '\\Seen', m.flagged && '\\Flagged'].filter((f) => typeof f === 'string')
-        if (!(await client.append(folder, m.raw, flags, m.date))) throw new Error(t('The server did not take it.'))
+        if (!(await client.append(folder, m.raw, flags, m.date))) throw new Error(t('The server refused it.'))
         if (m.messageId) ids.add(m.messageId)
         into.set(folder, (into.get(folder) ?? 0) + 1)
         counts.imported++

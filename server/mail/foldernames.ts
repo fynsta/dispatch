@@ -135,7 +135,7 @@ export function refusal({
   const clean = cleaned(name)
   if (!clean) return { text: phrase('A folder needs a name.') }
   if (delimiter && clean.includes(delimiter)) return { text: phrase('A folder’s name can’t have “{delimiter}” in it.'), values: { delimiter } }
-  if (labels && clean.includes('  ')) return { text: phrase('Gmail takes no two spaces in a row in a label’s name.') }
+  if (labels && clean.includes('  ')) return { text: phrase('A Gmail label can’t have two spaces in a row.') }
   const path = [parent, clean].filter(Boolean).join(delimiter ?? '/')
   if (labels && tooLongForGmail(path)) return { text: phrase('Gmail takes labels of up to {n} characters.'), values: { n: GMAIL_LONGEST } }
   if (list.some((f) => f.path.toLowerCase() === path.toLowerCase() && f.path !== itself)) return { text: phrase('There is a folder “{folder}” already.'), values: { folder: path } }

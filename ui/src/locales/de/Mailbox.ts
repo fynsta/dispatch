@@ -11,7 +11,7 @@ export default {
   'New filter for all accounts': 'Neuer Filter für alle Konten',
   'New filter for {n} accounts': 'Neuer Filter für {n} Konten',
   'Asking the mail servers…': 'Mailserver werden gefragt …',
-  'This mail server doesn’t let apps set an auto-reply. Its website may have one.': 'Dieser Mailserver lässt Apps keine automatische Antwort einrichten. Vielleicht geht es auf seiner Website.',
+  'This mail server doesn’t let apps set an auto-reply. Try its website.': 'Dieser Mailserver lässt Apps keine automatische Antwort einrichten. Versuch es auf seiner Website.',
   '{accounts}: the mail server doesn’t let apps set an auto-reply.': '{accounts}: Der Mailserver lässt Apps keine automatische Antwort einrichten.',
   'Each sender gets it once in a few days.': 'Jeder Absender bekommt sie einmal in ein paar Tagen.',
   'Not for {accounts}: the mail server doesn’t let apps set an auto-reply.': 'Nicht für {accounts}: Der Mailserver lässt Apps keine automatische Antwort einrichten.',

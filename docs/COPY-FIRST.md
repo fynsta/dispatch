@@ -94,7 +94,7 @@ All Mail keeping a copy, Done from a label), restore, label, discard, and folder
 - `now()` goes. Every action takes the path offline takes today (`cache.*`, then `keep`), and `keep` starts `flush` for
   the account whether it is up or down. The notice "can't be reached" stays for an account that is down; an account
   that is up says nothing while it works.
-- `flush`'s refusals are said as they come, not only as "is back, but would not do all you did offline", and the
+- `flush`'s refusals are said as they come, not only as "is back, but refused some of what you did offline", and the
   folders a refused action named are synced at once.
 - The routes that write through `mail.*` or `mailbox.*` directly go through it too: deleting a draft for good, colors of
   labels (`/api/folders/color`, Gmail's API). Clearing Trash already waits for the queue first (`outbox.ready`), and goes

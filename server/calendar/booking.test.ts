@@ -136,7 +136,7 @@ describe('booking', () => {
         'Anna Keller (anna@example.com) hat Do., 22. Okt., 09:00–10:00 (Europe/Zurich) gebucht.',
         'Gäste: bo@example.com',
         'Notiz: „About the deck“',
-        'Der Termin ist in deinem Kalender, und die Einladung ging an sie. Wer auf diese E-Mail antwortet, antwortet Anna Keller.',
+        'Der Termin ist in deinem Kalender, und die Einladung ging an sie. Antworten auf diese E-Mail gehen an Anna Keller.',
         expect.stringMatching(/^Zum Absagen: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}$/),
       ])
       await booking.cancel(made.at(-1).draft.description.match(/cancel\/(\w+)/)[1], NOW)

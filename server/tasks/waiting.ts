@@ -107,7 +107,7 @@ const lines = queue({
   describe: (action: Action) => what(action),
   notice: (text: string, alert: boolean) => hooks.notice(text, alert),
   words: {
-    down: phrase('{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.'),
+    down: phrase('{owner} can’t be reached. Your changes to its tasks go through once it can.'),
     back: phrase('{owner} is back. What you changed in its tasks meanwhile is done.'),
     refused: REFUSED,
   },

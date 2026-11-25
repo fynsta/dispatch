@@ -425,10 +425,10 @@ const accounts = queue({
   describe: (action: Action) => describe(action),
   notice: (text: string, alert: boolean) => emit({ type: 'notice', text, ...(alert && { alert }) }),
   words: {
-    down: phrase('{account} can’t be reached. Dispatch does what you do once it can.'),
+    down: phrase('{account} can’t be reached. Your changes go through once it can.'),
     back: phrase('{account} is back. What you did offline is done.'),
-    refused: phrase('{account} would not do this: {refused}.'),
-    backRefused: phrase('{account} is back, but would not do all you did offline: {refused}.'),
+    refused: phrase('{account} refused this: {refused}.'),
+    backRefused: phrase('{account} is back, but refused some of what you did offline: {refused}.'),
   },
   reach: {
     isDown: wasOffline,
@@ -482,7 +482,7 @@ function keep(change: () => Unkept<Action>) {
   })
   for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(action)
   log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
-  if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: accountName(getAccount(action.accountId)) }) })
+  if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Your changes go through once it can.',{ account: accountName(getAccount(action.accountId)) }) })
   copyChanged(action)
   if (!down) flush(action.accountId).catch(() => {})
   return action.id

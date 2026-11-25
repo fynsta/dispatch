@@ -143,10 +143,10 @@ export function publicProblem(url: string) {
   const host = hostIn(url)
   if (host === null) return t('That isn’t an address.')
   if (process.env.DISPATCH_LOCAL_BOOKING === '1' && isLoopback(host)) return null
-  if (new URL(url).protocol !== 'https:') return t('People book through it from anywhere, so it needs an https:// address.')
-  if (isLoopback(host)) return t('That address is this machine’s own, which nobody else reaches.')
-  if (onTailnet(host)) return t('That is a Tailscale address, which only your own devices reach.')
-  if (isPrivateAddress(host)) return t('That address is a private network’s, which people outside don’t reach.')
+  if (new URL(url).protocol !== 'https:') return t('Booking needs an https:// address.')
+  if (isLoopback(host)) return t('Only this computer can reach that address.')
+  if (onTailnet(host)) return t('Only your own devices can reach a Tailscale address.')
+  if (isPrivateAddress(host)) return t('People outside your network can’t reach that address.')
   return null
 }
 
@@ -194,9 +194,9 @@ function reaching(url: string, token: string): Caller<Handing> {
       if (!status) throw error
       if (status >= 300 && status < 400) {
         const place = location ?? ''
-        throw refusal(status, t('The server sent the request on to {host}, which Dispatch did not follow. Link to that address instead.', { host: URL.canParse(place, url) ? new URL(place, url).host : place }))
+        throw refusal(status, t('The server redirects to {host}. Link to that address instead.', { host: URL.canParse(place, url) ? new URL(place, url).host : place }))
       }
-      if (status === 401) throw refusal(401, t('The server didn’t take the token.'))
+      if (status === 401) throw refusal(401, t('The server refused the token.'))
       throw refusal(status, error.message || t('The server answered {status}.', { status }))
     })
 }
@@ -205,7 +205,7 @@ export const call: Caller<Handing> = (name, input, options) => reaching(base(), 
 
 export async function link(url: string, token: string) {
   url = addressFrom(url)
-  if (!safe(url)) throw new Error(computer(t('Passwords go to the server, so it needs an https:// address (or http:// on this Mac or over Tailscale).')))
+  if (!safe(url)) throw new Error(computer(t('Use an https:// address, or http:// on this Mac or over Tailscale.')))
   const hello = await reaching(url, String(token ?? '').trim())('GET /api/link').catch((error) => {
     throw error.status ? error : new Error(t('No Dispatch server answers at {host}.', { host: hostOf(url) }))
   })

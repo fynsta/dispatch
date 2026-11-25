@@ -658,7 +658,7 @@ export class FakeServer {
     'POST accounts/:id/tasks': ({ path }) => {
       const id = path.split('/')[1]
       const account = this.accounts.find((a) => a.id === id)!
-      if (!this.taskAccess.includes(id)) throw Object.assign(new Refusal('Dispatch may not see this account’s tasks yet. Sign in again to allow it.', 403), { access: account.kind, permission: 'tasks' })
+      if (!this.taskAccess.includes(id)) throw Object.assign(new Refusal('Sign in again to let Dispatch see this account’s tasks.', 403), { access: account.kind, permission: 'tasks' })
       account.tasks = true
       this.taskLists.unshift({ id: `${id}:tasks`, source: id, kind: account.kind as 'google', name: 'My Tasks', color: null, writable: true, hidden: false, keeps: { time: false, important: false, steps: true, reminder: false, repeat: false, files: false }, error: null })
       return account

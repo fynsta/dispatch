@@ -121,7 +121,7 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   const resource = resourceFor(id)
   const read = (event(id) as CalendarEvent)
   if (!Object.keys(patch).every((field) => mayChange(read, field as keyof Draft)))
-    throw new Error(read.fromGmail ? t('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.') : t('Only its organizer can change more than its reminders.'))
+    throw new Error(read.fromGmail ? t('Gmail made this event, so only its reminders can change. Edit it to make it your own.') : t('Only its organizer can change more than its reminders.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
   const kept = Array.isArray(patch.reminders) ? keptBy(writer.REMINDERS, patch.reminders) : null
@@ -296,7 +296,7 @@ const calendars = queue({
   describe: (action: Action) => describeAction(action),
   notice: (text: string, alert: boolean) => hooks.notice(text, alert),
   words: {
-    down: phrase('{owner} can’t be reached. Dispatch makes your changes to its calendar once it can.'),
+    down: phrase('{owner} can’t be reached. Your changes to its calendar go through once it can.'),
     back: phrase('{owner} is back. What you changed in its calendar meanwhile is done.'),
     refused: REFUSED,
   },

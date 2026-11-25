@@ -236,7 +236,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
 }
 
 export const SAID = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”') }
-export const REFUSED = phrase('{account} would not do this: {refused}.')
+export const REFUSED = phrase('{account} refused this: {refused}.')
 export const CALLED_OFF = phrase('Called off')
 
 export function waitingTable<A, Row extends { seq: number; action: string }>(data: () => DatabaseSync, line: string) {

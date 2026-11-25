@@ -134,7 +134,7 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
     setTyped('')
   }
   return (
-    <Group title={t('VIPs')} hint={t('Their mail always notifies. A right-click on someone makes them one.')}>
+    <Group title={t('VIPs')} hint={t('Their mail always notifies. Right-click someone to add them.')}>
       {vips.map((vip) => (
         <SourceRow
           key={vip}

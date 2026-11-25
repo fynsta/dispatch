@@ -11,7 +11,7 @@ import { dayKey } from '../text/dates.ts'
 import { htmlToText } from '../text/html.ts'
 import type { CalendarAccount } from '../calendar/caldav.ts'
 
-const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
+const NO_ACCESS = phrase('Sign in again to let Dispatch see this account’s tasks. At work or school, an admin may need to approve it first.')
 const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
 

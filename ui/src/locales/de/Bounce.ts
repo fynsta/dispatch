@@ -1,6 +1,6 @@
 export default {
   'There is no such address.': 'Diese Adresse gibt es nicht.',
-  '{domain} takes no mail, or doesn’t exist.': '{domain} nimmt keine E-Mails an oder existiert nicht.',
+  '{domain} doesn’t accept mail, or doesn’t exist.': '{domain} nimmt keine E-Mails an oder existiert nicht.',
   'Check the address for typos.': 'Prüfe die Adresse auf Tippfehler.',
   'The address has moved.': 'Die Adresse hat sich geändert.',
   'The mailbox is turned off.': 'Das Postfach ist abgeschaltet.',

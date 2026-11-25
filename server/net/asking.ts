@@ -48,7 +48,7 @@ export function refusedWith({ id, name }: Asked, status: number, said: string) {
   const shown = named(name)
   const more = said ? ` (${said})` : ''
   if (status === 401 || (status === 403 && id !== 'gemini') || /api key not valid/i.test(said)) return new Error(t('{name} didn’t accept the key.', { name: shown }))
-  if (status === 429) return new Error(t('{name} says to slow down, or the key has no credit left.', { name: shown }) + more)
+  if (status === 429) return new Error(t('{name} is getting too many requests, or the key has no credit left.', { name: shown }) + more)
   if (status === 404) return new Error(t('{name} doesn’t know that model.', { name: shown }) + more)
   return new Error(said ? t('{name} answered {status}: {said}', { name: shown, status, said }) : t('{name} answered {status}.', { name: shown, status }))
 }

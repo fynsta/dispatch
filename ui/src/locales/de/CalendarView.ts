@@ -34,7 +34,7 @@ export default {
   'Set up calendars': 'Kalender einrichten',
   Nothing: 'Nichts',
   'All day': 'Ganztägig',
-  'Every calendar is hidden; Manage calendars shows them.': 'Alle Kalender sind ausgeblendet; „Kalender verwalten“ zeigt sie.',
+  'Every calendar is hidden. Show them in Manage calendars.': 'Alle Kalender sind ausgeblendet. Zeige sie unter „Kalender verwalten“.',
   Repeats: 'Wiederholt sich',
   'Join {meeting}': '{meeting} beitreten',
   '{n} going': '{n} nehmen teil',

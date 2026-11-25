@@ -42,7 +42,7 @@ export function ComposerNotes({ draft, links: { closed, closedText }, exposure: 
           </button>
         </div>
       )}
-      {inside && <div className="note unencryptable">{t('Your organisation allows no links for anyone, so only its people can open them.')}</div>}
+      {inside && <div className="note unencryptable">{t('Only people in your organisation can open these links.')}</div>}
       {error && <div className="error">{error}</div>}
       {encrypting && unencryptable && !error && (
         <div className="note unencryptable">
@@ -72,7 +72,7 @@ export function ComposerNotes({ draft, links: { closed, closedText }, exposure: 
                 {copied ? t('Copied') : t('Copy')}
               </button>
             </p>
-            <p className="muted small">{t('Send the password another way, by text or call. Dispatch doesn’t keep it; your copy in Sent needs it too.')}</p>
+            <p className="muted small">{t('Send the password another way, such as by text. Keep it: your copy in Sent needs it too.')}</p>
           </div>
         </div>
       )}

@@ -11,8 +11,8 @@ export default {
   Labels: 'Labels',
   'Manage calendars': 'Kalender verwalten',
   Settings: 'Einstellungen',
-  'Offline: Dispatch can’t reach this account’s server. What you do waits until it can.':
-    'Offline: Dispatch erreicht den Server dieses Kontos nicht. Was du tust, wartet, bis er wieder erreichbar ist.',
+  'Offline: this account’s server can’t be reached. Your changes go through once it can.':
+    'Offline: Der Server dieses Kontos ist nicht erreichbar. Deine Änderungen werden übernommen, sobald es geht.',
   'Catching up on what you did offline.': 'Holt nach, was du offline getan hast.',
   'All feeds': 'Alle Feeds',
   Today: 'Heute',

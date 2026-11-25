@@ -144,7 +144,7 @@ describe('an account’s task lists on its CalDAV server', () => {
         ['Send Anna the contract', true, false],
         ['Water the plants', false, true],
       ])
-      expect(heard).toEqual([`${account.email} can’t be reached. Dispatch makes your changes to its tasks once it can.`])
+      expect(heard).toEqual([`${account.email} can’t be reached. Your changes to its tasks go through once it can.`])
     } finally {
       vi.unstubAllGlobals()
     }

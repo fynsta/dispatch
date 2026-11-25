@@ -29,7 +29,7 @@ const WORDS = {
     review: (n) => `${n} ${n === 1 ? 'message' : 'messages'} to delete`,
     trash: (n) => `Move ${n} to Trash`,
     none: 'Nothing there fits.',
-    noAi: 'Clean up mail needs AI. Settings → AI turns it on.',
+    noAi: 'Clean up mail needs AI. Turn it on in Settings → AI.',
   },
   de: {
     command: 'E-Mails aufräumen…',

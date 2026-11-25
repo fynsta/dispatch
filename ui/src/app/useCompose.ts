@@ -7,7 +7,6 @@ import { addressesIn } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../../../server/mail/mailto.ts'
 import { groupOf, loadGroupAddresses } from '../people/groups'
-import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Images } from '../mail/reading'
 import { feedsCannot } from '../mail/threadFacts'
@@ -110,7 +109,7 @@ export function useCompose({
       const groups = kind === 'list' || kind === 'all' ? await loadGroupAddresses() : new Map()
       const group = groupOf([...message.to, ...message.cc], isOwn, groups)
       if (kind === 'list' && !message.list && !group) return notify(t('This conversation didn’t come through a mailing list or a group.'))
-      if (kind === 'list' && message.list && !message.list.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list.name }))
+      if (kind === 'list' && message.list && !message.list.post) return notify(t('{list} doesn’t accept replies.', { list: message.list.name }))
       const going = kind === 'all' ? [...message.to, ...message.cc].filter((p) => p.address && groups.has(p.address.toLowerCase())) : []
       const found = await Promise.all(going.map((g) => call('GET /api/group-members', { address: g.address! }).catch(() => ({ members: null }))))
       const members = new Set(found.flatMap((f) => (f.members ?? []).map((m) => m.address.toLowerCase())))
@@ -379,7 +378,7 @@ export function useCompose({
   async function closeComposer(stored?: Promise<Stored>) {
     setComposing((composingNow.current = null))
     const { saved, kept } = (await stored) ?? {}
-    if (kept) notify(computer(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.')), false, 6000)
+    if (kept) notify(t('Drafts can’t be reached now. It goes there once it can.'), false, 6000)
     else if (saved) notify(t('Saved to Drafts'))
     if (viewRole === 'drafts') reload()
     refreshUnread()

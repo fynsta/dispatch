@@ -126,7 +126,7 @@ describe('a server that sends the request on elsewhere', () => {
     const moved = redirecting.listen(0, '127.0.0.1')
     await once(moved, 'listening')
     try {
-      await expect(link.link(`http://127.0.0.1:${moved.address().port}`, 'tok')).rejects.toThrow('sent the request on to')
+      await expect(link.link(`http://127.0.0.1:${moved.address().port}`, 'tok')).rejects.toThrow('redirects to')
       expect(seen).toEqual([])
       expect(link.linked()).toBe(false)
     } finally {
@@ -357,10 +357,10 @@ describe('the public address', () => {
   it('takes only an https:// address that people outside reach', () => {
     expect(link.publicProblem('https://book.example.com')).toBeNull()
     expect(link.publicProblem('http://book.example.com')).toMatch(/https/)
-    expect(link.publicProblem('https://localhost:4517')).toMatch(/this machine/)
+    expect(link.publicProblem('https://localhost:4517')).toMatch(/this computer/)
     expect(link.publicProblem('https://box.tail1234.ts.net')).toMatch(/Tailscale/)
     expect(link.publicProblem('https://100.101.102.103')).toMatch(/Tailscale/)
-    expect(link.publicProblem('https://192.168.1.20')).toMatch(/private/)
+    expect(link.publicProblem('https://192.168.1.20')).toMatch(/outside your network/)
     expect(link.publicProblem('nonsense')).toMatch(/address/)
   })
 })

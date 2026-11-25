@@ -109,7 +109,7 @@ describe('blocking someone', () => {
     await done(block('spam@pushy.example'))
     expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['spam@pushy.example'] }])
     expect(settings().blocked).toEqual({ 'spam@pushy.example': [] })
-    expect(notices).toEqual(['! me@home.example would not change its filters for blocked senders: Google hasn’t allowed Dispatch to change filters.'])
+    expect(notices).toEqual(['! me@home.example refused to change its filters for blocked senders: Google hasn’t allowed Dispatch to change filters.'])
   })
 
   it('changes each account once for several blocked', async () => {
@@ -128,7 +128,7 @@ describe('blocking someone', () => {
     hosts.away.add(home.id)
     await done(block('spam@pushy.example'))
     expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['spam@pushy.example'] }])
-    expect(notices).toEqual(['me@home.example can’t be reached. Dispatch makes your change once it can.'])
+    expect(notices).toEqual(['me@home.example can’t be reached. Your change goes through once it can.'])
     expect(waiting.all()).toHaveLength(1)
     hosts.away.clear()
     const { resume } = await import('../contacts/writing.ts')

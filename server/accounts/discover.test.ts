@@ -179,10 +179,10 @@ describe('loginError', () => {
     expect(loginError(said({ message: 'Connection timeout', code: 'ETIMEDOUT' }), account, 'smtp').message).toMatch(/^smtp\.example\.com did not answer on port 465/)
     expect(loginError(said({ message: 'Greeting never received', code: 'GREETING_TIMEOUT' }), account, 'smtp').message).toMatch(/^smtp\.example\.com did not answer on port 465/)
     expect(loginError(said({ message: 'error:0A0000C6:SSL routines:tls_get_more_records:packet length too long', code: 'ERR_SSL_PACKET_LENGTH_TOO_LONG' }), account, 'imap').message).toBe(
-      'imap.example.com did not start a secure connection on port 993. IMAP usually takes 993; check the port under Server settings.',
+      'imap.example.com did not start a secure connection on port 993. IMAP usually uses 993; check the port under Server settings.',
     )
-    expect(loginError(said({ message: 'error:0A00010B:SSL routines:wrong version number', code: 'ESOCKET' }), account, 'smtp').message).toMatch(/SMTP usually takes 465 or 587/)
-    expect(loginError(said({ message: 'Hostname/IP does not match', code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), account, 'imap').message).toContain(`certificate ${here} doesn’t trust`)
+    expect(loginError(said({ message: 'error:0A00010B:SSL routines:wrong version number', code: 'ESOCKET' }), account, 'smtp').message).toMatch(/SMTP usually uses 465 or 587/)
+    expect(loginError(said({ message: 'Hostname/IP does not match', code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), account, 'imap').message).toContain('imap.example.com’s certificate isn’t trusted.')
   })
 
   it('says it in the language Dispatch shows', async () => {
@@ -197,6 +197,6 @@ describe('loginError', () => {
   })
 
   it('names the host and what it said otherwise', () => {
-    expect(loginError(said({ message: 'Too many connections' }), account, 'imap').message).toBe('imap.example.com would not let Dispatch in: Too many connections')
+    expect(loginError(said({ message: 'Too many connections' }), account, 'imap').message).toBe('imap.example.com refused the connection: Too many connections')
   })
 })

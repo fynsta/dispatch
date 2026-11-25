@@ -87,7 +87,7 @@ export async function download(name: string, onProgress?: (done: number, total: 
   }
   if (hash.digest('hex') !== model.sha256) {
     rmSync(partial, { force: true })
-    throw new Error(t('The speech model came changed on the way, and was not kept. Try again.'))
+    throw new Error(t('The speech model download was damaged. Try again.'))
   }
   renameSync(partial, pathOf(name))
   log.info('whisper: model downloaded', { model: name, bytes: done })

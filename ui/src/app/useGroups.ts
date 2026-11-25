@@ -41,7 +41,7 @@ export function useGroups({
 
   function choosePlace(then: (place: ContactPlace) => void) {
     const places = groupPlaces()
-    if (!places.length) return notify(t('Groups are kept in Google accounts and CardDAV address books, and you have neither.'))
+    if (!places.length) return notify(t('Groups need a Google account or a CardDAV address book.'))
     if (places.length === 1) return then(places[0])
     setOverlay({ name: 'palette', commands: places.map((p) => ({ id: `group-place ${p.id}`, label: placeName(p), group: t('Keep the new group in'), run: () => then(p) })), placeholder: t('Keep the new group in…') })
   }

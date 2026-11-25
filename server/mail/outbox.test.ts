@@ -241,7 +241,7 @@ describe('while the server answers', () => {
     expect(outbox.list().waiting).toEqual([])
     expect(reach.isDown(account.id)).toBe(false)
     expect(events).toContainEqual({ type: 'refused', accountId: account.id, folders: ['INBOX'], relist: false })
-    expect(notices()).toEqual(['me@example.com would not do this: Mark “Lunch on Friday” read (NO [READ-ONLY]).'])
+    expect(notices()).toEqual(['me@example.com refused this: Mark “Lunch on Friday” read (NO [READ-ONLY]).'])
   })
 
   it('clears Trash in the copy at once and at the server in order', async () => {
@@ -278,7 +278,7 @@ describe('while the server answers', () => {
     expect(events).toContainEqual({ type: 'folders', accountId: account.id })
     await done()
     expect(outbox.colors(account.id)).toEqual({})
-    expect(notices()).toEqual(['me@example.com would not do this: Color the label “Work” (Label not found).'])
+    expect(notices()).toEqual(['me@example.com refused this: Color the label “Work” (Label not found).'])
   })
 
   it('says the account can’t be reached once it finds it so', async () => {
@@ -286,7 +286,7 @@ describe('while the server answers', () => {
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
     await done().catch(() => {})
     expect(reach.isDown(account.id)).toBe(true)
-    expect(notices()).toEqual(['me@example.com can’t be reached. Dispatch does what you do once it can.'])
+    expect(notices()).toEqual(['me@example.com can’t be reached. Your changes go through once it can.'])
     await done()
     expect(changes.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
     expect(notices().at(-1)).toBe('me@example.com is back. What you did offline is done.')
@@ -306,7 +306,7 @@ describe('while it cannot be reached', () => {
       ],
     })
     expect(changes.setFlag).not.toHaveBeenCalled()
-    expect(notices()).toEqual(['me@example.com can’t be reached. Dispatch does what you do once it can.'])
+    expect(notices()).toEqual(['me@example.com can’t be reached. Your changes go through once it can.'])
   })
 
   it('moves messages in the copy under stand-in UIDs', async () => {
@@ -482,7 +482,7 @@ describe('while it cannot be reached', () => {
     await mute.mute([thread])
     await done()
     expect(mute.list()).toEqual([])
-    expect(notices().at(-1)).toMatch(/would not do this: Archive “Invoice” \(NO \[CANNOT\] Not allowed\)/)
+    expect(notices().at(-1)).toMatch(/refused this: Archive “Invoice” \(NO \[CANNOT\] Not allowed\)/)
   })
 
   it('mutes a mailing list’s mail from the copy without asking the server', async () => {
@@ -557,7 +557,7 @@ describe('once the server answers again', () => {
     vi.mocked(changes.move).mockResolvedValue(moved(2, 50))
     await expect(outbox.flush(account.id)).resolves.toBe(1)
     expect(outbox.list().waiting).toEqual([])
-    expect(notices().at(-1)).toBe('me@example.com is back, but would not do all you did offline: Mark “Lunch on Friday” read (Message is gone).')
+    expect(notices().at(-1)).toBe('me@example.com is back, but refused some of what you did offline: Mark “Lunch on Friday” read (Message is gone).')
   })
 
   it('keeps what the server could not do just now rather than drop it', async () => {
@@ -576,7 +576,7 @@ describe('once the server answers again', () => {
     vi.mocked(changes.setFlag).mockRejectedValue(busy)
     for (let i = 0; i < 30 && outbox.waits(account.id); i++) await outbox.flush(account.id).catch(() => {})
     expect(outbox.waits(account.id)).toBe(false)
-    expect(notices().at(-1)).toMatch(/would not do all you did offline/)
+    expect(notices().at(-1)).toMatch(/refused some of what you did offline/)
       })
 
   it('stops where the connection fails again, to go on next time', async () => {
@@ -638,7 +638,7 @@ describe('once the server answers again', () => {
     expect(imap.connection).toHaveBeenCalledTimes(1)
     expect(logout).toHaveBeenCalled()
     expect(outbox.list().waiting).toEqual([])
-    expect(notices().at(-1)).toMatch(/would not do all you did offline: Mark “Lunch on Friday” read \(“INBOX” was made anew on the server since, .*\); Delete “Invoice” \(“INBOX” was made anew/)
+    expect(notices().at(-1)).toMatch(/refused some of what you did offline: Mark “Lunch on Friday” read \(“INBOX” was made anew on the server since, .*\); Delete “Invoice” \(“INBOX” was made anew/)
   })
 
   it('drops what waited for an account that was removed', async () => {
@@ -767,7 +767,7 @@ describe('folders while it cannot be reached', () => {
     await done()
     expect(paths()).not.toContain('Projects')
     expect(events).toContainEqual({ type: 'refused', accountId: account.id, folders: [], relist: true })
-    expect(notices()).toEqual(['me@example.com would not do this: Make the folder “Projects” ([LIMIT] Too many labels).'])
+    expect(notices()).toEqual(['me@example.com refused this: Make the folder “Projects” ([LIMIT] Too many labels).'])
   })
 })
 

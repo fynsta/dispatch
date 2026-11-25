@@ -96,7 +96,7 @@ export function ServerSettings() {
             <p className="setting-status">{t('Linked to {host}.', { host: hostOf(state.url) })}</p>
             {state.reachable === false ? (
               <p className="setting-warning">
-                {computer(t('It can’t be reached: {error} What you snooze or send later waits on this Mac until it answers.', { error: sentence(state.error ?? '') }))}
+                {t('It can’t be reached: {error} Snooze and send later wait until it can.', { error: sentence(state.error ?? '') })}
               </p>
             ) : (
               <p className="muted small">

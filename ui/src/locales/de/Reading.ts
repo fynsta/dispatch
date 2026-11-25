@@ -9,7 +9,7 @@ export default {
   'PhishTank terms': 'PhishTank-Nutzungsbedingungen',
   'Checking phishing list…': 'Phishing-Liste prüfen …',
   'Phishing list updated {date}.': 'Phishing-Liste aktualisiert am {date}.',
-  'No current phishing list is available. Link reputation checks are unavailable.': 'Es ist keine aktuelle Phishing-Liste verfügbar. Links können nicht mit der Liste abgeglichen werden.',
+  'No phishing list yet, so links aren’t checked.': 'Noch keine Phishing-Liste, darum werden Links nicht geprüft.',
   'Downloading phishing list…': 'Phishing-Liste laden …',
   'The last update failed; the previous list is still current.': 'Die letzte Aktualisierung ist fehlgeschlagen; die vorherige Liste ist noch aktuell.',
   'Read receipts': 'Lesebestätigungen',

@@ -35,6 +35,6 @@ describe('sealing', () => {
     const sealed = safeStorage.encryptString('pass')
     sealed[sealed.length - 1] ^= 1
     expect(() => safeStorage.decryptString(sealed)).toThrow()
-    expect(() => safeStorage.decryptString(Buffer.from('v10' + 'x'.repeat(40)))).toThrow(/sealed elsewhere/)
+    expect(() => safeStorage.decryptString(Buffer.from('v10' + 'x'.repeat(40)))).toThrow(/saved on another computer/)
   })
 })

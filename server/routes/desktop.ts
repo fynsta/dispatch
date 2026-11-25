@@ -155,7 +155,7 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   })
 
   app.post('/api/open', (req, res) => {
-    const desk = needsApp(desktop, 'open', t('Only the app opens pages behind it.'))
+    const desk = needsApp(desktop, 'open', t('Only the app can open web pages.'))
     const url = String(req.body.url ?? '')
     if (!/^https?:\/\//i.test(url)) throw refusal(400, t('Only web pages open in the browser.'))
     desk.open(url, { behind: req.body.behind === true })
@@ -170,10 +170,10 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   })
 
   app.get('/api/thumbnail', async (req, res) => {
-    const desk = needsApp(desktop, 'thumbnail', t('Only the app makes pictures of files.'))
+    const desk = needsApp(desktop, 'thumbnail', t('Only the app can preview files.'))
     const { attachment, name } = await attachmentAt(req.query)
     const png = await desk.thumbnail(name, attachment.content)
-    if (!png) throw refusal(404, t('No picture of this file.'))
+    if (!png) throw refusal(404, t('No preview for this file.'))
     res.type('png').set('cache-control', 'private, max-age=86400').send(png)
   })
 }

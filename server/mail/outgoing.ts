@@ -126,7 +126,7 @@ export async function sendNow({ accountId, saved, kept: keptAs, remind, ...draft
     went = await smtp.send(account, draft)
   } catch (error) {
     const failure = failureOf(error)
-    if (failure === 'mayHaveGone') throw new Error(t('It may or may not have been sent: the connection broke while it was ({error}). Look in Sent before sending it again.', { error: reason(error) }), { cause: error })
+    if (failure === 'mayHaveGone') throw new Error(t('It may not have been sent: the connection broke ({error}). Check Sent before sending it again.', { error: reason(error) }), { cause: error })
     if (failure === 'later') return later()
     throw error
   }

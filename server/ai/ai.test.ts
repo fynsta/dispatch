@@ -98,7 +98,7 @@ describe('Settings → AI', () => {
       key: null,
       ready: false,
     })
-    expect(() => ai.allow()).toThrow('needs your OpenAI key')
+    expect(() => ai.allow()).toThrow('Add your OpenAI key')
     expect(ai.change({ key: 'sk-oa-2222' })).toMatchObject({ key: '2222', ready: false })
     expect(() => ai.allow()).toThrow('Pick a model')
     expect(ai.change({ model: 'gpt-x' })).toMatchObject({ ready: true })
@@ -107,7 +107,7 @@ describe('Settings → AI', () => {
 
   it('needs no key for a server on this Mac, only its address', () => {
     ai.change({ on: true, provider: 'other', model: 'llama' })
-    expect(() => ai.allow()).toThrow('address of the server')
+    expect(() => ai.allow()).toThrow('Enter the server’s address')
     expect(ai.change({ url: 'http://localhost:11434/v1' })).toMatchObject({ ready: true, key: null })
   })
 
@@ -243,14 +243,14 @@ describe('asking', () => {
     await expect(ask()).rejects.toThrow('OpenAI didn’t accept the key.')
     stub.fail = { status: 429, message: 'You exceeded your quota' }
     await expect(ask()).rejects.toThrow(
-      'OpenAI says to slow down, or the key has no credit left. (You exceeded your quota)',
+      'OpenAI is getting too many requests, or the key has no credit left. (You exceeded your quota)',
     )
 
     ai.change({ provider: 'anthropic', url: stub.url, key: 'wrong' })
     stub.fail = { status: 401, message: 'invalid x-api-key' }
     await expect(ask()).rejects.toThrow('Anthropic didn’t accept the key.')
     stub.fail = { status: 429, message: 'Rate limited' }
-    await expect(ask()).rejects.toThrow('Anthropic says to slow down, or the key has no credit left. (Rate limited)')
+    await expect(ask()).rejects.toThrow('Anthropic is getting too many requests, or the key has no credit left. (Rate limited)')
     stub.fail = { status: 403, message: 'Not allowed' }
     await expect(ask()).rejects.toThrow('Anthropic didn’t accept the key.')
     ai.change({ url: 'http://127.0.0.1:1' })

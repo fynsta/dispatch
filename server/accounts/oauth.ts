@@ -156,7 +156,7 @@ export async function finishSignIn({ state, code, error, error_description }: { 
       throw new Error(
         signIn.again
           ? t('{provider} hasn’t allowed it. At work or school, your organisation’s admin may have to approve it first.', { provider: PROVIDERS[signIn.provider].title })
-          : t('{provider} hasn’t given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it’s approved.', { provider: PROVIDERS[signIn.provider].title }),
+          : t('{provider} hasn’t given Dispatch access. If you asked your admin to approve it, sign in again once they have.', { provider: PROVIDERS[signIn.provider].title }),
       )
     }
     if (error) throw new Error(error_description || error)
@@ -167,7 +167,7 @@ export async function finishSignIn({ state, code, error, error_description }: { 
       code_verifier: signIn.verifier,
     })
     if (signIn.provider === 'google' && !(tokens.scope ?? '').split(' ').includes(GMAIL_SCOPE)) {
-      throw new Error(t('Google hasn’t given Dispatch access to your mail, which it needs. Sign in again and allow Dispatch to read, compose and send your email.'))
+      throw new Error(t('Google hasn’t given Dispatch access to your mail. Sign in again and allow it to read, compose and send your email.'))
     }
     const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url').toString())
     const email = (claims.email ?? claims.preferred_username).toLowerCase()

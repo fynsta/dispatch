@@ -147,7 +147,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     kept.start(saveDraft, (saved) => {
       broadcast({ type: 'kept' })
       const name = draftName(saved.draft)
-      tell({ type: 'notice', text: saved.quit ? t('{name}, still open when Dispatch quit, is in Drafts, not sent.', { name }) : t('{name} is in Drafts now.', { name }) })
+      tell({ type: 'notice', text: saved.quit ? t('{name} was still open when Dispatch quit. It is in Drafts.', { name }) : t('{name} is in Drafts now.', { name }) })
     })
 
     schedule.start((event) => (relay(event), event.type === 'scheduled' && link.soon()), { leave: (job) => link.linked() && handable(job), send: sendNow })

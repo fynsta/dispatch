@@ -222,7 +222,7 @@ describe('Google calendars', () => {
     events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', organizer: { email: 'me@gmail.com', self: true } }]
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
-    await expect(writing.change(found.id, { summary: 'Flight to Porto' })).rejects.toThrow('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.')
+    await expect(writing.change(found.id, { summary: 'Flight to Porto' })).rejects.toThrow('Gmail made this event, so only its reminders can change. Edit it to make it your own.')
     await expect(writing.change(found.id, { reminders: [60] })).resolves.toBeTruthy()
   })
 
@@ -256,7 +256,7 @@ describe('Google calendars', () => {
 
   it('asks for another sign-in when calendars are not allowed', async () => {
     oauth.hasScope.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
-    await expect(gcal.checkAccess(account)).rejects.toMatchObject({ access: 'google', message: 'Dispatch may not read this account’s calendars yet. Sign in again to allow it.' })
+    await expect(gcal.checkAccess(account)).rejects.toMatchObject({ access: 'google', message: 'Sign in again to let Dispatch read this account’s calendars.' })
   })
 
   it('tells when guests are busy', async () => {

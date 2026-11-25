@@ -52,7 +52,7 @@ export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
         <div className="note unencryptable too-large">
           {serverSaid
             ? t('The attachments come to {size}, more than {account} can send: up to {limit}.', { size: size(total), account: fromAddress, limit: size(limit) })
-            : t('The attachments come to {size}; most mail servers take up to {limit}.', { size: size(total), limit: size(limit) })}{' '}
+            : t('The attachments come to {size}; most mail servers accept up to {limit}.', { size: size(total), limit: size(limit) })}{' '}
           {canShare ? t('Remove some, or share them as links to your {cloud}.', { cloud }) : t('Remove some, or share them as a link.')}
           {offerLinks && (
             <button className="link" onClick={() => shareAsLinks()}>

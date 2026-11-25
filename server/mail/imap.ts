@@ -139,8 +139,8 @@ export function failedWhy(account: MailAccount, error: Error & { code?: string; 
     .trim()
   const words = (text: string) => Object.assign(new Error(text), { code: error.code })
   if (CROWDED.test(said))
-    return words(t('{host} has too many connections open for {account} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.', { host: who, account: accountName(account) }))
-  if (/temporary|try again later/i.test(said)) return words(t('{host} has a passing problem and didn’t send this message. Try again in a few minutes.', { host: who }))
+    return words(t('{host} has too many connections open for {account}. Try again in a few minutes.', { host: who, account: accountName(account) }))
+  if (/temporary|try again later/i.test(said)) return words(t('{host} has a temporary problem and didn’t send this message. Try again in a few minutes.', { host: who }))
   if (error.code === 'NoConnection') return words(t('{host} broke off the connection before it sent this message. Try again in a moment.', { host: who }))
   if (said) return words(t('{host} wouldn’t send this message: “{said}.”', { host: who, said: said.replace(/[.\s]+$/, '') }))
   return error

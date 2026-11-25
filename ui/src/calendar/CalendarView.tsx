@@ -465,7 +465,7 @@ export const CalendarView = forwardRef<
           {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} color={colors(opened)} calendar={named(opened)} version={version} actions={actions} keyed onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
         </div>
       )}
-      {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden; Manage calendars shows them.')}</p>}
+      {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden. Show them in Manage calendars.')}</p>}
     </div>
   )
 })

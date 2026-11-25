@@ -21,8 +21,8 @@ import { phrase } from '../text/i18n.ts'
 import { formattedHtml } from '../mail/markdown.ts'
 
 let API = 'https://www.googleapis.com/calendar/v3'
-const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it.')
-const NO_FREE_BUSY = phrase('Dispatch may not see when guests are free yet. Sign in again to allow it.')
+const NO_ACCESS = phrase('Sign in again to let Dispatch read this account’s calendars.')
+const NO_FREE_BUSY = phrase('Sign in again to let Dispatch see when guests are free.')
 
 type Json = any
 

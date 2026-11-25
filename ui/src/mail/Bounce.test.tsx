@@ -21,7 +21,7 @@ describe('mail that came back', () => {
   it('says to whom it couldn’t go and why', () => {
     render(<BounceCard bounce={bounce()} />)
     const card = screen.getByRole('note', { name: 'Not delivered to test@test.com' })
-    expect(card).toHaveTextContent('test.com takes no mail, or doesn’t exist. Check the address for typos.')
+    expect(card).toHaveTextContent('test.com doesn’t accept mail, or doesn’t exist. Check the address for typos.')
     expect(card).toHaveTextContent(/Your message “Invitation: Anna and Fynn”, Thu, /)
     expect(screen.getByText('What their server said').closest('details')).not.toHaveAttribute('open')
     expect(card).toHaveTextContent("DNS type 'mx' lookup of test.com had no relevant answers. (5.4.3)")
@@ -61,7 +61,7 @@ describe('mail that came back', () => {
     const onShowEvent = vi.fn()
     render(<BounceCard bounce={bounce({ invitation: { ...EVENT, booking: 'abcdefghjk' } })} onFind={() => {}} onShowEvent={onShowEvent} />)
     const card = screen.getByRole('note')
-    expect(card).toHaveTextContent('test.com takes no mail, or doesn’t exist.')
+    expect(card).toHaveTextContent('test.com doesn’t accept mail, or doesn’t exist.')
     expect(card).not.toHaveTextContent('typos')
     expect(card).toHaveTextContent(/Someone booked “Test and Fynn”, Fri, .*, with this address\. Your calendar sent the invitation, not you\./)
     expect(card).not.toHaveTextContent('Your message')

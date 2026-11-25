@@ -12,7 +12,7 @@ export default {
   Continue: 'Weiter',
   'Continue  ↵': 'Weiter  ↵',
   'Add an account': 'Konto hinzufügen',
-  'Enter your email address. Dispatch finds out how to sign in.': 'Gib deine E-Mail-Adresse ein. Dispatch findet heraus, wie die Anmeldung funktioniert.',
+  'Enter your email address.': 'Gib deine E-Mail-Adresse ein.',
   '{protocol} server': '{protocol}-Server',
   Port: 'Port',
   'Your name, as recipients see it': 'Dein Name, wie Empfänger ihn sehen',

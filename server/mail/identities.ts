@@ -133,7 +133,7 @@ export function pushSignaturesEverywhere(before: Record<string, string> | undefi
     pushSignatures(account, before, after).then((result) => {
       const error = result as (Error & { access?: unknown }) | null
       if (!error) return
-      const why = error.access ? t('Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.') : error.message
+      const why = error.access ? t('Google hasn’t allowed Dispatch to change Gmail’s settings. Allow it in the account’s settings.') : error.message
       refused(t('{account}’s signature is saved in Dispatch, not in Gmail. {why}', { account: accountName(account), why }))
     })
   }

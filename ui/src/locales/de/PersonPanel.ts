@@ -34,7 +34,7 @@ export default {
   'You’re in it': 'Du bist darin',
   'You aren’t in it': 'Du bist nicht darin',
   'The directory doesn’t say who is in it': 'Das Verzeichnis sagt nicht, wer darin ist',
-  'Who is in it, only your organisation’s admin can let Dispatch see': 'Wer darin ist, kann nur der Admin deiner Organisation Dispatch sehen lassen',
+  'Only your organisation’s admin can let Dispatch see who is in it': 'Nur der Admin deiner Organisation kann Dispatch sehen lassen, wer darin ist',
   'In it': 'Darin',
   'and {n} more': 'und {n} weitere',
 } satisfies Record<string, string>

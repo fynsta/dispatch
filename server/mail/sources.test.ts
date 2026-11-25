@@ -306,7 +306,7 @@ describe('a message the server won’t send', () => {
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     kept(1)
     await expect(sourceOf(account.id).message('INBOX', 1)).rejects.toThrow(
-      'imap.example.com has too many connections open for me@example.com just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.',
+      'imap.example.com has too many connections open for me@example.com. Try again in a few minutes.',
     )
   })
 })

@@ -203,7 +203,7 @@ again about every second, and a `final` one when its voice-activity detection he
   - *No microphone*: "No microphone. Connect one, or pick it in the system's sound settings."
   - *The microphone not allowed*: "Dispatch may not use the microphone." with *Open settings*, which opens the
     system's place for it (below).
-  - *The language not there*: on the Mac, "German needs a download, once, before this Mac can hear it." with
+  - *The language not there*: on the Mac, "German needs a one-time download." with
     *Download*, which then listens in German; with Whisper, the model's download as above. macOS reserves a language's
     model per app, so Dispatch asks the helper how each stands as the microphone is asked for, and says so before it
     listens, `⌘⇧D` to a language not there included, rather than listening to nothing.

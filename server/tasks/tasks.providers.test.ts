@@ -109,7 +109,7 @@ describe('Google Tasks', () => {
     expect(assigned).toMatchObject({ done: null, parent: null })
     expect((await tasks.change(assigned.id, { title: 'Review the proposal today', done: true })).done).toEqual(expect.any(String))
     expect(google.tasks.get(google.lists[0].id).find((t) => t.id === 'assigned-1')).toMatchObject({ title: 'Review the proposal today', status: 'completed' })
-    await expect(tasks.remove(assigned.id)).rejects.toThrow('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.')
+    await expect(tasks.remove(assigned.id)).rejects.toThrow('A task assigned to you in Docs or Chat can only be deleted there. Tick it off instead.')
     await expect(tasks.change(assigned.id, { list: 'local' })).rejects.toThrow('A task assigned to you in Docs or Chat stays in its list.')
     await expect(tasks.change(assigned.id, { parent: named('Slides for the offsite').id })).rejects.toThrow('can’t be a step')
     await expect(tasks.create(listId, { title: 'Read it', parent: assigned.id })).rejects.toThrow('can’t have steps')
@@ -211,7 +211,7 @@ describe('Google Tasks', () => {
     expect(titles()).toEqual(shown)
     expect(named('Slides for Friday').done).toEqual(expect.any(String))
     expect(own(account)[0].waiting).toBe(true)
-    expect(heard).toEqual([`${account.email} can’t be reached. Dispatch makes your changes to its tasks once it can.`])
+    expect(heard).toEqual([`${account.email} can’t be reached. Your changes to its tasks go through once it can.`])
     expect(await syncing.refreshNow(account.id)).toBe(false)
     expect(titles()).toEqual(shown)
 
@@ -258,7 +258,7 @@ describe('Google Tasks', () => {
     await syncing.refreshNow(account.id)
     expect(asked.filter((a) => a.startsWith('POST'))).toEqual([])
     expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Slides for the offsite', 'Usage numbers'])
-    expect(heard.at(-1)).toEqual([`${account.email} would not do this: Change “Check the cost estimate” (Not found.).`, true])
+    expect(heard.at(-1)).toEqual([`${account.email} refused this: Change “Check the cost estimate” (Not found.).`, true])
   })
 
   it('deletes a task deleted while Google is making it', async () => {
@@ -468,7 +468,7 @@ describe('Microsoft To Do', () => {
 
   it('refuses a file larger than To Do takes in one go', async () => {
     const receipts = named('Send the receipts')
-    await expect(tasksFiles.attach(receipts.id, { filename: 'big.bin', content: Buffer.alloc(mstodo.LARGEST + 1).toString('base64') })).rejects.toThrow('too large for Tasks')
+    await expect(tasksFiles.attach(receipts.id, { filename: 'big.bin', content: Buffer.alloc(mstodo.LARGEST + 1).toString('base64') })).rejects.toThrow('too large: Tasks allows')
   })
 
   it('fetches by the delta link what changed in To Do since', async () => {

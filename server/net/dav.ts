@@ -188,7 +188,7 @@ const SERVICES = {
     elsewhere: phrase('{host} names a contacts server on another site, so Dispatch did not go there.'),
     none: phrase('{host} keeps no contacts for this sign-in.'),
     empty: phrase('{host} has no address books for this sign-in.'),
-    unknown: phrase('Give the address of the contacts server: Dispatch can’t tell it from that username.'),
+    unknown: phrase('Enter the contacts server’s address.'),
   },
 }
 export type Service = keyof typeof SERVICES

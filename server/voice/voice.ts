@@ -252,7 +252,7 @@ const sessions: Map<string, Session> = new Map()
 
 export function listen({ language, names = [] }: ListenRequest, say: Say) {
   const c = config()
-  if (c.on === false) throw refusal(409, t('Dictation is off. Settings → Writing turns it on.'))
+  if (c.on === false) throw refusal(409, t('Dictation is off. Turn it on in Settings → Writing.'))
   const missing = needs(c)
   if (missing) {
     const why = { choice: t('Pick how Dispatch hears you first.'), download: t('The speech model isn’t downloaded yet.'), helper: t('Whisper doesn’t come with this copy of Dispatch.'), provider: speech.readiness(providerOf(c)) }[missing]
@@ -266,7 +266,7 @@ export function listen({ language, names = [] }: ListenRequest, say: Say) {
     const why = ({
       unsupported: t('macOS can’t hear {language} on this Mac.', { language: name }),
       settings: t('{language} needs a download in System Settings → Keyboard → Dictation.', { language: name }),
-    } as Record<string, string>)[model] ?? t('{language} needs a download, once, before this Mac can hear it.', { language: name })
+    } as Record<string, string>)[model] ?? t('{language} needs a one-time download.', { language: name })
     throw refusal(409, why, { needs: model === 'downloadable' || model === 'downloading' ? 'language' : model })
   }
   const prompt = [...new Set(names.map(String).map((n) => n.trim()).filter(Boolean))].slice(0, 40).join(', ')

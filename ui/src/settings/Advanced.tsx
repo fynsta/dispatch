@@ -110,7 +110,7 @@ function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }
           {imported.feeds > 0 && ' ' + tn(imported.feeds, 'Subscribed to {n} feed.', 'Subscribed to {n} feeds.')}
           {imported.missing.length > 0 && (
             <>
-              {' ' + t('What is of these accounts was left out, as they aren’t here. Add them, then import the file again:')}
+              {' ' + t('Settings for these accounts were skipped. Add the accounts, then import the file again:')}
               <ul>
                 {imported.missing.map((address) => (
                   <li key={address}>{address}</li>

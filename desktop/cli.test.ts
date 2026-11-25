@@ -83,7 +83,7 @@ describe('installing the command', () => {
     const mine = join(dir, 'bin')
     mkdirSync(mine)
     writeFileSync(join(mine, 'dispatch'), 'mine')
-    expect(() => installCli(runs, { home: dir, system: 'darwin', folders: [mine] })).toThrow('not from Dispatch')
+    expect(() => installCli(runs, { home: dir, system: 'darwin', folders: [mine] })).toThrow('already exists. Remove it')
     expect(readFileSync(join(mine, 'dispatch'), 'utf8')).toBe('mine')
   })
 

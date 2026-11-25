@@ -14,7 +14,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 
 export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'starred' | 'done' | 'lists'
-export const WAITING = phrase('What you change in it waits until its server can be reached.')
+export const WAITING = phrase('Your changes go through once its server can be reached.')
 
 export const TASK_MODES: { mode: TaskMode }[] = [{ mode: 'today' }, { mode: 'upcoming' }, { mode: 'anytime' }, { mode: 'starred' }, { mode: 'done' }, { mode: 'lists' }]
 

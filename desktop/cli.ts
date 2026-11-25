@@ -46,7 +46,7 @@ export function installCli(runs: Runs, { home, path = '', system = process.platf
   const dir = usable.find((d) => pathFolders.includes(normalized(d))) ?? usable[0] ?? folders[0]
   mkdirSync(dir, { recursive: true })
   const file = join(dir, system === 'win32' ? 'dispatch.cmd' : 'dispatch')
-  if (existsSync(file) && !readFileSync(file, 'utf8').includes(MARK)) throw new Error(t('{file} is there already, and not from Dispatch, so it was left alone.', { file }))
+  if (existsSync(file) && !readFileSync(file, 'utf8').includes(MARK)) throw new Error(t('{file} already exists. Remove it, then try again.', { file }))
   writeFileSync(file, shim(runs, system))
   if (system !== 'win32') chmodSync(file, 0o755)
   return { file, dir, onPath: pathFolders.includes(normalized(dir)) }

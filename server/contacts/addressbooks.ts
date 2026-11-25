@@ -43,7 +43,7 @@ export async function add({ kind, url = '', username = '', password = '', base =
   base = String(base).trim()
   if (kind !== 'carddav' && kind !== 'ldap') throw new Error(t('An address book is CardDAV or LDAP.'))
   if (kind === 'ldap' && !url) throw new Error(t('Give the directory’s server, such as ldaps://ldap.example.com.'))
-  if (kind === 'carddav' && !account && !(username && password)) throw new Error(t('Give the username and password the contacts server signs in with.'))
+  if (kind === 'carddav' && !account && !(username && password)) throw new Error(t('Enter the contacts server’s username and password.'))
   if (kind === 'ldap') url = ldap.directoryUrl(url)
   const owner = account ? getAccount(account) : null
   const host = kind === 'carddav' && url ? hostOf(typedUrl(url)) : null

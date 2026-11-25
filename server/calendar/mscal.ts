@@ -28,8 +28,8 @@ import { phrase } from '../text/i18n.ts'
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
 const APART = 'X-DISPATCH-APART'
-const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
-const NO_SHARED = phrase('Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.')
+const NO_ACCESS = phrase('Sign in again to let Dispatch read this account’s calendars. At work or school, an admin may need to approve it first.')
+const NO_SHARED = phrase('To show shared mailboxes’ calendars, sign in again to the account they open through.')
 type Json = any
 
 type LinkedFile = EventFile & { id: string }

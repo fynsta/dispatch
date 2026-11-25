@@ -292,7 +292,7 @@ describe('sign-in', () => {
 
     oauth.permissions.mockResolvedValue([{ id: 'settings', what: 'Change the auto-reply and filters', granted: false, admin: false }])
     const without = await page()
-    expect(without).toContain('Not everything Dispatch asked for was allowed.')
+    expect(without).toContain('Not everything was allowed.')
     expect(without).toContain('<span>Change the auto-reply and filters</span>')
   })
 
@@ -1355,7 +1355,7 @@ describe('sending', () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { status, body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi' })
     expect(status).toBe(500)
-    expect(body).toEqual({ error: 'It may or may not have been sent: the connection broke while it was (fetch failed). Look in Sent before sending it again.' })
+    expect(body).toEqual({ error: 'It may not have been sent: the connection broke (fetch failed). Check Sent before sending it again.' })
     expect(schedule.sendLater).not.toHaveBeenCalled()
     expect(mail.discardDraft).not.toHaveBeenCalled()
   })
@@ -1536,7 +1536,7 @@ describe('triage', () => {
     let event
     do event = await stream.next()
     while (event.type !== 'notice')
-    expect(event.text).toBe('one@example.com would not do this: Delete a message (The server would not move the messages.).')
+    expect(event.text).toBe('one@example.com refused this: Delete a message (The server would not move the messages.).')
     stream.close()
   })
 
@@ -2469,7 +2469,7 @@ describe('the Mac app', () => {
     })
     expect(await api('open', { url: 'https://blog.example/post' })).toEqual({
       status: 404,
-      body: { error: 'Only the app opens pages behind it.' },
+      body: { error: 'Only the app can open web pages.' },
     })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({
       status: 404,
@@ -2938,7 +2938,7 @@ describe('the Mac app', () => {
       expect(drawn.headers.get('content-type')).toBe('image/png')
       expect(Buffer.from(await drawn.arrayBuffer()).toString()).toBe('png of q3.pdf')
       expect(desktop.thumbnail).toHaveBeenCalledWith('q3.pdf', content)
-      expect(await (await picture(1)).json()).toEqual({ error: 'No picture of this file.' })
+      expect(await (await picture(1)).json()).toEqual({ error: 'No preview for this file.' })
     })
   })
 })
@@ -3565,7 +3565,7 @@ describe('AI', () => {
     await api('ai', { on: false }, 'PUT')
     expect(await write({ accountId: me.id, instruction: 'hi' })).toEqual({
       status: 409,
-      lines: { error: 'AI is off. Settings → AI turns it on.' },
+      lines: { error: 'AI is off. Turn it on in Settings → AI.' },
     })
     await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [me.id] }, 'PUT')
     expect((await write({ accountId: me.id, instruction: 'hi' })).lines).toEqual({
@@ -3604,7 +3604,7 @@ describe('dictation', () => {
     })
     await api('voice', { engine: 'provider', provider: 'groq' }, 'PUT')
     expect((await api('voice/listen', { language: 'en' })).body).toEqual({
-      error: 'Settings → Writing needs your Groq key.',
+      error: 'Add your Groq key in Settings → Writing.',
       needs: 'provider',
     })
   })

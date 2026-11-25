@@ -113,7 +113,7 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
               : shown === 'saved'
                 ? t('No saved contacts yet.')
                 : shown === 'birthdays'
-                  ? t('No saved contact has a birthday yet. Edit contact adds one.')
+                  ? t('No saved contact has a birthday yet. Add one with Edit contact.')
                   : t('The people you write to show here.')}
         </Empty>
       ) : (

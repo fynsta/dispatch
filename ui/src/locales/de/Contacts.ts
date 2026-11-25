@@ -21,7 +21,7 @@ export default {
   Unanswered: 'Unbeantwortet',
   Birthdays: 'Geburtstage',
   'Saved contacts by their next birthday': 'Gespeicherte Kontakte nach ihrem nächsten Geburtstag',
-  'No saved contact has a birthday yet. Edit contact adds one.': 'Noch hat kein gespeicherter Kontakt einen Geburtstag. Mit „Kontakt bearbeiten“ fügst du einen hinzu.',
+  'No saved contact has a birthday yet. Add one with Edit contact.': 'Noch hat kein gespeicherter Kontakt einen Geburtstag. Füg einen mit „Kontakt bearbeiten“ hinzu.',
   'Turns {n}': 'Wird {n}',
   'Whose last message waits in your inbox for your answer': 'Deren letzte Nachricht im Posteingang auf deine Antwort wartet',
   'No mail yet': 'Noch keine Mail',

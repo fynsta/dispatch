@@ -28,7 +28,7 @@ export const isHanded = (id: string) => handed.get(id) !== undefined
 
 function taken(id: string) {
   const items = handed.get(id)
-  if (!items) throw refusal(404, t('Those messages are no longer to be had. Save them again.'))
+  if (!items) throw refusal(404, t('Those messages are no longer available. Save them again.'))
   handed.delete(id)
   return items
 }

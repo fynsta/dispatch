@@ -1,7 +1,7 @@
 export default {
-  'Signing in to {provider} again asks for it. At work or school, an admin may need to approve it.':
-    'Eine erneute Anmeldung bei {provider} fragt danach. In Arbeit oder Schule muss vielleicht ein Admin es genehmigen.',
-  'Signing in to {provider} again asks for it.': 'Eine erneute Anmeldung bei {provider} fragt danach.',
+  'Sign in to {provider} again to allow it. At work or school, an admin may need to approve it.':
+    'Melde dich noch einmal bei {provider} an, um es zu erlauben. In Arbeit oder Schule muss vielleicht ein Admin es genehmigen.',
+  'Sign in to {provider} again to allow it.': 'Melde dich noch einmal bei {provider} an, um es zu erlauben.',
   'Waiting for {provider}…': 'Warten auf {provider} …',
   'Sign in to {provider} again': 'Erneut bei {provider} anmelden',
   Allowed: 'Erlaubt',

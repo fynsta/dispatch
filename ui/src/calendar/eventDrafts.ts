@@ -9,7 +9,7 @@ export type Pending = { start: string; end: string; made: boolean }
 
 const LAST_CALENDAR = 'calendar.last'
 
-export const NO_CALENDAR = phrase('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')
+export const NO_CALENDAR = phrase('No calendar to add events to yet. Show an account’s in ⌘K → Manage calendars.')
 
 export const writableOf = (calendars: CalendarInfo[]) => calendars.filter((c) => c.writable).sort((a, b) => Number(a.hidden) - Number(b.hidden))
 

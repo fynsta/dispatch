@@ -43,7 +43,7 @@ export function changeList(id: string, given: ListFields) {
 export function deleteList(id: string) {
   const list = listRow(id)
   if (!list) throw new Error(t('That list no longer exists.'))
-  if (list.source !== LOCAL) throw new Error(t('{list} is deleted where it is kept.', { list: list.name }))
+  if (list.source !== LOCAL) throw new Error(t('Delete {list} in the app it comes from.', { list: list.name }))
   if ((data().prepare('SELECT count(*) AS n FROM lists WHERE source = ?').get(LOCAL) as { n: number }).n < 2) throw new Error(computer(t('The last list on this Mac can’t be deleted.')))
   const { n } = (data().prepare('SELECT count(*) AS n FROM tasks WHERE list = ? AND parent IS NULL').get(id) as { n: number })
   dropList(id)
@@ -252,7 +252,7 @@ async function move(before: TaskRow, to: string) {
 export async function remove(id: string) {
   id = current(id)
   const before = row(id)
-  if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.'))
+  if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat can only be deleted there. Tick it off instead.'))
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(id) as TaskRow[])
   const gone: GoneTask[] = []
   for (const item of [before, ...steps]) {

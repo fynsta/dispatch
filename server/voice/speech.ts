@@ -23,8 +23,8 @@ const baseFor = ({ provider, url }: Provider) => baseOf(url, known(provider)?.ur
 export function readiness({ provider, url, model }: Provider = {}) {
   const listed = known(provider)
   if (!listed) return t('Pick a speech provider in Settings → Writing.')
-  if (provider === 'other' && !url?.trim()) return t('Settings → Writing needs the address of the speech server.')
-  if (provider !== 'other' && !keyOf(provider)) return t('Settings → Writing needs your {name} key.', { name: listed.name })
+  if (provider === 'other' && !url?.trim()) return t('Enter the speech server’s address in Settings → Writing.')
+  if (provider !== 'other' && !keyOf(provider)) return t('Add your {name} key in Settings → Writing.', { name: listed.name })
   if (!(model?.trim() || listed.model)) return t('Pick a speech model in Settings → Writing.')
   return null
 }

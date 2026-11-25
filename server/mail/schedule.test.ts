@@ -487,7 +487,7 @@ describe('sending what is due', () => {
   it('keeps a message whose account was removed, and says so once', async () => {
     await begin([sendJob({}, { accountId: 'removed' })])
     expect(smtp.send).not.toHaveBeenCalled()
-    const told = { type: 'notice', text: '“Hi” was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', alert: true }
+    const told = { type: 'notice', text: '“Hi” was not sent: its account was removed. Edit it to send it from another account.', alert: true }
     expect(events).toContainEqual(told)
     expect(jobs()).toEqual([{ ...sendJob({}, { accountId: 'removed' }), retry: iso(MINUTE), error: 'its account was removed from Dispatch', orphaned: true }])
     await vi.advanceTimersByTimeAsync(80_000)
@@ -500,7 +500,7 @@ describe('sending what is due', () => {
     await begin([sendJob({}, { accountId: 'removed' })])
     const told = {
       type: 'notice',
-      text: '„Hi“ wurde nicht gesendet: Ihr Konto wurde aus Dispatch entfernt. Sie bleibt erhalten: Bearbeite sie, um sie von einem anderen Konto zu senden.',
+      text: '„Hi“ wurde nicht gesendet: Ihr Konto wurde entfernt. Bearbeite sie, um sie von einem anderen Konto zu senden.',
       alert: true,
     }
     expect(events).toContainEqual(told)
@@ -516,7 +516,7 @@ describe('sending what is due', () => {
     expect(jobs()).toEqual([])
     expect(events).toContainEqual({
       type: 'notice',
-      text: '“Hi” may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.',
+      text: '“Hi” may not have been sent: Dispatch quit while sending it. It is in Drafts; check Sent before sending it again.',
       alert: true,
     })
   })
@@ -536,7 +536,7 @@ describe('sending what is due', () => {
     await begin([sendJob({ sending: iso(-30_000) }, { accountId: 'removed' })])
     expect(smtp.send).not.toHaveBeenCalled()
     expect(jobs()).toHaveLength(1)
-    expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('its account was removed from Dispatch. It is kept') }))
+    expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('its account was removed. Edit it') }))
   })
 
   it('puts a message sent offline in Drafts instead of sending it again when the connection broke', async () => {
@@ -548,7 +548,7 @@ describe('sending what is due', () => {
     expect(jobs()).toEqual([])
     expect(events).toContainEqual({
       type: 'notice',
-      text: '“Hi” may or may not have been sent: the connection broke while it was (Connection closed unexpectedly). It is in Drafts; look in Sent before sending it again.',
+      text: '“Hi” may not have been sent: the connection broke (Connection closed unexpectedly). It is in Drafts; check Sent before sending it again.',
       alert: true,
     })
   })
@@ -562,7 +562,7 @@ describe('sending what is due', () => {
     expect(smtp.send).toHaveBeenCalledTimes(1)
     expect(drafts.saveDraft).toHaveBeenCalled()
     expect(jobs()).toEqual([])
-    expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('“Hi” may or may not have been sent') }))
+    expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('“Hi” may not have been sent') }))
   })
 
   it('keeps one that may have gone marked when Drafts cannot be reached, so it is never sent again', async () => {
@@ -846,13 +846,13 @@ describe('held for Undo', () => {
     schedule.hold('h1', draft(), iso(1000))
     schedule.release('h1')
     const broke = new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })
-    deliver.mockRejectedValueOnce(new Error('It may or may not have been sent: the connection broke while it was (fetch failed). Look in Sent before sending it again.', { cause: broke }))
+    deliver.mockRejectedValueOnce(new Error('It may not have been sent: the connection broke (fetch failed). Check Sent before sending it again.', { cause: broke }))
     await vi.advanceTimersByTimeAsync(1000)
     await settle()
     expect(drafts.saveDraft).toHaveBeenCalledTimes(1)
     expect(events).toContainEqual({
       type: 'notice',
-      text: '“Hi” may or may not have been sent: the connection broke while it was (fetch failed). It is in Drafts; look in Sent before sending it again.',
+      text: '“Hi” may not have been sent: the connection broke (fetch failed). It is in Drafts; check Sent before sending it again.',
       alert: true,
     })
   })

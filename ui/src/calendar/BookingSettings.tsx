@@ -90,7 +90,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     <div className="booking-settings">
       <h2>{t('Booking')}</h2>
 
-      <Group title={t('Your booking link')} hint={t('{booking_link} in a signature, snippet or template puts it in.')}>
+      <Group title={t('Your booking link')} hint={t('Type {booking_link} in a signature, snippet or template to insert it.')}>
         <div className="booking-link">
           <code className={state.personal.open ? '' : 'closed'}>{state.url}</code>
           <Action icon={<Copy size={15} />} label={t('Copy booking link')} tip={t('Copy')} disabled={!state.personal.open} onClick={() => onCopy(state.url)} />
@@ -153,7 +153,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
         />
       </Group>
 
-      <Group title={t('Days off')} hint={t('Busy days in your calendar count anyway; these are for the days it doesn’t show, such as holidays.')}>
+      <Group title={t('Days off')} hint={t('For days your calendar doesn’t show as busy, such as holidays.')}>
         {s.daysOff.map((d, i) => (
           <div key={`${d.from}${d.to}`} className="booking-day-off">
             <span>{d.from === d.to ? offDay(d.from) : `${offDay(d.from)} – ${offDay(d.to)}`}</span>
@@ -243,7 +243,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             </label>
           </>
         ) : (
-          <p className="setting-warning">{t('None of your calendars can be written to from Dispatch, so there is nowhere to book in.')}</p>
+          <p className="setting-warning">{t('None of your calendars can be written to from Dispatch.')}</p>
         )}
       </Group>
 

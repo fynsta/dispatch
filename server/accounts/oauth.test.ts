@@ -209,7 +209,7 @@ describe('finishSignIn', () => {
   it('says plainly that no access was given', async () => {
     const { state } = startSignIn('microsoft', '', 4517)
     await finishSignIn({ state, error: 'access_denied' })
-    const plain = 'Microsoft hasn’t given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it’s approved.'
+    const plain = 'Microsoft hasn’t given Dispatch access. If you asked your admin to approve it, sign in again once they have.'
     await expect(finishSignIn({ state, error: 'access_denied', error_description: 'AADSTS65004: User declined to consent to access the app.' })).rejects.toThrow(plain)
     expect(signInStatus(state)).toMatchObject({ status: 'failed', error: plain })
     expect(fetch).not.toHaveBeenCalled()
@@ -229,7 +229,7 @@ describe('finishSignIn', () => {
   it('refuses a Google account whose mail was unticked', async () => {
     const { state } = startSignIn('google', '', 4517)
     reply({ scope: `openid ${SETTINGS}`, id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
-    await expect(finishSignIn({ state, code: 'c' })).rejects.toThrow('Google hasn’t given Dispatch access to your mail, which it needs.')
+    await expect(finishSignIn({ state, code: 'c' })).rejects.toThrow('Google hasn’t given Dispatch access to your mail.')
     expect(listAccounts()).toEqual([])
   })
 

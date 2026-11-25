@@ -76,14 +76,14 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
                   {lists && !own.length && <p className="settings-card-empty">{t('Its calendar server keeps no task lists.')}</p>}
                 </>
               ) : (
-                <Offer text={t('Its task lists show once its calendars do, from the same server.')}>
+                <Offer text={t('Its task lists show once its calendars do.')}>
                   <button className="ghost" onClick={onManageCalendars}>
                     {t('Manage calendars')}
                   </button>
                 </Offer>
               )
             ) : account.via ? (
-              <p className="settings-card-empty">{t('Microsoft doesn’t let apps reach a shared mailbox’s tasks.')}</p>
+              <p className="settings-card-empty">{t('A shared mailbox’s tasks are in Outlook on the web.')}</p>
             ) : account.tasks ? (
               <>
                 {own.map(row)}
@@ -124,7 +124,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
             {lists && !fromReminders.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
           </>
         ) : (
-          <Offer text={t('Your lists from Reminders. macOS asks once whether Dispatch may see them.')}>
+          <Offer text={t('Your lists from Reminders.')}>
             <button className="ghost" disabled={busy} onClick={showReminders}>
               <CircleCheck size={15} /> {t('Show your Reminders')}
             </button>

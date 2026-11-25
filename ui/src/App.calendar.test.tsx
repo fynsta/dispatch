@@ -634,7 +634,7 @@ describe('events in search', () => {
     await start(server)
     for (const keys of [['g', 'c'], ['b'], ['d']]) {
       keys.forEach((key) => press(key))
-      expect(screen.getByRole('status')).toHaveTextContent('The calendar is off: Settings → Sections turns it on.')
+      expect(screen.getByRole('status')).toHaveTextContent('The calendar is off. Turn it on in Settings → Sections.')
     }
     expect(document.querySelector('.calendar')).toBeNull()
     press('?')
@@ -675,7 +675,7 @@ describe('managing calendars', () => {
     server.accounts.push(google)
     let allowed = false
     server.on('POST accounts/g1/calendar', () => {
-      if (!allowed) throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it.', 403), { access: 'google', permission: 'calendars' })
+      if (!allowed) throw Object.assign(new Refusal('Sign in again to let Dispatch read this account’s calendars.', 403), { access: 'google', permission: 'calendars' })
       server.calendars.push({ id: 'g1:mine', source: 'g1', name: 'Mine', color: '#9fe1e7', writable: true, hidden: false, error: null, checked: null })
       return Object.assign(google, { calendar: 'https://www.googleapis.com/calendar/v3' })
     })
@@ -687,7 +687,7 @@ describe('managing calendars', () => {
     const sheet = (await screen.findByRole('heading', { name: 'Calendar' })).closest<HTMLElement>('.settings-page')!
     const group = within(sheet).getByRole('heading', { name: 'me@gmail.com' }).parentElement!
     fireEvent.click(within(group).getByRole('button', { name: /Access its calendars/ }))
-    expect(await within(group).findByText(/Signing in to Google again asks for it/)).toBeTruthy()
+    expect(await within(group).findByText(/Sign in to Google again to allow it/)).toBeTruthy()
     fireEvent.click(within(group).getByRole('button', { name: 'Sign in to Google again' }))
     await waitFor(() => expect(within(group).getByLabelText('Name of Mine')).toBeTruthy(), { timeout: 4000 })
     expect(server.requests('POST oauth')[0].body).toEqual({ provider: 'google', email: 'me@gmail.com', ask: ['calendars'] })
@@ -700,7 +700,7 @@ describe('Microsoft calendars', () => {
     const server = withCalendar()
     server.accounts.push(work)
     server.on('POST accounts/m1/calendar', () => {
-      throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.', 403), { access: 'microsoft', permission: 'calendars' })
+      throw Object.assign(new Refusal('Sign in again to let Dispatch read this account’s calendars. At work or school, an admin may need to approve it first.', 403), { access: 'microsoft', permission: 'calendars' })
     })
     server.on('POST oauth', () => ({ state: 'waiting' }))
     server.on('GET oauth/waiting', () => ({ status: 'waiting' }))
