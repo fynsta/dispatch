@@ -8,11 +8,11 @@ export type Token = { negated: boolean; key: string | null; value: string; raw: 
 
 export type Matched = { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; subject?: string | null; snippet?: string | null; date: string; seen?: boolean; starred?: boolean; bulk?: boolean; attachment?: boolean | number; labels?: string[]; files?: { name: string }[] | null; messageId?: string | null }
 
-export type MatchedEvent = { summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start: string; allDay?: boolean; calendar?: string | null }
+type MatchedEvent ={ summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start: string; allDay?: boolean; calendar?: string | null }
 
-export type MatchedTask = { title: string; notes?: string | null; due?: string | null; done?: string | boolean | null; list?: string | null }
+type MatchedTask ={ title: string; notes?: string | null; due?: string | null; done?: string | boolean | null; list?: string | null }
 
-export type MatchedPerson = { name?: string | null; address: string; addresses?: string[]; organization?: string | null; domain?: string | null }
+type MatchedPerson ={ name?: string | null; address: string; addresses?: string[]; organization?: string | null; domain?: string | null }
 
 export const SYNONYMS: Record<string, string> = { title: 'subject' }
 

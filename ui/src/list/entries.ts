@@ -38,7 +38,7 @@ export const titleOf = (e: Entry) => (e.kind === 'mail' ? e.thread.subject : e.k
 const timeOf = (e: Entry) =>
   msOf(e.kind === 'mail' ? e.thread.date : e.kind === 'event' ? e.event.start : e.kind === 'task' ? (e.task.due ?? e.task.created) : (e.person.last ?? '1970-01-01'))
 
-function rankedAs(e: Entry): Ranked {
+function asRanked(e: Entry): Ranked {
   if (e.kind === 'mail') return { ...rankedMail(e.thread.latest), date: e.thread.date, known: Math.max(...e.thread.messages.map((m) => m.known ?? 0)) }
   if (e.kind === 'person') return { title: displayName(e.person), people: e.person.address, date: e.person.last, known: knownOf({ wrote: Boolean(e.person.fromYou || e.person.saved) }) }
   return { title: titleOf(e), date: new Date(timeOf(e)).toISOString() }
@@ -46,10 +46,15 @@ function rankedAs(e: Entry): Ranked {
 
 const onlyWroteToYou = (e: Entry) => e.kind === 'person' && !e.person.fromYou && !e.person.saved
 
-export function ranked(entries: Entry[], query: string, order: SearchOrder, now: Date) {
+function inOrder(entries: Entry[], query: string, order: SearchOrder, now: Date) {
   const at = (e: Entry) => Math.min(timeOf(e), now.getTime())
-  const scores = new Map(order === 'best' ? entries.map((e) => [e, relevance(query, rankedAs(e), now)]) : [])
-  const sorted = entries.toSorted((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || (order === 'oldest' ? at(a) - at(b) : at(b) - at(a)))
-  const people = sorted.filter((e) => e.kind === 'person').toSorted((a, b) => Number(onlyWroteToYou(a)) - Number(onlyWroteToYou(b)))
-  return sorted.map((e) => (e.kind === 'person' ? people.shift()! : e))
+  const scores = new Map(order === 'best' ? entries.map((e) => [e, relevance(query, asRanked(e), now)]) : [])
+  return entries.toSorted((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || (order === 'oldest' ? at(a) - at(b) : at(b) - at(a)))
 }
+
+function sendersAfterPeople(entries: Entry[]) {
+  const people = entries.filter((e) => e.kind === 'person').toSorted((a, b) => Number(onlyWroteToYou(a)) - Number(onlyWroteToYou(b)))
+  return entries.map((e) => (e.kind === 'person' ? people.shift()! : e))
+}
+
+export const ranked = (entries: Entry[], query: string, order: SearchOrder, now: Date) => sendersAfterPeople(inOrder(entries, query, order, now))

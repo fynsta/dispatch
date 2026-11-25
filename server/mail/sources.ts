@@ -21,7 +21,7 @@ import { splitsOf, type Split } from './splits.ts'
 import type { SavedSearch } from '../api/settings.js'
 import type { Parsed } from './messages.ts'
 import * as cachePages from './cachePages.ts'
-import { rankOf } from './relevant.ts'
+import { byRelevanceTo } from './relevant.ts'
 import * as reading from '../calendar/reading.ts'
 import * as mailFolders from './folders.ts'
 import * as finding from './finding.ts'
@@ -102,9 +102,9 @@ function mailSource(account: MailAccount): Source {
     async page(path: string, at?: string | number | null, split?: Split | null, oldest = false, size = PAGE) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
-      if (String(at ?? '').startsWith('cache:') && !cached.folder(account.id, path)?.complete)
+      if (copyCursor(at) != null && !cached.isCopied(account.id, path))
         return { messages: [], next: null, left: 0 }
-      if (cached.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:')))
+      if (cached.isCopied(account.id, path) && (at == null || copyCursor(at) != null))
         return kept(account, path, at, await onServer(account, split), oldest, size)
       await outbox.ready(account.id).catch(() => {})
       if (split && !split.homes.includes(-1))
@@ -136,14 +136,14 @@ function mailSource(account: MailAccount): Source {
     },
     async conversation(path: string, { threadId, ids }: ConversationOf) {
       const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
-      if (folders.length && folders.every((p) => cached.folder(account.id, p)?.complete)) {
+      if (cached.allCopied(account.id, folders)) {
         const kept = cachePages.conversation(account.id, folders, { threadId, ids })
         if (!answeringMissing(kept).length) return kept
       }
       return finding.conversation(account, path, { threadId, ids })
     },
     async inFolder(path: string, { threadId, ids }: ConversationOf) {
-      if (cached.isOpen() && cached.folder(account.id, path)?.complete)
+      if (cached.isOpen() && cached.isCopied(account.id, path))
         return cachePages.conversation(account.id, [path], { threadId, ids })
       return finding.inConversation(account, path, { threadId, ids })
     },
@@ -170,44 +170,53 @@ export const answerableSplits = (account: MailAccount, searches: SavedSearch[] =
   return Promise.all(searches.map(async (s) => (splitting.has(s) ? { ...s, query: await answerable(account, s.query, own).catch(() => s.query) } : s)))
 }
 
+const COPY_CURSOR = 'cache:'
+const copyCursor = (at: string | number | null | undefined) => (String(at ?? '').startsWith(COPY_CURSOR) ? String(at).slice(COPY_CURSOR.length) : null)
+
 function kept(account: MailAccount, path: string, at: string | number | null | undefined, split: Split | null | undefined, oldest: boolean, size = PAGE) {
-  const key = at ? String(at).slice('cache:'.length) : null
+  const key = copyCursor(at)
   const after = key
     ? { date: key.slice(0, key.lastIndexOf(' ')), uid: Number(key.slice(key.lastIndexOf(' ') + 1)) }
     : null
   const { messages, left } = cachePages.pageAfter(account.id, path, after, size, split, oldest)
   const last = messages.at(-1)
-  return { messages, next: left && last ? `cache:${last.woke ?? last.date} ${last.uid}` : null, left }
+  return { messages, next: left && last ? `${COPY_CURSOR}${last.woke ?? last.date} ${last.uid}` : null, left }
 }
 
 const BEST = 20
+const RANKED_NEWEST = 2000
 
-const ownFor = async (account: MailAccount, q: string) => (tokens(q).some((t) => t.key && isMe(t.value)) ? (await identities(account)).map((i) => i.email) : [])
-const inCopy = (account: MailAccount, q: string) => Boolean(cached.folder(account.id, 'INBOX')?.complete) && !serversOnly(q, providerOf(account))
+const addressesForMe = async (account: MailAccount, q: string) => (tokens(q).some((t) => t.key && isMe(t.value)) ? (await identities(account)).map((i) => i.email) : [])
+const copyCanAnswer = (account: MailAccount, q: string) => cached.isCopied(account.id) && !serversOnly(q, providerOf(account))
+
+async function copiedPlaces(account: MailAccount, path: string, q: string) {
+  const places = await finding.searchFolders(account, path, q)
+  return { places, copied: places.filter((p) => cached.folder(account.id, p.path)) }
+}
 
 async function bestIn(account: MailAccount, path: string, q: string) {
-  if (!inCopy(account, q)) return []
-  const places = (await finding.searchFolders(account, path, q)).filter((p) => cached.folder(account.id, p.path))
-  return cachePages.bestOf(account.id, places, q, { own: await ownFor(account, q), rank: rankOf(q), most: BEST })
+  if (!copyCanAnswer(account, q)) return []
+  const { copied } = await copiedPlaces(account, path, q)
+  const newest = cachePages.newestMatches(account.id, copied, q, { own: await addressesForMe(account, q), most: RANKED_NEWEST })
+  return byRelevanceTo(q, newest).slice(0, BEST)
 }
 
 async function find(account: MailAccount, path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
-  const own = await ownFor(account, q)
-  if (String(at ?? '').startsWith('cache:') && !cached.folder(account.id, 'INBOX')?.complete)
-    return { messages: [], next: null, left: 0 }
+  const own = await addressesForMe(account, q)
+  if (copyCursor(at) != null && !cached.isCopied(account.id)) return { messages: [], next: null, left: 0 }
   const server = () => finding.searchPage(account, path, q, at, own, most)
-  if (!inCopy(account, q) || (!deep && String(at ?? '').startsWith('imap:'))) return server()
-  const places = await finding.searchFolders(account, path, q)
-  const known = places.filter((p) => cached.folder(account.id, p.path))
-  const everywhere = known.length < places.length
+  if (!copyCanAnswer(account, q) || (!deep && String(at ?? '').startsWith('imap:'))) return server()
+  const { places, copied } = await copiedPlaces(account, path, q)
+  const everywhere = copied.length < places.length
   if (deep) return finding.searchPage(account, path, everywhere ? q : `${q} before:${textSince()}`, at, own, most)
-  const after = at ? JSON.parse(String(at).slice('cache:'.length)) : null
-  const { messages, left } = cachePages.searchPage(account.id, known, q, { after, own, most })
+  const cursor = copyCursor(at)
+  const after = cursor ? JSON.parse(cursor) : null
+  const { messages, left } = cachePages.searchPage(account.id, copied, q, { after, own, most })
   const last = messages.at(-1)
   return {
     messages,
     next: left && last
-      ? `cache:${JSON.stringify({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })}`
+      ? `${COPY_CURSOR}${JSON.stringify({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })}`
       : null,
     left,
     ...(!at && { deeper: everywhere || tokens(q).some((t) => !t.key) }),

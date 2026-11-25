@@ -16,7 +16,7 @@ import { foundEntries, inScope, type SearchFound } from '../search/results'
 import { useNow } from '../useNow'
 import type { Cursor, Summary } from '../../../server/api/mail.js'
 
-export type Hold = (ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
+type Hold =(ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
 
 const AHEAD = 10
 

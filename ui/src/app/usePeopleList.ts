@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
-import { byNextBirthday, correspondent, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
+import { byNextBirthday, correspondent, hasAddress, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
 import type { NewContactFields } from '../people/NewContact'
 import { useCalled } from '../useCalled'
 import { personEntry, personId } from '../list/entries'
@@ -58,7 +58,7 @@ export function usePeopleList({
     if (contactsShown === 'birthdays') return byNextBirthday(contacts ?? [])
     const listed = (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered))
     const sorted = order === 'name' ? sortByName(listed) : listed
-    const known = contacts?.some((c) => c.address === visiting?.address || c.addresses?.includes(visiting?.address ?? ''))
+    const known = contacts?.some((c) => hasAddress(c, visiting?.address ?? ''))
     return [...sorted, ...(contactsShown === 'all' && visiting && !known ? [visiting] : [])]
   }, [contacts, contactsShown, visiting, shownGroup, order])
   const entries = useMemo(() => shownContacts.map(personEntry), [shownContacts])

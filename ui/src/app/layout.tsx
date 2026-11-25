@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t } from '../i18n'
+import { blurFocused } from '../focusBack'
 import { SCOPE_PLACEHOLDERS } from '../search/results'
 import { CalendarView } from '../calendar/CalendarView'
 import { focusedWindow } from '../api'
@@ -183,7 +184,7 @@ function searchBox(scope: AppLayoutScope) {
       savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
       saveKey={k('save-search')}
       onSubmit={(text = searchText) => submitSearch(text)}
-      onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}
+      onPick={(saved) => (openSaved(saved), blurFocused())}
       onSave={saveSearch}
       onSplit={splittable(view) && !inContacts && !shownSaved?.split && (search || searchText.trim()) ? () => splitOff((searchText || search).trim()) : undefined}
       onClose={closeSearch}

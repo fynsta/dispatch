@@ -19,7 +19,7 @@ describe('Ask your mail', () => {
     const server = new FakeServer({ accounts: [me] }).install()
     const onOpen = vi.fn()
     const onSearch = vi.fn()
-    const context = { now: new Date(), lists: [], accounts: [me], isOwn: () => false }
+    const context = { lists: [], accounts: [me], isOwn: () => false }
     render(<AskMail context={context} onOpen={onOpen} onSearch={onSearch} onClose={() => {}} />)
     const field = screen.getByRole('textbox', { name: 'Ask your mail' })
     const ask = (question: string) => (fireEvent.change(field, { target: { value: question } }), fireEvent.keyDown(field, { key: 'Enter' }))

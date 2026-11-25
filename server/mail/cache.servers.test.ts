@@ -125,9 +125,10 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('Sent')).toEqual(['Re: Budget for Q3'])
     expect(kept('Archive')).toEqual(['Budget for 2024'])
     expect(cached.folder(account.id, 'INBOX')).toMatchObject({ complete: true, uidvalidity: expect.any(String), modseq: expect.any(String) })
-    expect(cachePages.search(account.id, [{ path: 'INBOX' }], 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
-    expect(cachePages.search(account.id, [{ path: 'Archive' }], 'ancient')).toEqual([])
-    expect(cachePages.search(account.id, [{ path: 'Archive' }], 'budget')).toHaveLength(1)
+    const found = (path, query) => cachePages.searchPage(account.id, [{ path }], query).messages
+    expect(found('INBOX', 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
+    expect(found('Archive', 'ancient')).toEqual([])
+    expect(found('Archive', 'budget')).toHaveLength(1)
   })
 
   it('follows what changed on the server', async () => {
@@ -365,7 +366,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept(inside)).toEqual(['Acme quote'])
     expect(kept(acme.path)).toEqual([])
     expect(await sync.soon(account, inside)).toBe(0)
-    expect(cachePages.search(account.id, [{ path: inside }], 'widgets').map((m) => m.subject)).toEqual(['Acme quote'])
+    expect(cachePages.searchPage(account.id, [{ path: inside }], 'widgets').messages.map((m) => m.subject)).toEqual(['Acme quote'])
     expect(await api(`folders/size?${query({ account: account.id, path: renamed.path })}`)).toEqual({ folders: 2, messages: 2 })
     expect((await api('folders/delete', { accountId: account.id, path: renamed.path })).deleted).toEqual([inside, renamed.path])
     expect(kept(renamed.path)).toEqual([])

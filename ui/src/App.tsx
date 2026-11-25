@@ -302,12 +302,11 @@ function Main() {
     directories: people.directories,
   }
   const found = useFound({ ...findIn, searched: searchedElsewhere })
-  const foundForTyped = useFound({ ...findIn, searched: typed, delay: 250 })
   const openEntry = (e: Entry) =>
     e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? nav.openEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
   const results = useResults({ list: lists.mail, found, search: searchedElsewhere })
-  const typedEntries = useFoundWhileTyping({ typed, found: foundForTyped, scope: looking.scope, order: settings.searchOrder ?? 'best' })
-  const foundWhileTyping = { entries: typedEntries, context: { now: new Date(), lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
+  const typedEntries = useFoundWhileTyping({ typed, findIn, scope: looking.scope, order: settings.searchOrder ?? 'best' })
+  const foundWhileTyping = { entries: typedEntries, context: { lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })

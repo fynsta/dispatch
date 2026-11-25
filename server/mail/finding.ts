@@ -166,7 +166,7 @@ export async function listHeaders(account: MailAccount, path: string, uid: numbe
 }
 
 export async function unread(account: MailAccount) {
-  if (cached.folder(account.id, 'INBOX')?.complete) return cachePages.unseen(account.id, 'INBOX')
+  if (cached.isCopied(account.id)) return cachePages.unseen(account.id, 'INBOX')
   const client = await imap(account)
   // With the inbox open, STATUS answers from what this connection has heard, which it learns only at its next command (NOOP).
   if (client.mailbox && client.mailbox.path === 'INBOX') await client.noop()

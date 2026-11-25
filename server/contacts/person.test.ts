@@ -12,7 +12,7 @@ import * as cache from '../mail/cache.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { mark } from './no-answer.ts'
 import * as groups from './groupAddresses.ts'
-import { contactsOf, mostMailedWith, personOf, suggestionsOf } from './person.ts'
+import { contactsOf, mailedWith, mostMailedWith, personOf, suggestionsOf } from './person.ts'
 import * as saved from './saved.ts'
 
 vi.mock('./saved.ts', { spy: true })
@@ -324,6 +324,13 @@ describe('contacts', () => {
     cache.put(work.id, 'Sent', [record({ date: '2026-10-15T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ name: 'Anna', address: 'anna@acme.de' }] })])
     expect((await contactsOf()).map((c) => c.address)).toEqual(['anna@acme.de'])
     expect((await contactsOf({ senders: true })).map((c) => c.address)).toEqual(['news@shop.example', 'anna@acme.de', 'who@else.example'])
+  })
+
+  it('lists the people in some accounts’ mail from that mail alone', async () => {
+    cache.put(work.id, 'INBOX', [record({ date: '2026-10-20T10:00:00.000Z', from: { name: 'Anna', address: 'anna@acme.de' } })])
+    cache.put(home.id, 'INBOX', [record({ date: '2026-10-21T10:00:00.000Z', from: { name: 'Anna', address: 'anna@acme.de' } }), record({ from: { name: 'Ben', address: 'ben@gmail.com' } })])
+    vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['anna@acme.de', { name: 'Anna Weber', organization: 'Acme GmbH', saved: true }]]))
+    expect(await mailedWith([work])).toEqual([expect.objectContaining({ address: 'anna@acme.de', name: 'Anna', organization: null, saved: false, count: 1, last: '2026-10-20T10:00:00.000Z' })])
   })
 
   it('adds the contacts saved in Google after those you have mail with', async () => {

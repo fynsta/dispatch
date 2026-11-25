@@ -1,6 +1,7 @@
 import { BookmarkPlus, ChevronDown, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import { call } from '../api'
+import { Fragment, useEffect, useId, useState } from 'react'
+import { blurFocused } from '../focusBack'
+import { loadContacts } from '../people/suggestions'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { Action } from '../components/Action'
@@ -10,7 +11,8 @@ import { EntryLine, type EntryContext } from '../list/EntryRow'
 import type { Entry } from '../list/entries'
 import { useListKeys } from '../listKeys'
 import { fadesOut } from '../fadesOut'
-import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
+import { recentOf, suggested } from './searches'
+import { completions, wantsPeople, type Completion } from '../search/completions'
 import type { Contact } from '../../../server/api/people.js'
 import type { SavedSearch, SearchScope } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -45,13 +47,8 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
   const [focused, setFocused] = useState(true)
   const [at, setAt] = useState(-1)
   const [people, setPeople] = useState<Contact[] | null>(null)
-  const asked = useRef(false)
   const wanted = wantsPeople(text)
-  useEffect(() => {
-    if (!wanted || asked.current) return
-    asked.current = true
-    call('GET /api/contacts').then(setPeople, () => setPeople([]))
-  }, [wanted])
+  useEffect(() => void (wanted && loadContacts().then(setPeople)), [wanted])
 
   const items: Item[] =
     focused && !asking
@@ -68,7 +65,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
   function choose(item: Item) {
     setAt(-1)
     if (item.kind === 'complete') return onText(item.completion.text)
-    if (item.kind === 'found') return (found?.onOpen(item.entry), (document.activeElement as HTMLElement | null)?.blur())
+    if (item.kind === 'found') return (found?.onOpen(item.entry), blurFocused())
     if (item.kind === 'saved') return onPick(item.search)
     onText(item.query)
     onSubmit(item.query)

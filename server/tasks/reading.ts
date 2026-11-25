@@ -9,7 +9,7 @@ import type { Task, TaskFile, TaskList, TaskMail } from '../api/tasks.js'
 import { DONE_SHOWN } from './due.ts'
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 
-export type TaskRead = TaskRow & { message_id: string | null; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null; position: number | null }
+type TaskRead =TaskRow & { message_id: string | null; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null; position: number | null }
 
 export function lists(): TaskList[] {
   const accounts = listAccounts()
@@ -74,9 +74,10 @@ export function all(now = Date.now()) {
     .map((t) => shape(t, files.get(t.id)))
 }
 
-export function search(query: string, now = new Date()) {
-  const names = new Map(lists().map((l) => [l.id, l.name]))
-  return all(now.getTime()).filter((t) => matchesTask(query, { ...t, list: names.get(t.list) }, now))
+export function search(query: string, now = new Date(), { except = [] }: { except?: string[] } = {}) {
+  const shown = new Map(lists().filter((l) => !except.includes(l.source)).map((l) => [l.id, l.name]))
+  const leftOut = (t: Task) => !shown.has(t.list) || except.includes(t.mail?.accountId ?? '')
+  return all(now.getTime()).filter((t) => !leftOut(t) && matchesTask(query, { ...t, list: shown.get(t.list) }, now))
 }
 
 export const mailWithTasks =() => [...new Set(all().flatMap((t) => (!t.done && t.mail ? [t.mail.messageId] : [])))]

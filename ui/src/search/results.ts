@@ -19,7 +19,11 @@ export const SCOPE_PLACEHOLDERS: Record<SearchScope, string> = {
   people: phrase('Search people by name, address or organisation'),
 }
 
-export const scopeAfter = (scope: SearchScope, delta: number) => SCOPES[(SCOPES.indexOf(scope) + delta + SCOPES.length) % SCOPES.length]
+export const isQuestion = (text: string) => text.trimStart().startsWith('?')
+
+export const questionIn = (text: string) => text.trim().match(/^\?\s*(.+)/)?.[1] ?? null
+
+export const scopeAfter =(scope: SearchScope, delta: number) => SCOPES[(SCOPES.indexOf(scope) + delta + SCOPES.length) % SCOPES.length]
 
 const KIND_SCOPES = { mail: 'mail', event: 'calendar', task: 'tasks', person: 'people' } as const
 

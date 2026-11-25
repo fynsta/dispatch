@@ -4,6 +4,7 @@ import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
 import { placesFor, type ContactPlace, type NewContactFields } from '../people/NewContact'
+import { addressesOf, hasAddress } from '../people/contactList'
 import { useData } from './data'
 import { useScreen } from './screen'
 import type { usePeopleList } from './usePeopleList'
@@ -32,7 +33,7 @@ export function useContactSaving({
   const { setOverlay, remember } = useScreen()
   const { everyone: contacts, shownContacts } = list
 
-  const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
+  const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => hasAddress(c, address))?.saved
 
   const contactPlaces = () => placesFor(accounts ?? [], addressBooks, 'contacts')
 
@@ -54,7 +55,7 @@ export function useContactSaving({
       commands: saved.map((c) => ({
         id: `add-to ${c.address}`,
         label: c.name || c.address,
-        group: [c.address, ...(c.addresses ?? [])].join(', '),
+        group: addressesOf(c).join(', '),
         run: async () => {
           try {
             const info = await call('GET /api/person', { address: c.address })

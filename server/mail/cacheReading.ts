@@ -16,6 +16,10 @@ export function folder(accountId: string, path: string): FolderState | null {
   return { ...rest, complete: Boolean(row.complete), flagsChecked }
 }
 
+export const isCopied = (accountId: string, path = 'INBOX') => Boolean(folder(accountId, path)?.complete)
+
+export const allCopied = (accountId: string, paths: string[]) => paths.length > 0 && paths.every((path) => isCopied(accountId, path))
+
 export function folderList(accountId: string): Folder[] | null {
   const row = database()?.prepare('SELECT folders FROM lists WHERE account = ?').get(accountId) as { folders: string } | undefined
   return row ? JSON.parse(row.folders) : null
@@ -80,7 +84,7 @@ export function inList(accountId: string, path: string, list: string) {
   if (!db) return { messages: [], whole: false }
   const rows = db.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? AND list = ?').all(accountId, path, list) as MessageRow[]
   const unknown = db.prepare('SELECT 1 FROM messages WHERE account = ? AND folder = ? AND list IS NULL LIMIT 1').get(accountId, path)
-  return { messages: rows.map(summary), whole: Boolean(folder(accountId, path)?.complete) && !unknown }
+  return { messages: rows.map(summary), whole: isCopied(accountId, path) && !unknown }
 }
 
 export function withMessageId(accountId: string, messageId: string | null | undefined) {

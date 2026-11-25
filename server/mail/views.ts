@@ -6,11 +6,11 @@ import * as cachePages from './cachePages.ts'
 import * as finding from './finding.ts'
 import * as identities from './identities.ts'
 import { EVERY, FEEDS, newestFirst, oncePerMessage } from './listed.ts'
-import { withKnown } from './relevant.ts'
+import { withKnownSender } from './relevant.ts'
 import * as schedule from './schedule.ts'
 import { roleView, sourceOf, type Source } from './sources.ts'
 import { inboxOf, isInbox } from './splits.ts'
-import type { Page, View } from '../api/mail.js'
+import type { Page, Summary, View } from '../api/mail.js'
 import type { SavedSearch, SearchOrder } from '../api/settings.js'
 
 type Expand = (query: string) => Promise<string>
@@ -29,7 +29,9 @@ async function sourcesOf({ account, folder, role, split, q }: View, withSplitMai
   return { all, pathOf, splitOf, queryOf }
 }
 
-const notSnoozedHere = (q: string | undefined) => {
+const onceEach = (messages: Summary[]) => oncePerMessage(messages, (m) => m.messageId ?? m.id)
+
+const notSnoozedHere =(q: string | undefined) => {
   const snoozedHere = q ? () => false : schedule.snoozedHere()
   return (m: Parameters<typeof snoozedHere>[0]) => !snoozedHere(m)
 }
@@ -46,13 +48,13 @@ export async function pageOf(view: View & { order?: SearchOrder; deep?: string; 
     const q = await expand(asked)
     const found = await source.search(pathOf(source), q, Boolean(view.deep), cursor?.[source.id])
     const best = bestToo ? await source.best(pathOf(source), q) : []
-    return { accountId: source.id, next: null, ...found, messages: oncePerMessage([...found.messages, ...best], (m) => m.messageId ?? m.id) }
+    return { accountId: source.id, next: null, ...found, messages: onceEach([...found.messages, ...best]) }
   })
   const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
   const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
   const messages = results.flatMap((r) => r.messages ?? [])
   return {
-    messages: (view.q ? messages.map((m) => withKnown(m)) : messages).filter(notSnoozedHere(view.q)).sort(oldest ? (a, b) => newestFirst(b, a) : newestFirst),
+    messages: (view.q ? messages.map((m) => withKnownSender(m)) : messages).filter(notSnoozedHere(view.q)).sort(oldest ? (a, b) => newestFirst(b, a) : newestFirst),
     cursor: Object.keys(next).length ? next : null,
     ...(lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
     errors: results.filter((r) => r.error),
@@ -66,9 +68,10 @@ export async function every(view: View, { expand, withSplitMail }: { expand: Exp
     const path = pathOf(source)
     const asked = queryOf(source)
     if (asked) {
-      const found = await source.search(path, await expand(asked), false, null, EVERY)
-      const deeper = found.deeper ? (await source.search(path, await expand(asked), true, null, EVERY)).messages : []
-      const messages = [...found.messages, ...deeper.filter((m) => !found.messages.some((f) => f.id === m.id || (m.messageId && f.messageId === m.messageId)))]
+      const q = await expand(asked)
+      const found = await source.search(path, q, false, null, EVERY)
+      const deeper = found.deeper ? (await source.search(path, q, true, null, EVERY)).messages : []
+      const messages = onceEach([...found.messages, ...deeper])
       return { messages: messages.slice(0, EVERY), more: messages.length > EVERY || found.messages.length === EVERY }
     }
     const messages = []
@@ -95,7 +98,7 @@ export async function conversationSizes(conversations: { key: string; accountId:
     const at = `${accountId}\n${folder}`
     if (!where.has(at)) where.set(at, await finding.conversationFolders(getAccount(accountId), folder).catch(() => []))
     const folders = where.get(at) ?? []
-    if (!folders.length || !folders.every((p) => cached.folder(accountId, p)?.complete)) continue
+    if (!cached.allCopied(accountId, folders)) continue
     sizes[key] = cachePages.conversation(accountId, folders, { threadId, ids: ids ?? [] }).filter((m) => !m.draft).length
   }
   return sizes

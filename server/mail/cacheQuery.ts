@@ -4,6 +4,8 @@ import { ago, clauses, day, isMe, isTerm, type Token } from '../query.ts'
 
 export type Condition = { sql: string; params: (string | number)[] }
 
+export const ALWAYS: Condition = { sql: '1', params: [] }
+
 export const like = (value: string) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
 export function matching(text: string, now: Date, own: string[] = []): Condition {

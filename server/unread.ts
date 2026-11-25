@@ -35,7 +35,7 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
     const unread = await finding.unread(account)
     const loudOf = (n: number) => (isQuiet(settings(), account) ? 0 : n)
-    if (!cached.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: loudOf(unread) }
+    if (!cached.isCopied(account.id) ||!splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: loudOf(unread) }
     const own = identities.addressesOf(account)
     const answerable = await answerableSplits(account, searches)
     const splits = Object.fromEntries(

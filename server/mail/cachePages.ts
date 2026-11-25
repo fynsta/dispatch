@@ -1,7 +1,7 @@
 import { fold as folded } from '../text/fold.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { counted, database } from './cacheDb.ts'
-import { like, matching, type Condition } from './cacheQuery.ts'
+import { ALWAYS, like, matching, type Condition } from './cacheQuery.ts'
 import { withWoke, woken } from './woken.ts'
 import type { Summary } from '../api/mail.js'
 import type { Split } from './splits.ts'
@@ -18,6 +18,8 @@ meeting: number|null; list: string|null
 }
 
 const FOUND = 200
+
+const marks = (list: unknown[]) => list.map(() => '?').join(', ')
 const CONVERSATION = "coalesce(thread_id, json_extract(parents, '$[0]'), message_id, uid)"
 
 export function withAddress(accountId: string, address: string, skip: string[] = []) {
@@ -29,7 +31,7 @@ export function withAddress(accountId: string, address: string, skip: string[] =
       .prepare(
         `SELECT * FROM messages WHERE account = ? AND rowid IN (SELECT rowid FROM text WHERE text MATCH ?)
          AND (fold(from_text) LIKE ? ESCAPE '\\' OR fold(to_text) LIKE ? ESCAPE '\\' OR fold(cc_text) LIKE ? ESCAPE '\\')
-         AND folder NOT IN (${skip.map(() => '?').join(', ')})
+         AND folder NOT IN (${marks(skip)})
        ORDER BY date DESC, uid DESC`,
       )
       .all(accountId, `people : "${list.join(' ')}"`, exact, exact, exact, ...skip) as MessageRow[])
@@ -42,14 +44,14 @@ export function withAddress(accountId: string, address: string, skip: string[] =
 export function unseen(accountId: string, path: string, split?: Split | null): number {
   const db = database()
   if (!db) return 0
-  const { sql, params } = split ? homeIn(split) : { sql: '1', params: [] }
+  const { sql, params } = homeIn(split)
   return counted(db.prepare(`SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND seen = 0 AND (${sql})`).get(accountId, path, ...params))
 }
 
 export function page(accountId: string, path: string, offset: number, limit: number, split?: Split | null) {
   const db = database()
   if (!db) return []
-  const { sql, params } = split ? homeIn(split) : { sql: '1', params: [] }
+  const { sql, params } = homeIn(split)
   const rows = (db.prepare(`SELECT * FROM messages WHERE account = ? AND folder = ? AND (${sql}) ORDER BY date DESC, uid DESC LIMIT ? OFFSET ?`).all(accountId, path, ...params, limit, offset) as MessageRow[])
   return withWoke(accountId, rows.map(summary))
 }
@@ -57,9 +59,9 @@ export function page(accountId: string, path: string, offset: number, limit: num
 export function pageAfter(accountId: string, path: string, after: { date: string; uid: number; woke?: string | null } | null | undefined, limit: number, split?: Split | null, oldest = false): { messages: Summary[]; left: number } {
   const db = database()
   if (!db) return { messages: [], left: 0 }
-  const { sql, params } = split ? homeIn(split) : { sql: '1', params: [] }
+  const { sql, params } = homeIn(split)
   const when = wokeOrDate(accountId, path)
-  const beyond: (at: { date: string; uid: number; woke?: string | null } | null | undefined) => Condition = (at): Condition => (at ? { sql: `(${when.sql}, uid) ${oldest ? '>' : '<'} (?, ?)`, params: [...when.params, at.woke ?? at.date, at.uid] } : { sql: '1', params: [] })
+  const beyond: (at: { date: string; uid: number; woke?: string | null } | null | undefined) => Condition = (at): Condition => (at ? { sql: `(${when.sql}, uid) ${oldest ? '>' : '<'} (?, ?)`, params: [...when.params, at.woke ?? at.date, at.uid] } : ALWAYS)
   const from = beyond(after)
   const order = oldest ? 'ASC' : 'DESC'
   const rows = (db
@@ -88,7 +90,9 @@ function wokeOrDate(accountId: string, path: string): Condition {
   }
 }
 
-function homeIn({ queries, homes, own = [] }: Split, now = new Date()): Condition {
+function homeIn(split: Split | null | undefined, now = new Date()): Condition {
+  if (!split) return ALWAYS
+  const { queries, homes, own = [] } = split
   const found = queries.map((q) => matching(q, now, own))
   const none = (list: Condition[]) => list.map((f) => `NOT (${f.sql})`)
   const home = (i: number) => (i < 0 ? none(found) : [found[i].sql, ...none(found.slice(0, i))])
@@ -100,13 +104,12 @@ function homeIn({ queries, homes, own = [] }: Split, now = new Date()): Conditio
 export function conversation(accountId: string, folders: string[], { threadId, ids = [] }: { threadId?: string | null; ids?: string[] }) {
   const db = database()
   if (!db) return []
-  const inFolders = `folder IN (${folders.map(() => '?').join(', ')})`
+  const inFolders = `folder IN (${marks(folders)})`
   const found: Map<number, MessageRow> = new Map()
   const known = new Set(ids)
   const threads = new Set(threadId ? [threadId] : [])
   let [frontier, newThreads] = [[...known], [...threads]]
   for (let round = 0; (frontier.length || newThreads.length) && round < 10 && found.size < 500; round++) {
-    const marks = (list: string[]) => list.map(() => '?').join(', ')
     const more = (db
         .prepare(
           `SELECT rowid, * FROM messages WHERE account = ? AND ${inFolders}
@@ -134,10 +137,6 @@ export type Place = { path: string; outOf?: string | null }
 
 export type After = { date: string; uid: number; folder?: string; id?: string | null }
 
-export function search(accountId: string, places: Place[], text: string, now = new Date(), own: string[] = [], most = FOUND) {
-  return searchPage(accountId, places, text, { now, own, most }).messages
-}
-
 function matchingIn(accountId: string, places: Place[], text: string, now: Date, own: string[]) {
   const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
   const found = matching(text, now, own)
@@ -147,16 +146,12 @@ function matchingIn(accountId: string, places: Place[], text: string, now: Date,
   }
 }
 
-const RANKED = 2000
-
-export function bestOf(accountId: string, places: Place[], text: string, { own = [], now = new Date(), rank, most }: { own?: string[]; now?: Date; rank: (m: Summary) => number; most: number }): Summary[] {
+export function newestMatches(accountId: string, places: Place[], text: string, { own = [], now = new Date(), most }: { own?: string[]; now?: Date; most: number }): Summary[] {
   const db = database()
   if (!db || !places.length) return []
   const { where, params } = matchingIn(accountId, places, text, now, own)
-  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, RANKED) as MessageRow[]
-  const messages = withWoke(accountId, once(rows.map(summary), places.map((p) => p.path)))
-  const ranks = new Map(messages.map((m) => [m, rank(m)]))
-  return messages.toSorted((a, b) => ranks.get(b)! - ranks.get(a)! || b.date.localeCompare(a.date)).slice(0, most)
+  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, most) as MessageRow[]
+  return withWoke(accountId, once(rows.map(summary), places.map((p) => p.path)))
 }
 
 export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND }: { after?: After | null; own?: string[]; now?: Date; most?: number } = {}): { messages: Summary[]; left: number } {
@@ -165,7 +160,7 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
   const folders = places.map((p) => p.path)
   const { where, params } = matchingIn(accountId, places, text, now, own)
   const beyond: (at: After) => Condition = (at): Condition => ({ sql: "(date, uid, folder) < (?, ?, ?) AND (? = '' OR coalesce(message_id, '') != ?)", params: [at.date, at.uid, at.folder ?? '', at.id ?? '', at.id ?? ''] })
-  const from = after ? beyond(after) : { sql: '1', params: [] }
+  const from = after ? beyond(after) : ALWAYS
   const select = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY date DESC, uid DESC, folder DESC LIMIT ?`)
   let messages
   for (let limit = most * folders.length; ; limit *= 4) {

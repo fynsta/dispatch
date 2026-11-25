@@ -19,7 +19,8 @@ function record({ uid = ++made, subject = 'Hello', from = { name: 'Anna Schmidt'
   return { uid, messageId: `<m${uid}@example.com>`, parents: [], threadId: null, from, to: [{ name: 'Me', address: 'me@example.com' }], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', ...rest }
 }
 const subjects = (messages) => messages.map((m) => m.subject).sort()
-const search = (query, places = [{ path: 'INBOX' }, { path: 'Archive' }, { path: 'Sent' }]) => subjects(cachePages.search('a', places, query, new Date('2026-10-21T12:00:00Z')))
+const found = (places, query, options = {}) => cachePages.searchPage('a', places, query, options).messages
+const search = (query, places = [{ path: 'INBOX' }, { path: 'Archive' }, { path: 'Sent' }]) => subjects(found(places, query, { now: new Date('2026-10-21T12:00:00Z') }))
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'dispatch-cache-'))
@@ -604,7 +605,7 @@ describe('search in the copy', () => {
   it('shows a message in two folders once, from the first', () => {
     cache.put('a', 'Archive', [record({ uid: 200, subject: 'Twice', messageId: '<twice@x>' })])
     cache.put('a', 'INBOX', [record({ uid: 201, subject: 'Twice', messageId: '<twice@x>' })])
-    expect(cachePages.search('a', [{ path: 'INBOX' }, { path: 'Archive' }], 'twice').map((m) => m.id)).toEqual(['a:INBOX:201'])
+    expect(found([{ path: 'INBOX' }, { path: 'Archive' }], 'twice').map((m) => m.id)).toEqual(['a:INBOX:201'])
   })
 
   it('finds mail with someone: from, to or copied to them', () => {
@@ -619,7 +620,7 @@ describe('search in the copy', () => {
       record({ subject: 'From the members', from: { name: 'Club', address: 'members@club.org' }, to: [{ name: 'Me', address: 'alias@example.com' }] }),
     ])
     const own = ['me@example.com', 'alias@example.com']
-    const mine = (query) => subjects(cachePages.search('a', [{ path: 'INBOX' }, { path: 'Sent' }], query, new Date('2026-10-21T12:00:00Z'), own))
+    const mine = (query) => subjects(found([{ path: 'INBOX' }, { path: 'Sent' }], query, { now: new Date('2026-10-21T12:00:00Z'), own }))
     expect(mine('from:me')).toEqual(['Re: Budget for Q3'])
     expect(mine('-from:me subject:from')).toEqual(['From James', 'From the members'])
     expect(mine('to:me subject:from')).toEqual(['From James', 'From the members'])
@@ -666,12 +667,13 @@ describe('search in the copy', () => {
     expect([...first.messages, ...second.messages].every((m) => m.folder === 'INBOX')).toBe(true)
   })
 
-  it('finds the best matches however old, by the rank given', () => {
-    const many = Array.from({ length: 250 }, (_, i) => record({ uid: 1000 + i, subject: i === 3 ? 'The quarterly report' : `Report ${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString() }))
+  it('gives more of the newest matches than a page holds', () => {
+    const many = Array.from({ length: 250 }, (_, i) => record({ uid: 1000 + i, subject: `Report ${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString() }))
     cache.put('a', 'INBOX', many)
-    const rank = (m) => (m.subject.startsWith('The') ? 1 : 0)
-    expect(cachePages.searchPage('a', [{ path: 'INBOX' }], 'report').messages.map((m) => m.subject)).not.toContain('The quarterly report')
-    expect(cachePages.bestOf('a', [{ path: 'INBOX' }], 'report', { rank, most: 2 }).map((m) => m.subject)).toEqual(['The quarterly report', 'Report 249'])
+    expect(cachePages.searchPage('a', [{ path: 'INBOX' }], 'report').messages).toHaveLength(200)
+    const newest = cachePages.newestMatches('a', [{ path: 'INBOX' }], 'report', { most: 240 })
+    expect(newest).toHaveLength(240)
+    expect(newest[0].subject).toBe('Report 249')
   })
 
   const pages = (places) => {
@@ -716,7 +718,7 @@ describe('search in the copy', () => {
   })
 
   it('finds everything with no terms, newest first', () => {
-    expect(cachePages.search('a', [{ path: 'Sent' }, { path: 'Archive' }], '').map((m) => m.subject)).toEqual(['Re: Budget for Q3', 'Budget for Q2'])
+    expect(found([{ path: 'Sent' }, { path: 'Archive' }], '').map((m) => m.subject)).toEqual(['Re: Budget for Q3', 'Budget for Q2'])
   })
 })
 
@@ -975,20 +977,20 @@ describe('search of non-ASCII text', () => {
       record({ uid: 2, subject: 'Lunch', from: { name: 'Bob', address: 'bob@example.com' } }),
     ]),
   )
-  const found = (query) => cachePages.search('a', [{ path: 'INBOX' }], query).map((m) => m.uid).sort()
+  const uids = (query) => found([{ path: 'INBOX' }], query).map((m) => m.uid).sort()
 
   it('finds by an operator whatever the case or accents', () => {
-    for (const query of ['subject:über', 'subject:UBER', 'from:jörg', 'from:MÜLLER', 'from:muller', 'label:ärzte', 'filename:übersicht']) expect(found(query), query).toEqual([1])
+    for (const query of ['subject:über', 'subject:UBER', 'from:jörg', 'from:MÜLLER', 'from:muller', 'label:ärzte', 'filename:übersicht']) expect(uids(query), query).toEqual([1])
   })
 
   it('finds a word typed in decomposed form', () => {
-    expect(found('Müller')).toEqual([1])
-    expect(found('from:Müller')).toEqual([1])
+    expect(uids('Müller')).toEqual([1])
+    expect(uids('from:Müller')).toEqual([1])
   })
 
   it('finds nothing for a query of punctuation alone', () => {
-    expect(found('+++')).toEqual([])
-    expect(found('-+++')).toEqual([1, 2])
+    expect(uids('+++')).toEqual([])
+    expect(uids('-+++')).toEqual([1, 2])
   })
 })
 

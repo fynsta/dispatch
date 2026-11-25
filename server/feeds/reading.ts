@@ -2,7 +2,7 @@ import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Failure } from '../net/http.ts'
 import { clauses, isAnywhere, KEYS, placeClauses, type Token } from '../query.ts'
-import { contains, dated, ftsQuery } from '../mail/cacheQuery.ts'
+import { ALWAYS, contains, dated, ftsQuery } from '../mail/cacheQuery.ts'
 import { writtenIn } from '../text/languages.ts'
 import { iconLinks, withEmbedsLinked } from './pages.ts'
 import { isAbout, readArticle, showsMedia } from './article.ts'
@@ -60,7 +60,7 @@ export function page(path: string, at?: string | number | null, oldest = false) 
   const where = inFolder(path)
   const after: Where = at
     ? { sql: `(date, uid) ${oldest ? '>' : '<'} (?, ?)`, params: [String(at).slice(0, String(at).lastIndexOf(' ')), Number(String(at).slice(String(at).lastIndexOf(' ') + 1))] }
-    : { sql: '1', params: [] }
+    : ALWAYS
   const order = oldest ? 'date ASC, uid ASC' : 'date DESC, uid DESC'
   const rows = (data()
       .prepare(`${SELECT} WHERE ${where.sql} AND ${after.sql} ORDER BY ${order} LIMIT ?`)
@@ -105,7 +105,7 @@ function term({ key, value, raw }: Token, now: Date): Where {
     case 'with':
       return containsAny(['feeds.title', 'author', 'feeds.url'], value)
     case 'in':
-      return isAnywhere(value) ? { sql: '1', params: [] } : containsAny(['feeds.title', 'feeds.folder'], value)
+      return isAnywhere(value) ? ALWAYS : containsAny(['feeds.title', 'feeds.folder'], value)
     case 'subject':
       return contains('items.title', value)
     case 'is': {

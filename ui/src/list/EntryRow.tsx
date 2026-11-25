@@ -14,9 +14,9 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Person } from '../../../server/api/mail.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
-export type EntryContext = { now: Date; lists: TaskList[]; accounts: Account[]; isOwn: (person: Person) => boolean }
+export type EntryContext = { lists: TaskList[]; accounts: Account[]; isOwn: (person: Person) => boolean }
 
-export function entryText(entry: Entry, { now, lists, accounts, isOwn }: EntryContext) {
+function entryText(entry: Entry, { lists, accounts, isOwn }: EntryContext, now: Date) {
   const title = titleOf(entry)
   if (entry.kind === 'mail') return { title: subjectOf(title), detail: senderName(entry.thread.latest.from, isOwn), date: shortDate(entry.thread.date), over: false }
   if (entry.kind === 'event') {
@@ -33,13 +33,13 @@ export function entryText(entry: Entry, { now, lists, accounts, isOwn }: EntryCo
 
 const KIND_ICONS = { mail: Mail, event: CalendarDays, task: CircleCheck, person: User }
 
-export function KindIcon({ kind }: { kind: Entry['kind'] }) {
+function KindIcon({ kind }: { kind: Entry['kind'] }) {
   const Icon = KIND_ICONS[kind]
   return <Icon size={13} aria-hidden />
 }
 
 export function EntryLine({ entry, context }: { entry: Entry; context: EntryContext }) {
-  const { title, detail, date } = entryText(entry, context)
+  const { title, detail, date } = entryText(entry, context, useNow())
   return (
     <>
       <KindIcon kind={entry.kind} />
@@ -50,9 +50,9 @@ export function EntryLine({ entry, context }: { entry: Entry; context: EntryCont
   )
 }
 
-export function EntryRow({ entry, selected, checked, selecting, context, onOpen, onCheck }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; context: Omit<EntryContext, 'now'>; onOpen: () => void; onCheck: (range: boolean) => void }) {
+export function EntryRow({ entry, selected, checked, selecting, context, onOpen, onCheck }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; context: EntryContext; onOpen: () => void; onCheck: (range: boolean) => void }) {
   const { density = 'comfortable' } = useAppearance()
-  const { title, detail, date, over } = entryText(entry, { ...context, now: useNow() })
+  const { title, detail, date, over } = entryText(entry, context, useNow())
   return (
     <ListRow
       id={entry.id}

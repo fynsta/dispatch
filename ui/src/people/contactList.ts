@@ -9,7 +9,11 @@ export type ContactRow = Correspondent & { inGroup?: string }
 
 export const filterContacts = <T extends Correspondent>(contacts: T[], filter: string) => contacts.filter((c) => matchesPerson(filter, c))
 
-export const withAll = ({ address, addresses = [] }: { address: string; addresses?: string[] }) => [address, ...addresses].map((a) => `with:${a}`).join(' OR ')
+export const addressesOf = ({ address, addresses = [] }: { address: string; addresses?: string[] }) => [address, ...addresses]
+
+export const hasAddress = (person: { address: string; addresses?: string[] }, address: string) => addressesOf(person).includes(address)
+
+export const withAll = (person: { address: string; addresses?: string[] }) => addressesOf(person).map((a) => `with:${a}`).join(' OR ')
 
 export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.toSorted((a, b) => (a.name || a.address).localeCompare(b.name || b.address, locale(), { sensitivity: 'base' }))
 
@@ -25,10 +29,10 @@ export const correspondent = (fields: Pick<Correspondent, 'address' | 'name' | '
 })
 
 export function memberRows(group: ContactGroup, contacts: Correspondent[]): ContactRow[] {
-  const known = new Map(contacts.flatMap((c) => [c.address, ...(c.addresses ?? [])].map((a) => [a, c])))
+  const known = new Map(contacts.flatMap((c) => addressesOf(c).map((a) => [a, c])))
   const members = group.members.map((m): ContactRow => {
     const c = known.get(m.address)
-    return c ? { ...c, address: m.address, addresses: [c.address, ...(c.addresses ?? [])].filter((a) => a !== m.address), inGroup: group.id } : { ...correspondent({ address: m.address, name: m.name, saved: true }), inGroup: group.id }
+    return c ? { ...c, address: m.address, addresses: addressesOf(c).filter((a) => a !== m.address), inGroup: group.id } : { ...correspondent({ address: m.address, name: m.name, saved: true }), inGroup: group.id }
   })
   return sortByName(members)
 }

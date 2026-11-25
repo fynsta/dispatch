@@ -21,7 +21,7 @@ import * as cachePages from './cachePages.ts'
 export async function draftCount(account: MailAccount) {
   const path = await folderFor(account, 'drafts')
   if (!path) return 0
-  if (cached.folder(account.id, path)?.complete) return cache.count(account.id, path)
+  if (cached.isCopied(account.id, path)) return cache.count(account.id, path)
   const client = await imap(account)
   return ((await client.status(path, { messages: true })) || null)?.messages ?? 0
 }

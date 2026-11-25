@@ -10,9 +10,9 @@ import {
   answering,
   contextOf,
   followUps,
-  othersFound,
   following,
-  found,
+  mailFound,
+  notMailFound,
   querying,
   queriesIn,
   refining,
@@ -451,7 +451,7 @@ describe('what Ask your mail asks', () => {
       '"lease end"',
       'Mietvertrag',
     ])
-    expect(queriesIn('subject:invoice\nmore', false)).toEqual(['subject:invoice'])
+    expect(queriesIn('subject:invoice\nmore', 1)).toEqual(['subject:invoice'])
   })
 
   it('takes found messages in turn from each search, none twice', async () => {
@@ -461,7 +461,7 @@ describe('what Ask your mail asks', () => {
       b: ['2', '4'].map(m),
       c: Array.from({ length: 20 }, (_, i) => m(`c${i}`)),
     }
-    const hits = await found(['a', 'b', 'c'], async (q) => lists[q])
+    const hits = await mailFound(['a', 'b', 'c'], async (q) => lists[q])
     expect(hits.slice(0, 6).map((h) => `${h.query}:${h.summary.id}`)).toEqual([
       'a:1',
       'b:2',
@@ -489,7 +489,7 @@ describe('what Ask your mail asks', () => {
     expect(prompt).toContain(
       '<message number="1" from="l@x" to="" date="2026-01-05" subject="Lease \'2026\'">\nEnds 31 March.\n</message>',
     )
-    expect(querying('find my lease', { many: true, now: new Date('2026-10-22T12:00:00Z') }).system).toContain(
+    expect(querying('find my lease', { now: new Date('2026-10-22T12:00:00Z') }).system).toContain(
       '(2026-10-22)',
     )
   })
@@ -608,7 +608,7 @@ describe('what Ask your mail asks', () => {
         '</tried>',
       ].join('\n'),
     )
-    expect(refining('x', [], { many: true }).system).toContain(
+    expect(refining('x', [], { most: 3 }).system).toContain(
       'one to three searches, one per line, that between them find what answers the question',
     )
   })
@@ -637,8 +637,8 @@ describe('what Ask your mail asks', () => {
     const e = (id) => ({ event: { id, summary: id } })
     const lists = { a: [e('x'), e('y'), { task: { id: 'y', title: 'y' } }], b: [e('y'), e('z'), { person: { address: 'w@x', name: 'W' } }, e('v'), e('u'), e('t')] }
     const name = (h) => h.event?.id ?? h.task?.id ?? h.person.address
-    expect(othersFound(['a', 'b'], (q) => lists[q]).map((h) => `${h.query}:${name(h)}`)).toEqual(['a:x', 'b:y', 'b:z', 'a:y', 'b:w@x', 'b:v'])
-    expect(othersFound(['none'], () => [])).toEqual([])
+    expect(notMailFound(['a', 'b'], (q) => lists[q]).map((h) => `${h.query}:${name(h)}`)).toEqual(['a:x', 'b:y', 'b:z', 'a:y', 'b:w@x', 'b:v'])
+    expect(notMailFound(['none'], () => [])).toEqual([])
   })
 
   it('numbers events, tasks and people after the messages', () => {

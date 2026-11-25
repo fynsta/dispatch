@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { stepped } from '../listKeys'
+import { blurFocused } from '../focusBack'
+import { questionIn } from '../search/results'
 import { call } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { withRecent } from '../mail/searches'
@@ -18,7 +20,7 @@ import { useCalendar } from './useCalendar'
 import type { Summary } from '../../../server/api/mail.js'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
-const blurSearch = () => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur()
+const blurSearch = () => document.activeElement?.closest('.search-field') && blurFocused()
 
 export function useNavigation({ together, calendar, sections, besideList }: {
   together: boolean
@@ -111,7 +113,7 @@ export function useNavigation({ together, calendar, sections, besideList }: {
   }
 
   function submitSearch(text: string) {
-    const question = text.trim().match(/^\?\s*(.+)/)?.[1]
+    const question = questionIn(text)
     if (question) return void searchAsSaid(question)
     searchTyped(text.trim())
     blurSearch()

@@ -315,7 +315,7 @@ describe('what a phrase finds', () => {
   const mailFound = (said) => {
     const { places, text } = scope(read(said))
     const folders = places ? places.map((p) => ({ path: p === 'sent' ? 'Sent' : 'INBOX' })) : [{ path: 'INBOX' }, { path: 'Sent' }]
-    return cachePages.search('a', folders, text, NOW)
+    return cachePages.searchPage('a', folders, text, { now: NOW }).messages
       .map((m) => m.subject)
       .sort()
   }

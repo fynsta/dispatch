@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { forgetCached } from '../ui/src/cached'
 
 configure({ asyncUtilTimeout: process.env.CI ? 20_000 : 5000 })
 
@@ -27,4 +28,5 @@ afterEach(() => {
   vi.useRealTimers()
   cleanup()
   localStorage.clear()
+  forgetCached()
 })

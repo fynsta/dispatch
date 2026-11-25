@@ -131,7 +131,7 @@ export async function personOf(address: string) {
     conversations: conversations.map((c) => ({ ...c, latest: strip(c.latest) })),
     files,
     group: group || null,
-    syncing: accounts.some((a) => !cached.folder(a.id, 'INBOX')?.complete),
+    syncing: accounts.some((a) => !cached.isCopied(a.id)),
   }
 }
 
@@ -153,6 +153,10 @@ export async function contactsOf({ senders = false } = {}) {
 
 const blank = (address: string): Tally => ({ address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null, lastYou: null, lastThem: null })
 
+const later = (last: string | null, date: string) => (!last || date > last ? date : last)
+
+const nameFromMail = (p: Tally) => (many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames)) || ''
+
 const merge = (a: Tally, b: Tally): Tally => ({
   address: a.address,
   names: [...a.names, ...b.names],
@@ -160,8 +164,8 @@ const merge = (a: Tally, b: Tally): Tally => ({
   count: a.count + b.count,
   fromYou: a.fromYou + b.fromYou,
   fromThem: a.fromThem + b.fromThem,
-  last: [a.last, b.last].filter(Boolean).sort().at(-1) ?? null,
-  lastYou: [a.lastYou, b.lastYou].filter(Boolean).sort().at(-1) ?? null,
+  last: b.last ? later(a.last, b.last) : a.last,
+  lastYou: b.lastYou ? later(a.lastYou, b.lastYou) : a.lastYou,
   lastThem: [a.lastThem, b.lastThem].filter((l): l is NonNullable<Tally['lastThem']> => Boolean(l)).sort((x, y) => x.date.localeCompare(y.date)).at(-1) ?? null,
 })
 
@@ -174,7 +178,7 @@ export async function suggestionsOf(accounts: Account[], fetched: Contact[] = []
     const known = people.get(address)
     people.set(address, { name: known?.name || name, address, weight: (known?.weight ?? 0) + weight })
   }
-  for (const p of correspondents(accounts, own).values()) add({ name: (many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames)) || '', address: p.address, weight: 3 * p.fromYou + p.fromThem })
+  for (const p of correspondents(accounts, own).values()) add({ name: nameFromMail(p), address: p.address, weight: 3 * p.fromYou + p.fromThem })
   for (const p of fetched) add({ ...p, name: nameOf(p.name, p.address) })
   for (const address of saved.keys()) add({ name: '', address, weight: 0 })
   return [...people.values()].map((p) => ({ ...p, name: savedName(saved.get(p.address), p.address) || p.name })).sort((a, b) => b.weight - a.weight)
@@ -182,7 +186,7 @@ export async function suggestionsOf(accounts: Account[], fetched: Contact[] = []
 
 export async function suggestions() {
   const accounts = listAccounts()
-  const copied = accounts.filter((account) => cached.folder(account.id, 'INBOX')?.complete)
+  const copied = accounts.filter((account) => cached.isCopied(account.id))
   const fetched = await perAccount('contacts', accounts.filter((account) => !copied.includes(account)), async (account) => ({ people: await mailContacts(account) }))
   return suggestionsOf(copied, fetched.flatMap((result) => result.people ?? []))
 }
@@ -195,7 +199,6 @@ function correspondents(accounts: Pick<Account, 'id'>[], own: Addresses) {
     if (!person) people.set(address, (person = blank(address)))
     return person
   }
-  const later = (last: string | null, date: string) => (!last || date > last ? date : last)
   for (const account of accounts) {
     for (const m of cached.correspondence(account.id)) {
       const sender = m.from?.address?.toLowerCase()
@@ -222,6 +225,8 @@ function correspondents(accounts: Pick<Account, 'id'>[], own: Addresses) {
   return people
 }
 
+export const mailedWith = async (accounts: Pick<Account, 'id'>[]) => [...correspondents(accounts, await everyOwnAddress()).values()].map((p) => contact(p, undefined, []))
+
 export async function mostMailedWith(accounts: Pick<Account, 'id'>[]) {
   const people = [...correspondents(accounts, await everyOwnAddress()).values()]
   return people.map((p) => ({ name: (p.names[0] ?? p.toNames[0] ?? '').trim(), address: p.address, count: p.count })).sort((a, b) => b.count - a.count)
@@ -232,7 +237,7 @@ function contact(person: Tally, profile: Profile | undefined, others: string[]):
   return {
     address: person.address,
     addresses: others,
-    name: profile?.name || (many(person.names) ? '' : mostOften(person.names) || mostOften(person.toNames)) || '',
+    name: profile?.name || nameFromMail(person),
     organization: profile?.organization ?? null,
     title: profile?.title ?? null,
     domain: workDomain(person.address),

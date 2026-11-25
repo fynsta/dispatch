@@ -5,6 +5,8 @@ const OVERLAY = '.scrim, .context-menu'
 const cameFrom = new WeakMap<Element, HTMLElement>()
 const ran = new WeakSet<Element>()
 
+export const blurFocused = () => (document.activeElement as HTMLElement | null)?.blur()
+
 export function commandRan(el: Element | null) {
   const overlay = el?.closest(OVERLAY)
   if (overlay) ran.add(overlay)

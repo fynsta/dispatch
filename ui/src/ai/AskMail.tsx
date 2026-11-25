@@ -7,88 +7,29 @@ import { threadsOf } from '../mail/threads'
 import { eventEntry, mailEntry, personEntry, taskEntry, type Entry } from '../list/entries'
 import { EntryLine, type EntryContext } from '../list/EntryRow'
 import { PaletteFrame } from '../components/Palette'
+import { AnswerText } from './AnswerText'
 import { useListKeys } from '../listKeys'
 import { computer } from '../platform'
 import type { AskFound } from '../../../server/api/ai.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 
-function Cited({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
-  return (
-    <>
-      {text.split(/(\[\d+\]|\*\*[^*\n]+(?:\*\*|$)|`[^`\n]+`)/).map((piece, i) => {
-        const n = Number(piece.match(/^\[(\d+)\]$/)?.[1])
-        if (n >= 1 && n <= count)
-          return (
-            <button key={i} className="cite" onClick={() => onCite(n - 1)} title={t('Open result {n}', { n })}>
-              {n}
-            </button>
-          )
-        if (/^\*\*.+/.test(piece)) return <strong key={i}>{piece.slice(2).replace(/\*\*$/, '')}</strong>
-        if (/^`.+`$/.test(piece)) return <code key={i}>{piece.slice(1, -1)}</code>
-        return piece
-      })}
-    </>
-  )
+function QueryLinks({ queries, onSearch }: { queries: string[]; onSearch: (query: string) => void }) {
+  return queries.map((q, i) => (
+    <Fragment key={q}>
+      {i ? ' · ' : ''}
+      <button className="ask-query" title={t('Show the results')} onClick={() => onSearch(q)}>
+        {q}
+      </button>
+    </Fragment>
+  ))
 }
 
-function Answer({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
-  const blocks: { list?: 'ul' | 'ol'; lines: string[] }[] = []
-  for (const line of text.split('\n')) {
-    const item = line.match(/^\s*(?:([-*•+])|\d+[.)])\s+(.*)$/)
-    const list = item ? (item[1] ? 'ul' : 'ol') : undefined
-    const last = blocks.at(-1)
-    const plain = line.replace(/^#+\s+(.*)$/, '**$1**')
-    if (!line.trim()) blocks.push({ lines: [] })
-    else if (list) last?.list === list ? last.lines.push(item![2]) : blocks.push({ list, lines: [item![2]] })
-    else if (last && !last.list && last.lines.length) last.lines.push(plain)
-    else blocks.push({ lines: [plain] })
-  }
-  return (
-    <>
-      {blocks
-        .filter((b) => b.lines.length)
-        .map((b, i) => {
-          const List = b.list
-          if (List)
-            return (
-              <List key={i}>
-                {b.lines.map((line, j) => (
-                  <li key={j}>
-                    <Cited text={line} count={count} onCite={onCite} />
-                  </li>
-                ))}
-              </List>
-            )
-          return (
-            <p key={i}>
-              {b.lines.map((line, j) => (
-                <Fragment key={j}>
-                  {j > 0 && <br />}
-                  <Cited text={line} count={count} onCite={onCite} />
-                </Fragment>
-              ))}
-            </p>
-          )
-        })}
-    </>
-  )
-}
-
-const reading = (sources: AskFound[]) => tn(sources.length, 'Reading {n} result…', 'Reading {n} results…')
+const readingLabel = (count: number) => tn(count, 'Reading {n} result…', 'Reading {n} results…')
 
 const entryOf = (found: AskFound): Entry =>
   'summary' in found ? mailEntry(threadsOf([found.summary])[0]) : 'event' in found ? eventEntry(found.event) : 'task' in found ? taskEntry(found.task) : personEntry(found.person)
 
 export function AskMail({ context, onOpen, onSearch, onClose, voice }: { context: EntryContext; onOpen: (entry: Entry) => void; onSearch: (query: string) => void; onClose: () => void; voice?: VoiceState }) {
-  const searchList = (queries: string[]) =>
-    queries.map((q, i) => (
-      <Fragment key={q}>
-        {i ? ' · ' : ''}
-        <button className="ask-query" title={t('Show the results')} onClick={() => onSearch(q)}>
-          {q}
-        </button>
-      </Fragment>
-    ))
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
   const [answer, setAnswer] = useState('')
@@ -156,13 +97,13 @@ export function AskMail({ context, onOpen, onSearch, onClose, voice }: { context
         )}
         {queries && (
           <div className="palette-item muted small">
-            <span>{followed.length ? tx('Searched for {queries}, then {followed}', { queries: searchList(queries), followed: searchList(followed) }) : tx('Searched for {queries}', { queries: searchList(queries) })}</span>
+            <span>{followed.length ? tx('Searched for {queries}, then {followed}', { queries: <QueryLinks queries={queries} onSearch={onSearch} />, followed: <QueryLinks queries={followed} onSearch={onSearch} /> }) : tx('Searched for {queries}', { queries: <QueryLinks queries={queries} onSearch={onSearch} /> })}</span>
           </div>
         )}
         {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}
         {(answer || (running && sources.length > 0)) && (
           <div className="ask-answer" aria-busy={running || undefined}>
-            {answer ? <Answer text={answer} count={entries.length} onCite={(i) => onOpen(entries[i])} /> : <p className="muted">{reading(sources)}</p>}
+            {answer ? <AnswerText text={answer} count={entries.length} onCite={(i) => onOpen(entries[i])} /> : <p className="muted">{readingLabel(entries.length)}</p>}
           </div>
         )}
         {error && (

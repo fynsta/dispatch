@@ -47,6 +47,14 @@ describe('the list on this Mac', () => {
     expect(reading.search('is:done')).toEqual([])
   })
 
+  it('leaves out of a search the tasks of the sources and the mail of the accounts asked', async () => {
+    await tasks.create('local', { title: 'Renew the passport' })
+    const fromMail = await tasks.create('local', { title: 'Answer about the passport' }, { mail: { messageId: '<p@x>', accountId: 'work', subject: 'Passport', from: 'Anna', date: null } })
+    expect(reading.search('passport', new Date(), { except: ['work'] }).map((t) => t.title)).toEqual(['Renew the passport'])
+    expect(reading.search('passport', new Date(), { except: ['local'] })).toEqual([])
+    expect(reading.search('passport').map((t) => t.id)).toContain(fromMail.id)
+  })
+
   it('keeps the tasks and the changes waiting for a server in a file of the first version', async () => {
     const made = await tasks.create('local', { title: 'Renew the passport' })
     db.close()
