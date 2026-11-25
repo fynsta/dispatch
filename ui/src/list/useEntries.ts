@@ -21,27 +21,34 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
   const movedAt = useRef(0)
 
   const listed = useRef(entries)
+  // The entry shown selected when the list last drew, which nothing selected yet is the first.
+  const shown = useRef<string | null>(null)
   const left = useRef<{ gone: string; instead: string } | null>(null)
   // Before paint, so no frame shows the selection on the wrong entry.
   useLayoutEffect(() => {
     const before = listed.current
     listed.current = entries
-    if (before === entries) return
     const followed = heirsOf(before, entries)
     const heir = (id: string) => followed(id) ?? (renamed?.[id] ? followed(renamed[id]) : undefined)
+    const current = selectedId ?? shown.current
+    const back = left.current
+    // The entry that left, when the one in its place is still selected, comes back as it is listed again or renamed.
+    const was = back && current === back.instead ? back.gone : null
+    const again = was !== null && was !== current ? heir(was) : undefined
+    if (again) return (left.current = null), select(again)
+    if (before === entries && !renamed?.[current ?? '']) return
     setChecked((c) => {
       const next = new Set([...c].flatMap((id) => heir(id) ?? []))
       return next.size === c.size && [...next].every((id) => c.has(id)) ? c : next
     })
-    const back = left.current
-    if (back && selectedId === back.instead && entries.some((e) => e.id === back.gone)) return (left.current = null), select(back.gone)
-    if (at >= 0 || !entries.length || (selectedId !== null && selectedId === unlisted)) return
-    const following = selectedId === null ? null : heir(selectedId)
+    if (!entries.length || (current !== null && (current === unlisted || entries.some((e) => e.id === current)))) return void (current !== selectedId && select(current))
+    const following = current === null ? undefined : heir(current)
     if (following) return select(following)
     const instead = entries[index].id
-    if (selectedId !== null) (left.current = { gone: selectedId, instead }), (movedAt.current = Date.now())
+    if (current !== null) (left.current = { gone: current, instead }), (movedAt.current = Date.now())
     select(instead)
-  }, [entries])
+  }, [entries, renamed])
+  useLayoutEffect(() => void (shown.current = selectedId === unlisted ? selectedId : (selected?.id ?? null)))
 
   /** The entries from the last one checked to `id`. */
   function span(id: string) {
@@ -103,6 +110,7 @@ export function useEntries(entries: Entry[], { unlisted, renamed }: { unlisted?:
       setChecked(new Set())
       lastAt.current = 0
       left.current = null
+      shown.current = null
     },
     movedAt,
   }

@@ -9,7 +9,7 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click }) => {
     if (text) await typeIn($('.palette-input input'), text, 70)
     await sleep(500)
   }
-  const marked = () => document.querySelectorAll('.task[data-marked]').length
+  const marked = () => document.querySelectorAll('.task[data-checked]').length
 
   await until('the list', () => $('.list-row'), 15000).catch(() => null)
   await press('G K', () => (keydown(document.body, 'g'), keydown(document.body, 'k')))

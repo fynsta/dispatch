@@ -93,7 +93,7 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick, pointAt, typeI
   await press('X', () => keydown(body, 'x'))
   await press('⇧J', () => keydown(body, 'J', { shiftKey: true }))
   await sleep(600)
-  seen.push(`picked: ${document.querySelectorAll('.task[data-marked]').length}, page says: ${$('.task-picked')?.textContent}`)
+  seen.push(`picked: ${document.querySelectorAll('.task[data-checked]').length}, page says: ${$('.task-picked')?.textContent}`)
   await press('E', () => keydown(body, 'e'))
   await until('the receipts task gone', () => !taskRow(/receipts/), 45000).catch(() => null)
   await sleep(900)

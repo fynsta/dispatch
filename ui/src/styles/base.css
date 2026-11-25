@@ -295,7 +295,7 @@ a {
 @media (forced-colors: active) {
   :is(.list-row, .task, .palette-item, .sidebar .item)[data-selected],
   .sidebar .item.on,
-  .list-row[data-checked],
+  :is(.list-row, .task)[data-checked],
   [role='option'][aria-selected='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;

@@ -9,8 +9,10 @@ import type { Task } from '../../../server/api/tasks.js'
 const task = (id: string) => taskEntry({ id, title: id } as Task)
 const tasks = (...ids: string[]) => ids.map(task)
 
-function listed(initial: Entry[], options?: { unlisted?: string }) {
-  return renderHook(({ entries, unlisted }) => useEntries(entries, { unlisted }), { initialProps: { entries: initial, ...options } })
+function listed(initial: Entry[], options?: { unlisted?: string; renamed?: Record<string, string> }) {
+  return renderHook(({ entries, unlisted, renamed }: { entries: Entry[]; unlisted?: string; renamed?: Record<string, string> }) => useEntries(entries, { unlisted, renamed }), {
+    initialProps: { entries: initial, ...options },
+  })
 }
 const ids = (list: Iterable<string>) => [...list].sort()
 
@@ -40,6 +42,13 @@ describe('useEntries', () => {
     expect(result.current.movedAt.current).toBeGreaterThan(0)
     rerender({ entries: tasks('a', 'b', 'c') })
     expect(result.current.selected?.id).toBe('task b')
+  })
+
+  it('follows an entry renamed, as one made gets the server’s id', () => {
+    const { result, rerender } = listed(tasks('new', 'b'))
+    expect(result.current.selected?.id).toBe('task new')
+    rerender({ entries: tasks('b', 'made'), renamed: { 'task new': 'task made' } })
+    expect(result.current.selected?.id).toBe('task made')
   })
 
   it('keeps an unlisted entry selected', () => {

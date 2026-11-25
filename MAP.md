@@ -158,7 +158,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   another time from one, picked with the editor's `DatePicker` and `TimePicker`; `times.ts` says when an event is (`eventTime`).
   `grid.tsx` is what the calendar's views and the day panel draw a day's hours with, `repeat.ts` says a repeat rule in words
   and `RepeatPicker.tsx` picks one, for events and tasks alike, and `answers.ts` lists an invitation's answers, with what cards, toasts and guest lists say of each. In `ui/src/tasks/`,
-  `TasksView.tsx` is Tasks, `TaskPage.tsx` the selected task's page, `taskActions.tsx` what changes tasks (and their types),
+  `TasksView.tsx` is Tasks, its list an entry list with `TaskRow.tsx` its rows, `TaskPage.tsx` the selected task's page, `taskActions.tsx` what changes tasks (and their types),
   `TaskPickers.tsx` and `QuickTask.tsx` what it opens, `TaskMenu.tsx` a task's menu wherever it shows, `DayTasks.tsx` tasks on
   the calendar's days and `TaskStrip.tsx` the strip above a conversation that has one.
 - `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` writes tasks, below it

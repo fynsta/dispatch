@@ -78,7 +78,7 @@
   color: var(--muted);
 }
 
-.task-group-block:first-child .task-group {
+.row-ghosts + .task-group {
   padding-top: var(--s2);
 }
 
@@ -118,7 +118,7 @@
 }
 
 .task[data-selected],
-.task[data-marked] {
+.task[data-checked] {
   background: var(--selected);
 }
 

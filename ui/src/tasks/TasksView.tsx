@@ -1,133 +1,30 @@
-import { ChevronDown, ChevronRight, ListChecks, Mail, Paperclip, Plus, Repeat, Star } from 'lucide-react'
-import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
 import { below, ContextMenu } from '../components/ContextMenu'
 import { Empty } from '../components/EmptyArt'
 import { useEmptied } from '../useEmptied'
-import { useRowMotion } from '../useRowMotion'
 import { useSettling } from './useSettling'
 import { useReorderDrag } from './useReorderDrag'
 import { t, tn } from '../i18n'
-import { clock, fixedDay } from '../times'
-import { timed } from '../../../server/tasks/due.ts'
-import { firstLineOf } from '../../../server/mail/markdown.ts'
-import { commandHeld, labelOf, titled, useKey } from '../keys'
-import { stepped, useSelectedInView } from '../listKeys'
-import { DueIcon, listStyle, Picked, TaskPage, TaskTools, Tick } from './TaskPage'
-import { dueDay, dueText, groupsOf, late, listName, reordered, repeatsOf, starrable, stepsOf, WAITING, type TaskGroup, type TaskMode } from './tasks'
+import { fixedDay } from '../times'
+import { labelOf, useKey } from '../keys'
+import { EntryList, type Between } from '../list/EntryList'
+import { taskEntry, taskId, tasksIn, type Entry } from '../list/entries'
+import { useEntries } from '../list/useEntries'
+import { listStyle, Picked, TaskPage, TaskTools } from './TaskPage'
+import { TaskRow, type RowDrag } from './TaskRow'
+import { groupsOf, listName, reordered, stepsOf, WAITING, type TaskGroup, type TaskMode } from './tasks'
 import type { TaskActions, TaskData } from './taskActions'
 import { onTasks, TaskMenu } from './TaskMenu'
 import { colorOf } from '../placing'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
-import { dayKey, startOfDay } from '../../../server/text/dates.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
-
-function TaskRow({
-  task,
-  steps,
-  lists,
-  accounts,
-  showList,
-  selected,
-  marked,
-  onSelect,
-  onOpen,
-  onToggle,
-  onStar,
-  onMenu,
-  drag = {},
-}: {
-  task: Task
-  steps: Task[]
-  lists: TaskList[]
-  accounts: Account[]
-  showList: boolean
-  selected: boolean
-  marked: boolean
-  onSelect: (how: 'one' | 'add' | 'range') => void
-  onOpen: () => void
-  onToggle: () => void
-  onStar: () => void
-  onMenu: (x: number, y: number) => void
-  drag?: RowDrag
-}) {
-  const key = useKey()
-  const list = lists.find((l) => l.id === task.list)
-  const now = new Date()
-  const today = dueDay(task)?.getTime() === startOfDay(now).getTime()
-  const doneSteps = steps.filter((s) => s.done).length
-  const line = firstLineOf(task.notes)
-  return (
-    <div
-      className="task"
-      role="option"
-      aria-selected={selected || marked}
-      data-selected={selected || undefined}
-      data-marked={marked || undefined}
-      data-done={task.done ? '' : undefined}
-      data-id={task.id}
-      data-over={drag.over}
-      data-dragging={drag.dragged || undefined}
-      onClick={(e) => onSelect(e.shiftKey ? 'range' : commandHeld(e) ? 'add' : 'one')}
-      onDoubleClick={onOpen}
-      onContextMenu={(e) => (e.preventDefault(), marked || onSelect('one'), onMenu(e.clientX, e.clientY))}
-      {...drag.handlers}
-    >
-      <Tick task={task} onToggle={onToggle} />
-      <span className="task-title">{task.title}</span>
-      {starrable([task], lists) && !task.done && (
-        <button className="task-row-star" aria-pressed={task.important} aria-label={t('Star')} title={titled(task.important ? t('Unstar') : t('Star'), key('task-important'))} onClick={(e) => (e.stopPropagation(), onStar())}>
-          <Star size={14} className={task.important ? 'star' : undefined} />
-        </button>
-      )}
-      {line && <span className="task-notes-line">{line}</span>}
-      <span className="task-about">
-        {task.done ? (
-          <span>{t('Done {when}', { when: dueText(dayKey(new Date(task.done)), now, { inSentence: true }) })}</span>
-        ) : (
-          task.due && (
-            <span className={['due', late(task, now) && 'late', today && !late(task, now) && 'today'].filter(Boolean).join(' ')}>
-              <DueIcon due={task.due} size={12} />
-              {today && timed(task) ? clock(new Date(task.due)) : dueText(task.due, now)}
-            </span>
-          )
-        )}
-        {showList && (
-          <span className="list-tag" style={listStyle(colorOf(list, accounts))}>
-            {listName(list, accounts)}
-          </span>
-        )}
-        {task.repeat && !task.done && (
-          <span title={repeatsOf(task, task.repeat)}>
-            <Repeat size={12} />
-          </span>
-        )}
-        {steps.length > 0 && (
-          <span title={t('Steps done')}>
-            <ListChecks size={12} />
-            {doneSteps}/{steps.length}
-          </span>
-        )}
-        {task.attachments.length > 0 && (
-          <span title={tn(task.attachments.length, '{n} file', '{n} files')}>
-            <Paperclip size={12} />
-          </span>
-        )}
-        {task.mail && (
-          <span className="from" title={task.mail.subject ?? undefined}>
-            <Mail size={12} />
-            {task.mail.subject || t('From mail')}
-          </span>
-        )}
-      </span>
-    </div>
-  )
-}
 
 export type TasksHandle = { act: (id: string) => boolean; show: (id: string) => void; setMode: (mode: TaskMode) => void; showList: (id: string | null) => void }
 
@@ -160,80 +57,47 @@ export const TasksView = forwardRef<
   }
 >(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onPerson }, ref) {
   const key = useKey()
-  const [selected, setSelected] = useState<string | null>(null)
-  const [marked, setMarked] = useState<Set<string>>(new Set())
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [listAt, setListAt] = useState<{ list: TaskList; x: number; y: number } | null>(null)
   const { dragging, row: dragRow } = useReorderDrag(actions.order)
   const titleField = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLDivElement | null>(null)
-  const ghosts = useRef<HTMLDivElement | null>(null)
   const all = useMemo(() => data?.tasks ?? [], [data])
   const lists = data?.lists ?? []
   const now = new Date()
   const { grouped, settling } = useSettling(all)
 
   const groups: TaskGroup[] = useMemo(() => groupsOf(mode, grouped, lists).filter((g) => mode !== 'lists' || !focus || g.key === focus), [mode, grouped, lists, focus])
-  useRowMotion(list, ghosts, groups)
-  const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(`${g.key}:later`) ? (g.later ?? []) : []), ...(unfolded.has(g.key) ? (g.done ?? []) : [])])
-  const pickedId = (selected && renamed?.[selected]) || selected
-  const at = rows.findIndex((t) => t.id === pickedId)
-  const picked = at >= 0 ? rows[at] : null
-  useEffect(() => {
-    if (renamed) setSelected((id) => (id && renamed[id]) ?? id)
-  }, [renamed])
-  const lastAt = useRef(0)
-  const left = useRef<{ gone: string; instead: string } | null>(null)
-  useEffect(() => {
-    if (left.current && pickedId === left.current.instead && rows.some((r) => r.id === left.current!.gone)) setSelected(left.current.gone)
-    else if (at >= 0) lastAt.current = at
-    else if (rows.length) {
-      const instead = rows[Math.min(lastAt.current, rows.length - 1)].id
-      left.current = pickedId ? { gone: pickedId, instead } : null
-      setSelected(instead)
-    }
-  }, [at, rows])
-  useSelectedInView(list, selected)
+  const shownOf = (g: TaskGroup) => ({ later: unfolded.has(`${g.key}:later`) ? (g.later ?? []) : [], done: unfolded.has(g.key) ? (g.done ?? []) : [] })
+  const rows = useMemo(() => groups.flatMap((g) => [...g.tasks, ...shownOf(g).later, ...shownOf(g).done]), [groups, unfolded])
+  const entries = useMemo(() => rows.map(taskEntry), [rows])
+  const renamedEntries = useMemo(() => Object.fromEntries(Object.entries(renamed ?? {}).map(([was, is]) => [taskId(was), taskId(is)])), [renamed])
+  const selection = useEntries(entries, { renamed: renamedEntries })
+  const { selected, selectedId, select, checked, check, clear } = selection
+  const picked = selected?.kind === 'task' ? selected.task : null
+  const at = selection.index
   const [shut, setShut] = useState(false)
-  useEffect(() => setShut(false), [pickedId])
+  useEffect(() => setShut(false), [selected?.id])
 
-  const chosen = marked.size ? rows.filter((r) => marked.has(r.id)) : picked ? [picked] : []
+  const chosen = tasksIn(selection.chosen)
   const withPickers: TaskActions = { ...actions, pickList: onPickList, openMail: onOpenMail }
-  useEffect(() => {
-    if ([...marked].some((id) => !rows.some((r) => r.id === id))) setMarked((m) => new Set([...m].filter((id) => rows.some((r) => r.id === id))))
-  }, [rows, marked])
 
-  const move = (by: number) => rows.length && setSelected(rows[stepped(Math.max(at, 0), by, rows.length)].id)
   const openPicked = () => (setShut(false), setTimeout(() => titleField.current?.focus()))
   function switchTo(next: TaskMode) {
     onMode(next)
     onFocus(null)
-    lastAt.current = 0
-    setSelected(null)
-    setMarked(new Set())
+    selection.reset()
   }
 
-  function pick(id: string, how: 'one' | 'add' | 'range') {
-    if (how === 'one') return setMarked(new Set()), setSelected(id)
-    const base = new Set(marked.size ? marked : picked ? [picked.id] : [])
-    if (how === 'add') base.has(id) ? base.delete(id) : base.add(id)
-    else {
-      const [from, to] = [Math.max(0, at), rows.findIndex((r) => r.id === id)].sort((a, b) => a - b)
-      for (const r of rows.slice(from, to + 1)) base.add(r.id)
-    }
-    setMarked(base)
-    setSelected(id)
+  function pick(id: string, range?: boolean) {
+    if (range === undefined) return clear(), select(id)
+    if (!checked.size && selected && selected.id !== id) check(selected.id)
+    check(id, range)
+    select(id)
   }
 
-  function pickOn(by: number) {
-    if (!picked) return move(by)
-    const next = rows[stepped(at, by, rows.length)]
-    setMarked((m) => new Set([...m, picked.id, next.id]))
-    setSelected(next.id)
-  }
-
-  const draggedTasks = dragging ? (marked.has(dragging.id) ? chosen : all.filter((t) => t.id === dragging.id)) : null
+  const draggedTasks = dragging ? (checked.has(taskId(dragging.id)) ? chosen : all.filter((t) => t.id === dragging.id)) : null
   const draggedIds = draggedTasks?.map((t) => t.id).join() ?? ''
   useEffect(() => onDragging(draggedTasks), [draggedIds])
 
@@ -262,21 +126,20 @@ export const TasksView = forwardRef<
       const task = picked
       switch (id) {
         case 'task-next':
-          return move(1), true
         case 'task-previous':
-          return move(-1), true
+          return selection.step(id === 'task-next' ? 1 : -1), true
         case 'task-open':
           openPicked()
           return Boolean(task)
         case 'task-select':
-          if (task) pick(task.id, 'add')
+          if (selected) check(selected.id)
           return Boolean(task)
         case 'task-select-next':
         case 'task-select-previous':
-          pickOn(id === 'task-select-next' ? 1 : -1)
+          selection.extend(id === 'task-select-next' ? 1 : -1)
           return true
         case 'task-select-all':
-          setMarked(new Set(rows.map((r) => r.id)))
+          selection.pickAll()
           return true
         case 'task-done':
         case 'task-due':
@@ -306,7 +169,7 @@ export const TasksView = forwardRef<
           actions.create(mode === 'lists' ? { list: task?.list ?? focus ?? undefined } : {})
           return true
         case 'task-close':
-          if (marked.size) return setMarked(new Set()), true
+          if (checked.size) return clear(), true
           if (shut || !picked) return false
           setShut(true)
           return true
@@ -324,8 +187,8 @@ export const TasksView = forwardRef<
     show(id) {
       const task = all.find((t) => t.id === id)
       if (task && !groups.some((g) => g.tasks.some((t) => t.id === id))) (onMode('lists'), onFocus(null))
-      setMarked(new Set())
-      setSelected(id)
+      clear()
+      select(taskId(id))
     },
     setMode: switchTo,
     showList(id) {
@@ -346,24 +209,67 @@ export const TasksView = forwardRef<
     : null
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)
   const cleared = useEmptied(`${mode} ${focus}`, shownCount, !data)
-  const row = (g: TaskGroup, task: Task, done = false) => (
-    <TaskRow
-      key={task.id}
-      task={settling.has(task.id) ? all.find((t) => t.id === task.id)! : task}
-      steps={stepsOf(all, task.id)}
-      lists={lists}
-      accounts={accounts}
-      showList={mode !== 'lists'}
-      selected={task.id === pickedId}
-      marked={marked.has(task.id)}
-      onSelect={(how) => pick(task.id, how)}
-      onOpen={() => (pick(task.id, 'one'), setShut(false), done || setTimeout(() => titleField.current?.focus()))}
-      onToggle={() => actions.toggleDone(task)}
-      onStar={() => actions.star([task], !task.important)}
-      onMenu={(x, y) => setMenu({ x, y })}
-      drag={done ? undefined : dragFor(g, task)}
-    />
+  // Where each task shown is: its group, and whether it is folded away until asked for.
+  const placeOf = new Map(
+    groups.flatMap((g) => [
+      ...g.tasks.map((task): [string, { g: TaskGroup; folded: boolean }] => [task.id, { g, folded: false }]),
+      ...[...shownOf(g).later, ...shownOf(g).done].map((task): [string, { g: TaskGroup; folded: boolean }] => [task.id, { g, folded: true }]),
+    ]),
   )
+  const row = (entry: Entry) => {
+    if (entry.kind !== 'task') return null
+    const { task, id } = entry
+    const { g, folded } = placeOf.get(task.id)!
+    return (
+      <TaskRow
+        id={id}
+        task={settling.has(task.id) ? all.find((t) => t.id === task.id)! : task}
+        steps={stepsOf(all, task.id)}
+        lists={lists}
+        accounts={accounts}
+        showList={mode !== 'lists'}
+        selected={id === selected?.id}
+        checked={checked.has(id)}
+        selecting={checked.size > 0}
+        onClick={() => pick(id)}
+        onCheck={(range) => pick(id, range)}
+        onOpen={() => (pick(id), setShut(false), folded || setTimeout(() => titleField.current?.focus()))}
+        onToggle={() => actions.toggleDone(task)}
+        onStar={() => actions.star([task], !task.important)}
+        onMenu={(x, y) => (checked.has(id) || pick(id), setMenu({ x, y }))}
+        drag={folded ? undefined : dragFor(g, task)}
+      />
+    )
+  }
+  const between = (key: string, node: ReactNode): Between[] => (node ? [{ key, between: node }] : [])
+  const items = groups.flatMap((g): (Entry | Between)[] => [
+    ...between(
+      `${g.key} heading`,
+      (groups.length > 1 || mode !== 'anytime') && (
+        <GroupHeading group={g} accounts={accounts} onMenu={g.list ? (x, y) => setListAt({ list: g.list!, x, y }) : undefined} onToday={() => actions.setDue(g.tasks, dayKey(now))} />
+      ),
+    ),
+    ...g.tasks.map(taskEntry),
+    ...between(
+      `${g.key} later`,
+      g.later && g.later.length > 0 && (
+        <Folded open={unfolded.has(`${g.key}:later`)} onFold={() => fold(`${g.key}:later`)}>
+          {tn(g.later.length, '{n} without a day, to plan in', '{n} without a day, to plan in')}
+        </Folded>
+      ),
+    ),
+    ...shownOf(g).later.map(taskEntry),
+    ...between(`${g.key} none`, !g.tasks.length && rows.length > 0 && mode === 'lists' && <div className="task-none muted">{t('Nothing to do here.')}</div>),
+    ...between(
+      `${g.key} done`,
+      g.done && g.done.length > 0 && (
+        <Folded open={unfolded.has(g.key)} onFold={() => fold(g.key)}>
+          {mode === 'today' ? tn(g.done.length, '{n} done today', '{n} done today') : tn(g.done.length, '{n} done', '{n} done')}
+        </Folded>
+      ),
+    ),
+    ...shownOf(g).done.map(taskEntry),
+  ])
 
   return (
     <div className="tasks-view">
@@ -374,54 +280,7 @@ export const TasksView = forwardRef<
         </div>
       ) : (
         <div className="tasks-body">
-          <div className="tasks-list" ref={list} role="listbox" aria-label={t('Tasks')} aria-multiselectable>
-            <div className="row-ghosts" ref={ghosts} aria-hidden />
-            {groups.map((g) => (
-              <div key={g.key} className="task-group-block">
-                {(groups.length > 1 || mode !== 'anytime') && (
-                  <div className={g.late ? 'task-group late' : 'task-group'} onContextMenu={g.list ? (e) => (e.preventDefault(), setListAt({ list: g.list!, x: e.clientX, y: e.clientY })) : undefined}>
-                    {g.list ? (
-                      <span className="list-tag" style={listStyle(colorOf(g.list, accounts))}>
-                        {listName(g.list, accounts)}
-                      </span>
-                    ) : (
-                      g.label
-                    )}{' '}
-                    <span className="muted">{g.detail ?? (g.tasks.length || '')}</span>
-                    {g.list?.waiting ? (
-                      <span className="muted" title={t(WAITING)}>
-                        {' '}
-                        {t('changes waiting')}
-                      </span>
-                    ) : (
-                      g.list?.error && <span className="danger" title={g.list.error}> {t('could not be fetched')}</span>
-                    )}
-                    {g.key === 'overdue' && ' '}
-                    {g.key === 'overdue' && (
-                      <button className="link task-group-action" onClick={() => actions.setDue(g.tasks, dayKey(now))}>
-                        {t('Move all to today')}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {g.tasks.map((task) => row(g, task))}
-                {g.later && g.later.length > 0 && (
-                  <button className="task-folded" aria-expanded={unfolded.has(`${g.key}:later`)} onClick={() => fold(`${g.key}:later`)}>
-                    {unfolded.has(`${g.key}:later`) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                    {tn(g.later.length, '{n} without a day, to plan in', '{n} without a day, to plan in')}
-                  </button>
-                )}
-                {unfolded.has(`${g.key}:later`) && g.later?.map((task) => row(g, task, true))}
-                {!g.tasks.length && rows.length > 0 && mode === 'lists' && <div className="task-none muted">{t('Nothing to do here.')}</div>}
-                {g.done && g.done.length > 0 && (
-                  <button className="task-folded" aria-expanded={unfolded.has(g.key)} onClick={() => fold(g.key)}>
-                    {unfolded.has(g.key) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                    {mode === 'today' ? tn(g.done.length, '{n} done today', '{n} done today') : tn(g.done.length, '{n} done', '{n} done')}
-                  </button>
-                )}
-                {unfolded.has(g.key) && g.done?.map((task) => row(g, task, true))}
-              </div>
-            ))}
+          <EntryList className="tasks-list" listRef={list} items={items} row={row} selectedId={selected?.id} label={t('Tasks')} multiselectable motion={groups}>
             {!shownCount && !rows.length && (
               <Empty
                 kind="tasks"
@@ -435,13 +294,13 @@ export const TasksView = forwardRef<
                 {cleared && mode === 'today' ? t('All done for today.') : t(EMPTY[mode])}
               </Empty>
             )}
-          </div>
+          </EntryList>
           {sash && <Sash label="tasks" sizes="before" {...sash} />}
           {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
           {menu && <TaskMenu {...menu} tasks={chosen} lists={lists} actions={withPickers} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
-            {chosen.length > 0 && !(shut && !marked.size) && (
-              <TaskTools tasks={chosen} lists={lists} actions={withPickers} onClose={() => (marked.size ? setMarked(new Set()) : setShut(true))} />
+            {chosen.length > 0 && !(shut && !checked.size) && (
+              <TaskTools tasks={chosen} lists={lists} actions={withPickers} onClose={() => (checked.size ? clear() : setShut(true))} />
             )}
             {chosen.length > 1 ? (
               <Picked tasks={chosen} />
@@ -454,3 +313,43 @@ export const TasksView = forwardRef<
     </div>
   )
 })
+
+/** A group's heading: its day or list, how many it holds, and for overdue tasks a button to move them all to today. */
+function GroupHeading({ group: g, accounts, onMenu, onToday }: { group: TaskGroup; accounts: Account[]; onMenu?: (x: number, y: number) => void; onToday: () => void }) {
+  return (
+    <div className={g.late ? 'task-group late' : 'task-group'} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(e.clientX, e.clientY)))}>
+      {g.list ? (
+        <span className="list-tag" style={listStyle(colorOf(g.list, accounts))}>
+          {listName(g.list, accounts)}
+        </span>
+      ) : (
+        g.label
+      )}{' '}
+      <span className="muted">{g.detail ?? (g.tasks.length || '')}</span>
+      {g.list?.waiting ? (
+        <span className="muted" title={t(WAITING)}>
+          {' '}
+          {t('changes waiting')}
+        </span>
+      ) : (
+        g.list?.error && <span className="danger" title={g.list.error}> {t('could not be fetched')}</span>
+      )}
+      {g.key === 'overdue' && ' '}
+      {g.key === 'overdue' && (
+        <button className="link task-group-action" onClick={onToday}>
+          {t('Move all to today')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** The button that shows or hides a group's later or done tasks. */
+function Folded({ open, onFold, children }: { open: boolean; onFold: () => void; children: ReactNode }) {
+  return (
+    <button className="task-folded" aria-expanded={open} onClick={onFold}>
+      {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+      {children}
+    </button>
+  )
+}
