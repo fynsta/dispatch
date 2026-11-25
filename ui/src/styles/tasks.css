@@ -78,10 +78,6 @@
   color: var(--muted);
 }
 
-.row-ghosts + .task-group {
-  padding-top: var(--s2);
-}
-
 .task-group .muted {
   font-weight: 400;
 }
