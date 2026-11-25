@@ -448,6 +448,7 @@ export function flush(accountId: string): Promise<number> {
 }
 
 function probe() {
+  if (!database()) return
   for (const account of offline()) retry(account).catch(() => {})
 }
 

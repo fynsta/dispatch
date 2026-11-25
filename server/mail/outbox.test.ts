@@ -139,6 +139,18 @@ describe('what waits, kept with the copy', () => {
     cache.open(copy)
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read'])
   })
+
+  it('tries nothing again while the copy is closed', () => {
+    scheduler.stopAll()
+    vi.useFakeTimers()
+    try {
+      outbox.start(() => {})
+      cache.close()
+      expect(() => vi.advanceTimersByTime(30_000)).not.toThrow()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('while the server answers', () => {
