@@ -27,7 +27,7 @@ export default defineConfig({
           environment: 'jsdom',
           setupFiles: ['test/ui-setup.ts'],
           fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] },
-          ...(process.env.CI ? { testTimeout: 60_000, retry: 1 } : { testTimeout: 8000 }),
+          testTimeout: process.env.CI ? 60_000 : 8000,
         },
       },
       {
