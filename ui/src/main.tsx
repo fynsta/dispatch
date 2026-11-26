@@ -5,7 +5,10 @@ import { draftWindow, menubarWindow, openSession } from './api'
 import { App } from './App'
 import { ComposeWindow } from './compose/ComposeWindow'
 import { MenuBar } from './menubar/MenuBar'
+import { logUncaught } from './uncaught'
 import './styles.css'
+
+logUncaught(window)
 
 if (draftWindow || menubarWindow) document.getElementById('splash')?.remove()
 

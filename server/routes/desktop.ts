@@ -14,7 +14,10 @@ import { bugReport } from '../system/report.ts'
 import { clamp } from '../numbers.ts'
 import { refusal } from '../refusal.ts'
 import { attachmentAt, needsApp, type Context } from './shared.ts'
+import * as log from '../log.ts'
 import type { App } from '../api/desktop.js'
+
+const LOGGED_MOST = 4000
 
 export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, unreadCounts, withSplitMail, withTaskMail }: Context) {
   const windows = new Map()
@@ -99,6 +102,10 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
 
   const mailApp = async () => (desktop?.mailApp ? ((await desktop.mailApp.isDefault()) ? 'default' : 'other') : null)
   app.get('/api/bug-report', (req, res) => res.json(bugReport()))
+  app.post('/api/window-error', (req, res) => {
+    log.error('window: uncaught', { message: String(req.body.message).slice(0, LOGGED_MOST), stack: String(req.body.stack ?? '').slice(0, LOGGED_MOST) })
+    res.json({})
+  })
 
   app.get('/api/desktop', async (req, res) =>
     res.json({

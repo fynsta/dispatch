@@ -117,6 +117,8 @@ export type Routes = {
   'GET /api/desktop': { answer: Desktop }
   // A bug-report draft: recipient and subject, `about` (build and system), and the newest part of the log.
   'GET /api/bug-report': { answer: Pick<Draft, 'to' | 'subject' | 'attachments'> & { about: string } }
+  // An error the window didn't catch, written to the log.
+  'POST /api/window-error': { body: { message: string; stack?: string }; answer: {} }
   // The message the front window is reading, for Handoff; without a message, nothing is offered.
   'POST /api/reading': { body: { accountId?: string; messageId?: string | null }; answer: {} }
   // The mail list the front window shows, or null while it shows none; new mail in it is marked `onScreen`.
