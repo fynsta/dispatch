@@ -78,7 +78,7 @@ function Main() {
   const screen = useScreen()
   const looking = useView()
   const {
-    accounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, bodies, conversations, settings,
+    accounts, defaultSendingAccount, refreshAccounts, folders, refreshFolders, nameOf, roleOf, bodies, conversations, settings,
     saveSettings, k, desktop, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
@@ -125,7 +125,7 @@ function Main() {
   const peopleOn = sectionOn(settings, 'people')
   const sections = sectionsOn(settings)
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
-  const writingAccount = () => mailAccountOf(view) ?? accounts?.[0]?.id
+  const writingAccount = () => mailAccountOf(view) ?? defaultSendingAccount
 
   const nav = useNavigation({ together, calendar, sections, besideList, openSection: history.openSection })
   const { searching, searchFor, cycleInbox, inboxFor, openAlone, openMail } = nav
@@ -136,7 +136,7 @@ function Main() {
     composing, closed, shownConversation, refreshTemplates, editDraft, showDraft, openWindow, writeTo, replyFromNotification,
     send, sendLater, editScheduled,
   } = composer
-  const { arrived, lone, openLink } = useLinks({ composer, calendar, tasks, nav })
+  const { arrived, lone, openLink } = useLinks({ composer, calendar, tasks, nav, writingAccount })
 
   const files = useMailFiles({ reader, images })
   const { look, importFolder, pickImport, exportFolder } = files

@@ -94,7 +94,7 @@ describe('where a link goes', () => {
     a2: [folder('INBOX', 'inbox'), folder('[Gmail]/Sent Mail', 'sent'), folder('Projects/Acme'), folder('Receipts')],
   }
   const identities: Record<string, Identity[]> = { a2: [{ name: 'Team', email: 'team@work.com', source: 'google' }] }
-  const resolve = (url: string, current?: string) => resolveLink(parseLink(url) as AppLink, { accounts, folders, identities, current })
+  const resolve = (url: string, writingAccount = 'a1') => resolveLink(parseLink(url) as AppLink, { accounts, folders, identities, writingAccount })
 
   it('writes from the account shown', () => {
     expect(resolve('dispatch://compose?to=anna@example.com')).toEqual({ compose: { accountId: 'a1', mail: { ...mail, to: 'anna@example.com' } } })

@@ -28,6 +28,7 @@ export const PORTABLE = [
   'notifications',
   'spellcheck',
   'nudges',
+  'defaultSendingAccount',
   'undoSend',
   'feeds',
   'feedsBehind',

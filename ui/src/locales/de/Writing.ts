@@ -1,5 +1,6 @@
 export default {
   Writing: 'Schreiben',
+  'Default sending account': 'Standardkonto zum Senden',
   'Check spelling as you type': 'Rechtschreibung beim Tippen prüfen',
   'Check recipients before sending': 'Empfänger vor dem Senden prüfen',
   'No signature': 'Keine Signatur',

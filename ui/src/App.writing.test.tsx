@@ -32,6 +32,15 @@ describe('writing', () => {
     expect(field('From')).toHaveValue('a2')
   })
 
+  it('composes from the default sending account across inboxes', async () => {
+    const server = twoAccounts()
+    server.settings = { defaultSendingAccount: 'a2' }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET settings')).toHaveLength(1))
+    press('c')
+    expect(field('From')).toHaveValue('a2')
+  })
+
   it('ignores the keys while the composer is open', async () => {
     const server = await start()
     press('c')

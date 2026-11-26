@@ -118,15 +118,12 @@ function foldersNamed(folders: Folder[], name: string) {
 
 export function resolveLink(
   link: AppLink,
-  { accounts, folders, identities, current }: { accounts: Account[]; folders: Record<string, Folder[]>; identities: Record<string, Identity[]>; current?: string },
+  { accounts, folders, identities, writingAccount }: { accounts: Account[]; folders: Record<string, Folder[]>; identities: Record<string, Identity[]>; writingAccount?: string },
 ): LinkTarget {
   if (link.action === 'calendar' || link.action === 'event') return { calendar: link }
   if (link.action === 'tasks' || link.action === 'task') return { tasks: link }
   if (link.action === 'compose') {
-    if (!link.from) {
-      const accountId = current ?? accounts[0]?.id
-      return accountId ? { compose: { accountId, mail: link.mail } } : { error: t('Add an account to write from.') }
-    }
+    if (!link.from) return writingAccount ? { compose: { accountId: writingAccount, mail: link.mail } } : { error: t('Add an account to write from.') }
     const sender = senderNamed(accounts, identities, link.from)
     if (sender) return { compose: { accountId: sender.account.id, ...(sender.from && { from: sender.from }), mail: link.mail } }
     return { error: t('There is no account or address {name} to write from.', { name: link.from }) }

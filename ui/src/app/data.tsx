@@ -19,6 +19,7 @@ import { ownBy } from '../../../server/text/addresses.ts'
 import type { KeptDraft, Outbox } from '../../../server/api/compose.js'
 import type { Reminder, Scheduled } from '../../../server/api/later.js'
 import type { Settings } from '../../../server/api/settings.js'
+import { defaultSendingAccountOf } from '../../../server/accounts/sending.ts'
 import type { Desktop } from '../../../server/api/desktop.js'
 
 export type Counts = {
@@ -34,6 +35,7 @@ export type Data = Counts & {
   accounts: Account[] | null
   accountIds: string | null
   accountOf: (id?: string | null) => Account | undefined
+  defaultSendingAccount: string | undefined
   setAccounts: Dispatch<SetStateAction<Account[] | null>>
   refreshAccounts: () => Promise<void>
   folders: Record<string, Folder[]>
@@ -113,6 +115,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const k = useCallback((id: string) => keymap[id]?.[0], [keymap])
   const accountOrder = settings.sidebar?.accounts
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
+  const defaultSendingAccount = defaultSendingAccountOf(unordered ?? [], settings.defaultSendingAccount)?.id
   useWindowLooks(settings)
   useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
 
@@ -269,13 +272,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const data: Data = useMemo(
     () => ({
-      accounts, accountIds, accountOf, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
+      accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
       bodies, conversations, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
       scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, notifySent, notifyAfter, clearToast,
     }),
     [
-      accounts, accountIds, accountOf, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
+      accounts, accountIds, accountOf, defaultSendingAccount, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
       settingsLoaded, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
       draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
       refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, clearToast,

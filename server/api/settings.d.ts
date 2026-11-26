@@ -91,6 +91,8 @@ export type Settings = {
    * 90 unless set, at most `keepMail`; 0 keeps none.
    */
   keepOriginals?: number
+  /** The account new mail is written from outside an account's own mailbox (Settings → Writing); the first account added unless set. */
+  defaultSendingAccount?: string
   /** Seconds after Send that Z can take a message back; 5 unless set. */
   undoSend?: number
   /** Whether feeds show in the sidebar and palette and are fetched (Settings → Feeds). The server always reports a value, set or not. */

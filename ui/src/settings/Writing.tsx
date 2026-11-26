@@ -10,6 +10,8 @@ import type { SectionEntry } from './sections'
 import type { Settings, Snippet } from '../../../server/api/settings.js'
 import type { TemplateInfo } from '../../../server/api/compose.js'
 import type { VoiceState } from '../../../server/api/voice.js'
+import type { Account } from '../../../server/api/accounts.js'
+import { accountName } from '../../../server/accounts/names.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { snippetName } from '../../../server/mail/snippetnames.ts'
 import { filesOf } from '../compose/largest'
@@ -20,6 +22,7 @@ export const writingSection: SectionEntry = {
   label: phrase('Writing'),
   icon: PenLine,
   find: [
+    { label: phrase('Default sending account'), also: 'sender from new mail compose write' },
     { label: phrase('Undo send'), also: 'seconds delay' },
     { label: phrase('Check spelling as you type'), also: 'spellcheck' },
     { label: phrase('Check recipients before sending'), also: 'nudges reply all mailing list typo mistyped outsider external warn' },
@@ -34,13 +37,15 @@ const cleaned = (snippets: Snippet[]): Snippet[] =>
 
 type Props = {
   settings: Settings
+  accounts: Account[]
+  defaultSendingAccount: string | undefined
   templates: TemplateInfo[]
   onSave: (changes: Partial<Settings>) => void
   onTemplates: (templates: TemplateInfo[]) => void
   onVoice?: (voice: VoiceState) => void
 }
 
-export function WritingSettings({ settings, templates, onSave, onTemplates, onVoice }: Props) {
+export function WritingSettings({ settings, accounts, defaultSendingAccount, templates, onSave, onTemplates, onVoice }: Props) {
   const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
   useSavedOnClose(snippets, cleaned, (after) => onSave({ snippets: after }))
 
@@ -51,6 +56,14 @@ export function WritingSettings({ settings, templates, onSave, onTemplates, onVo
       <h2>{t('Writing')}</h2>
 
       <Group>
+        {accounts.length > 1 && defaultSendingAccount && (
+          <Choice
+            label={t('Default sending account')}
+            value={defaultSendingAccount}
+            options={accounts.map((a) => [a.id, accountName(a)])}
+            onChange={(defaultSendingAccount) => onSave({ defaultSendingAccount })}
+          />
+        )}
         <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={(spellcheck) => onSave({ spellcheck })} />
         <Switch label={t('Check recipients before sending')} checked={settings.nudges !== false} onChange={(nudges) => onSave({ nudges })} />
         <Choice

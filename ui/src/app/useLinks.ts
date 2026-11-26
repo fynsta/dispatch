@@ -3,7 +3,7 @@ import { focusedWindow } from '../api'
 import { t } from '../i18n'
 import { parseLink, resolveLink } from '../links'
 import { sectionOn } from '../../../server/sections.ts'
-import { mailAccountOf, offNotice, sectionOf } from './sections'
+import { offNotice, sectionOf } from './sections'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -13,15 +13,16 @@ import type { useCompose } from './useCompose'
 import type { useNavigation } from './useNavigation'
 import type { useTasks } from './useTasks'
 
-export function useLinks({ composer, calendar, tasks, nav }: {
+export function useLinks({ composer, calendar, tasks, nav, writingAccount }: {
   composer: Pick<ReturnType<typeof useCompose>, 'composing' | 'writeLink'>
   calendar: Pick<ReturnType<typeof useCalendar>, 'openLink'>
   tasks: Pick<ReturnType<typeof useTasks>, 'openLink'>
   nav: Pick<ReturnType<typeof useNavigation>, 'searchFor' | 'closeSearch' | 'openMail'>
+  writingAccount: () => string | undefined
 }) {
   const { accounts, folders, identities, settings, notify } = useData()
   const { setOverlay } = useScreen()
-  const { view, setView } = useView()
+  const { setView } = useView()
   const { openThread, setReading } = useList()
   const [arrived, setArrived] = useState(!focusedWindow)
   const [lone, setLone] = useState(false)
@@ -38,7 +39,7 @@ export function useLinks({ composer, calendar, tasks, nav }: {
     setArrived(true)
     const link = parseLink(url)
     if (!link) return notify(t('Dispatch does not know the link {url}.', { url }), false, 6000)
-    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: mailAccountOf(view) })
+    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, writingAccount: writingAccount() })
     if ('error' in target) return notify(target.error, false, 6000)
     if ('compose' in target) return composer.writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     const to = 'calendar' in target ? 'calendar' : 'tasks' in target ? 'tasks' : 'view' in target ? sectionOf(target.view) : 'mail'

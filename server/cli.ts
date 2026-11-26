@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { senderNamed } from './system/dispatchLinks.ts'
+import { defaultSendingAccountOf } from './accounts/sending.ts'
 import { addDays, dayKey, isDay, onDay, startOfDay } from './text/dates.ts'
 import { dueDayKey } from './tasks/due.ts'
 import { formatPerson } from './text/addresses.ts'
@@ -190,12 +191,14 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
     return { filename: basename(path), contentType: TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream', content: content.toString('base64'), size: content.length }
   })
   const accounts = await call('GET /api/accounts')
+  const settings = await call('GET /api/settings')
   const named = one(options, 'account')
-  const sender = named ? senderNamed(accounts, await call('GET /api/identities'), named) : accounts[0] && { account: accounts[0] }
+  const byDefault = defaultSendingAccountOf(accounts, settings.defaultSendingAccount)
+  const sender = named ? senderNamed(accounts, await call('GET /api/identities'), named) : byDefault && { account: byDefault }
   if (!sender) throw new Refused(named ? `Dispatch has no account or address ${named} to send from.` : 'Dispatch has no account to send from.')
   const draft = { accountId: sender.account.id, ...(sender.from && { from: sender.from }), to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
   if (one(options, 'now')) return report(await call('POST /api/send', draft), out, err, one(options, 'json'))
-  const seconds = (await call('GET /api/settings')).undoSend ?? 5
+  const seconds = settings.undoSend ?? 5
   const id = randomUUID()
   const waiting = new AbortController()
   const takeBack = () => call('POST /api/unschedule', { id }).then(() => err('Sending undone.\n'), () => err('It has gone already.\n'))

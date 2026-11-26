@@ -249,7 +249,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { tasks, people, calendar, booking } = scope
   const { templates, refreshTemplates, setTemplates } = scope.composer
   const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
-  const { settings, desktop, setSettings, saveSettings, identities, bodies, refreshAccounts, refreshFolders, refreshUnread } = scope.data
+  const { settings, desktop, setSettings, saveSettings, identities, bodies, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
   const { overlay, setOverlay, openSettings } = scope.screen
   const { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection } = scope.settingsOps
   const { refresh } = scope.list
@@ -307,6 +307,8 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'writing' && (
             <WritingSettings
               settings={settings}
+              accounts={accounts}
+              defaultSendingAccount={defaultSendingAccount}
               templates={templates}
               onSave={saveSettings}
               onTemplates={setTemplates}

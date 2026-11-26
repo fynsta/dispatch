@@ -8,10 +8,12 @@ import type { TemplateInfo } from '../../../server/api/compose.js'
 
 const accounts = [{ id: 'a', kind: 'password' as const, name: 'Anna', email: 'anna@example.com' }]
 
-function setup(settings: Settings = {}, templates: TemplateInfo[] = []) {
+const two = [...accounts, { id: 'b', kind: 'password' as const, name: 'Work', email: 'anna@work.example' }]
+
+function setup(settings: Settings = {}, templates: TemplateInfo[] = [], added = accounts) {
   const onSave = vi.fn()
   const onTemplates = vi.fn()
-  const view = render(<WritingSettings settings={settings} templates={templates} onSave={onSave} onTemplates={onTemplates} />)
+  const view = render(<WritingSettings settings={settings} accounts={added} defaultSendingAccount={settings.defaultSendingAccount ?? added[0].id} templates={templates} onSave={onSave} onTemplates={onTemplates} />)
   return { onSave, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
 }
 
@@ -104,6 +106,18 @@ describe('WritingSettings', () => {
     expect(nudges).toBeChecked()
     await user.click(nudges)
     expect(onSave).toHaveBeenCalledWith({ nudges: false })
+  })
+
+  it('picks the default sending account', async () => {
+    const { onSave, user } = setup({}, [], two)
+    expect(screen.getByRole('radio', { name: 'anna@example.com' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'anna@work.example' }))
+    expect(onSave).toHaveBeenCalledWith({ defaultSendingAccount: 'b' })
+  })
+
+  it('offers no default sending account with one account', () => {
+    setup()
+    expect(screen.queryByText('Default sending account')).toBeNull()
   })
 
   it('shows spelling off where it was turned off', () => {
