@@ -43,15 +43,23 @@ window.demo = (() => {
     await sleep(hold)
   }
 
-  async function press(label, fire) {
+  function showKey(label) {
     key.textContent = label
     key.style.opacity = 1
+  }
+  const hideKey = () => (key.style.opacity = 0)
+
+  async function press(label, fire) {
+    showKey(label)
     await sleep(350)
     fire()
     await sleep(700)
-    key.style.opacity = 0
+    hideKey()
     await sleep(250)
   }
+
+  const isDark = () => matchMedia('(prefers-color-scheme: dark)').matches
+  const between = ([fromX, fromY], [toX, toY], share) => [fromX + (toX - fromX) * share, fromY + (toY - fromY) * share]
 
   const realm = (node) => (node.ownerDocument ?? node).defaultView ?? window
   const keydown = (target, k, modifiers = {}) => target.dispatchEvent(new (realm(target).KeyboardEvent)('keydown', { key: k, bubbles: true, cancelable: true, ...modifiers }))
@@ -157,13 +165,13 @@ window.demo = (() => {
     const { label, ...modifiers } = hold
     if (!el) throw new Error('Nothing to click')
     await pointAt(el)
-    if (label) (key.textContent = label), (key.style.opacity = 1), await sleep(400)
+    if (label) showKey(label), await sleep(400)
     const { at, pressed } = await pressOn(el, modifiers)
     if (pressed) el.focus?.({ focusVisible: false })
     if (Object.keys(modifiers).length) el.dispatchEvent(new (realm(el).MouseEvent)('click', at))
     else el.click()
     await sleep(500)
-    if (label) key.style.opacity = 0
+    if (label) hideKey()
     pointer.style.opacity = 0
   }
 
@@ -183,16 +191,16 @@ window.demo = (() => {
     const stops = Array.isArray(dx) ? dx : [dx]
     let at = [0, 0]
     const fire = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x + at[0], clientY: y + at[1], ...modifiers }))
-    if (label) (key.textContent = label), (key.style.opacity = 1)
+    if (label) showKey(label)
     const moving = pointer.style.transition
     pointer.style.transition = 'transform .12s'
     pointer.style.transform = 'scale(.85)'
     fire('pointerdown')
     for (const stop of stops) {
-      const [fromX, fromY] = at
-      const toY = stops.length > 1 ? 0 : dy
+      const from = at
+      const to = [stop, stops.length > 1 ? 0 : dy]
       for (let step = 1; step <= 30; step++) {
-        at = [fromX + ((stop - fromX) * step) / 30, fromY + ((toY - fromY) * step) / 30]
+        at = between(from, to, step / 30)
         fire('pointermove')
         pointerTo(x + at[0], y + at[1])
         await sleep(25)
@@ -200,7 +208,7 @@ window.demo = (() => {
       if (stops.length > 1) await sleep(500)
     }
     fire('pointerup')
-    if (label) key.style.opacity = 0
+    if (label) hideKey()
     pointer.style.transform = ''
     await sleep(400)
     pointer.style.transition = moving
@@ -214,9 +222,9 @@ window.demo = (() => {
     send('dragEnter', points[0])
     let at = points[0]
     for (const point of end === 'leave' ? [...points, [innerWidth + 20, points.at(-1)[1]]] : points) {
-      const [fromX, fromY] = at
+      const from = at
       for (let step = 1; step <= 20; step++) {
-        at = [fromX + ((point[0] - fromX) * step) / 20, fromY + ((point[1] - fromY) * step) / 20]
+        at = between(from, point, step / 20)
         send('dragOver', at)
         placePointer(...at)
         await sleep(25)
@@ -297,7 +305,7 @@ window.demo = (() => {
   }
 
   async function showWindow(id, { left, top, width, height }) {
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches
+    const dark = isDark()
     const frame = document.createElement('div')
     frame.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;display:flex;flex-direction:column;border-radius:11px;overflow:hidden;pointer-events:auto;box-shadow:0 0 0 1px ${dark ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.18)'},0 22px 70px rgba(0,0,0,.45);opacity:0;transform:scale(.96);transition:opacity .25s,transform .25s`
     const bar = document.createElement('div')
@@ -334,7 +342,7 @@ window.demo = (() => {
 
   function showNotification({ id, title, subtitle, body, icon, actions = [] }) {
     notified.push({ title, subtitle, body, actions })
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches
+    const dark = isDark()
     const banner = document.createElement('div')
     banner.style.cssText = `display:flex;gap:10px;padding:12px 14px;border-radius:16px;backdrop-filter:blur(30px);background:${dark ? 'rgba(48,52,56,.86)' : 'rgba(246,246,246,.88)'};color:${dark ? '#f2f4f6' : '#1d1d1f'};box-shadow:0 0 0 1px ${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'},0 10px 30px rgba(0,0,0,.25);font-size:13px;line-height:1.3;opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s`
     const escaped = (value) => value.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)

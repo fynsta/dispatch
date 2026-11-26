@@ -5,7 +5,7 @@ import { t, tn } from '../i18n'
 import { dayText, lengthText, weekdayName } from '../times'
 import { useCalled } from '../useCalled'
 import { Action } from '../components/Action'
-import { Choice, Group, Hint, Switch } from '../components/Controls'
+import { Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
@@ -30,9 +30,46 @@ export const bookingSection: SectionEntry = {
   ],
 }
 
-const today = () => {
+const LENGTHS = [15, 20, 30, 45, 60, 90, 120]
+
+type Range = [string, string]
+type DaysOff = { from: string; to: string }
+
+const justToday = (): DaysOff => {
   const day = dayKey(new Date())
   return { from: day, to: day }
+}
+
+const noticeText = (minutes: number) => (minutes === 0 ? t('None') : minutes < 1440 ? tn(minutes / 60, '{n} hour', '{n} hours') : tn(minutes / 1440, '{n} day', '{n} days'))
+
+type Where = 'none' | 'meeting' | 'place'
+const whereOf = (place: string): Where => (place === 'meeting' ? 'meeting' : place ? 'place' : 'none')
+const placeFor = (where: Where, place: string) => (where === 'meeting' ? 'meeting' : where === 'none' ? '' : whereOf(place) === 'place' ? place : ' ')
+
+function WeekdayHours({ day, ranges, onChange }: { day: number; ranges: Range[]; onChange: (ranges: Range[]) => void }) {
+  const setRange = (i: number, range: Range) => onChange(ranges.map((r, j) => (j === i ? range : r)))
+  return (
+    <div className="booking-day">
+      <label className="check">
+        <input type="checkbox" checked={ranges.length > 0} onChange={(e) => onChange(e.target.checked ? DEFAULTS.hours[1] : [])} />
+        {weekdayName(day)}
+      </label>
+      <div className="booking-ranges">
+        {!ranges.length && <span className="muted small">{t('Not offered')}</span>}
+        {ranges.map(([from, to], i) => (
+          <span key={i} className="booking-range">
+            <TimePicker label={t('From')} value={from} onChange={(time) => setRange(i, [time, to])} />
+            –
+            <TimePicker label={t('Until')} value={to} onChange={(time) => setRange(i, [from, time])} />
+            {ranges.length > 1 && <Action className="small" icon={<Trash2 size={13} />} label={t('Remove')} onClick={() => onChange(ranges.filter((_, j) => j !== i))} />}
+          </span>
+        ))}
+        {ranges.length > 0 && (
+          <Action className="small" icon={<Plus size={13} />} label={t('Add hours on {day}', { day: weekdayName(day) })} tip={t('Add hours')} onClick={() => onChange([...ranges, ['13:00', '17:00']])} />
+        )}
+      </div>
+    </div>
+  )
 }
 
 export function BookingSettings({ calendars, accounts, onCopy }: { calendars: CalendarInfo[]; accounts: Account[]; onCopy: (url: string) => void }) {
@@ -40,7 +77,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
   const [writable, setWritable] = useState<CalendarInfo[]>([])
   const [error, setError] = useState<string | null>(null)
   const [renewing, setRenewing] = useState(false)
-  const [dayOff, setDayOff] = useState(today)
+  const [dayOff, setDayOff] = useState(justToday)
   const weekStart = useWeekStart()
 
   const reload = () =>
@@ -76,14 +113,20 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     reload()
   }
 
-  const setHours = (day: number, ranges: [string, string][]) => save({ hours: { ...s.hours, [day]: ranges } })
-  const lengths = [15, 20, 30, 45, 60, 90, 120]
-  const counts = (c: CalendarInfo) => s.busy?.[c.id] ?? !c.hidden
-  function setCounts(c: CalendarInfo, on: boolean) {
+  const countsAsBusy = (c: CalendarInfo) => s.busy?.[c.id] ?? !c.hidden
+  function setCountsAsBusy(c: CalendarInfo, on: boolean) {
     const busy = { ...s.busy }
     if (on === !c.hidden) delete busy[c.id]
     else busy[c.id] = on
     save({ busy })
+  }
+  function toggleLength(n: number) {
+    const next = s.lengths.includes(n) ? s.lengths.filter((l) => l !== n) : [...s.lengths, n].sort((a, b) => a - b)
+    if (next.length) save({ lengths: next })
+  }
+  function addDaysOff() {
+    save({ daysOff: [...s.daysOff, dayOff].sort((a, b) => a.from.localeCompare(b.from)) })
+    setDayOff(justToday())
   }
 
   return (
@@ -106,49 +149,15 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       </Group>
 
       <Group title={t('When')}>
-        {Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7).map((day) => {
-          const ranges = s.hours[day] ?? []
-          return (
-            <div key={day} className="booking-day">
-              <label className="check">
-                <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setHours(day, e.target.checked ? DEFAULTS.hours[1] : [])} />
-                {weekdayName(day)}
-              </label>
-              <div className="booking-ranges">
-                {!ranges.length && <span className="muted small">{t('Not offered')}</span>}
-                {ranges.map(([from, to], i) => (
-                  <span key={i} className="booking-range">
-                    <TimePicker label={t('From')} value={from} onChange={(time) => setHours(day, ranges.map((r, j) => (j === i ? [time, r[1]] : r)))} />
-                    –
-                    <TimePicker label={t('Until')} value={to} onChange={(time) => setHours(day, ranges.map((r, j) => (j === i ? [r[0], time] : r)))} />
-                    {ranges.length > 1 && (
-                      <Action className="small" icon={<Trash2 size={13} />} label={t('Remove')} onClick={() => setHours(day, ranges.filter((_, j) => j !== i))} />
-                    )}
-                  </span>
-                ))}
-                {ranges.length > 0 && (
-                  <Action className="small" icon={<Plus size={13} />} label={t('Add hours on {day}', { day: weekdayName(day) })} tip={t('Add hours')} onClick={() => setHours(day, [...ranges, ['13:00', '17:00']])} />
-                )}
-              </div>
-            </div>
-          )
-        })}
-        <Choice
-          label={t('Notice')}
-          value={s.notice}
-          options={[0, 60, 120, 240, 1440, 2880].map((n) => [n, n === 0 ? t('None') : n < 1440 ? tn(n / 60, '{n} hour', '{n} hours') : tn(n / 1440, '{n} day', '{n} days')] as [number, string])}
-          onChange={(notice) => save({ notice })}
-        />
-        <Choice
-          label={t('How far ahead')}
-          value={s.ahead}
-          options={[7, 14, 21, 28, 42, 63].map((n) => [n, tn(n / 7, '{n} week', '{n} weeks')] as [number, string])}
-          onChange={(ahead) => save({ ahead })}
-        />
+        {Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7).map((day) => (
+          <WeekdayHours key={day} day={day} ranges={s.hours[day] ?? []} onChange={(ranges) => save({ hours: { ...s.hours, [day]: ranges } })} />
+        ))}
+        <Choice label={t('Notice')} value={s.notice} options={[0, 60, 120, 240, 1440, 2880].map((n) => [n, noticeText(n)])} onChange={(notice) => save({ notice })} />
+        <Choice label={t('How far ahead')} value={s.ahead} options={[7, 14, 21, 28, 42, 63].map((n) => [n, tn(n / 7, '{n} week', '{n} weeks')])} onChange={(ahead) => save({ ahead })} />
         <Choice
           label={t('At most a day')}
           value={s.perDay ?? 0}
-          options={[[0, t('No limit')] as [number, string], ...[1, 2, 3, 4, 6].map((n) => [n, tn(n, '{n} booking', '{n} bookings')] as [number, string])]}
+          options={[0, 1, 2, 3, 4, 6].map((n) => [n, n ? tn(n, '{n} booking', '{n} bookings') : t('No limit')])}
           onChange={(perDay) => save({ perDay: perDay || null })}
         />
       </Group>
@@ -156,7 +165,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       <Group title={t('Days off')} hint={t('For days your calendar doesn’t show as busy, such as holidays.')}>
         {s.daysOff.map((d, i) => (
           <div key={`${d.from}${d.to}`} className="booking-day-off">
-            <span>{d.from === d.to ? offDay(d.from) : `${offDay(d.from)} – ${offDay(d.to)}`}</span>
+            <span>{daysOffText(d)}</span>
             <Action className="small" icon={<Trash2 size={13} />} label={t('Remove')} onClick={() => save({ daysOff: s.daysOff.filter((_, j) => j !== i) })} />
           </div>
         ))}
@@ -165,44 +174,20 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
           <DatePicker label={t('First day off')} value={dayOff.from} onChange={(from) => setDayOff({ from, to: dayOff.to >= from ? dayOff.to : from })} />
           –
           <DatePicker label={t('Last day off')} value={dayOff.to} min={dayOff.from} onChange={(to) => setDayOff({ ...dayOff, to })} />
-          <button className="settings-card-add" onClick={() => (save({ daysOff: [...s.daysOff, dayOff].sort((a, b) => a.from.localeCompare(b.from)) }), setDayOff(today()))}>
+          <button className="settings-card-add" onClick={addDaysOff}>
             <Plus size={15} /> {t('Add days off')}
           </button>
         </div>
       </Group>
 
       <Group title={t('How long')}>
-        <div className="stacked">
-          <span>{t('Lengths offered')}</span>
-          <div className="choice" role="group" aria-label={t('Lengths offered')}>
-            {lengths.map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="checkbox"
-                aria-checked={s.lengths.includes(n)}
-                data-label={lengthText(n)}
-                onClick={() => {
-                  const next = s.lengths.includes(n) ? s.lengths.filter((l) => l !== n) : [...s.lengths, n].sort((a, b) => a - b)
-                  if (next.length) save({ lengths: next })
-                }}
-              >
-                {lengthText(n)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Choice
-          label={t('Kept free before and after')}
-          value={s.gap}
-          options={[0, 5, 10, 15, 30].map((n) => [n, n ? tn(n, '{n} minute', '{n} minutes') : t('None')] as [number, string])}
-          onChange={(gap) => save({ gap })}
-        />
+        <ChoiceToggles label={t('Lengths offered')} checked={s.lengths} options={LENGTHS.map((n) => [n, lengthText(n)])} onToggle={toggleLength} />
+        <Choice label={t('Kept free before and after')} value={s.gap} options={[0, 5, 10, 15, 30].map((n) => [n, n ? tn(n, '{n} minute', '{n} minutes') : t('None')])} onChange={(gap) => save({ gap })} />
       </Group>
 
       <Group title={t('Busy in')}>
         {calendars.map((c) => (
-          <Switch key={c.id} label={calendarName(c, accounts)} checked={counts(c)} onChange={(on) => setCounts(c, on)} />
+          <Switch key={c.id} label={calendarName(c, accounts)} checked={countsAsBusy(c)} onChange={(on) => setCountsAsBusy(c, on)} />
         ))}
         {!calendars.length && <p className="settings-card-empty">{t('No calendars shown yet.')}</p>}
       </Group>
@@ -227,15 +212,15 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             <Hint>{t('{name} is the name of whoever books.')}</Hint>
             <Choice
               label={t('Where')}
-              value={s.place === 'meeting' ? 'meeting' : s.place ? 'place' : 'none'}
+              value={whereOf(s.place)}
               options={[
                 ['none', t('Nowhere in particular')],
                 ['meeting', t('A Meet or Teams link')],
                 ['place', t('A place')],
               ]}
-              onChange={(where) => save({ place: where === 'meeting' ? 'meeting' : where === 'place' ? s.place && s.place !== 'meeting' ? s.place : ' ' : '' })}
+              onChange={(where) => save({ place: placeFor(where, s.place) })}
             />
-            {s.place && s.place !== 'meeting' && (
+            {whereOf(s.place) === 'place' && (
               <input aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => save({ place: e.target.value.trim() || ' ' })} />
             )}
             <label className="stacked">
@@ -265,3 +250,4 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
 }
 
 const offDay = (day: string) => dayText(dayOf(day))
+const daysOffText = ({ from, to }: DaysOff) => (from === to ? offDay(from) : `${offDay(from)} – ${offDay(to)}`)

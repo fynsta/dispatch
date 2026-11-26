@@ -4,7 +4,7 @@ async ({ sleep, $, keydown, say, click, until }) => {
   await sleep(800)
   $('#settings-reading').click()
   const option = (text) => until(text, () => [...document.querySelectorAll('[role="radio"]')].find((b) => b.textContent === text))
-  const pill = (button) => {
+  const placement = (button) => {
     const p = button.parentElement.querySelector('.choice-pill').getBoundingClientRect()
     const b = button.getBoundingClientRect()
     const group = button.parentElement.getBoundingClientRect()
@@ -12,18 +12,18 @@ async ({ sleep, $, keydown, say, click, until }) => {
   }
   const archives = await option('Archives it')
   archives.scrollIntoView({ block: 'center' })
-  seen.push(pill(await option('Leaves the message in the inbox')))
+  seen.push(placement(await option('Leaves the message in the inbox')))
   await say('Picking the other value slides the highlight over', 1500)
   await click(archives)
   await sleep(600)
-  seen.push(pill(archives))
+  seen.push(placement(archives))
   const keeps = await option('Leaves the message in the inbox')
   await click(keeps)
   await sleep(600)
-  seen.push(pill(keeps))
+  seen.push(placement(keeps))
   await click(await option('Oldest first'))
   await sleep(600)
-  seen.push(pill(await option('Oldest first')))
+  seen.push(placement(await option('Oldest first')))
   await sleep(800)
   return seen
 }

@@ -5,7 +5,9 @@ import { useMeasured } from '../useMeasured'
 
 const asMenu = (options: [unknown, string][]) => options.length > 5 || options.reduce((n, [, text]) => n + text.length, 0) > 44
 
-export function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+type Choosing<T> = { value: T; options: [T, string][]; onChange: (value: T) => void }
+
+export function Choice<T extends string | number>({ label, value, options, onChange }: Choosing<T> & { label: string }) {
   const id = useId()
   return (
     <div className="stacked inline">
@@ -31,14 +33,12 @@ const placePill = (group: HTMLElement) => {
     delete group.dataset.pill
     return
   }
-  group.style.setProperty('--pill-left', `${checked.offsetLeft}px`)
-  group.style.setProperty('--pill-top', `${checked.offsetTop}px`)
-  group.style.setProperty('--pill-width', `${checked.offsetWidth}px`)
-  group.style.setProperty('--pill-height', `${checked.offsetHeight}px`)
+  const box = { left: checked.offsetLeft, top: checked.offsetTop, width: checked.offsetWidth, height: checked.offsetHeight }
+  for (const [side, px] of Object.entries(box)) group.style.setProperty(`--pill-${side}`, `${px}px`)
   group.dataset.pill = ''
 }
 
-export function ChoiceButtons<T extends string | number>({ label, labelledBy, value, options, onChange }: { label?: string; labelledBy?: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+export function ChoiceButtons<T extends string | number>({ label, labelledBy, value, options, onChange }: Choosing<T> & { label?: string; labelledBy?: string }) {
   const group = useRef<HTMLDivElement>(null)
   useMeasured(group, placePill, [value, options])
   return (
@@ -49,6 +49,22 @@ export function ChoiceButtons<T extends string | number>({ label, labelledBy, va
           {text}
         </button>
       ))}
+    </div>
+  )
+}
+
+export function ChoiceToggles<T extends string | number>({ label, checked, options, onToggle }: { label: string; checked: T[]; options: [T, string][]; onToggle: (value: T) => void }) {
+  const id = useId()
+  return (
+    <div className="stacked">
+      <span id={id}>{label}</span>
+      <div className="choice" role="group" aria-labelledby={id}>
+        {options.map(([option, text]) => (
+          <button key={option} type="button" role="checkbox" aria-checked={checked.includes(option)} data-label={text} onClick={() => onToggle(option)}>
+            {text}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

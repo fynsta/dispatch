@@ -7,7 +7,7 @@ import { calendarName } from './calendar'
 import { NEEDS_SERVER } from './BookingSettings'
 import type { Account } from '../../../server/api/accounts.js'
 import { t } from '../i18n'
-import { clock, dayText, keptDay, lengthText } from '../times'
+import { clock, dayText, keptDay, lengthText, type Span } from '../times'
 import { ChoiceButtons, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
@@ -40,7 +40,7 @@ export function Availability({
   const [accounts, setAccounts] = useState<Account[]>([])
   const [calendar, setCalendar] = useState<string | null>(null)
   const [times, setTimes] = useState<FreeTimes | null>(null)
-  const [left, setLeft] = useState<Set<string>>(new Set())
+  const [leftOut, setLeftOut] = useState<Set<string>>(new Set())
   const [asText, setAsText] = useState(false)
   const { busy, error, setError, run } = useWork()
 
@@ -74,10 +74,10 @@ export function Availability({
   }, [times])
 
   const freeOn = (key: string) => (times?.free ?? []).filter((x) => dayKey(new Date(x.start)) === key)
-  const offered = days.filter((d) => freeOn(d.key).length && !left.has(d.key))
+  const offered = days.filter((d) => freeOn(d.key).length && !leftOut.has(d.key))
 
-  function toggle(key: string) {
-    setLeft((was) => {
+  function toggleDay(key: string) {
+    setLeftOut((was) => {
       const next = new Set(was)
       if (next.has(key)) next.delete(key)
       else next.add(key)
@@ -89,12 +89,8 @@ export function Availability({
     if (!offered.length || busy) return
     run(async () => {
       const link = await call('POST /api/booking/links', { length, days: offered.map((d) => d.key), to, calendar })
-      const lines = [copying && !asText ? link.url : `${t('Pick a time that suits you:')} ${link.url}`]
-      if (asText) {
-        const next = offered.slice(0, 3).map((d) => freeOn(d.key)[0])
-        lines.push('', ...next.map((slot) => `- ${timeRange(slot.start, slot.end)}`))
-      }
-      onInsert(lines.join('\n'), link)
+      const slots = asText ? offered.slice(0, 3).map((d) => freeOn(d.key)[0]) : []
+      onInsert(bookingText(link.url, { bare: copying && !asText, slots }), link)
     })
   }
 
@@ -104,16 +100,19 @@ export function Availability({
   }
 
   const span = until - from
-  const place = (start: number, end: number, day: number) => {
+  const onBar = (start: number, end: number, day: number) => {
     const left = Math.max(0, ((start - day) / 60_000 - from) / span)
     const right = Math.min(1, ((end - day) / 60_000 - from) / span)
     return right > left ? { left: `${left * 100}%`, width: `${(right - left) * 100}%` } : null
   }
+  const busyOnBar = (busy: Span, day: number) =>
+    busy.allDay ? (onDay({ start: busy.start, end: busy.end ?? busy.start }, new Date(day)) ? WHOLE_BAR : null) : onBar(Date.parse(busy.start), Date.parse(busy.end ?? busy.start), day)
+  const title = copying ? t('Get a booking link') : t('Share availability')
 
   return (
-    <Dialog className="sheet availability" label={copying ? t('Get a booking link') : t('Share availability')} onClose={onClose} onKeyDown={onKeyDown}>
+    <Dialog className="sheet availability" label={title} onClose={onClose} onKeyDown={onKeyDown}>
       <h2>
-        <CalendarClock size={16} /> {copying ? t('Get a booking link') : t('Share availability')}
+        <CalendarClock size={16} /> {title}
       </h2>
       {copying && <p className="muted small">{t('Booked once, then closed, and gone after two weeks if nobody books.')}</p>}
       {lengths && lengths.length > 1 && (
@@ -134,7 +133,7 @@ export function Availability({
       <div className="availability-days" aria-busy={!times || undefined}>
         {days.map((d) => {
           const free = freeOn(d.key)
-          const out = left.has(d.key)
+          const out = leftOut.has(d.key)
           return (
             <button
               key={d.key}
@@ -143,17 +142,16 @@ export function Availability({
               disabled={!free.length}
               aria-pressed={free.length ? !out : undefined}
               title={free.length ? (out ? t('Offer this day') : t('Leave this day out')) : t('Nothing free')}
-              onClick={() => toggle(d.key)}
+              onClick={() => toggleDay(d.key)}
             >
               <span className="availability-date">{dayText(new Date(d.start))}</span>
               <span className="availability-bar">
                 {free.map((x) => {
-                  const at = place(Date.parse(x.start), Date.parse(x.end), d.start)
+                  const at = onBar(Date.parse(x.start), Date.parse(x.end), d.start)
                   return at && <i key={x.start} className="free" style={at} />
                 })}
                 {(times?.busy ?? []).map((b, i) => {
-                  if (b.allDay) return onDay({ start: b.start, end: b.end ?? b.start }, new Date(d.start)) ? <i key={i} className="busy" style={{ left: 0, width: '100%' }} /> : null
-                  const at = place(Date.parse(b.start), Date.parse(b.end ?? b.start), d.start)
+                  const at = busyOnBar(b, d.start)
                   return at && <i key={i} className="busy" style={at} />
                 })}
               </span>
@@ -181,4 +179,11 @@ export function Availability({
   )
 }
 
-const timeRange = (start: string, end: string) => t('{day}, {time}', { day: keptDay(new Date(start)), time: `${clock(new Date(start))} – ${clock(new Date(end))}` })
+const WHOLE_BAR = { left: 0, width: '100%' }
+
+const keptRange = (start: string, end: string) => t('{day}, {time}', { day: keptDay(new Date(start)), time: `${clock(new Date(start))} – ${clock(new Date(end))}` })
+
+function bookingText(url: string, { bare, slots }: { bare: boolean; slots: { start: string; end: string }[] }) {
+  const link = bare ? url : `${t('Pick a time that suits you:')} ${url}`
+  return slots.length ? [link, '', ...slots.map((slot) => `- ${keptRange(slot.start, slot.end)}`)].join('\n') : link
+}
