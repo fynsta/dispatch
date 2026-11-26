@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { useMeasured } from '../useMeasured'
 
 const asMenu = (options: [unknown, string][]) => options.length > 5 || options.reduce((n, [, text]) => n + text.length, 0) > 44
 
@@ -18,14 +19,36 @@ export function Choice<T extends string | number>({ label, value, options, onCha
           ))}
         </select>
       ) : (
-        <div className="choice" role="radiogroup" aria-labelledby={id}>
-          {options.map(([option, text]) => (
-            <button key={option} type="button" role="radio" aria-checked={option === value} onClick={() => onChange(option)}>
-              {text}
-            </button>
-          ))}
-        </div>
+        <ChoiceButtons labelledBy={id} value={value} options={options} onChange={onChange} />
       )}
+    </div>
+  )
+}
+
+const placePill = (group: HTMLElement) => {
+  const checked = group.querySelector<HTMLElement>('[aria-checked="true"]')
+  if (!checked) {
+    delete group.dataset.pill
+    return
+  }
+  group.style.setProperty('--pill-left', `${checked.offsetLeft}px`)
+  group.style.setProperty('--pill-top', `${checked.offsetTop}px`)
+  group.style.setProperty('--pill-width', `${checked.offsetWidth}px`)
+  group.style.setProperty('--pill-height', `${checked.offsetHeight}px`)
+  group.dataset.pill = ''
+}
+
+export function ChoiceButtons<T extends string | number>({ label, labelledBy, value, options, onChange }: { label?: string; labelledBy?: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+  const group = useRef<HTMLDivElement>(null)
+  useMeasured(group, placePill, [value, options])
+  return (
+    <div ref={group} className="choice choice-slides" role="radiogroup" aria-label={label} aria-labelledby={labelledBy}>
+      <span className="choice-pill" />
+      {options.map(([option, text]) => (
+        <button key={option} type="button" role="radio" aria-checked={option === value} data-label={text} onClick={() => onChange(option)}>
+          {text}
+        </button>
+      ))}
     </div>
   )
 }

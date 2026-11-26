@@ -159,7 +159,7 @@ window.demo = (() => {
     await pointAt(el)
     if (label) (key.textContent = label), (key.style.opacity = 1), await sleep(400)
     const { at, pressed } = await pressOn(el, modifiers)
-    if (pressed) el.focus?.()
+    if (pressed) el.focus?.({ focusVisible: false })
     if (Object.keys(modifiers).length) el.dispatchEvent(new (realm(el).MouseEvent)('click', at))
     else el.click()
     await sleep(500)

@@ -181,6 +181,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
                 type="button"
                 role="checkbox"
                 aria-checked={s.lengths.includes(n)}
+                data-label={lengthText(n)}
                 onClick={() => {
                   const next = s.lengths.includes(n) ? s.lengths.filter((l) => l !== n) : [...s.lengths, n].sort((a, b) => a - b)
                   if (next.length) save({ lengths: next })

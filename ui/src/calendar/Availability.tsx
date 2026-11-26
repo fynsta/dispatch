@@ -8,7 +8,7 @@ import { NEEDS_SERVER } from './BookingSettings'
 import type { Account } from '../../../server/api/accounts.js'
 import { t } from '../i18n'
 import { clock, dayText, keptDay, lengthText } from '../times'
-import { Switch } from '../components/Controls'
+import { ChoiceButtons, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
@@ -117,13 +117,7 @@ export function Availability({
       </h2>
       {copying && <p className="muted small">{t('Booked once, then closed, and gone after two weeks if nobody books.')}</p>}
       {lengths && lengths.length > 1 && (
-        <div className="choice" role="radiogroup" aria-label={t('How long')}>
-          {lengths.map((n) => (
-            <button key={n} type="button" role="radio" aria-checked={n === length} onClick={() => setLength(n)}>
-              {lengthText(n)}
-            </button>
-          ))}
-        </div>
+        <ChoiceButtons label={t('How long')} value={length} options={lengths.map((n) => [n, lengthText(n)])} onChange={setLength} />
       )}
       {calendars.length > 1 && (
         <label className="availability-calendar">
