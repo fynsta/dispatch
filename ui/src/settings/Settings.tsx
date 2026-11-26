@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { SheetSearch } from '../components/SheetSearch'
 import { t } from '../i18n'
@@ -19,6 +19,18 @@ export function findSettings(query: string, settings: Settings = {}): Entry[] {
   if (!query.trim()) return []
   const shown = INDEX.filter((e) => !e.when || e.when(settings))
   return rank(shown, query, (e) => ({ name: t(e.label), group: sectionLabel(e), also: `${e.label} ${e.also ?? ''}` })).map((f) => f.item)
+}
+
+const settingLabelled = (page: HTMLElement, label: string) =>
+  [...page.querySelectorAll<HTMLElement>('h2, h3, span, label')].find((el) => el.textContent?.trim() === label)
+
+function centreIn(scroller: HTMLElement, target: HTMLElement) {
+  scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - (scroller.clientHeight - target.offsetHeight) / 2
+}
+
+function flashFound(target: HTMLElement) {
+  target.classList.add('found')
+  setTimeout(() => target.classList.remove('found'), 1600)
 }
 
 export function SettingsWindow({
@@ -44,19 +56,22 @@ export function SettingsWindow({
   const found = findSettings(query, settings).filter((e) => !hidden.includes(e.section))
   const sections = SECTIONS.filter((s) => !hidden.includes(s.id))
   const groups = GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => !hidden.includes(s.id)) }))
+  const [seeking, setSeeking] = useState<string>()
 
   function open(entry: Entry) {
     setQuery('')
     onSection(entry.section)
-    const text = t(entry.label)
-    setTimeout(() => {
-      const target = [...(panel.current?.querySelectorAll<HTMLElement>('h2, h3, span, label') ?? [])].find((el) => el.textContent?.trim() === text)
-      if (!target) return
-      target.scrollIntoView?.({ block: 'center' })
-      target.classList.add('found')
-      setTimeout(() => target.classList.remove('found'), 1600)
-    }, 50)
+    setSeeking(t(entry.label))
   }
+
+  useLayoutEffect(() => {
+    const body = panel.current
+    const target = body && seeking ? settingLabelled(body, seeking) : undefined
+    if (!body || !target) return
+    setSeeking(undefined)
+    centreIn(body, target)
+    flashFound(target)
+  }, [seeking, section, children])
 
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()

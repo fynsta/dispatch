@@ -139,6 +139,17 @@ describe('Settings search', () => {
     expect(onSection).toHaveBeenCalledWith('appearance')
   })
 
+  it('scrolls only the panel to a found setting, before it paints', () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const { rerender } = render(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'theme' } })
+    fireEvent.click(screen.getByRole('button', { name: /Theme/ }))
+    rerender(<SettingsWindow section="appearance" settings={{}} onSection={() => {}} onClose={() => {}}><label>Theme</label></SettingsWindow>)
+    expect(screen.getByText('Theme', { selector: 'label' })).toHaveClass('found')
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
   it('leaves out a hidden section from the results', () => {
     const { rerender } = render(<SettingsWindow section="general" settings={{}} hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.queryByRole('tab', { name: 'Booking' })).toBeNull()
