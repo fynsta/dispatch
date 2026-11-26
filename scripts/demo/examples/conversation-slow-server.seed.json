@@ -1,0 +1,65 @@
+{
+  "account": {
+    "kind": "google",
+    "name": "Mila Krause",
+    "email": "mila@gmail.com"
+  },
+  "messages": [
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nthe Q3 numbers are in. Let me know what you think.\n\nJonas",
+      "minutesAgo": 20,
+      "seen": true
+    },
+    {
+      "from": "Anna Schmidt <anna@test.local>",
+      "subject": "Lunch on Friday?",
+      "text": "Hi Mila,\n\nshall we try the new place by the river?\n\nAnna",
+      "minutesAgo": 50,
+      "seen": true
+    },
+    {
+      "from": "Paul Becker <paul@test.local>",
+      "subject": "Offsite agenda",
+      "text": "Hi Mila,\n\nI put a first draft of the agenda in the shared folder.\n\nPaul",
+      "minutesAgo": 80,
+      "seen": true
+    },
+    {
+      "from": "Sara Klein <sara@test.local>",
+      "subject": "Invoice 2026-114",
+      "text": "Hi Mila,\n\nplease find the invoice for November attached below.\n\nSara",
+      "minutesAgo": 110,
+      "seen": true
+    },
+    {
+      "from": "Tom Wagner <tom@test.local>",
+      "subject": "Train tickets",
+      "text": "Hi Mila,\n\nI booked the 9:12 to Hamburg for both of us.\n\nTom",
+      "minutesAgo": 140,
+      "seen": true
+    },
+    {
+      "from": "Eva Richter <eva@test.local>",
+      "subject": "Feedback on the slides",
+      "text": "Hi Mila,\n\ntwo small notes on slide 4, otherwise good to go.\n\nEva",
+      "minutesAgo": 170,
+      "seen": true
+    },
+    {
+      "from": "Lena Vogel <notifications@code.example>",
+      "subject": "Re: [northwind/editor] Let mouse buttons be bound to commands (#412)",
+      "messageId": "<northwind/editor/issues/412/9921@code.example>",
+      "inReplyTo": "<northwind/editor/issues/412@code.example>",
+      "references": "<northwind/editor/issues/412@code.example>",
+      "thread": "412",
+      "headers": [
+        "List-ID: northwind/editor <editor.northwind.code.example>"
+      ],
+      "html": "<p><strong>lenavogel</strong> left a comment</p><p>Still wanted, two years on. A side button for Go Back would be enough for me.</p>",
+      "text": "lenavogel left a comment\n\nStill wanted, two years on. A side button for Go Back would be enough for me.",
+      "minutesAgo": 600
+    }
+  ]
+}

@@ -20,6 +20,8 @@ export const isCopied = (accountId: string, path = 'INBOX') => Boolean(folder(ac
 
 export const allCopied = (accountId: string, paths: string[]) => paths.length > 0 && paths.every((path) => isCopied(accountId, path))
 
+export const syncedSince = (accountId: string, paths: string[], date: string) => paths.every((path) => (folder(accountId, path)?.synced ?? '') > date)
+
 export function folderList(accountId: string): Folder[] | null {
   const row = database()?.prepare('SELECT folders FROM lists WHERE account = ?').get(accountId) as { folders: string } | undefined
   return row ? JSON.parse(row.folders) : null

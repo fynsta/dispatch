@@ -119,6 +119,17 @@ describe('a change the server announces, on a host without CONDSTORE', () => {
   })
 })
 
+describe('a folder STATUS shows unchanged', () => {
+  it('counts as synced then', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    host.add('INBOX', [{ subject: 'A', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    vi.advanceTimersByTime(60_000)
+    await sync.soon(account, 'INBOX')
+    expect(cached.folder(account.id, 'INBOX').synced).toBe(new Date().toISOString())
+  })
+})
+
 describe('a folder whose messages are the same as the last sync saw', () => {
   const searches = () => host.called('search').filter((c) => c.args[0].all)
 

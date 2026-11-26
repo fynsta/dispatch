@@ -92,6 +92,12 @@ export async function restOf(threads: Conversation[], only = (t: Conversation) =
 
 const FLAGS = Object.fromEntries(Object.entries(FLAG_FIELDS).map(([flag, field]) => [field, flag])) as Record<'seen' | 'starred', Flag>
 
+function keptWhole(accountId: string, folders: string[], of: ConversationOf) {
+  if (!cached.allCopied(accountId, folders)) return null
+  const kept = cachePages.conversation(accountId, folders, of)
+  return answeringMissing(kept).every((reply) => cached.syncedSince(accountId, folders, reply.date)) ? kept : null
+}
+
 function mailSource(account: MailAccount): Source {
   return {
     id: account.id,
@@ -136,11 +142,7 @@ function mailSource(account: MailAccount): Source {
     },
     async conversation(path: string, { threadId, ids }: ConversationOf) {
       const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
-      if (cached.allCopied(account.id, folders)) {
-        const kept = cachePages.conversation(account.id, folders, { threadId, ids })
-        if (!answeringMissing(kept).length) return kept
-      }
-      return finding.conversation(account, path, { threadId, ids })
+      return keptWhole(account.id, folders, { threadId, ids }) ?? finding.conversation(account, path, { threadId, ids })
     },
     async inFolder(path: string, { threadId, ids }: ConversationOf) {
       if (cached.isOpen() && cached.isCopied(account.id, path))

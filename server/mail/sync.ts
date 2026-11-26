@@ -125,7 +125,10 @@ function releaseWhenIdle(syncer: Syncer) {
 async function sync(run: Run) {
   const { account, syncer, path } = run
   syncer.hangUps = 0
-  if (!syncer.heard.delete(path) && !wantingAny(run) && (await unchanged(run))) return 0
+  if (!syncer.heard.delete(path) && !wantingAny(run) && (await unchanged(run))) {
+    cache.markSynced(account.id, path)
+    return 0
+  }
   const client = await connection(run)
   const folder = await selected(client, path, cached.folder(account.id, path))
   alive(run)

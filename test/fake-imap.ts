@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
 import addressparser from 'nodemailer/lib/addressparser'
 
 const hosts = new Map()
@@ -132,6 +133,7 @@ export class FakeHost {
     this.lateExists = 0
     // Gmail takes a while to index a stored message: a header search misses it, a search by X-GM-MSGID finds it.
     this.slowIndex = false
+    this.searchDelay = 0
     this.checkLogin = null
     this.rights = null
     this.namespaces = undefined
@@ -416,6 +418,7 @@ export class FakeImapFlow extends EventEmitter {
 
   async search(query, options = {}) {
     this.record('search', query, options)
+    if (this.host.searchDelay) await delay(this.host.searchDelay)
     return this.host
       .messages(this.mailbox.path)
       .map((m, i) => ({ m, seq: i + 1 }))

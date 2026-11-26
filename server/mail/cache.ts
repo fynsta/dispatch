@@ -175,6 +175,10 @@ export function saveFolder(accountId: string, path: string, { uidvalidity = null
   ).run(accountId, path, uidvalidity, modseq, complete ? 1 : 0, new Date().toISOString(), uidnext, flagsChecked)
 }
 
+export function markSynced(accountId: string, path: string) {
+  db?.prepare('UPDATE folders SET synced = ? WHERE account = ? AND path = ?').run(new Date().toISOString(), accountId, path)
+}
+
 export function dropFolder(accountId: string, path: string) {
   if (!db) return
   inTransaction((db) => {

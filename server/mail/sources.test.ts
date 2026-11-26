@@ -398,16 +398,25 @@ describe('the rest of a conversation the list has not loaded', () => {
 })
 
 describe('a conversation', () => {
-  it('asks the server when the copy lacks a message a reply answers', async () => {
+  it('asks the server when a reply came after the copy was synced', async () => {
     host.add('INBOX', [
       { subject: 'Budget', messageId: '<a@example.com>' },
       { subject: 'Re: Budget', messageId: '<c@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>' },
     ])
-    kept(2, { messageId: '<c@example.com>', parents: ['<a@example.com>'] })
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
     cache.saveFolderList(account.id, [{ path: 'INBOX', role: 'inbox' }])
+    kept(2, { messageId: '<c@example.com>', parents: ['<a@example.com>'], date: new Date(Date.now() + 60_000).toISOString() })
     const found = await sourceOf(account.id).conversation('INBOX', { threadId: null, ids: ['<c@example.com>', '<a@example.com>'] })
     expect(found.map((m) => m.messageId)).toEqual(['<a@example.com>', '<c@example.com>'])
+  })
+
+  it('stays in the copy when what a reply answers never came', async () => {
+    kept(1, { messageId: '<c@example.com>', parents: ['<issue@github.example>'] })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    cache.saveFolderList(account.id, [{ path: 'INBOX', role: 'inbox' }])
+    host.down = true
+    const found = await sourceOf(account.id).conversation('INBOX', { threadId: null, ids: ['<c@example.com>'] })
+    expect(found.map((m) => m.messageId)).toEqual(['<c@example.com>'])
   })
 })
 
