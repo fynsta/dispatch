@@ -485,7 +485,7 @@ describe('labels', () => {
     await start()
     press('j')
     press('l')
-    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail has labels. V moves conversations to a folder.'))
+    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail and Outlook have labels. V moves conversations to a folder.'))
   })
 
   it('does not toggle a star, read or undo again for a key held down', async () => {
@@ -518,6 +518,104 @@ describe('labels', () => {
     await start(server)
     press('j')
     press('l')
-    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail has labels. W moves conversations to a folder.'))
+    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail and Outlook have labels. W moves conversations to a folder.'))
+  })
+})
+
+describe('Outlook labels', () => {
+  const outlook = { ...account('m1', 'me@outlook.example', 'Me'), kind: 'microsoft' as const }
+  function categorised() {
+    const server = new FakeServer({
+      accounts: [outlook],
+      mail: [
+        mail({ accountId: 'm1', subject: 'Flights to Lisbon', messageId: '<fl@test>', from: anna, labels: ['Travel'], date: day(8) }),
+        mail({ accountId: 'm1', subject: 'Lunch?', messageId: '<lunch@test>', from: ben, labels: [], date: day(9) }),
+        mail({ accountId: 'm1', folder: 'Archive', subject: 'Hotel in Porto', messageId: '<porto@test>', from: anna, labels: ['Travel'], date: day(4) }),
+      ],
+    })
+    server.folders.m1 = [
+      { path: 'INBOX', name: 'Inbox', role: 'inbox' },
+      { path: 'Archive', name: 'Archive', role: 'archive' },
+      { path: 'Travel', name: 'Travel', role: null },
+    ]
+    server.labels.m1 = [
+      { name: 'Travel', color: '#4a86e8' },
+      { name: 'Work', color: null },
+    ]
+    return server
+  }
+  const sidebarRow = (name: string) => [...document.querySelectorAll('nav.sidebar .item')].filter((i) => i.querySelector('.name')?.textContent === name).at(-1) as HTMLElement
+  const choices = () => [...document.querySelectorAll('.palette-item')].map((i) => `${i.querySelector('.check[data-on]') ? '✓' : '·'} ${i.querySelector('span:not(.check)')?.textContent}`)
+
+  it('lists an account’s labels apart from its folders, and opens one with its mail from every folder', async () => {
+    const server = await start(categorised())
+    expect([...document.querySelectorAll('nav.sidebar .sidebar-heading')].map((h) => h.textContent)).toEqual(['Labels'])
+    expect(sidebarRow('Travel').querySelector<HTMLElement>('.label-icon')!.style.getPropertyValue('--label')).toBe('#2f6fe0')
+    fireEvent.click(sidebarRow('Travel'))
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('label')).toBe('Travel'))
+    expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBeNull()
+    await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon', 'Hotel in Porto']))
+  })
+
+  it('labels a conversation with L, and makes a label by a new name', async () => {
+    const server = await start(categorised())
+    press('j')
+    press('l')
+    expect(choices()).toEqual(['✓ Travel', '· Work'])
+    fireEvent.click(within(document.querySelector<HTMLElement>('.palette')!).getByText('Work'))
+    await waitFor(() => expect(server.requests('POST labels')).toHaveLength(1))
+    expect(server.requests('POST labels')[0].body).toMatchObject({ accountId: 'm1', conversations: [expect.objectContaining({ ids: ['<fl@test>'] })], add: ['Work'] })
+    await waitFor(() => expect(choices()).toEqual(['✓ Travel', '✓ Work']))
+    await userEvent.type(screen.getByPlaceholderText('Label as…'), 'Receipts')
+    fireEvent.keyDown(screen.getByPlaceholderText('Label as…'), { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST labels')).toHaveLength(2))
+    expect(server.requests('POST categories')[0].body).toEqual({ accountId: 'm1', name: 'Receipts' })
+    expect(server.requests('POST folders')).toHaveLength(0)
+    await waitFor(() => expect(choices()).toEqual(['✓ Travel', '✓ Work', '✓ Receipts']))
+  })
+
+  it('renames, colors and deletes a label from its menu in the sidebar', async () => {
+    const server = await start(categorised())
+    fireEvent.contextMenu(sidebarRow('Travel'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Rename…', 'Color…', 'Add to favorites', 'Delete…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    const field = screen.getByPlaceholderText('New name for Travel…')
+    fireEvent.change(field, { target: { value: 'Trips' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('PATCH categories')[0]?.body).toEqual({ accountId: 'm1', name: 'Travel', to: 'Trips' }))
+    await waitFor(() => expect(sidebarRow('Trips')).toBeTruthy())
+
+    fireEvent.contextMenu(sidebarRow('Trips'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Color…' }))
+    fireEvent.click(await screen.findByText('Green'))
+    await waitFor(() => expect(server.requests('PATCH categories')[1]?.body).toEqual({ accountId: 'm1', name: 'Trips', color: '#16a766' }))
+
+    fireEvent.contextMenu(sidebarRow('Trips'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    expect(await screen.findByText('It comes off all its mail.')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Delete/ }))
+    await waitFor(() => expect(server.requests('DELETE categories')[0]?.body).toEqual({ accountId: 'm1', name: 'Trips' }))
+    await waitFor(() => expect(sidebarRow('Trips')).toBeUndefined())
+  })
+
+  it('keeps a label among the favorites', async () => {
+    const server = await start(categorised())
+    fireEvent.contextMenu(sidebarRow('Work'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to favorites' }))
+    await waitFor(() => expect(server.settings.sidebar?.favorites).toEqual([{ account: 'm1', label: 'Work' }]))
+    const favorite = await waitFor(() => document.querySelector<HTMLElement>('.sidebar-favorites .item')!)
+    expect(favorite.querySelector('.name')!.textContent).toBe('Work')
+    fireEvent.click(favorite)
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('label')).toBe('Work'))
+  })
+
+  it('labels conversations dropped on a label', async () => {
+    const server = await start(categorised())
+    const row = [...document.querySelectorAll<HTMLElement>('.list-row')].find((r) => r.querySelector('.subject')?.textContent === 'Lunch?')!
+    fireEvent.dragStart(row, { dataTransfer: { setData: () => {}, setDragImage: () => {} } })
+    fireEvent.dragOver(sidebarRow('Work'), { dataTransfer: {} })
+    fireEvent.drop(sidebarRow('Work'), { dataTransfer: {} })
+    await waitFor(() => expect(server.requests('POST labels')[0]?.body).toMatchObject({ accountId: 'm1', add: ['Work'], remove: [] }))
+    expect(server.requests('POST move')).toHaveLength(0)
   })
 })

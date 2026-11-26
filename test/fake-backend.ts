@@ -4,7 +4,7 @@ import { formatPerson } from '../server/text/addresses.ts'
 import { msOf } from '../server/text/dates.ts'
 import { FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
 import type { Account, Identity } from '../server/api/accounts.js'
-import type { AutoReply, Filter, Folder, Message, Moved, Muted, Summary } from '../server/api/mail.js'
+import type { AutoReply, Filter, Folder, Label, Message, Moved, Muted, Summary } from '../server/api/mail.js'
 import type { Booking, CalendarEvent, CalendarInfo, EventColor, Occurrence } from '../server/api/calendar.js'
 import type { Contact, ContactGroup } from '../server/api/people.js'
 import type { Draft, Outbox, Template } from '../server/api/compose.js'
@@ -79,6 +79,7 @@ const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || 
 export class FakeServer {
   accounts: Account[]
   folders: Record<string, Folder[]> = {}
+  labels: Record<string, Label[]> = {}
   mail: Summary[]
   bodies = new Map<string, Partial<Message>>()
   drafts = new Map<string, Draft>()
@@ -243,18 +244,21 @@ export class FakeServer {
     const account = params.get('account')
     const folder = params.get('folder') ?? 'INBOX'
     const role = params.get('role')
+    const label = params.get('label')
     const q = params.get('q')?.replace(/(^|\s)in:\S+/g, '').trim().toLowerCase()
     const flagged = (m: Summary) =>
       m.starred && !this.foldersOf(m.accountId).some((f) => f.role === 'starred' || (['spam', 'trash'].includes(f.role ?? '') && f.path === m.folder))
     const gmailDone = (m: Summary) =>
       role === 'archive' && this.accounts.find((a) => a.id === m.accountId)?.kind === 'google' && this.foldersOf(m.accountId).some((f) => f.role === 'all' && f.path === m.folder)
     const inView = (m: Summary) =>
-      role
+      label
+        ? Boolean(m.labels?.includes(label))
+        : role
         ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) || (role === 'starred' && flagged(m)) || gmailDone(m)
         : account === FEEDS
           ? this.inFeedView(folder, m)
           : m.folder === folder
-    const inbox = !role && !params.get('folder') && !q && account !== FEEDS
+    const inbox = !role && !label && !params.get('folder') && !q && account !== FEEDS
     const split = params.get('split') ?? ''
     return this.mail
       .filter((m) => {
@@ -318,7 +322,17 @@ export class FakeServer {
       this.accounts = this.accounts.map((a) => (a === account ? { ...a, ...body } : a))
       return this.accounts.find((a) => a.id === account.id)
     },
-    'GET folders': () => [...this.accounts.map((a) => a.id), ...(this.feedsOn() && this.feeds.length ? [FEEDS] : [])].map((id) => ({ accountId: id, folders: this.foldersOf(id) })),
+    'GET folders': () =>
+      [...this.accounts.map((a) => a.id), ...(this.feedsOn() && this.feeds.length ? [FEEDS] : [])].map((id) => ({ accountId: id, folders: this.foldersOf(id), ...(this.labels[id] && { labels: this.labels[id] }) })),
+    'POST categories': ({ body }) => void (this.labels[body.accountId] = [...(this.labels[body.accountId] ?? []), { name: body.name, color: body.color ?? null }]),
+    'PATCH categories': ({ body }) => {
+      this.labels[body.accountId] = this.labels[body.accountId].map((l) => (l.name === body.name ? { name: body.to ?? l.name, color: 'color' in body ? body.color : l.color } : l))
+      if (body.to) this.mail = this.mail.map((m) => (m.accountId === body.accountId && m.labels?.includes(body.name) ? { ...m, labels: m.labels.map((l) => (l === body.name ? body.to : l)).sort() } : m))
+    },
+    'DELETE categories': ({ body }) => {
+      this.labels[body.accountId] = this.labels[body.accountId].filter((l) => l.name !== body.name)
+      this.mail = this.mail.map((m) => (m.accountId === body.accountId ? { ...m, labels: m.labels?.filter((l) => l !== body.name) } : m))
+    },
     'POST folders': ({ body }) => {
       const path = [body.parent, body.name].filter(Boolean).join('/')
       if (this.foldersOf(body.accountId).some((f) => f.path === path)) throw new Refusal(`There is a folder “${path}” already.`)

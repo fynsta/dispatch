@@ -164,7 +164,7 @@ export type SearchScope = 'all' | 'mail' | 'calendar' | 'tasks' | 'people'
  * A place in Mail kept among the favorites: All accounts' inbox (empty), an account's inbox (`account` alone) or folder,
  * a role across all accounts (`role` alone), or a saved search or split by its ID.
  */
-export type Favorite = { account?: string; folder?: string; role?: string } | { search: string }
+export type Favorite = { account?: string; folder?: string; role?: string; label?: string } | { search: string }
 export type SavedSearch ={ id: string; name: string; query: string; account?: string; folder?: string; role?: string; split?: boolean; notify?: boolean; scope?: SearchScope }
 /**
  * Which new mail notifies: by default on, with a sound, from everyone, in every account except those in `left`; with

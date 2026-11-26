@@ -1,5 +1,5 @@
 import { accountName } from '../../../server/accounts/names.ts'
-import { providerOf } from '../../../server/mail/providers.ts'
+import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { Confirm } from '../components/Confirm'
 import { t, tn } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
@@ -10,7 +10,7 @@ export type Trash = { account: Account; folder: Folder; size?: FolderSize }
 const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages
     ? t('It holds no messages.')
-    : providerOf(account).labels
+    : labelsAreFolders(account)
       ? tn(messages, 'Its {n} message stays in All Mail.', 'Its {n} messages stay in All Mail.')
       : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
 

@@ -7,17 +7,17 @@ import { accountName } from '../../../server/accounts/names.ts'
 import { shownColor } from '../../../server/mail/foldercolors.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { folderAt, folderName, hasRole, roleName, sidebarFolders, TOGETHER, unfoldedFolders } from './folders'
+import { folderAt, folderName, hasRole, isLabelFolder, roleName, sidebarFolders, TOGETHER, unfoldedFolders } from './folders'
 import { moved, useReorder, type Spot } from '../order'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import { commandHeld } from '../keys'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Folder } from '../../../server/api/mail.js'
+import type { Folder, Label } from '../../../server/api/mail.js'
 import type { Favorite, SavedSearch } from '../../../server/api/settings.js'
 import { favoriteKey, favoriteOf } from './favorites'
-import { foldKey, GMAIL_OWN, mayIn } from '../../../server/mail/foldernames.ts'
-import { providerOf } from '../../../server/mail/providers.ts'
+import { foldKey, mayIn } from '../../../server/mail/foldernames.ts'
+import { labelsAreFolders, providerOf } from '../../../server/mail/providers.ts'
 
 export const ALL_ACCOUNTS = 'all-accounts'
 
@@ -62,6 +62,8 @@ type Props = {
   onMoveSplit: (from: string, to: string, after: boolean) => void
   onSettings: (accountId: string) => void
   folderMenu?: (accountId: string | undefined, path?: string) => Command[]
+  labels?: Record<string, Label[]>
+  labelMenu?: (accountId: string, name: string) => Command[]
   onAdd: () => void
   onManage: () => void
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
@@ -102,6 +104,8 @@ export function Sidebar({
   onMoveSplit,
   onSettings,
   folderMenu,
+  labels = {},
+  labelMenu,
   onAdd,
   onManage,
   conversations,
@@ -113,8 +117,9 @@ export function Sidebar({
   const { open, menu } = useContextMenu()
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
     const opening = to && newWindow?.(to)
+    const own = to?.account && to.label ? labelMenu?.(to.account, to.label) : folderMenu?.(accountId, path)
     open(e, [
-      ...(folderMenu?.(accountId, path) ?? []),
+      ...(own ?? []),
       ...(opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : []),
       ...(to && favorites ? [favorites.favoriteItem(favoriteOf(to))] : []),
     ])
@@ -138,7 +143,7 @@ export function Sidebar({
       e.preventDefault()
       e.stopPropagation()
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-      if (into?.account !== to.account || into?.folder !== to.folder) setInto(to)
+      if (!samePlace(into, to)) setInto(to)
     },
     onDrop: (e: DragEvent<HTMLElement>) => {
       if (reorder.dragging.current || !conversations?.fits(to)) return
@@ -149,7 +154,7 @@ export function Sidebar({
     },
   })
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
-  const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split } : view
+  const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split, label: view.label } : view
   const opensWindow = (e: MouseEvent, to: View) => {
     const opening = commandHeld(e) && newWindow?.(to)
     if (opening) opening()
@@ -157,14 +162,14 @@ export function Sidebar({
   }
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, { count = 0, depth = 0, title, spot, menuFolder, color, own, after }: Row = {}) => {
     const forMenu = menuFolder ?? (spot?.account ? { account: spot.account, path: spot.key } : undefined)
-    const on = to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
-    const lit = into !== null && into.account === to.account && into.folder === to.folder
+    const on = samePlace(to, here) && to.role === here.role && to.split === here.split
+    const lit = samePlace(into, to)
     const base = [own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
     const moving = spot && reorder.row(spot, base)
     const take = takes(to)
     return (
       <NavItem
-        key={to.split ? `split:${to.split}` : (to.folder ?? to.account ?? to.role ?? 'inbox')}
+        key={to.split ? `split:${to.split}` : to.label ? `label:${to.label}` : (to.folder ?? to.account ?? to.role ?? 'inbox')}
         icon={Icon}
         label={label}
         count={count}
@@ -201,9 +206,8 @@ export function Sidebar({
     item({ role }, roleName(role), ICONS[role], { count: role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0, ...row })
 
   const folderItem = (a: Account, f: Folder, row: Row & { open?: boolean; holds?: boolean } = {}) => {
-    const gmailLabel = providerOf(a).labels && isLabel(f)
     const plain = (f.role && ICONS[f.role]) || (row.holds && row.open ? FolderOpen : FolderIcon)
-    const icon = gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : f.shared?.inbox ? Inbox : plain
+    const icon = isGmailLabel(a, f) ? labelIcon(f.color) : f.shared?.inbox ? Inbox : plain
     return item({ account: a.id, folder: f.path }, folderName(f), icon, {
       count: f.role === 'drafts' ? (drafts[a.id] ?? 0) : f.shared ? (sharedUnread[a.id]?.[f.path] ?? 0) : 0,
       title: f.shared ? sharedTitle(f) : f.role ? undefined : f.path,
@@ -212,6 +216,8 @@ export function Sidebar({
       ...row,
     })
   }
+
+  const labelItem = (a: Account, l: Label, row: Row = {}) => item({ account: a.id, label: l.name }, l.name, labelIcon(l.color), { color: shownColor(l.color), own: true, ...row })
 
   const savedItem = ({ searches, onSaved, savedMenu, favoriteItem }: Favorites, f: { search: string }, spot: Dragged) => {
     const saved = searches.find((s) => s.id === f.search)
@@ -235,9 +241,15 @@ export function Sidebar({
     if ('search' in f) return savedItem(favorites, f, spot)
     if (!f.account) return f.role ? roleItem(f.role, { spot }) : inboxItem({}, total, { spot })
     const a = accounts.find((a) => a.id === f.account)
+    if (!a) return null
+    const after = accounts.length > 1 && <AccountBadge account={a} />
+    if (f.label) {
+      const l = labels[a.id]?.find((l) => l.name === f.label)
+      return l ? labelItem(a, l, { spot, after }) : null
+    }
     const folder = folderAt(folders, f)
-    if (!a || !folder) return null
-    const row = { spot, menuFolder: { account: a.id, path: folder.path }, after: accounts.length > 1 && <AccountBadge account={a} /> }
+    if (!folder) return null
+    const row = { spot, menuFolder: { account: a.id, path: folder.path }, after }
     return f.folder ? folderItem(a, folder, row) : inboxItem({ account: a.id }, unread[a.id], { ...row, title: accountName(a) })
   }
   const favoriteRows = favorites?.list.map(favoriteRow).filter(Boolean) ?? []
@@ -315,11 +327,17 @@ export function Sidebar({
                   const open = !collapsed.includes(foldKey(a.id, f.path))
                   const folderRow = folderItem(a, f, { depth, spot, open, holds })
                   const row = holds ? <NavFolder key={f.path} name={folderName(f)} open={open} depth={depth} onToggle={() => onCollapse(foldKey(a.id, f.path))} row={folderRow} /> : folderRow
-                  const first = providerOf(a).labels && isLabel(f) && !all.slice(0, i).some(({ folder }) => isLabel(folder))
+                  const first = isGmailLabel(a, f) && !all.slice(0, i).some(({ folder }) => isLabelFolder(folder))
                   if (first) return [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row]
                   if (f.shared && !all[i - 1]?.folder.shared) return [<div key="shared" className="sidebar-heading">{t('Shared')}</div>, row]
                   return row
                 })}
+              {providerOf(a).labels === 'categories' && Boolean(labels[a.id]?.length) && (
+                <>
+                  <div className="sidebar-heading">{t('Labels')}</div>
+                  {labels[a.id].map((l) => labelItem(a, l))}
+                </>
+              )}
             </NavGroup>
           )
         })}
@@ -328,7 +346,11 @@ export function Sidebar({
   )
 }
 
-const isLabel = (f: Folder) => !f.role && !f.shared && !GMAIL_OWN.test(f.path)
+const isGmailLabel = (a: Account, f: Folder) => labelsAreFolders(a) && isLabelFolder(f)
+
+const samePlace = (a: View | null, b: View) => a !== null && a.account === b.account && a.folder === b.folder && a.label === b.label
+
+const labelIcon = (color?: string | null) => <Tag size={15} className="label-icon" style={color ? ({ '--label': shownColor(color) } as CSSProperties) : undefined} />
 
 function sharedTitle(f: Folder) {
   const whose = f.shared?.owner ? t('Shared by {owner}', { owner: f.shared.owner }) : t('Public folder')

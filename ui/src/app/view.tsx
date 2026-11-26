@@ -5,10 +5,11 @@ import { usePlace } from './places'
 import { listOf, PEOPLE, sectionOf, type ListId } from './sections'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
 import type { SearchScope } from '../../../server/api/settings.js'
+import type { View as MailView } from '../../../server/api/mail.js'
 
-export type View = { account?: string; folder?: string; role?: string; split?: string }
+export type View = Omit<MailView, 'q'>
 
-export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])
+export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, view.label ?? null, search])
 
 export type Looking = {
   section: SectionId
@@ -90,7 +91,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     if (!sectionOn(settings, section)) showSection('mail')
   }, [settings, section])
 
-  const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox')
+  const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : view.label ? null : 'inbox')
   const viewKey = listKey(view, search)
   const latestView = useRef(viewKey)
   latestView.current = viewKey

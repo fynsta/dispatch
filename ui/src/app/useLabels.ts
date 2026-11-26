@@ -2,60 +2,73 @@ import { call } from '../api'
 import { shownColor } from '../../../server/mail/foldercolors.ts'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
-import { named } from '../components/Palette'
+import { named, type Command } from '../components/Palette'
 import { idsOf, labelsOn, many, type Thread } from '../mail/threads'
-import { folderAt } from '../mail/folders'
+import { labelView } from '../mail/folders'
 import { feedsCannot } from '../mail/threadFacts'
 import { sameName } from '../../../server/text/fold.ts'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
-import { useView } from './view'
-import type { Folder, Summary } from '../../../server/api/mail.js'
-import { GMAIL_OWN } from '../../../server/mail/foldernames.ts'
+import { useView, type View } from './view'
+import { askColorFor, askRename } from './shared'
+import type { Label, Summary } from '../../../server/api/mail.js'
+import type { MailProvider } from '../../../server/mail/providers.ts'
 
 type Relabelling = { add: string[]; remove: string[] }
 
 export function useLabels({
-  isGmail,
+  labelsOf,
   asksFirst,
   nextAfter,
 }: {
-  isGmail: (accountId?: string) => boolean
+  labelsOf: (accountId?: string) => MailProvider['labels']
   asksFirst: (list: Thread[], title: string, confirm: string, run: () => void) => boolean
   nextAfter: (leaving: Set<Thread>) => Thread | undefined
 }) {
-  const { folders, makeFolder, notify, k, nameOf } = useData()
+  const { labels, makeFolder, refreshFolders, accountOf, notify, k, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
-  const { view, viewKey, latestView } = useView()
+  const { view, setView, viewKey, latestView } = useView()
   const { latest, reload, hold, setMessages, selectThread, setChecked, setConversation, openThread, openConversation } = useList()
 
-  const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
-  const shownLabels = (accountId: string, paths: string[]) => paths.map((path) => ({ name: path, color: shownColor(folderAt(folders, { account: accountId, folder: path })?.color) }))
+  const shownLabels = (accountId: string, names: string[]) => names.map((name) => ({ name, color: shownColor(labels[accountId]?.find((l) => l.name === name)?.color) }))
   const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
+  const isShown = (accountId: string, name: string) => {
+    const account = accountOf(accountId)
+    const shownThere = account && labelView(account, name)
+    return Boolean(shownThere && view.account === shownThere.account && view.folder === shownThere.folder && view.label === shownThere.label)
+  }
 
-  function chooseLabels(list: Thread[], known: Record<string, Folder[]> = folders) {
+  async function makeLabel(accountId: string, name: string) {
+    if (labelsOf(accountId) === 'folders') return (await makeFolder(accountId, name)).path
+    await call('POST /api/categories', { accountId, name })
+    await refreshFolders()
+    return name.trim()
+  }
+
+  function chooseLabels(list: Thread[], known?: Label[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'), notify)) return
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to label them.'))
     const [accountId] = accountIds
-    if (!isGmail(accountId)) {
+    if (!labelsOf(accountId)) {
       const move = k('move')
-      return notify(move ? t('Only Gmail has labels. {key} moves conversations to a folder.', { key: shown(move) }) : t('Only Gmail has labels.'))
+      return notify(move ? t('Only Gmail and Outlook have labels. {key} moves conversations to a folder.', { key: shown(move) }) : t('Only Gmail and Outlook have labels.'))
     }
-    const commands = labelFolders(accountId, known).map((f) => {
-      const on = list.filter((t) => labelled(t).includes(f.path)).length
+    const offered = known ?? labels[accountId] ?? []
+    const commands = offered.map((l) => {
+      const on = list.filter((t) => labelled(t).includes(l.name)).length
       const all = on === list.length
       return {
-        id: f.path,
-        label: f.path,
+        id: l.name,
+        label: l.name,
         group: nameOf(accountId),
         checked: all ? true : on ? ('some' as const) : false,
-        run: () => relabel(list, all ? { add: [], remove: [f.path] } : { add: [f.path], remove: [] }).then((now) => (all && view.folder === f.path) || chooseLabels(now, known)),
+        run: () => relabel(list, all ? { add: [], remove: [l.name] } : { add: [l.name], remove: [] }).then((now) => (all && isShown(accountId, l.name)) || chooseLabels(now, offered)),
       }
     })
     const typed = (name: string) =>
-      labelFolders(accountId, known).some((f) => sameName(f.path, name))
+      offered.some((l) => sameName(l.name, name))
         ? null
         : {
             id: 'new-label',
@@ -63,8 +76,8 @@ export function useLabels({
             group: nameOf(accountId),
             run: async () => {
               try {
-                const { path, folders: listed } = await makeFolder(accountId, name)
-                chooseLabels(await relabel(list, { add: [path], remove: [] }), listed)
+                const made = await makeLabel(accountId, name)
+                chooseLabels(await relabel(list, { add: [made], remove: [] }), [...offered, { name: made, color: null }])
               } catch (e) {
                 notify((e as Error).message)
               }
@@ -72,6 +85,50 @@ export function useLabels({
           }
     setOverlay({ name: 'palette', commands, placeholder: t('Label as…'), typed })
   }
+
+  async function changeLabel(accountId: string, name: string, request: () => Promise<unknown>, shownAfter: View | null, done: string) {
+    try {
+      await request()
+      await refreshFolders()
+      if (shownAfter && isShown(accountId, name)) setView(shownAfter)
+      else reload()
+      notify(done)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  const nameTaken = (accountId: string, name: string) => (to: string) =>
+    !sameName(to, name) && labels[accountId]?.some((l) => sameName(l.name, to)) ? t('There is a label “{name}” already.', { name: to }) : null
+
+  const renameLabel = (accountId: string, name: string) =>
+    askRename(
+      setOverlay,
+      name,
+      t('Label'),
+      (to, done) => changeLabel(accountId, name, () => call('PATCH /api/categories', { accountId, name, to }), { account: accountId, label: to }, done),
+      nameTaken(accountId, name),
+    )
+
+  const colorLabel = (accountId: string, name: string) =>
+    askColorFor(setOverlay, name, (chosen, done) => changeLabel(accountId, name, () => call('PATCH /api/categories', { accountId, name, color: chosen && chosen.color }), null, done))
+
+  function deleteLabel(accountId: string, name: string) {
+    setOverlay({
+      name: 'confirm',
+      title: t('Delete the label {label}?', { label: name }),
+      detail: t('It comes off all its mail.'),
+      confirm: t('Delete'),
+      danger: true,
+      run: () => changeLabel(accountId, name, () => call('DELETE /api/categories', { accountId, name }), { account: accountId }, t('Deleted {folder}', { folder: name })),
+    })
+  }
+
+  const labelMenu = (accountId: string, name: string): Command[] => [
+    { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameLabel(accountId, name) },
+    { id: 'menu:color', label: t('Color…'), group: '', run: () => colorLabel(accountId, name) },
+    { id: 'menu:delete', label: t('Delete…'), group: '', danger: true, run: () => deleteLabel(accountId, name) },
+  ]
 
   async function relabel(list: Thread[], change: Relabelling): Promise<Thread[]> {
     const labels = (change.add.length ? change.add : change.remove).join(', ')
@@ -129,7 +186,7 @@ export function useLabels({
     const touched = (m: Summary) => ids.has(m.id) || (m.accountId === accountId && m.threadId != null && threadIds.has(m.threadId))
     const after = (m: Summary): Summary =>
       touched(m) ? { ...m, labels: [...new Set([...(m.labels ?? []), ...change.add])].filter((l) => !change.remove.includes(l)).sort() } : m
-    const leaving = view.account === accountId && change.remove.includes(view.folder ?? '')
+    const leaving = change.remove.some((name) => isShown(accountId, name))
     if (leaving) {
       const next = nextAfter(new Set(list))
       setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
@@ -149,5 +206,7 @@ export function useLabels({
     return { request, after, leaving }
   }
 
-  return { shownLabels, chooseLabels }
+  const labelAs = (list: Thread[], name: string) => void relabel(list, { add: [name], remove: [] })
+
+  return { shownLabels, chooseLabels, labelAs, labelMenu }
 }

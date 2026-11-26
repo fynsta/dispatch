@@ -19,7 +19,7 @@ import * as smime from '../trust/smime.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { connection, fetchUid, inMailbox, logOut, pack, type MailAccount } from './imap.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders } from './providers.ts'
 import { listedId, withFiles } from './listed.ts'
 import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
 import type { Security } from '../api/trust.js'
@@ -356,7 +356,7 @@ export async function* sources(account: MailAccount, path: string, uids?: number
     const lock = await client.getMailboxLock(path, { readOnly: true })
     try {
       if (!client.mailbox || !client.mailbox.exists || uids?.length === 0) return
-      const about = { uid: true, internalDate: true, flags: true, labels: labels && providerOf(account).labels } as const
+      const about = { uid: true, internalDate: true, flags: true, labels: labels && labelsAreFolders(account) } as const
       const unkept: number[] = []
       for (const m of await client.fetchAll(uids ? pack(uids) : '1:*', about, { uid: Boolean(uids) })) {
         const source = cache.keptSource(account.id, path, m.uid)

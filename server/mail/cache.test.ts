@@ -831,6 +831,8 @@ describe('Gmail labels in the copy', () => {
     expect(labels('[Gmail]/All Mail')).toEqual([['Family', 'Travel'], ['Family', 'Travel', 'Work']])
     cache.label('a', [{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
     expect(labels('INBOX')).toEqual([['Family', 'Travel']])
+    expect(labels('Work')).toEqual([['Family', 'Travel']])
+    cache.leaveLabelFolders('a', [{ threadId: 't1', ids: [] }], ['Work'])
     expect(cachePages.page('a', 'Work', 0, 50)).toEqual([])
   })
 
@@ -848,6 +850,42 @@ describe('Gmail labels in the copy', () => {
   it('keeps the labels of a message moved or copied', () => {
     cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 5 }])
     expect(labels('Archive')).toEqual([['Work']])
+  })
+})
+
+describe('Outlook’s categories in the copy', () => {
+  beforeEach(() => {
+    cache.put('a', 'INBOX', [record({ uid: 1, messageId: '<m1@example.com>' }), record({ uid: 2, messageId: '<m2@example.com>' })])
+    cache.put('a', 'Archive', [record({ uid: 5, messageId: '<m1@example.com>' })])
+  })
+  const labels = (path) => Object.fromEntries(cachePages.page('a', path, 0, 50).map((m) => [m.uid, m.labels ?? []]))
+
+  it('labels every copy of a message by its Message-ID, and clears the rest', () => {
+    expect(cache.putLabelsById('a', new Map([['<m1@example.com>', ['Travel']]]))).toBe(2)
+    expect(labels('INBOX')).toEqual({ 1: ['Travel'], 2: [] })
+    expect(labels('Archive')).toEqual({ 5: ['Travel'] })
+    expect(cache.putLabelsById('a', new Map([['<m2@example.com>', ['Work']]]))).toBe(3)
+    expect(labels('INBOX')).toEqual({ 1: [], 2: ['Work'] })
+  })
+
+  it('keeps labels when a message is fetched again', () => {
+    cache.putLabelsById('a', new Map([['<m1@example.com>', ['Travel']]]))
+    cache.put('a', 'INBOX', [record({ uid: 1, messageId: '<m1@example.com>' })])
+    expect(labels('INBOX')[1]).toEqual(['Travel'])
+  })
+
+  it('renames a label, or takes it off, on all its mail', () => {
+    cache.putLabelsById('a', new Map([['<m1@example.com>', ['Trips', 'Work']]]))
+    cache.renameLabel('a', 'Trips', 'Travel')
+    expect(labels('Archive')).toEqual({ 5: ['Travel', 'Work'] })
+    cache.renameLabel('a', 'Work', null)
+    expect(labels('Archive')).toEqual({ 5: ['Travel'] })
+  })
+
+  it('leaves a folder named like a label alone when the label comes off', () => {
+    cache.put('a', 'Travel', [record({ uid: 9, messageId: '<m1@example.com>' })])
+    cache.label('a', [{ ids: ['<m1@example.com>'] }], { add: [], remove: ['Travel'] })
+    expect(cachePages.page('a', 'Travel', 0, 50)).toHaveLength(1)
   })
 })
 

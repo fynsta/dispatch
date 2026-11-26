@@ -29,10 +29,15 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
   const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
   const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
-  const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accounts?.find((a) => a.id === t.accountId)?.via))
-  const isGmail = (accountId?: string) => Boolean(accounts?.some((a) => a.id === accountId && providerOf(a).labels))
+  const accountOf = (accountId?: string) => accounts?.find((a) => a.id === accountId)
+  const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accountOf(t.accountId)?.via))
+  const labelsOf = (accountId?: string) => {
+    const account = accountOf(accountId)
+    return account ? providerOf(account).labels : null
+  }
+  const hasLabels = (accountId?: string) => labelsOf(accountId) !== null
 
-  const leavesInboxOnly = (t: Thread) => isGmail(t.accountId) && !['inbox', 'snoozed'].includes(roleOf(t) ?? '') && t.folder !== 'INBOX'
+  const leavesInboxOnly = (t: Thread) => labelsOf(t.accountId) === 'folders' && !['inbox', 'snoozed'].includes(roleOf(t) ?? '') && t.folder !== 'INBOX'
 
   const isDrafts = (t: Thread) => roleOf(t) === 'drafts'
   const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
@@ -59,5 +64,5 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
     )
   const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
-  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
+  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
 }

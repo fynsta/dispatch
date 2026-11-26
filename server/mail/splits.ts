@@ -5,7 +5,7 @@ import type { View } from '../api/mail.js'
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }
 
-export const isInbox = ({ account, folder, role }: Pick<View, 'account' | 'folder' | 'role'>) => !folder && (!role || role === 'inbox') && account !== FEEDS
+export const isInbox = ({ account, folder, role, label }: Pick<View, 'account' | 'folder' | 'role' | 'label'>) => !folder && !label && (!role || role === 'inbox') && account !== FEEDS
 
 export const showsArrival = (view: View, accountId: string, split?: string) =>
   isInbox(view) && !view.q && (!view.account || view.account === accountId) && (view.split || undefined) === split

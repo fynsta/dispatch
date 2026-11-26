@@ -16,8 +16,8 @@ import type { SavedSearch, SearchOrder } from '../api/settings.js'
 type Expand = (query: string) => Promise<string>
 type Splitting = (searches?: SavedSearch[]) => Promise<SavedSearch[]>
 
-async function sourcesOf({ account, folder, role, split, q }: View, withSplitMail: Splitting) {
-  const inbox = isInbox({ account, folder, role }) && !q
+async function sourcesOf({ account, folder, role, split, label, q }: View, withSplitMail: Splitting) {
+  const inbox = isInbox({ account, folder, role, label }) && !q
   const searches = inbox ? await withSplitMail(settings().searches) : []
   const splitOf = (source: Source) => (inbox ? inboxOf(searches, source.id, split, 'account' in source ? identities.addressesOf(source.account) : []) : null)
   const byRole = role && !folder && account !== FEEDS
@@ -25,7 +25,7 @@ async function sourcesOf({ account, folder, role, split, q }: View, withSplitMai
   const views = new Map(byRole ? await Promise.all(accounts.map(async (candidate) => [candidate.id, await roleView(candidate, role)] as const)) : [])
   const all = account && !byRole ? [sourceOf(account)] : accounts.filter((candidate) => !byRole || views.get(candidate.id)).map((candidate) => sourceOf(candidate.id))
   const pathOf = (source: Source) => folder ?? views.get(source.id)?.path ?? 'INBOX'
-  const queryOf = (source: Source) => [q, views.get(source.id)?.query].filter(Boolean).join(' ') || undefined
+  const queryOf = (source: Source) => [q, views.get(source.id)?.query, label && `label:"${label}"`].filter(Boolean).join(' ') || undefined
   return { all, pathOf, splitOf, queryOf }
 }
 

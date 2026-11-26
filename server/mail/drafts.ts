@@ -3,7 +3,7 @@ import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
 import { folderFor, noFolder } from './folders.ts'
 import { about, imap, inMailbox, opened, type MailAccount } from './imap.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders } from './providers.ts'
 import { summaries } from './messages.ts'
 import { readMessage } from './reading.ts'
 import { formatPerson, peopleIn } from '../text/addresses.ts'
@@ -29,9 +29,9 @@ export async function draftCount(account: MailAccount) {
 export async function draftReplies(account: MailAccount) {
   const path = await folderFor(account, 'drafts')
   if (!path) return []
-  const { labels } = providerOf(account)
+  const threaded = labelsAreFolders(account)
   return cachePages.page(account.id, path, 0, 500)
-    .filter((m) => m.parents.length || (labels && m.threadId))
+    .filter((m) => m.parents.length || (threaded && m.threadId))
     .map((m) => ({ threadId: m.threadId, ids: m.parents }))
 }
 

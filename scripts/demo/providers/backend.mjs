@@ -36,7 +36,8 @@ const photographed = Object.fromEntries(
     })])),
   ]),
 )
-const fake = providers({ accounts, zero: dayZero(seed), calendars: seed.calendars, busy: seed.busy, vacation: seed.vacation, forwarding: seed.forwarding, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, denied: seed.denied, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
+const tagged = (seed.messages ?? []).filter((m) => m.categories && m.messageId).map((m) => ({ email: m.account ?? seed.account.email, messageId: m.messageId, categories: m.categories }))
+const fake = providers({ accounts, categories: seed.categories, tagged, zero: dayZero(seed), calendars: seed.calendars, busy: seed.busy, vacation: seed.vacation, forwarding: seed.forwarding, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, denied: seed.denied, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
   threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
   sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
 }, delaySearches: (ms) => {
@@ -80,7 +81,7 @@ for (const m of seed.messages ?? []) {
   const source = sourceOf(m, account, date)
   const flags = flagsOf(m)
   if (account.kind === 'microsoft') {
-    host.add(m.draft ? 'Drafts' : m.sent ? 'Sent' : 'INBOX', { source, flags, internalDate: date })
+    host.add(m.draft ? 'Drafts' : m.sent ? 'Sent' : (m.folder ?? 'INBOX'), { source, flags, internalDate: date })
     continue
   }
   const own = m.draft ? ['\\Draft'] : m.sent ? ['\\Sent'] : ['\\Inbox']

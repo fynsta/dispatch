@@ -1,7 +1,7 @@
 import { phrase } from '../text/i18n.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders } from './providers.ts'
 
-type Account = Parameters<typeof providerOf>[0]
+type Account = Parameters<typeof labelsAreFolders>[0]
 
 export const foldKey = (accountId: string, path: string): string => `${accountId}:${path}`
 
@@ -36,9 +36,9 @@ export function mayIn(f: Righted | undefined, what: 'seen' | 'flag' | 'move' | '
 
 export const takesMail = (f: Righted) => !['drafts', 'starred', 'snoozed'].includes(f.role ?? '') && mayIn(f, 'insert')
 
-export const holdsFolders = (account: Account, folder: { role?: string | null }): boolean => !folder.role || (folder.role === 'inbox' && !providerOf(account).labels)
+export const holdsFolders = (account: Account, folder: { role?: string | null }): boolean => !folder.role || (folder.role === 'inbox' && !labelsAreFolders(account))
 
-export const roleSearch = (account: Account | undefined, role: string): string | null => (account && providerOf(account).labels && role === 'archive' ? 'in:done' : null)
+export const roleSearch = (account: Account | undefined, role: string): string | null => (account && labelsAreFolders(account) && role === 'archive' ? 'in:done' : null)
 
 export const ROLE_NAMES: Record<string, string> = {
   inbox: phrase('Inbox'),
@@ -131,13 +131,13 @@ export function refusal({
   parent?: string | null
   itself?: string | null
 }): { text: string; values?: Record<string, string | number> } | null {
-  const { labels } = providerOf(account)
+  const gmail = labelsAreFolders(account)
   const clean = cleaned(name)
   if (!clean) return { text: phrase('A folder needs a name.') }
   if (delimiter && clean.includes(delimiter)) return { text: phrase('A folder’s name can’t have “{delimiter}” in it.'), values: { delimiter } }
-  if (labels && clean.includes('  ')) return { text: phrase('A Gmail label can’t have two spaces in a row.') }
+  if (gmail && clean.includes('  ')) return { text: phrase('A Gmail label can’t have two spaces in a row.') }
   const path = [parent, clean].filter(Boolean).join(delimiter ?? '/')
-  if (labels && tooLongForGmail(path)) return { text: phrase('Gmail takes labels of up to {n} characters.'), values: { n: GMAIL_LONGEST } }
+  if (gmail && tooLongForGmail(path)) return { text: phrase('Gmail takes labels of up to {n} characters.'), values: { n: GMAIL_LONGEST } }
   if (list.some((f) => f.path.toLowerCase() === path.toLowerCase() && f.path !== itself)) return { text: phrase('There is a folder “{folder}” already.'), values: { folder: path } }
   return null
 }

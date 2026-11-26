@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
 import { isFeed } from '../mail/threadFacts'
 import { inOrder } from '../order'
-import { askListColor, askName, askRename } from './shared'
+import { askColorFor, askName, askRename } from './shared'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
@@ -128,7 +128,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   function colorTaskList(list?: TaskList) {
     if (!list) return chooseList(taskData?.lists ?? [], t('Color for which list…'), colorTaskList)
-    askListColor(setOverlay, listName(list, all), (color, done) => changeTaskList(list, { color }, done))
+    askColorFor(setOverlay, listName(list, all), (chosen, done) => changeTaskList(list, { color: chosen && chosen.shown }, done))
   }
 
   function deleteTaskList(list?: TaskList) {

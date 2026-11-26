@@ -73,7 +73,7 @@ describe('threadFacts', () => {
     expect(facts.leavesInboxOnly(thread(message({ accountId: 'g', folder: 'Work' })))).toBe(true)
     expect(facts.leavesInboxOnly(thread(message({ accountId: 'g', folder: 'INBOX' })))).toBe(false)
     expect(facts.leavesInboxOnly(thread(message({ folder: 'Projects' })))).toBe(false)
-    expect(facts.isGmail('g')).toBe(true)
+    expect(facts.labelsOf('g')).toBe('folders')
   })
 
   it('shows an answer or forward by the newest message from others', () => {

@@ -71,8 +71,8 @@ export function MailList(scope: AppListScope) {
             const account = accountOf(id)
             return account ? { label: shortName(account, accounts), hue: hueOf(account) } : undefined
           } : undefined}
-      folderLabel={search ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}
-      labels={(thread) => shownLabels(thread.accountId, labelsOn(thread.messages).filter((l) => !(thread.folder === view.folder && l === view.folder)))}
+      folderLabel={search || view.label ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}
+      labels={(thread) => shownLabels(thread.accountId, labelsOn(thread.messages).filter((l) => l !== view.label && !(thread.folder === view.folder && l === view.folder)))}
       onLabel={(thread, path) => showLabel(thread.accountId, path)}
       feedIcon={inFeeds ? (thread) => feedIcons.get(thread.latest.feed ?? '') : undefined}
       wake={viewRole === 'snoozed' ? wakeOf : undefined}

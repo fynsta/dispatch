@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import { stepped } from '../listKeys'
 import { call } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
-import { roleName, TOGETHER } from '../mail/folders'
+import { labelView, roleName, TOGETHER } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import { msOf } from '../../../server/text/dates.ts'
 import type { View } from './view'
@@ -32,9 +32,11 @@ export function useNavigation({ together, calendar, sections, besideList, openSe
   const lists = useLists()
   const searching = useSearching({ besideList })
 
-  function showLabel(accountId: string, path: string) {
+  function showLabel(accountId: string, name: string) {
+    const account = accountOf(accountId)
+    if (!account) return
     setReading(false)
-    show({ account: accountId, folder: path })
+    show(labelView(account, name))
   }
 
   // Gmail's Done is not a folder but all mail outside the inbox.

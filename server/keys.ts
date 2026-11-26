@@ -81,7 +81,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('read', phrase('Mark read / unread'), '⇧U'),
   act('mute', phrase('Mute / unmute'), '⇧M'),
   act('move', phrase('Move to folder'), 'V'),
-  act('label', phrase('Label (Gmail)'), 'L'),
+  act('label', phrase('Label (Gmail and Outlook)'), 'L'),
   act('spam', phrase('Spam / not spam'), '!'),
   act('unsubscribe', phrase('Unsubscribe'), '⌘U'),
   act('browser', phrase('Open in the browser: a feed item’s page, or the page a message points to'), '⇧O'),

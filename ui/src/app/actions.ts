@@ -74,7 +74,7 @@ const ON_CONVERSATIONS = {
   move: { label: () => t('Move to folder…'), available: movableMail, run: (list, a) => a.triage.chooseFolder(list) },
   label: {
     label: () => t('Label…'),
-    available: (list, a) => movableMail(list, a) && list.every((thread) => a.triage.isGmail(thread.accountId)),
+    available: (list, a) => movableMail(list, a) && list.every((thread) => a.triage.hasLabels(thread.accountId)),
     run: (list, a) => a.triage.chooseLabels(list),
   },
   snooze: {

@@ -8,7 +8,7 @@ import { fetchUid, imap, inMailbox, opened, pack, type MailAccount } from './ima
 import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
 import { oncePerMessage } from './listed.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders, providerOf } from './providers.ts'
 import { BODY_MOST, BULK_HEADERS, summaries } from './messages.ts'
 import { addressesOf } from './identities.ts'
 import { ownBy } from '../text/addresses.ts'
@@ -59,7 +59,7 @@ export async function search(account: MailAccount, path: string, query: string, 
 }
 
 export async function searchPage(account: MailAccount, path: string, query: string, at: string | null = null, own: string[] = [], most = PAGE) {
-  const { labels } = providerOf(account)
+  const gmail = labelsAreFolders(account)
   const { text } = scope(query)
   const below: Record<string, number | null> | null = at ? JSON.parse(String(at).slice('imap:'.length)) : null
   const pages = []
@@ -67,8 +67,8 @@ export async function searchPage(account: MailAccount, path: string, query: stri
     if (below && !(folder in below)) continue
     const raw = [forGmail(text), also].filter(Boolean).join(' ')
     const now = new Date()
-    const page = await findIn(account, folder, labels ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, now, own), below?.[folder], most)
-    pages.push({ folder, ...page, messages: labels ? page.messages : page.messages.filter((m) => withinDates(text, new Date(m.date), now)) })
+    const page = await findIn(account, folder, gmail ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, now, own), below?.[folder], most)
+    pages.push({ folder, ...page, messages: gmail ? page.messages : page.messages.filter((m) => withinDates(text, new Date(m.date), now)) })
   }
   const newest = (a: Listed, b: Listed) => b.date.localeCompare(a.date) || b.uid - a.uid
   const all = pages.flatMap((p) => p.messages)
@@ -91,17 +91,17 @@ export async function searchPage(account: MailAccount, path: string, query: stri
 }
 
 export async function searchFolders(account: MailAccount, path: string, query: string) {
-  const { labels } = providerOf(account)
+  const gmail = labelsAreFolders(account)
   const list = await knownFolders(account)
   const { places, without } = scope(query)
   const named = (place: string) =>
     list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
-  const kept = list.filter((f) => (labels ? f.role === 'all' : !['starred', 'spam', 'trash'].includes(f.role ?? '')))
+  const kept = list.filter((f) => (gmail ? f.role === 'all' : !['starred', 'spam', 'trash'].includes(f.role ?? '')))
   const binned = list.filter((f) => ['spam', 'trash'].includes(f.role ?? ''))
   type Place = { path: string | undefined; also?: string; outOf?: string }
   const where = (places ?? [null]).flatMap((place): Place[] => {
     if (!place) return [{ path }, ...kept.map((f) => ({ path: f.path }))]
-    if (labels && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
+    if (gmail && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
     if (place === 'anywhere') return [...kept, ...binned].map((f) => ({ path: f.path }))
     const folder = named(place)
     if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: place }))

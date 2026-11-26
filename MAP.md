@@ -25,7 +25,7 @@ or component by name. A new area or a folder that moves updates this map in the 
   imports nothing of Electron's: what runs it gives `startServer` its data folder and secrets (`platform.ts`).
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
   (the list, triage, the composer, keys, the palette's commands, server events), and everything else in this paragraph
-  but `api.ts`, `styles` and `locales`. Triage (`useTriage.ts`) acts on conversations, with Gmail's labels in
+  but `api.ts`, `styles` and `locales`. Triage (`useTriage.ts`) acts on conversations, with Gmail's and Outlook's labels in
   `useLabels.ts` and dragging them in `useMailDrag.ts`; what may be done to a conversation and what the list shows of it
   (a draft, an answer, muted) is `mail/threadFacts.ts`, which holds no state. The hooks read what they share from the providers `data.tsx` (what the server
   keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read); `toast.tsx` holds the
@@ -103,7 +103,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `bounce.ts` reads delivery reports and `receipts.ts` read receipts, from the fields `reports.ts` reads; `reportWords.ts`
   says them, for their cards and notifications alike.
   `identities.ts` is the addresses an account sends from, `sharedMailboxes.ts` Microsoft's shared mailboxes,
-  `graphmail.ts` Outlook's folders and messages as Graph knows them, and `sendGmail.ts` sends through Gmail's API.
+  `graphmail.ts` Outlook's folders and messages as Graph knows them, `categories.ts` Outlook's categories, which are
+  its labels (Gmail's are folders, `labels` in `providers.ts`), and `sendGmail.ts` sends through Gmail's API.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
   cards, as files into a folder the app asks for (Settings → Advanced, `ui/src/settings/ExportMail.tsx`).
 - `bookings/` (server): what mail books, which mail shows and calendar names events by. `inMail.ts` is what a message

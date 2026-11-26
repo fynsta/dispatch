@@ -7,6 +7,8 @@ import * as imap from './imap.ts'
 import { providerOf } from './providers.ts'
 import * as log from '../log.ts'
 import * as outbox from './outbox.ts'
+import * as categories from './categories.ts'
+import { expiring } from '../expiring.ts'
 import * as scheduler from '../scheduler.ts'
 import { during } from '../stalls.ts'
 import type { Loop } from '../scheduler.ts'
@@ -22,6 +24,7 @@ import { backfill, wantingAny } from './syncBeyondHeaders.ts'
 const FIRST = 200
 const BATCH = 1000
 const EVERY = 5 * 60_000
+const LABELS_EVERY = 60_000
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
 export const timing = { idle: 60_000 }
@@ -99,6 +102,24 @@ export function soon(account: Account, path: string, { heard = false, listed }: 
   return queued
 }
 
+const labelsRead = expiring<string, true>(LABELS_EVERY)
+
+function keepLabels(account: Account, path: string, changes: number) {
+  if (providerOf(account).labels !== 'categories' || outbox.labelsWaiting(account.id)) return
+  if (changes) categories.copyLabelsInto(account, path)
+  if (path === 'INBOX' && !labelsRead.get(account.id)) void readLabels(account)
+}
+
+async function readLabels(account: Account) {
+  labelsRead.set(account.id, true)
+  try {
+    if (await categories.copyLabels(account)) onChange?.(account.id)
+    log.recovered(`categories sync ${account.id}`)
+  } catch (error) {
+    log.failing(`categories sync ${account.id}`, 'sync: could not read Outlook’s categories', { account: account.id, error })
+  }
+}
+
 async function syncLogged(run: Run) {
   const { account, syncer, path } = run
   try {
@@ -106,6 +127,7 @@ async function syncLogged(run: Run) {
     syncer.touched = outbox.watch(account.id, path)
     const changes = await during('sync', () => sync(run))
     log.recovered(`sync ${account.id} ${path}`)
+    keepLabels(account, path, changes)
     return changes
   } catch (error) {
     if (!wasStopped(error)) log.failing(`sync ${account.id} ${path}`, 'sync: failed', { account: account.id, folder: path, error })

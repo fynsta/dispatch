@@ -121,7 +121,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
 
   function importFolder() {
     const account = mailAccountOf(view)
-    if (!account || (!view.folder && view.role && view.role !== 'inbox')) return undefined
+    if (!account || view.label || (!view.folder && view.role && view.role !== 'inbox')) return undefined
     const folder = folderAt(folders, view)
     return folder && { account, folder, name: folderName(folder) }
   }

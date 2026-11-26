@@ -5,7 +5,7 @@ export const PROVIDER_LARGEST = 35 * 1024 * 1024
 
 export type MailProvider = {
   host: string | null
-  labels: boolean
+  labels: 'folders' | 'categories' | null
   keptIn: (role: 'inbox' | 'sent' | 'archive' | 'drafts') => string
   syncs: (role: string | null) => boolean
   sends: 'gmail' | 'graph' | 'shared' | 'smtp'
@@ -27,7 +27,7 @@ const GMAIL_SYNCED = ['inbox', 'all', 'sent', 'drafts', 'spam', 'trash', 'snooze
 
 const imap: MailProvider = {
   host: null,
-  labels: false,
+  labels: null,
   keptIn: (role) => role,
   syncs: (role) => role !== 'starred',
   sends: 'smtp',
@@ -48,7 +48,7 @@ const imap: MailProvider = {
 const google: MailProvider = {
   ...imap,
   host: 'Gmail',
-  labels: true,
+  labels: 'folders',
   keptIn: () => 'all',
   syncs: (role) => GMAIL_SYNCED.includes(role as string),
   sends: 'gmail',
@@ -67,6 +67,7 @@ const google: MailProvider = {
 const microsoft: MailProvider = {
   ...imap,
   host: 'Outlook',
+  labels: 'categories',
   sends: 'graph',
   largest: PROVIDER_LARGEST,
   keeper: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], stars: false },
@@ -79,7 +80,9 @@ const microsoft: MailProvider = {
   tasks: 'Microsoft To Do',
 }
 
-const shared: MailProvider = { ...microsoft, sends: 'shared', keeper: 'dispatch', reportsJunk: false }
+const shared: MailProvider = { ...microsoft, labels: null, sends: 'shared', keeper: 'dispatch', reportsJunk: false }
 
 export const providerOf = (account: { kind: string; via?: string }): MailProvider =>
   account.kind === 'google' ? google : account.kind === 'microsoft' ? (account.via ? shared : microsoft) : imap
+
+export const labelsAreFolders = (account: { kind: string; via?: string }) => providerOf(account).labels === 'folders'

@@ -437,7 +437,7 @@ describe('permissions', () => {
         admin: false,
         granted: false,
       },
-      { id: 'report', what: 'Report junk to Microsoft', scopes: ['https://graph.microsoft.com/Mail.ReadWrite'], admin: false, granted: false },
+      { id: 'labels', what: 'Label mail and report junk to Microsoft', scopes: ['https://graph.microsoft.com/Mail.ReadWrite'], admin: false, granted: false },
       { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], admin: true, granted: false },
       { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: false },
       { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: ['https://graph.microsoft.com/Contacts.Read'], admin: false, granted: false },
@@ -469,7 +469,7 @@ describe('permissions', () => {
       { id: 'files', what: 'Show the names of OneDrive and SharePoint files you link to', scopes: ['https://graph.microsoft.com/Files.Read.All'], admin: false, granted: false },
       { id: 'uploads', what: 'Send files too large for mail as links to your OneDrive', scopes: ['https://graph.microsoft.com/Files.ReadWrite'], admin: false, granted: false },
     ])
-    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'report', 'contacts', 'calendars', 'save-contacts', 'tasks', 'files', 'uploads'])
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'labels', 'contacts', 'calendars', 'save-contacts', 'tasks', 'files', 'uploads'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })

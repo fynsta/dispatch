@@ -91,7 +91,8 @@ describe('serversOnly', () => {
   it('names the operators the copy on this Mac cannot answer', () => {
     for (const q of ['larger:5M', 'smaller:1M', 'category:promotions', 'is:important', 'has:drive', 'list:news', 'deliveredto:me', 'budget -is:snoozed']) expect(serversOnly(q)).toBe(true)
     for (const q of ['budget', 'from:me', 'is:unread', 'has:attachment', 'filename:pdf', 'http://example.com', 'subject:"re: lunch"']) expect(serversOnly(q)).toBe(false)
-    expect(serversOnly('label:work', { labels: true })).toBe(false)
+    expect(serversOnly('label:work', { labels: 'folders' })).toBe(false)
+    expect(serversOnly('label:work', { labels: 'categories' })).toBe(false)
     expect(serversOnly('label:work')).toBe(true)
   })
 })

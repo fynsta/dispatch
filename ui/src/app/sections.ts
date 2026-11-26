@@ -71,10 +71,11 @@ export const sectionOf = (view: View): SectionId => (view.account === CONTACTS ?
 
 export const mailAccountOf = (view: View) => (sectionOf(view) === 'mail' ? view.account : undefined)
 
-export function listTitle({ searching, inContacts, inFeeds, folder, role, split }: { searching: boolean; inContacts: boolean; inFeeds: boolean; folder?: Folder; role?: string; split?: string }) {
+export function listTitle({ searching, inContacts, inFeeds, folder, label, role, split }: { searching: boolean; inContacts: boolean; inFeeds: boolean; folder?: Folder; label?: string; role?: string; split?: string }) {
   if (searching) return t('Search')
   if (inContacts) return t('People')
   if (folder) return inFeeds ? feedName(folder) : folderName(folder)
+  if (label) return label
   if (inFeeds) return t('All feeds')
   return role ? roleName(role) : (split ?? t('Inbox'))
 }

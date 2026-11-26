@@ -40,7 +40,7 @@ export default {
   'Mark read / unread': 'Als gelesen / ungelesen markieren',
   'Mute / unmute': 'Stummschalten / Stummschaltung aufheben',
   'Move to folder': 'In Ordner bewegen',
-  'Label (Gmail)': 'Label (Gmail)',
+  'Label (Gmail and Outlook)': 'Label (Gmail und Outlook)',
   'Spam / not spam': 'Spam / kein Spam',
   Unsubscribe: 'Abbestellen',
   Undo: 'Widerrufen',

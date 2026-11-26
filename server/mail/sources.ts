@@ -7,7 +7,7 @@ import { enrich, fromCopy, messageOf, readMessage } from './reading.ts'
 import { checked } from './checked.ts'
 import { learnOrganizer, meetingOfMail } from './invitations.ts'
 import * as outbox from './outbox.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders, providerOf } from './providers.ts'
 import { roleSearch } from './foldernames.ts'
 import { idQuery } from '../text/addresses.ts'
 import { isMe, serversOnly, tokens } from '../query.ts'
@@ -70,7 +70,7 @@ const PAGE = 50
 
 export async function label(account: Account, conversations: Thread[], change: { add: string[]; remove: string[] }, subjects: string[]) {
   await outbox.label(account, conversations, change, subjects)
-  for (const path of change.add) if (cached.folder(account.id, path)) sync.soon(account, path)
+  if (labelsAreFolders(account)) for (const path of change.add) if (cached.folder(account.id, path)) sync.soon(account, path)
 }
 
 export async function restOf(threads: Conversation[], only = (t: Conversation) => t.items.map((i) => i.folder)) {

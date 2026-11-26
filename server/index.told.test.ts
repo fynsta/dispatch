@@ -3,12 +3,16 @@ import { mocks } from '../test/backend-mocks.ts'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../test/stand-in.ts'
+import * as categories from './mail/categories.ts'
 import * as calendars from './calendar/calendars.ts'
 import { doer, settled as peopleSettled } from './contacts/writing.ts'
 import * as kept from './mail/kept.ts'
 import * as writing from './calendar/writing.ts'
 import * as sources from './calendar/sources.ts'
+
+vi.mock('./mail/categories.ts', { spy: true })
 
 const { mail, smtp } = mocks
 const FILES = ['routes/mail.ts', 'routes/compose.ts', 'routes/later.ts', 'routes/calendar.ts', 'routes/people.ts', 'routes/tasks.ts', 'routes/feeds.ts', 'routes/accounts.ts']
@@ -121,6 +125,9 @@ const TELLS = {
   'POST /api/folders/delete': () => [{ accountId: one.id, path: 'Work' }, 'folders'],
   'POST /api/folders/empty': () => [{ accountId: one.id, path: 'Trash' }, 'mail'],
   'POST /api/folders/color': () => [{ accountId: one.id, path: 'Work', color: '#fb4c2f' }, 'folders'],
+  'POST /api/categories': () => [{ accountId: one.id, name: 'Travel' }, 'folders'],
+  'PATCH /api/categories': () => [{ accountId: one.id, name: 'Travel', to: 'Trips', color: '#fb4c2f' }, 'folders'],
+  'DELETE /api/categories': () => [{ accountId: one.id, name: 'Travel' }, 'folders'],
   'POST /api/event': async () => (await withCalendar(), [{ calendar: home(), summary: 'Dentist', start: soon.toISOString(), end: new Date(+soon + HOUR).toISOString() }, 'calendar']),
   'PATCH /api/event': async () => (await withCalendar(), [{ id: occurrence(), summary: 'Brunch' }, 'calendar']),
   'DELETE /api/event': async () => (await withCalendar(), [{ id: occurrence() }, 'calendar']),
@@ -202,6 +209,7 @@ describe('telling the windows', () => {
   beforeEach(() => {
     one = account('one@example.com')
     mail.folders.mockResolvedValue([{ path: 'Work', name: 'Work', role: null, parent: null }])
+    standIn(categories, { makeCategory: async () => {}, renameCategory: async () => {}, colorCategory: async () => {}, deleteCategory: async () => {} })
   })
 
   it('names every route that changes mail as telling the windows or not', () => {

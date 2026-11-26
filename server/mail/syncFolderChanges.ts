@@ -4,7 +4,7 @@ import * as cached from './cacheReading.ts'
 import type { FolderState as State } from './cacheReading.ts'
 import * as imap from './imap.ts'
 import * as mailMessages from './messages.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders } from './providers.ts'
 import { alive, connection, openPath, type Run, type Status } from './syncConnection.ts'
 import { DAY_MS } from '../text/dates.ts'
 import { t } from '../text/words.ts'
@@ -122,7 +122,7 @@ async function changedFlags(run: Run, client: ImapFlow, state: State, box: Box, 
   if (!uids.length) return { flags: 0, all: false }
   const { account, path } = run
   const modseq = statusOf(box).modseq
-  const query = { uid: true, flags: true, labels: providerOf(account).labels }
+  const query = { uid: true, flags: true, labels: labelsAreFolders(account) }
   let fetched: Fetched[]
   let all = false
   if (modseq && state.modseq && client.enabled.has('CONDSTORE')) {

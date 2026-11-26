@@ -168,7 +168,7 @@ const IS = new Map<string, { field: 'seen' | 'starred' | 'bulk'; value: boolean 
 export const isTerm = (value: string) => IS.get(value.toLowerCase())
 const SERVERS = new Set(['larger', 'smaller', 'size', 'category', 'list', 'deliveredto'])
 
-export function serversOnly(text: string, { labels = false } = {}) {
+export function serversOnly(text: string, { labels = null }: { labels?: string | null } = {}) {
   return tokens(text).some(({ key, value }) => {
     if (!value || !key) return false
     if (SERVERS.has(key)) return true

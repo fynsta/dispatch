@@ -61,10 +61,10 @@ const inFolder = (path) => cachePages.page(account.id, path, 0, 50).map((m) => (
 const notices = () => events.filter((e) => e.type === 'notice').map((e) => e.text)
 const moved = (was, uid) => ({ accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was, uid, messageId: `<m${was}@example.com>` }] })
 
-async function goOffline() {
+async function goOffline(who = account) {
   vi.mocked(connections.reconnect).mockRejectedValueOnce(offline())
-  await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
-  await outbox.flush(account.id).catch(() => {})
+  await outbox.flag(who, 'INBOX', [1], '\\Seen', true)
+  await outbox.flush(who.id).catch(() => {})
 }
 
 const done = () => outbox.flush(account.id)
@@ -419,13 +419,24 @@ describe('while it cannot be reached', () => {
     expect(events).toContainEqual({ type: 'refused', accountId: account.id, folders: ['Drafts'] })
   })
 
-  it('fetches a label’s folder again when taking it off is called off', async () => {
-    cache.put(account.id, 'Work', [record(3, 'Flights', { threadId: 't3', labels: ['Work'] })])
-    await goOffline()
-    await outbox.label(account, [{ threadId: 't3', ids: [] }], { add: ['Travel'], remove: ['Work'] }, ['Flights'])
-    expect(inFolder('Work')).toEqual([])
+  it('fetches a Gmail label’s folder again when taking it off is called off', async () => {
+    const gmail = saveAccount({ kind: 'google', name: 'Me', email: 'me@gmail.com' })
+    cache.put(gmail.id, 'Work', [record(3, 'Flights', { threadId: 't3', labels: ['Work'] })])
+    await goOffline(gmail)
+    await outbox.label(gmail, [{ threadId: 't3', ids: [] }], { add: ['Travel'], remove: ['Work'] }, ['Flights'])
+    expect(cachePages.page(gmail.id, 'Work', 0, 50)).toEqual([])
     outbox.cancel(outbox.list().waiting.at(-1).id)
-    expect(events).toContainEqual({ type: 'refused', accountId: account.id, folders: ['Work'] })
+    expect(events).toContainEqual({ type: 'refused', accountId: gmail.id, folders: ['Work'] })
+    removeAccount(gmail.id)
+  })
+
+  it('leaves an Outlook folder named like a label taken off', async () => {
+    const outlook = saveAccount({ kind: 'microsoft', name: 'Me', email: 'me@outlook.example' })
+    cache.put(outlook.id, 'Work', [record(3, 'Flights', { labels: ['Work'] })])
+    await goOffline(outlook)
+    await outbox.label(outlook, [{ ids: ['<m3@example.com>'] }], { add: [], remove: ['Work'] }, ['Flights'])
+    expect(cachePages.page(outlook.id, 'Work', 0, 50).map((m) => m.labels ?? [])).toEqual([[]])
+    removeAccount(outlook.id)
   })
 
   it('labels a conversation in the copy, and says what waits', async () => {

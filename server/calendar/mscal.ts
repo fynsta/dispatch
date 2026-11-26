@@ -1,4 +1,5 @@
-import { asMailbox, askGraph, graph as askMailbox, graphPages, graphToken, ifMatch, needsAccess } from '../accounts/apis.ts'
+import { asMailbox, askGraph, graphPages, graphToken, ifMatch, needsAccess } from '../accounts/apis.ts'
+import { categories, outlookColor } from '../mail/categories.ts'
 import { staleEvent } from '../net/dav.ts'
 import type { Call } from '../accounts/apis.ts'
 import { hexColor } from '../colors.ts'
@@ -110,19 +111,13 @@ const parse = (cursor: string | null): { version: 2; deltaLink: string; from: nu
   }
 }
 
-const CATEGORY_COLORS = [
-  '#e74856', '#ff8c00', '#ab620d', '#e8c300', '#4fb14c', '#00b294', '#8e9e3d', '#3a96dd', '#8764b8', '#c239b3', '#7a8b99', '#4c5c6b', '#a0a0a0',
-  '#6b6b6b', '#3b3b3b', '#a4262c', '#ca5010', '#8e562e', '#c19c00', '#107c10', '#038387', '#5c6b2a', '#004e8c', '#5c2e91', '#881798',
-]
-
 type CategoryColors = Map<string, string>
 
 async function categoryColors(account: CalendarAccount): Promise<CategoryColors> {
   try {
-    const { value = [] }: { value?: Json[] } = await askMailbox(account, 'me/outlook/masterCategories')
-    return new Map(value.flatMap((c) => {
-      const color = CATEGORY_COLORS[Number(/^preset(\d+)$/.exec(c.color)?.[1])]
-      return color && c.displayName ? [[c.displayName, color]] : []
+    return new Map((await categories(account)).flatMap((c) => {
+      const color = outlookColor(c.preset)
+      return color ? [[c.name, color]] : []
     }))
   } catch (error) {
     log.warn('mscal: could not read the categories', { account: account.id, error })

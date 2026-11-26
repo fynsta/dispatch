@@ -4,7 +4,7 @@ import * as cached from './cacheReading.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as folders from './folders.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders } from './providers.ts'
 
 type FlagName = Exclude<cache.FlagField, 'draft'>
 
@@ -101,7 +101,7 @@ function reconcile(account: Account, roles: Roles, state: State) {
 }
 
 export async function taken(account: Account, emailIds: string[]): Promise<Taken | null> {
-  if (!providerOf(account).labels || !emailIds.length) return null
+  if (!labelsAreFolders(account) || !emailIds.length) return null
   const roles = await rolesOf(account)
   return { roles, states: [...statesOf(account, roles, emailIds).values()] }
 }

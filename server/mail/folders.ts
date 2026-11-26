@@ -7,7 +7,7 @@ import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
 import { t } from '../text/words.ts'
 import { about, clients, imap, inMailbox, type MailAccount } from './imap.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders, providerOf } from './providers.ts'
 import type { ImapFlow, ListResponse, NamespaceObject, StatusObject } from 'imapflow'
 import type { Folder, FolderSize } from '../api/mail.js'
 import { phrase } from '../text/i18n.ts'
@@ -85,7 +85,7 @@ export async function folders(account: MailAccount): Promise<Folder[]> {
   const result: Folder[] = list
     .filter((f) => !f.flags.has('\\Noselect') && !f.flags.has('\\NonExistent'))
     // Gmail's [Gmail] holds its system folders, though some accounts list it as a selectable folder.
-    .filter((f) => !(providerOf(account).labels && !f.path.includes(f.delimiter) && GMAIL_OWN.test(f.path)))
+    .filter((f) => !(labelsAreFolders(account) && !f.path.includes(f.delimiter) && GMAIL_OWN.test(f.path)))
     .map((f) => {
       const shared = sharedOf(client, f.path)
       // ImapFlow gives Gmail's Important folder (\Important, RFC 8457) no special use.

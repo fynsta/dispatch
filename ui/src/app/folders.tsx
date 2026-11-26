@@ -1,7 +1,7 @@
 import { call } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { holdsFolders, mayIn, refusal } from '../../../server/mail/foldernames.ts'
-import { providerOf } from '../../../server/mail/providers.ts'
+import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { folderAt, folderName } from '../mail/folders'
 import type { Trash } from '../mail/FolderDialogs'
 import { t, tn } from '../i18n'
@@ -23,7 +23,7 @@ const changeable = (f: Folder) => !f.role && mayIn(f, 'change')
 const colorable = (f: Folder) => !f.role
 
 export function folderRefuses(account: Account, list: Folder[], name: string, parent: string | null, itself?: string) {
-  const delimiter = delimiterIn(list) ?? (providerOf(account).labels ? '/' : null)
+  const delimiter = delimiterIn(list) ?? (labelsAreFolders(account) ? '/' : null)
   const refused = refusal({ account, list, delimiter, name, parent, itself })
   return refused && t(refused.text, refused.values)
 }
@@ -63,7 +63,7 @@ export function folderActions({
       call('POST /api/folders/color', { accountId: account.id, path: folder.path, color })
         .then(refreshFolders)
         .catch((e) => notify(e.message))
-    askColor(setOverlay, t('Color for {folder}…', { folder: folder.name }), providerOf(account).labels ? t('In Gmail too') : t('In Dispatch'), (c) => set(c && c.color))
+    askColor(setOverlay, t('Color for {folder}…', { folder: folder.name }), (c) => set(c && c.color))
   }
 
   function chooseOwnFolder(placeholder: string, fits: (folder: Folder) => boolean, onPick: (account: Account, folder: Folder) => void) {

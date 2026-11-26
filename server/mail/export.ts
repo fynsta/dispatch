@@ -5,7 +5,7 @@ import { emlName, mboxEntry, takeoutLabels, withTakeoutLabels } from './mailfile
 import { freshName, writeFresh } from '../freshFile.ts'
 import { safeName } from '../text/filenames.ts'
 import { accountName } from '../accounts/names.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders } from './providers.ts'
 import type { MailAccount } from './imap.ts'
 import type { Folder } from '../api/mail.js'
 
@@ -26,7 +26,7 @@ export function folderNames(folder: Folder, all: Folder[]) {
 
 export async function exportMail(account: MailAccount, into: string, { format, reading, signal, onFolder = () => {}, onMessages = () => {} }: { format: Format; reading: Reading; signal?: AbortSignal; onFolder?: (path: string) => void; onMessages?: (total: number) => void }) {
   const result = { folders: 0, messages: 0, failed: [] as { folder: string; error: string }[] }
-  const { labels } = providerOf(account)
+  const labels = labelsAreFolders(account)
   const all = (await reading.folders(account)).filter((f) => !f.url && !f.shared && (!labels || LABELS_KEPT.includes(f.role ?? '')))
   const root = join(into, safeName(accountName(account), 'Account'))
   for (const folder of all) {

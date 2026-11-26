@@ -6,6 +6,7 @@ import { translatableOf } from '../ai/Translation'
 import { t } from '../i18n'
 import { toClipboard } from '../clipboard'
 import { feedName, folderName, hasRole, roleName, TOGETHER } from '../mail/folders'
+import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { computer } from '../platform'
 import { offer, TASK_VIEWS, type ActionScope } from './actions'
 import { addressed } from './outbox'
@@ -26,7 +27,7 @@ type CommandsScope =ActionScope &
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
     composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'exposed' | 'askMoveToBcc'>
-    data: Pick<AppScope['data'], 'saveSettings' | 'notify' | 'keptDrafts' | 'folders'>
+    data: Pick<AppScope['data'], 'saveSettings' | 'notify' | 'keptDrafts' | 'folders' | 'labels'>
     screen: Pick<AppScope['screen'], 'openSettings'>
     windows: Pick<AppScope['windows'], 'commands'>
     calendar: Pick<AppScope['calendar'], 'commands'>
@@ -290,7 +291,7 @@ function pendingCommands(scope: CommandsScope): Command[] {
 }
 
 function goToCommands(scope: CommandsScope): Command[] {
-  const { folders } = scope.data
+  const { folders, labels } = scope.data
   const { setView, show } = scope.looking
   const { accounts, together } = scope
   return [
@@ -310,6 +311,12 @@ function goToCommands(scope: CommandsScope): Command[] {
         label: folderName(f),
         group: accountName(a),
         run: () => setView(f.role === 'inbox' ? { account: a.id } : { account: a.id, folder: f.path }),
+      })),
+      ...(labelsAreFolders(a) ? [] : (labels[a.id] ?? [])).map((l) => ({
+        id: `${a.id}:label:${l.name}`,
+        label: l.name,
+        group: accountName(a),
+        run: () => setView({ account: a.id, label: l.name }),
       })),
       ...(folders[a.id] && !folders[a.id].some((f) => f.role === 'starred')
         ? [{ id: `${a.id}:role:starred`, label: roleName('starred'), group: accountName(a), run: () => show({ account: a.id, role: 'starred' }) }]

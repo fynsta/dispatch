@@ -1,8 +1,7 @@
 import { call } from '../api'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
-import { computer } from '../platform'
-import { askListColor, askRename } from './shared'
+import { askColorFor, askRename } from './shared'
 import type { SidebarScope } from './sidebars'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { TaskList } from '../../../server/api/tasks.js'
@@ -46,8 +45,8 @@ export function calendarSidebar({ calendar, tasks, data, screen }: Pick<SidebarS
     ]
   }
 
-  const rename = (c: CalendarInfo) => askRename(setOverlay, c.name, computer(t('On this Mac')), (name, done) => changeCalendar(c, { name }, done))
-  const color = (c: CalendarInfo) => askListColor(setOverlay, c.name, (shown, done) => changeCalendar(c, { color: shown }, done))
+  const rename = (c: CalendarInfo) => askRename(setOverlay, c.name, t('Calendar'), (name, done) => changeCalendar(c, { name }, done))
+  const color = (c: CalendarInfo) => askColorFor(setOverlay, c.name, (chosen, done) => changeCalendar(c, { color: chosen && chosen.shown }, done))
 
   const unsubscribe = (c: CalendarInfo) =>
     setOverlay({

@@ -42,7 +42,7 @@ export function useTriage({
   const { viewRole, viewKey, latestView } = useView()
   const { latest, reload, hold, threads, all: bulk, index, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, alone, close } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
-  const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
+  const { folderOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   const canOpen = desktop
   const asked = useRef<Thread[] | null>(null)
   function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
@@ -410,8 +410,6 @@ export function useTriage({
     )
   }
 
-  const drag = useMailDrag({ mayMove, move })
-
   function chooseFolder(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'), notify)) return
     if (!mayMove(list)) return readOnly(list)
@@ -445,7 +443,8 @@ export function useTriage({
     setOverlay({ name: 'palette', commands, placeholder: t('Move to folder…'), typed })
   }
 
-  const { shownLabels, chooseLabels } = useLabels({ isGmail, asksFirst, nextAfter })
+  const { shownLabels, chooseLabels, labelAs, labelMenu } = useLabels({ labelsOf, asksFirst, nextAfter })
+  const drag = useMailDrag({ mayMove, move, labelAs })
 
   const { openAt, menu: rowMenu } = useContextMenu({ withKeys: true })
 
@@ -461,7 +460,7 @@ export function useTriage({
   }
 
   const acting = {
-    triage: { isDoneless, markDone, star, toggleRead, remove, move, chooseFolder, chooseLabels, snooze, unsubscribe, isMuted, toggleMute, spam, openInBrowser, opensPage, mailingListOf, toggleMuteList, muteListLabel, mayMove, mayMark, isShared, snoozesHere, isGmail, goesForGood },
+    triage: { isDoneless, markDone, star, toggleRead, remove, move, chooseFolder, chooseLabels, snooze, unsubscribe, isMuted, toggleMute, spam, openInBrowser, opensPage, mailingListOf, toggleMuteList, muteListLabel, mayMove, mayMark, isShared, snoozesHere, hasLabels, goesForGood },
     viewRole,
     taskFrom,
   }
@@ -517,6 +516,7 @@ export function useTriage({
     chooseFolder,
     shownLabels,
     chooseLabels,
+    labelMenu,
     rowMenu,
     openRowMenu,
     acting,

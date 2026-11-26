@@ -277,7 +277,7 @@ export function put(accountId: string, path: string, records: Summarised[]) {
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = CASE WHEN html IS NULL THEN excluded.snippet ELSE snippet END,
-       body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
+       body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = coalesce(excluded.labels, labels),
        zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to), email_id = coalesce(excluded.email_id, email_id),
        origin = coalesce(excluded.origin, origin), meeting = coalesce(excluded.meeting, meeting), list = excluded.list
      RETURNING rowid`,
@@ -481,20 +481,52 @@ export function putLabels(accountId: string, path: string, labels: Map<number, s
   })
 }
 
-export function label(accountId: string, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
-  if (!db || !conversations.length) return
-  const rows = db.prepare(
-    `SELECT rowid, folder, labels FROM messages WHERE account = ? AND (thread_id = ? OR message_id IN (SELECT value FROM json_each(?)))`,
-  )
+export function putLabelsById(accountId: string, labels: Map<string, string[]>, path?: string) {
+  if (!db) return 0
+  const rows = db.prepare('SELECT rowid, message_id, labels FROM messages WHERE account = ? AND (? IS NULL OR folder = ?)')
   const set = db.prepare('UPDATE messages SET labels = ? WHERE rowid = ?')
+  return inTransaction(() => {
+    let changed = 0
+    for (const row of rows.all(accountId, path ?? null, path ?? null) as { rowid: number; message_id: string | null; labels: string | null }[]) {
+      const now = JSON.stringify((row.message_id && labels.get(row.message_id)) || [])
+      if (now !== (row.labels ?? '[]')) changed += Number(set.run(now, row.rowid).changes)
+    }
+    return changed
+  })
+}
+
+export function renameLabel(accountId: string, from: string, to: string | null) {
+  if (!db) return
+  const rows = db.prepare('SELECT rowid, labels FROM messages WHERE account = ? AND EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value = ?)')
+  const set = db.prepare('UPDATE messages SET labels = ? WHERE rowid = ?')
+  inTransaction(() => {
+    for (const row of rows.all(accountId, from) as { rowid: number; labels: string }[]) {
+      const now = new Set((JSON.parse(row.labels) as string[]).filter((l) => l !== from))
+      if (to) now.add(to)
+      set.run(JSON.stringify([...now].sort()), row.rowid)
+    }
+  })
+}
+
+const conversationRows = (accountId: string, { threadId = null, ids = [] }: { threadId?: string | null; ids?: string[] }) =>
+  db!
+    .prepare('SELECT rowid, folder, labels FROM messages WHERE account = ? AND (thread_id = ? OR message_id IN (SELECT value FROM json_each(?)))')
+    .all(accountId, threadId, JSON.stringify(ids)) as (Pick<MessageRow, 'folder' | 'labels'> & { rowid: number })[]
+
+export function leaveLabelFolders(accountId: string, conversations: { threadId?: string | null; ids?: string[] }[], paths: string[]) {
+  if (!db || !paths.length) return
   const drop = db.prepare('DELETE FROM messages WHERE rowid = ?')
   inTransaction(() => {
-    for (const { threadId = null, ids = [] } of conversations) {
-      for (const row of (rows.all(accountId, threadId, JSON.stringify(ids)) as (Pick<MessageRow, 'folder' | 'labels'> & { rowid: number })[])) {
-        if (remove.includes(row.folder)) {
-          drop.run(row.rowid)
-          continue
-        }
+    for (const conversation of conversations) for (const row of conversationRows(accountId, conversation)) if (paths.includes(row.folder)) drop.run(row.rowid)
+  })
+}
+
+export function label(accountId: string, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
+  if (!db || !conversations.length) return
+  const set = db.prepare('UPDATE messages SET labels = ? WHERE rowid = ?')
+  inTransaction(() => {
+    for (const conversation of conversations) {
+      for (const row of conversationRows(accountId, conversation)) {
         const now: Set<string> = new Set(JSON.parse(row.labels ?? '[]'))
         add.forEach((l) => now.add(l))
         remove.forEach((l) => now.delete(l))

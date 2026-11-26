@@ -24,7 +24,6 @@ import { shortcut } from './app/shortcuts'
 import { useFound } from './search/useFound'
 import { useHandoff, useListShown } from './app/frontWindow'
 import { useOpenedOut } from './app/useOpenedOut'
-import { providerOf } from '../../server/mail/providers.ts'
 import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
 import { useHistory } from './app/useHistory'
@@ -256,7 +255,7 @@ function Main() {
     taskFrom: tasks.tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
     unfollow: feedOps.confirmUnfollow,
   })
-  const { markDone, doable, isGmail } = triage
+  const { markDone, doable, hasLabels } = triage
 
   const answering = () => (openThread ? reader.current?.answering() : undefined)
 
@@ -309,12 +308,12 @@ function Main() {
   const foundWhileTyping = { entries: typedEntries, context: { lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
   const folderOfView = view.folder ? folderAt(folders, view) : undefined
-  const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, role: view.role, split: splitShown?.name })
+  const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, label: view.label, role: view.role, split: splitShown?.name })
   const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
   const picked = openThread ? 0 : all ? all.length : checked.size
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
-  const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : Boolean(accounts?.some((a) => providerOf(a).labels)))
+  const labelling = mailOnly && (openThread ? hasLabels(openThread.accountId) : view.account ? hasLabels(view.account) : Boolean(accounts?.some((a) => hasLabels(a.id))))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 

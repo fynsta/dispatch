@@ -6,7 +6,7 @@ import { data, database, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
 import { holdFolders, type Tree } from './folders.ts'
 import { logOut } from './imap.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders, providerOf } from './providers.ts'
 import * as gmailCopy from './gmail-copy.ts'
 import * as junkReport from './junkreport.ts'
 import * as log from '../log.ts'
@@ -26,6 +26,7 @@ import type { ImapFlow } from 'imapflow'
 import { affectsWholeFolder, changesFolderList, changesFolders, describe, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
+import * as categories from './categories.ts'
 import * as mailFolders from './folders.ts'
 import * as connections from './connections.ts'
 import * as mailMessages from './messages.ts'
@@ -46,6 +47,7 @@ const watchers: Set<{ accountId: string; path: string; kept: Action[]; settled: 
 
 const waiting = waitingTable<Action, { seq: number; account: string; action: string }>(data, 'account')
 const keptFor = (accountId: string): Action[] => waiting.of(accountId).map((row) => row.action)
+export const labelsWaiting = (accountId: string) => keptFor(accountId).some((a) => a.kind === 'label')
 const keptAs = (id: string) => waiting.all().find((row) => row.action.id === id)
 function rewrite(accountId: string, change: (action: Action) => Action) {
   inTransaction(() => {
@@ -130,7 +132,7 @@ export async function markOriginal(account: Account, messageId: string, mark: Fl
 
 export async function move(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
   // On Gmail, Done removes the Inbox label wherever it is done from: moving out of a label's folder would remove that label instead, leaving the mail in the inbox.
-  const gmailDone = providerOf(account).labels && to.role === 'archive' && !to.path && path !== 'INBOX'
+  const gmailDone = labelsAreFolders(account) && to.role === 'archive' && !to.path && path !== 'INBOX'
   if (gmailDone && path !== (await mailFolders.folderFor(account, 'snoozed'))) {
     const inInbox = messages.flatMap((m) => {
       const uid = m.messageId ? cached.uidWith(account.id, 'INBOX', m.messageId) : null
@@ -179,7 +181,7 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
       reach.wentDown(account.id)
     }
   }
-  const keepThere = providerOf(account).labels && resolved.from === (await mailFolders.folderFor(account, 'all'))
+  const keepThere = labelsAreFolders(account) && resolved.from === (await mailFolders.folderFor(account, 'all'))
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
   const uids = (back.map((m) => m.uid).filter(Boolean) as number[])
   const subjects = subjectsOf(account, resolved.from, uids)
@@ -196,6 +198,7 @@ export async function label(account: Account, conversations: Thread[], { add = [
   const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { conversations }), (state, roles) => gmailCopy.labelled(state, roles, { add, remove }))
   keep(() => {
     cache.label(account.id, conversations, { add, remove })
+    if (labelsAreFolders(account)) cache.leaveLabelFolders(account.id, conversations, remove)
     return { kind: 'label', accountId: account.id, conversations, add, remove, subjects, ...gmail() }
   })
 }
@@ -231,7 +234,7 @@ export function color(account: Account, path: string, color: string | null) {
 
 export async function colorFolder(account: Account, path: string, given: unknown) {
   const chosen = folderPaths.folderColor(given)
-  if (providerOf(account).labels) return color(account, path, chosen)
+  if (labelsAreFolders(account)) return color(account, path, chosen)
   await folderPaths.setFolderColor(account, path, chosen)
   emit({ type: 'folders', accountId: account.id })
 }
@@ -495,7 +498,7 @@ async function replay(account: Account, action: Action) {
     const uids = action.uids.filter(given)
     if (uids.length) await changes.setFlag(account, action.folder, uids, action.flag, action.value)
   } else if (action.kind === 'label') {
-    await changes.label(account, action.conversations, action)
+    await (providerOf(account).labels === 'categories' ? categories.label : changes.label)(account, action.conversations, action)
   } else if (action.kind === 'discard') {
     if (!given(action.uid)) return
     if (action.read) {

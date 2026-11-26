@@ -60,7 +60,7 @@ export const PERMISSIONS: Record<Provider, Permission[]> = {
   microsoft: [
     { id: 'send', what: phrase('Send mail'), scopes: [GRAPH_SEND_SCOPE], atSignIn: true },
     { id: 'settings', what: phrase('Change the auto-reply and filters'), scopes: MAILBOX_SCOPES.split(' '), atSignIn: true },
-    { id: 'report', what: phrase('Report junk to Microsoft'), scopes: [MAIL_WRITE_SCOPE], atSignIn: true },
+    { id: 'labels', what: phrase('Label mail and report junk to Microsoft'), scopes: [MAIL_WRITE_SCOPE], atSignIn: true },
     { id: 'pictures', what: phrase('Show colleagues’ pictures'), scopes: [PHOTO_SCOPE], admin: true },
     { id: 'profiles', what: phrase('Show colleagues’ titles and departments'), scopes: [PROFILE_SCOPE], admin: true },
     { id: 'contacts', what: phrase('Show your contacts in People and who they are'), scopes: [CONTACTS_SCOPE] },

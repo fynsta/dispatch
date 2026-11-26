@@ -5,7 +5,7 @@ import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { destinationFor, folderFor, noFolder, roleOf } from './folders.ts'
 import { about, expand, inMailbox, opened, pack, type MailAccount } from './imap.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders } from './providers.ts'
 import type { ImapFlow, SearchObject } from 'imapflow'
 import type { Moved } from '../api/mail.js'
 import type { To } from './outboxActions.ts'
@@ -55,7 +55,7 @@ export async function emptyFolder(account: MailAccount, path: string) {
 }
 
 export async function label(account: MailAccount, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
-  if (!providerOf(account).labels) throw new Error(t('{account} has folders, not labels.', { account: accountName(account) }))
+  if (!labelsAreFolders(account)) throw new Error(t('{account} has folders, not labels.', { account: accountName(account) }))
   const all = await folderFor(account, 'all')
   if (!all) throw new Error(t('{account} has no All Mail.', { account: accountName(account) }))
   await inMailbox(account, all, async (client) => {
@@ -74,11 +74,12 @@ export async function label(account: MailAccount, conversations: { threadId?: st
     if (remove.length) answered(client, await client.messageFlagsRemove(pack(uids), remove, { uid: true, useLabels: true }))
   })
   cache.label(account.id, conversations, { add, remove })
+  cache.leaveLabelFolders(account.id, conversations, remove)
 }
 
 export async function restore(account: MailAccount, { from, to, messages }: Omit<Moved, 'accountId'>) {
   const role = await roleOf(account, to)
-  const label = providerOf(account).labels && from === (await folderFor(account, 'all')) && (role === 'inbox' || role === null) ? (role === 'inbox' ? '\\Inbox' : to) : null
+  const label = labelsAreFolders(account) && from === (await folderFor(account, 'all')) && (role === 'inbox' || role === null) ? (role === 'inbox' ? '\\Inbox' : to) : null
   const restored = await inMailbox(account, from, async (client): Promise<{ was: number; from: number; uid?: number; messageId: string | null }[]> => {
     const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(account, client, m.messageId)) })))
     const present = located.filter((m): m is typeof m & { uid: number } => Boolean(m.uid))
@@ -103,7 +104,7 @@ export async function restore(account: MailAccount, { from, to, messages }: Omit
 
 // For a message it hasn't announced to this connection, Gmail answers OK to an action and does nothing; selecting the folder again announces everything.
 export async function toldOf(account: MailAccount, client: ImapFlow, path: string, uids: (number | string)[]) {
-  if (!providerOf(account).labels || !uids.length) return
+  if (!labelsAreFolders(account) || !uids.length) return
   if (Math.max(...uids.map(Number)) < opened(client).uidNext) return
   await client.mailboxClose()
   await client.mailboxOpen(path)
@@ -149,7 +150,7 @@ export function answered<T>(client: ImapFlow, result: T) {
 export const uidFor = (account: MailAccount, path: string, messageId: string) => inMailbox(account, path, (client) => uidOf(account, client, messageId))
 
 function gmailIdOf(account: MailAccount, messageId: string | null | undefined) {
-  if (!providerOf(account).labels) return undefined
+  if (!labelsAreFolders(account)) return undefined
   return cacheGmail.emailIdOf(account.id, { messageId }) ?? undefined
 }
 
@@ -167,7 +168,7 @@ export async function sentToInbox(account: MailAccount, messageId: string | null
   const found = await inMailbox(account, sent, async (client) => {
     const uid = await uidOf(account, client, messageId)
     if (!uid) return false
-    if (providerOf(account).labels) await client.messageFlagsAdd(String(uid), ['\\Inbox'], { uid: true, useLabels: true })
+    if (labelsAreFolders(account)) await client.messageFlagsAdd(String(uid), ['\\Inbox'], { uid: true, useLabels: true })
     else await client.messageCopy(String(uid), 'INBOX', { uid: true })
     return true
   })

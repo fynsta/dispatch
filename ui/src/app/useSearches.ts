@@ -35,7 +35,7 @@ export function useSearches({
   const moveSearch = (from: string, to: string, after: boolean) =>
     saveSearches(inOrder(searches, (s) => s.id, moved(searches.map((s) => s.id), from, to, after)))
 
-  const inboxView: View = { account: view.account, folder: view.folder, role: view.role }
+  const inboxView: View = { account: view.account, folder: view.folder, role: view.role, label: view.label }
   const splits = splitsIn(searches, inboxView)
   const splitShown = splits.find((s) => s.id === view.split)
   const splitsShown = settings.splitsShown ?? 'tabs'

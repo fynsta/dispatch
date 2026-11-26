@@ -1,0 +1,17 @@
+{
+  "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@fieldwork.test" },
+  "signature": "Mila",
+  "categories": {
+    "mila@fieldwork.test": [
+      { "displayName": "Travel", "color": "preset7" },
+      { "displayName": "Work", "color": "preset4" },
+      { "displayName": "Receipts", "color": "none" }
+    ]
+  },
+  "messages": [
+    { "messageId": "<porto@fieldwork.test>", "folder": "Archive", "from": "Casa do Rio <stay@casadorio.test>", "subject": "Your stay in Porto", "text": "Hi Mila,\n\nyour room is booked for 14 to 16 May.\n\nCasa do Rio", "minutesAgo": 4000, "seen": true, "categories": ["Travel"] },
+    { "messageId": "<q3@fieldwork.test>", "from": "Jonas Weber <jonas@fieldwork.test>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 300, "seen": true, "categories": ["Work"] },
+    { "messageId": "<flight@fieldwork.test>", "from": "SkyLine <booking@skyline.test>", "subject": "Your flight to Lisbon", "text": "Booking AB12CD\n\nBerlin to Lisbon, 12 May, 09:40.", "minutesAgo": 120, "categories": ["Travel"] },
+    { "messageId": "<kickoff@fieldwork.test>", "from": "Lena Vogel <lena@fieldwork.test>", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nthe kickoff with Northwind is on Thursday at 10.\n\nLena", "minutesAgo": 60 }
+  ]
+}

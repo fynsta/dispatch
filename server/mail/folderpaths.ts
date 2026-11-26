@@ -8,10 +8,10 @@ import { folderColorOf } from './foldercolors.ts'
 import { foldKey } from './foldernames.ts'
 import { forgetGraphFolders } from './graphmail.ts'
 import { filters, forgetLabels, labels, saveFilter } from './mailbox.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders, providerOf } from './providers.ts'
 
 export async function folderColors(account: Account): Promise<Record<string, string>> {
-  if (providerOf(account).labels) {
+  if (labelsAreFolders(account)) {
     try {
       return Object.fromEntries((await labels(account)).flatMap((l) => (l.type === 'user' && l.color?.backgroundColor ? [[l.name, l.color.backgroundColor]] : [])))
     } catch (error) {
@@ -29,7 +29,7 @@ export function folderColor(color: unknown) {
 
 export async function setFolderColor(account: Account, path: string, color: string | null) {
   const choice = folderColorOf(folderColor(color))
-  if (providerOf(account).labels) {
+  if (labelsAreFolders(account)) {
     const label = (await labels(account, { fresh: true })).find((l) => l.name === path && l.type === 'user')
     if (!label) throw new Error(t('Only labels of your own have colors in Gmail.'))
     await gmail(account, `labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', body: { color: choice ? { backgroundColor: choice.color, textColor: choice.text } : null } })
@@ -68,7 +68,7 @@ export function pathsChanged(account: Account, moved: Moved) {
     return to ? [{ ...f, folder: to }] : []
   })
   updateSettings({
-    ...(!providerOf(account).labels && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
+    ...(!labelsAreFolders(account) && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
     ...((order || collapsed || favorites) && {
       sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...(collapsed && { collapsed }), ...(favorites && { favorites }) },
     }),

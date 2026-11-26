@@ -12,7 +12,15 @@ import { useData } from './data'
 import { useList } from './listing'
 import type { Destination } from './useTriage'
 
-export function useMailDrag({ mayMove, move }: { mayMove: (list: Thread[]) => boolean; move: (list: Thread[], to: Destination, done: string) => void }) {
+export function useMailDrag({
+  mayMove,
+  move,
+  labelAs,
+}: {
+  mayMove: (list: Thread[]) => boolean
+  move: (list: Thread[], to: Destination, done: string) => void
+  labelAs: (list: Thread[], name: string) => void
+}) {
   const { folders } = useData()
   const { threads, pickedWith } = useList()
   const dragged = useRef<Thread[] | null>(null)
@@ -33,6 +41,7 @@ export function useMailDrag({ mayMove, move }: { mayMove: (list: Thread[]) => bo
 
   function takesThreads(to: View) {
     const list = dragged.current
+    if (list && to.label) return list.every((t) => t.accountId === to.account)
     const folder = folderAt(folders, to)
     if (!list || !folder || !takesMail(folder)) return false
     return mayMove(list) && list.every((t) => t.accountId === to.account && t.folder !== folder.path)
@@ -40,8 +49,9 @@ export function useMailDrag({ mayMove, move }: { mayMove: (list: Thread[]) => bo
 
   function dropThreads(to: View) {
     const list = dragged.current
-    const folder = folderAt(folders, to)
     dragged.current = null
+    if (list && to.label) return labelAs(list, to.label)
+    const folder = folderAt(folders, to)
     if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
   }
 

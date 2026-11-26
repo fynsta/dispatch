@@ -324,7 +324,8 @@ export type Restored = { accountId: string; folder: string; was: number | null; 
 /** What deleting a folder removes: the folder, its subfolders and their messages. */
 export type FolderSize = { folders: number; messages: number }
 /** A view's list or search in it: `account` is a source ID, `role` a folder role, `split` an inbox split ID. */
-export type View = { account?: string; folder?: string; role?: string; split?: string; q?: string }
+/** `label` is an Outlook label, whose mail is in any of the account's folders. */
+export type View = { account?: string; folder?: string; role?: string; split?: string; label?: string; q?: string }
 /** An account's failure in a multi-account answer. */
 export type Failed = { accountId: string; email: string; error: string }
 /** How unsubscribing went: one click, by mail, or only on the sender's page at `url`; or there is no way. */
@@ -368,9 +369,16 @@ export type Filter = { id: string; when: FilterWhen; then: FilterThen }
  */
 export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof FilterThen)[]; forwardsTo?: string[]; rules: Filter[]; foreign: { id: string; description: string }[] }
 
+/** A label: a Gmail label's path, or an Outlook category's name. `color` is one of FOLDER_COLORS, another color as #rrggbb, or null for none. */
+export type Label = { name: string; color: string | null }
+
 export type Routes = {
-  // Each account's folders, or why they couldn't be fetched.
-  'GET /api/folders': { answer: ({ accountId: string; folders: Folder[] } | Failed)[] }
+  // Each account's folders, or why they couldn't be fetched; `labels` for an account whose labels are Outlook's categories.
+  'GET /api/folders': { answer: ({ accountId: string; folders: Folder[]; labels?: Label[] } | Failed)[] }
+  // An Outlook account's labels. `to` renames one; `color` is one of FOLDER_COLORS, or null for none.
+  'POST /api/categories': { body: { accountId: string; name: string; color?: string | null }; answer: {} }
+  'PATCH /api/categories': { body: { accountId: string; name: string; to?: string; color?: string | null }; answer: {} }
+  'DELETE /api/categories': { body: { accountId: string; name: string }; answer: {} }
   // `color` is one of FOLDER_COLORS, or null for none.
   'POST /api/folders/color': { body: { accountId: string; path: string; color?: string | null }; answer: {} }
   'POST /api/folders': { body: { accountId: string; name: string; parent?: string | null }; answer: { path: string } }
@@ -407,7 +415,7 @@ export type Routes = {
   'POST /api/flag': { body: { items: Item[]; flag: 'seen' | 'starred'; value: boolean }; answer: {} }
   // `forGood` lets mail moved to Trash from Trash or Spam be deleted.
   'POST /api/move': { body: { items: Item[]; conversations?: Conversation[]; to: MoveTo; forGood?: boolean }; answer: { undo: Moved[] } }
-  // Gmail labels, given as folder paths.
+  // Gmail's labels, given as folder paths, or Outlook's categories, by name.
   'POST /api/labels': { body: { accountId: string; conversations: { threadId?: string | null; ids?: string[]; subject?: string }[]; add?: string[]; remove?: string[] }; answer: {} }
   'GET /api/muted': { answer: Muted[] }
   // With `list`, also mutes the mailing list they came through.

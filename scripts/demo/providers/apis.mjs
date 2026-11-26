@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { documentOf } from '../../../server/mail/doclinks.ts'
 import { PERMISSIONS, PROVIDERS } from '../../../server/accounts/oauth.ts'
 import { GMAIL_SCOPE, GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE, GOOGLE_DRIVE_SCOPE, GOOGLE_FREE_BUSY_SCOPE, GOOGLE_TASKS_SCOPE, GOOGLE_UPLOAD_SCOPE } from '../../../server/accounts/google.ts'
-import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, GROUP_MEMBERS_SCOPES, MAILBOX_SCOPES, PEOPLE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, toGraph, UPLOAD_SCOPE } from '../../../server/accounts/graph.ts'
+import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, GROUP_MEMBERS_SCOPES, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, PEOPLE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, toGraph, UPLOAD_SCOPE } from '../../../server/accounts/graph.ts'
 import { instantOf } from '../../../server/text/zones.ts'
 import { fakeTasks } from '../../../test/fake-tasks.ts'
 import { dayAt } from '../seeding.mjs'
@@ -27,7 +27,7 @@ function mailFolders(rest, prefix = '') {
 }
 const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' })).toString('base64url'), 'demo'].join('.')
 
-export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, forwarding = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, delaySearches, realFetch }) {
+export function providers({ groups = {}, shared = [], outlookMail, accounts, categories = {}, tagged = [], contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, forwarding = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, delaySearches, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -48,6 +48,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   let signIns = 0
 
   const has = (email, scopes) => scopes.some((s) => granted.get(email)?.has(s))
+  const categoriesOf = {}
+  const tags = new Map(tagged.map((m) => [`${m.email}\n${m.messageId}`, m.categories]))
+  const tagsOf = (email, messageId) => tags.get(`${email}\n${messageId}`) ?? []
   const whose = (init) => String(new Headers(init?.headers).get('authorization') ?? '').replace(/^Bearer demo:/, '')
 
   function token(provider, form) {
@@ -376,12 +379,38 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const fromCalendar = outlookCalendar(path, url, email, init)
       if (fromCalendar) return fromCalendar
     }
+    const master = (categoriesOf[email] ??= (categories[email] ?? []).map((c, i) => ({ id: `cat-${i}`, ...c })))
+    if (path === 'me/outlook/masterCategories') {
+      if (!has(email, MAILBOX)) return graphDenied()
+      if (init?.method !== 'POST') return answer({ value: master })
+      const made = { id: `cat-${randomUUID().slice(0, 8)}`, ...JSON.parse(init.body) }
+      master.push(made)
+      return answer(made, 201)
+    }
+    const category = path.match(/^me\/outlook\/masterCategories\/([^/]+)$/)
+    if (category) {
+      if (!has(email, MAILBOX)) return graphDenied()
+      const at = master.findIndex((c) => c.id === decodeURIComponent(category[1]))
+      if (at < 0) return notInDemo()
+      if (init?.method === 'DELETE') return (master.splice(at, 1), new Response(null, { status: 204 }))
+      return answer(Object.assign(master[at], JSON.parse(init.body)))
+    }
+    const message = (messageId) => ({ id: `msg-${Buffer.from(messageId).toString('base64url')}`, internetMessageId: messageId, categories: tagsOf(email, messageId) })
     if (path === 'me/messages' && url.searchParams.get('$filter')) {
       if (!has(email, MAILBOX)) return graphDenied()
-      const id = url.searchParams.get('$filter').match(/^internetMessageId eq '(.*)'$/)?.[1]?.replace(/''/g, "'")
-      return answer({ value: id ? [{ id: `msg-${Buffer.from(id).toString('base64url')}` }] : [] })
+      const filter = url.searchParams.get('$filter')
+      const id = filter.match(/^internetMessageId eq '(.*)'$/)?.[1]?.replace(/''/g, "'")
+      const name = filter.match(/^categories\/any\(c:c eq '(.*)'\)$/)?.[1]?.replace(/''/g, "'")
+      if (name) return answer({ value: [...tags].filter(([key, list]) => key.startsWith(`${email}\n`) && list.includes(name)).map(([key]) => message(key.split('\n')[1])) })
+      return answer({ value: id ? [message(id)] : [] })
     }
     const read = path.match(/^me\/messages\/msg-([^/]+)$/)
+    if (read && init?.method === 'PATCH') {
+      if (!has(email, [MAIL_WRITE_SCOPE])) return graphDenied()
+      const messageId = Buffer.from(decodeURIComponent(read[1]), 'base64url').toString()
+      tags.set(`${email}\n${messageId}`, JSON.parse(init.body).categories)
+      return answer(message(messageId))
+    }
     if (read) {
       const meeting = meetings[Buffer.from(decodeURIComponent(read[1]), 'base64url').toString()]
       if (!meeting) return answer({ '@odata.type': '#microsoft.graph.message', id: read[1], subject: '' })

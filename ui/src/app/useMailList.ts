@@ -142,6 +142,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
         folder: view.folder,
         role: view.role,
         split: view.split,
+        label: view.label,
         q: search || undefined,
         order: (asked.oldest ?? oldestOnTop) ? 'oldest' : order === 'best' ? 'best' : undefined,
         deep: asked.deep ? '1' : undefined,
@@ -343,7 +344,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     const started = ++ticks.current
     setGathering(true)
     try {
-      const found = await call('GET /api/every', { account: view.account, folder: view.folder, role: view.role, split: view.split, q: search || undefined })
+      const found = await call('GET /api/every', { account: view.account, folder: view.folder, role: view.role, split: view.split, label: view.label, q: search || undefined })
       if (at !== shownAt.current) return
       covered.current = new Set(listed.current.map((t) => t.id))
       setEverything(threadsOf(asLeft(found.messages, started)))

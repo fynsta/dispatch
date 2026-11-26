@@ -2,7 +2,6 @@ import type { Data } from './data'
 import type { Screen } from './screen'
 import { FOLDER_COLORS, type FolderColor } from '../../../server/mail/foldercolors.ts'
 import { named, type Command } from '../components/Palette'
-import { computer } from '../platform'
 import type { Section } from '../settings/sections'
 import type { Thread } from '../mail/threads'
 import type { Trash } from '../mail/FolderDialogs'
@@ -62,30 +61,29 @@ export function askName(setOverlay: Show, { placeholder, group, label, onName, i
   setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed })
 }
 
-export function askColor(setOverlay: Show, placeholder: string, group: string, onColor: (color: FolderColor | null) => void) {
+export function askColor(setOverlay: Show, placeholder: string, onColor: (color: FolderColor | null) => void) {
   setOverlay({
     name: 'palette',
     placeholder,
     commands: [
-      ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group, swatch: c.shown, run: () => onColor(c) })),
-      { id: 'color:none', label: t('No color'), group, swatch: null, run: () => onColor(null) },
+      ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: '', swatch: c.shown, run: () => onColor(c) })),
+      { id: 'color:none', label: t('No color'), group: '', swatch: null, run: () => onColor(null) },
     ],
   })
 }
 
-export function askRename(setOverlay: Show, name: string, group: string, rename: (to: string, done: string) => void) {
+export function askRename(setOverlay: Show, name: string, group: string, rename: (to: string, done: string) => void, refused?: (to: string) => string | null) {
   askName(setOverlay, {
     placeholder: t('New name for {list}…', { list: name }),
     group,
     initial: name,
     label: (to) => named('Rename {list} to {name}', { list: name, name: to }),
     onName: (to) => rename(to, t('Renamed {list} to {name}', { list: name, name: to })),
+    refused,
   })
 }
 
-export function askListColor(setOverlay: Show, name: string, color: (shown: string | null, done: string) => void) {
-  askColor(setOverlay, t('Color for {list}…', { list: name }), computer(t('On this Mac')), (c) =>
-    color(c && c.shown, c ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name })),
-  )
+export function askColorFor(setOverlay: Show, name: string, color: (chosen: FolderColor | null, done: string) => void) {
+  askColor(setOverlay, t('Color for {list}…', { list: name }), (c) => color(c, c ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name })))
 }
 

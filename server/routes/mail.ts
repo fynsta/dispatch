@@ -16,16 +16,41 @@ import { writtenTo } from '../mail/written.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
 import type { App } from '../api/mail.js'
 import * as mailFolders from '../mail/folders.ts'
+import * as categories from '../mail/categories.ts'
+import { providerOf } from '../mail/providers.ts'
 import * as finding from '../mail/finding.ts'
 
-export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead }: Context) {
+export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead, broadcast }: Context) {
   app.get('/api/folders', async (req, res) => {
     res.json(
       await perAccount('folders', allSources(), async (source) => {
-        const [folders, colors] = await Promise.all([source.folders(), source.kind === 'mail' ? outbox.folderColors(source.account) : null])
-        return { accountId: source.id, folders: folders.map((folder) => (colors?.[folder.path] ? { ...folder, color: colors[folder.path] } : folder)) }
+        const mail = source.kind === 'mail' ? source.account : null
+        const [folders, colors, labels] = await Promise.all([source.folders(), mail && outbox.folderColors(mail), mail && providerOf(mail).labels === 'categories' && categories.labels(mail)])
+        return { accountId: source.id, folders: folders.map((folder) => (colors?.[folder.path] ? { ...folder, color: colors[folder.path] } : folder)), ...(labels && { labels }) }
       }),
     )
+  })
+
+  const categoriesChanged = (accountId: string) => broadcast({ type: 'folders', accountId })
+
+  app.post('/api/categories', async (req, res) => {
+    await categories.makeCategory(getAccount(req.body.accountId), req.body.name, req.body.color ?? null)
+    categoriesChanged(req.body.accountId)
+    res.json({})
+  })
+
+  app.patch('/api/categories', async (req, res) => {
+    const account = getAccount(req.body.accountId)
+    if (req.body.to) await categories.renameCategory(account, req.body.name, req.body.to)
+    if ('color' in req.body) await categories.colorCategory(account, req.body.to ?? req.body.name, req.body.color ?? null)
+    categoriesChanged(account.id)
+    res.json({})
+  })
+
+  app.delete('/api/categories', async (req, res) => {
+    await categories.deleteCategory(getAccount(req.body.accountId), req.body.name)
+    categoriesChanged(req.body.accountId)
+    res.json({})
   })
 
   app.post('/api/folders/color', async (req, res) => {

@@ -18,10 +18,10 @@ export type SidebarScope = Pick<
 
 export function sectionSidebar(scope: SidebarScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
-  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, settings } = scope.data
+  const { folders, labels, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, settings } = scope.data
   const { setOverlay, openSettings } = scope.screen
   const { view, show } = scope.looking
-  const { takesThreads, dropThreads } = scope.triage
+  const { takesThreads, dropThreads, labelMenu } = scope.triage
   const { splitsShown, inboxView, searches, moveSearch } = scope.saved
   const { linkOf, newWindow } = scope.windows
   const { waitingCommands, showWaiting } = scope.outboxOps
@@ -152,6 +152,8 @@ export function sectionSidebar(scope: SidebarScope) {
           onMoveSplit={moveSearch}
           onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
           folderMenu={folderOps.folderMenu}
+          labels={labels}
+          labelMenu={labelMenu}
           newWindow={
             desktop.windows
               ? (to) => {
