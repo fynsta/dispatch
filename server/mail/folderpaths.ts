@@ -3,6 +3,7 @@ import type { Account } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { t } from '../text/words.ts'
+import type { Favorite } from '../api/settings.js'
 import { folderColorOf } from './foldercolors.ts'
 import { foldKey } from './foldernames.ts'
 import { forgetGraphFolders } from './graphmail.ts'
@@ -61,9 +62,16 @@ export function pathsChanged(account: Account, moved: Moved) {
     const to = after(key.slice(ours.length))
     return to ? [foldKey(account.id, to)] : []
   })
+  const favorites = sidebar.favorites?.flatMap((f: Favorite) => {
+    if (!('folder' in f) || f.account !== account.id) return [f]
+    const to = after(f.folder)
+    return to ? [{ ...f, folder: to }] : []
+  })
   updateSettings({
     ...(!providerOf(account).labels && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
-    ...((order || collapsed) && { sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...(collapsed && { collapsed }) } }),
+    ...((order || collapsed || favorites) && {
+      sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...(collapsed && { collapsed }), ...(favorites && { favorites }) },
+    }),
   })
 }
 

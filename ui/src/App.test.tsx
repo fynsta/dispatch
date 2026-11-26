@@ -1555,6 +1555,25 @@ describe('AI', () => {
 })
 
 describe('sidebar', () => {
+  it('keeps favorites at the top, added from a row’s menu and removed with ⌘K', async () => {
+    const server = await start(twoAccounts())
+    await waitFor(() => expect(folderItems('me@example.com').map((item) => item.textContent)).toContain('Projects'))
+    expect(folderItems('Favorites')).toEqual([])
+    const projects = folderItems('me@example.com').find((item) => item.textContent === 'Projects')!
+    fireEvent.contextMenu(projects, { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to favorites' }))
+    fireEvent.contextMenu(folderItems('All accounts').find((item) => item.textContent === 'Sent')!, { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to favorites' }))
+    expect(server.requests('POST settings').at(-1)!.body.sidebar.favorites).toEqual([{ account: 'a1', folder: 'Projects' }, { role: 'sent' }])
+    await waitFor(() => expect(folderItems('Favorites').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Projects', 'Sent']))
+    expect(sidebar()!.querySelector('.sidebar-account .account-head .name')).toHaveTextContent('Favorites')
+    fireEvent.click(folderItems('Favorites')[0])
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Projects'))
+    expect(folderItems('Favorites')[0]).toHaveAttribute('aria-current')
+    runCommand('Remove Projects from favorites')
+    await waitFor(() => expect(folderItems('Favorites').map((item) => item.textContent)).toEqual(['Sent']))
+  })
+
   it('counts the drafts beside Drafts', async () => {
     const server = twoAccounts()
     server.mail.push(mail({ subject: 'Unsent', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(9) }))

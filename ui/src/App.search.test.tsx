@@ -790,7 +790,7 @@ describe('completing a search', () => {
     press('/')
     await userEvent.type(searchField()!, 'sale{Enter}')
     fireEvent.contextMenu(sidebarRow('Lunch'))
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open', 'Rename…', 'Make a filter from this search', 'Split the inbox by this search', 'Copy', 'Remove'])
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open', 'Rename…', 'Make a filter from this search', 'Split the inbox by this search', 'Copy', 'Add to favorites', 'Remove'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
     typeInPalette('New name for Lunch…', 'Team lunch')
     fireEvent.keyDown(screen.getByPlaceholderText('New name for Lunch…'), { key: 'Enter' })

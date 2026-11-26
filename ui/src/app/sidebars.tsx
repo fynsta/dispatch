@@ -27,7 +27,7 @@ export function sectionSidebar(scope: SidebarScope) {
   const { waitingCommands, showWaiting } = scope.outboxOps
   const { bookable } = scope.booking
   const { accounts, together } = scope
-  const { sidebar, saveSidebar, collapse } = scope.side
+  const { sidebar, saveSidebar, collapse, favorites, orderFavorites, favoriteItem } = scope.side
   const collapsed = sidebar.collapsed ?? []
   const order = sidebar.order ?? {}
   const onOrder = (name: keyof SidebarOrder, keys: string[]) => saveSidebar({ order: { ...order, [name]: keys } })
@@ -126,7 +126,7 @@ export function sectionSidebar(scope: SidebarScope) {
             onSaved={scope.saved.openSaved}
             onRecent={(query) => scope.nav.searchFor(query)}
             onManage={() => openSettings('searches')}
-            savedMenu={scope.saved.savedMenu}
+            savedMenu={(saved) => [...scope.saved.savedMenu(saved), favoriteItem({ search: saved.id })]}
             recentMenu={scope.saved.recentMenu}
             recentsMenu={scope.saved.recentsMenu}
           />
@@ -165,6 +165,14 @@ export function sectionSidebar(scope: SidebarScope) {
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
           splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
           inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
+          favorites={{
+            list: favorites,
+            searches,
+            onSaved: scope.saved.openSaved,
+            savedMenu: scope.saved.savedMenu,
+            favoriteItem,
+            onOrder: orderFavorites,
+          }}
         />
       )
   }

@@ -20,6 +20,23 @@ it('tells assistive technology an item’s key in ARIA’s words', () => {
   expect(screen.getAllByRole('menuitem').map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['Shift+U', 'Meta+Backspace', null, null])
 })
 
+it('puts what can’t be undone last', () => {
+  const run = () => {}
+  render(
+    <ContextMenu
+      x={0}
+      y={0}
+      onClose={() => {}}
+      items={[
+        { id: 'rename', label: 'Rename…', group: 'a', run },
+        { id: 'delete', label: 'Delete…', group: 'a', danger: true, run },
+        { id: 'export', label: 'Export as mbox', group: 'b', run },
+      ]}
+    />,
+  )
+  expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Rename…', 'Export as mbox', 'Delete…'])
+})
+
 it('stays on screen, from its top, when it has more items than the window is tall', () => {
   window.innerHeight = 300
   const items = Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}`, label: `Item ${i}`, group: 'a', run: () => {} }))

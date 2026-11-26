@@ -16,11 +16,13 @@ import { SECTIONS } from './sections'
 import type { AppScope } from './scope'
 import { sectionOn } from '../../../server/sections.ts'
 import type { ListOrder, Summary } from '../../../server/api/mail.js'
+import type { Favorite } from '../../../server/api/settings.js'
+import { favoriteOf } from '../mail/favorites'
 
 type CommandsScope =ActionScope &
   Pick<
     AppScope,
-    | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together'
+    | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together' | 'title' | 'elsewhere'
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
     composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'exposed' | 'askMoveToBcc'>
@@ -31,7 +33,7 @@ type CommandsScope =ActionScope &
     tasks: Pick<AppScope['tasks'], 'doneHidden' | 'commands'>
     people: Pick<AppScope['people'], 'newGroup' | 'findDuplicates' | 'shownPerson' | 'personCommands'>
     list: Pick<AppScope['list'], 'oldestOnTop'>
-    looking: Pick<AppScope['looking'], 'setView' | 'show'>
+    looking: Pick<AppScope['looking'], 'setView' | 'show' | 'view'>
     saved: Pick<AppScope['saved'], 'commands'>
     folderOps: Pick<AppScope['folderOps'], 'commands'>
   }
@@ -177,7 +179,22 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
 
 function viewCommands(scope: CommandsScope): Command[] {
   const { shownPerson, personCommands } = scope.people
-  return [...offer(scope, 'sidebar', 'person-panel'), ...(shownPerson ? personCommands(shownPerson) : [])]
+  return [...offer(scope, 'sidebar', 'person-panel'), ...favoriteCommands(scope), ...(shownPerson ? personCommands(shownPerson) : [])]
+}
+
+function favoriteHere({ section, elsewhere, inFeeds, inContacts, looking, saved, title }: CommandsScope): { favorite: Favorite; name: string } | undefined {
+  if (section !== 'mail' || elsewhere || inFeeds || inContacts) return undefined
+  if (!looking.search) return { favorite: favoriteOf(looking.view), name: title }
+  return saved.shownSaved && { favorite: { search: saved.shownSaved.id }, name: saved.shownSaved.name }
+}
+
+function favoriteCommands(scope: CommandsScope): Command[] {
+  const here = favoriteHere(scope)
+  if (!here) return []
+  const { favorite, name } = here
+  const { isFavorite, toggleFavorite } = scope.side
+  const label = isFavorite(favorite) ? named('Remove {name} from favorites', { name }) : named('Add {name} to favorites', { name })
+  return [{ id: 'favorite', ...label, group: t('Favorites'), run: () => toggleFavorite(favorite) }]
 }
 
 function settingsCommands(scope: CommandsScope): Command[] {

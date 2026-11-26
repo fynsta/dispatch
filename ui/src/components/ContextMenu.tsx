@@ -37,6 +37,7 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
     const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
     buttons[stepped(buttons.indexOf(document.activeElement as HTMLButtonElement), by, buttons.length, { wrap: true })]?.focus()
   }
+  const ordered = [...items.filter((item) => !item.danger), ...items.filter((item) => item.danger)]
   const ticks = items.some((item) => item.checked !== undefined)
   const left = Math.min(x, window.innerWidth - 260)
   return createPortal(
@@ -56,9 +57,9 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
         e.stopPropagation()
       }}
     >
-      {items.map((item, i) => (
+      {ordered.map((item, i) => (
         <Fragment key={item.id}>
-          {i > 0 && item.group !== items[i - 1].group && <hr role="separator" />}
+          {i > 0 && item.group !== ordered[i - 1].group && <hr role="separator" />}
           <button
             role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
             aria-checked={item.checked === undefined ? undefined : item.checked === true}

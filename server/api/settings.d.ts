@@ -55,9 +55,9 @@ export type Settings = {
   translator?: Translator
   /**
    * Whether the sidebar is hidden, which accounts and folders are collapsed (folders by `foldKey`), the order Mail's accounts and folders were
-   * dragged into, and the other sections' sidebars' orders.
+   * dragged into, the other sections' sidebars' orders, and the favorites above Mail's accounts in the order dragged into.
    */
-  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; order?: SidebarOrder }
+  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; order?: SidebarOrder; favorites?: Favorite[] }
   /** Panel sizes in pixels, as dragged at the panels' edges; omitted ones use the standard size. */
   sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */
@@ -160,7 +160,12 @@ export type SidebarOrder = Partial<Record<'calendarAccounts' | 'calendars' | 'ta
 /** What a search looks through: everything, or one kind. */
 export type SearchScope = 'all' | 'mail' | 'calendar' | 'tasks' | 'people'
 /** `scope`: what it looks through, everything when unset. */
-export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string; split?: boolean; notify?: boolean; scope?: SearchScope }
+/**
+ * A place in Mail kept among the favorites: All accounts' inbox (empty), an account's inbox (`account` alone) or folder,
+ * a role across all accounts (`role` alone), or a saved search or split by its ID.
+ */
+export type Favorite = { account?: string; folder?: string; role?: string } | { search: string }
+export type SavedSearch ={ id: string; name: string; query: string; account?: string; folder?: string; role?: string; split?: boolean; notify?: boolean; scope?: SearchScope }
 /**
  * Which new mail notifies: by default on, with a sound, from everyone, in every account except those in `left`; with
  * `from` 'people', only mail from someone the user has written to.

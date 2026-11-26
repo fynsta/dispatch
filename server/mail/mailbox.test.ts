@@ -591,14 +591,15 @@ describe('folder colors', () => {
 })
 
 describe('folders renamed or deleted', () => {
-  it('keep their colors, place, folding and filters until deleted', async () => {
+  it('keep their colors, place, folding, favorites and filters until deleted', async () => {
     const a = account('password', 'me@example.com')
     const other = account('password', 'you@example.com')
     await folderPaths.setFolderColor(a, 'Work/Projects', '#4a86e8')
     await folderPaths.setFolderColor(a, 'Receipts', '#16a766')
     await folderPaths.setFolderColor(other, 'Work/Projects', '#fad165')
     const folded = [other.id, `${a.id}:Work`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work']
-    updateSettings({ sidebar: { hidden: false, collapsed: folded, folders: { [a.id]: ['Receipts', 'Work', 'Work/Projects'] } } })
+    const favorites = [{ account: a.id, folder: 'Work/Projects' }, { account: a.id, folder: 'Receipts' }, { account: other.id, folder: 'Work' }, { search: 'x' }, { role: 'sent' }]
+    updateSettings({ sidebar: { hidden: false, collapsed: folded, folders: { [a.id]: ['Receipts', 'Work', 'Work/Projects'] }, favorites } })
     const { rules } = await mailbox.saveFilter(a, { when: { from: 'boss' }, then: { folder: 'Work/Projects' } })
     vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Job/Projects', role: null }])
     await folderPaths.foldersChanged(a, [
@@ -611,12 +612,14 @@ describe('folders renamed or deleted', () => {
       hidden: false,
       collapsed: [other.id, `${a.id}:Job`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work'],
       folders: { [a.id]: ['Receipts', 'Job', 'Job/Projects'] },
+      favorites: [{ account: a.id, folder: 'Job/Projects' }, ...favorites.slice(1)],
     })
     expect(localRules()[a.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Job/Projects' } }])
     await folderPaths.foldersChanged(a, [{ from: 'Receipts', to: null }])
     expect(await folderPaths.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8' })
     expect(settings().sidebar.folders[a.id]).toEqual(['Job', 'Job/Projects'])
     expect(settings().sidebar.collapsed).toEqual([other.id, `${a.id}:Job`, `${other.id}:Work`, 'feeds:folder:Work'])
+    expect(settings().sidebar.favorites).toEqual([{ account: a.id, folder: 'Job/Projects' }, ...favorites.slice(2)])
   })
 
   it('keep the filters Dispatch runs for a Microsoft shared mailbox', async () => {

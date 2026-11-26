@@ -268,11 +268,12 @@
   box-shadow: 0 2px 0 var(--accent);
 }
 
-.sidebar-account.sidebar-together {
+.sidebar-list > .sidebar-account:first-child {
   margin-top: 0;
 }
 
-.badge.together {
+.badge.together,
+.badge.favorites {
   background: var(--accent);
   color: var(--accent-fg);
 }
@@ -330,6 +331,13 @@
   font: 700 10px/1 var(--font);
   background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
   color: var(--avatar-fg);
+}
+
+.sidebar .item .badge {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  font-size: 8px;
 }
 
 .feeds-divider {

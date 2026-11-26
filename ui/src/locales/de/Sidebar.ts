@@ -26,4 +26,9 @@ export default {
   'Shared by {owner}': 'Geteilt von {owner}',
   'Public folder': 'Öffentlicher Ordner',
   'Read only': 'Nur lesen',
+  Favorites: 'Favoriten',
+  'Add to favorites': 'Zu Favoriten hinzufügen',
+  'Remove from favorites': 'Aus Favoriten entfernen',
+  'Add {name} to favorites': '{name} zu Favoriten hinzufügen',
+  'Remove {name} from favorites': '{name} aus Favoriten entfernen',
 } satisfies Record<string, string>

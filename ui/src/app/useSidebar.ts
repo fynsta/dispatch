@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { useData } from './data'
-import type { Settings } from '../../../server/api/settings.js'
+import { inOrder } from '../order'
+import { t } from '../i18n'
+import { favoriteKey, sameFavorite } from '../mail/favorites'
+import type { Command } from '../components/Palette'
+import type { Favorite, Settings } from '../../../server/api/settings.js'
 
 type Sidebar = NonNullable<Settings['sidebar']>
 
@@ -15,5 +19,15 @@ export function useSidebar({ alone, absent }: { alone: boolean; absent: boolean 
     const collapsed = sidebar.collapsed ?? []
     saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
   }
-  return { sidebar, saveSidebar, hideSidebar, toggleSidebar, collapse }
+  const favorites = sidebar.favorites ?? []
+  const isFavorite = (f: Favorite) => favorites.some((g) => sameFavorite(f, g))
+  const toggleFavorite = (f: Favorite) => saveSidebar({ favorites: isFavorite(f) ? favorites.filter((g) => !sameFavorite(f, g)) : [...favorites, f] })
+  const orderFavorites = (keys: string[]) => saveSidebar({ favorites: inOrder(favorites, favoriteKey, keys) })
+  const favoriteItem = (f: Favorite): Command => ({
+    id: 'menu:favorite',
+    label: isFavorite(f) ? t('Remove from favorites') : t('Add to favorites'),
+    group: 'favorite',
+    run: () => toggleFavorite(f),
+  })
+  return { sidebar, saveSidebar, hideSidebar, toggleSidebar, collapse, favorites, isFavorite, toggleFavorite, orderFavorites, favoriteItem }
 }

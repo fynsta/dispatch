@@ -1,0 +1,15 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "others": [{ "name": "Mila Krause", "email": "mila@studio.test" }],
+  "settings": {
+    "searches": [{ "id": "s1", "name": "Invoices", "query": "invoice" }]
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 240 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nthe numbers are in.\n\nJonas", "minutesAgo": 60 },
+    { "from": "Northwind Billing <billing@northwind.test>", "subject": "Invoice 2026-114", "text": "Hi Mila,\n\nyour invoice for October is attached.\n\nNorthwind", "minutesAgo": 900, "seen": true },
+    { "from": "Anna Schmidt <anna@northwind.test>", "folder": "Projects", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nlooking forward to Thursday.\n\nAnna", "minutesAgo": 1500, "seen": true },
+    { "from": "Tom Becker <tom@becker-legal.test>", "folder": "Projects", "subject": "Contract draft", "text": "Hi Mila,\n\nthe draft is below.\n\nTom", "minutesAgo": 2000, "seen": true }
+  ]
+}
