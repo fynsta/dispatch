@@ -24,6 +24,7 @@ import * as finding from './finding.ts'
 import * as drafts from './drafts.ts'
 import * as correspondents from './correspondents.ts'
 import * as mailWatch from './watch.ts'
+import * as reach from '../net/reach.ts'
 import * as mailMessages from './messages.ts'
 
 vi.mock('imapflow', { spy: true })
@@ -998,6 +999,21 @@ describe('watch', () => {
     expect(watcherOf(host)).toHaveLength(2)
     await vi.advanceTimersByTimeAsync(30_000)
     expect(watcherOf(host)).toHaveLength(3)
+  })
+
+  it('tries again at once when its account is back', async () => {
+    vi.useFakeTimers()
+    host.failOpen = 1
+    const account = imapAccount()
+    mailWatch.watch(account, () => {})
+    await vi.advanceTimersByTimeAsync(0)
+    reach.wentDown(account.id)
+    reach.cameBack(account.id)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(watcherOf(host)).toHaveLength(2)
+    expect(watcherOf(host)[1].watching).toBe('INBOX')
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(watcherOf(host)).toHaveLength(2)
   })
 
   it('passes on mail that came while its connection was down', async () => {
