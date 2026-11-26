@@ -45,7 +45,7 @@ async ({ sleep, until, $, say, press, keydown, click, drag, typeIn }) => {
   await sleep(400)
   await press('⌘D', () => key('d', { metaKey: true }))
   await until('the new event form', () => $('form[aria-label="New event"]'), 10000).catch(() => null)
-  seen.push(`duplicate: ${$('.event-title-input')?.value}, ${$('input[aria-label="Start date"]')?.value} ${$('input[aria-label="Start time"]')?.value}`)
+  seen.push(`duplicate: ${$('.event-title-input')?.value}, ${$('button[aria-label="Start date"]')?.dataset.value} ${$('input[aria-label="Start time"]')?.value}`)
   await sleep(2200)
   await press('Esc', () => keyIn($('form[aria-label="New event"]'), 'Escape'))
   await say('')
