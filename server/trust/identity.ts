@@ -16,9 +16,13 @@ export const catalogue = identities.map((entity) => {
       ...overrides.flatMap((o) => (o.hosts ?? []).map((host) => ({ host, subdomains: true, observed: o.reviewed, source: o.source })))] }
 })
 export const catalogueCurrent = (now = Date.now()) => fresh(identitySource.retrieved, now)
-export function matchesHost(assertion: Assertion, value: string, now = Date.now()) {
-  const host = asciiHost(value)
-  return fresh(assertion.observed, now) && (host === assertion.host || (assertion.subdomains && host.endsWith(`.${assertion.host}`) && siteOf(host) === siteOf(assertion.host)))
+const covers = (assertion: Assertion, host: string, now = Date.now()) =>
+  (host === assertion.host || (assertion.subdomains && host.endsWith(`.${assertion.host}`) && siteOf(host) === siteOf(assertion.host))) && fresh(assertion.observed, now)
+export const matchesHost = (assertion: Assertion, value: string, now?: number) => covers(assertion, asciiHost(value), now)
+const holds = (entity: Entity, host: string, now?: number) => [...entity.assertions, ...ownershipAssertions(entity.id)].some((a) => covers(a, host, now))
+export const represents: (entity: Entity, host: string, now?: number) => boolean = (entity, host, now): boolean => holds(entity, asciiHost(host), now)
+export function sameIdentity(left: string, right: string, now?: number): boolean {
+  if (!catalogueCurrent(now)) return false
+  const [a, b] = [left, right].map(asciiHost)
+  return catalogue.some((e) => holds(e, a, now) && holds(e, b, now))
 }
-export const represents: (entity: Entity, host: string, now?: number) => boolean = (entity, host, now): boolean => [...entity.assertions, ...ownershipAssertions(entity.id)].some((a) => matchesHost(a, host, now))
-export const sameIdentity: (left: string, right: string, now?: number) => boolean = (left, right, now): boolean => catalogueCurrent(now) && catalogue.some((e) => represents(e, left, now) && represents(e, right, now))
