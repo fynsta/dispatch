@@ -1,7 +1,7 @@
 .mail-card {
   width: 100%;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px var(--s3);
   padding: var(--s3) var(--s4);
@@ -12,12 +12,6 @@
 
 .mail-card:hover {
   background: var(--hover);
-}
-
-.mail-card > svg,
-.mail-card > .avatar {
-  grid-row: 1 / 3;
-  color: var(--accent);
 }
 
 .mail-card strong {
@@ -32,7 +26,7 @@
 }
 
 .mail-card .muted {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   font-size: var(--text-sm);
 }
 
