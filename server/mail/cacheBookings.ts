@@ -36,25 +36,30 @@ function keep(table: Table, accountId: string, messageId: string | null | undefi
   )
 }
 
-export const flightsBesides = (accountId: string, messageId: string) => besides('flights', accountId, messageId) as Besides[]
+export type SentBetween = { from: string; to: string }
 
-export const keptFlights = (accountId: string) => besides('flights', accountId, null) as Besides[]
+export const flightsBesides = (accountId: string, messageId: string, sent: SentBetween) => besides('flights', accountId, messageId, { sent }) as Besides[]
+
+export const keptFlights = (accountId: string, sent: SentBetween) => besides('flights', accountId, null, { sent }) as Besides[]
 
 export const staysBesides = (accountId: string, messageId: string) => besides('stays', accountId, messageId) as Besides<SaidOfStays>[]
 
-export const invitesBesides = (accountId: string, messageId: string, meeting: string) => besides('invites', accountId, messageId, meeting) as Besides<SaidOfInvite>[]
+export const invitesBesides = (accountId: string, messageId: string, meeting: string) => besides('invites', accountId, messageId, { meeting }) as Besides<SaidOfInvite>[]
 
-function besides(table: Table, accountId: string, messageId: string | null, meeting?: string) {
+function besides(table: Table, accountId: string, messageId: string | null, { meeting, sent }: { meeting?: string; sent?: SentBetween } = {}) {
   const db = database()
   if (!db) return []
+  const ofMeeting = meeting === undefined ? [] : [['f.meeting = ?', JSON.stringify(meeting)]]
+  const sentBetween = sent ? [['f.sent >= ?', sent.from], ['f.sent <= ?', sent.to]] : []
+  const narrowed = [...ofMeeting, ...sentBetween]
   return (
     db
       .prepare(
         `SELECT f.*, m.subject, m.sender FROM ${table} f
        JOIN messages m ON m.rowid = (SELECT rowid FROM messages WHERE account = f.account AND message_id = f.message_id LIMIT 1)
-       WHERE f.account = ? AND f.message_id IS NOT ? ${meeting === undefined ? '' : 'AND f.meeting = ?'} ORDER BY f.sent`,
+       WHERE f.account = ? AND f.message_id IS NOT ? ${narrowed.map(([clause]) => `AND ${clause}`).join(' ')} ORDER BY f.sent`,
       )
-      .all(accountId, messageId, ...(meeting === undefined ? [] : [JSON.stringify(meeting)])) as Record<string, string>[]
+      .all(accountId, messageId, ...narrowed.map(([, value]) => value)) as Record<string, string>[]
   ).map((r) => {
     const from = JSON.parse(r.sender)
     return {

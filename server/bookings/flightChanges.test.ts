@@ -22,6 +22,9 @@ const said = (id, sent, { booked = [], cancelled = [], codes = [], named = [], a
 })
 const booking = said('booking', '2026-10-01', { booked: [flight()] })
 const of = (mail, others) => changesFor(mail.booked, mail, others)[0]
+const otherFlights = Array.from({ length: 2000 }, (_, i) =>
+  said(`<other${i}@airline${i}.test>`, '2026-09-01', { booked: [flight({ airline: 'AZ', number: String(i) })], codes: [`CODE${i}`], address: `news@airline${i}.test` }),
+)
 
 describe('what became of a flight, as the mail after it says', () => {
   it('takes new times and names the mail that moved the flight', () => {
@@ -95,6 +98,12 @@ describe('mail of the same booking', () => {
     expect(of(booking, [vouches, moved({ codes: ['RKTVNX'] })]).change?.arrives).toBe('2026-11-20T12:40')
     expect(of(booking, [{ ...vouches, named: ['LX1738'] }, moved({ codes: ['RKTVNX'] })]).change).toBeUndefined()
   })
+
+  it('is found quickly among much mail of other flights', () => {
+    const started = performance.now()
+    expect(of(booking, [...otherFlights, moved({ address: 'alerts@info.swiss.test' })]).change?.arrives).toBe('2026-11-20T12:40')
+    expect(performance.now() - started).toBeLessThan(500)
+  })
 })
 
 describe('what became of a message’s flights, from the copy of mail', () => {
@@ -150,13 +159,20 @@ describe('the mail that booked a flight and the last that changed it', () => {
 
   it('is found quickly among much mail of other flights', () => {
     const asked = said('<asked@swiss.test>', '2026-10-01', { booked: [flight()], named: ['LX1902'] })
-    const others = Array.from({ length: 2000 }, (_, i) =>
-      said(`<other${i}@airline${i}.test>`, '2026-09-01', { booked: [flight({ airline: 'AZ', number: String(i) })], codes: [`CODE${i}`], address: `news@airline${i}.test` }),
-    )
-    standIn(cacheBookings, { keptFlights: () => [...others, asked] })
+    standIn(cacheBookings, { keptFlights: () => [...otherFlights, asked] })
     const started = performance.now()
     expect(historyOf('a1', '<asked@swiss.test>', flight())).toMatchObject({ booked: { messageId: '<asked@swiss.test>' }, changed: null })
     expect(performance.now() - started).toBeLessThan(500)
+  })
+
+  it('leaves out mail sent over a year before the flight', () => {
+    cache.put('a1', 'INBOX', [
+      message(1, '<long-ago@swiss.test>', '2025-01-01T09:00:00.000Z', leg(20, '10:40 - 12:10')),
+      message(2, '<booked@swiss.test>', '2026-10-01T09:00:00.000Z', leg(20, '10:40 - 12:10')),
+    ])
+    for (const [messageId, sent] of [['<long-ago@swiss.test>', '2025-01-01T09:00:00.000Z'], ['<booked@swiss.test>', '2026-10-01T09:00:00.000Z']])
+      withChanges('a1', { messageId, sent, address: 'service@swiss.test', text: leg(20, '10:40 - 12:10') }, [flight()])
+    expect(historyOf('a1', '<booked@swiss.test>', flight())).toMatchObject({ booked: { messageId: '<booked@swiss.test>' } })
   })
 
   it('names no change where none came', () => {

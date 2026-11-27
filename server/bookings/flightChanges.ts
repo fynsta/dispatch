@@ -1,5 +1,6 @@
 import { flightsBesides, keepFlights, keptFlights, unreadFlights } from '../mail/cacheBookings.ts'
-import type { Besides } from '../mail/cacheBookings.ts'
+import type { Besides, SentBetween } from '../mail/cacheBookings.ts'
+import { AFTER, type Mail } from './bookings.ts'
 import { domainOf } from '../text/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
@@ -7,7 +8,6 @@ import { flightNumber } from './airports.ts'
 import { numbersIn, tripIn, writtenNumbers } from './itineraries.ts'
 import type { TaskMail } from '../api/tasks.js'
 import type { Flight } from '../api/mail.js'
-import type { Mail } from './bookings.ts'
 import { DAY_MS } from '../text/dates.ts'
 
 export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }
@@ -32,21 +32,27 @@ export function saidOf(mail: Mail, booked: Flight[] = flightsOf(mail)): Said {
 
 const bare = ({ event, span, change, was, cancelled, ...flight }: Flight): Flight => flight
 
+function sentAround(flights: Flight[]): SentBetween {
+  const days = flights.map((f) => Date.parse(f.departs.slice(0, 10)))
+  return { from: new Date(Math.min(...days) - AFTER).toISOString(), to: new Date(Math.max(...days) + AFTER).toISOString() }
+}
+
 export function withChanges(accountId: string, mail: Mail & { messageId?: string | null; sent?: Date | string | null; address?: string }, flights: Flight[]): Flight[] {
   const booked = flights.filter((f) => !f.cancelled)
   const said = saidOf({ ...mail, date: mail.sent }, booked)
   keepFlights(accountId, mail.messageId, mail.sent, said)
   if (!booked.length || !mail.messageId) return flights
   const asked = new Set<string>()
+  const around = sentAround(booked)
   for (let round = 0; round < RENUMBER_ROUNDS; round++) {
-    const others = flightsBesides(accountId, mail.messageId)
+    const others = flightsBesides(accountId, mail.messageId, around)
     const same = others.flatMap((m) => m.booked).filter((f) => booked.some((g) => sameFlight(g, f)))
     const fresh = [...booked, ...same].filter((f) => !asked.has(flightNumber(f)))
     if (!fresh.length) break
     fresh.forEach((f) => asked.add(flightNumber(f)))
     readMailAbout(accountId, fresh)
   }
-  return changesFor(flights, { ...said, address: mail.address ?? '', sent: new Date(mail.sent ?? Date.now()).toISOString() }, flightsBesides(accountId, mail.messageId))
+  return changesFor(flights, { ...said, address: mail.address ?? '', sent: new Date(mail.sent ?? Date.now()).toISOString() }, flightsBesides(accountId, mail.messageId, around))
 }
 
 function readMailAbout(accountId: string, flights: Flight[]) {
@@ -56,7 +62,7 @@ function readMailAbout(accountId: string, flights: Flight[]) {
 export function inFull(accountId: string, mail: Pick<Mail, 'html' | 'text'> & { messageId?: string | null; sent?: Date | string | null }, made: Flight[]): Flight[] {
   if (!mail.messageId) return made
   readMailAbout(accountId, made)
-  const versions = flightsBesides(accountId, mail.messageId)
+  const versions = flightsBesides(accountId, mail.messageId, sentAround(made))
     .map((other) => ({ sent: other.sent, flights: made.map((f) => other.booked.find((b) => sameFlight(f, b))) }))
     .filter((v) => v.flights.some(Boolean))
   const trip = tripIn({ ...mail, date: mail.sent })
@@ -70,11 +76,12 @@ export function inFull(accountId: string, mail: Pick<Mail, 'html' | 'text'> & { 
 }
 
 export function historyOf(accountId: string, messageId: string, flight: Flight): { booked: TaskMail; changed: TaskMail | null } | null {
-  const all = keptFlights(accountId)
+  const all = keptFlights(accountId, sentAround([flight]))
   const own = all.find((m) => m.mail.messageId === messageId)
   if (!own) return null
   const isThis = (b: Flight) => sameFlight(b, flight) || sameFlight(flight, b)
-  const of = all.filter((m) => m === own || (m.booked.some(isThis) && sameBooking(own, m, all, flight)))
+  const ofBooking = bookedWith(own, flight, all)
+  const of = all.filter((m) => m === own || (m.booked.some(isThis) && ofBooking(m)))
   const [first, ...later] = of
   const booked = first.booked.find(isThis) ?? flight
   return { booked: first.mail, changed: since(booked, later)?.mail ?? null }
@@ -85,7 +92,7 @@ type Mine = Omit<Besides, 'mail'>
 export function changesFor(flights: Flight[], mail: Mine, others: Besides[]): Flight[] {
   return flights.map((flight) => {
     if (flight.cancelled) return flight
-    const ofBooking = others.filter((o) => sameBooking(mail, o, others, flight))
+    const ofBooking = others.filter(bookedWith(mail, flight, others))
     const change = since(flight, ofBooking.filter((o) => o.sent > mail.sent))
     const was = before(flight, ofBooking.filter((o) => o.sent < mail.sent), mail.sent)
     return { ...flight, ...(change && { change }), ...(was && { was }) }
@@ -131,13 +138,21 @@ function changedOf(flight: Flight, other: Flight) {
   }
 }
 
-export function sameBooking(mailA: Mine, mailB: Mine, all: Mine[], flight: Flight) {
+function bookedWith(mail: Mine, flight: Flight, all: Mine[]) {
   const shared = (codesA: string[], codesB: string[]) => codesA.some((code) => codesB.includes(code))
-  if (mailA.codes.length && mailB.codes.length) return shared(mailA.codes, mailB.codes)
-  if (related(domainOf(mailA.address), domainOf(mailB.address))) return true
   const names = (m: Mine) => m.named.includes(flightNumber(flight)) || m.booked.some((f) => sameFlight(flight, f))
-  const vouches = (voucher: Mine, other: Mine) => all.some((c) => c.codes.length && names(c) && related(domainOf(c.address), domainOf(voucher.address)) && shared(c.codes, other.codes))
-  return vouches(mailA, mailB) || vouches(mailB, mailA)
+  const home = domainOf(mail.address)
+  const relatedHere = new Map<string, boolean>()
+  const isRelated = (domain: string) => relatedHere.get(domain) ?? relatedHere.set(domain, related(home, domain)).get(domain)!
+  const vouchers = all.filter((c) => c.codes.length && names(c))
+  const forMail = vouchers.filter((c) => isRelated(domainOf(c.address)))
+  const givingMailsCode = vouchers.filter((c) => shared(c.codes, mail.codes))
+  return (other: Mine) => {
+    if (mail.codes.length && other.codes.length) return shared(mail.codes, other.codes)
+    return isRelated(domainOf(other.address)) ||
+      forMail.some((c) => shared(c.codes, other.codes)) ||
+      givingMailsCode.some((c) => related(domainOf(c.address), domainOf(other.address)))
+  }
 }
 
 export function sameFlight(flight: Flight, later: Flight) {
