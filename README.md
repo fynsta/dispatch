@@ -182,8 +182,6 @@ with `SHOTS=<folder>` retakes the website's screenshots.
 ```bash
 npm run package           # installs ~/Applications/Dispatch.app
 npm run package:share     # the same app zipped in dist/ to send someone, with how to open it
-npm run package:share:linux    # CI's latest Linux build zipped in dist/ to send someone, with your oauth.json
-npm run package:share:windows  # the same for Windows
 npm run package:windows   # an installer in dist/installers
 npm run package:linux     # an AppImage and a .deb in dist/installers
 ```
@@ -192,16 +190,15 @@ The Mac build needs Xcode's command line tools for its helpers (`npm run helpers
 `whisper-server` from `vendor/whisper/` where one is built there. It is signed with your Apple Development certificate
 if you have one, else ad hoc, after which macOS asks for the login keychain password on every build. The shared zip
 carries your `oauth.json`, isn't notarized, runs only on Macs of the same architecture and doesn't update itself.
-Windows and Linux installers are built by CI too, kept for a week, and aren't signed. The Linux and Windows share zips
-take the newest of them that passed, so run CI first (`gh workflow run ci.yml --ref main`) for what is on `main` now; a
-setup script in each puts `oauth.json` in the app data, as the installers can't carry it, and `assets/share/` holds
-their how-tos.
+Windows and Linux installers are built by CI too, kept for a week, and aren't signed. They carry `vendor/oauth.json`,
+which CI writes from the repository's `OAUTH_JSON` secret (`gh secret set OAUTH_JSON < oauth.json`), so they sign in
+to Google and Microsoft with no setup.
 
 ## Release
 
 Raise `version` in `package.json`, commit, and push a tag `v<version>`, such as `v0.3.0`. CI makes a GitHub release of
-the installers with the `latest*.yml` files installed apps update from (`server/system/updates.ts`); the repository has to be
-public for them to find it. A Mac build can't update itself until it is signed with a Developer ID and notarized.
+the installers with the `latest*.yml` files installed apps update from (`server/system/updates.ts`), and the website's
+download page links to the newest. A Mac build can't update itself until it is signed with a Developer ID and notarized.
 
 The website is `site/`; pushing it to `main` deploys it.
 

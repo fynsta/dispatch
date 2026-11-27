@@ -18,8 +18,6 @@
     "typecheck": "tsc --noEmit -p ui && tsc -p . && node scripts/test-imports.mjs && node scripts/imports.mjs window && node scripts/imports.mjs cycles",
     "package": "scripts/package.sh",
     "package:share": "scripts/share-mac.sh",
-    "package:share:linux": "scripts/share-ci.sh linux",
-    "package:share:windows": "scripts/share-ci.sh windows",
     "helpers": "scripts/build-helpers.sh",
     "package:windows": "vite build && electron-builder --win --publish never",
     "package:linux": "vite build && electron-builder --linux --publish never",
@@ -164,7 +162,8 @@
       "target": [
         "nsis"
       ],
-      "icon": "assets/Dispatch.ico"
+      "icon": "assets/Dispatch.ico",
+      "artifactName": "Dispatch-Setup.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -180,6 +179,7 @@
       ],
       "icon": "assets/Dispatch.png",
       "executableName": "dispatch",
+      "artifactName": "Dispatch.${ext}",
       "category": "Network",
       "synopsis": "A keyboard-first mail client",
       "maintainer": "Fynn Starke",
@@ -209,6 +209,13 @@
         "to": "whisper",
         "filter": [
           "whisper-server*"
+        ]
+      },
+      {
+        "from": "vendor",
+        "to": ".",
+        "filter": [
+          "oauth.json"
         ]
       }
     ]

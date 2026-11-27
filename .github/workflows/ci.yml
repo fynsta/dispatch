@@ -72,6 +72,15 @@ jobs:
           find "$RUNNER_TEMP/whisper.cpp/build" -type f \( -name whisper-server -o -name whisper-server.exe \) -exec cp {} vendor/whisper/ \;
           ls -la vendor/whisper
 
+      - name: Bundle the Google and Microsoft app registrations
+        shell: bash
+        env:
+          OAUTH_JSON: ${{ secrets.OAUTH_JSON }}
+        run: |
+          mkdir -p vendor
+          printf '%s' "$OAUTH_JSON" > vendor/oauth.json
+          node -e "JSON.parse(require('fs').readFileSync('vendor/oauth.json', 'utf8'))"
+
       - run: npm run package:${{ matrix.system }}
 
       - uses: actions/upload-artifact@v7
