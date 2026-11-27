@@ -19,14 +19,15 @@ export const catalogueCurrent = (now = Date.now()) => fresh(identitySource.retri
 const covers = (assertion: Assertion, host: string, now = Date.now()) =>
   (host === assertion.host || (assertion.subdomains && host.endsWith(`.${assertion.host}`) && siteOf(host) === siteOf(assertion.host))) && fresh(assertion.observed, now)
 export const matchesHost = (assertion: Assertion, value: string, now?: number) => covers(assertion, asciiHost(value), now)
-const holds = (entity: Entity, host: string, now?: number) => [...entity.assertions, ...ownershipAssertions(entity.id)].some((a) => covers(a, host, now))
-export const represents: (entity: Entity, host: string, now?: number) => boolean = (entity, host, now): boolean => holds(entity, asciiHost(host), now)
-const catalogueAt = Map.groupBy(catalogue.flatMap((entity) => [...new Set(entity.assertions.map((a) => siteOf(a.host)))].map((site) => ({ site, entity }))), ({ site }) => site)
+export function represents(entity: Entity, host: string, now?: number): boolean {
+  const ascii = asciiHost(host)
+  return [...entity.assertions, ...ownershipAssertions(entity.id)].some((a) => covers(a, ascii, now))
+}
+const sitesOf = (entity: Entity) => [...new Set(entity.assertions.map((a) => siteOf(a.host)))]
+const catalogueBySite = new Map<string, Entity[]>()
+for (const entity of catalogue) for (const site of sitesOf(entity)) catalogueBySite.set(site, [...(catalogueBySite.get(site) ?? []), entity])
 const byId = new Map(catalogue.map((entity) => [entity.id, entity]))
-const entitiesAt = (site: string) =>
-  new Set([...(catalogueAt.get(site) ?? []).map(({ entity }) => entity), ...ownersAt(site).flatMap((id) => byId.get(id) ?? [])])
+const entitiesAt = (site: string) => new Set([...(catalogueBySite.get(site) ?? []), ...ownersAt(site).flatMap((id) => byId.get(id) ?? [])])
 export function sameIdentity(left: string, right: string, now?: number): boolean {
-  if (!catalogueCurrent(now)) return false
-  const [a, b] = [left, right].map(asciiHost)
-  return [...entitiesAt(siteOf(a))].some((e) => holds(e, a, now) && holds(e, b, now))
+  return catalogueCurrent(now) && [...entitiesAt(siteOf(left))].some((e) => represents(e, left, now) && represents(e, right, now))
 }

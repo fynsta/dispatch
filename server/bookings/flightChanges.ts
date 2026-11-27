@@ -79,11 +79,10 @@ export function historyOf(accountId: string, messageId: string, flight: Flight):
   const all = keptFlights(accountId, sentAround([flight]))
   const own = all.find((m) => m.mail.messageId === messageId)
   if (!own) return null
-  const isThis = (b: Flight) => sameFlight(b, flight) || sameFlight(flight, b)
+  const isThisFlight = (b: Flight) => sameFlight(b, flight) || sameFlight(flight, b)
   const ofBooking = bookedWith(own, flight, all)
-  const of = all.filter((m) => m === own || (m.booked.some(isThis) && ofBooking(m)))
-  const [first, ...later] = of
-  const booked = first.booked.find(isThis) ?? flight
+  const [first, ...later] = all.filter((m) => m === own || (m.booked.some(isThisFlight) && ofBooking(m)))
+  const booked = first.booked.find(isThisFlight) ?? flight
   return { booked: first.mail, changed: since(booked, later)?.mail ?? null }
 }
 
@@ -140,18 +139,14 @@ function changedOf(flight: Flight, other: Flight) {
 
 function bookedWith(mail: Mine, flight: Flight, all: Mine[]) {
   const shared = (codesA: string[], codesB: string[]) => codesA.some((code) => codesB.includes(code))
-  const names = (m: Mine) => m.named.includes(flightNumber(flight)) || m.booked.some((f) => sameFlight(flight, f))
-  const home = domainOf(mail.address)
-  const relatedHere = new Map<string, boolean>()
-  const isRelated = (domain: string) => relatedHere.get(domain) ?? relatedHere.set(domain, related(home, domain)).get(domain)!
-  const vouchers = all.filter((c) => c.codes.length && names(c))
-  const forMail = vouchers.filter((c) => isRelated(domainOf(c.address)))
+  const sameSender = (a: Mine, b: Mine) => related(domainOf(a.address), domainOf(b.address))
+  const namesFlight = (m: Mine) => m.named.includes(flightNumber(flight)) || m.booked.some((f) => sameFlight(flight, f))
+  const vouchers = all.filter((c) => c.codes.length && namesFlight(c))
+  const vouchingForMail = vouchers.filter((c) => sameSender(c, mail))
   const givingMailsCode = vouchers.filter((c) => shared(c.codes, mail.codes))
   return (other: Mine) => {
     if (mail.codes.length && other.codes.length) return shared(mail.codes, other.codes)
-    return isRelated(domainOf(other.address)) ||
-      forMail.some((c) => shared(c.codes, other.codes)) ||
-      givingMailsCode.some((c) => related(domainOf(c.address), domainOf(other.address)))
+    return sameSender(mail, other) || vouchingForMail.some((c) => shared(c.codes, other.codes)) || givingMailsCode.some((c) => sameSender(c, other))
   }
 }
 

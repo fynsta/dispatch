@@ -33,7 +33,7 @@ export function readOwnership(file: string | undefined, now = Date.now()): Owner
 let cached: Ownership | null = null
 let checked = 0
 let path: string | undefined
-function ownership(): Ownership | null {
+function currentOwnership(): Ownership | null {
   const file = process.env.DISPATCH_OWNERSHIP_FILE
   if (!file) return null
   if (file !== path || Date.now() - checked > 60_000) {
@@ -44,6 +44,6 @@ function ownership(): Ownership | null {
   return cached && Date.now() - Date.parse(cached.source.observed) <= HOLDS ? cached : null
 }
 
-export const ownershipAssertions = (id: string): Assertion[] => ownership()?.assertions.get(id) ?? []
+export const ownershipAssertions = (id: string): Assertion[] => currentOwnership()?.assertions.get(id) ?? []
 
-export const ownersAt = (site: string): string[] => ownership()?.owners.get(site) ?? []
+export const ownersAt = (site: string): string[] => currentOwnership()?.owners.get(site) ?? []
