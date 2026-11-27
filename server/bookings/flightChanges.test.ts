@@ -1,10 +1,14 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import * as cache from '../mail/cache.ts'
+import * as cacheBookings from '../mail/cacheBookings.ts'
 import { changesFor, historyOf, inFull, withChanges } from './flightChanges.ts'
+
+vi.mock('../mail/cacheBookings.ts', { spy: true })
 
 const flight = (over = {}) => ({ airline: 'LX', number: '1902', from: { code: 'ZRH' }, to: { code: 'FCO' }, departs: '2026-11-20T10:40', arrives: '2026-11-20T12:10', ...over })
 const said = (id, sent, { booked = [], cancelled = [], codes = [], named = [], address = 'service@swiss.test' } = {}) => ({
@@ -119,6 +123,7 @@ describe('what became of a message’s flights, from the copy of mail', () => {
 
 describe('the mail that booked a flight and the last that changed it', () => {
   beforeEach(() => {
+    vi.resetAllMocks()
     resetData()
     cache.open(mkdtempSync(join(tmpdir(), 'dispatch-flight-changes-')))
   })
@@ -141,6 +146,17 @@ describe('the mail that booked a flight and the last that changed it', () => {
       const history = historyOf('a1', asked, asked === '<booked@swiss.test>' ? flight() : moved)
       expect([named(history.booked), named(history.changed)]).toEqual(['<booked@swiss.test>', '<moved@swiss.test>'])
     }
+  })
+
+  it('is found quickly among much mail of other flights', () => {
+    const asked = said('<asked@swiss.test>', '2026-10-01', { booked: [flight()], named: ['LX1902'] })
+    const others = Array.from({ length: 2000 }, (_, i) =>
+      said(`<other${i}@airline${i}.test>`, '2026-09-01', { booked: [flight({ airline: 'AZ', number: String(i) })], codes: [`CODE${i}`], address: `news@airline${i}.test` }),
+    )
+    standIn(cacheBookings, { keptFlights: () => [...others, asked] })
+    const started = performance.now()
+    expect(historyOf('a1', '<asked@swiss.test>', flight())).toMatchObject({ booked: { messageId: '<asked@swiss.test>' }, changed: null })
+    expect(performance.now() - started).toBeLessThan(500)
   })
 
   it('names no change where none came', () => {

@@ -73,9 +73,10 @@ export function historyOf(accountId: string, messageId: string, flight: Flight):
   const all = keptFlights(accountId)
   const own = all.find((m) => m.mail.messageId === messageId)
   if (!own) return null
-  const of = all.filter((m) => m === own || (sameBooking(own, m, all, flight) && m.booked.some((b) => sameFlight(b, flight) || sameFlight(flight, b))))
+  const isThis = (b: Flight) => sameFlight(b, flight) || sameFlight(flight, b)
+  const of = all.filter((m) => m === own || (m.booked.some(isThis) && sameBooking(own, m, all, flight)))
   const [first, ...later] = of
-  const booked = first.booked.find((b) => sameFlight(b, flight) || sameFlight(flight, b)) ?? flight
+  const booked = first.booked.find(isThis) ?? flight
   return { booked: first.mail, changed: since(booked, later)?.mail ?? null }
 }
 
