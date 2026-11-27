@@ -17,7 +17,6 @@ import { PersonPanel } from '../people/PersonPanel'
 import { PeoplePicked } from '../people/PeoplePicked'
 import { EditContact } from '../people/EditContact'
 import { PersonFoot, PersonInPeople } from '../people/PersonInPeople'
-import { msOf } from '../../../server/text/dates.ts'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
 import { translatableOf } from '../ai/Translation'
@@ -153,7 +152,7 @@ function windowBar(scope: AppLayoutScope) {
           events={scope.calendar.calendarOn && scope.section !== 'calendar'}
           version={scope.calendar.calendarVersion}
           onOffline={() => scope.outboxOps.showWaiting()}
-          onEvent={(o) => scope.calendar.showEvent(new Date(msOf(o.start)), o.id)}
+          onEvent={scope.calendar.showEvent}
         />
         <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={scope.data.k('palette')} onClick={() => scope.screen.setOverlay({ name: 'palette' })} />
       </div>
@@ -479,7 +478,7 @@ function listPage(scope: AppLayoutScope) {
               onOpenAs={desktop.open && mac ? openPage : undefined}
               opensBehind={settings.feedsBehind === true}
               onOpenMail={(messageId) => openMail(messageId, openThread.accountId)}
-              onShowEvent={calendarOn ? (start, id) => calendar.showEvent(new Date(start), id) : undefined}
+              onShowEvent={calendarOn ? calendar.showEvent : undefined}
               onAddEvents={calendarOn ? (drafts) => calendar.dialogs.actions.makeAll(drafts, openThread.accountId) : undefined}
               onSuggested={tasks.suggestedFor(openThread)}
               strip={tasks.stripOf(openThread)}
@@ -542,7 +541,7 @@ function personPanel(scope: AppLayoutScope, person: Person) {
           info={people.personInfo}
           calendars={calendar.calendars}
           accounts={accounts}
-          onEvent={(o) => calendar.showEvent(new Date(msOf(o.start)), o.id)}
+          onEvent={calendar.showEvent}
           onSave={people.canSave(person.address!) ? () => people.saveShown() : undefined}
           onAddToContact={people.canAddToContact(person.address!) ? () => people.addShownToContact() : undefined}
           copyTo={people.copyShownTo}

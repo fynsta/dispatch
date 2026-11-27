@@ -1,5 +1,5 @@
 import { t, tx } from '../i18n'
-import { BookedCard, bookingCode, Between, Changed, ChangedMail, detailLine, End, useBooked, type BookedCardProps } from './Booked'
+import { BookedBetween, BookedCard, BookedEnd, bookingCode, ChangedMail, ChangedValue, detailLine, useBooked, type BookedCardProps } from './Booked'
 import { at, dayIn, dayOf, hotelNumbers, stayText } from './bookingText'
 import { daysBetween, nextDay } from '../../../server/text/dates.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
@@ -29,7 +29,7 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
       told={(stay.change || stay.was) && onOpenMail && <ChangedMail before={stay.was && [stay.was.mail]} since={stay.change && [stay.change]} onOpen={onOpenMail} />}
       details={detailLine(
         bookingCode(stay.reference),
-        hotelReference && tx('Hotel confirmation {code}', { code: <b key="code"><Changed was={was} now={hotelReference} /></b> }),
+        hotelReference && tx('Hotel confirmation {code}', { code: <b key="code"><ChangedValue was={was} now={hotelReference} /></b> }),
         stay.phone,
       )}
       address={stay.address}
@@ -39,9 +39,9 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
       onShowEvent={onShowEvent}
       onAddEvents={onAddEvents}
     >
-      <End label={t('Check-in')} main={dayIn(stay.checkIn)} sub={at(stay.checkIn) && t('from {time}', { time: at(stay.checkIn) })} />
-      <Between>{nights === 1 ? t('1 night') : t('{n} nights', { n: nights })}</Between>
-      <End label={t('Check-out')} main={dayIn(stay.checkOut)} sub={at(stay.checkOut) && t('by {time}', { time: at(stay.checkOut) })} out />
+      <BookedEnd label={t('Check-in')} main={dayIn(stay.checkIn)} sub={at(stay.checkIn) && t('from {time}', { time: at(stay.checkIn) })} />
+      <BookedBetween>{nights === 1 ? t('1 night') : t('{n} nights', { n: nights })}</BookedBetween>
+      <BookedEnd label={t('Check-out')} main={dayIn(stay.checkOut)} sub={at(stay.checkOut) && t('by {time}', { time: at(stay.checkOut) })} out />
     </BookedCard>
   )
 }

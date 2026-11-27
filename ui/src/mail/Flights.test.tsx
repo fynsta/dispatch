@@ -28,7 +28,7 @@ describe('the flights a message books', () => {
     expect(screen.getByRole('region')).toHaveTextContent('Change in Doha · 3 h 05')
     expect(screen.getByRole('region')).toHaveTextContent('Booking HBRWDK')
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
-    expect(shown).toHaveBeenCalledWith(event.start, 'ev1')
+    expect(shown).toHaveBeenCalledWith(event)
   })
 
   it('says a landing on a later day', () => {

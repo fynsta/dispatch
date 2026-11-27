@@ -6,7 +6,7 @@ import { t, tn } from '../i18n'
 import { spanText } from '../times'
 import { Note } from '../components/Note'
 import { YourMessage } from './Receipt'
-import type { Bounce } from '../../../server/api/mail.js'
+import type { BookedEvent, Bounce } from '../../../server/api/mail.js'
 import { domainOf } from '../../../server/text/addresses.ts'
 import { notDelivered, WHY } from '../../../server/mail/reportWords.ts'
 const TYPO = new Set(['address', 'domain'])
@@ -27,7 +27,7 @@ type Props = {
   bounce: Bounce
   at?: string
   onFind?: (messageId: string) => void
-  onShowEvent?: (start: string, id: string) => void
+  onShowEvent?: (event: Pick<BookedEvent, 'start' | 'id'>) => void
 }
 
 export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
@@ -63,7 +63,7 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
       </button>
     ),
     invitation && !cancelled && onShowEvent && (
-      <button key="show" className="ghost" onClick={() => onShowEvent(invitation.start, invitation.id)}>
+      <button key="show" className="ghost" onClick={() => onShowEvent(invitation)}>
         {t('Show in calendar')}
       </button>
     ),

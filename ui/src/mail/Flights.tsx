@@ -1,5 +1,5 @@
 import { locale, t } from '../i18n'
-import { BookedFoot, bookingCode, Changed, ChangedMail, useBooked, type BookedCardProps } from './Booked'
+import { BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, useBooked, type BookedCardProps } from './Booked'
 import { at, city, dayIn, dayOf, flightText, layover } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
 import type { Flight } from '../../../server/api/mail.js'
@@ -7,13 +7,13 @@ import type { EventDraft } from '../../../server/api/calendar.js'
 import { daysBetween } from '../../../server/text/dates.ts'
 import { lengthText } from '../times'
 
-function later(flight: Flight) {
+function daysLater(flight: Flight) {
   if (!flight.arrives) return ''
   const days = daysBetween(dayOf(flight.departs), dayOf(flight.arrives))
   return days > 0 ? `+${days}` : ''
 }
 
-function change(flight: Flight, next: Flight) {
+function layoverAfter(flight: Flight, next: Flight) {
   const same = flight.to.code ? flight.to.code === next.from.code : city(flight.to) === city(next.from)
   return same ? layover(flight.change?.arrives ?? flight.arrives, next.change?.departs ?? next.departs, flight.span?.endTimeZone, next.span?.timeZone) : null
 }
@@ -23,7 +23,7 @@ function Moved({ was, now }: { was?: string; now?: string }) {
   const dated = (time: string) => [now.slice(0, 10) !== was.slice(0, 10) && dayIn(time), at(time)].filter(Boolean).join(' ')
   return (
     <span className="flight-stub-moved">
-      <Changed was={at(was) ? dated(was) : ''} now={dated(now)} />
+      <ChangedValue was={at(was) ? dated(was) : ''} now={dated(now)} />
     </span>
   )
 }
@@ -66,14 +66,14 @@ function Stub({ flight }: { flight: Flight }) {
             {flight.to.code ?? city(flight.to)}
           </span>
           <span className="flight-stub-time">
-            <Moved was={moved.arrives[0]} now={moved.arrives[1]} /> {!moved.arrives[0] && later(flight) && <sup>{later(flight)}</sup>}
+            <Moved was={moved.arrives[0]} now={moved.arrives[1]} /> {!moved.arrives[0] && daysLater(flight) && <sup>{daysLater(flight)}</sup>}
           </span>
         </span>
       </span>
       <span className="flight-stub-whose">
         <b>
           <EventKindIcon kind="flights" size={13} className="booked-icon" />
-          <Changed was={moved.number[0] && `${flight.airline} ${moved.number[0]}`} now={`${flight.airline} ${moved.number[1]}`} />
+          <ChangedValue was={moved.number[0] && `${flight.airline} ${moved.number[0]}`} now={`${flight.airline} ${moved.number[1]}`} />
         </b>
         {whose && <span>{whose}</span>}
       </span>
@@ -104,11 +104,11 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
     <section className="booked-cards flight-stubs" aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
       {flights.map((flight, k) => {
         const next = flights[k + 1]
-        const waits = next && change(flight, next)
+        const waits = next && layoverAfter(flight, next)
         return (
           <div key={`${flight.airline}${flight.number}${flight.departs}`} className="booked">
             <Stub flight={flight} />
-            {waits && <div className="booked-change">{t('Change in {city} · {length}', { city: city(flight.to), length: lengthText(waits) })}</div>}
+            {waits && <ChangeOver city={city(flight.to)} minutes={waits} />}
           </div>
         )
       })}

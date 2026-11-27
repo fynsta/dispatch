@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { HotelsCard } from './Hotels'
-import type { Hotel, Message } from '../../../server/api/mail.js'
+import type { BookedEvent, Hotel, Message } from '../../../server/api/mail.js'
 
 afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 
@@ -13,7 +13,7 @@ const event = { id: 'ev1', start: '2026-12-10', end: '2026-12-12', summary: 'Sta
 
 const message = (hotels: Hotel[]) =>
   ({ subject: 'Booked', from: { name: 'Stays', address: 'noreply@stays.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, hotels }) as Message
-const card = (hotels: Hotel[], props: { version?: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: object[]) => void } = {}) => (
+const card = (hotels: Hotel[], props: { version?: number; onShowEvent?: (event: BookedEvent) => void; onAddEvents?: (drafts: object[]) => void } = {}) => (
   <HotelsCard message={message(hotels)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} onAddEvents={props.onAddEvents} />
 )
 
@@ -31,7 +31,7 @@ describe('the hotel stays a message books', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Directions' }))
     await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: '9250 Cedar Ridge Way, Seattle, WA 98188' }))
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
-    expect(shown).toHaveBeenCalledWith('2026-12-10', 'ev1')
+    expect(shown).toHaveBeenCalledWith(event)
   })
 
   it('shows days without times', () => {
@@ -53,6 +53,17 @@ describe('the hotel stays a message books', () => {
     rerender(card([losAngeles], { version: 1, onShowEvent: () => {} }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument())
     expect(server.requests('GET bookings')).toHaveLength(1)
+  })
+
+  it('shows the event by the id the server gave it', async () => {
+    const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
+    server.on('GET bookings', () => ({ hotels: [{ ...losAngeles, event: { ...event, id: 'synced' } }] }))
+    const shown = vi.fn()
+    const { rerender } = render(card([{ ...losAngeles, event }], { version: 1, onShowEvent: shown }))
+    rerender(card([{ ...losAngeles, event }], { version: 2, onShowEvent: shown }))
+    await waitFor(() => expect(server.requests('GET bookings')).toHaveLength(1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show in calendar' }))
+    expect(shown).toHaveBeenCalledWith({ ...event, id: 'synced' })
   })
 
   it('adds a stay the calendar hasn’t', () => {

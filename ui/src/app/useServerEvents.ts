@@ -105,7 +105,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
         else tasks.showMode('today')
         return
       case 'event':
-        return calendar.showEvent(new Date(event.start), event.id)
+        return calendar.showEvent(event)
       case 'scheduled':
         return refreshScheduled()
       case 'kept':

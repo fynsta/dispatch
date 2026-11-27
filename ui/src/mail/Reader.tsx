@@ -32,7 +32,7 @@ import { FIELDS, Named, Recipients, recipientName, senderName, type Field } from
 import { linkCommands, pageLink, type Images } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
 import type { EventDraft, Invite } from '../../../server/api/calendar.js'
-import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import type { BookedEvent, Message, Person, Summary } from '../../../server/api/mail.js'
 import type { TaskSuggestion } from '../../../server/api/ai.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 
@@ -91,7 +91,7 @@ export type Props = {
   calendarVersion?: number
   safetyVersion?: number
   onOpenMail?: (messageId: string) => void
-  onShowEvent?: (start: string, id: string) => void
+  onShowEvent?: (event: Pick<BookedEvent, 'start' | 'id'>) => void
   onAddEvents?: (drafts: Partial<EventDraft>[]) => void
   startAt?: string
   strip?: ReactNode

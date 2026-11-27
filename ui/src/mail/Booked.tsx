@@ -6,15 +6,33 @@ import { EventKindIcon } from '../components/EventKindIcon'
 import { ToldBy } from '../components/ToldBy'
 import { t, tx } from '../i18n'
 import { Confirm } from '../components/Confirm'
+import { lengthText } from '../times'
 import type { Booked, BookedEvent, Message, Summary } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 
+export type BookedCardProps = {
+  message: Message
+  summary: Summary
+  version: number
+  onShowEvent?: (event: BookedEvent) => void
+  onAddEvents?: (drafts: Partial<EventDraft>[]) => void
+  onOpenMail?: (messageId: string) => void
+}
+
+type BookedActions = Pick<BookedCardProps, 'onShowEvent' | 'onAddEvents'> & {
+  address?: string
+  event?: BookedEvent
+  draft?: () => Partial<EventDraft>
+  gmailAdds?: string
+}
+
 export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {
   const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
-  useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
-  const waiting = booked.some((b) => !b.event)
-  useCalled('GET /api/bookings', version && waiting ? [messageAsked(summary)] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
+  const [versionRead, setVersionRead] = useState(version)
+  useEffect(() => (setBooked((message[kind] ?? []) as Booked[K]), setVersionRead(version)), [message])
+  const stale = booked.some((b) => !b.event) || version !== versionRead
+  useCalled('GET /api/bookings', version && stale ? [messageAsked(summary)] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
   return booked
 }
 
@@ -22,7 +40,7 @@ export const detailLine = (...details: (ReactNode | false | undefined | '')[]) =
 
 export const bookingCode = (reference?: string) => reference && tx('Booking {codes}', { codes: <b key="codes">{reference}</b> })
 
-export function End({ label, main, sub, out }: { label?: string; main: string; sub?: string; out?: boolean }) {
+export function BookedEnd({ label, main, sub, out }: { label?: string; main: string; sub?: string; out?: boolean }) {
   return (
     <span className={out ? 'booked-end booked-out' : 'booked-end'}>
       <span className="booked-label">{label}</span>
@@ -32,16 +50,7 @@ export function End({ label, main, sub, out }: { label?: string; main: string; s
   )
 }
 
-type Actions = {
-  address?: string
-  event?: BookedEvent
-  draft?: () => Partial<EventDraft>
-  gmailAdds?: string
-  onShowEvent?: (start: string, id: string) => void
-  onAddEvents?: (drafts: Partial<EventDraft>[]) => void
-}
-
-export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvents }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
+export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvents }: BookedActions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
   const adds = !event && !cancelled && draft && onAddEvents
   return (
     <div className={cancelled ? 'booked booked-cancelled' : 'booked'} aria-label={cancelled ? `${label}, ${cancelled}` : label}>
@@ -60,9 +69,9 @@ export function BookedCard({ kind, label, title, sub, details, children, told, c
   )
 }
 
-export function BookedFoot({ details, address, event, gmailAdds, onShowEvent, onAdd }: Pick<Actions, 'address' | 'event' | 'gmailAdds' | 'onShowEvent'> & { details?: ReactNode; onAdd?: () => void }) {
-  const shown = event && onShowEvent ? event : null
-  if (!details && !address && !shown && !onAdd) return null
+export function BookedFoot({ details, address, event, gmailAdds, onShowEvent, onAdd }: Pick<BookedActions, 'address' | 'event' | 'gmailAdds' | 'onShowEvent'> & { details?: ReactNode; onAdd?: () => void }) {
+  const show = event && onShowEvent && (() => onShowEvent(event))
+  if (!details && !address && !show && !onAdd) return null
   return (
     <div className="booked-foot">
       <span>{details}</span>
@@ -72,8 +81,8 @@ export function BookedFoot({ details, address, event, gmailAdds, onShowEvent, on
             {t('Directions')}
           </MapsButton>
         )}
-        {shown && (
-          <button className="ghost" onClick={() => onShowEvent!(shown.start, shown.id)}>
+        {show && (
+          <button className="ghost" onClick={show}>
             {t('Show in calendar')}
           </button>
         )}
@@ -81,15 +90,6 @@ export function BookedFoot({ details, address, event, gmailAdds, onShowEvent, on
       </span>
     </div>
   )
-}
-
-export type BookedCardProps = {
-  message: Message
-  summary: Summary
-  version: number
-  onShowEvent?: (start: string, id: string) => void
-  onAddEvents?: (drafts: Partial<EventDraft>[]) => void
-  onOpenMail?: (messageId: string) => void
 }
 
 export const ChangedMail = ({ before = [], since = [], onOpen }: { before?: TaskMail[]; since?: { mail: TaskMail; cancelled?: boolean }[]; onOpen: (messageId: string) => void }) => (
@@ -103,7 +103,7 @@ export const ChangedMail = ({ before = [], since = [], onOpen }: { before?: Task
   </>
 )
 
-export function Changed({ was, now }: { was?: string; now: string }) {
+export function ChangedValue({ was, now }: { was?: string; now: string }) {
   if (was === undefined || was === now) return <>{now}</>
   return (
     <>
@@ -112,9 +112,11 @@ export function Changed({ was, now }: { was?: string; now: string }) {
   )
 }
 
-export const Between = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>
+export const BookedBetween = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>
 
-export function AddToCalendar({ gmailAdds, onAdd }: { gmailAdds?: string; onAdd: () => void }) {
+export const ChangeOver = ({ city, minutes }: { city: string; minutes: number }) => <div className="booked-change">{t('Change in {city} · {length}', { city, length: lengthText(minutes) })}</div>
+
+function AddToCalendar({ gmailAdds, onAdd }: { gmailAdds?: string; onAdd: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
     <>

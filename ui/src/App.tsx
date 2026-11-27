@@ -127,7 +127,7 @@ function Main() {
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
   const writingAccount = () => mailAccountOf(view) ?? defaultSendingAccount
 
-  const nav = useNavigation({ together, calendar, sections, besideList, openSection: history.openSection })
+  const nav = useNavigation({ together, sections, besideList, openSection: history.openSection })
   const { searching, searchFor, cycleInbox, inboxFor, openAlone, openMail } = nav
   const tasks = useTasks({ openMail })
 
@@ -302,7 +302,7 @@ function Main() {
   }
   const found = useFound({ ...findIn, searched: searchedElsewhere })
   const openEntry = (e: Entry) =>
-    e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? nav.openEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
+    e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? calendar.showEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
   const results = useResults({ list: lists.mail, found, search: searchedElsewhere })
   const typedEntries = useFoundWhileTyping({ typed, findIn, scope: looking.scope, order: settings.searchOrder ?? 'best' })
   const foundWhileTyping = { entries: typedEntries, context: { lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }

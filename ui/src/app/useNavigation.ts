@@ -4,7 +4,6 @@ import { call } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { labelView, roleName, TOGETHER } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
-import { msOf } from '../../../server/text/dates.ts'
 import type { View } from './view'
 import { SECTIONS, type Section } from './sections'
 import { useData } from './data'
@@ -12,15 +11,12 @@ import { useList, useLists } from './listing'
 import { idQuery } from '../../../server/text/addresses.ts'
 import { useScreen } from './screen'
 import { listKey, useView } from './view'
-import { useCalendar } from './useCalendar'
 import { blurSearch, useSearching } from './useSearching'
 import type { Summary } from '../../../server/api/mail.js'
 import type { SectionId } from '../../../server/sections.ts'
-import type { Occurrence } from '../../../server/api/calendar.js'
 
-export function useNavigation({ together, calendar, sections, besideList, openSection }: {
+export function useNavigation({ together, sections, besideList, openSection }: {
   together: boolean
-  calendar: Pick<ReturnType<typeof useCalendar>, 'showEvent'>
   sections: Section[]
   besideList: boolean
   openSection: (section: SectionId) => void
@@ -59,8 +55,6 @@ export function useNavigation({ together, calendar, sections, besideList, openSe
     else notify(t('There is no {folder} folder.', { folder: roleName(role) }))
   }
 
-  const openEvent = (o: Occurrence) => calendar.showEvent(new Date(msOf(o.start)), o.id)
-
   function cycleInbox(delta: number): boolean {
     if (view.folder || view.role || search || !accounts || accounts.length < 2) return false
     const inboxes: View[] = [...(together ? [{}] : []), ...accounts.map((a) => ({ account: a.id }))]
@@ -88,5 +82,5 @@ export function useNavigation({ together, calendar, sections, besideList, openSe
     setTimeout(blurSearch)
   }
 
-  return { ...searching, showLabel, goTo, openEvent, cycleInbox, inboxFor, openAlone, openMail }
+  return { ...searching, showLabel, goTo, cycleInbox, inboxFor, openAlone, openMail }
 }

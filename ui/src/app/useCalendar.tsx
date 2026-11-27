@@ -3,7 +3,7 @@ import { inOrder } from '../order'
 import { call } from '../api'
 import type { Command } from '../components/Palette'
 import type { Mode } from '../calendar/calendar'
-import { dayOf, startOfDay } from '../../../server/text/dates.ts'
+import { dayOf, msOf, startOfDay } from '../../../server/text/dates.ts'
 import type { CalendarHandle } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
 import { t } from '../i18n'
@@ -13,7 +13,7 @@ import { useScreen } from './screen'
 import { usePlace } from './places'
 import { useView } from './view'
 import { sectionOn } from '../../../server/sections.ts'
-import type { CalendarInfo, Invite } from '../../../server/api/calendar.js'
+import type { CalendarInfo, Invite, Occurrence } from '../../../server/api/calendar.js'
 import type { Message } from '../../../server/api/mail.js'
 
 export function useCalendar() {
@@ -67,14 +67,15 @@ export function useCalendar() {
     showSection('calendar')
   }
 
-  function showEvent(day: Date, id?: string, mode?: Mode, uid?: string) {
+  function showDay(day: Date, { id, uid, mode }: { id?: string; uid?: string; mode?: Mode } = {}) {
     if (!calendarOn) return
     setOverlay(null)
     openCalendar()
     if (mode) setCalendarMode(mode)
     setShowInCalendar({ day, id, uid })
   }
-  const showInvite = (invite: Invite) => showEvent(invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start), undefined, undefined, invite.uid)
+  const showEvent = (event: Pick<Occurrence, 'start' | 'id'>) => showDay(new Date(msOf(event.start)), { id: event.id })
+  const showInvite = (invite: Invite) => showDay(invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start), { uid: invite.uid })
 
   function inviteRead(threadId: string, invite: Message['invite']) {
     if (invite?.event && !invite.cancelled) setEventRead({ threadId, id: invite.event, color: invite.color })
@@ -94,7 +95,7 @@ export function useCalendar() {
 
   function openLink(link: Extract<AppLink, { action: 'calendar' | 'event' }>) {
     if (link.action === 'event') return eventDialogs.actions.create(link.draft, true)
-    return showEvent(link.date ?? new Date(), undefined, link.view ?? undefined)
+    return showDay(link.date ?? new Date(), { mode: link.view ?? undefined })
   }
 
   const changeCalendar = (calendar: CalendarInfo, change: { name?: string; color?: string | null; hidden?: boolean }, done?: string) =>

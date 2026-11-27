@@ -67,7 +67,7 @@ describe('mail that came back', () => {
     expect(card).not.toHaveTextContent('Your message')
     expect(screen.queryByRole('button', { name: 'Find message' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
-    expect(onShowEvent).toHaveBeenCalledWith(EVENT.start, EVENT.id)
+    expect(onShowEvent).toHaveBeenCalledWith(expect.objectContaining({ start: EVENT.start, id: EVENT.id }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
     await waitFor(() => expect(card).toHaveTextContent('The booking is cancelled, and the meeting gone from your calendar.'))
     expect(server.requests('POST booking/cancel')[0].body).toEqual({ token: 'abcdefghjk', untold: ['test@test.com'] })

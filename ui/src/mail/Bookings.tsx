@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
-import { BookedCard, bookingCode, Between, detailLine, End, useBooked, type BookedCardProps } from './Booked'
+import { BookedBetween, BookedCard, BookedEnd, bookingCode, ChangeOver, detailLine, useBooked, type BookedCardProps } from './Booked'
 import { appointmentText, at, dayIn, journeyText, layover, minutesBetween, platformOf, seated, stopLocation, tableText, ticketText } from './bookingText'
 import { lengthText } from '../times'
 import type { Appointment, Booked, Journey, Restaurant, Ticket } from '../../../server/api/mail.js'
@@ -50,14 +50,14 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
       draft={() => timed(to, journey.departs, journey.arrives, 1, { location: stopLocation(journey.from), description: journeyText(journey) }, { timeZone: journey.from.timeZone, endTimeZone: journey.from.timeZone && journey.to.timeZone })}
       {...props}
     >
-      <End label={journey.from.name} main={at(journey.departs)} sub={platformOf(journey.from.platform)} />
-      <Between>{minutes ? lengthText(minutes) : ''}</Between>
-      <End label={journey.to.name} main={at(journey.arrives) || '–'} sub={platformOf(journey.to.platform)} out />
+      <BookedEnd label={journey.from.name} main={at(journey.departs)} sub={platformOf(journey.from.platform)} />
+      <BookedBetween>{minutes ? lengthText(minutes) : ''}</BookedBetween>
+      <BookedEnd label={journey.to.name} main={at(journey.arrives) || '–'} sub={platformOf(journey.to.platform)} out />
     </BookedCard>
   )
 }
 
-function change(journey: Journey, next: Journey) {
+function layoverAfter(journey: Journey, next: Journey) {
   return journey.to.name === next.from.name ? layover(journey.arrives, next.departs, journey.to.timeZone, next.from.timeZone) : null
 }
 
@@ -67,10 +67,10 @@ function JourneysCard({ kind, message, summary, version, ...props }: Props & { k
   return (
     <section className="booked-cards" aria-label={journeys.length === 1 ? t(JOURNEYS[kind].one) : t(JOURNEYS[kind].many, { n: journeys.length })}>
       {journeys.map((journey, k) => {
-        const waits = journeys[k + 1] && change(journey, journeys[k + 1])
+        const waits = journeys[k + 1] && layoverAfter(journey, journeys[k + 1])
         return [
           <Leg key={`${journey.departs}${journey.from.name}`} kind={kind} journey={journey} gmailAdds={message.gmailAdds} {...props} />,
-          waits && <div key={`change${k}`} className="booked-change">{t('Change in {city} · {length}', { city: journey.to.name, length: lengthText(waits) })}</div>,
+          waits && <ChangeOver key={`change${k}`} city={journey.to.name} minutes={waits} />,
         ]
       })}
     </section>
@@ -81,9 +81,9 @@ function Visit({ type, label, kind, booked, party, details, draft, ...props }: {
   const venue = 'venue' in booked ? booked.venue : undefined
   return (
     <BookedCard kind={type} label={label} title={booked.name} sub={detailLine(venue, booked.address)} details={detailLine(...details, bookingCode(booked.reference))} address={booked.address ?? venue} event={booked.event} draft={draft} {...props}>
-      <End label={kind} main={dayIn(booked.start)} sub={[at(booked.start), at(booked.end)].filter(Boolean).join(' – ')} />
+      <BookedEnd label={kind} main={dayIn(booked.start)} sub={[at(booked.start), at(booked.end)].filter(Boolean).join(' – ')} />
       <span />
-      {party && <End main={party} out />}
+      {party && <BookedEnd main={party} out />}
     </BookedCard>
   )
 }

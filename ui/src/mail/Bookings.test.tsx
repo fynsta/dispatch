@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { BookingsCard } from './Bookings'
-import type { Appointment, Journey, Message, Restaurant, Ticket } from '../../../server/api/mail.js'
+import type { Appointment, BookedEvent, Journey, Message, Restaurant, Ticket } from '../../../server/api/mail.js'
 
 afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 
@@ -16,7 +16,7 @@ const event = { id: 'ev1', start: '2026-11-20T09:58:00.000Z', end: '2026-11-20T1
 
 const message = (booked: Partial<Message>) =>
   ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, ...booked }) as Message
-const card = (booked: Partial<Message>, props: { version?: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: object[]) => void } = {}) => (
+const card = (booked: Partial<Message>, props: { version?: number; onShowEvent?: (event: BookedEvent) => void; onAddEvents?: (drafts: object[]) => void } = {}) => (
   <BookingsCard message={message(booked)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} onAddEvents={props.onAddEvents} />
 )
 
@@ -31,7 +31,7 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     expect(first).toHaveTextContent('Coach 21 · Seat 72 · Booking 842163957201')
     expect(screen.getByRole('region')).toHaveTextContent('Change in Mannheim Hbf · 10 min')
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
-    expect(shown).toHaveBeenCalledWith('2026-11-20T09:58:00.000Z', 'ev1')
+    expect(shown).toHaveBeenCalledWith(event)
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
   })
 
