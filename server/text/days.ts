@@ -1,7 +1,8 @@
 import { daysBetween } from './dates.ts'
 import { phrase } from './i18n.ts'
 
-export type Saying = { t: (text: string) => string; locale: () => string | undefined }
+type InLocale = { locale: () => string | undefined }
+type Saying = InLocale & { t: (text: string) => string }
 
 const NEAR = {
   0: [phrase('Today'), phrase('today')],
@@ -10,11 +11,19 @@ const NEAR = {
 } as Record<number, [string, string] | undefined>
 
 const twelveHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12
-export const clock = (date: Date, { locale }: Pick<Saying, 'locale'>) => date.toLocaleTimeString(locale(), { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' })
+const CLOCK = { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' } as const
+
+export const clock = (date: Date, { locale }: InLocale) => date.toLocaleTimeString(locale(), CLOCK)
+
+export const clockSpan = (from: Date, to: Date, { locale }: InLocale) =>
+  from.toDateString() === to.toDateString()
+    // Intl spaces the range's dash with thin spaces, where the rest of Dispatch's spans use plain ones
+    ? new Intl.DateTimeFormat(locale(), CLOCK).formatRange(from, to).replaceAll(' ', ' ')
+    : `${clock(from, { locale })} – ${clock(to, { locale })}`
 
 export const yearOf = (date: Date, now: Date) => (date.getFullYear() === now.getFullYear() ? undefined : 'numeric')
 
-export const fixedDay = (date: Date, now: Date, { locale }: Saying) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: yearOf(date, now) })
+export const fixedDay = (date: Date, now: Date, { locale }: InLocale) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: yearOf(date, now) })
 
 export function dayText(date: Date, now: Date, saying: Saying, inSentence = false) {
   const days = daysBetween(now, date)

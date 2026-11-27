@@ -34,13 +34,17 @@ export type ActionScope = Pick<
   folderOps: Pick<AppScope['folderOps'], 'newFolder' | 'chooseAccounts'>
 }
 
+type Said = string | Pick<Command, 'label' | 'shown'>
+
 type Action = {
   group: string
-  label: (s: ActionScope) => string | Pick<Command, 'label' | 'shown'>
+  label: (s: ActionScope) => Said
   available: (s: ActionScope) => boolean
   pressable?: (s: ActionScope) => boolean
   run: (s: ActionScope) => unknown
 }
+
+const labelled = (said: Said) => (typeof said === 'string' ? { label: said } : said)
 
 const ACTIONS = phrase('Actions')
 const CALENDAR = phrase('Calendar')
@@ -51,7 +55,7 @@ const targets = (s: ActionScope) => s.list.targets()
 const always = () => true
 
 type OnConversations = {
-  label: (list: Thread[], a: Acting) => string | Pick<Command, 'label' | 'shown'>
+  label: (list: Thread[], a: Acting) => Said
   available: (list: Thread[], a: Acting) => boolean
   run: (list: Thread[], a: Acting) => unknown
 }
@@ -120,8 +124,7 @@ export type ConversationActionId = keyof typeof ON_CONVERSATIONS
 const availableOn = (id: ConversationActionId, list: Thread[], a: Acting) => list.length > 0 && ON_CONVERSATIONS[id].available(list, a)
 
 export function onConversations(id: ConversationActionId, list: Thread[], a: Acting) {
-  const said = ON_CONVERSATIONS[id].label(list, a)
-  return { ...(typeof said === 'string' ? { label: said } : said), available: availableOn(id, list, a), run: () => void ON_CONVERSATIONS[id].run(list, a) }
+  return { ...labelled(ON_CONVERSATIONS[id].label(list, a)), available: availableOn(id, list, a), run: () => void ON_CONVERSATIONS[id].run(list, a) }
 }
 
 export const runsOnce = (id: string) => id in ON_CONVERSATIONS || ONCE_ELSEWHERE.has(id)
@@ -176,18 +179,15 @@ function keyHere(id: string, s: ActionScope) {
   return s.data.keymap[shown]?.find((key) => places.some((p) => lookup(s.data.keymap, key, p) === shown))
 }
 
-const calendarMode = (id: string): Action => ({
-  group: CALENDAR,
-  label: () => labelOf(id),
-  available: (s) => s.section === 'calendar',
+const inSection = (section: SectionId, group: string, label: (id: string) => string) => (id: string): Action => ({
+  group,
+  label: () => label(id),
+  available: (s) => s.section === section,
   run: (s) => actInSection(id, s),
 })
-const tasksMode = (id: string): Action => ({
-  group: TASKS,
-  label: () => t('Tasks: {view}', { view: labelOf(id) }),
-  available: (s) => s.section === 'tasks',
-  run: (s) => actInSection(id, s),
-})
+const inCalendar = inSection('calendar', CALENDAR, labelOf)
+const tasksMode = inSection('tasks', TASKS, (id) => t('Tasks: {view}', { view: labelOf(id) }))
+export const CALENDAR_VIEWING = ['calendar-today', 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda', 'calendar-taller', 'calendar-shorter']
 export const TASK_VIEWS = SHORTCUTS.map((shortcut) => shortcut.id).filter((id) => id.startsWith('tasks-'))
 const goToSection = (id: string): Action => ({
   group: phrase('Go to'),
@@ -219,7 +219,7 @@ const ACTION_BY_ID: Record<string, Action> = {
     run: (s) => s.composer.composeInWindow(),
   },
 
-  ...Object.fromEntries(['calendar-today', 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'].map((id) => [id, calendarMode(id)])),
+  ...Object.fromEntries(CALENDAR_VIEWING.map((id) => [id, inCalendar(id)])),
   'day-panel': {
     group: CALENDAR,
     label: (s) => (s.calendar.dayShown ? t('Hide the day') : t('Show the day')),
@@ -373,8 +373,7 @@ export function runPressed(id: string, s: ActionScope): boolean {
 
 export function actionOf(id: string, s: ActionScope) {
   const action = ACTION_BY_ID[id]
-  const said = action.label(s)
-  return { ...(typeof said === 'string' ? { label: said } : said), available: action.available(s), run: () => void perform(id, s) }
+  return { ...labelled(action.label(s)), available: action.available(s), run: () => void perform(id, s) }
 }
 
 export function offer(s: ActionScope, ...ids: string[]): Command[] {

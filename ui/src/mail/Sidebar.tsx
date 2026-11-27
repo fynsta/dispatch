@@ -1,4 +1,5 @@
-import { Bookmark, Check, Clock, CloudOff, FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
+import { classes } from '../classes'
+import { Bookmark, Check, Clock, CloudOff,FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { Fragment, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { AccountBadge } from '../components/AccountBadge'
 import { Action } from '../components/Action'
@@ -67,7 +68,7 @@ type Props = {
   onAdd: () => void
   onManage: () => void
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
-  newWindow?: (to: View) => (() => void) | undefined
+  inWindow: (to: View) => (() => void) | undefined
   splits?: (inbox: View) => { id: string; name: string; unread?: number }[]
   inboxUnread?: (inbox: View) => number | undefined
   favorites?: Favorites
@@ -109,14 +110,14 @@ export function Sidebar({
   onAdd,
   onManage,
   conversations,
-  newWindow,
+  inWindow,
   splits,
   inboxUnread,
   favorites,
 }: Props) {
   const { open, menu } = useContextMenu()
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
-    const opening = to && newWindow?.(to)
+    const opening = to && inWindow(to)
     const own = to?.account && to.label ? labelMenu?.(to.account, to.label) : folderMenu?.(accountId, path)
     open(e, [
       ...(own ?? []),
@@ -156,7 +157,7 @@ export function Sidebar({
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split, label: view.label } : view
   const opensWindow = (e: MouseEvent, to: View) => {
-    const opening = commandHeld(e) && newWindow?.(to)
+    const opening = commandHeld(e) && inWindow(to)
     if (opening) opening()
     return Boolean(opening)
   }
@@ -164,7 +165,7 @@ export function Sidebar({
     const forMenu = menuFolder ?? (spot?.account ? { account: spot.account, path: spot.key } : undefined)
     const on = samePlace(to, here) && to.role === here.role && to.split === here.split
     const lit = samePlace(into, to)
-    const base = [own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
+    const base = classes(own && 'own', lit && 'drop-into')
     const moving = spot && reorder.row(spot, base)
     const take = takes(to)
     return (

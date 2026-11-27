@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { hexColor } from '../../../server/colors.ts'
 import { call } from '../api'
 import { AllowAccess } from '../settings/Access'
-import { Choice, Group, Switch } from '../components/Controls'
+import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
 import { AccountTitle, SourceRow } from '../settings/Connections'
 import { Offer } from '../components/Offer'
@@ -156,7 +156,7 @@ export function CalendarSettings({
             {account.calendar ? (
               <>
                 {own.map(row)}
-                {calendars && !own.length && <p className="settings-card-empty">{t('No calendars yet.')}</p>}
+                {calendars && !own.length && <CardEmpty>{t('No calendars yet.')}</CardEmpty>}
               </>
             ) : asking?.id === account.id ? (
               <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
@@ -189,7 +189,7 @@ export function CalendarSettings({
 
       <Group title={t('Subscriptions')}>
         {subscriptions.map(row)}
-        {calendars && !subscriptions.length && <p className="settings-card-empty">{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</p>}
+        {calendars && !subscriptions.length && <CardEmpty>{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</CardEmpty>}
         <button className="settings-card-add" onClick={onSubscribe}>
           <Plus size={15} /> {t('Subscribe to a calendar')}
         </button>

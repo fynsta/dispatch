@@ -82,6 +82,13 @@ export function on(base: Date, days: number, hour: number, minute = 0) {
 
 export const startOfWeek = (date: Date, first = 1) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
 
+export function monthWeeks(anchor: Date, first: number): Date[] {
+  const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
+  const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
+  const weeks = Math.ceil((daysBetween(start, last) + 1) / 7)
+  return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
+}
+
 export function shiftedBy(date: Date, days: number, minutes = 0) {
   const moved = addDays(date, days)
   moved.setHours(date.getHours(), date.getMinutes() + minutes, 0, 0)

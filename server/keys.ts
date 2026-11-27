@@ -2,7 +2,7 @@ import { phrase } from './text/i18n.ts'
 import type { Switched } from './sections.ts'
 
 export type Place = 'list' | 'reading' | 'calendar' | 'tasks' | 'people'
-export type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched }
+type Shortcut ={ id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched }
 export type Keymap = Record<string, string[]>
 
 const MAIL: Place[] = ['list', 'reading']
@@ -18,6 +18,7 @@ const anywhere = shortcut(phrase('Move around'), ANYWHERE)
 const act = shortcut(phrase('Act'), MAIL)
 const actAnywhere = shortcut(phrase('Act'), ANYWHERE)
 const actReading = shortcut(phrase('Act'), ['reading'])
+const actAnywhereIn = (section: Switched) => shortcut(phrase('Act'), ANYWHERE, section)
 const goTo = shortcut(phrase('Go to'), ANYWHERE)
 const goToSection = (section: Switched) => shortcut(phrase('Go to'), ANYWHERE, section)
 const calendar = shortcut(phrase('Calendar'), ['calendar'], 'calendar')
@@ -87,9 +88,9 @@ export const SHORTCUTS: Shortcut[] = [
   act('browser', phrase('Open in the browser: a feed item’s page, or the page a message points to'), '⇧O'),
   actAnywhere('undo', phrase('Undo'), 'Z', '⌘Z'),
   act('compose', phrase('Compose'), 'C'),
-  shortcut(phrase('Act'), ANYWHERE, 'calendar')('new-event', phrase('New event'), 'B'),
-  shortcut(phrase('Act'), ANYWHERE, 'tasks')('new-task', phrase('New task'), '⇧T'),
-  shortcut(phrase('Act'), ANYWHERE, 'people')('new-contact', phrase('New contact'), '⇧P'),
+  actAnywhereIn('calendar')('new-event', phrase('New event'), 'B'),
+  actAnywhereIn('tasks')('new-task', phrase('New task'), '⇧T'),
+  actAnywhereIn('people')('new-contact', phrase('New contact'), '⇧P'),
   shortcut(phrase('Act'), MAIL, 'tasks')('task', phrase('Task from this conversation'), 'T'),
   actAnywhere('compose-window', phrase('Compose in its own window'), '⇧C'),
   act('reply', phrase('Reply'), 'R'),
@@ -130,6 +131,8 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-week', phrase('Week'), 'W', '⇧⌘2'),
   calendar('calendar-month', phrase('Month'), 'M', '⇧⌘3'),
   calendar('calendar-agenda', phrase('Agenda'), 'A', '⇧⌘4'),
+  calendar('calendar-taller', phrase('Taller hours'), '+', '='),
+  calendar('calendar-shorter', phrase('Shorter hours'), '-'),
   calendar('calendar-new', phrase('New event'), 'C'),
   calendar('calendar-edit', phrase('Edit an event'), 'E'),
   calendar('calendar-delete', phrase('Delete an event'), '#', '⌘⌫'),
@@ -236,12 +239,14 @@ export const EDITING = {
   quote: '⇧⌘9',
 } as const
 
+const arrowsFor = (prefix: string): Record<string, string> => ({ '↓': `${prefix}next`, '↑': `${prefix}previous`, '↵': `${prefix}open` })
+
 const FIXED: Record<Place, Record<string, string>> = {
-  list: { '↓': 'next', '↑': 'previous', '↵': 'open' },
-  reading: { '↓': 'next', '↑': 'previous', '↵': 'open' },
-  calendar: { '↓': 'calendar-next', '↑': 'calendar-previous', '↵': 'calendar-open' },
-  tasks: { '↓': 'task-next', '↑': 'task-previous', '↵': 'task-open' },
-  people: { '↓': 'people-next', '↑': 'people-previous', '↵': 'people-open' },
+  list: arrowsFor(''),
+  reading: arrowsFor(''),
+  calendar: arrowsFor('calendar-'),
+  tasks: arrowsFor('task-'),
+  people: arrowsFor('people-'),
 }
 
 // Ctrl+Windows is reserved by the system.
@@ -250,7 +255,7 @@ const OFF_MAC: Keymap = { sidebar: ['⇧⌘S'], 'save-attachments': [] }
 export const extensionShortcut = (extension: string, command: string) => `extension ${extension} ${command}`
 export const isExtensionShortcut = (id: string) => id.startsWith('extension ')
 
-export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
+export function keymap(changed: Keymap, onMac: boolean): Keymap {
   const defaults: Keymap = onMac ? {} : OFF_MAC
   const extensions = Object.entries(changed).filter(([id]) => isExtensionShortcut(id))
   return Object.fromEntries([...SHORTCUTS.map((s) => [s.id, changed[s.id] ?? defaults[s.id] ?? s.keys]), ...extensions])

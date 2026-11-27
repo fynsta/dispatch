@@ -1,8 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { store, stored } from '../stored'
+import { clamp } from '../../../server/numbers.ts'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
-import { calendarName, HOUR, HOUR_LINES, isAllDay, movableIn, ownedEventStyle, stateOf, withStayTimes, type ZoneHours } from './calendar'
-import { spanText } from '../times'
+import { eventClass, HOUR_LINES, isAllDay, movableIn, useCalendarLooks, withStayTimes } from './calendar'
+import type { ZoneHours } from './zones'
+import { spanWithinDay } from '../times'
 import { zoneName } from '../dates'
 import { msOf, onDay } from '../../../server/text/dates.ts'
 import { EventName } from './EventName'
@@ -74,29 +77,42 @@ function useSettled(list: Occurrence[], pending: Pending | null | undefined, onS
   }, [list, pending?.made])
 }
 
-export function useCalendarLooks(calendars: CalendarInfo[], accounts: Account[]) {
-  const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
-  return {
-    styleOf: (o: Occurrence) => ownedEventStyle(o, byId.get(o.calendar), accounts),
-    named: (o: Occurrence) => {
-      const calendar = byId.get(o.calendar)
-      return calendar && calendarName(calendar, accounts)
-    },
+export const STANDARD_HOUR = 64
+const HOUR_HEIGHTS = [32, 40, 48, STANDARD_HOUR, 80, 96, 128]
+const KEPT_HOUR = 'calendar.hour'
+
+export const HourHeight = createContext(STANDARD_HOUR)
+
+const hourInMiddle = (hours: HTMLElement, height: number) => (hours.scrollTop + hours.clientHeight / 2) / height
+
+export function useHourHeight(hours: RefObject<HTMLDivElement | null>) {
+  const [height, setHeight] = useState(() => stored<number>(KEPT_HOUR) ?? STANDARD_HOUR)
+  const keptInMiddle = useRef<number | null>(null)
+  useEffect(() => store(KEPT_HOUR, height), [height])
+  useLayoutEffect(() => {
+    if (hours.current && keptInMiddle.current !== null) hours.current.scrollTop = keptInMiddle.current * height - hours.current.clientHeight / 2
+    keptInMiddle.current = null
+  }, [height])
+  const zoom = (by: number) => {
+    if (hours.current) keptInMiddle.current = hourInMiddle(hours.current, height)
+    setHeight(HOUR_HEIGHTS[clamp(HOUR_HEIGHTS.indexOf(height) + by, 0, HOUR_HEIGHTS.length - 1)])
   }
+  return { height, zoom }
 }
 
-export function useScrolledTo(grid: RefObject<HTMLDivElement | null>, hour: number, when: unknown[]) {
+export function useScrolledTo(hours: RefObject<HTMLDivElement | null>, hour: number, when: unknown[], height = STANDARD_HOUR) {
   useLayoutEffect(() => {
-    if (grid.current) grid.current.scrollTop = Math.max(0, hour * HOUR - HOUR / 4)
+    if (hours.current) hours.current.scrollTop = Math.max(0, hour * height - height / 4)
   }, when)
 }
 
 export function Hours({ second }: { second: ZoneHours | null }) {
   const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
+  const height = useContext(HourHeight)
   return (
-    <div className="hours" style={{ height: 24 * HOUR }}>
+    <div className="hours" style={{ height: 24 * height }}>
       {HOUR_LINES.map((h, i) => (
-        <span key={h} style={{ top: h * HOUR }}>
+        <span key={h} style={{ top: h * height }}>
           {label.format(new Date(2000, 0, 1, h))}
           {second && <small title={zoneName(second.zone)}>{second.shared[i]}</small>}
         </span>
@@ -105,13 +121,27 @@ export function Hours({ second }: { second: ZoneHours | null }) {
   )
 }
 
-export const eventTip = (o: Occurrence) => [o.summary || t('Untitled event'), spanText(o, { within: true }), o.location].filter(Boolean).join('\n')
+export type EventMenuAt = (o: Occurrence, x: number, y: number) => void
+
+export type ShownEvents = {
+  occurrences: Occurrence[]
+  styleOf: (o: Occurrence) => CSSProperties
+  selected?: string | null
+  onOpen: (o: Occurrence) => void
+  onMenu?: EventMenuAt
+}
+
+export const eventTip = (o: Occurrence) => [o.summary || t('Untitled event'), spanWithinDay(o), o.location].filter(Boolean).join('\n')
+
+export const menuOn = (o: Occurrence, onMenu?: EventMenuAt) => onMenu && ((e: MouseEvent) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))
 
 export const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {
   if (!onEmptyMenu || e.target !== e.currentTarget) return
   e.preventDefault()
   onEmptyMenu(day, null, e.clientX, e.clientY)
 }
+
+export const newOn = (day: Date, onNew?: (day: Date) => void) => (e: MouseEvent) => e.target === e.currentTarget && onNew?.(day)
 
 export function AllDay({
   day,
@@ -124,25 +154,20 @@ export function AllDay({
   onEmptyMenu,
   drag,
   extra,
-}: {
+}: ShownEvents & {
   day: Date
-  occurrences: Occurrence[]
-  styleOf: (o: Occurrence) => CSSProperties
-  selected: string | null
-  onOpen: (o: Occurrence) => void
   onNew?: (day: Date) => void
-  onMenu?: (o: Occurrence, x: number, y: number) => void
   onEmptyMenu?: EmptyMenu
   drag?: (o: Occurrence) => HTMLAttributes<HTMLElement>
   extra?: ReactNode
 }) {
   return (
-    <div className="all-day" onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)} onContextMenu={emptyMenuOn(day, onEmptyMenu)}>
+    <div className="all-day" onDoubleClick={newOn(day, onNew)} onContextMenu={emptyMenuOn(day, onEmptyMenu)}>
       {extra}
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
-          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={styleOf(o)} title={o.summary} {...drag?.(o)} onClick={() => onOpen(o)} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}>
+          <button key={o.id} className={eventClass(o, selected, 'event', 'all-day-event')} style={styleOf(o)} title={eventTip(o)} {...drag?.(o)} onClick={() => onOpen(o)} onContextMenu={menuOn(o, onMenu)}>
             <EventName o={o} />
           </button>
         ))}

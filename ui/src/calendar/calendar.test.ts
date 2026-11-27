@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { daysOf, eventAfter, isAllDay, keyOf, layoutDay, movableIn, step, titleOf, withStayTimes } from './calendar'
+import { daysOf, eventAfter, isAllDay, keyOf, layoutDay, movableIn, openingHour, step, titleOf, withStayTimes } from './calendar'
 import { clockIn, instantIn, wallOf } from '../dates'
 import { repeatChoices, repeatText, sameRule } from './repeat'
 import { dayKey, onDay } from '../../../server/text/dates.ts'
@@ -54,6 +54,16 @@ describe('days', () => {
   it('titles each view', () => {
     expect(titleOf('day', [day])).toMatch(/Thursday, (22 October|October 22), 2026/)
     expect(titleOf('week', daysOf('week', day, 1))).toMatch(/19.*25.*2026/)
+  })
+})
+
+describe('openingHour', () => {
+  const now = new Date(2026, 10, 27, 15, 20)
+
+  it('opens today at the hour before now, other days at eight', () => {
+    expect(openingHour(daysOf('week', now, 1), now)).toBe(14)
+    expect(openingHour(daysOf('week', new Date(2026, 11, 3), 1), now)).toBe(8)
+    expect(openingHour([now], new Date(2026, 10, 27, 0, 10))).toBe(0)
   })
 })
 

@@ -8,7 +8,7 @@ import { parseMailto, type MailLink } from '../../server/mail/mailto.ts'
 import { decodedUri } from '../../server/net/hosts.ts'
 import { sameName } from '../../server/text/fold.ts'
 import type { View } from './app/view'
-import { TASK_MODES, type TaskMode } from './tasks/tasks'
+import { isTaskMode, type TaskMode } from './tasks/tasks'
 import type { Account, Identity } from '../../server/api/accounts.js'
 import type { EventDraft } from '../../server/api/calendar.js'
 import type { Folder } from '../../server/api/mail.js'
@@ -71,7 +71,7 @@ export function parseLink(url: string): AppLink | null {
   if (action.toLowerCase() === 'event') return { action: 'event', draft: eventDraft(params) }
   if (action.toLowerCase() === 'tasks') {
     const view = params.get('view')?.toLowerCase()
-    return { action: 'tasks', view: TASK_MODES.find((m) => m.mode === view)?.mode ?? null }
+    return { action: 'tasks', view: isTaskMode(view) ? view : null }
   }
   if (action.toLowerCase() === 'task') {
     const due = params.get('due') ?? ''

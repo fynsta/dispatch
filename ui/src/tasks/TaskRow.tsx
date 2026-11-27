@@ -1,4 +1,5 @@
 import { ListChecks, Mail, Paperclip, Repeat, Star } from 'lucide-react'
+import { classes } from '../classes'
 import type { HTMLAttributes } from 'react'
 import { t, tn } from '../i18n'
 import { clock } from '../times'
@@ -85,7 +86,7 @@ export function TaskRow({
           <span>{t('Done {when}', { when: dueText(dayKey(new Date(task.done)), now, { inSentence: true }) })}</span>
         ) : (
           task.due && (
-            <span className={['due', late(task, now) && 'late', today && !late(task, now) && 'today'].filter(Boolean).join(' ')}>
+            <span className={classes('due', late(task, now) && 'late', today && !late(task, now) && 'today')}>
               <DueIcon due={task.due} size={12} />
               {today && timed(task) ? clock(new Date(task.due)) : dueText(task.due, now)}
             </span>

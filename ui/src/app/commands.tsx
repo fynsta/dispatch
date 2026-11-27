@@ -8,7 +8,7 @@ import { toClipboard } from '../clipboard'
 import { feedName, folderName, hasRole, roleName, TOGETHER } from '../mail/folders'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { computer } from '../platform'
-import { offer, TASK_VIEWS, type ActionScope } from './actions'
+import { CALENDAR_VIEWING, offer, TASK_VIEWS, type ActionScope } from './actions'
 import { addressed } from './outbox'
 import { subjectOf } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
@@ -16,11 +16,11 @@ import { withWords } from './commandWords'
 import { SECTIONS } from './sections'
 import type { AppScope } from './scope'
 import { sectionOn } from '../../../server/sections.ts'
-import type { ListOrder, Summary } from '../../../server/api/mail.js'
+import type { Folder, ListOrder, Summary } from '../../../server/api/mail.js'
 import type { Favorite } from '../../../server/api/settings.js'
 import { favoriteOf } from '../mail/favorites'
 
-type CommandsScope =ActionScope &
+type CommandsScope = ActionScope &
   Pick<
     AppScope,
     | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together' | 'title' | 'elsewhere'
@@ -31,7 +31,7 @@ type CommandsScope =ActionScope &
     screen: Pick<AppScope['screen'], 'openSettings'>
     windows: Pick<AppScope['windows'], 'commands'>
     calendar: Pick<AppScope['calendar'], 'commands'>
-    tasks: Pick<AppScope['tasks'], 'doneHidden' | 'commands'>
+    tasks: Pick<AppScope['tasks'], 'commands'>
     people: Pick<AppScope['people'], 'newGroup' | 'findDuplicates' | 'shownPerson' | 'personCommands'>
     list: Pick<AppScope['list'], 'oldestOnTop'>
     looking: Pick<AppScope['looking'], 'setView' | 'show' | 'view'>
@@ -58,15 +58,22 @@ export function appCommands(scope: CommandsScope): Command[] {
   return withWords(own ? [...all.filter((c) => c.group === own), ...all.filter((c) => c.group !== own)] : all)
 }
 
+function turnOn(scope: CommandsScope, section: Parameters<CommandsScope['settingsOps']['turnSection']>[0], label: string, group: string): Command {
+  return { id: `${section}-on`, label, group, run: () => scope.settingsOps.turnSection(section, true) }
+}
+
+function settingsPage(scope: CommandsScope, id: string, label: string, ...at: Parameters<CommandsScope['screen']['openSettings']>): Command {
+  return { id, label, group: t('Settings'), run: () => scope.screen.openSettings(...at) }
+}
+
 function writingCommands(scope: CommandsScope): Command[] {
   const { compose, templates, startFrom } = scope.composer
   const { desktop } = scope.data
-  const { openSettings } = scope.screen
   const { commands: windowCommands } = scope.windows
   return [
     ...offer(scope, 'compose', 'forward-all'),
     ...(scope.dictating ? [{ id: 'dictate', label: t('Dictate a message'), group: t('Actions'), run: () => compose(true) }, ...offer(scope, 'dictate-reply')] : []),
-    { id: 'voice-settings', label: t('Dictation settings'), group: t('Settings'), run: () => openSettings('writing') },
+    settingsPage(scope, 'voice-settings', t('Dictation settings'), 'writing'),
     ...offer(scope, 'compose-window', 'window-new', 'window-open'),
     ...(desktop.windows ? windowCommands() : []),
     ...templates.map((template) => ({ id: `template ${template.id}`, ...named('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
@@ -79,26 +86,29 @@ function planningCommands(scope: CommandsScope): Command[] {
   const { openThread } = scope.list
   const { settings } = scope.data
   const { openSettings } = scope.screen
-  const { turnSection } = scope.settingsOps
   const { mailOnly, reader, peopleOn } = scope
   return [
     ...(calendar.calendarOn
       ? [
-          ...offer(scope, 'calendar-today', 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda', 'day-panel', 'new-event'),
-          ...calendar.commands(tasks.tasksOn ? tasks.doneHidden : undefined),
+          ...offer(scope, ...CALENDAR_VIEWING, 'day-panel', 'new-event'),
+          ...calendar.commands(),
           ...offer(scope, 'subscribe-calendar'),
         ]
-      : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => turnSection('calendar', true) }]),
+      : [turnOn(scope, 'calendar', t('Turn on the calendar'), t('Calendar'))]),
     ...(tasks.tasksOn
       ? [
           ...offer(scope, 'new-task', 'task', ...TASK_VIEWS),
           ...tasks.commands(openThread && mailOnly && settings.ai?.ready ? () => void reader.current?.act('ai-tasks') : undefined),
         ]
-      : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => turnSection('tasks', true) }]),
-    ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => turnSection('people', true) }]),
+      : [turnOn(scope, 'tasks', t('Turn on Tasks'), t('Tasks'))]),
+    ...(peopleOn ? [] : [turnOn(scope, 'people', t('Turn on People'), t('People'))]),
     ...offer(scope, 'new-contact'),
-    ...(peopleOn ? [{ id: 'new-group', label: t('New group'), group: t('People'), run: people.newGroup }] : []),
-    ...(peopleOn ? [{ id: 'duplicates', label: t('Merge duplicate contacts'), group: t('People'), run: people.findDuplicates }] : []),
+    ...(peopleOn
+      ? [
+          { id: 'new-group', label: t('New group'), group: t('People'), run: people.newGroup },
+          { id: 'duplicates', label: t('Merge duplicate contacts'), group: t('People'), run: people.findDuplicates },
+        ]
+      : []),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
     ...booking.commands(Boolean(composing)),
     ...(composing && exposed ? [{ id: 'move-to-bcc', label: t('Move to Bcc'), group: t('Actions'), run: askMoveToBcc }] : []),
@@ -155,9 +165,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { openThread } = scope.list
   const { settings } = scope.data
   const { openSettings, setOverlay } = scope.screen
-  const { turnSection } = scope.settingsOps
-  const { feedOps } = scope
-  const { feedOfView, reader } = scope
+  const { feedOps, feedOfView, reader } = scope
   return [
     ...(sectionOn(settings, 'feeds')
       ? [
@@ -166,14 +174,12 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
           { id: 'manage-feeds', label: t('Feed settings'), group: t('Feeds'), run: () => openSettings('feeds') },
           ...feedOps.commands(),
         ]
-      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => turnSection('feeds', true) }]),
+      : [turnOn(scope, 'feeds', t('Turn on feeds'), t('Feeds'))]),
     ...offer(scope, 'ai'),
     ...(openThread && translatableOf(settings).translates()
       ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this conversation'), group: t('Actions'), run: () => reader.current?.act('translate') }]
       : []),
-    settings.ai?.on
-      ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }
-      : { id: 'ai-on', label: t('Turn on AI'), group: t('Settings'), run: () => openSettings('ai') },
+    settings.ai?.on ? settingsPage(scope, 'ai-settings', t('AI settings'), 'ai') : settingsPage(scope, 'ai-on', t('Turn on AI'), 'ai'),
     ...(feedOfView ? [{ id: 'unfollow', ...named('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => feedOps.confirmUnfollow([feedOfView.path]) }] : []),
   ]
 }
@@ -206,11 +212,11 @@ function settingsCommands(scope: CommandsScope): Command[] {
   const { pane } = scope
   return [
     ...offer(scope, 'settings'),
-    { id: 'appearance', label: t('Appearance'), group: t('Settings'), run: () => openSettings('appearance') },
-    { id: 'language', label: t('Language'), group: t('Settings'), run: () => openSettings('general') },
-    { id: 'notifications', label: t('Notifications'), group: t('Settings'), run: () => openSettings('notifications') },
-    { id: 'saved-searches', label: t('Saved searches'), group: t('Settings'), run: () => openSettings('searches') },
-    ...(desktop.saveAll ? [{ id: 'export-mail', label: t('Export mail and backup'), group: t('Settings'), run: () => openSettings('advanced', { name: 'export' }) }] : []),
+    settingsPage(scope, 'appearance', t('Appearance'), 'appearance'),
+    settingsPage(scope, 'language', t('Language'), 'general'),
+    settingsPage(scope, 'notifications', t('Notifications'), 'notifications'),
+    settingsPage(scope, 'saved-searches', t('Saved searches'), 'searches'),
+    ...(desktop.saveAll ? [settingsPage(scope, 'export-mail', t('Export mail and backup'), 'advanced', { name: 'export' })] : []),
     ...(
       [
         ['off', t('Open mail in place of the list')],
@@ -225,8 +231,8 @@ function settingsCommands(scope: CommandsScope): Command[] {
         group: t('Settings'),
         run: () => placeReader(where),
       })),
-    { id: 'shortcut-settings', label: t('Change keyboard shortcuts'), group: t('Settings'), run: () => openSettings('shortcuts') },
-    { id: 'extension-settings', label: t('Extensions'), group: t('Settings'), run: () => openSettings('extensions') },
+    settingsPage(scope, 'shortcut-settings', t('Change keyboard shortcuts'), 'shortcuts'),
+    settingsPage(scope, 'extension-settings', t('Extensions'), 'extensions'),
     ...(desktop.updates
       ? [
           desktop.updates.status === 'ready'
@@ -241,10 +247,10 @@ function settingsCommands(scope: CommandsScope): Command[] {
       group: t('Settings'),
       run: () => folderOps.chooseAccounts(t('Settings for…'), ([a]) => openSettings('accounts', { name: 'settings', id: a.id })),
     },
-    { id: 'accounts', label: t('Accounts'), group: t('Settings'), run: () => openSettings('accounts') },
-    { id: 'add-account', label: t('Add account'), group: t('Settings'), run: () => openSettings('accounts', { name: 'email' }) },
-    { id: 'writing', label: t('Signatures, snippets and templates'), group: t('Settings'), run: () => openSettings('writing') },
-    { id: 'identities', label: t('Send-as addresses'), group: t('Settings'), run: () => openSettings('identities') },
+    settingsPage(scope, 'accounts', t('Accounts'), 'accounts'),
+    settingsPage(scope, 'add-account', t('Add account'), 'accounts', { name: 'email' }),
+    settingsPage(scope, 'writing', t('Signatures, snippets and templates'), 'writing'),
+    settingsPage(scope, 'identities', t('Send-as addresses'), 'identities'),
     ...offer(scope, 'autoreply', 'filters'),
     {
       id: 'new-filter',
@@ -294,6 +300,7 @@ function goToCommands(scope: CommandsScope): Command[] {
   const { folders, labels } = scope.data
   const { setView, show } = scope.looking
   const { accounts, together } = scope
+  const openFolder = (account: string, f: Folder) => () => setView(f.role === 'inbox' ? { account } : { account, folder: f.path })
   return [
     { id: 'all:inbox', label: t('Inbox'), group: t('All accounts'), run: () => setView({}) },
     ...(together
@@ -310,7 +317,7 @@ function goToCommands(scope: CommandsScope): Command[] {
         id: `${a.id}:${f.path}`,
         label: folderName(f),
         group: accountName(a),
-        run: () => setView(f.role === 'inbox' ? { account: a.id } : { account: a.id, folder: f.path }),
+        run: openFolder(a.id, f),
       })),
       ...(labelsAreFolders(a) ? [] : (labels[a.id] ?? [])).map((l) => ({
         id: `${a.id}:label:${l.name}`,
@@ -326,7 +333,7 @@ function goToCommands(scope: CommandsScope): Command[] {
       id: `${FEEDS}:${f.path}`,
       label: feedName(f),
       group: t('Feeds'),
-      run: () => setView(f.role === 'inbox' ? { account: FEEDS } : { account: FEEDS, folder: f.path }),
+      run: openFolder(FEEDS, f),
     })),
   ]
 }

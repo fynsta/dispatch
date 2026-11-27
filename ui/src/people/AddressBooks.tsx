@@ -2,7 +2,7 @@ import { BookUser, Building2, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { call } from '../api'
-import { Group } from '../components/Controls'
+import { CardEmpty, Group } from '../components/Controls'
 import { AccountTitle, SourceRow } from '../settings/Connections'
 import { Offer } from '../components/Offer'
 import { SetAside } from '../settings/SetAside'
@@ -193,7 +193,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
                     </button>
                   </Offer>
                 ))}
-              {account.kind !== 'password' && !contacts && <p className="settings-card-empty">{t('Its contacts couldn’t be read.')}</p>}
+              {account.kind !== 'password' && !contacts && <CardEmpty>{t('Its contacts couldn’t be read.')}</CardEmpty>}
             </Group>
           )
         })}
@@ -201,7 +201,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
       {books && (
         <Group title={t('Other address books')}>
           {others.map(row)}
-          {!others.length && !(adding && !adding.account) && <p className="settings-card-empty">{t('None yet.')}</p>}
+          {!others.length && !(adding && !adding.account) && <CardEmpty>{t('None yet.')}</CardEmpty>}
           {adding && !adding.account ? (
             form
           ) : (

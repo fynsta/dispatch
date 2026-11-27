@@ -1,4 +1,5 @@
-import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, SquarePen, UserPen, Users, X } from 'lucide-react'
+import { classes } from '../classes'
+import { AtSign, Check, Clock, Copy,Ellipsis, Eye, Mails, MessagesSquare, SquarePen, UserPen, Users, X } from 'lucide-react'
 import { FileKind, FileName } from '../components/FileCard'
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { withAll } from './contactList'
@@ -94,13 +95,13 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
 
   if (editor)
     return (
-      <aside className={['person', over && 'over', always && 'always'].filter(Boolean).join(' ')} aria-label={name}>
+      <aside className={classes('person', over && 'over', always && 'always')} aria-label={name}>
         {editor}
       </aside>
     )
 
   return (
-    <aside className={['person', over && 'over', always && 'always'].filter(Boolean).join(' ')} aria-label={name}>
+    <aside className={classes('person', over && 'over', always && 'always')} aria-label={name}>
       <div className="person-tools">
         {people.length > 1 && (
           <div className="people" aria-label={t('People in this conversation')}>

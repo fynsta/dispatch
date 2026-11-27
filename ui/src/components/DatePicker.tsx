@@ -1,18 +1,12 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { classes } from '../classes'
 import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type Ref, type RefObject } from 'react'
 import { fadesOut } from '../fadesOut'
 import { useWeekStart } from '../weekStart'
 import { locale, t } from '../i18n'
 import { dayText } from '../times'
 import { Action } from './Action'
-import { addDays, addMonths, dayKey, dayOf, daysBetween, sameDay, startOfWeek } from '../../../server/text/dates.ts'
-
-export function monthWeeks(anchor: Date, first: number): Date[] {
-  const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
-  const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
-  const weeks = Math.ceil((daysBetween(start, last) + 1) / 7)
-  return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
-}
+import { addDays, addMonths, dayKey, dayOf, monthWeeks, sameDay } from '../../../server/text/dates.ts'
 
 export function DatePicker({ label, value, min, onChange }: { label: string; value: string; min?: string; onChange: (day: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -36,11 +30,13 @@ export function DatePicker({ label, value, min, onChange }: { label: string; val
     setFocus(day)
     setOpen((o) => !o)
   }
-  function pick(d: Date) {
-    if (!allowed(d)) return
-    onChange(dayKey(d))
+  function close() {
     setOpen(false)
     root.current?.querySelector('button')?.focus()
+  }
+  function pick(d: Date) {
+    onChange(dayKey(d))
+    close()
   }
 
   return (
@@ -59,7 +55,7 @@ export function DatePicker({ label, value, min, onChange }: { label: string; val
           onFocus={setFocus}
           onPick={pick}
           allowed={allowed}
-          onEscape={() => (setOpen(false), root.current?.querySelector('button')?.focus())}
+          onEscape={close}
           grid={grid}
         />
       )}
@@ -69,6 +65,7 @@ export function DatePicker({ label, value, min, onChange }: { label: string; val
 
 export function MonthGrid({
   chosen,
+  marked = [],
   focus,
   onFocus,
   onPick,
@@ -80,6 +77,7 @@ export function MonthGrid({
   ...rest
 }: {
   chosen: Date
+  marked?: Date[]
   focus: Date
   onFocus: (day: Date) => void
   onPick: (day: Date) => void
@@ -88,6 +86,7 @@ export function MonthGrid({
   grid?: RefObject<HTMLDivElement | null>
   ref?: Ref<HTMLDivElement>
 } & Omit<HTMLAttributes<HTMLDivElement>, 'onFocus'>) {
+  const choose = (d: Date) => allowed(d) && onPick(d)
   function onKeyDown(e: KeyboardEvent) {
     const moves: Record<string, () => Date> = {
       ArrowLeft: () => addDays(focus, -1),
@@ -98,7 +97,7 @@ export function MonthGrid({
       PageDown: () => addMonths(focus, 1),
     }
     if (moves[e.key]) onFocus(moves[e.key]())
-    else if (e.key === 'Enter' || e.key === ' ') allowed(focus) && onPick(focus)
+    else if (e.key === 'Enter' || e.key === ' ') choose(focus)
     else if (e.key === 'Escape' && onEscape) onEscape()
     else return
     e.preventDefault()
@@ -109,8 +108,9 @@ export function MonthGrid({
   const days = monthWeeks(first, useWeekStart())
   const weekday = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' })
   const today = new Date()
+  const isMarked = (d: Date) => marked.some((m) => sameDay(m, d))
   return (
-    <div ref={ref} className={['date-picker-panel', className].filter(Boolean).join(' ')} {...rest} onKeyDown={onKeyDown}>
+    <div ref={ref} className={classes('date-picker-panel', className)} {...rest} onKeyDown={onKeyDown}>
       <div className="date-picker-head">
         <Action icon={<ChevronLeft size={15} />} label={t('Month before')} keys="PageUp" onClick={() => onFocus(addMonths(focus, -1))} />
         <b>{first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</b>
@@ -131,8 +131,16 @@ export function MonthGrid({
             disabled={!allowed(d)}
             aria-selected={sameDay(d, chosen)}
             aria-label={d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-            className={['date-picker-day', d.getMonth() !== first.getMonth() && 'date-picker-other', sameDay(d, today) && 'date-picker-today', sameDay(d, chosen) && 'date-picker-chosen'].filter(Boolean).join(' ')}
-            onClick={() => allowed(d) && onPick(d)}
+            className={classes(
+              'date-picker-day',
+              d.getMonth() !== first.getMonth() && 'date-picker-other',
+              sameDay(d, today) && 'date-picker-today',
+              sameDay(d, chosen) && 'date-picker-chosen',
+              isMarked(d) && 'date-picker-marked',
+              isMarked(d) && !isMarked(addDays(d, -1)) && 'date-picker-marked-first',
+              isMarked(d) && !isMarked(addDays(d, 1)) && 'date-picker-marked-last',
+            )}
+            onClick={() => choose(d)}
           >
             {d.getDate()}
           </button>

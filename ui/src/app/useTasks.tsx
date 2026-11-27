@@ -7,7 +7,7 @@ import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
 import { computer } from '../platform'
-import { listName, movableTo, tasksByMail, type TaskMode } from '../tasks/tasks'
+import { listName, movableTo, ownName, tasksByMail, type TaskMode } from '../tasks/tasks'
 import { colorOf } from '../placing'
 import type { TasksHandle } from '../tasks/TasksView'
 import { mailOf, type Thread } from '../mail/threads'
@@ -20,6 +20,7 @@ import { sectionOn } from '../../../server/sections.ts'
 import { bareSubject } from '../../../server/mail/subjects.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import { TaskStrip } from '../tasks/TaskStrip'
+import { shownInCalendar } from '../tasks/DayTasks'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import type { TaskSuggestion } from '../../../server/api/ai.js'
 
@@ -52,23 +53,21 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     if (tasksOn) refreshTasks()
   }, [tasksOn])
 
-  function openTasks() {
-    if (tasksOn) showSection('tasks')
-  }
   const [toShow, setToShow] = useState<{ show: (view: TasksHandle) => void } | null>(null)
   useEffect(() => {
     if (!toShow || !tasksOpen || !taskData || !tasksView.current) return
     toShow.show(tasksView.current)
     setToShow(null)
   }, [toShow, tasksOpen, taskData])
-  function showing(show: (view: TasksHandle) => void) {
+  function showInTasks(show: (view: TasksHandle) => void) {
     if (!tasksOn) return
-    openTasks()
+    showSection('tasks')
     setToShow({ show })
   }
-  const showMode = (mode: TaskMode) => showing((view) => view.setMode(mode))
-  const showList = (id: string | null) => showing((view) => view.showList(id))
-  const showTask = (id: string) => showing((view) => view.show(id))
+  const showMode = (mode: TaskMode) => showInTasks((view) => view.setMode(mode))
+  const showList = (id: string | null) => showInTasks((view) => view.showList(id))
+  const showTask = (id: string) => showInTasks((view) => view.show(id))
+  const openTaskMail = (mail: TaskMail) => openMail(mail.messageId, mail.accountId ?? undefined)
 
   const taskDialogs = useTaskActions({
     data: taskData,
@@ -79,13 +78,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     remember: (run) => remember({ run }),
     onShow: showTask,
   })
-  const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: (tasks) => chooseTaskList(tasks), openMail: (mail) => openTaskMail(mail) }
-  const hiddenLists = settings.calendarTasksHidden ?? []
-  const doneHidden = settings.calendarDoneHidden !== false
-  const calendarData = useMemo(
-    () => taskData && { ...taskData, tasks: taskData.tasks.filter((task) => !hiddenLists.includes(task.list) && !(doneHidden && task.done)) },
-    [taskData, hiddenLists.join(), doneHidden],
-  )
+  const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: chooseTaskList, openMail: openTaskMail }
+  const calendarData = useMemo(() => taskData && shownInCalendar(taskData, settings), [taskData, settings.calendarTasksHidden?.join(), settings.calendarDoneHidden])
   const calendarTasks = tasksOn ? { data: calendarData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
   const taskOf = (thread: Thread): Task | undefined => thread.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
@@ -103,24 +97,27 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   const ownLists = () => (taskData?.lists ?? []).filter((l) => l.source === 'local')
 
+  const listPick = (id: string, list: TaskList, run: () => void): Command => ({ id, label: listName(list, all), group: t('Lists'), swatch: colorOf(list, all), run })
+
   function chooseList(lists: TaskList[], placeholder: string, onPick: (list: TaskList) => void) {
     if (lists.length === 1) return onPick(lists[0])
-    setOverlay({ name: 'palette', commands: lists.map((l) => ({ id: `list:${l.id}`, label: listName(l, all), group: t('Lists'), swatch: colorOf(l, all), run: () => onPick(l) })), placeholder })
+    setOverlay({ name: 'palette', commands: lists.map((l) => listPick(`list:${l.id}`, l, () => onPick(l))), placeholder })
   }
 
-  async function changeTaskList(list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color' | 'hidden'>>, done: string) {
-    try {
-      await call('PATCH /api/tasks/lists/:id', { id: list.id }, patch)
-      await refreshTasks()
-      notify(done)
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
+  const refreshAfter = <T,>(change: Promise<T>, then: (result: T) => void = () => {}) =>
+    change
+      .then(async (result) => {
+        await refreshTasks()
+        then(result)
+      })
+      .catch((e) => notify((e as Error).message))
+
+  const changeTaskList = (list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color' | 'hidden'>>, done: string) =>
+    refreshAfter(call('PATCH /api/tasks/lists/:id', { id: list.id }, patch), () => notify(done))
 
   function renameTaskList(list?: TaskList) {
     if (!list) return chooseList(taskData?.lists ?? [], t('Rename task list…'), renameTaskList)
-    askRename(setOverlay, listName(list, all), t('Tasks'), (name, done) => changeTaskList(list, { name }, done))
+    askRename(setOverlay, ownName(list), t('Tasks'), (name, done) => changeTaskList(list, { name }, done))
   }
 
   const hideTaskList = (list: TaskList, hidden: boolean) =>
@@ -137,15 +134,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     setOverlay({ name: 'delete-task-list', list })
   }
 
-  async function confirmDeleteTaskList(list: TaskList) {
-    try {
-      await call('DELETE /api/tasks/lists/:id', { id: list.id })
-      await refreshTasks()
-      notify(t('Deleted {list}', { list: listName(list, all) }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
+  const confirmDeleteTaskList = (list: TaskList) =>
+    refreshAfter(call('DELETE /api/tasks/lists/:id', { id: list.id }), () => notify(t('Deleted {list}', { list: listName(list, all) })))
 
   const tasksIn = (list: TaskList) => (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.parent).length
 
@@ -175,20 +165,13 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
       placeholder: computer(t('Name of the new list on this Mac…')),
       group: t('Tasks'),
       label: (name) => named('New list {name}', { name }),
-      onName: async (name) => {
-        try {
-          const list = await call('POST /api/tasks/lists', { name })
-          await refreshTasks()
+      onName: (name) =>
+        void refreshAfter(call('POST /api/tasks/lists', { name }), (list) => {
           notify(t('Made the list {name}', { name: list.name }))
           showMode('lists')
-        } catch (e) {
-          notify((e as Error).message)
-        }
-      },
+        }),
     })
   }
-
-  const openTaskMail = (mail: TaskMail) => openMail(mail.messageId, mail.accountId ?? undefined)
 
   function taskFrom(thread: Thread | undefined, markDone: (list: Thread[]) => void) {
     if (!tasksOn || !thread || isFeed(thread)) return false
@@ -204,7 +187,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     setOverlay({
       name: 'palette',
       placeholder: tasks.length > 1 ? tn(tasks.length, 'Move {n} task to…', 'Move {n} tasks to…') : t('Move “{title}” to…', { title: tasks[0].title }),
-      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, all), group: t('Lists'), swatch: colorOf(l, all), run: () => void moveTasks(tasks, l) })),
+      commands: lists.map((l) => listPick(`task-list ${l.id}`, l, () => void moveTasks(tasks, l))),
     })
   }
 
@@ -233,7 +216,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     { id: 'rename-task-list', label: t('Rename task list'), group: t('Tasks'), run: () => renameTaskList() },
     { id: 'task-list-color', label: t('Task list color'), group: t('Tasks'), run: () => colorTaskList() },
     ...(ownLists().length > 1 ? [{ id: 'delete-task-list', label: t('Delete task list'), group: t('Tasks'), run: () => deleteTaskList() }] : []),
-    { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void call('POST /api/tasks/refresh').then(() => refreshTasks()).catch((e) => notify((e as Error).message)) },
+    { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void refreshAfter(call('POST /api/tasks/refresh')) },
   ]
 
   return {
@@ -245,11 +228,9 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     dialogs: taskDialogs,
     actions: taskActions,
     calendarTasks,
-    doneHidden,
     taskOf,
     stripOf,
     suggestedFor,
-    openTasks,
     taskMode,
     setTaskMode,
     taskFocus,

@@ -217,9 +217,7 @@
 }
 
 .person-event-panel .event-detail {
-  width: auto;
   min-height: 100%;
-  border-left: 0;
 }
 
 .squeezed .person.always {

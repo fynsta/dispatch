@@ -20,6 +20,7 @@
 }
 
 .calendar-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -171,20 +172,21 @@
 }
 
 .event.short {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--s1);
-  padding-block: 0;
+  flex-flow: row wrap;
+  align-content: flex-start;
+  column-gap: var(--s1);
+  row-gap: var(--height);
+  padding-block: max(0px, calc((var(--height) - 1em) / 2)) 0;
   line-height: 1;
 }
 
 .event.short .event-title {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .event.short .event-when {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
 }
 
 .event-title {
@@ -547,18 +549,13 @@
 .event-detail {
   --event: var(--accent);
   position: relative;
-  flex: none;
-  width: var(--event-width, 340px);
+  flex: 1;
   overflow-y: auto;
   padding: var(--s4) var(--s5) var(--s8);
-  border-left: 1px solid var(--line);
   background: var(--sidebar);
 }
 
 .day-panel .event-detail {
-  width: auto;
-  flex: 1;
-  border-left: 0;
   padding-inline: var(--s4);
 }
 
@@ -856,20 +853,21 @@
   padding: var(--s3);
 }
 
-@container (max-width: 1259px) {
-  .calendar-body > .sash {
-    display: none;
-  }
+.event-popover {
+  position: absolute;
+  z-index: 4;
+  width: 340px;
+  max-height: calc(100% - 2 * var(--s2));
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sidebar);
+  box-shadow: var(--shadow);
+}
 
-  .calendar-body > .event-detail {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2;
-    box-shadow: var(--shadow);
-    animation: slide-in var(--slow) var(--ease-out);
-  }
+.event-popover[data-side='left'] {
+  transform-origin: top right;
 }
 
 .event.movable {

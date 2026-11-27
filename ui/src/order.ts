@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import { classes } from './classes'
 
 export type Spot = { group: string; key: string }
 
@@ -65,7 +66,7 @@ export function useReorder<S extends Spot>(onMove: (from: S, to: S, after: boole
     },
   })
   const marked = (at: Spot, base?: string) =>
-    [base, same(drop, at) && (drop!.after ? 'drop-after' : 'drop-before'), same(drag, at) && 'dragged'].filter(Boolean).join(' ') || undefined
+    classes(base, same(drop, at) && (drop!.after ? 'drop-after' : 'drop-before'), same(drag, at) && 'dragged') || undefined
   const nowhere = {
     onDragOver: (e: DragEvent<HTMLElement>) => {
       if (!dragging.current) return

@@ -1,19 +1,15 @@
-import type { CSSProperties } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { Account } from '../../../server/api/accounts.js'
 import { accountName } from '../../../server/accounts/names.ts'
-import { addDays, addMonths, msOf, onDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
-import { monthWeeks } from '../components/DatePicker'
+import { addDays, addMonths, monthWeeks, msOf, onDay, sameDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
 import { meetingService } from '../../../server/calendar/meetings.ts'
-import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { locale, t } from '../i18n'
-import { hourIn } from '../dates'
 import { spanText, type Span } from '../times'
 import { stepped } from '../listKeys'
 import { colorOf } from '../placing'
 import { shownEventColor } from '../../../server/colors.ts'
-
-export const HOUR = 64
+import { classes } from '../classes'
 
 export const whenAndWhere = (o: Span & { location?: string | null }) => [spanText(o), o.location].filter(Boolean).join(' · ')
 
@@ -31,15 +27,29 @@ export function ownedEventStyle(event: Pick<Occurrence, 'color'>, calendar: Cale
   return eventStyle(shownEventColor(event.color) ?? line, line)
 }
 
-export function stateOf(o: Occurrence) {
+export function useCalendarLooks(calendars: CalendarInfo[], accounts: Account[]) {
+  const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
+  return {
+    styleOf: (o: Occurrence) => ownedEventStyle(o, byId.get(o.calendar), accounts),
+    named: (o: Occurrence) => {
+      const calendar = byId.get(o.calendar)
+      return calendar && calendarName(calendar, accounts)
+    },
+  }
+}
+
+function stateOf(o: Occurrence) {
   if (o.status === 'cancelled') return ['cancelled']
   if (o.answer === 'declined') return ['declined']
   return [o.answer === 'tentative' && 'tentative', o.answer === 'needs-action' && 'unanswered', !o.busy && 'free']
 }
 
+export const eventClass = (o: Occurrence, selected: string | null | undefined, ...kinds: (string | false | null | undefined)[]) =>
+  classes(...kinds, o.id === selected && 'selected', ...stateOf(o))
+
 export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
-const AGENDA_DAYS = 14
+const DAYS_SHOWN: Record<Exclude<Mode, 'month'>, number> = { day: 1, week: 7, agenda: 14 }
 
 const STAY_PART = 30 * 60_000
 
@@ -69,17 +79,21 @@ export function eventAfter(list: Occurrence[], selected: string | null, by: numb
   return list.find((o) => msOf(o.end) > now)?.id ?? ids[0] ?? null
 }
 
-
 export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
   if (mode === 'month') return monthWeeks(anchor, first)
   const start = mode === 'week' ? startOfWeek(anchor, first) : startOfDay(anchor)
-  const count = mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS
-  return Array.from({ length: count }, (_, i) => addDays(start, i))
+  return Array.from({ length: DAYS_SHOWN[mode] }, (_, i) => addDays(start, i))
 }
+
+const WORKDAY_STARTS = 8
+
+export const openingHour = (days: Date[], now = new Date()) => (days.some((day) => sameDay(day, now)) ? Math.max(0, now.getHours() - 1) : WORKDAY_STARTS)
+
+export const drawsHours = (mode: Mode) => mode === 'day' || mode === 'week'
 
 export function step(mode: Mode, anchor: Date, by: number, day = anchor.getDate()) {
   if (mode === 'month') return startOfDay(addMonths(anchor, by, day))
-  return addDays(anchor, by * (mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS))
+  return addDays(anchor, by * DAYS_SHOWN[mode])
 }
 
 export const isAllDay = (o: Occurrence, day: Date) => o.allDay || (msOf(o.start) <= startOfDay(day).getTime() && msOf(o.end) >= addDays(day, 1).getTime())
@@ -126,36 +140,19 @@ export function titleOf(mode: Mode, days: Date[]) {
   return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(first, last)
 }
 
+
 export const spanOf = (days: Date[]) => ({ from: startOfDay(days[0]), to: addDays(days.at(-1)!, 1) })
+
+export const DAY_MINUTES = 24 * 60
 
 export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
 
 export function minuteOn(day: Date, ms: number) {
   if (ms <= startOfDay(day).getTime()) return 0
-  if (ms >= addDays(day, 1).getTime()) return 24 * 60
+  if (ms >= addDays(day, 1).getTime()) return DAY_MINUTES
   return minutesOfDay(new Date(ms)) + (ms % 60_000) / 60_000
 }
 
 export const HOUR_LINES = Array.from({ length: 23 }, (_, i) => i + 1)
 
-export type ZoneHours = { zone: string; shared: string[]; apart: (string | null)[][] }
-
-export function zoneHours(days: Date[], zone: string): ZoneHours {
-  const byDay = days.map((d) => HOUR_LINES.map((h) => hourIn(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h), zone)))
-  const shared = HOUR_LINES.map((_, i) => mostOf(byDay.map((labels) => labels[i])))
-  return { zone, shared, apart: byDay.map((labels) => labels.map((label, i) => (label === shared[i] ? null : label))) }
-}
-
-const mostOf = (values: string[]) => {
-  const count = (v: string) => values.filter((x) => x === v).length
-  return values.reduce((most, v) => (count(v) > count(most) ? v : most))
-}
-
 export const meetingName = (url: string) => meetingService(url) ?? t('the meeting')
-
-export function linkOf(typed: string) {
-  const text = typedUrl(typed)
-  if (!text) return null
-  const url = webUrl(text)
-  return url?.hostname.includes('.') ? url.href : null
-}

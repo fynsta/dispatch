@@ -30,7 +30,7 @@ describe('search and the palette', () => {
   describe('tasks and people found', () => {
     function withLunch() {
       const server = inbox()
-      server.taskLists = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
+      server.taskLists = [{ id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
       server.tasks = [{ id: 't1', list: 'local', title: 'Book lunch with Anna', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-01T09:00:00.000Z', attachments: [], mail: null }]
       server.on('GET people', () => [{ name: 'Anna Lunchtime', address: 'anna@lunch.example', organization: null, title: null, domain: 'lunch.example', saved: true, count: 1, fromYou: 0, fromThem: 1, last: null }])
       return server

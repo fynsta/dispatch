@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from './i18n'
-import { clock, describe as describeTime, fixedDay, remindChoices, sendChoices, shortDate, snoozeChoices, spanText } from './times'
+import { clock, describe as describeTime, fixedDay, remindChoices, sendChoices, shortDate, snoozeChoices, spanText, spanWithinDay } from './times'
 import { parse, parseEvent, parseTask } from './typedTimes'
 import { setWeekStart } from './weekStart'
 
@@ -589,23 +589,24 @@ describe('spanText', () => {
 
   it('puts the hours of one day after the day', () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
-    expect(spanText(timed)).toBe(`Tomorrow, ${clock(nine)} – ${clock(eleven)}`)
-    expect(spanText(timed, { within: true })).toBe(`${clock(nine)} – ${clock(eleven)}`)
-    expect(spanText({ start: nine.toISOString(), end: new Date(2026, 9, 23).toISOString() }, { within: true })).toBe(`${clock(nine)} – ${clock(new Date(2026, 9, 23))}`)
+    expect(spanText(timed)).toBe('Tomorrow, 9:30 – 11:00 AM')
+    expect(spanWithinDay(timed)).toBe('9:30 – 11:00 AM')
+    expect(spanWithinDay({ start: nine.toISOString(), end: new Date(2026, 9, 22, 13).toISOString() })).toBe('9:30 AM – 1:00 PM')
+    expect(spanWithinDay({ start: nine.toISOString(), end: new Date(2026, 9, 23).toISOString() })).toBe(`${clock(nine)} – ${clock(new Date(2026, 9, 23))}`)
   })
 
   it('names both days of a span over several', () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
     const later = new Date(2026, 9, 23, 10)
-    expect(spanText({ start: nine.toISOString(), end: later.toISOString() }, { within: true })).toBe(`Tomorrow, ${clock(nine)} – Friday, ${clock(later)}`)
+    expect(spanWithinDay({ start: nine.toISOString(), end: later.toISOString() })).toBe(`Tomorrow, ${clock(nine)} – Friday, ${clock(later)}`)
   })
 
   it('counts an all-day event to the day before its end', () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
     expect(spanText({ start: '2026-10-22', end: '2026-10-23', allDay: true })).toBe('Tomorrow, all day')
-    expect(spanText({ start: '2026-10-22', end: '2026-10-23', allDay: true }, { within: true })).toBe('All day')
+    expect(spanWithinDay({ start: '2026-10-22', end: '2026-10-23', allDay: true })).toBe('All day')
     expect(spanText({ start: '2026-10-22', end: '2026-10-25', allDay: true })).toBe('Tomorrow – Saturday, all day')
-    expect(spanText({ start: '2026-10-22', end: '2026-10-25', allDay: true }, { within: true })).toBe('All day, until Saturday')
+    expect(spanWithinDay({ start: '2026-10-22', end: '2026-10-25', allDay: true })).toBe('All day, until Saturday')
   })
 
   it('names the year only for another year', () => {

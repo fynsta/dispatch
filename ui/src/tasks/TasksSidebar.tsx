@@ -1,4 +1,5 @@
 import { CalendarDays, Check, Layers, ListTodo, Plus, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
+import { classes } from '../classes'
 import { useState, type MouseEvent } from 'react'
 import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
@@ -31,7 +32,7 @@ export function TasksSidebar({
   onMoveTo,
   onNewList,
   listMenu,
-  newWindow,
+  inWindow,
   onManage,
 }: {
   data: TaskData | null
@@ -48,14 +49,14 @@ export function TasksSidebar({
   onMoveTo: (tasks: Task[], list: TaskList) => void
   onNewList: () => void
   listMenu: (list: TaskList) => Command[]
-  newWindow?: (mode: TaskMode) => (() => void) | undefined
+  inWindow: (mode: TaskMode) => (() => void) | undefined
   onManage: () => void
 }) {
   const key = useKey()
   const [over, setOver] = useState<string | null>(null)
   const { open: openMenu, menu } = useContextMenu()
-  const inWindow = (to: TaskMode) => (e: MouseEvent) => {
-    const opening = newWindow?.(to)
+  const windowMenu = (to: TaskMode) => (e: MouseEvent) => {
+    const opening = inWindow(to)
     openMenu(e, opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : [])
   }
   const all = data?.tasks ?? []
@@ -87,23 +88,23 @@ export function TasksSidebar({
         </>
       }
     >
-      {TASK_MODES.filter((m) => m.mode !== 'lists').map((m) => (
+      {TASK_MODES.filter((m) => m !== 'lists').map((m) => (
         <NavItem
-          key={m.mode}
-          icon={ICONS[m.mode]!}
-          label={labelOf(`tasks-${m.mode}`)}
-          count={counts[m.mode]}
-          current={mode === m.mode}
-          title={titled(labelOf(`tasks-${m.mode}`), key(`tasks-${m.mode}`))}
-          onClick={() => onMode(m.mode)}
-          onContextMenu={inWindow(m.mode)}
+          key={m}
+          icon={ICONS[m]!}
+          label={labelOf(`tasks-${m}`)}
+          count={counts[m]}
+          current={mode === m}
+          title={titled(labelOf(`tasks-${m}`), key(`tasks-${m}`))}
+          onClick={() => onMode(m)}
+          onContextMenu={windowMenu(m)}
         />
       ))}
-      <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} onContextMenu={inWindow('lists')} />
+      <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} onContextMenu={windowMenu('lists')} />
       {groups.map((g) => {
         const { head, ...headed } = reorder.headed(spotIn('taskGroups', '', g.id))
         const rows = g.lists.map((list) => {
-            const moving = reorder.row(spotIn('taskLists', g.id, list.id), [over === list.id && takes(list) && 'drop-into', list.hidden && 'sidebar-left-out'].filter(Boolean).join(' '))
+            const moving = reorder.row(spotIn('taskLists', g.id, list.id), classes(over === list.id && takes(list) && 'drop-into', list.hidden && 'sidebar-left-out'))
             return (
               <NavItem
                 key={list.id}

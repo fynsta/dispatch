@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { PEOPLE_LIST_WIDTH, READER_BELOW_LIST, READER_BESIDE_LIST, READER_WIDTH, SIZES } from './sizes'
+import { PEOPLE_LIST_WIDTH, READER_BELOW_LIST, READER_BESIDE_LIST, READER_WIDTH, SIZES, TASK_DETAIL_WIDTH } from './sizes'
 import { clamp } from '../../../server/numbers.ts'
 import type { Settings, Sizes } from '../../../server/api/settings.js'
 
@@ -15,24 +15,28 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
     roomWatch.current.observe(el)
   }, [])
   const [dragged, setDragged] = useState<Sizes>({})
-  const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
+  const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name].standard
   const measured = room.width > 0
-  const listWidth = clamp(sizeOf('list'), SIZES.list[1], measured ? room.width - READER_BESIDE_LIST : Infinity)
-  const listHeight = clamp(sizeOf('listHeight'), SIZES.listHeight[1], measured ? room.height - READER_BELOW_LIST : Infinity)
-  const paneFits = !measured || (pane === 'right' ? room.width - READER_BESIDE_LIST >= SIZES.list[1] : room.height - READER_BELOW_LIST >= SIZES.listHeight[1])
-  const sash = (name: keyof Sizes, max = SIZES[name][2]) => ({
-    min: SIZES[name][1],
-    max: clamp(max, SIZES[name][1], SIZES[name][2]),
+  const listRoom = room.width - READER_BESIDE_LIST
+  const listHeightRoom = room.height - READER_BELOW_LIST
+  const listWidth = clamp(sizeOf('list'), SIZES.list.min, measured ? listRoom : Infinity)
+  const listHeight = clamp(sizeOf('listHeight'), SIZES.listHeight.min, measured ? listHeightRoom : Infinity)
+  const paneFits = !measured || (pane === 'right' ? listRoom >= SIZES.list.min : listHeightRoom >= SIZES.listHeight.min)
+  const sash = (name: keyof Sizes, max = SIZES[name].max) => ({
+    min: SIZES[name].min,
+    max: clamp(max, SIZES[name].min, SIZES[name].max),
     onSize: (size: number | null) => setDragged({ [name]: size ?? undefined }),
     onDone: (size: number | null) => (setDragged({}), saveSettings({ sizes: { ...settings.sizes, [name]: size ?? undefined } })),
   })
-  const hidingSash = (name: keyof Sizes, below: number, onHide: () => void, max?: number) => ({
+  const hidingSash = (name: keyof Sizes, onHide: () => void, max?: number) => ({
     ...sash(name, max),
-    snap: [{ below, to: 0 }],
+    snap: [{ below: SIZES[name].hidesBelow ?? 0, to: 0 }],
     onDone: (size: number | null) => (size === 0 ? (setDragged({}), onHide()) : sash(name).onDone(size)),
   })
   const sidebar = sizeOf('sidebar')
-  const sidebarWidth = sidebar > 0 && sidebar < SIZES.sidebar[1] ? SIZES.sidebar[0] : sidebar
+  const sidebarWidth = sidebar > 0 && sidebar < SIZES.sidebar.min ? SIZES.sidebar.standard : sidebar
+  const listMax = pane === 'below' ? listHeightRoom : listRoom
+  const tasksMax = measured ? room.width - TASK_DETAIL_WIDTH : undefined
 
   function panels({ besideList, inContacts, dayShown }: { besideList: boolean; inContacts: boolean; dayShown: boolean }) {
     const panelRoom = room.width - (besideList && pane === 'right' ? listWidth : 0)
@@ -45,5 +49,5 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
     }
   }
 
-  return { room, measureRoom, measured, sizeOf, setDragged, sidebarWidth, listWidth, listHeight, paneFits, sash, hidingSash, panels }
+  return { room, measureRoom, measured, sizeOf, setDragged, sidebarWidth, listWidth, listHeight, listMax, tasksMax, paneFits, sash, hidingSash, panels }
 }

@@ -11,6 +11,7 @@ import { listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from '../placing'
 import type { Command } from '../components/Palette'
 import type { CalendarSpot } from '../app/calendarMenus'
+import type { CalendarShown } from './CalendarView'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { SidebarOrder } from '../../../server/api/settings.js'
@@ -25,7 +26,7 @@ export function CalendarSidebar({
   onOrder,
   collapsed,
   onCollapse,
-  day,
+  shown: { day, marked },
   onDay,
   onShown,
   menu: menuOf,
@@ -44,7 +45,7 @@ export function CalendarSidebar({
   onTasksShown: (list: TaskList, shown: boolean) => void
   collapsed: string[]
   onCollapse: (id: string) => void
-  day: Date
+  shown: CalendarShown
   onDay: (day: Date) => void
   onShown: (calendar: CalendarInfo, shown: boolean) => void
   menu: (spot: CalendarSpot) => Command[]
@@ -60,7 +61,7 @@ export function CalendarSidebar({
     (name) => (name === 'calendarAccounts' ? shownAccounts : name === 'calendars' ? calendars : taskLists).map((item) => item.id),
     onOrder,
   )
-  const row = (calendar: CalendarInfo) => (
+  const calendarRow = (calendar: CalendarInfo) => (
     <NavItem
       key={calendar.id}
       {...reorder.row(spotIn('calendars', calendar.source, calendar.id))}
@@ -88,11 +89,11 @@ export function CalendarSidebar({
       />
     )
   }
-  const group = (id: string, name: string, list: CalendarInfo[], spot: CalendarSpot, badge?: ReactNode, lists: TaskList[] = [], account?: Named<'calendarAccounts'>) => {
-    if (!list.length && !lists.length) return null
+  const group = ({ id, name, spot, badge, account, calendars = [], lists = [] }: { id: string; name: string; spot: CalendarSpot; badge?: ReactNode; account?: Named<'calendarAccounts'>; calendars?: CalendarInfo[]; lists?: TaskList[] }) => {
+    if (!calendars.length && !lists.length) return null
     const { head, ...headed } = (account && reorder.headed(account)) || {}
-    const rows = [...list.map(row), ...lists.map(taskRow)]
-    if (!list.length && soleList({ name, lists }))
+    const rows = [...calendars.map(calendarRow), ...lists.map(taskRow)]
+    if (!calendars.length && soleList({ name, lists }))
       return (
         <NavRows key={id} {...headed}>
           {rows}
@@ -117,19 +118,27 @@ export function CalendarSidebar({
         </>
       }
     >
-      <MonthGrid className="sidebar-month" chosen={day} focus={focus} onFocus={setFocus} onPick={onDay} />
+      <MonthGrid className="sidebar-month" chosen={day} marked={marked} focus={focus} onFocus={setFocus} onPick={onDay} />
       {shownAccounts.map((a) =>
-        group(a.id, accountName(a), calendars.filter((c) => c.source === a.id), { account: a.id }, <AccountBadge account={a} />, shownLists.filter((l) => l.source === a.id), spotIn('calendarAccounts', '', a.id)),
+        group({
+          id: a.id,
+          name: accountName(a),
+          spot: { account: a.id },
+          badge: <AccountBadge account={a} />,
+          account: spotIn('calendarAccounts', '', a.id),
+          calendars: calendars.filter((c) => c.source === a.id),
+          lists: shownLists.filter((l) => l.source === a.id),
+        }),
       )}
-      {group(SUBSCRIPTIONS, t('Subscriptions'), calendars.filter((c) => c.source === 'subscription'), { subscriptions: true })}
+      {group({ id: SUBSCRIPTIONS, name: t('Subscriptions'), spot: { subscriptions: true }, calendars: calendars.filter((c) => c.source === 'subscription') })}
       {calendars
         .filter((c) => c.source === 'birthdays')
         .map((c) => (
-          <NavRows key={c.id}>{row(c)}</NavRows>
+          <NavRows key={c.id}>{calendarRow(c)}</NavRows>
         ))}
       {listGroups(shownLists, accounts)
         .filter((g) => !g.account)
-        .map((g) => group(g.id, g.name, [], {}, undefined, g.lists))}
+        .map((g) => group({ id: g.id, name: g.name, spot: {}, lists: g.lists }))}
       {menu}
     </SideNav>
   )

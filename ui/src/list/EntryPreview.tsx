@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { EventDetail } from '../calendar/EventDetail'
-import { useCalendarLooks } from '../calendar/grid'
+import { useCalendarLooks } from '../calendar/calendar'
 import { TaskPage } from '../tasks/TaskPage'
 import type { Entry } from './entries'
 import type { AppScope } from '../app/scope'

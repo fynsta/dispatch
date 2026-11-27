@@ -5,7 +5,7 @@ import type { Task, TaskList } from '../../../server/api/tasks.js'
 import type { Account } from '../../../server/api/accounts.js'
 
 const now = new Date(2026, 9, 22, 13)
-const local: TaskList = { id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
+const local: TaskList = { id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
 const work: TaskList = { id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
 let n = 0
 const task = (title: string, fields: Partial<Task> = {}): Task => ({ id: title, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-01T00:00:${String(n++).padStart(2, '0')}.000Z`, attachments: [], mail: null, ...fields })
@@ -61,7 +61,7 @@ describe('groupsOf', () => {
     expect(titles(groupsOf('anytime', tasks, [local, work], now))).toEqual([['No day', ['Notes'], []]])
     expect(titles(groupsOf('lists', tasks, [work, local], now)).map(([label, list, done]) => [label, list.length, done])).toEqual([
       ['Reminders', 1, []],
-      ['On this Mac', 7, ['Backup', 'Old']],
+      ['Tasks', 7, ['Backup', 'Old']],
     ])
   })
 })
@@ -157,10 +157,10 @@ describe('accounts’ lists', () => {
 })
 
 describe('lists on this Mac', () => {
-  it('name the first “On this Mac” until it has another name', () => {
-    expect(listName(local, [])).toBe('On this Mac')
-    expect(listName({ ...local, name: 'Home' }, [])).toBe('Home')
-    expect(listName({ ...local, id: 'local:2', name: 'Errands' }, [])).toBe('Errands')
+  it('are named after this Mac, as other lists after their account', () => {
+    expect(listName(local, [])).toBe('On this Mac · Tasks')
+    expect(listName({ ...local, name: 'Home' }, [])).toBe('On this Mac · Home')
+    expect(listName({ ...local, id: 'local:2', name: 'Errands' }, [])).toBe('On this Mac · Errands')
   })
 })
 
@@ -171,9 +171,9 @@ describe('lists on Windows and Linux', () => {
     try {
       const tasks = await import('./tasks')
       const i18n = await import('../i18n')
-      expect(tasks.listName(local, [])).toBe('On this computer')
+      expect(tasks.listName(local, [])).toBe('On this computer · Tasks')
       i18n.setLanguage('de')
-      expect(tasks.listName(local, [])).toBe('Auf diesem Computer')
+      expect(tasks.listName(local, [])).toBe('Auf diesem Computer · Aufgaben')
       i18n.setLanguage('en')
     } finally {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })

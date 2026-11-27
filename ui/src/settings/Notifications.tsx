@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
 import { LineSwitch, SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
-import { Choice, Group, Switch } from '../components/Controls'
+import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import { t } from '../i18n'
 import { mac } from '../platform'
 import type { SectionEntry } from './sections'
@@ -143,7 +143,7 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
           remove={{ title: t('Remove'), label: t('Remove {address}', { address: vip }), ask: t('Remove {address}?', { address: vip }), run: () => onChange(vips.filter((v) => v !== vip)) }}
         />
       ))}
-      {!vips.length && !adding && <p className="settings-card-empty">{t('None yet.')}</p>}
+      {!vips.length && !adding && <CardEmpty>{t('None yet.')}</CardEmpty>}
       {adding ? (
         <div className="source-row vip-row">
           <AtSign size={16} className="muted" />

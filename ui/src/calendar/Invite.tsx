@@ -7,7 +7,7 @@ import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { locale, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
-import { clock, dayText, dayWithin, describe, spanText } from '../times'
+import { clock, dayText, dayWithin, describe, spanText, spanWithinDay } from '../times'
 import { NewTime } from './NewTime'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
@@ -234,7 +234,7 @@ function TimeAndPlace({ invite, versions }: { invite: Invite; versions: Versions
   )
   return (
     <span className="note-line invite-when">
-      {day ? tx('{day}, {time}', { day: dayText(day), time: time(spanText(after, { within: true })) }) : time(spanText(after))}
+      {day ? tx('{day}, {time}', { day: dayText(day), time: time(spanWithinDay(after)) }) : time(spanText(after))}
       {place && <> · {marked(place, placeMoved)}</>}
       {online && (
         <>
@@ -250,7 +250,7 @@ function TimeAndPlace({ invite, versions }: { invite: Invite; versions: Versions
 
 function WasLine({ invite, versions, onOpen }: { invite: Invite; versions: Versions; onOpen: (messageId: string) => void }) {
   const { before, day, timeMoved, placeMoved } = versions
-  const was = [timeMoved && before && spanText(before, { within: Boolean(day) }), placeMoved && before?.location].filter(Boolean).join(' · ')
+  const was = [timeMoved && before && (day ? spanWithinDay(before) : spanText(before)), placeMoved && before?.location].filter(Boolean).join(' · ')
   const lead = (fallback: string) => (was ? tx('Was {before}', { before: <s key="was" className="booked-was">{was}</s> }) : t(fallback))
   if (invite.change) return <ToldBy lead={invite.change.cancelled ? t('Cancelled since') : lead('Changed since')} mail={invite.change.mail} onOpen={onOpen} />
   if (invite.was?.mail) return <ToldBy lead={lead('Changed from')} mail={invite.was.mail} earlier onOpen={onOpen} />

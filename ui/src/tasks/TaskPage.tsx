@@ -1,4 +1,5 @@
 import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Plus, Repeat, Star, Trash2, UserRound, X } from 'lucide-react'
+import { classes } from '../classes'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type RefObject } from 'react'
 import { taskFileUrl } from '../api'
 import { NotesEditor } from '../compose/NotesEditor'
@@ -28,7 +29,7 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
   const ticked = useRising(task.done ? 1 : 0)
   return (
     <button
-      className={['tick', size !== 'row' && `tick-${size}`, ticked.rising && 'popping'].filter(Boolean).join(' ')}
+      className={classes('tick', size !== 'row' && `tick-${size}`, ticked.rising && 'popping')}
       onAnimationEnd={ticked.settled}
       role="checkbox"
       aria-checked={Boolean(task.done)}
@@ -287,7 +288,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
   }
   return (
     <section
-      className={['task-section', 'task-files', over && 'taking-files'].filter(Boolean).join(' ')}
+      className={classes('task-section', 'task-files', over && 'taking-files')}
       aria-label={t('Files')}
       onDragOver={(e) => carriesFiles(e) && (e.preventDefault(), setOver(true))}
       onDragLeave={() => setOver(false)}

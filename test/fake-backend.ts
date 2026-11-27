@@ -121,7 +121,7 @@ export class FakeServer {
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
-  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
+  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
   tasks: Task[] = []
   taskAccess: string[] = []
   appleReminders = { here: false, shown: false, allowed: true, lists: ['Reminders'] }

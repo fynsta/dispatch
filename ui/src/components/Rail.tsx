@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
+import { classes } from '../classes'
 import { useState, type DragEvent, type MouseEvent } from 'react'
 import { t } from '../i18n'
 import { commandHeld, titled } from '../keys'
@@ -49,7 +50,7 @@ export function Rail<Id extends string>({
       ...(hide ? [{ id: 'menu:hide', label: t('Hide'), group: '', run: hide }] : []),
     ]
     const taking = takes ? take(id, takes) : undefined
-    const base = ['section-rail-item', over === id && 'drop-into'].filter(Boolean).join(' ')
+    const base = classes('section-rail-item', over === id && 'drop-into')
     const moving = section && reorder.row({ group: 'sections', key: section, id: section }, base)
     const drop = reorder.dragging.current ? moving : taking
     return (
@@ -89,7 +90,7 @@ function RailBadge({ count, alert }: { count: number; alert?: boolean }) {
   const { rising, settled } = useRising(count)
   if (!count) return null
   return (
-    <span className={['section-rail-badge', alert && 'alert', rising && 'bumping'].filter(Boolean).join(' ')} onAnimationEnd={settled} aria-hidden>
+    <span className={classes('section-rail-badge', alert && 'alert', rising && 'bumping')} onAnimationEnd={settled} aria-hidden>
       {count}
     </span>
   )

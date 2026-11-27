@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { fadesOut } from '../fadesOut'
+import { classes } from '../classes'
 
 export function Suggestions<T>({
   items,
@@ -24,7 +25,7 @@ export function Suggestions<T>({
 }) {
   if (!items.length) return null
   return (
-    <span ref={fadesOut} className={['suggestions popover', className].filter(Boolean).join(' ')} role="listbox" id={id && `${id}-list`} aria-label={label}>
+    <span ref={fadesOut} className={classes('suggestions popover', className)} role="listbox" id={id && `${id}-list`} aria-label={label}>
       {items.map((item, i) => (
         <span
           key={keyOf(item)}

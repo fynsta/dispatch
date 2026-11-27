@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { classes } from '../classes'
 
 export type Tone = 'accent' | 'danger' | 'muted'
 
@@ -26,7 +27,7 @@ export function Note({
   name?: string
 }) {
   return (
-    <div className={['note', tone, className].filter(Boolean).join(' ')} role={role} aria-label={name}>
+    <div className={classes('note', tone, className)} role={role} aria-label={name}>
       <div className="note-grid">
         <span className="note-tile" aria-hidden="true">
           {icon}

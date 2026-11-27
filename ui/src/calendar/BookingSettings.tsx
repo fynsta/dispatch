@@ -5,7 +5,7 @@ import { t, tn } from '../i18n'
 import { dayText, lengthText, weekdayName } from '../times'
 import { useCalled } from '../useCalled'
 import { Action } from '../components/Action'
-import { Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
+import { CardEmpty, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
@@ -169,7 +169,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             <Action className="small" icon={<Trash2 size={13} />} label={t('Remove')} onClick={() => save({ daysOff: s.daysOff.filter((_, j) => j !== i) })} />
           </div>
         ))}
-        {!s.daysOff.length && <p className="settings-card-empty">{t('No days off yet.')}</p>}
+        {!s.daysOff.length && <CardEmpty>{t('No days off yet.')}</CardEmpty>}
         <div className="booking-day-off-add">
           <DatePicker label={t('First day off')} value={dayOff.from} onChange={(from) => setDayOff({ from, to: dayOff.to >= from ? dayOff.to : from })} />
           –
@@ -189,7 +189,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
         {calendars.map((c) => (
           <Switch key={c.id} label={calendarName(c, accounts)} checked={countsAsBusy(c)} onChange={(on) => setCountsAsBusy(c, on)} />
         ))}
-        {!calendars.length && <p className="settings-card-empty">{t('No calendars shown yet.')}</p>}
+        {!calendars.length && <CardEmpty>{t('No calendars shown yet.')}</CardEmpty>}
       </Group>
 
       <Group title={t('Booked in')}>

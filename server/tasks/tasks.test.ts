@@ -27,7 +27,7 @@ const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
   it('is there from the start, in a file only the user can read', () => {
-    expect(reading.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null, waiting: false }])
+    expect(reading.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null, waiting: false }])
     if (process.platform !== 'win32') expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -43,7 +43,7 @@ describe('the list on this Mac', () => {
     const passport = await tasks.create('local', { title: 'Renew the passport' })
     await tasks.create('local', { title: 'Buy milk' })
     expect(reading.search('passport').map((t) => t.id)).toEqual([passport.id])
-    expect(reading.search('in:"On this Mac" milk').map((t) => t.title)).toEqual(['Buy milk'])
+    expect(reading.search('in:Tasks milk').map((t) => t.title)).toEqual(['Buy milk'])
     expect(reading.search('is:done')).toEqual([])
   })
 
@@ -155,7 +155,7 @@ describe('more lists on this Mac', () => {
     const work = tasks.makeList({ name: ' Work ', color: '#3B82F6' })
     tasks.makeList({ name: 'Errands' })
     expect(reading.lists().map((l) => [l.name, l.kind, l.color])).toEqual([
-      ['On this Mac', 'local', null],
+      ['Tasks', 'local', null],
       ['Errands', 'local', null],
       ['Work', 'local', '#3b82f6'],
     ])
@@ -164,7 +164,7 @@ describe('more lists on this Mac', () => {
     await tasks.create(work.id, { title: 'Ask IT', parent: made.id })
     expect(tasks.deleteList(work.id)).toBe(1)
     expect(reading.all()).toEqual([])
-    expect(reading.lists().map((l) => l.name)).toEqual(['On this Mac', 'Errands'])
+    expect(reading.lists().map((l) => l.name)).toEqual(['Tasks', 'Errands'])
   })
 
   it('refuses a list without a name, a bad color and deleting the last', () => {
@@ -176,7 +176,7 @@ describe('more lists on this Mac', () => {
   it('refuses a name another list has', () => {
     const work = tasks.makeList({ name: 'Work' })
     expect(() => tasks.makeList({ name: 'work ' })).toThrow('There is already a list named Work.')
-    expect(() => tasks.changeList(work.id, { name: 'On this Mac' })).toThrow('There is already a list named On this Mac.')
+    expect(() => tasks.changeList(work.id, { name: 'Tasks' })).toThrow('There is already a list named Tasks.')
     expect(tasks.changeList(work.id, { name: 'WORK' })).toMatchObject({ name: 'WORK' })
   })
 

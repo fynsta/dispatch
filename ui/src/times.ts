@@ -1,5 +1,5 @@
 import { locale, t } from './i18n'
-import { clock as sharedClock, dayText as sharedDayText, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
+import { clock as sharedClock, clockSpan as sharedClockSpan, dayText as sharedDayText, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
 import { addDays, addMonths, dayOf, laterToday, MORNING, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
 import { weekStart } from './weekStart'
 
@@ -49,17 +49,20 @@ export const remindChoices = (now = new Date()): Choice[] =>
 
 export const clock = (date: Date) => sharedClock(date, { locale })
 
+export const clockSpan = (from: Date, to: Date) => sharedClockSpan(from, to, { locale })
+
 export const lengthText = (minutes: number) =>
   minutes < 60 ? t('{n} min', { n: minutes }) : minutes % 60 ? t('{h} h {m}', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') }) : t('{h} h', { h: minutes / 60 })
 
-
-export const fixedDay = (date: Date, now = new Date()) => sharedFixedDay(date, now, { t, locale })
+export const fixedDay = (date: Date, now = new Date()) => sharedFixedDay(date, now, { locale })
 
 export const dayText = (date: Date, now = new Date(), { inSentence = false } = {}) => sharedDayText(date, now, { t, locale }, inSentence)
 
 export const describe = (date: Date, now = new Date(), { inSentence = false } = {}) => t('{day}, {time}', { day: dayText(date, now, { inSentence }), time: clock(date) })
 
-export const keptDay = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+export const shortWeekday = (day: Date) => day.toLocaleDateString(locale(), { weekday: 'short' })
+
+export const keptDay =(date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
 export const keptTime = (date: Date) => t('{day}, {time}', { day: keptDay(date), time: clock(date) })
 
@@ -82,25 +85,38 @@ function allDays({ start, end }: Span) {
   return [first, last < first ? first : last]
 }
 
-export function dayWithin({ start, end, allDay }: Span) {
-  if (allDay) return null
-  const [from, to] = [new Date(msOf(start)), new Date(msOf(end ?? start))]
+const instantsOf = ({ start, end }: Span): [Date, Date] => [new Date(msOf(start)), new Date(msOf(end ?? start))]
+
+export function dayWithin(span: Span) {
+  if (span.allDay) return null
+  const [from, to] = instantsOf(span)
   const last = to > from && to.getHours() === 0 && to.getMinutes() === 0 ? addDays(to, -1) : to
   return sameDay(from, last) ? startOfDay(from) : null
 }
 
-export function spanText(span: Span, { within = false, inSentence = false } = {}) {
+const hoursOf = (from: Date, to: Date) => (to > from ? clockSpan(from, to) : clock(from))
+
+const acrossDays = (span: Span, now: Date, inSentence: boolean) => {
+  const [from, to] = instantsOf(span)
+  return `${describe(from, now, { inSentence })} – ${describe(to, now, { inSentence: true })}`
+}
+
+export function spanText(span: Span, { inSentence = false } = {}) {
   const now = new Date()
   if (span.allDay) {
     const [first, last] = allDays(span)
-    const many = last > first
-    if (within) return many ? t('All day, until {date}', { date: dayText(last, now, { inSentence: true }) }) : t('All day')
     const day = dayText(first, now, { inSentence })
-    return many ? t('{first} – {last}, all day', { first: day, last: dayText(last, now, { inSentence: true }) }) : t('{day}, all day', { day })
+    return last > first ? t('{first} – {last}, all day', { first: day, last: dayText(last, now, { inSentence: true }) }) : t('{day}, all day', { day })
   }
-  const [from, to] = [new Date(msOf(span.start)), new Date(msOf(span.end ?? span.start))]
   const day = dayWithin(span)
-  if (!day) return `${describe(from, now, { inSentence })} – ${describe(to, now, { inSentence: true })}`
-  const hours = to > from ? `${clock(from)} – ${clock(to)}` : clock(from)
-  return within ? hours : t('{day}, {time}', { day: dayText(day, now, { inSentence }), time: hours })
+  return day ? t('{day}, {time}', { day: dayText(day, now, { inSentence }), time: hoursOf(...instantsOf(span)) }) : acrossDays(span, now, inSentence)
+}
+
+export function spanWithinDay(span: Span) {
+  const now = new Date()
+  if (span.allDay) {
+    const [first, last] = allDays(span)
+    return last > first ? t('All day, until {date}', { date: dayText(last, now, { inSentence: true }) }) : t('All day')
+  }
+  return dayWithin(span) ? hoursOf(...instantsOf(span)) : acrossDays(span, now, false)
 }

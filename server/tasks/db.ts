@@ -60,10 +60,11 @@ const POSITIONS = `
 const TYPED = `
   CREATE TABLE IF NOT EXISTS typed (task TEXT PRIMARY KEY, due TEXT, remind TEXT);
 `
+const SINCE_2 = `${FILES}${WAITING}${POSITIONS}${TYPED}`
 const ASSIGNED = 'ALTER TABLE tasks ADD COLUMN assigned INTEGER NOT NULL DEFAULT 0'
 const MIGRATIONS: Record<number, string | ((db: DatabaseSync) => void)> = {
   2: (db) => {
-    db.exec(`${FILES}${WAITING}${POSITIONS}${TYPED}`)
+    db.exec(SINCE_2)
     if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'assigned')) db.exec(ASSIGNED)
   },
   3: 'ALTER TABLE links ADD COLUMN address TEXT',
@@ -82,10 +83,9 @@ export type PositionRow = { task: string; position: number }
 export type TypedRow = { task: string; due: string | null; remind: string | null }
 
 export const { open, close, data, inTransaction } = lazyStore((dir: string = dataDir()) => {
-  const opened: DatabaseSync = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${FILES}${WAITING}${POSITIONS}${TYPED}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })
-  opened.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
-  opened.exec('DELETE FROM typed WHERE task NOT IN (SELECT id FROM tasks)')
-  opened.prepare("INSERT INTO lists (id, source, name, writable) SELECT ?, ?, 'On this Mac', 1 WHERE NOT EXISTS (SELECT 1 FROM lists WHERE source = ?)").run(LOCAL, LOCAL, LOCAL)
+  const opened: DatabaseSync = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${SINCE_2}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })
+  for (const table of ['positions', 'typed']) opened.exec(`DELETE FROM ${table} WHERE task NOT IN (SELECT id FROM tasks)`)
+  opened.prepare("INSERT INTO lists (id, source, name, writable) SELECT ?, ?, 'Tasks', 1 WHERE NOT EXISTS (SELECT 1 FROM lists WHERE source = ?)").run(LOCAL, LOCAL, LOCAL)
   return opened
 })
 
@@ -97,15 +97,16 @@ export const row = (id: string) => {
   return found
 }
 
+const TASK_PARTS = ['links', 'positions']
+
 export function deleteRow(id: string) {
-  data().prepare('DELETE FROM links WHERE task = ?').run(id)
-  data().prepare('DELETE FROM positions WHERE task = ?').run(id)
+  for (const table of TASK_PARTS) data().prepare(`DELETE FROM ${table} WHERE task = ?`).run(id)
   data().prepare('DELETE FROM tasks WHERE id = ?').run(id)
 }
 
 export function dropList(id: string) {
   inTransaction(() => {
-    for (const table of ['links', 'positions']) data().prepare(`DELETE FROM ${table} WHERE task IN (SELECT id FROM tasks WHERE list = ?)`).run(id)
+    for (const table of TASK_PARTS) data().prepare(`DELETE FROM ${table} WHERE task IN (SELECT id FROM tasks WHERE list = ?)`).run(id)
     for (const table of ['tasks', 'resources']) data().prepare(`DELETE FROM ${table} WHERE list = ?`).run(id)
     data().prepare('DELETE FROM lists WHERE id = ?').run(id)
   })

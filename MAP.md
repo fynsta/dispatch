@@ -35,7 +35,8 @@ or component by name. A new area or a folder that moves updates this map in the 
   shows on the rail, `places.ts` where each was left, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
   Across the top of the main window, `layout.tsx`'s bar holds what every section has: the sidebar's switch, back and
   forward through the places looked at (`useHistory.ts`), search, what is on soon or can't be sent (`StatusChip.tsx`)
-  and commands. Under it, each section's title, what is done to what is picked in it and its controls go in the section's
+  and commands; `panes.tsx` lays out what is under it: the list, the section's page or the reader, and the person and day panels
+  beside them. Under the bar, each section's title, what is done to what is picked in it and its controls go in the section's
   head through `components/SectionHead.tsx`. Each section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
   it (`components/Kept.tsx`), so it comes back as it was left.
   A list's entries are conversations, events, tasks and people alike (`list/entries.ts`: the `Entry` type and how they
@@ -159,7 +160,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   guests' local times for an event's start (here and in `NewTime.tsx`) and `zones.tsx` the zones kept in Settings (a guest's, the week's second), `ZonePicker.tsx` picking one,
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`; `times.ts` says when an event is (`eventTime`).
-  `grid.tsx` is what the calendar's views and the day panel draw a day's hours with, `repeat.ts` says a repeat rule in words
+  `CalendarView.tsx` is the calendar section, drawing its views with `WeekView.tsx` (a day or a week), `MonthView.tsx` and `AgendaView.tsx`;
+  `useDayDrag.ts` drags an event onto another day. `grid.tsx` is what the calendar's views and the day panel draw a day's hours with (and how tall an hour is), `EventPopover.tsx` the
+  card an event opens in beside itself in the calendar, `repeat.ts` says a repeat rule in words
   and `RepeatPicker.tsx` picks one, for events and tasks alike, and `answers.ts` lists an invitation's answers, with what cards, toasts and guest lists say of each. In `ui/src/tasks/`,
   `TasksView.tsx` is Tasks, its list an entry list with `TaskRow.tsx` its rows, `TaskPage.tsx` the selected task's page, `taskActions.tsx` what changes tasks (and their types),
   `TaskPickers.tsx` and `QuickTask.tsx` what it opens, `TaskMenu.tsx` a task's menu wherever it shows, `DayTasks.tsx` tasks on
@@ -228,8 +231,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   what the app may draw a first page of, and which files the window shows itself) (a message's row of them above
   its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), `VideoPlayer.tsx` the
   video player of both the file viewer and mail frames (`playersIn`), the switches and choices settings are made of (`Controls.tsx`),
-  the icon buttons of every toolbar (`Action.tsx`), the head of every section, which drops buttons into ⋯ as room runs short (`Toolbar.tsx`, on `More.tsx`'s `fitRow`), an account's initial on its color (`AccountBadge.tsx`), the suggestions under a field as it is typed in (`Suggestions.tsx`), and a day picked from a month (`DatePicker.tsx`).
-  At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late; `useMeasured.ts` measures an element as it resizes;
+  the icon buttons of every toolbar (`Action.tsx`), the head of every section, which drops buttons into ⋯ as room runs short (`Toolbar.tsx`, on `More.tsx`'s `fitRow`), an account's initial on its color (`AccountBadge.tsx`), the suggestions under a field as it is typed in (`Suggestions.tsx`), a day picked from a month (`DatePicker.tsx`), and where a card goes beside what it is about (`beside.ts`).
+  At the top of `ui/src/`: `classes.ts` joins an element's class names, `useCalled.ts` calls a route from an effect, dropping answers that come too late; `useMeasured.ts` measures an element as it resizes;
   `useFilePicker.tsx` opens the system's file picker; `placing.ts` picks the calendar or task list something new goes in, and gives one's color;
   `typedTimes.ts` reads typed times (a time, a new event's or task's line, a repeat), `times.ts` writes dates and lengths of time and offers the usual times, `weekStart.ts` the day weeks start on, `dates.ts` the clock in another time zone, `sizes.ts` a file's size; `clipboard.ts` copies, and a Copy button's state (`useCopied`); `files.ts` reads a picked or
   dropped file and downloads one; `browser.ts` opens a page in the browser;

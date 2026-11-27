@@ -1,14 +1,13 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { isAllDay } from './calendar'
-import { addDays, onDay, sameDay, startOfDay } from '../../../server/text/dates.ts'
+import { isAllDay, openingHour } from './calendar'
+import { addDays, onDay, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { AllDay, Hours, useDayGrid, useFollow, useScrolledTo } from './grid'
 import { t } from '../i18n'
 import { dayText } from '../times'
-import { tasksOnDay } from '../tasks/tasks'
-import { DayTasks, type CalendarTasks } from '../tasks/DayTasks'
+import { DayTasks, tasksOn, type CalendarTasks } from '../tasks/DayTasks'
 import { shown, useKey } from '../keys'
 import { Action } from '../components/Action'
 import { DayColumn } from './DayColumn'
@@ -62,8 +61,8 @@ export function DayPanel({
   const second = useZoneHours([day])
   const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: setOpen })
 
-  const opensAt = proposed ? new Date(proposed.start).getHours() : sameDay(day, new Date()) ? new Date().getHours() : 8
-  useScrolledTo(hours, Math.max(0, opensAt - 1), [from.getTime(), proposed?.start])
+  const opensAt = proposed ? Math.max(0, new Date(proposed.start).getHours() - 1) : openingHour([day])
+  useScrolledTo(hours, opensAt, [from.getTime(), proposed?.start])
 
   return (
     <aside className="day-panel" aria-label={t('Day')}>
@@ -79,7 +78,7 @@ export function DayPanel({
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet. Set them up in ⌘K → Manage calendars.'))}</p>}
-          {(allDay.length > 0 || (tasks && tasksOnDay(tasks.data?.tasks ?? [], day).length > 0)) && (
+          {(allDay.length > 0 || tasksOn(tasks, day).length > 0) && (
             <AllDay
               day={day}
               occurrences={allDay}

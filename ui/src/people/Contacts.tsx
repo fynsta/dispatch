@@ -1,4 +1,5 @@
 import { ArrowUpRight, Bookmark, Combine, Ellipsis, SquarePen, UserPlus, X } from 'lucide-react'
+import { classes } from '../classes'
 import type { MouseEvent } from 'react'
 import { nextBirthday } from '../../../server/contacts/details.ts'
 import { displayName } from '../../../server/text/addresses.ts'
@@ -118,7 +119,7 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
         </Empty>
       ) : (
         <EntryList
-          className={['list', picking && 'selecting'].filter(Boolean).join(' ')}
+          className={classes('list', picking && 'selecting')}
           items={items(contacts)}
           row={(entry) => row(entry.id, byId.get(entry.id)!)}
           selectedId={selected?.id}
@@ -147,7 +148,7 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
     return (
       <ListRow
         id={id}
-        className={['list-row contact', c.unanswered && 'unread'].filter(Boolean).join(' ')}
+        className={classes('list-row contact', c.unanswered && 'unread')}
         selected={id === selected?.id}
         checked={checked.has(id)}
         selecting={picking}

@@ -13,12 +13,14 @@ import type { TaskLine } from '../typedTimes'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 
-export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'starred' | 'done' | 'lists'
+export const TASK_MODES = ['today', 'upcoming', 'anytime', 'starred', 'done', 'lists'] as const
+export type TaskMode = (typeof TASK_MODES)[number]
+export const isTaskMode = (text: string | undefined): text is TaskMode => (TASK_MODES as readonly string[]).includes(text ?? '')
+
 export const WAITING = phrase('Your changes go through once its server can be reached.')
 
-export const TASK_MODES: { mode: TaskMode }[] = [{ mode: 'today' }, { mode: 'upcoming' }, { mode: 'anytime' }, { mode: 'starred' }, { mode: 'done' }, { mode: 'lists' }]
-
 export type TaskGroup = { key: string; label: string; detail?: string; late?: boolean; list?: TaskList; tasks: Task[]; done?: Task[]; later?: Task[] }
+type ListGroup = { id: string; name: string; account?: Account; lists: TaskList[] }
 
 export const dueDay = (task: Pick<Task, 'due'>) => (task.due ? startOfDay(new Date(msOf(task.due))) : null)
 export const repeatStart = (task: Pick<Task, 'due'>) => dueDay(task) ?? startOfDay(new Date())
@@ -29,7 +31,6 @@ export function late(task: Pick<Task, 'due' | 'done'>, now = new Date()) {
   if (!task.due || task.done) return false
   return timed(task) ? msOf(task.due) < now.getTime() : dueDay(task)! < startOfDay(now)
 }
-
 
 export function dueText(due: string, now = new Date(), { inSentence = false } = {}) {
   const at = new Date(msOf(due))
@@ -63,24 +64,25 @@ export const dueOf = (line: Pick<TaskLine, 'due' | 'timed'>) => (!line.due ? nul
 
 export function listName(list: TaskList | undefined, accounts: Account[]) {
   if (!list) return t('No list')
-  if (list.source === 'local') return ownName(list)
+  if (list.source === 'local') return `${onThisMac()} · ${ownName(list)}`
   if (list.kind === 'reminders') return [t('Reminders'), 'Reminders'].includes(list.name) ? list.name : `${t('Reminders')} · ${list.name}`
   const account = accounts.find((a) => a.id === list.source)
   return account ? `${accountName(account)} · ${list.name}` : list.name
 }
 
-export function listGroups(lists: TaskList[], accounts: Account[]): { id: string; name: string; account?: Account; lists: TaskList[] }[] {
+export function listGroups(lists: TaskList[], accounts: Account[]): ListGroup[] {
   return [
     ...accounts.map((account) => ({ id: `tasks:${account.id}`, name: accountName(account), account, lists: lists.filter((l) => l.source === account.id) })),
-    { id: 'tasks:local', name: computer(t('On this Mac')), lists: lists.filter((l) => l.source === 'local') },
+    { id: 'tasks:local', name: onThisMac(), lists: lists.filter((l) => l.source === 'local') },
     { id: 'tasks:reminders', name: t('Reminders'), lists: lists.filter((l) => l.kind === 'reminders') },
   ].filter((g) => g.lists.length > 0)
 }
 
-export const ownName = (list: TaskList) => (list.source === 'local' && list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name)
+export const onThisMac = () => computer(t('On this Mac'))
 
-export const soleList = (group: { name: string; account?: Account; lists: TaskList[] }) => !group.account && group.lists.length === 1 && ownName(group.lists[0]) === group.name
+export const ownName = (list: TaskList) => (list.source === 'local' && list.id === 'local' && list.name === 'Tasks' ? t('Tasks') : list.name)
 
+export const soleList = (group: Omit<ListGroup, 'id'>) => !group.account && group.lists.length === 1 && ownName(group.lists[0]) === group.name
 
 export const listFor = (lists: TaskList[], { accountId, last }: { accountId?: string | null; last?: string | null } = {}) =>
   placeFor(
@@ -109,18 +111,24 @@ export function topLevel(tasks: Task[]) {
   return tasks.filter((t) => !t.parent || !ids.has(t.parent))
 }
 
-const byDue = (a: Task, b: Task) => (a.due && b.due ? dueDay(a)!.getTime() - dueDay(b)!.getTime() || Number(timed(b)) - Number(timed(a)) || msOf(a.due) - msOf(b.due) : a.due ? -1 : b.due ? 1 : 0) || byOrder(a, b)
+function byDue(a: Task, b: Task) {
+  if (!a.due || !b.due) return Number(!a.due) - Number(!b.due) || byOrder(a, b)
+  return dueDay(a)!.getTime() - dueDay(b)!.getTime() || Number(timed(b)) - Number(timed(a)) || msOf(a.due) - msOf(b.due) || byOrder(a, b)
+}
 
-export const slotOf = (task: Pick<Task, 'due'>) => (!task.due ? '' : timed(task) ? task.due : dayKey(dueDay(task)!))
+const oldestDoneFirst = (a: Task, b: Task) => a.done!.localeCompare(b.done!)
+const newestDoneFirst = (a: Task, b: Task) => oldestDoneFirst(b, a)
 
-export const byDay = (mode: TaskMode) => mode === 'today' || mode === 'upcoming'
+const slotOf = (task: Pick<Task, 'due'>) => (!task.due ? '' : timed(task) ? task.due : dayKey(dueDay(task)!))
+
+const ordersByDue = (mode: TaskMode) => mode === 'today' || mode === 'upcoming'
 
 export function reordered(group: Task[], id: string, { by, to }: { by?: number; to?: string }, mode: TaskMode): string[] | null {
   const from = group.findIndex((task) => task.id === id)
   const target = to ? group.findIndex((task) => task.id === to) : from + (by ?? 0)
   if (from < 0 || target < 0 || target >= group.length || target === from) return null
   const [low, high] = [Math.min(from, target), Math.max(from, target)]
-  if (byDay(mode) && group.slice(low, high + 1).some((task) => slotOf(task) !== slotOf(group[from]))) return null
+  if (ordersByDue(mode) && group.slice(low, high + 1).some((task) => slotOf(task) !== slotOf(group[from]))) return null
   const moved = group.slice(low, high + 1).filter((task) => task.id !== id)
   moved.splice(target < from ? 0 : moved.length, 0, group[from])
   return moved.map((task) => task.id)
@@ -140,52 +148,61 @@ export function matches(task: Task, text: string, lists: TaskList[]) {
   return matchesTask(text, { ...task, list: list && ownName(list) })
 }
 
-export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = new Date()): TaskGroup[] {
-  const tasks = topLevel(all)
-  const open = tasks.filter((t) => !t.done).sort(byDue)
+function groupedBy(tasks: Task[], groupOf: (task: Task) => Omit<TaskGroup, 'tasks'>): TaskGroup[] {
+  const groups = new Map<string, TaskGroup>()
+  for (const task of tasks) {
+    const group = groupOf(task)
+    if (!groups.has(group.key)) groups.set(group.key, { ...group, tasks: [] })
+    groups.get(group.key)!.tasks.push(task)
+  }
+  return [...groups.values()]
+}
+
+function todayGroups(tasks: Task[], open: Task[], now: Date): TaskGroup[] {
+  const overdue = open.filter((t) => late(t, now))
+  const due = open.filter((t) => !late(t, now) && t.due && sameDay(dueDay(t)!, now))
+  const done = tasks.filter((t) => t.done && sameDay(new Date(t.done), now)).sort(oldestDoneFirst)
+  return [
+    ...(overdue.length ? [{ key: 'overdue', label: t('Overdue'), late: true, tasks: overdue }] : []),
+    { key: 'today', label: t('Today'), tasks: due, done, later: open.filter((t) => !t.due) },
+  ]
+}
+
+function upcomingGroups(open: Task[], now: Date): TaskGroup[] {
   const today = startOfDay(now)
-  if (mode === 'today') {
-    const overdue = open.filter((t) => late(t, now))
-    const due = open.filter((t) => !late(t, now) && t.due && sameDay(dueDay(t)!, today))
-    const done = tasks.filter((t) => t.done && sameDay(new Date(t.done), now)).sort((a, b) => a.done!.localeCompare(b.done!))
-    return [
-      ...(overdue.length ? [{ key: 'overdue', label: t('Overdue'), late: true, tasks: overdue }] : []),
-      { key: 'today', label: t('Today'), tasks: due, done, later: open.filter((t) => !t.due) },
-    ]
-  }
-  if (mode === 'anytime') return [{ key: 'anytime', label: t('No day'), tasks: open.filter((t) => !t.due) }]
-  if (mode === 'starred') return [{ key: 'starred', label: t('Starred'), tasks: open.filter((t) => t.important) }]
-  if (mode === 'done') {
-    const groups = new Map<string, TaskGroup>()
-    for (const task of tasks.filter((t) => t.done).sort((a, b) => b.done!.localeCompare(a.done!))) {
-      const day = startOfDay(new Date(task.done!))
-      const key = dayKey(day)
-      if (!groups.has(key)) groups.set(key, { key, label: dueText(key, now), tasks: [] })
-      groups.get(key)!.tasks.push(task)
-    }
-    return [...groups.values()]
-  }
-  if (mode === 'upcoming') {
-    const groups = new Map<string, TaskGroup>()
-    for (const task of open.filter((t) => t.due && dueDay(t)! > today)) {
-      const day = dueDay(task)!
-      const days = daysBetween(today, day)
-      const group: Omit<TaskGroup, 'tasks'> =
-        days < 8
-          ? { key: dayKey(day), label: dayText(day, now), ...(days < 7 && { detail: fixedDay(day, now) }) }
-          : { key: `${day.getFullYear()}-${day.getMonth()}`, label: monthText(day, now) }
-      if (!groups.has(group.key)) groups.set(group.key, { ...group, tasks: [] })
-      groups.get(group.key)!.tasks.push(task)
-    }
-    return [...groups.values()]
-  }
-  return lists.filter((l) => !l.hidden).map((list) => ({
+  return groupedBy(open.filter((t) => t.due && dueDay(t)! > today), (task) => {
+    const day = dueDay(task)!
+    const days = daysBetween(today, day)
+    return days < 8
+      ? { key: dayKey(day), label: dayText(day, now), ...(days < 7 && { detail: fixedDay(day, now) }) }
+      : { key: `${day.getFullYear()}-${day.getMonth()}`, label: monthText(day, now) }
+  })
+}
+
+const doneGroups = (tasks: Task[], now: Date) =>
+  groupedBy(tasks.filter((t) => t.done).sort(newestDoneFirst), (task) => {
+    const key = dayKey(new Date(task.done!))
+    return { key, label: dueText(key, now) }
+  })
+
+const groupsByList = (tasks: Task[], lists: TaskList[]): TaskGroup[] =>
+  lists.filter((l) => !l.hidden).map((list) => ({
     key: list.id,
     label: list.name,
     list,
     tasks: tasks.filter((t) => !t.done && t.list === list.id).sort(byOrder),
-    done: tasks.filter((t) => t.done && t.list === list.id).sort((a, b) => b.done!.localeCompare(a.done!)),
+    done: tasks.filter((t) => t.done && t.list === list.id).sort(newestDoneFirst),
   }))
+
+export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = new Date()): TaskGroup[] {
+  const tasks = topLevel(all)
+  const open = tasks.filter((t) => !t.done).sort(byDue)
+  if (mode === 'today') return todayGroups(tasks, open, now)
+  if (mode === 'upcoming') return upcomingGroups(open, now)
+  if (mode === 'anytime') return [{ key: 'anytime', label: t('No day'), tasks: open.filter((t) => !t.due) }]
+  if (mode === 'starred') return [{ key: 'starred', label: t('Starred'), tasks: open.filter((t) => t.important) }]
+  if (mode === 'done') return doneGroups(tasks, now)
+  return groupsByList(tasks, lists)
 }
 
 export const dueCount = (tasks: Task[], now = new Date()) => tasks.filter((t) => isDueBy(t, dayKey(now))).length
@@ -201,7 +218,8 @@ export const taskMark = (task: Task) => (task.due ? t('Task: {title}, due {when}
 export function tasksOnDay(tasks: Task[], day: Date, now = new Date()) {
   const today = startOfDay(now)
   const overdue = (t: Task) => !t.done && dueDay(t)! < today
+  const dueThatDay = (t: Task) => sameDay(dueDay(t)!, day)
   return topLevel(tasks)
-    .filter((t) => t.due && (sameDay(day, now) ? sameDay(dueDay(t)!, day) || overdue(t) : sameDay(dueDay(t)!, day) && !overdue(t)))
+    .filter((t) => t.due && (sameDay(day, now) ? dueThatDay(t) || overdue(t) : dueThatDay(t) && !overdue(t)))
     .sort(byDue)
 }

@@ -13,12 +13,12 @@ import { t, tn } from '../i18n'
 import { spanText } from '../times'
 import { composingKey, keyOf } from '../keys'
 import { Kbd } from '../components/Kbd'
-import { calendarName, linkOf, meetingName, ownedEventStyle } from './calendar'
+import { calendarName, meetingName, ownedEventStyle } from './calendar'
 import { instantIn, wallOf } from '../dates'
 import { repeatText } from './repeat'
 import { RepeatPicker } from './RepeatPicker'
 import { endOf, withoutEnd } from '../../../server/calendar/rrule.ts'
-import { changes, draftFrom, endKept, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
+import { changes, draftFrom, endKept, fieldsOf, KEPT, meetingLinkOf, rezoned, type Fields } from './editorFields'
 import { peopleOnLine } from '../../../server/text/addresses.ts'
 import { colorCommands, defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
@@ -111,7 +111,7 @@ export function EventEditor({
     e?.preventDefault()
     if (busy || files.uploading) return
     if (!fields.calendar) return setError(t('Pick a calendar for the event.'))
-    if (fields.link.trim() && !linkOf(fields.link)) return setError(t('The meeting link is not a web address.'))
+    if (fields.link.trim() && !meetingLinkOf(fields.link)) return setError(t('The meeting link is not a web address.'))
     const after = draftFrom(fields)
     if (msOf(after.end) < msOf(after.start)) return setError(t('The event ends before it starts.'))
     if (fields.repeat && fields.repeat !== KEPT && fields.ends === 'on' && fields.until < fields.startDate) return setError(t('It stops repeating before it starts.'))

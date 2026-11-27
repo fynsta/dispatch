@@ -15,7 +15,7 @@ import { EventFileCards } from './EventFiles'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
 import { notesOf } from './eventDrafts'
-import { dayText, spanText } from '../times'
+import { dayText, spanWithinDay } from '../times'
 import { type EventActions } from './Events'
 import { EVENT_ICONS, onEvent, type EventActionId } from './EventMenu'
 import { t, tn } from '../i18n'
@@ -161,7 +161,7 @@ export function EventDetail({ id, occurrence, renamed, style, calendar, version,
           <h2 className={event?.cancelled ? 'cancelled' : undefined}>{head.summary || t('Untitled event')}</h2>
           <p className="event-detail-day">{dayText(at)}</p>
           <p className="event-detail-time">
-            {spanText(head, { within: true })}
+            {spanWithinDay(head)}
             {head.repeats && (
               <span className="event-detail-repeats">
                 <Repeat size={12} /> {event?.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}

@@ -287,8 +287,8 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onZone={(calendarZone) => saveSettings({ calendarZone })}
               weekStart={settings.weekStart}
               onWeekStart={(weekStart) => saveSettings({ weekStart })}
-              doneHidden={tasks.doneHidden}
-              onDoneHidden={tasks.tasksOn ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
+              doneHidden={calendar.doneHidden}
+              onDoneHidden={calendar.showsTasks ?(calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
               declinedHidden={calendar.declinedHidden}
               onDeclinedHidden={(calendarDeclinedHidden) => saveSettings({ calendarDeclinedHidden })}
               onSubscribe={() => setOverlay({ name: 'subscribe-calendar', fromSettings: true })}

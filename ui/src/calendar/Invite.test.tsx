@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { InviteCard, MessageInvite } from './Invite'
-import { clock, dayText, dayWithin, describe as dayAndTime, spanText } from '../times'
+import { clock, dayText, dayWithin, describe as dayAndTime, spanText, spanWithinDay } from '../times'
 import type { Invite } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
@@ -289,8 +289,8 @@ describe('an invitation other mail moved', () => {
 
   it('shows the time since struck through before the later one', () => {
     const open = shown({ change: { mail: later, ...nine, location: 'Room 4.12' } })
-    expect(struck()).toEqual([spanText(invite(), { within: true })])
-    expect(document.querySelector('.invite .booked-now')).toHaveTextContent(spanText(nine, { within: true }))
+    expect(struck()).toEqual([spanWithinDay(invite())])
+    expect(document.querySelector('.invite .booked-now')).toHaveTextContent(spanWithinDay(nine))
     expect(document.querySelector('.invite .note-line')).toHaveTextContent(dayText(dayWithin(nine)!))
     cleanup()
     shown({ change: { mail: later, start: '2026-10-23T09:00:00.000Z', end: '2026-10-23T10:00:00.000Z', location: 'Room 4.12' } })
@@ -301,7 +301,7 @@ describe('an invitation other mail moved', () => {
     const open = shown({ change: { mail: later, ...nine, location: 'Room 4.12' } })
     fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<updated@example.com>')
-    expect(told()).toBe(`Was ${spanText(invite(), { within: true })} · later mail ›`)
+    expect(told()).toBe(`Was ${spanWithinDay(invite())} · later mail ›`)
     expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument()
   })
 

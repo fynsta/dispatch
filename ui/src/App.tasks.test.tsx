@@ -59,8 +59,8 @@ describe('the Tasks view', () => {
   it('opens with G then K in place of the list, Today first: what is overdue, then what is due today', async () => {
     await openTasks()
     expect(firstShown('.list-row')).toBeNull()
-    expect(screen.getByRole('button', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'true')
-    expect(within(screen.getByRole('button', { name: /^Tasks/ })).getByText('2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Tasks,/ })).toHaveAttribute('aria-current', 'true')
+    expect(within(screen.getByRole('button', { name: /^Tasks,/ })).getByText('2')).toBeInTheDocument()
     expect(groups()).toEqual(['Overdue 1 Move all to today', 'Today 1'])
     expect(rows()).toEqual(['Check the cost estimate', 'Make the passport appointment'])
     expect([...document.querySelectorAll('.task-row-star')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
@@ -107,7 +107,7 @@ describe('the Tasks view', () => {
     await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
     press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Make the passport appointment', 'Slides for the offsite', 'Read Lea’s notes']))
-    expect(groups()).toEqual(['On this Mac 4'])
+    expect(groups()).toEqual(['On this Mac · Tasks 4'])
   })
 
   it('marks the task picked done with E, folds it under those done today, and Z takes it back', async () => {
@@ -330,7 +330,7 @@ describe('the Tasks sidebar', () => {
     fireEvent.contextMenu(sidebar, { clientX: 40, clientY: 80 })
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New list…', 'Manage task lists'])
     press('Escape')
-    fireEvent.contextMenu(within(sidebar).getByRole('button', { name: /^On this Mac/ }), { clientX: 40, clientY: 80 })
+    fireEvent.contextMenu(within(sidebar).getByRole('button', { name: /^Tasks/ }), { clientX: 40, clientY: 80 })
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).not.toContain('Manage task lists')
   })
 })
@@ -391,7 +391,7 @@ describe('putting tasks in order', () => {
     const server = withTasks()
     server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
     await openTasks(server)
-    const list = [...screen.getByRole('navigation', { name: 'Tasks' }).querySelectorAll<HTMLElement>('.item')].find((b) => b.querySelector('.name')?.textContent === 'On this Mac')!
+    const list = [...screen.getByRole('navigation', { name: 'Tasks' }).querySelectorAll<HTMLElement>('.item')].find((b) => b.querySelector('.name')?.textContent === 'Tasks')!
     fireEvent.pointerDown(list)
     list.focus()
     fireEvent.click(list)
@@ -513,7 +513,7 @@ describe('making tasks', () => {
     await openTasks(server)
     const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
     fireEvent.click([...sidebar.querySelectorAll<HTMLElement>('.item')].find((b) => b.querySelector('.name')?.textContent === 'Garden')!)
-    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toMatch(/^Garden/))
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toMatch(/^On this Mac · Garden/))
     press('c')
     const line = await screen.findByRole('textbox', { name: 'New task' })
     fireEvent.change(line, { target: { value: 'Plant the tulips' } })
@@ -641,7 +641,7 @@ describe('managing task lists', () => {
     fireEvent.click(screen.getByText('New task list'))
     fireEvent.change(screen.getByPlaceholderText('Name of the new list on this Mac…'), { target: { value: 'Errands' } })
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new list on this Mac…'), { key: 'Enter' })
-    await waitFor(() => expect(groups()).toEqual(['On this Mac 4', 'Errands']))
+    await waitFor(() => expect(groups()).toEqual(['On this Mac · Tasks 4', 'On this Mac · Errands']))
     expect(server.requests('POST tasks/lists')[0].body).toEqual({ name: 'Errands' })
     expect(screen.getByText('Nothing to do here.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New list' })).toBeInTheDocument()
@@ -653,12 +653,13 @@ describe('managing task lists', () => {
     server.tasks.push(task('e1', 'Buy stamps', { list: 'local:2' }))
     await openTasks(server)
     press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
-    const heading = (name: string) => [...document.querySelectorAll('.task-group')].find((g) => g.textContent?.startsWith(name))!
+    const heading = (name: string) => [...document.querySelectorAll('.task-group')].find((g) => g.textContent?.startsWith(`On this Mac · ${name}`))!
     await waitFor(() => expect(heading('Errands')).toBeTruthy())
     fireEvent.contextMenu(heading('Errands'))
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New task in it…', 'New list…', 'Rename…', 'Color…', 'Hide', 'Delete…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
     const field = screen.getByPlaceholderText('New name for Errands…')
+    expect(field).toHaveValue('Errands')
     fireEvent.change(field, { target: { value: 'Shopping' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(server.requests('PATCH tasks/lists/local%3A2')[0]?.body).toEqual({ name: 'Shopping' }))
@@ -673,10 +674,10 @@ describe('managing task lists', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
     expect(await screen.findByText('Its 1 task goes too. This can’t be undone.')).toBeInTheDocument()
     expect(server.requests('DELETE tasks/lists/local%3A2')).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: /Delete Shopping/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Delete On this Mac · Shopping/ }))
     await waitFor(() => expect(heading('Shopping')).toBeUndefined())
     expect(server.tasks.map((t) => t.title)).not.toContain('Buy stamps')
-    fireEvent.contextMenu(heading('On this Mac'))
+    fireEvent.contextMenu(heading('Tasks'))
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New task in it…', 'New list…', 'Rename…', 'Color…', 'Hide'])
   })
 
@@ -686,13 +687,13 @@ describe('managing task lists', () => {
     await openTasks(server)
     expect(screen.getByText(/Your changes go through once its server can be reached\./)).toBeInTheDocument()
     press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
-    await waitFor(() => expect(groups()).toEqual(['On this Mac 4 changes waiting']))
+    await waitFor(() => expect(groups()).toEqual(['On this Mac · Tasks 4 changes waiting']))
   })
 
   it('hides a list, and shows it again, from its menu in the sidebar, where it stays, faint', async () => {
     const server = await openTasks()
     const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
-    const row = () => [...sidebar.querySelectorAll('.item')].find((b) => b.querySelector('.name')?.textContent === 'On this Mac')!
+    const row = () => [...sidebar.querySelectorAll('.item')].find((b) => b.querySelector('.name')?.textContent === 'Tasks')!
     fireEvent.contextMenu(row())
     fireEvent.click(screen.getByRole('menuitem', { name: 'Hide' }))
     await waitFor(() => expect(server.calls.find((c) => c.method === 'PATCH' && c.path === 'tasks/lists/local')?.body).toEqual({ hidden: true }))
@@ -702,7 +703,7 @@ describe('managing task lists', () => {
     await waitFor(() => expect(server.calls.filter((c) => c.method === 'PATCH' && c.path === 'tasks/lists/local').at(-1)?.body).toEqual({ hidden: false }))
   })
 
-  it('lists them under their accounts in the sidebar, as the calendar does its calendars, and the list on this Mac alone without a head of its name', async () => {
+  it('lists them under their accounts in the sidebar, as the calendar does its calendars, and the list on this Mac under a head of that name', async () => {
     const server = withTasks()
     server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
     await openTasks(server)
@@ -710,7 +711,7 @@ describe('managing task lists', () => {
     const heads = [...sidebar.querySelectorAll('.sidebar-account')].map((g) => [g.querySelector('.account-head .name')?.textContent ?? null, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
     expect(heads).toEqual([
       ['me@example.com', 'Reminders'],
-      [null, 'On this Mac'],
+      ['On this Mac', 'Tasks'],
     ])
   })
 
@@ -727,12 +728,12 @@ describe('managing task lists', () => {
     fireEvent.dragStart(row('Groceries'))
     dragTo('dragover', row('Reminders'), 0)
     expect(row('Reminders')).not.toHaveClass('drop-before')
-    dragTo('dragover', row('On this Mac'), 0)
-    expect(row('On this Mac')).toHaveClass('drop-before')
-    dragTo('drop', row('On this Mac'), 0)
+    dragTo('dragover', row('Tasks'), 0)
+    expect(row('Tasks')).toHaveClass('drop-before')
+    dragTo('drop', row('Tasks'), 0)
     expect(listed()).toEqual([
       ['me@example.com', 'Reminders'],
-      ['On this Mac', 'Groceries', 'On this Mac', 'Errands'],
+      ['On this Mac', 'Groceries', 'Tasks', 'Errands'],
     ])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { taskLists: ['work', 'local:3', 'local', 'local:2'] } } })
 
@@ -744,7 +745,7 @@ describe('managing task lists', () => {
 
     go('c')
     const calendar = await screen.findByRole('navigation', { name: 'Calendar' })
-    expect([...calendar.querySelectorAll('.sidebar-check-round')].map((dot) => dot.closest('.item')!.querySelector('.name')!.textContent)).toEqual(['Reminders', 'Groceries', 'On this Mac', 'Errands'])
+    expect([...calendar.querySelectorAll('.sidebar-check-round')].map((dot) => dot.closest('.item')!.querySelector('.name')!.textContent)).toEqual(['Reminders', 'Groceries', 'Tasks', 'Errands'])
   })
 })
 
@@ -828,7 +829,7 @@ describe('tasks in the calendar', () => {
     go('c')
     const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
     await waitFor(() => expect(document.querySelectorAll('.week .day-task').length).toBeGreaterThan(0))
-    const list = within(sidebar).getByRole('button', { name: 'On this Mac', pressed: true })
+    const list = within(sidebar).getByRole('button', { name: 'Tasks', pressed: true })
     expect(list).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(list)
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ calendarTasksHidden: ['local'] })
@@ -843,7 +844,7 @@ describe('tasks in the calendar', () => {
     const server = await start(withTasks())
     go('c')
     const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
-    const list = () => within(sidebar).getByRole('button', { name: 'On this Mac' })
+    const list = () => within(sidebar).getByRole('button', { name: 'Tasks' })
     fireEvent.contextMenu(list(), { clientX: 40, clientY: 80 })
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New task in it…', 'Rename…', 'Color…', 'Hide from calendar', 'Show in Tasks'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Hide from calendar' }))
@@ -851,7 +852,7 @@ describe('tasks in the calendar', () => {
     await waitFor(() => expect(list()).toHaveAttribute('aria-pressed', 'false'))
     fireEvent.contextMenu(list(), { clientX: 40, clientY: 80 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show in Tasks' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'true'))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Tasks,/ })).toHaveAttribute('aria-current', 'true'))
   })
 
   it('opens a task from its reminder, and Today from the morning’s', async () => {
@@ -1060,7 +1061,7 @@ describe('several tasks picked', () => {
     press('a', { metaKey: true })
     expect(document.querySelectorAll('.task[data-checked]')).toHaveLength(2)
     press('v')
-    fireEvent.click(await screen.findByText('Work', { selector: '.palette *' }))
+    fireEvent.click(await screen.findByText('On this Mac · Work', { selector: '.palette *' }))
     await waitFor(() => expect([patches('t1')[0]?.body, patches('t22')[0]?.body]).toEqual([{ list: 'work' }, { list: 'work' }]))
     press('a', { metaKey: true })
     press('Escape')

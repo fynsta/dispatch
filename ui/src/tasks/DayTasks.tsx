@@ -7,10 +7,21 @@ import { TaskMenu } from './TaskMenu'
 import { listStyle, Tick } from './TaskPage'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task } from '../../../server/api/tasks.js'
+import type { Settings } from '../../../server/api/settings.js'
 import { dayKey, on } from '../../../server/text/dates.ts'
 import { clock } from '../times'
 
 export type CalendarTasks = { data: TaskData | null; actions: TaskActions; onOpen: (task: Task) => void }
+
+export const doneHiddenIn = (settings: Pick<Settings, 'calendarDoneHidden'>) => settings.calendarDoneHidden !== false
+
+export function shownInCalendar(data: TaskData, settings: Pick<Settings, 'calendarDoneHidden' | 'calendarTasksHidden'>): TaskData {
+  const hiddenLists = settings.calendarTasksHidden ?? []
+  const doneHidden = doneHiddenIn(settings)
+  return { ...data, tasks: data.tasks.filter((task) => !hiddenLists.includes(task.list) && !(doneHidden && task.done)) }
+}
+
+export const tasksOn =(tasks: CalendarTasks | undefined, day: Date, now = new Date()) => (tasks ? tasksOnDay(tasks.data?.tasks ?? [], day, now) : [])
 
 const TASK_DRAGGED = 'application/x-dispatch-task'
 
@@ -29,10 +40,11 @@ export function takesTasks(day: Date, { data, actions }: CalendarTasks): Pick<HT
   }
 }
 
-export function DayTasks({ day, tasks: { data, actions, onOpen }, accounts }: { day: Date; tasks: CalendarTasks; accounts: Account[] }) {
+export function DayTasks({ day, tasks, accounts }: { day: Date; tasks: CalendarTasks; accounts: Account[] }) {
+  const { data, actions, onOpen } = tasks
   const now = new Date()
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
-  const shown = tasksOnDay(data?.tasks ?? [], day, now)
+  const shown = tasksOn(tasks, day, now)
   if (!shown.length) return null
   return (
     <>

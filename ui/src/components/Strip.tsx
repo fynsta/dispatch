@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { classes } from '../classes'
 
 export function Strip({
   className,
@@ -16,7 +17,7 @@ export function Strip({
   busy?: boolean
 }) {
   return (
-    <div className={['strip', className].filter(Boolean).join(' ')} role="note" aria-busy={busy || undefined}>
+    <div className={classes('strip', className)} role="note" aria-busy={busy || undefined}>
       {icon}
       {children}
       {actions && (

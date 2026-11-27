@@ -1,4 +1,5 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
+import { classes } from '../classes'
 import { type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { isFeed } from './threadFacts'
 import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
@@ -230,7 +231,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
 
   return (
     <EntryList
-      className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')}
+      className={classes('list', roomy && 'roomy', selecting && 'selecting')}
       items={shown}
       row={(entry) => (entry.kind === 'mail' ? conversationRow(entry.thread, entry.id) : entryRow?.(entry))}
       selectedId={selectedId}

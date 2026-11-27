@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
 import { dragTo, firstShown, palette, railItem, subjects, title } from '../../test/app'
 import { App } from './App'
-import { HOUR } from './calendar/calendar'
+import { STANDARD_HOUR } from './calendar/grid'
 import { fixedDay } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -80,7 +80,7 @@ describe('the calendar’s sidebar', () => {
     const groups = () => [...sidebar.querySelectorAll<HTMLElement>('.sidebar-account')].filter((g) => g.querySelector('.account-head'))
     const heads = () => groups().map((g) => g.querySelector('.account-head .name')!.textContent)
     const calendarNamed = (name: string) => within(sidebar).getByRole('button', { name })
-    await waitFor(() => expect(heads()).toEqual(['me@example.com', 'me@work.org', 'Subscriptions']))
+    await waitFor(() => expect(heads()).toEqual(['me@example.com', 'me@work.org', 'Subscriptions', 'On this Mac']))
 
     fireEvent.dragStart(groups()[1].querySelector('.account-head')!)
     dragTo('dragover', groups()[0], 0)
@@ -89,7 +89,7 @@ describe('the calendar’s sidebar', () => {
     expect(calendarNamed('Home')).not.toHaveClass('drop-before')
     dragTo('dragover', groups()[0], 0)
     dragTo('drop', groups()[0], 0)
-    expect(heads()).toEqual(['me@work.org', 'me@example.com', 'Subscriptions'])
+    expect(heads()).toEqual(['me@work.org', 'me@example.com', 'Subscriptions', 'On this Mac'])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { calendarAccounts: ['a2', 'a1'] } } })
 
     fireEvent.dragStart(calendarNamed('Family'))
@@ -149,7 +149,7 @@ describe('the calendar’s sidebar', () => {
     await waitFor(() => expect(shown()).toEqual(['Home']))
     expect(menuOf(within(sidebar).getByRole('button', { name: 'Home' }))).toContain('Show all')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show all' }))
-    await waitFor(() => expect(shown()).toEqual(['Home', 'Family', 'Team', 'On this Mac']))
+    await waitFor(() => expect(shown()).toEqual(['Home', 'Family', 'Team', 'Tasks']))
 
     const head = [...sidebar.querySelectorAll<HTMLElement>('.account-head')].find((h) => h.textContent?.includes('me@example.com'))!
     expect(menuOf(head)).toEqual(['Hide all', 'Fetch now'])
@@ -157,7 +157,7 @@ describe('the calendar’s sidebar', () => {
     await waitFor(() => expect(server.requests('POST calendars/refresh').map((r) => r.body)).toEqual([{ id: 'k1' }, { id: 'k2' }]))
     menuOf(head)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Hide all' }))
-    await waitFor(() => expect(shown()).toEqual(['Team', 'On this Mac']))
+    await waitFor(() => expect(shown()).toEqual(['Team', 'Tasks']))
   })
 
   it('tries mail and calendars again from either section’s menu', async () => {
@@ -231,7 +231,7 @@ describe('the calendar', () => {
     go('c')
     await waitFor(() => expect(document.querySelector('.week-grid')).toBeTruthy())
     const hour = new Date().getHours()
-    expect((document.querySelector('.week-grid') as HTMLElement).scrollTop).toBe(Math.max(0, Math.min(hour - 1, 8) * 64 - 16))
+    expect((document.querySelector('.week-grid') as HTMLElement).scrollTop).toBe(Math.max(0, (hour - 1) * 64 - 16))
   })
 
   it('goes back to the inbox under it with G then I', async () => {
@@ -1246,7 +1246,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(document.querySelectorAll('.week .day-column')).toHaveLength(7))
     const today = document.querySelector<HTMLElement>(`.week .day-column[data-day="${new Date(dayOf(0) + 'T00:00:00').toISOString()}"]`)!
     const right = createEvent.contextMenu(today, { clientX: 300, clientY: 200 })
-    Object.defineProperty(right, 'offsetY', { value: 14.5 * HOUR })
+    Object.defineProperty(right, 'offsetY', { value: 14.5 * STANDARD_HOUR })
     fireEvent(today, right)
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual([expect.stringMatching(/^New event at 2:30\sPM$/), 'New all-day event'])
     fireEvent.click(screen.getByRole('menuitem', { name: /New event at/ }))
@@ -1329,23 +1329,29 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed[1]).toEqual({ made: expect.objectContaining({ summary: 'Review', repeat: 'FREQ=WEEKLY;INTERVAL=2;COUNT=6' }) }))
   })
 
-  it('sizes an event opened beside the calendar by its edge', async () => {
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(340)
+  it('tells an all-day event’s day and place on hover, as other events do', async () => {
+    const server = withCalendar()
+    server.occurrences.push(occurrence('Retreat', dayOf(0), dayOf(1), { location: 'Lake house' }))
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelector('.week-day.today .all-day-event')).toBeTruthy())
+    expect(document.querySelector('.week-day.today .all-day-event')).toHaveAttribute('title', 'Retreat\nAll day\nLake house')
+  })
+
+  it('closes an open event on a click outside it, in the calendar or beside it', async () => {
     const server = withHome()
     server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2' }))
     await start(server)
     await openAgenda()
+    const event = () => screen.queryByRole('complementary', { name: 'Event' })
     pick('Yoga')
-    const edge = await screen.findByRole('separator', { name: 'Resize the event' })
-    const width = () => document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--event-width')
-    expect(width()).toBe('340px')
-    fireEvent.pointerDown(edge, { button: 0, clientX: 600 })
-    fireEvent.pointerMove(edge, { clientX: 500 })
-    expect(width()).toBe('440px')
-    fireEvent.pointerUp(edge)
-    expect(width()).toBe('440px')
-    fireEvent.doubleClick(edge)
-    expect(width()).toBe('340px')
+    await waitFor(() => expect(event()).toBeTruthy())
+    fireEvent.mouseDown(document.querySelector('.agenda-day h3')!)
+    await waitFor(() => expect(event()).toBeNull())
+    pick('Yoga')
+    await waitFor(() => expect(event()).toBeTruthy())
+    fireEvent.mouseDown(screen.getByRole('navigation', { name: 'Calendar' }))
+    await waitFor(() => expect(event()).toBeNull())
   })
 
   it('changes a repeating event from one occurrence on', async () => {

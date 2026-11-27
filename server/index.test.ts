@@ -2357,7 +2357,7 @@ describe('tasks', () => {
 
   it('lists the list on this Mac and makes, changes and deletes a task from mail', async () => {
     const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
-    expect((await api('tasks')).body).toEqual({ lists: [expect.objectContaining({ id: 'local', name: 'On this Mac' })], tasks: [], reminders: { here: expect.any(Boolean), shown: false } })
+    expect((await api('tasks')).body).toEqual({ lists: [expect.objectContaining({ id: 'local', name: 'Tasks' })], tasks: [], reminders: { here: expect.any(Boolean), shown: false } })
     const { body: made } = await api('tasks', { list: 'local', title: 'Check the cost estimate', due: '2026-10-23', mail })
     expect(made).toMatchObject({ title: 'Check the cost estimate', due: '2026-10-23', mail })
     const { body: done } = await api(`tasks/${made.id}`, { done: true }, 'PATCH')

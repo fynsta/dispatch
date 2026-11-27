@@ -1,4 +1,5 @@
 import { BookmarkPlus, ChevronDown, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
+import { classes } from '../classes'
 import { Fragment, useEffect, useId, useState } from 'react'
 import { blurFocused } from '../focusBack'
 import { loadContacts } from '../people/suggestions'
@@ -150,7 +151,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                   id={`${id}-${i}`}
                   role="option"
                   aria-selected={i === at}
-                  className={[item.kind, i === at && 'on'].filter(Boolean).join(' ')}
+                  className={classes(item.kind, i === at && 'on')}
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseMove={() => i !== at && setAt(i)}
                   onClick={() => choose(item)}

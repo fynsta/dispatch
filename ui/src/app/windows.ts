@@ -18,7 +18,9 @@ export function windowLinks({
   current,
   section,
   sections,
+  opensWindows,
 }: Pick<Shared, 'accountOf' | 'notify'> & {
+  opensWindows: boolean
   view: View
   search: string
   current: Thread | undefined
@@ -40,6 +42,11 @@ export function windowLinks({
     if (section !== 'mail') return dispatchLink(section)
     if (to.role) return dispatchLink('open', { folder: to.role })
     return dispatchLink('open', to.account ? { account: addressOf(to.account), folder: to.folder } : {})
+  }
+
+  function inWindow(to: Parameters<typeof linkOf>[0]): (() => void) | undefined {
+    const link = opensWindows ? linkOf(to) : undefined
+    return link ? () => newWindow(link) : undefined
   }
 
   function linkToThread(thread: Thread | undefined) {
@@ -69,5 +76,5 @@ export function windowLinks({
       .filter((s) => s.inWindow && s.id !== section)
       .map((s) => ({ id: `window-${s.id}`, label: t(s.inWindow!), group: t('Windows'), run: () => newWindow(linkOf(placeOf(s.id))) }))
 
-  return { newWindow, linkOf, linkHere, openHereInWindow, openHereLabel, commands: windowCommands }
+  return { newWindow, inWindow, linkHere, openHereInWindow, openHereLabel, commands: windowCommands }
 }

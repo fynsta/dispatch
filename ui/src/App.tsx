@@ -283,7 +283,7 @@ function Main() {
 
   const runShortcut = (id: string): boolean => shortcut(id, scope)
 
-  const windows = windowLinks({ ...shared, view, search, current, section, sections })
+  const windows = windowLinks({ ...shared, view, search, current, section, sections, opensWindows: Boolean(desktop.windows) })
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, reminders: data.reminders, refreshOutbox, refreshScheduled, editScheduled, reload: refreshList })
 
   const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, reload, importFolder, pickImport, exportFolder })

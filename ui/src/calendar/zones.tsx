@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { zoneHours } from './calendar'
-import { placeName } from '../dates'
+import { HOUR_LINES } from './calendar'
+import { hourIn, placeName } from '../dates'
 import { hereZone } from '../../../server/text/dates.ts'
 import type { Settings } from '../../../server/api/settings.js'
 import type { Whereabouts } from '../../../server/api/people.js'
@@ -16,6 +16,19 @@ export const useZones = () => useContext(ZonesContext)
 function useGutterZone() {
   const { gutter } = useZones()
   return gutter && gutter !== hereZone() ? gutter : null
+}
+
+export type ZoneHours = { zone: string; shared: string[]; apart: (string | null)[][] }
+
+const mostOf = (values: string[]) => {
+  const count = (v: string) => values.filter((x) => x === v).length
+  return values.reduce((most, v) => (count(v) > count(most) ? v : most))
+}
+
+function zoneHours(days: Date[], zone: string): ZoneHours {
+  const byDay = days.map((d) => HOUR_LINES.map((h) => hourIn(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h), zone)))
+  const shared = HOUR_LINES.map((_, i) => mostOf(byDay.map((labels) => labels[i])))
+  return { zone, shared, apart: byDay.map((labels) => labels.map((label, i) => (label === shared[i] ? null : label))) }
 }
 
 export function useZoneHours(days: Date[]) {

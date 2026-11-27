@@ -1,10 +1,11 @@
 import { CalendarDays, Circle, CircleCheck, Mail, User } from 'lucide-react'
+import { classes } from '../classes'
 import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { useNow } from '../useNow'
 import { msOf } from '../../../server/text/dates.ts'
 import { t } from '../i18n'
-import { shortDate, spanText } from '../times'
+import { shortDate, spanWithinDay } from '../times'
 import { senderName } from '../mail/Recipients'
 import { subjectOf } from '../mail/threads'
 import { dueText, listName } from '../tasks/tasks'
@@ -21,7 +22,7 @@ function entryText(entry: Entry, { lists, accounts, isOwn }: EntryContext, now: 
   if (entry.kind === 'mail') return { title: subjectOf(title), detail: senderName(entry.thread.latest.from, isOwn), date: shortDate(entry.thread.date), over: false }
   if (entry.kind === 'event') {
     const o = entry.event
-    return { title: title || t('Untitled event'), detail: [spanText(o, { within: true }), o.location].filter(Boolean).join(' · '), date: shortDate(o.start), over: msOf(o.end) <= now.getTime() }
+    return { title: title || t('Untitled event'), detail: [spanWithinDay(o), o.location].filter(Boolean).join(' · '), date: shortDate(o.start), over: msOf(o.end) <= now.getTime() }
   }
   if (entry.kind === 'task') {
     const task = entry.task
@@ -56,7 +57,7 @@ export function EntryRow({ entry, selected, checked, selecting, context, onOpen,
   return (
     <ListRow
       id={entry.id}
-      className={['list-row', 'result-row', over && 'past'].filter(Boolean).join(' ')}
+      className={classes('list-row', 'result-row', over && 'past')}
       aria-label={[title, detail, date].filter(Boolean).join(', ')}
       selected={selected}
       checked={checked}

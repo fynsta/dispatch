@@ -1,4 +1,5 @@
 import { Bell, BellOff, Filter, GripVertical, Plus, Search, Trash2 } from 'lucide-react'
+import { classes } from '../classes'
 import { useState } from 'react'
 import { useSavedOnClose } from './useSavedOnClose'
 import { t, tx } from '../i18n'
@@ -7,7 +8,7 @@ import { savedOf, splittable, viewOf } from '../mail/searches'
 import { splitBell } from '../mail/Splits'
 import { Action } from '../components/Action'
 import { moved, useReorder, type Spot } from '../order'
-import { Choice, Group, Switch } from '../components/Controls'
+import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import type { SavedSearch, Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -54,7 +55,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
     const { head, className, ...target } = reorder.headed({ group: s.split ? 'split' : 'other', key: s.id })
     const { onPointerDown, ...grip } = head
     return (
-      <div key={s.id} className={['saved-search-edit', s.split && 'split', className].filter(Boolean).join(' ')} {...target}>
+      <div key={s.id} className={classes('saved-search-edit', s.split && 'split', className)} {...target}>
         <Action
           className="grip"
           icon={<GripVertical size={14} />}
@@ -116,7 +117,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
       )}
       <Group title={splits.length > 0 ? t('Other saved searches') : undefined}>
         {others.map(row)}
-        {!list.length && <p className="settings-card-empty">{t('No saved searches yet.')}</p>}
+        {!list.length && <CardEmpty>{t('No saved searches yet.')}</CardEmpty>}
         <button className="settings-card-add" onClick={() => setList((all) => [...all, savedOf(all, '', '', {})])}>
           <Plus size={15} /> {t('Add search')}
         </button>

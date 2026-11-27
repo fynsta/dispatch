@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { t } from '../i18n'
+import { classes } from '../classes'
 import { clamp } from '../../../server/numbers.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-const NAMES: Record<string, string> = {
+const NAMES = {
   sidebar: phrase('Resize the sidebar'),
   list: phrase('Resize the list'),
   'person panel': phrase('Resize the person panel'),
   day: phrase('Resize the day'),
-  event: phrase('Resize the event'),
   tasks: phrase('Resize the task list'),
 }
 
 type Props = {
-  label: string
+  label: keyof typeof NAMES
   down?: boolean
   sizes: 'before' | 'after'
   min: number
@@ -29,13 +29,16 @@ export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Pro
   const at = (e: PointerEvent) => (down ? e.clientY : e.clientX)
   const done = useRef(onDone)
   done.current = onDone
+  function release() {
+    const d = drag.current
+    drag.current = null
+    if (d) delete document.documentElement.dataset.dragging
+    return d
+  }
   useEffect(
     () => () => {
-      const d = drag.current
-      if (!d) return
-      drag.current = null
-      delete document.documentElement.dataset.dragging
-      done.current(d.now)
+      const d = release()
+      if (d) done.current(d.now)
     },
     [],
   )
@@ -62,20 +65,18 @@ export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Pro
   }
 
   function end() {
-    const d = drag.current
+    const d = release()
     if (!d) return
-    drag.current = null
     setState('settled')
-    delete document.documentElement.dataset.dragging
     if (d.now !== d.size) onDone(d.now)
   }
 
   return (
     <div
-      className={['sash', down && 'down', state].filter(Boolean).join(' ')}
+      className={classes('sash', down && 'down', state)}
       role="separator"
       aria-orientation={down ? 'horizontal' : 'vertical'}
-      aria-label={NAMES[label] ? t(NAMES[label]) : t('Resize the {panel}', { panel: label })}
+      aria-label={t(NAMES[label])}
       title={t('Drag to resize, double-click for the standard size')}
       onPointerEnter={() => !drag.current && setState((now) => (now === 'settled' ? now : 'hovered'))}
       onPointerLeave={() => !drag.current && setState(null)}

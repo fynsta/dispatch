@@ -4,7 +4,7 @@ import { call } from '../api'
 import { locale, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { useCalled } from '../useCalled'
-import { Group, Hint, Switch } from '../components/Controls'
+import { CardEmpty, Group, Hint, Switch } from '../components/Controls'
 import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
 import { useWork } from '../useWork'
 import { Kbd } from '../components/Kbd'
@@ -128,7 +128,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
               ))}
             </div>
             <div className="ai-provider" role="tabpanel" id={`${tabs}-panel`} aria-labelledby={state.provider ? `${tabs}-${state.provider}` : undefined}>
-              {!provider && <p className="settings-card-empty">{t('Pick a provider.')}</p>}
+              {!provider && <CardEmpty>{t('Pick a provider.')}</CardEmpty>}
               {state.provider === 'gemini' && <p className="muted small">{t('Free Gemini keys let Google train on what’s sent.')}</p>}
               {state.provider === 'other' && (
                 <div className="stacked">
@@ -206,7 +206,7 @@ function Usage({ usage }: { usage: AiState['usage'] }) {
   if (!usage.input && !usage.output)
     return (
       <Group title={t('This month')}>
-        <p className="settings-card-empty">{t('Nothing asked yet.')}</p>
+        <CardEmpty>{t('Nothing asked yet.')}</CardEmpty>
       </Group>
     )
   const tokens = (n: number) => n.toLocaleString(locale())

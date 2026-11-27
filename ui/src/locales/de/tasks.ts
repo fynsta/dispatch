@@ -2,6 +2,7 @@ export default {
   'Upcoming': 'Demnächst',
   'Anytime': 'Irgendwann',
   'Lists': 'Listen',
+  'Tasks': 'Aufgaben',
   'Overdue': 'Überfällig',
   'No day': 'Kein Tag',
   'No list': 'Keine Liste',

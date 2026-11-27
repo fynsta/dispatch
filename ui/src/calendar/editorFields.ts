@@ -1,5 +1,5 @@
 import { formatPerson, peopleOnLine } from '../../../server/text/addresses.ts'
-import { linkOf } from './calendar'
+import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { instantIn, wallOf } from '../dates'
 import { endOf, withEnd, withoutEnd } from '../../../server/calendar/rrule.ts'
 import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.js'
@@ -33,6 +33,13 @@ export type Fields = {
 }
 
 export const KEPT = 'kept'
+
+export function meetingLinkOf(typed: string) {
+  const text = typedUrl(typed)
+  if (!text) return null
+  const url = webUrl(text)
+  return url?.hostname.includes('.') ? url.href : null
+}
 
 export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()
@@ -93,7 +100,7 @@ export function draftFrom(fields: Fields): EventDraft {
   return {
     summary: fields.summary.trim(),
     location: fields.location.trim(),
-    description: joinedNotes({ notes: fields.description, link: linkOf(fields.link), block: fields.block }),
+    description: joinedNotes({ notes: fields.description, link: meetingLinkOf(fields.link), block: fields.block }),
     allDay: fields.allDay,
     start,
     end,

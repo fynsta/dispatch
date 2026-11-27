@@ -4,11 +4,11 @@ import { AllowAccess } from '../settings/Access'
 import { AccountTitle, SourceRow } from '../settings/Connections'
 import { Offer } from '../components/Offer'
 import { call } from '../api'
-import { Group } from '../components/Controls'
+import { CardEmpty, Group } from '../components/Controls'
 import { t } from '../i18n'
-import { computer, mac } from '../platform'
+import { mac } from '../platform'
 import { useWork } from '../useWork'
-import { ownName } from './tasks'
+import { onThisMac, ownName } from './tasks'
 import { ColorDot } from '../components/SideNav'
 import { colorOf } from '../placing'
 import type { SectionEntry } from '../settings/sections'
@@ -46,15 +46,20 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const stopReminders = () => run(() => call('DELETE /api/tasks/reminders'), 'reminders')
 
   const row = (list: TaskList) => <SourceRow key={list.id} mark={<ColorDot color={colorOf(list, accounts)} />} name={<span>{ownName(list)}</span>} error={list.error} />
+  const rowsOr = (shown: TaskList[], none = t('No lists yet.')) => (
+    <>
+      {shown.map(row)}
+      {lists && !shown.length && <CardEmpty>{none}</CardEmpty>}
+    </>
+  )
 
-  const local = lists?.filter((l) => l.source === 'local') ?? []
-  const fromReminders = lists?.filter((l) => l.kind === 'reminders') ?? []
+  const listsWhere = (keep: (list: TaskList) => boolean) => lists?.filter(keep) ?? []
   return (
     <div className="task-lists connections">
       {lists === null && !error && <span className="spinner" />}
 
       {accounts.map((account) => {
-        const own = lists?.filter((l) => l.source === account.id) ?? []
+        const own = listsWhere((l) => l.source === account.id)
         return (
           <Group
             key={account.id}
@@ -71,10 +76,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
           >
             {account.kind === 'password' ? (
               account.calendar ? (
-                <>
-                  {own.map(row)}
-                  {lists && !own.length && <p className="settings-card-empty">{t('Its calendar server keeps no task lists.')}</p>}
-                </>
+                rowsOr(own, t('Its calendar server keeps no task lists.'))
               ) : (
                 <Offer text={t('Its task lists show once its calendars do.')}>
                   <button className="ghost" onClick={onManageCalendars}>
@@ -83,12 +85,9 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
                 </Offer>
               )
             ) : account.via ? (
-              <p className="settings-card-empty">{t('A shared mailbox’s tasks are in Outlook on the web.')}</p>
+              <CardEmpty>{t('A shared mailbox’s tasks are in Outlook on the web.')}</CardEmpty>
             ) : account.tasks ? (
-              <>
-                {own.map(row)}
-                {lists && !own.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
-              </>
+              rowsOr(own)
             ) : (
               <Offer text={t('{source}, not shown', { source: providerOf(account).tasks })}>
                 <button className="ghost" disabled={busy} onClick={() => showFor(account)}>
@@ -115,14 +114,11 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         }
       >
         {!mac ? (
-          <p className="settings-card-empty">{t('Apple’s Reminders show only on a Mac.')}</p>
+          <CardEmpty>{t('Apple’s Reminders show only on a Mac.')}</CardEmpty>
         ) : !reminders.here ? (
-          lists && <p className="settings-card-empty">{t('This copy of Dispatch was built without Reminders.')}</p>
+          lists && <CardEmpty>{t('This copy of Dispatch was built without Reminders.')}</CardEmpty>
         ) : reminders.shown ? (
-          <>
-            {fromReminders.map(row)}
-            {lists && !fromReminders.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
-          </>
+          rowsOr(listsWhere((l) => l.kind === 'reminders'))
         ) : (
           <Offer text={t('Your lists from Reminders.')}>
             <button className="ghost" disabled={busy} onClick={showReminders}>
@@ -140,7 +136,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         )}
       </Group>
 
-      <Group title={computer(t('On this Mac'))}>{local.map(row)}</Group>
+      <Group title={onThisMac()}>{listsWhere((l) => l.source === 'local').map(row)}</Group>
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">

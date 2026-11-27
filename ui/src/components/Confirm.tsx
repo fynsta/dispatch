@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { classes } from '../classes'
 import { Dialog } from './Dialog'
 
 const ARMING = 400
@@ -50,7 +51,7 @@ export function Ask({
   }
 
   return (
-    <Dialog high alert className={['sheet confirm', careful && 'confirm-careful', className].filter(Boolean).join(' ')} label={title} onClose={dismiss} onKeyDown={onKeyDown}>
+    <Dialog high alert className={classes('sheet confirm', careful && 'confirm-careful', className)} label={title} onClose={dismiss} onKeyDown={onKeyDown}>
       <h2 ref={heading}>
         {icon}
         {icon && ' '}

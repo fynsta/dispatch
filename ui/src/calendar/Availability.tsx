@@ -7,7 +7,7 @@ import { calendarName } from './calendar'
 import { NEEDS_SERVER } from './BookingSettings'
 import type { Account } from '../../../server/api/accounts.js'
 import { t } from '../i18n'
-import { clock, dayText, keptDay, lengthText, type Span } from '../times'
+import { clockSpan, dayText, keptDay, lengthText, type Span } from '../times'
 import { ChoiceButtons, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
@@ -59,31 +59,12 @@ export function Availability({
   useEffect(() => setTimes(null), [length, lengths, calendar])
   useCalled('GET /api/booking/free', lengths ? [{ length: String(length), calendar: calendar ?? undefined }] : null, [length, lengths, calendar], setTimes, { failed: (e) => setError(e.message) })
 
-  const days = useMemo(() => {
-    const today = new Date()
-    return Array.from({ length: DAYS }, (_, i) => {
-      const start = addDays(today, i)
-      return { key: dayKey(start), start: start.getTime(), weekday: start.getDay() }
-    })
-  }, [])
-
-  const [from, until] = useMemo(() => {
-    const open = Object.values(times?.hours ?? {}).flat()
-    const ranges = open.length ? open : DEFAULTS.hours[1]
-    return [Math.min(...ranges.map((r) => minutesOfWall(r[0]))), Math.max(...ranges.map((r) => minutesOfWall(r[1])))]
-  }, [times])
+  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(new Date(), i)).map((day) => ({ key: dayKey(day), start: day.getTime() })), [])
+  const opening = useMemo(() => openingOf(times), [times])
 
   const freeOn = (key: string) => (times?.free ?? []).filter((x) => dayKey(new Date(x.start)) === key)
   const offered = days.filter((d) => freeOn(d.key).length && !leftOut.has(d.key))
-
-  function toggleDay(key: string) {
-    setLeftOut((was) => {
-      const next = new Set(was)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-  }
+  const toggleDay = (key: string) => setLeftOut((was) => toggled(was, key))
 
   function insert() {
     if (!offered.length || busy) return
@@ -99,14 +80,6 @@ export function Availability({
     else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) (e.preventDefault(), insert())
   }
 
-  const span = until - from
-  const onBar = (start: number, end: number, day: number) => {
-    const left = Math.max(0, ((start - day) / 60_000 - from) / span)
-    const right = Math.min(1, ((end - day) / 60_000 - from) / span)
-    return right > left ? { left: `${left * 100}%`, width: `${(right - left) * 100}%` } : null
-  }
-  const busyOnBar = (busy: Span, day: number) =>
-    busy.allDay ? (onDay({ start: busy.start, end: busy.end ?? busy.start }, new Date(day)) ? WHOLE_BAR : null) : onBar(Date.parse(busy.start), Date.parse(busy.end ?? busy.start), day)
   const title = copying ? t('Get a booking link') : t('Share availability')
 
   return (
@@ -147,11 +120,11 @@ export function Availability({
               <span className="availability-date">{dayText(new Date(d.start))}</span>
               <span className="availability-bar">
                 {free.map((x) => {
-                  const at = onBar(Date.parse(x.start), Date.parse(x.end), d.start)
+                  const at = onBar(opening, Date.parse(x.start), Date.parse(x.end), d.start)
                   return at && <i key={x.start} className="free" style={at} />
                 })}
                 {(times?.busy ?? []).map((b, i) => {
-                  const at = busyOnBar(b, d.start)
+                  const at = busyOnBar(opening, b, d.start)
                   return at && <i key={i} className="busy" style={at} />
                 })}
               </span>
@@ -181,7 +154,34 @@ export function Availability({
 
 const WHOLE_BAR = { left: 0, width: '100%' }
 
-const keptRange = (start: string, end: string) => t('{day}, {time}', { day: keptDay(new Date(start)), time: `${clock(new Date(start))} – ${clock(new Date(end))}` })
+type Opening = { from: number; until: number }
+
+function openingOf(times: FreeTimes | null): Opening {
+  const open = Object.values(times?.hours ?? {}).flat()
+  const ranges = open.length ? open : DEFAULTS.hours[1]
+  return { from: Math.min(...ranges.map((r) => minutesOfWall(r[0]))), until: Math.max(...ranges.map((r) => minutesOfWall(r[1]))) }
+}
+
+function onBar({ from, until }: Opening, start: number, end: number, day: number) {
+  const fraction = (at: number) => ((at - day) / 60_000 - from) / (until - from)
+  const [left, right] = [Math.max(0, fraction(start)), Math.min(1, fraction(end))]
+  return right > left ? { left: `${left * 100}%`, width: `${(right - left) * 100}%` } : null
+}
+
+function busyOnBar(opening: Opening, busy: Span, day: number) {
+  const end = busy.end ?? busy.start
+  if (busy.allDay) return onDay({ start: busy.start, end }, new Date(day)) ? WHOLE_BAR : null
+  return onBar(opening, Date.parse(busy.start), Date.parse(end), day)
+}
+
+function toggled<T>(set: Set<T>, item: T) {
+  const next = new Set(set)
+  if (next.has(item)) next.delete(item)
+  else next.add(item)
+  return next
+}
+
+const keptRange = (start: string, end: string) => t('{day}, {time}', { day: keptDay(new Date(start)), time: clockSpan(new Date(start), new Date(end)) })
 
 function bookingText(url: string, { bare, slots }: { bare: boolean; slots: { start: string; end: string }[] }) {
   const link = bare ? url : `${t('Pick a time that suits you:')} ${url}`

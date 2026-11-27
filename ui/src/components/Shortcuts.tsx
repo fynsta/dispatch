@@ -111,6 +111,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['calendar-yes', 'calendar-maybe', 'calendar-no'], phrase('Going: yes / maybe / no')],
       [['calendar-yes-quietly', 'calendar-maybe-quietly', 'calendar-no-quietly'], phrase('The same, without telling the organizer')],
       [['calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'], phrase('Day / week / month / agenda')],
+      [['calendar-taller', 'calendar-shorter'], phrase('Taller / shorter hours')],
       one('subscribe-calendar'),
     ],
   ],
@@ -177,19 +178,21 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
 
 type KeySet = { ways: string[][]; between: string }
 
+const or = () => t(' or ').trim()
+
 const written = (keys: string): KeySet => ({ ways: shown(t(keys)).split(' / ').map((key) => [key]), between: '/' })
 
+const stepsOf = (key: string) => shown(key).split(' ')
+
+function assigned(keymap: Keymap, ids: string[], then?: true): KeySet {
+  if (ids.length === 1) return { ways: (keymap[ids[0]] ?? []).map(stepsOf), between: or() }
+  const firsts = ids.map((id) => keymap[id]?.[0])
+  if (then) return { ways: firsts.every((key) => key !== undefined) ? [firsts.flatMap(stepsOf)] : [], between: '' }
+  return { ways: firsts.filter((key) => key !== undefined).map(stepsOf), between: '/' }
+}
+
 function keysOf(keymap: Keymap, [ids, , more]: Line): KeySet[] {
-  const steps = (key: string) => shown(key).split(' ')
-  const firsts = typeof ids === 'string' ? [] : ids.map((id) => keymap[id]?.[0])
-  const own: KeySet =
-    typeof ids === 'string'
-      ? written(ids)
-      : ids.length === 1
-        ? { ways: (keymap[ids[0]] ?? []).map(steps), between: t(' or ').trim() }
-        : more?.then
-          ? { ways: firsts.every((key) => key !== undefined) ? [firsts.flatMap(steps)] : [], between: '' }
-          : { ways: firsts.filter((key) => key !== undefined).map(steps), between: '/' }
+  const own = typeof ids === 'string' ? written(ids) : assigned(keymap, ids, more?.then)
   if (!own.ways.length) return []
   return more?.also ? [own, written(more.also)] : [own]
 }
@@ -209,7 +212,7 @@ function Caps({ sets }: { sets: KeySet[] }) {
     <span className="shortcuts-caps">
       {sets.map(({ ways, between }, s) => (
         <Fragment key={s}>
-          {s > 0 && gap(t(' or ').trim())}
+          {s > 0 && gap(or())}
           {ways.map((steps, i) => (
             <Fragment key={i}>
               {i > 0 && gap(between)}

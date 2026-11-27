@@ -191,7 +191,7 @@ export type Notifications = {
   vips?: string[]
 }
 /** Panel sizes: the sidebar's width, the list's width beside the reader or its height above it, and the person panel's and day panel's widths. */
-export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number; event?: number; tasks?: number }
+export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number; tasks?: number }
 /**
  * The result of importing a settings file: counts of settings, templates and followed feeds, the addresses of accounts
  * in the file that this Mac lacks (their part was skipped), and the resulting settings.

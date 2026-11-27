@@ -46,6 +46,7 @@ export default {
   'Next / previous event': 'Nächstes / vorheriges Ereignis',
   'Open / close an event': 'Ereignis öffnen / schließen',
   'Day / week / month / agenda': 'Tag / Woche / Monat / Agenda',
+  'Taller / shorter hours': 'Höhere / niedrigere Stunden',
   'Search for': 'Suchen nach',
   'From, also to: cc: subject:': 'Absender, auch to: cc: subject:',
   '"two words"': '"zwei Wörter"',

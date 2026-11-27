@@ -14,6 +14,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import { toClipboard } from '../clipboard'
 import { useWork } from '../useWork'
 import type { DuplicateGroup } from '../../../server/api/people.js'
+import { classes } from '../classes'
 
 type Contact = DuplicateGroup['records'][number]
 
@@ -156,7 +157,7 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
     const facts = [...r.addresses, ...r.details.phones.map((p) => p.value)]
     const fate = on ? t('Kept') : out ? t('Left as it is') : deleted.includes(r) ? t('Merged in and deleted') : t('Kept in sync')
     return (
-      <div key={r.id} className={['contact-merge-row', on && 'contact-merge-kept', out && 'contact-merge-out'].filter(Boolean).join(' ')} role="radio" aria-checked={on} onClick={() => setKeep(r.id)}>
+      <div key={r.id} className={classes('contact-merge-row', on && 'contact-merge-kept', out && 'contact-merge-out')} role="radio" aria-checked={on} onClick={() => setKeep(r.id)}>
         <Avatar person={{ name: r.name, address: r.addresses[0] ?? '' }} small />
         <span className="contact-merge-who">
           <strong>{name}</strong>

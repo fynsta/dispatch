@@ -40,6 +40,7 @@ import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
 import { addressedTo, ownBy } from '../../../server/text/addresses.ts'
 import type { Snippet } from '../../../server/api/settings.js'
 import type { VoiceState } from '../../../server/api/voice.js'
+import { classes } from '../classes'
 
 type Props = {
   draft: Draft
@@ -279,7 +280,7 @@ export function Composer(props: Props) {
   const backToText = () => body.current?.focus()
   return (
     <div ref={windowed ? undefined : fadesOut}className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
-      <div className={['composer', windowed && 'windowed', files.filesOver && 'taking-files'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
+      <div className={classes('composer', windowed && 'windowed', files.filesOver && 'taking-files')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
         {!windowed && <ComposerHead subject={draft.subject} onPopOut={onPopOut && popOut} onClose={close} />}
         <ComposerFields
           draft={draft}

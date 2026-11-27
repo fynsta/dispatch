@@ -63,7 +63,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     expect(await syncing.refreshNow(account.id)).toBe(true)
     expect(reading.lists().filter(mine).map((l) => [l.name, l.source])).toEqual([
       ['Reminders', account.id],
-      ['On this Mac', 'local'],
+      ['Tasks', 'local'],
     ])
     listId = ownList()
     expect(reading.all().map((t) => [t.title, t.due, t.important, Boolean(t.done)])).toEqual(

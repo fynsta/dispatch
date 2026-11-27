@@ -1,6 +1,7 @@
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react'
 import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { classes } from '../classes'
 
 const EDGE = 48
 
@@ -13,7 +14,7 @@ function scrollNearEdge(e: DragEvent<HTMLElement>) {
 
 export function SideNav({ label, foot, className, children, ...rest }: { label: string; foot?: ReactNode; children: ReactNode } & HTMLAttributes<HTMLElement>) {
   return (
-    <nav className={['sidebar', className].filter(Boolean).join(' ')} aria-label={label} {...rest}>
+    <nav className={classes('sidebar', className)} aria-label={label} {...rest}>
       <div className="sidebar-list" onDragOverCapture={scrollNearEdge}>
         {children}
       </div>
@@ -34,7 +35,7 @@ type ItemProps = {
 export function NavItem({ icon: Icon, label, count = 0, current, depth, color, after, className, style, ...rest }: ItemProps) {
   return (
     <button
-      className={['item', current && 'on', className].filter(Boolean).join(' ')}
+      className={classes('item', current && 'on', className)}
       aria-current={current || undefined}
       style={depth ? ({ ...style, '--depth': depth } as CSSProperties) : style}
       {...rest}
@@ -49,7 +50,7 @@ export function NavItem({ icon: Icon, label, count = 0, current, depth, color, a
 
 export function NavFolder({ name, open, onToggle, depth, row, className, children, ...rest }: { name: string; open: boolean; onToggle: () => void; depth?: number; row: ReactNode; children?: ReactNode } & HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={['nav-folder', className].filter(Boolean).join(' ')} style={depth ? ({ '--depth': depth } as CSSProperties) : undefined} {...rest}>
+    <div className={classes('nav-folder', className)} style={depth ? ({ '--depth': depth } as CSSProperties) : undefined} {...rest}>
       <button className="fold" aria-expanded={open} aria-label={open ? t('Fold {folder}', { folder: name }) : t('Unfold {folder}', { folder: name })} onClick={onToggle}>
         <ChevronRight size={12} className="chevron" />
       </button>
@@ -80,14 +81,14 @@ type GroupProps = {
 } & Omit<HTMLAttributes<HTMLElement>, 'title'>
 
 export const NavRows = ({ className, children, ...rest }: HTMLAttributes<HTMLElement>) => (
-  <section className={['sidebar-account', 'sidebar-flat', className].filter(Boolean).join(' ')} {...rest}>
+  <section className={classes('sidebar-account', 'sidebar-flat', className)} {...rest}>
     {children}
   </section>
 )
 
 export function NavGroup({ name, badge, open, onToggle, count = 0, title, actions, head, className, children, ...rest }: GroupProps) {
   return (
-    <section className={['sidebar-account', className].filter(Boolean).join(' ')} {...rest}>
+    <section className={classes('sidebar-account', className)} {...rest}>
       <div className="account-head" {...head}>
         <button className="toggle" aria-expanded={open} title={title} onClick={onToggle}>
           <ChevronRight size={13} className="chevron" />
