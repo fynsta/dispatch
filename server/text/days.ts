@@ -13,12 +13,14 @@ const NEAR = {
 const twelveHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12
 const CLOCK = { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' } as const
 
-export const clock = (date: Date, { locale }: InLocale) => date.toLocaleTimeString(locale(), CLOCK)
+// Intl spaces a range's dash with thin spaces and, in newer ICU, "AM" with a narrow no-break space, where the rest of Dispatch uses plain ones
+const plainSpaced = (text: string) => text.replace(/[\u2009\u202f]/g, ' ')
+
+export const clock = (date: Date, { locale }: InLocale) => plainSpaced(date.toLocaleTimeString(locale(), CLOCK))
 
 export const clockSpan = (from: Date, to: Date, { locale }: InLocale) =>
   from.toDateString() === to.toDateString()
-    // Intl spaces the range's dash with thin spaces, where the rest of Dispatch's spans use plain ones
-    ? new Intl.DateTimeFormat(locale(), CLOCK).formatRange(from, to).replaceAll(' ', ' ')
+    ? plainSpaced(new Intl.DateTimeFormat(locale(), CLOCK).formatRange(from, to))
     : `${clock(from, { locale })} – ${clock(to, { locale })}`
 
 export const yearOf = (date: Date, now: Date) => (date.getFullYear() === now.getFullYear() ? undefined : 'numeric')
