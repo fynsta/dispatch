@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newestFromOthers, sameMessage, threadsOf } from './threads'
+import { newestFromOthers, roughly, sameMessage, threadsOf } from './threads'
 import { idsNow, mailEntry } from '../list/entries'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
@@ -142,5 +142,14 @@ describe('sameMessage', () => {
     expect(sameMessage(own, { messageId: '<same@x>', accountId: 'a' })).toBe(true)
     expect(sameMessage(own, { messageId: '<same@x>', accountId: 'b' })).toBe(false)
     expect(sameMessage(own, { messageId: '<same@x>' })).toBe(true)
+  })
+})
+
+describe('roughly', () => {
+  it('rounds counts past a thousand down to two digits', () => {
+    expect(roughly(999)).toBe('999')
+    expect(roughly(1000)).toBe('1,000')
+    expect(roughly(10626)).toBe('10,000+')
+    expect(roughly(254300)).toBe('250,000+')
   })
 })

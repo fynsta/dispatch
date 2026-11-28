@@ -22,6 +22,13 @@ export const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.da
 
 export const many = (list: Thread[]) => list.length.toLocaleString(locale())
 
+export function roughly(count: number) {
+  if (count < 1000) return count.toLocaleString(locale())
+  const step = 10 ** (String(count).length - 2)
+  const floored = Math.floor(count / step) * step
+  return `${floored.toLocaleString(locale())}${floored < count ? '+' : ''}`
+}
+
 export const subjectOf = (subject: string | null | undefined) => subject || t('(no subject)')
 
 export const conversationsName = (list: Thread[]) => (list.length === 1 ? subjectOf(list[0].subject) : t('{n} conversations', { n: list.length }))

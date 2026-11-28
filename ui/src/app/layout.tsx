@@ -1,7 +1,8 @@
 import { classes } from '../classes'
 import { ArrowLeft, ArrowRight, Bell,BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
+import { roughly } from '../mail/threads'
 import { blurFocused } from '../focusBack'
 import { SCOPE_PLACEHOLDERS } from '../search/results'
 import { focusedWindow } from '../api'
@@ -277,7 +278,7 @@ function stepThroughList(scope: AppLayoutScope) {
   const { index, threads, unloaded, step, hasMore } = scope.list
   return (
     <>
-      <span className="position">{t('{n} of {total}', { n: index + 1, total: threads.length + unloaded })}</span>
+      <span className="position">{t('{n} of {total}', { n: (index + 1).toLocaleString(locale()), total: roughly(threads.length + unloaded) })}</span>
       <Action icon={<ChevronUp size={18} />} label={t('Previous')} keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
       <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1 && !hasMore} onClick={() => step(1)} />
     </>
