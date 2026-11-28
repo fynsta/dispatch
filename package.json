@@ -114,6 +114,7 @@
     "productName": "Dispatch",
     "asarUnpack": [
       "server/cli.ts",
+      "server/accounts/sending.ts",
       "server/mail/listed.ts",
       "server/net/serverCall.ts",
       "server/system/dispatchLinks.ts",
