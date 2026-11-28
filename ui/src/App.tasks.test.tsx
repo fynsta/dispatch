@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
 import { dragTo, firstShown } from '../../test/app'
 import { App } from './App'
+import { thisWeekend } from './times'
 import type { Task } from '../../server/api/tasks.js'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -437,7 +438,8 @@ describe('a task’s menu', () => {
     const row = [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('passport'))!
     fireEvent.contextMenu(row, { clientX: 40, clientY: 80 })
     expect(picked()).toBe('Make the passport appointment')
-    expect(items()).toEqual(['DoneE', 'Tomorrow', 'This weekend', 'Next week', 'Another day…H', 'Remind…⇧H', 'Repeat…R', 'UnstarS', 'Move to another list…V', 'Delete#'])
+    const weekend = thisWeekend(new Date()) ? ['This weekend'] : []
+    expect(items()).toEqual(['DoneE', 'Tomorrow', ...weekend, 'Next week', 'Another day…H', 'Remind…⇧H', 'Repeat…R', 'UnstarS', 'Move to another list…V', 'Delete#'])
     fireEvent.click(screen.getByRole('menuitem', { name: /Delete/ }))
     await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE' && c.path === 'tasks/t22')).toBe(true))
     expect(document.querySelector('.context-menu')).toBeNull()

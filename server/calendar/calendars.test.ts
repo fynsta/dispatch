@@ -1398,7 +1398,7 @@ describe('writing to an account’s calendar', () => {
         '/cal/home/Dentist.ics',
         dentist.start,
         expect.anything(),
-        { repeat: expect.stringMatching(/^FREQ=MONTHLY;UNTIL=20991231T\d{6}Z$/) },
+        { repeat: expect.stringMatching(/^FREQ=MONTHLY;UNTIL=20991231T\d{6}Z(;BYMONTHDAY=(-1|[\d,]+;BYSETPOS=-1))?$/) },
         'all',
       ],
     ])
