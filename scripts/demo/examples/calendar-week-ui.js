@@ -11,7 +11,7 @@ async ({ sleep, until, $, say, press, keydown, click, shot }) => {
     const anchor = event(name).getBoundingClientRect()
     return `${popover().dataset.side}, covers it: ${card.left < anchor.right && card.right > anchor.left}`
   }
-  const sidebarRows = () => [...document.querySelectorAll('nav[aria-label="Calendar"] :is(.account-head .name, button.item .name)')].map((n) => n.textContent.trim())
+  const sidebarRows = () => [...document.querySelectorAll('nav[aria-label="Calendar"] :is(.nav-group-head .name, button.item .name)')].map((n) => n.textContent.trim())
 
   await press('G C', () => (key('g'), key('c')))
   await until('the week', () => event('Q4 planning'), 15000)

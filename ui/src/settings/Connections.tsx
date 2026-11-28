@@ -1,7 +1,7 @@
 import { CircleAlert, RotateCw, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { accountName } from '../../../server/accounts/names.ts'
-import { AccountBadge } from '../components/AccountBadge'
+import { AccountMark } from '../components/AccountMark'
 import { Action } from '../components/Action'
 import { Confirm } from '../components/Confirm'
 import { t } from '../i18n'
@@ -9,7 +9,7 @@ import type { Account } from '../../../server/api/accounts.js'
 
 export const AccountTitle = ({ account }: { account: Account }) => (
   <>
-    <AccountBadge account={account} /> {accountName(account)}
+    <AccountMark account={account} /> {accountName(account)}
   </>
 )
 
@@ -53,9 +53,3 @@ export function SourceRow({ mark, name, url, error, status, busy, disabled, refr
     </div>
   )
 }
-
-export const LineSwitch = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) => (
-  <span className="switch">
-    <input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
-  </span>
-)

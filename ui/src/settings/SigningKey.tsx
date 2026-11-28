@@ -37,7 +37,7 @@ export function FilePassword({ label, add, busy, onAdd, onCancel }: { label: str
         <span>{label}</span>
         <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <div className="mailbox-buttons">
+      <div className="settings-buttons">
         <button type="submit" className="primary" disabled={busy}>
           {add}
         </button>

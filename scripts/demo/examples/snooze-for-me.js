@@ -3,8 +3,8 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click }) => {
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const folderOf = (address, name) => {
-    const section = [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head')?.textContent.includes(address))
-    return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
+    const section = [...document.querySelectorAll('.nav-group')].find((s) => s.querySelector('.nav-group-head')?.textContent.includes(address))
+    return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.nav-group-head') && b.textContent.trim().startsWith(name))
   }
   await until('the inbox', () => subjects().length >= 1)
   await sleep(800)

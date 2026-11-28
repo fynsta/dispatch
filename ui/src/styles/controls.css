@@ -61,7 +61,7 @@
   margin-top: var(--s2);
 }
 
-.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .big), select, textarea) {
+.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .account-email-field), select, textarea) {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line);
@@ -74,7 +74,7 @@
   transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
 }
 
-.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .big), select) {
+.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .account-email-field), select) {
   height: 36px;
   padding: 0 var(--s3);
 }
@@ -123,6 +123,11 @@
 .settings-body .choice :is([role='radio'], [role='checkbox']) {
   height: 30px;
   padding: 0 var(--s3);
+}
+
+.icon-choice {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .settings-body input:is([type='checkbox']:not([role='switch']), [type='radio']) {
@@ -808,4 +813,17 @@
   color: var(--fg);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 600;
+  margin-right: 10px;
+}
+
+.back:hover {
+  color: var(--fg);
 }

@@ -15,7 +15,7 @@ async ({ sleep, until, $, say, press, keydown, click, row }) => {
   await until('the next mail', () => !$('.invite'), 30000)
   await say('Yes answers it in the calendar, which tells Dorian, and the mail is done', 3000)
 
-  await click([...document.querySelectorAll('.sidebar-account button')].find((b) => b.textContent.trim().startsWith('Done')))
+  await click([...document.querySelectorAll('.nav-group button')].find((b) => b.textContent.trim().startsWith('Done')))
   await until('Done', () => row(/Team Weekly/))
   await click(row(/Team Weekly/))
   await until('the answer', () => /You said yes/.test(card()), 30000)

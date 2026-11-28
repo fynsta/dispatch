@@ -88,7 +88,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'open-out':
     case 'fold-in':
       if ((openThread && !besideList) || (scope.data.settings.appearance?.listing ?? 'row') !== 'messages' || !threads[index]) return false
-      openedOut.toggle(threads[index], id === 'open-out')
+      openedOut.onToggle(threads[index], id === 'open-out')
       return true
     case 'menu': {
       const at = openThread ? threads.findIndex((thread) => thread.id === openThread.id) : index

@@ -125,8 +125,36 @@
   font-size: var(--text);
 }
 
+.feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
 .address-book-form .feed-actions {
   margin-top: var(--s1);
+}
+
+.settings-file-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-left: auto;
+}
+
+:is(.feed-actions, .settings-file-actions) a.ghost {
+  color: inherit;
+  text-decoration: none;
+}
+
+.imported {
+  margin-top: var(--s4);
+  line-height: 1.55;
+}
+
+.imported ul {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
 }
 
 .connections .settings-card > .address-book-form {

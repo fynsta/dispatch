@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { classes } from './classes'
+import type { SidebarOrder } from '../../server/api/settings.js'
 
 export type Spot = { group: string; key: string }
 
@@ -86,6 +87,30 @@ export function useReorder<S extends Spot>(onMove: (from: S, to: S, after: boole
     headed: (at: S) => ({ ...target(at), className: marked(at), head: handle(at) }),
   }
 }
+
+export function useDropInto(dropEffect: 'move' | 'copy' = 'move') {
+  const [into, setInto] = useState<string | null>(null)
+  return (key: string, fits: () => boolean, onDrop: () => void) => ({
+    className: into === key ? 'drop-into' : undefined,
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!fits()) return setInto(null)
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = dropEffect
+      if (into !== key) setInto(key)
+    },
+    onDragLeave: (e: DragEvent<HTMLElement>) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setInto((at) => (at === key ? null : at)),
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      if (!fits()) return
+      e.preventDefault()
+      e.stopPropagation()
+      setInto(null)
+      onDrop()
+    },
+  })
+}
+
+export type OrderName = keyof SidebarOrder | 'accounts'
 
 export type Named<N extends string> = Spot & { name: N }
 export const spotIn = <N extends string>(name: N, among: string, key: string): Named<N> => ({ group: `${name} ${among}`, key, name })

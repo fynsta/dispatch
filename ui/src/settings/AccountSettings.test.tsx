@@ -54,7 +54,15 @@ describe('AccountSettings', () => {
     fireEvent.change(screen.getByLabelText('Name in Dispatch'), { target: { value: 'LAUNCH' } })
     expect(screen.getByRole('heading', { name: 'LAUNCH' })).toBeInTheDocument()
     expect(screen.getByText('me@work.org · Microsoft')).toBeInTheDocument()
-    expect(document.querySelector('.badge')).toHaveTextContent('L')
+  })
+
+  it('marks the account with the icon picked, guessed until then', () => {
+    const { unmount, onSave } = setup()
+    expect(screen.getByRole('radio', { name: 'Work' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('radio', { name: 'Rocket' }))
+    expect(screen.getByRole('radio', { name: 'Rocket' })).toHaveAttribute('aria-checked', 'true')
+    unmount()
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ account: { pictogram: 'rocket' }, signature: undefined })
   })
 
   it('saves only what changed, trimmed, as it closes', () => {

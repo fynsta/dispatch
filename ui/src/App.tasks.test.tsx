@@ -708,22 +708,23 @@ describe('managing task lists', () => {
     server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
     await openTasks(server)
     const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
-    const heads = [...sidebar.querySelectorAll('.sidebar-account')].map((g) => [g.querySelector('.account-head .name')?.textContent ?? null, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
+    const heads = [...sidebar.querySelectorAll('.nav-group')].map((g) => [g.querySelector('.nav-group-head .name')?.textContent ?? null, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
     expect(heads).toEqual([
       ['me@example.com', 'Reminders'],
       ['On this Mac', 'Tasks'],
     ])
   })
 
-  it('orders the lists among those beside them, and their groups, by dragging, and the calendar lists them so too', async () => {
+  it('orders the lists among those beside them, and the accounts, by dragging, and the calendar and Mail list them so too', async () => {
     const server = withTasks()
+    server.accounts.push(account('a2', 'me@work.org', 'Work'))
     const local = server.taskLists[0]
-    server.taskLists.unshift({ ...local, id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders' })
+    server.taskLists.unshift({ ...local, id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders' }, { ...local, id: 'office', source: 'a2', kind: 'caldav', name: 'Office' })
     server.taskLists.push({ ...local, id: 'local:2', name: 'Errands' }, { ...local, id: 'local:3', name: 'Groceries' })
     await openTasks(server)
     const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
     const row = (name: string) => [...sidebar.querySelectorAll<HTMLElement>('.item')].find((b) => b.querySelector('.name')?.textContent === name)!
-    const listed = () => [...sidebar.querySelectorAll('.sidebar-account')].map((g) => [g.querySelector('.account-head .name')?.textContent, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
+    const listed = () => [...sidebar.querySelectorAll('.nav-group')].map((g) => [g.querySelector('.nav-group-head .name')?.textContent, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
 
     fireEvent.dragStart(row('Groceries'))
     dragTo('dragover', row('Reminders'), 0)
@@ -733,19 +734,26 @@ describe('managing task lists', () => {
     dragTo('drop', row('Tasks'), 0)
     expect(listed()).toEqual([
       ['me@example.com', 'Reminders'],
+      ['me@work.org', 'Office'],
       ['On this Mac', 'Groceries', 'Tasks', 'Errands'],
     ])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { taskLists: ['work', 'local:3', 'local', 'local:2'] } } })
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { taskLists: ['work', 'office', 'local:3', 'local', 'local:2'] } } })
 
-    const groupsHeld = () => [...sidebar.querySelectorAll<HTMLElement>('.sidebar-account')]
-    fireEvent.dragStart(groupsHeld()[1].querySelector('.account-head')!)
+    const groupsHeld = () => [...sidebar.querySelectorAll<HTMLElement>('.nav-group')]
+    fireEvent.dragStart(groupsHeld()[2].querySelector('.nav-group-head')!)
+    dragTo('dragover', groupsHeld()[0], 0)
+    expect(groupsHeld()[0]).not.toHaveClass('drop-before')
+    fireEvent.dragStart(groupsHeld()[1].querySelector('.nav-group-head')!)
     dragTo('dragover', groupsHeld()[0], 0)
     dragTo('drop', groupsHeld()[0], 0)
-    expect(listed().map(([head]) => head)).toEqual(['On this Mac', 'me@example.com'])
+    expect(listed().map(([head]) => head)).toEqual(['me@work.org', 'me@example.com', 'On this Mac'])
+    expect(server.requests('POST settings').at(-1)!.body.sidebar.accounts).toEqual(['a2', 'a1'])
 
     go('c')
     const calendar = await screen.findByRole('navigation', { name: 'Calendar' })
-    expect([...calendar.querySelectorAll('.sidebar-check-round')].map((dot) => dot.closest('.item')!.querySelector('.name')!.textContent)).toEqual(['Reminders', 'Groceries', 'Tasks', 'Errands'])
+    expect([...calendar.querySelectorAll('.sidebar-check-round')].map((dot) => dot.closest('.item')!.querySelector('.name')!.textContent)).toEqual(['Office', 'Reminders', 'Groceries', 'Tasks', 'Errands'])
+    go('i')
+    await waitFor(() => expect([...document.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
   })
 })
 

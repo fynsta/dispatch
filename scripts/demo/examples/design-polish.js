@@ -27,7 +27,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await say('In Tasks', 1000)
   await press('G K', () => (key('g'), key('k')))
   await sleep(1500)
-  const lists = () => [...document.querySelectorAll('nav[aria-label=Tasks] .sidebar-account')].map((g) => `${g.querySelector('.account-head .name')?.textContent ?? '–'}: ${[...g.querySelectorAll('.item .name')].map((n) => n.textContent).join(', ')}`)
+  const lists = () => [...document.querySelectorAll('nav[aria-label=Tasks] .nav-group')].map((g) => `${g.querySelector('.nav-group-head .name')?.textContent ?? '–'}: ${[...g.querySelectorAll('.item .name')].map((n) => n.textContent).join(', ')}`)
   seen.push(`tasks sidebar: ${lists().join(' / ')}`)
   await pointAt($('.sidebar-flat .item'))
   await say('The list on this Mac is one row, without a head of the same name', 2400)

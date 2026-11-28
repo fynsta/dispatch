@@ -136,6 +136,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   from an account into calendars, tasks and contacts is at the top of `server/`: `allowed.ts` shows what an account
   allows besides mail, `removing.ts` removes one; what an account's mail adds to it is in `mail/`. `apis.ts` is every
   request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
+  `pictograms.ts` lists the pictograms an account can show and which one it gets until one is picked.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking (`answerWords.ts` says guests' answers, for
   cards and notifications; `bookingSettings.ts` keeps Settings →
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are
@@ -236,7 +237,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   what the app may draw a first page of, and which files the window shows itself) (a message's row of them above
   its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), `VideoPlayer.tsx` the
   video player of both the file viewer and mail frames (`playersIn`), the switches and choices settings are made of (`Controls.tsx`),
-  the icon buttons of every toolbar (`Action.tsx`), the head of every section, which drops buttons into ⋯ as room runs short (`Toolbar.tsx`, on `More.tsx`'s `fitRow`), an account's initial on its color (`AccountBadge.tsx`), the suggestions under a field as it is typed in (`Suggestions.tsx`), a day picked from a month (`DatePicker.tsx`), and where a card goes beside what it is about (`beside.ts`).
+  the icon buttons of every toolbar (`Action.tsx`), the head of every section, which drops buttons into ⋯ as room runs short (`Toolbar.tsx`, on `More.tsx`'s `fitRow`), an account's pictogram in its color (`AccountMark.tsx`), the suggestions under a field as it is typed in (`Suggestions.tsx`), a day picked from a month (`DatePicker.tsx`), and where a card goes beside what it is about (`beside.ts`).
   At the top of `ui/src/`: `classes.ts` joins an element's class names, `useCalled.ts` calls a route from an effect, dropping answers that come too late; `useMeasured.ts` measures an element as it resizes;
   `useFilePicker.tsx` opens the system's file picker; `placing.ts` picks the calendar or task list something new goes in, and gives one's color;
   `typedTimes.ts` reads typed times (a time, a new event's or task's line, a repeat), `times.ts` writes dates and lengths of time and offers the usual times, `weekStart.ts` the day weeks start on, `dates.ts` the clock in another time zone, `sizes.ts` a file's size; `clipboard.ts` copies, and a Copy button's state (`useCopied`); `files.ts` reads a picked or

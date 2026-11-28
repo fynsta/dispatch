@@ -1,9 +1,9 @@
 import { AtSign, Bell, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
-import { LineSwitch, SourceRow } from './Connections'
+import { SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
-import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
+import { CardEmpty, Choice, Group, Switch, UnlabelledSwitch } from '../components/Controls'
 import { t } from '../i18n'
 import { mac } from '../platform'
 import type { SectionEntry } from './sections'
@@ -77,7 +77,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           {accounts.map((a) => (
             <div key={a.id} className="source-row">
               <span className="source-about">{a.email}</span>
-              <LineSwitch label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
+              <UnlabelledSwitch label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
             </div>
           ))}
         </Group>

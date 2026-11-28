@@ -33,7 +33,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, rightClic
   await press('↵', () => keydown($('.palette input'), 'Enter'))
   await sleep(1000)
   seen.push(`sidebar: ${sidebarRows().join(' | ')}`)
-  await rightClick(await until('the Recent heading', () => [...document.querySelectorAll('nav.sidebar .account-head')].find((h) => h.textContent.includes('Recent'))))
+  await rightClick(await until('the Recent heading', () => [...document.querySelectorAll('nav.sidebar .nav-group-head')].find((h) => h.textContent.includes('Recent'))))
   seen.push(`recent heading menu: ${menu().join(' | ')}`)
   await sleep(1200)
   await click(menuItem('Clear recent searches'))

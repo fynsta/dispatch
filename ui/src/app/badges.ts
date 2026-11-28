@@ -4,13 +4,14 @@ import { t, tn } from '../i18n'
 import { dueCount, late, topLevel } from '../tasks/tasks'
 import type { AppScope } from './scope'
 import type { Badge } from '../components/Rail'
+import { totalOf } from '../mail/searches'
 import type { SectionId } from '../../../server/sections.ts'
 
 export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar' | 'outboxOps'>): Partial<Record<SectionId, Badge>> {
   const { unread, feedUnread, outbox } = scope.data
   const tasks = scope.tasks.taskData?.tasks ?? []
   const badges: Partial<Record<SectionId, Badge>> = {}
-  const unreadMail = Object.values(unread).reduce((sum, n) => sum + n, 0)
+  const unreadMail = totalOf(unread)
   const mailOffline = outbox.offline.length > 0
   const unfetchedCalendars = scope.calendar.calendars.filter((c) => !c.hidden && c.error).length
   const tryAgain = {

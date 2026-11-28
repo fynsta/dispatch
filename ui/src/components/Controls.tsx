@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { useMeasured } from '../useMeasured'
 
@@ -7,23 +7,33 @@ const asMenu = (options: [unknown, string][]) => options.length > 5 || options.r
 
 type Choosing<T> = { value: T; options: [T, string][]; onChange: (value: T) => void }
 
-export function Choice<T extends string | number>({ label, value, options, onChange }: Choosing<T> & { label: string }) {
+function Labelled({ label, className = 'stacked', children }: { label: string; className?: string; children: (labelId: string) => ReactNode }) {
   const id = useId()
   return (
-    <div className="stacked inline">
+    <div className={className}>
       <span id={id}>{label}</span>
-      {asMenu(options) ? (
-        <select aria-labelledby={id} value={options.findIndex(([option]) => option === value)} onChange={(e) => onChange(options[Number(e.target.value)][0])}>
-          {options.map(([option, text], i) => (
-            <option key={option} value={i}>
-              {text}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <ChoiceButtons labelledBy={id} value={value} options={options} onChange={onChange} />
-      )}
+      {children(id)}
     </div>
+  )
+}
+
+export function Choice<T extends string | number>({ label, value, options, onChange }: Choosing<T> & { label: string }) {
+  return (
+    <Labelled label={label} className="stacked inline">
+      {(id) =>
+        asMenu(options) ? (
+          <select aria-labelledby={id} value={options.findIndex(([option]) => option === value)} onChange={(e) => onChange(options[Number(e.target.value)][0])}>
+            {options.map(([option, text], i) => (
+              <option key={option} value={i}>
+                {text}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <ChoiceButtons labelledBy={id} value={value} options={options} onChange={onChange} />
+        )
+      }
+    </Labelled>
   )
 }
 
@@ -54,37 +64,56 @@ export function ChoiceButtons<T extends string | number>({ label, labelledBy, va
 }
 
 export function ChoiceToggles<T extends string | number>({ label, checked, options, onToggle }: { label: string; checked: T[]; options: [T, string][]; onToggle: (value: T) => void }) {
-  const id = useId()
   return (
-    <div className="stacked">
-      <span id={id}>{label}</span>
-      <div className="choice" role="group" aria-labelledby={id}>
-        {options.map(([option, text]) => (
-          <button key={option} type="button" role="checkbox" aria-checked={checked.includes(option)} data-label={text} onClick={() => onToggle(option)}>
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
+    <Labelled label={label}>
+      {(id) => (
+        <div className="choice" role="group" aria-labelledby={id}>
+          {options.map(([option, text]) => (
+            <button key={option} type="button" role="checkbox" aria-checked={checked.includes(option)} data-label={text} onClick={() => onToggle(option)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+    </Labelled>
   )
 }
 
-export function PictureChoice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string, ReactNode][]; onChange: (value: T) => void }) {
-  const id = useId()
+type Picking<T> = { label: string; value: T; options: [T, string, ReactNode][]; onChange: (value: T) => void }
+
+function RadioChoice<T extends string | number>({ label, value, options, onChange, className, style }: Omit<Picking<T>, 'options'> & { options: [T, ReactNode, string?][]; className: string; style?: CSSProperties }) {
   return (
-    <div className="stacked pictured">
-      <span id={id}>{label}</span>
-      <div className="pictures" role="radiogroup" aria-labelledby={id}>
-        {options.map(([option, text, picture]) => (
-          <button key={option} type="button" role="radio" aria-checked={option === value} onClick={() => onChange(option)}>
-            {picture}
-            <span>{text}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <Labelled label={label}>
+      {(id) => (
+        <div className={className} role="radiogroup" aria-labelledby={id} style={style}>
+          {options.map(([option, content, name]) => (
+            <button key={option} type="button" role="radio" aria-checked={option === value} aria-label={name} title={name} onClick={() => onChange(option)}>
+              {content}
+            </button>
+          ))}
+        </div>
+      )}
+    </Labelled>
   )
 }
+
+export const PictureChoice = <T extends string>({ options, ...rest }: Picking<T>) => (
+  <RadioChoice
+    {...rest}
+    className="pictures"
+    options={options.map(([option, text, picture]) => [
+      option,
+      <>
+        {picture}
+        <span>{text}</span>
+      </>,
+    ])}
+  />
+)
+
+export const IconChoice = <T extends string | number>({ options, className, ...rest }: Picking<T> & { className: string; style?: CSSProperties }) => (
+  <RadioChoice {...rest} className={`icon-choice ${className}`} options={options.map(([option, name, icon]) => [option, icon, name])} />
+)
 
 export function Switch({ label, note, checked, disabled, onChange }: { label: string; note?: ReactNode; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return (
@@ -95,6 +124,12 @@ export function Switch({ label, note, checked, disabled, onChange }: { label: st
     </label>
   )
 }
+
+export const UnlabelledSwitch = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) => (
+  <span className="switch">
+    <input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
+  </span>
+)
 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
 

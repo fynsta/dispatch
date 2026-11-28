@@ -1,0 +1,111 @@
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: 0 1 360px;
+  min-width: 160px;
+  padding: 0 6px 0 var(--s3);
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+  -webkit-app-region: no-drag;
+}
+
+.search-field:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+}
+
+.search-saved {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--raised);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.search-saved [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding: 6px var(--s3);
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted);
+  cursor: default;
+}
+
+.search-saved [role='option'].on {
+  background: var(--selected);
+}
+
+.search-saved [role='option'] > svg {
+  flex: none;
+}
+
+.search-saved .name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.search-saved .search-head {
+  padding: var(--s2) var(--s3) 2px;
+  color: var(--muted);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.search-saved .term {
+  flex: none;
+  color: var(--fg);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.search-saved .hint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search-saved .when {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.85em;
+}
+
+.search-saved .query.recent {
+  color: var(--fg);
+}
+
+.search-saved .query {
+  overflow: hidden;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.85em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

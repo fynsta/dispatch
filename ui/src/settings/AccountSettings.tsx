@@ -4,23 +4,24 @@ import { AllowAccess, Permissions } from './Access'
 import { useSavedOnClose } from './useSavedOnClose'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
-import { COLORS, hueOf } from '../../../server/colors.ts'
+import { accountColor, accountHue, COLORS, hexOfHue } from '../../../server/colors.ts'
+import { accountPictogram, PICTOGRAMS, type PictogramId } from '../../../server/accounts/pictograms.ts'
 import { call } from '../api'
-import { ACCOUNT_KINDS, accountName, shortName } from '../../../server/accounts/names.ts'
+import { ACCOUNT_KINDS, accountDetail, accountName, shortName } from '../../../server/accounts/names.ts'
 import { Confirm } from '../components/Confirm'
-import { Group, Hint } from '../components/Controls'
+import { Group, Hint, IconChoice } from '../components/Controls'
 import { t } from '../i18n'
-import { AccountBadge } from '../components/AccountBadge'
+import { AccountMark, Pictogram } from '../components/AccountMark'
 import { useWork } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 
-type Fields = { label: string; name: string; color: number; signature: string }
-export type AccountChanges = { account: Partial<Pick<Account, 'label' | 'name' | 'color'>>; signature?: string }
+const ACCOUNT_FIELDS = ['label', 'name', 'color', 'pictogram'] as const
+type Fields = { label: string; name: string; color: number; pictogram: PictogramId; signature: string }
+export type AccountChanges = { account: Partial<Pick<Account, (typeof ACCOUNT_FIELDS)[number]>>; signature?: string }
 
-function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Account; accounts: Account[]; onChanged: () => void; onOpen?: (id: string) => void }) {
+function SharedMailboxes({ account, shared, onChanged, onOpen }: { account: Account; shared: Account[]; onChanged: () => void; onOpen?: (id: string) => void }) {
   const [address, setAddress] = useState('')
   const { busy: adding, failure, setError, run } = useWork(onChanged)
-  const shared = accounts.filter((a) => a.via === account.id)
   const needsAccess = Boolean(failure?.error.access)
   const error = needsAccess ? null : failure?.error.message
 
@@ -38,8 +39,8 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
         <ul className="shared-mailboxes">
           {shared.map((a) => (
             <li key={a.id}>
-              <button type="button" className="account-row" disabled={!onOpen} onClick={() => onOpen?.(a.id)} aria-label={t('Settings for {name}', { name: accountName(a) })}>
-                <AccountBadge account={a} />
+              <button type="button" className="shared-mailbox-row" disabled={!onOpen} onClick={() => onOpen?.(a.id)} aria-label={t('Settings for {name}', { name: accountName(a) })}>
+                <AccountMark account={a} />
                 <span className="shared-name">{accountName(a)}</span>
                 {onOpen && <ChevronRight size={15} className="chevron" />}
               </button>
@@ -97,21 +98,18 @@ export function AccountSettings({
 }) {
   const through = account.via ? accounts.find((a) => a.id === account.via) : undefined
   const shared = accounts.filter((a) => a.via === account.id)
-  const initial: Fields = { label: account.label ?? '', name: account.name, color: hueOf(account), signature }
+  const initial: Fields = { label: account.label ?? '', name: account.name, color: accountHue(account), pictogram: accountPictogram(account), signature }
   const [fields, setFields] = useState(initial)
   const [removing, setRemoving] = useState(false)
   const removed = useRef(false)
   useSavedOnClose(fields, (f) => ({ ...f, label: f.label.trim(), name: f.name.trim() }), (after) => {
     if (removed.current) return
-    const changes: AccountChanges['account'] = {}
-    if (after.label !== initial.label) changes.label = after.label
-    if (after.name !== initial.name) changes.name = after.name
-    if (after.color !== initial.color) changes.color = after.color
-    onSave({ account: changes, ...(after.signature !== initial.signature && { signature: after.signature }) })
+    const changed = Object.fromEntries(ACCOUNT_FIELDS.filter((field) => after[field] !== initial[field]).map((field) => [field, after[field]])) as AccountChanges['account']
+    onSave({ account: changed, ...(after.signature !== initial.signature && { signature: after.signature }) })
   })
 
   const set = (change: Partial<Fields>) => setFields((f) => ({ ...f, ...change }))
-  const shown = { ...account, label: fields.label.trim(), color: fields.color }
+  const shown = { ...account, label: fields.label.trim(), color: fields.color, pictogram: fields.pictogram }
 
   function remove() {
     removed.current = true
@@ -121,13 +119,10 @@ export function AccountSettings({
   return (
     <div className="account-settings">
       <div className="account-title">
-        <AccountBadge account={shown} large />
+        <AccountMark account={shown} large />
         <div>
           <h2>{accountName(shown)}</h2>
-          <div className="muted small">
-            {shown.label ? `${account.email} · ` : ''}
-            {account.via ? t('Shared mailbox, through {address}', { address: through?.email ?? '' }) : ACCOUNT_KINDS[account.kind]}
-          </div>
+          <div className="muted small">{accountDetail(shown, account.via ? t('Shared mailbox, through {address}', { address: through?.email ?? '' }) : ACCOUNT_KINDS[account.kind])}</div>
         </div>
       </div>
 
@@ -136,26 +131,21 @@ export function AccountSettings({
           <span>{t('Name in Dispatch')}</span>
           <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
         </label>
-        <div className="stacked">
-          <span id="account-color">{t('Color')}</span>
-          <div className="swatches" role="radiogroup" aria-labelledby="account-color">
-            {COLORS.map((c) => (
-              <button
-                key={c.hue}
-                type="button"
-                role="radio"
-                aria-checked={fields.color === c.hue}
-                aria-label={t(c.name)}
-                title={t(c.name)}
-                className="swatch"
-                style={{ '--hue': c.hue } as CSSProperties}
-                onClick={() => set({ color: c.hue })}
-              >
-                {fields.color === c.hue && <Check size={13} strokeWidth={3} />}
-              </button>
-            ))}
-          </div>
-        </div>
+        <IconChoice
+          label={t('Color')}
+          className="account-colors"
+          value={fields.color}
+          options={COLORS.map((c) => [c.hue, t(c.name), <span style={{ background: hexOfHue(c.hue) }}>{fields.color === c.hue && <Check size={13} strokeWidth={3} />}</span>])}
+          onChange={(color) => set({ color })}
+        />
+        <IconChoice
+          label={t('Icon')}
+          className="account-icons"
+          style={{ '--mark': accountColor(shown) } as CSSProperties}
+          value={fields.pictogram}
+          options={PICTOGRAMS.map((p) => [p.id, t(p.name), <Pictogram id={p.id} />])}
+          onChange={(pictogram) => set({ pictogram })}
+        />
         <label className="stacked">
           <span>{t('Your name, as recipients see it')}</span>
           <input value={fields.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('None, just the address')} />
@@ -168,7 +158,7 @@ export function AccountSettings({
 
       {onMailbox && (
         <Group title={t('With the mail on the server')}>
-          <div className="mailbox-buttons">
+          <div className="settings-buttons">
             {!account.via && (
               <button type="button" className="ghost" onClick={() => onMailbox('autoreply')}>
                 {t('Auto-reply…')}
@@ -204,7 +194,7 @@ export function AccountSettings({
         </div>
       </Group>
 
-      {account.kind === 'microsoft' && !account.via && onChanged && <SharedMailboxes account={account} accounts={accounts} onChanged={onChanged} onOpen={onOpen} />}
+      {account.kind === 'microsoft' && !account.via && onChanged && <SharedMailboxes account={account} shared={shared} onChanged={onChanged} onOpen={onOpen} />}
 
       <div className="danger-zone">
         <button type="button" className="ghost danger" onClick={() => setRemoving(true)}>

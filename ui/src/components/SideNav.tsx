@@ -60,17 +60,25 @@ export function NavFolder({ name, open, onToggle, depth, row, className, childre
   )
 }
 
-export const ColorDot =({ color }: { color: string }) => <span className="sidebar-dot" style={{ background: color }} aria-hidden />
+export const ColorDot = ({ color }: { color: string }) => <span className="sidebar-dot" style={{ background: color }} aria-hidden />
 
-export const CheckDot = ({ color, on, round }: { color: string; on: boolean; round?: boolean }) => (
-  <span className={round ? 'sidebar-check sidebar-check-round' : 'sidebar-check'} style={{ '--check': color } as CSSProperties} data-on={on || undefined} aria-hidden>
+export const CheckDot = ({ color, on, className }: { color: string; on: boolean; className?: string }) => (
+  <span className={classes('sidebar-check', className)} style={{ '--check': color } as CSSProperties} data-on={on || undefined} aria-hidden>
     {on && <Check size={10} strokeWidth={3} />}
   </span>
 )
 
+export const folding = (collapsed: string[], onCollapse: (id: string) => void) => (id: string) => ({ open: !collapsed.includes(id), onToggle: () => onCollapse(id) })
+
+export const NavRows = ({ className, children, ...rest }: HTMLAttributes<HTMLElement>) => (
+  <section className={classes('nav-group', 'sidebar-flat', className)} {...rest}>
+    {children}
+  </section>
+)
+
 type GroupProps = {
   name: string
-  badge?: ReactNode
+  mark?: LucideIcon | ReactElement
   open: boolean
   onToggle: () => void
   count?: number
@@ -80,19 +88,20 @@ type GroupProps = {
   children?: ReactNode
 } & Omit<HTMLAttributes<HTMLElement>, 'title'>
 
-export const NavRows = ({ className, children, ...rest }: HTMLAttributes<HTMLElement>) => (
-  <section className={classes('sidebar-account', 'sidebar-flat', className)} {...rest}>
-    {children}
-  </section>
-)
-
-export function NavGroup({ name, badge, open, onToggle, count = 0, title, actions, head, className, children, ...rest }: GroupProps) {
+export function NavGroup({ name, mark: Mark, open, onToggle, count = 0, title, actions, head, className, children, ...rest }: GroupProps) {
   return (
-    <section className={classes('sidebar-account', className)} {...rest}>
-      <div className="account-head" {...head}>
+    <section className={classes('nav-group', className)} {...rest}>
+      <div className="nav-group-head" {...head}>
         <button className="toggle" aria-expanded={open} title={title} onClick={onToggle}>
           <ChevronRight size={13} className="chevron" />
-          {badge}
+          {Mark &&
+            (isValidElement(Mark) ? (
+              Mark
+            ) : (
+              <span className="sidebar-group-mark" aria-hidden>
+                <Mark size={15} strokeWidth={2.25} />
+              </span>
+            ))}
           <span className="name">{name}</span>
           {!open && count > 0 && <span className="count">{count}</span>}
         </button>
@@ -101,4 +110,9 @@ export function NavGroup({ name, badge, open, onToggle, count = 0, title, action
       {open && children}
     </section>
   )
+}
+
+export function NavGroupUnlessFlat({ flat, name, mark, open, onToggle, count, title, actions, head, ...section }: GroupProps & { flat: boolean }) {
+  if (flat) return <NavRows {...section} />
+  return <NavGroup {...section} name={name} mark={mark} open={open} onToggle={onToggle} count={count} title={title} actions={actions} head={head} />
 }

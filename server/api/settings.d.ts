@@ -54,8 +54,9 @@ export type Settings = {
   /** What translates mail (Settings → General): Apple's translation on this Mac, or AI; Apple's where it is unless set. */
   translator?: Translator
   /**
-   * Whether the sidebar is hidden, which accounts and folders are collapsed (folders by `foldKey`), the order Mail's accounts and folders were
-   * dragged into, the other sections' sidebars' orders, and the favorites above Mail's accounts in the order dragged into.
+   * Whether the sidebar is hidden, which accounts and folders are collapsed (folders by `foldKey`), the order the accounts were dragged
+   * into (in Mail, Calendar and Tasks alike), the order Mail's folders were dragged into, the other sections' sidebars' orders, and the
+   * favorites above Mail's accounts in the order dragged into.
    */
   sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; order?: SidebarOrder; favorites?: Favorite[] }
   /** Panel sizes in pixels, as dragged at the panels' edges; omitted ones use the standard size. */
@@ -149,11 +150,10 @@ export type Settings = {
   splitsShown?: 'tabs' | 'sidebar'
 }
 /**
- * Keys in the order they were dragged into in a sidebar other than Mail's: Calendar's account groups (account IDs),
- * calendars, Tasks' groups (`listGroups`' IDs), task lists (in Tasks and Calendar both), People's groups, and feeds and
- * their folders (paths).
+ * Keys in the order they were dragged into in a sidebar other than Mail's: calendars, Tasks' groups that aren't an
+ * account's (`listGroups`' IDs), task lists (in Tasks and Calendar both), People's groups, and feeds and their folders (paths).
  */
-export type SidebarOrder = Partial<Record<'calendarAccounts' | 'calendars' | 'taskGroups' | 'taskLists' | 'peopleGroups' | 'feeds', string[]>>
+export type SidebarOrder = Partial<Record<'calendars' | 'taskGroups' | 'taskLists' | 'peopleGroups' | 'feeds', string[]>>
 /**
  * A named saved search:the query, and the list it was run in (an account's, a folder, or all accounts'). A search saved
  * in an inbox may `split` it: the mail it finds leaves the inbox's own list for one of its own, which notifies of new

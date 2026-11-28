@@ -311,7 +311,7 @@ describe('the account list', () => {
   it('lists the accounts by name, address and kind', () => {
     const labelled = [{ ...accounts[0], label: 'Personal' }, accounts[1]]
     const { container } = render(<Accounts accounts={labelled} onChanged={() => {}} />)
-    expect([...container.querySelectorAll('.account-row')].map((row) => row.textContent)).toEqual(['PPersonalme@gmail.com · Google · MeMail', 'Hx@host.comIMAPMail'])
+    expect([...container.querySelectorAll('.account-row')].map((row) => row.textContent)).toEqual(['Personalme@gmail.com · Google · MeMail', 'x@host.comIMAPMail'])
   })
 
   it("opens an account’s settings and goes back to the list", async () => {

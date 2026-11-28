@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { COLORS, hexColor, hueOf, initialsOf, ownedColor } from './colors.ts'
+import { COLORS, hexColor, accountHue, initialsOf, ownedColor } from './colors.ts'
 
 const home = { id: 'a1' }
 
 describe('colors', () => {
   it('colors an account with the hue picked for it', () => {
-    expect(hueOf({ ...home, color: 7 })).toBe(7)
-    expect(COLORS.map((c) => c.hue)).toContain(hueOf(home))
-    expect(hueOf({ ...home, color: null })).toBe(hueOf(home))
-    expect(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => hueOf({ id }))).size).toBeGreaterThan(1)
+    expect(accountHue({ ...home, color: 7 })).toBe(7)
+    expect(COLORS.map((c) => c.hue)).toContain(accountHue(home))
+    expect(accountHue({ ...home, color: null })).toBe(accountHue(home))
+    expect(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => accountHue({ id }))).size).toBeGreaterThan(1)
   })
 
   it('colors a calendar or a list its own color, else its account’s', () => {

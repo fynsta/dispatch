@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountName, shortName } from './names.ts'
+import { accountDetail, accountName, shortName } from './names.ts'
 
 const home = { email: 'me@example.com' }
 const work = { email: 'me@work.org' }
@@ -15,5 +15,10 @@ describe('what an account is called', () => {
     expect(shortName(home, [home, work])).toBe('example.com')
     expect(shortName(home, [home, work, other])).toBe('me@example.com')
     expect(shortName({ ...home, label: 'Home' }, [home, other])).toBe('Home')
+  })
+
+  it('details a labelled account with its address first', () => {
+    expect(accountDetail(home, 'IMAP')).toBe('IMAP')
+    expect(accountDetail({ ...home, label: 'Home' }, 'IMAP')).toBe('me@example.com · IMAP')
   })
 })

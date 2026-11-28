@@ -1,6 +1,6 @@
 async ({ sleep, until, $, say, click, pointAt, row }) => {
   const seen = []
-  const names = () => [...document.querySelectorAll('.sidebar-account .item .name')].map((n) => n.textContent)
+  const names = () => [...document.querySelectorAll('.nav-group .item .name')].map((n) => n.textContent)
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const menu = () => [...document.querySelectorAll('.context-menu:not(.leaving) [role=menuitem], .context-menu:not(.leaving) button')].map((b) => b.textContent.trim())

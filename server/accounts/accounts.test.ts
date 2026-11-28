@@ -54,11 +54,18 @@ describe('accounts', () => {
     ])
   })
 
-  it('changes the label, color and name and nothing else', () => {
+  it('changes the label, color, pictogram and name and nothing else', () => {
     const saved = accounts.saveAccount(account())
-    const changed = accounts.updateAccount(saved.id, { label: ' Work ', name: ' Me Myself ', color: 215, email: 'other@example.com', kind: 'google' })
-    expect(changed).toEqual({ ...saved, label: 'Work', name: 'Me Myself', color: 215 })
+    const changed = accounts.updateAccount(saved.id, { label: ' Work ', name: ' Me Myself ', color: 215, pictogram: 'rocket', email: 'other@example.com', kind: 'google' })
+    expect(changed).toEqual({ ...saved, label: 'Work', name: 'Me Myself', color: 215, pictogram: 'rocket' })
     expect(accounts.listAccounts()).toEqual([changed])
+  })
+
+  it('ignores pictograms it does not draw', () => {
+    const saved = accounts.saveAccount(account())
+    expect(accounts.updateAccount(saved.id, { pictogram: 'skull' }).pictogram).toBeUndefined()
+    expect(accounts.updateAccount(saved.id, { pictogram: 'leaf' }).pictogram).toBe('leaf')
+    expect(accounts.updateAccount(saved.id, { pictogram: null }).pictogram).toBeNull()
   })
 
   it('ignores colors that are not hues, and takes null as the default', () => {

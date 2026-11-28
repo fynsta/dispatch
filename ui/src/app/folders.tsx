@@ -28,6 +28,12 @@ export function folderRefuses(account: Account, list: Folder[], name: string, pa
   return refused && t(refused.text, refused.values)
 }
 
+export function trashesOfView(view: View, accounts: Account[], folders: Data['folders'], folderOfView: Folder | undefined): Trash[] {
+  if (view.role === 'trash') return accounts.flatMap((account) => (folders[account.id] ?? []).filter((f) => f.role === 'trash').map((folder) => ({ account, folder })))
+  const account = accounts.find((a) => a.id === view.account)
+  return account && folderOfView?.role === 'trash' ? [{ account, folder: folderOfView }] : []
+}
+
 export function folderActions({
   accounts,
   accountOf,

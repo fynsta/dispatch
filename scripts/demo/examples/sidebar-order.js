@@ -3,7 +3,7 @@ async ({ sleep, $, say, press, keydown, pointAt }) => {
   const key = (k) => keydown(document.body, k)
   const go = (k) => press(`G ${k.toUpperCase()}`, () => (key('g'), key(k)))
   const list = () => $('.sidebar-list')
-  const heads = () => [...document.querySelectorAll('.sidebar-account:not(.sidebar-together) > .account-head .name')].map((n) => n.textContent)
+  const heads = () => [...document.querySelectorAll('.nav-group:not(.sidebar-together) > .nav-group-head .name')].map((n) => n.textContent)
   const rowNamed = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const carried = new DataTransfer()
   const fire = (el, type, [x, y] = []) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: carried, clientX: x, clientY: y }))
@@ -37,7 +37,7 @@ async ({ sleep, $, say, press, keydown, pointAt }) => {
   await sleep(800)
 
   await say('Drag the last account to the top: near the edge, the sidebar scrolls')
-  const last = [...document.querySelectorAll('.sidebar-account:not(.sidebar-together) > .account-head')].at(-1)
+  const last = [...document.querySelectorAll('.nav-group:not(.sidebar-together) > .nav-group-head')].at(-1)
   await pointAt(last)
   fire(last, 'dragstart', middleOf(last))
   const box = list().getBoundingClientRect()
@@ -46,7 +46,7 @@ async ({ sleep, $, say, press, keydown, pointAt }) => {
   const before = list().scrollTop
   await hold(edge, 3000)
   seen.push(`scrolled from ${Math.round(before)} to ${Math.round(list().scrollTop)}`)
-  const first = document.querySelectorAll('.sidebar-account:not(.sidebar-together)')[0]
+  const first = document.querySelectorAll('.nav-group:not(.sidebar-together)')[0]
   const top = [box.left + box.width / 2, first.getBoundingClientRect().top + 4]
   await hold(top, 1200)
   seen.push(`over the first account: ${first.className}`)
@@ -65,7 +65,7 @@ async ({ sleep, $, say, press, keydown, pointAt }) => {
   await dragBefore(rowNamed('Groceries'), rowNamed('Errands'))
   await go('k')
   await sleep(1500)
-  seen.push(`Tasks' lists: ${[...document.querySelectorAll('.sidebar-account .item .name')].map((n) => n.textContent).join(', ')}`)
+  seen.push(`Tasks' lists: ${[...document.querySelectorAll('.nav-group .item .name')].map((n) => n.textContent).join(', ')}`)
   await go('m')
   await sleep(1200)
   seen.push(`Mail's accounts still: ${heads().join(', ')}`)

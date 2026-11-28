@@ -198,10 +198,11 @@ describe('MessageList', () => {
   })
 
   it('tags conversations with their account', () => {
-    const { rows } = setup(threadsOf([message()]), { accountTag: (id) => ({ label: `label ${id}`, hue: 145 }) })
-    const tag = rows()[0].querySelector('.tag') as HTMLElement
+    const account = { id: 'a', kind: 'password' as const, name: '', email: 'me@example.com', pictogram: 'leaf' as const }
+    const { rows } = setup(threadsOf([message()]), { accountTag: (id) => ({ label: `label ${id}`, account }) })
+    const tag = rows()[0].querySelector('.list-row-account') as HTMLElement
     expect(tag.textContent).toBe('label a')
-    expect(tag.style.getPropertyValue('--hue')).toBe('145')
+    expect(tag.querySelector('.account-mark svg')).toBeInTheDocument()
   })
 
   it('stars starred conversations', () => {
@@ -231,7 +232,12 @@ describe('MessageList', () => {
   it('shows no account tag where accountTag knows none', () => {
     const { rows } = setup(threadsOf([message()]), { accountTag: () => undefined })
     expect(rows()).toHaveLength(1)
-    expect(rows()[0].querySelector('.tag.account')).toBeNull()
+    expect(rows()[0].querySelector('.list-row-account')).toBeNull()
+  })
+
+  it('draws no tags box for a conversation with nothing to tag', () => {
+    const { rows } = setup(threadsOf([message()]), { folderLabel: () => undefined })
+    expect(rows()[0].querySelector('.tags')).toBeNull()
   })
 
   it('shows a draft by whom it is to', () => {

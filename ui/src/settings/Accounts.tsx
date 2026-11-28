@@ -1,15 +1,15 @@
 import { ArrowRight, AtSign, ChevronRight, Plus } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { Back, Group } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { t } from '../i18n'
 import { call, type ServerError } from '../api'
-import { ACCOUNT_KINDS, accountName } from '../../../server/accounts/names.ts'
+import { ACCOUNT_KINDS, accountDetail, accountName } from '../../../server/accounts/names.ts'
 import { ServiceIcon, type Service } from './Services'
 import { useSignInEnd } from './Access'
 import { HOSTS, type HostId } from '../../../server/accounts/services.ts'
-import { AccountBadge } from '../components/AccountBadge'
+import { AccountMark } from '../components/AccountMark'
 import { WelcomeArt } from './Welcome'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -90,89 +90,37 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
     setStep(accountId ? { name: 'settings', id: accountId } : { name: 'list' })
   }
 
-  const back = accounts.length ? () => setStep({ name: 'list' }) : undefined
   const leave = () => setStep({ name: 'list' })
+  const toEmail = () => setStep({ name: 'email' })
   const editing = step.name === 'settings' ? accounts.find((a) => a.id === step.id) : undefined
+  const lookUp = (email: string) =>
+    run(async () => {
+      const discovery = await call('POST /api/discover', { email })
+      setStep(discovery.kind === 'password' ? { name: 'password', email, discovery } : { name: 'oauth', email, provider: discovery.kind })
+    })
 
   return (
     <div className="accounts">
-      {step.name === 'list' && (
-        <>
-          <h2>{t('Accounts')}</h2>
-          <Group>
-            {accounts.map((a) => (
-              <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
-                <AccountBadge account={a} large />
-                <div>
-                  <div className="account-name">{accountName(a)}</div>
-                  <div className="muted small">
-                    {a.label ? `${a.email} · ` : ''}
-                    {a.via ? t('Shared mailbox') : ACCOUNT_KINDS[a.kind]}
-                    {a.name && ` · ${a.name}`}
-                  </div>
-                </div>
-                <div className="account-uses">
-                  <span>{t('Mail')}</span>
-                  {a.calendar && <span>{t('Calendars')}</span>}
-                  {(a.kind === 'password' ? a.calendar : a.tasks) && <span>{t('Tasks')}</span>}
-                </div>
-                <ChevronRight size={16} className="muted" />
-              </button>
-            ))}
-            <button className="settings-card-add" onClick={() => setStep({ name: 'email' })}>
-              <Plus size={15} /> {t('Add account')}
-            </button>
-          </Group>
-        </>
-      )}
+      {step.name === 'list' && <AccountList accounts={accounts} onOpen={(id) => setStep({ name: 'settings', id })} onAdd={toEmail} />}
 
-      {step.name === 'email' && (
-        <EmailStep
-          welcome={!accounts.length}
+      {step.name === 'email' && (accounts.length ? <EmailStep busy={busy} onBack={leave} onSubmit={lookUp} /> : <WelcomeStep busy={busy} onSubmit={lookUp} />)}
+
+      {step.name === 'oauth' && (
+        <OAuthStep
+          step={step}
           busy={busy}
-          onBack={back}
-          onSubmit={(email) =>
+          onBack={toEmail}
+          onContinue={() =>
             run(async () => {
-              const discovery = await call('POST /api/discover', { email })
-              setStep(discovery.kind === 'password' ? { name: 'password', email, discovery } : { name: 'oauth', email, provider: discovery.kind })
+              const { state } = await call('POST /api/oauth', { provider: step.provider, email: step.email })
+              setStep({ ...step, state, error: undefined })
             })
           }
         />
       )}
 
-      {step.name === 'oauth' && (
-        <>
-          <Back onClick={() => setStep({ name: 'email' })} />
-          <ServiceHead service={step.provider} email={step.email} />
-          {step.state ? (
-            <p className="muted">
-              <span className="spinner inline" /> {t('Finish signing in with {provider} in your browser, then come back here.', { provider: ACCOUNT_KINDS[step.provider] })}
-            </p>
-          ) : (
-            <>
-              <p className="muted">
-                {t('Signs in with {provider} in your browser; Dispatch never sees your password.', { provider: ACCOUNT_KINDS[step.provider] })}
-              </p>
-              {step.error && <div className="error">{step.error}</div>}
-              <button
-                className="primary wide"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    const { state } = await call('POST /api/oauth', { provider: step.provider, email: step.email })
-                    setStep({ ...step, state, error: undefined })
-                  })
-                }
-              >
-                {t('Continue with {provider}', { provider: ACCOUNT_KINDS[step.provider] })}
-              </button>
-            </>
-          )}
-        </>
-      )}
-
       {step.name === 'password' && (
-        <PasswordStep step={step} busy={busy} serversWrong={serversWrong} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await call('POST /api/accounts', fields)).id))} />
+        <PasswordStep step={step} busy={busy} serversWrong={serversWrong} onBack={toEmail} onSubmit={(fields) => run(async () => finish((await call('POST /api/accounts', fields)).id))} />
       )}
 
       {step.name === 'settings' &&
@@ -203,31 +151,119 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
   )
 }
 
-function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy: boolean; onBack?: () => void; onSubmit: (email: string) => void }) {
-  const [email, setEmail] = useState('')
-  const submit = (e: FormEvent) => (e.preventDefault(), onSubmit(email.trim()))
-  if (welcome)
-    return (
-      <form className="welcome-start" onSubmit={submit}>
-        <WelcomeArt />
-        <div className="welcome-field">
-          <input type="email" autoFocus aria-label={t('Your email address')} placeholder={t('you@example.com')} value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="go" aria-label={busy ? t('Looking it up…') : t('Continue')} title={t('Continue  ↵')} disabled={busy || !email.includes('@')}>
-            {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
-          </button>
+const syncsTasks = (account: Account) => (account.kind === 'password' ? account.calendar : account.tasks)
+
+function AccountList({ accounts, onOpen, onAdd }: { accounts: Account[]; onOpen: (id: string) => void; onAdd: () => void }) {
+  return (
+    <>
+      <h2>{t('Accounts')}</h2>
+      <Group>
+        {accounts.map((a) => (
+          <AccountRow key={a.id} account={a} onOpen={() => onOpen(a.id)} />
+        ))}
+        <button className="settings-card-add" onClick={onAdd}>
+          <Plus size={15} /> {t('Add account')}
+        </button>
+      </Group>
+    </>
+  )
+}
+
+function AccountRow({ account, onOpen }: { account: Account; onOpen: () => void }) {
+  return (
+    <button className="account-row" onClick={onOpen}>
+      <AccountMark account={account} large />
+      <div>
+        <div className="account-name">{accountName(account)}</div>
+        <div className="muted small">
+          {accountDetail(account, account.via ? t('Shared mailbox') : ACCOUNT_KINDS[account.kind])}
+          {account.name && ` · ${account.name}`}
         </div>
-      </form>
-    )
+      </div>
+      <div className="account-uses">
+        <span>{t('Mail')}</span>
+        {account.calendar && <span>{t('Calendars')}</span>}
+        {syncsTasks(account) && <span>{t('Tasks')}</span>}
+      </div>
+      <ChevronRight size={16} className="muted" />
+    </button>
+  )
+}
+
+function useAddressForm(onSubmit: (email: string) => void) {
+  const [email, setEmail] = useState('')
+  return {
+    field: { type: 'email', value: email, onChange: (e: ChangeEvent<HTMLInputElement>) => setEmail(e.target.value) },
+    ready: email.includes('@'),
+    submit: (e: FormEvent) => (e.preventDefault(), onSubmit(email.trim())),
+  }
+}
+
+function WelcomeStep({ busy, onSubmit }: { busy: boolean; onSubmit: (email: string) => void }) {
+  const { field, ready, submit } = useAddressForm(onSubmit)
+  return (
+    <form className="welcome-start" onSubmit={submit}>
+      <WelcomeArt />
+      <div className="welcome-field">
+        <input {...field} autoFocus aria-label={t('Your email address')} placeholder={t('you@example.com')} />
+        <button className="go" aria-label={busy ? t('Looking it up…') : t('Continue')} title={t('Continue  ↵')} disabled={busy || !ready}>
+          {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function EmailStep({ busy, onBack, onSubmit }: { busy: boolean; onBack: () => void; onSubmit: (email: string) => void }) {
+  const { field, ready, submit } = useAddressForm(onSubmit)
   return (
     <form onSubmit={submit}>
-      {onBack && <Back onClick={onBack} />}
+      <Back onClick={onBack} />
       <h2>{t('Add an account')}</h2>
       <p className="muted">{t('Enter your email address.')}</p>
-      <input className="big" type="email" autoFocus placeholder={t('you@example.com')} value={email} onChange={(e) => setEmail(e.target.value)} />
-      <button className="primary wide" disabled={busy || !email.includes('@')}>
+      <input {...field} className="account-email-field" autoFocus placeholder={t('you@example.com')} />
+      <button className="primary wide" disabled={busy || !ready}>
         {busy ? t('Looking it up…') : t('Continue')}
       </button>
     </form>
+  )
+}
+
+function OAuthStep({ step, busy, onBack, onContinue }: { step: Extract<Step, { name: 'oauth' }>; busy: boolean; onBack: () => void; onContinue: () => void }) {
+  const provider = ACCOUNT_KINDS[step.provider]
+  return (
+    <>
+      <Back onClick={onBack} />
+      <ServiceHead service={step.provider} email={step.email} />
+      {step.state ? (
+        <p className="muted">
+          <span className="spinner inline" /> {t('Finish signing in with {provider} in your browser, then come back here.', { provider })}
+        </p>
+      ) : (
+        <>
+          <p className="muted">{t('Signs in with {provider} in your browser; Dispatch never sees your password.', { provider })}</p>
+          {step.error && <div className="error">{step.error}</div>}
+          <button className="primary wide" disabled={busy} onClick={onContinue}>
+            {t('Continue with {provider}', { provider })}
+          </button>
+        </>
+      )}
+    </>
+  )
+}
+
+function ServerFields({ protocol, server, onChange }: { protocol: string; server: Server; onChange: (server: Server) => void }) {
+  return (
+    <div className="account-server">
+      <label>
+        <span>{t('{protocol} server', { protocol })}</span>
+        <input value={server.host} onChange={(e) => onChange({ ...server, host: e.target.value })} />
+      </label>
+      <label className="account-server-port">
+        <span>{t('Port')}</span>
+        <input value={server.port} inputMode="numeric" onChange={(e) => onChange({ ...server, port: Number(e.target.value) || 0 })} />
+      </label>
+    </div>
   )
 }
 
@@ -254,18 +290,6 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
     </a>
   )
   const submit = (e: FormEvent) => (e.preventDefault(), onSubmit({ email: step.email, name, username, password, imap, smtp }))
-  const server = (value: Server, update: (s: Server) => void, label: string) => (
-    <div className="server">
-      <label>
-        <span>{t('{protocol} server', { protocol: label })}</span>
-        <input value={value.host} onChange={(e) => update({ ...value, host: e.target.value })} />
-      </label>
-      <label className="port">
-        <span>{t('Port')}</span>
-        <input value={value.port} inputMode="numeric" onChange={(e) => update({ ...value, port: Number(e.target.value) || 0 })} />
-      </label>
-    </div>
-  )
   return (
     <form onSubmit={submit}>
       <Back onClick={onBack} />
@@ -308,8 +332,8 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
       {notAppPassword && app && <p className="small password-warning">{t('That isn’t an app-specific password: four groups of four letters, like {example}.', { example: app.example })}</p>}
       <details open={serversShown} onToggle={(e) => setServersShown(e.currentTarget.open)}>
         <summary>{step.discovery.found ? t('Server settings (found automatically)') : t('Server settings — check them against your provider’s help page')}</summary>
-        {server(imap, setImap, 'IMAP')}
-        {server(smtp, setSmtp, 'SMTP')}
+        <ServerFields protocol="IMAP" server={imap} onChange={setImap} />
+        <ServerFields protocol="SMTP" server={smtp} onChange={setSmtp} />
         <label className="stacked">
           <span>{t('Username, if not the address')}</span>
           <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={step.email} />

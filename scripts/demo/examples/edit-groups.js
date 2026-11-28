@@ -3,7 +3,7 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, menuItem }) => {
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const row = (name) => [...document.querySelectorAll('.list-row.contact')].find((r) => r.querySelector('strong')?.textContent === name)
   const group = (name) => [...document.querySelectorAll('nav.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
-  const groups = () => [...document.querySelectorAll('nav.sidebar .sidebar-account .item')].map((b) => b.textContent).join(' | ')
+  const groups = () => [...document.querySelectorAll('nav.sidebar .nav-group .item')].map((b) => b.textContent).join(' | ')
   const toast = () => $('.toast')?.textContent
   const key = (label, k = label.toLowerCase(), init = {}) => press(label, () => keydown(document.body, k, init))
   const menuOn = async (el) => {

@@ -76,7 +76,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
               </button>
             </div>
           ) : (
-            <div className="mailbox-buttons">
+            <div className="settings-buttons">
               <button type="button" className="ghost" disabled={busy} onClick={copyPublicKey}>
                 {copied ? t('Copied') : t('Copy public key')}
               </button>
@@ -96,7 +96,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
         />
       ) : (
         <>
-          <div className="mailbox-buttons">
+          <div className="settings-buttons">
             <button type="button" className="ghost" disabled={busy} onClick={make}>
               {t('Make a key')}
             </button>

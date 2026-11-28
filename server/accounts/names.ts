@@ -15,4 +15,6 @@ export function shortName(account: Named, accounts: Named[]): string {
 
 export const ACCOUNT_KINDS: Record<Account['kind'], string> = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
-export const accountBeside = (account: Named & Pick<Account, 'kind'>): string => (account.label ? account.email : ACCOUNT_KINDS[account.kind])
+export const accountDetail = (account: Named, what: string): string => (account.label ? `${account.email} · ${what}` : what)
+
+export const accountBeside =(account: Named & Pick<Account, 'kind'>): string => (account.label ? account.email : ACCOUNT_KINDS[account.kind])

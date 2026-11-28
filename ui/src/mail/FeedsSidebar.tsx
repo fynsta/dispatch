@@ -1,15 +1,16 @@
 import { CircleAlert, CircleDot, Folder as FolderIcon, FolderOpen, Plus, Rss, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
-import { useState, type DragEvent, type MouseEvent, type ReactElement } from 'react'
+import type { DragEvent, MouseEvent, ReactElement } from 'react'
 import { FEEDS } from '../../../server/mail/listed.ts'
+import { classes } from '../classes'
 import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
-import { NavFolder, NavItem, SideNav } from '../components/SideNav'
+import { folding, NavFolder, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { FeedIcon } from '../components/FeedIcon'
 import type { View } from '../app/view'
 import type { Folder } from '../../../server/api/mail.js'
 import { foldKey } from '../../../server/mail/foldernames.ts'
-import { inOrder, moved, useReorder, type Spot } from '../order'
+import { inOrder, moved, useDropInto, useReorder, type Spot } from '../order'
 import { feedName } from './folders'
 
 type FeedSpot = Spot & { feed?: Folder }
@@ -52,7 +53,8 @@ export function FeedsSidebar({
     onOrder(moved([...feedFolders, ...feedFolders.flatMap((g) => feedsIn(g.path)), ...feedsIn('')].map((f) => f.path), from.key, to.key, after)),
   )
   const moving = () => reorder.dragging.current?.feed
-  const [over, setOver] = useState<string | null>(null)
+  const dropInto = useDropInto()
+  const fold = folding(collapsed, onCollapse)
   const openMenu = (e: MouseEvent, path?: string) => open(e, feedMenu?.(path) ?? [])
   const item = (folder: string | undefined, label: string, icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, alert?: boolean, spot?: FeedSpot) => (
     <NavItem
@@ -75,26 +77,17 @@ export function FeedsSidebar({
       key: f.path,
       feed: f,
     })
-  const into = (path: string) => ({
-    onDragOver: (e: DragEvent<HTMLElement>) => {
-      const f = moving()
-      if (!f) return
-      e.stopPropagation()
-      if ((f.parent ?? '') === path) return setOver(null)
-      e.preventDefault()
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-      if (over !== path) setOver(path)
-    },
-    onDrop: (e: DragEvent<HTMLElement>) => {
-      const f = moving()
-      if (!f) return
-      e.preventDefault()
-      e.stopPropagation()
+  const into = (path: string) => {
+    const moveInto = () => {
+      const feed = moving()!
       reorder.end()
-      setOver(null)
-      if ((f.parent ?? '') !== path) onMoveFeed(f.path, path && all.find((g) => g.path === path)!.name)
-    },
-  })
+      onMoveFeed(feed.path, path && all.find((g) => g.path === path)!.name)
+    }
+    const target = dropInto(path, () => (moving()!.parent ?? '') !== path, moveInto)
+    const holdingFeed = (handle: (e: DragEvent<HTMLElement>) => void) => (e: DragEvent<HTMLElement>) => moving() && (e.stopPropagation(), handle(e))
+    return { ...target, onDragOver: holdingFeed(target.onDragOver), onDrop: holdingFeed(target.onDrop) }
+  }
+  const tree = into('')
   return (
     <SideNav
       label={t('Feeds')}
@@ -114,18 +107,16 @@ export function FeedsSidebar({
               : item(f.path, feedName(f), FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : f.role === 'today' ? unread.today : 0),
           )}
         <hr className="feeds-divider" />
-        <div className={over === '' ? 'feed-tree drop-into' : 'feed-tree'} {...into('')} onDragEnd={() => setOver(null)} onContextMenu={(e) => openMenu(e)}>
+        <div {...tree} className={classes('feed-tree', tree.className)} onContextMenu={(e) => openMenu(e)}>
           {feedFolders.map((g) => {
-              const open = !collapsed.includes(foldKey(FEEDS, g.path))
+              const folded = fold(foldKey(FEEDS, g.path))
               return (
                 <NavFolder
                   key={g.path}
-                  className={over === g.path ? 'drop-into' : undefined}
                   {...into(g.path)}
+                  {...folded}
                   name={g.name}
-                  open={open}
-                  onToggle={() => onCollapse(foldKey(FEEDS, g.path))}
-                  row={item(g.path, g.name, open ? FolderOpen : FolderIcon, unread[g.path], 0, undefined, false, { group: 'folders', key: g.path })}
+                  row={item(g.path, g.name, folded.open ? FolderOpen : FolderIcon, unread[g.path], 0, undefined, false, { group: 'folders', key: g.path })}
                 >
                   {feedsIn(g.path).map((f) => feed(f, 1))}
                 </NavFolder>

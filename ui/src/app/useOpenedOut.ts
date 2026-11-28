@@ -20,6 +20,6 @@ export function useOpenedOut({ on, threads, selected, many }: { on: boolean; thr
   return {
     isOpen,
     messagesOf: (thread: Thread) => withListed(thread, conversations.ready(thread) ?? []),
-    toggle: (thread: Thread, open: boolean) => setToggled((was) => new Map(was).set(thread.id, open)),
+    onToggle: (thread: Thread, open: boolean) => setToggled((was) => new Map(was).set(thread.id, open)),
   }
 }

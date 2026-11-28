@@ -38,9 +38,9 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   seen.push(`no server: ${$('.accounts .error').textContent}`)
   await say('A server that isn’t there is said in words, and its settings open', 3000)
   await replace(input('IMAP server'), 'localhost')
-  await replace(document.querySelectorAll('.server .port input')[0], String(servers.imap))
+  await replace(document.querySelectorAll('.account-server-port input')[0], String(servers.imap))
   await replace(input('SMTP server'), 'localhost')
-  await replace(document.querySelectorAll('.server .port input')[1], String(servers.smtp))
+  await replace(document.querySelectorAll('.account-server-port input')[1], String(servers.smtp))
   await click(button(/^Add account$/))
 
   await until('the tour', () => $('.tour-card') && $('.list .list-row[data-selected]'))

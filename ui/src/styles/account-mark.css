@@ -1,0 +1,24 @@
+.account-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.account-mark svg {
+  width: 15px;
+  height: 15px;
+}
+
+.account-mark.large {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.account-mark.large svg {
+  width: 24px;
+  height: 24px;
+}

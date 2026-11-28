@@ -1,6 +1,6 @@
-import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
+import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { classes } from '../classes'
-import { type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 import { isFeed } from './threadFacts'
 import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
@@ -13,11 +13,14 @@ import { attachmentCount, FileKind, FileName } from '../components/FileCard'
 import { titled, useKey } from '../keys'
 import { useAppearance } from '../appearance'
 import { SenderAvatar } from '../components/Avatar'
+import { AccountMark } from '../components/AccountMark'
+import { Label } from '../components/Label'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
 import { mailEntry, type Entry } from '../list/entries'
 import { EntryList, ListRow } from '../list/EntryList'
 import type { GroupAddress } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.js'
 
 type Props = {
   threads: Thread[]
@@ -25,7 +28,7 @@ type Props = {
   checked: (thread: Thread) => boolean
   selecting: boolean
   isOwn: (person: Person) => boolean
-  accountTag?: (accountId: string) => { label: string; hue: number } | undefined
+  accountTag?: (accountId: string) => AccountTag | undefined
   folderLabel?: (thread: Thread) => string | undefined
   labels?: (thread: Thread) => { name: string; color?: string }[]
   onLabel?: (thread: Thread, path: string) => void
@@ -36,12 +39,8 @@ type Props = {
   forwarded?: (thread: Thread) => boolean
   size?: (thread: Thread) => number | undefined
   task?: (thread: Thread) => string | undefined
-  openedOut?: {
-    isOpen: (thread: Thread) => boolean
-    messagesOf: (thread: Thread) => Summary[]
-    onToggle: (thread: Thread, open: boolean) => void
-    onOpenAt: (index: number, message: Summary) => void
-  }
+  openedOut?: OpenedOut
+  onOpenMessage?: (index: number, messageId: string) => void
   loading: boolean
   hasMore: boolean
   empty: string
@@ -57,14 +56,25 @@ type Props = {
   onDrag?: (index: number, event: DragEvent<HTMLElement>) => void
   onDragEnd?: () => void
   onMore: () => void
-  quick: (thread: Thread) => Record<'done' | 'read' | 'delete' | 'star', Quick>
+  quick: (thread: Thread) => QuickActions
   sent?: boolean
 }
 
-type Quick = { label: string; available: boolean; run: () => void }
+type OpenedOut = {
+  isOpen: (thread: Thread) => boolean
+  messagesOf: (thread: Thread) => Summary[]
+  onToggle: (thread: Thread, open: boolean) => void
+}
 
-export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
-  const key = useKey()
+type QuickActions = Record<'done' | 'read' | 'delete' | 'star', { label: string; available: boolean; run: () => void }>
+
+type AccountTag = { label: string; account: Account }
+
+type Files = NonNullable<Summary['files']>
+
+type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files }
+
+export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const groups = useGroupAddresses()
   const { density = 'comfortable', listing = 'row' } = useAppearance()
   const roomy = density === 'comfortable'
@@ -74,37 +84,29 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
   if (!shown.length && !hasMore) return <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
   const indexOf = new Map(threads.map((thread, i) => [thread.id, i]))
 
-  const spokenOf = (thread: Thread) =>
-    spoken(thread, {
-      isOwn,
-      sent,
-      size: size?.(thread),
-      drafted: drafted?.(thread),
-      answered: answered?.(thread),
-      forwarded: forwarded?.(thread),
-      wakes: wake?.(thread),
-      task: task?.(thread),
-    })
+  const marksOf = (thread: Thread): Marks => ({
+    wakes: wake?.(thread),
+    size: size?.(thread),
+    drafted: drafted?.(thread),
+    answered: answered?.(thread),
+    forwarded: forwarded?.(thread),
+    task: task?.(thread),
+    files: filesOf(thread),
+  })
   const current = shown.find((e) => e.id === selectedId)
 
   function conversationRow(thread: Thread, id: string) {
     const i = indexOf.get(thread.id)!
-    const wakes = wake?.(thread)
-    const tag = accountTag?.(thread.accountId)
-    const labelled = labels?.(thread) ?? []
-    const action = newestWith(thread, (m) => m.action)
-    const tasked = task?.(thread)
-    const count = messageCount(thread, size?.(thread))
-    const opens = listing === 'messages' && !!openedOut && count > 1
+    const marks = marksOf(thread)
+    const opens = listing === 'messages' && !!openedOut && messageCount(thread, marks.size) > 1
     const open = opens && openedOut.isOpen(thread)
     const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
-    const files = filesOf(thread)
     return (
       <>
         <ListRow
           id={id}
           className={`list-row${thread.seen ? '' : ' unread'}`}
-          aria-label={spokenOf(thread)}
+          aria-label={spoken(thread, marks, isOwn, sent)}
           selected={id === selectedId}
           checked={checked(thread)}
           selecting={selecting}
@@ -119,112 +121,30 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
         >
           {roomy && <SenderAvatar person={face(thread, isOwn, sent)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
           <span className="sender">
-            {answered?.(thread) && (
-              <Reply className="answered" size={12} aria-label={t('Answered')}>
-                <title>{t('Answered')}</title>
-              </Reply>
-            )}
-            {forwarded?.(thread) && (
-              <Forward className="answered" size={12} aria-label={t('Forwarded')}>
-                <title>{t('Forwarded')}</title>
-              </Forward>
-            )}
-            {opens && (
-              <button
-                className="opener"
-                aria-expanded={open}
-                aria-label={open ? t('Hide its messages') : t('Show its messages')}
-                title={titled(open ? t('Hide its messages') : t('Show its messages'), key(open ? 'fold-in' : 'open-out'))}
-                onClick={(e) => (e.stopPropagation(), openedOut.onToggle(thread, !open))}
-              >
-                <ChevronRight size={14} />
-              </button>
-            )}
-            <People thread={thread} isOwn={isOwn} sent={sent} size={size?.(thread)} groups={groups} />
-            {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
+            {marks.answered && <TitledIcon icon={Reply} className="answered" size={12} label={t('Answered')} />}
+            {marks.forwarded && <TitledIcon icon={Forward} className="answered" size={12} label={t('Forwarded')} />}
+            {opens && <MessagesOpener open={open} onToggle={() => openedOut.onToggle(thread, !open)} />}
+            <People thread={thread} isOwn={isOwn} sent={sent} size={marks.size} groups={groups} />
+            {marks.drafted && <span className="draft-tag">{t('Draft')}</span>}
           </span>
           <span className="line">
             <span className="subject">{subjectOf(thread.subject)}</span>
-            {thread.latest.origin && (
-              <span className="list-origin" title={t('Forwarded from {name}', { name: senderName(thread.latest.origin, isOwn) })}>
-                <Forward size={11} aria-hidden />
-                <span>{senderName(thread.latest.origin, isOwn)}</span>
-              </span>
-            )}
+            {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
             {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
-            {roomy && files.length > 0 && <RowFiles files={files} />}
-            {action && (
-              <a
-                className="row-action"
-                href={action.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={titled(action.url, key('browser'))}
-                draggable={false}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {action.name || t('View page')}
-                <ArrowUpRight size={12} />
-              </a>
-            )}
+            {roomy && marks.files.length > 0 && <RowFiles files={marks.files} />}
+            <RowAction thread={thread} />
           </span>
-          {tips.length > 1 && (
-            <span className="tips">
-              {tips.slice(0, 3).map((m) => (
-                <span key={m.id} className="tip">
-                  <GitBranch size={12} aria-hidden />
-                  <strong>{isOwn(m.from) ? t('me') : firstNameOf(m.from)}</strong>
-                  <span className="snippet">{m.snippet}</span>
-                </span>
-              ))}
-            </span>
-          )}
+          {tips.length > 1 && <RowTips tips={tips} isOwn={isOwn} />}
           <span className="row-end">
-            {(tag || folderLabel || labelled.length > 0) && (
-              <span className="tags">
-                {labelled.map((l) => (
-                  <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
-                ))}
-                {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
-                {tag && (
-                  <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
-                    {tag.label}
-                  </span>
-                )}
-              </span>
-            )}
-            {!roomy && files.length > 0 && (
-              <Paperclip className="has-files" size={13} aria-label={attachmentCount(files.length)}>
-                <title>{attachmentCount(files.length)}</title>
-              </Paperclip>
-            )}
-            {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
-            {wakes ? (
-              <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
-                <AlarmClock size={12} /> {wakes}
-              </span>
-            ) : thread.woke ? (
-              <span className="date wakes woke" title={t('Back from snoozing')}>
-                <AlarmClock size={12} /> {t('Snoozed · {when}', { when: shortDate(thread.date) })}
-              </span>
-            ) : (
-              <span className="date">{shortDate(thread.date)}</span>
-            )}
+            <RowTags thread={thread} labels={labels?.(thread) ?? []} folder={folderLabel?.(thread)} account={accountTag?.(thread.accountId)} onLabel={onLabel} />
+            {!roomy && marks.files.length > 0 && <TitledIcon icon={Paperclip} className="has-files" size={13} label={attachmentCount(marks.files.length)} />}
+            {marks.task && <TitledIcon icon={CircleCheck} className="has-task" size={13} label={marks.task} />}
+            <RowDate thread={thread} wakes={marks.wakes} />
             <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
           </span>
           <QuickButtons thread={thread} actions={quick(thread)} />
         </ListRow>
-        {open && (
-          <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: subjectOf(thread.subject) })}>
-            {openedOut.messagesOf(thread).toReversed().map((m) => (
-              <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
-                <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : recipientName(m.from, isOwn)}</span>
-                <span className="snippet">{m.snippet}</span>
-                <span className="date">{shortDate(m.date)}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        {open && <RowMessages thread={thread} messages={openedOut.messagesOf(thread)} isOwn={isOwn} onOpen={(m) => onOpenMessage?.(i, m.id)} />}
       </>
     )
   }
@@ -238,13 +158,125 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
       label={t('Conversations')}
       multiselectable={selecting}
       banner={banner}
-      announce={current?.kind === 'mail' ? spokenOf(current.thread) : ''}
+      announce={current?.kind === 'mail' ? spoken(current.thread, marksOf(current.thread), isOwn, sent) : ''}
       more={{ has: hasMore, load: onMore }}
     />
   )
 }
 
-function QuickButtons({ thread, actions }: { thread: Thread; actions: Record<'done' | 'read' | 'delete' | 'star', Quick> }) {
+function TitledIcon({ icon: Icon, label, className, size }: { icon: LucideIcon; label: string; className: string; size: number }) {
+  return (
+    <Icon className={className} size={size} aria-label={label}>
+      <title>{label}</title>
+    </Icon>
+  )
+}
+
+function MessagesOpener({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const key = useKey()
+  const label = open ? t('Hide its messages') : t('Show its messages')
+  return (
+    <button className="opener" aria-expanded={open} aria-label={label} title={titled(label, key(open ? 'fold-in' : 'open-out'))} onClick={(e) => (e.stopPropagation(), onToggle())}>
+      <ChevronRight size={14} />
+    </button>
+  )
+}
+
+function ForwardedFrom({ origin, isOwn }: { origin: Person; isOwn: (person: Person) => boolean }) {
+  const name = senderName(origin, isOwn)
+  return (
+    <span className="list-origin" title={t('Forwarded from {name}', { name })}>
+      <Forward size={11} aria-hidden />
+      <span>{name}</span>
+    </span>
+  )
+}
+
+function RowAction({ thread }: { thread: Thread }) {
+  const key = useKey()
+  const action = newestWith(thread, (m) => m.action)
+  if (!action) return null
+  return (
+    <a className="row-action" href={action.url} target="_blank" rel="noopener noreferrer" title={titled(action.url, key('browser'))} draggable={false} onClick={(e) => e.stopPropagation()}>
+      {action.name || t('View page')}
+      <ArrowUpRight size={12} />
+    </a>
+  )
+}
+
+function RowTips({ tips, isOwn }: { tips: Summary[]; isOwn: (person: Person) => boolean }) {
+  return (
+    <span className="tips">
+      {tips.slice(0, 3).map((m) => (
+        <span key={m.id} className="tip">
+          <GitBranch size={12} aria-hidden />
+          <strong>{isOwn(m.from) ? t('me') : firstNameOf(m.from)}</strong>
+          <span className="snippet">{m.snippet}</span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+type RowTagsProps = {
+  thread: Thread
+  labels: { name: string; color?: string }[]
+  folder?: string
+  account?: AccountTag
+  onLabel?: (thread: Thread, path: string) => void
+}
+
+function RowTags({ thread, labels, folder, account, onLabel }: RowTagsProps) {
+  if (!account && !folder && !labels.length) return null
+  return (
+    <span className="tags">
+      {labels.map((l) => (
+        <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
+      ))}
+      {folder && <span className="tag">{folder}</span>}
+      {account && (
+        <span className="list-row-account">
+          <AccountMark account={account.account} />
+          {account.label}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function RowDate({ thread, wakes }: { thread: Thread; wakes?: string }) {
+  if (wakes) {
+    return (
+      <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
+        <AlarmClock size={12} /> {wakes}
+      </span>
+    )
+  }
+  if (thread.woke) {
+    return (
+      <span className="date wakes woke" title={t('Back from snoozing')}>
+        <AlarmClock size={12} /> {t('Snoozed · {when}', { when: shortDate(thread.date) })}
+      </span>
+    )
+  }
+  return <span className="date">{shortDate(thread.date)}</span>
+}
+
+function RowMessages({ thread, messages, isOwn, onOpen }: { thread: Thread; messages: Summary[]; isOwn: (person: Person) => boolean; onOpen: (message: Summary) => void }) {
+  return (
+    <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: subjectOf(thread.subject) })}>
+      {messages.toReversed().map((m) => (
+        <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => onOpen(m)}>
+          <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : recipientName(m.from, isOwn)}</span>
+          <span className="snippet">{m.snippet}</span>
+          <span className="date">{shortDate(m.date)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function QuickButtons({ thread, actions }: { thread: Thread; actions: QuickActions }) {
   const key = useKey()
   const button = (id: keyof typeof actions, icon: ReactNode) => (
     <button title={titled(actions[id].label, key(id))} aria-label={actions[id].label} disabled={!actions[id].available} onClick={actions[id].run}>
@@ -282,9 +314,7 @@ function whoOf(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolea
 
 const messageCount = (thread: Thread, size?: number) => Math.max(size ?? 0, thread.messages.length)
 
-type Marks = { isOwn: (person: Person) => boolean; sent?: boolean; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; wakes?: string; task?: string }
-
-export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, forwarded, wakes, task }: Marks) {
+function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
   const count = messageCount(thread, size)
   const who = whoOf(thread, isOwn, sent)
   return [
@@ -297,7 +327,7 @@ export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, f
     answered && t('Answered'),
     forwarded && t('Forwarded'),
     thread.starred && t('Starred'),
-    filesOf(thread).length > 0 && attachmentCount(filesOf(thread).length),
+    files.length > 0 && attachmentCount(files.length),
     task && t('Task: {task}', { task }),
     wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
     thread.woke && t('Back from snoozing'),
@@ -306,7 +336,7 @@ export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, f
     .join(', ')
 }
 
-function RowFiles({ files: [first, ...more] }: { files: NonNullable<Summary['files']> }) {
+function RowFiles({ files: [first, ...more] }: { files: Files }) {
   return (
     <span className="row-files">
       <span className="row-file" title={first.name}>
@@ -344,19 +374,4 @@ function face(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean
   const wroteTo = sent && thread.messages.findLast((m) => isOwn(m.from))?.to.find((p) => !isOwn(p))
   if (wroteTo) return wroteTo
   return newestFromOthers(thread.messages, isOwn)?.from ?? thread.latest.from
-}
-
-export function Label({ name, color, onClick }: { name: string; color?: string; onClick?: () => void }) {
-  const style = color ? ({ '--label': color } as CSSProperties) : undefined
-  if (!onClick) return <span className="tag label" style={style}>{name}</span>
-  return (
-    <button
-      className="tag label"
-      style={style}
-      title={t('Show {name}', { name })}
-      onClick={(e) => (e.stopPropagation(), onClick())}
-    >
-      {name}
-    </button>
-  )
 }

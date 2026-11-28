@@ -296,7 +296,7 @@ describe('groups', () => {
     dragTo('dragover', group(/^Board/), 0)
     expect(group(/^Board/)).toHaveClass('drop-before')
     dragTo('drop', group(/^Board/), 0)
-    expect([...sidebar.querySelectorAll('.sidebar-account .item .name')].map((n) => n.textContent)).toEqual(['Family', 'Board'])
+    expect([...sidebar.querySelectorAll('.nav-group .item .name')].map((n) => n.textContent)).toEqual(['Family', 'Board'])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { peopleGroups: ['book-1 fam', 'contactGroups/board'] } } })
     press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     await waitFor(() => expect(rows()).toEqual(['Ben Okafor']))

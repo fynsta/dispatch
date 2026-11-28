@@ -1,12 +1,12 @@
 import { CalendarClock, Settings2 } from 'lucide-react'
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { accountName } from '../../../server/accounts/names.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { MonthGrid } from '../components/DatePicker'
-import { CheckDot, NavGroup, NavItem, NavRows, SideNav } from '../components/SideNav'
+import { CheckDot, folding, NavGroupUnlessFlat, NavItem, NavRows, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
-import { AccountBadge } from '../components/AccountBadge'
-import { inOrder, spotIn, useOrders, type Named } from '../order'
+import { AccountMark } from '../components/AccountMark'
+import { spotIn, useOrders, type OrderName } from '../order'
 import { listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from '../placing'
 import type { Command } from '../components/Palette'
@@ -14,7 +14,6 @@ import type { CalendarSpot } from '../app/calendarMenus'
 import type { CalendarShown } from './CalendarView'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
-import type { SidebarOrder } from '../../../server/api/settings.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
 const SUBSCRIPTIONS = 'calendar:subscriptions'
@@ -22,7 +21,6 @@ const SUBSCRIPTIONS = 'calendar:subscriptions'
 export function CalendarSidebar({
   calendars,
   accounts,
-  accountOrder,
   onOrder,
   collapsed,
   onCollapse,
@@ -38,8 +36,7 @@ export function CalendarSidebar({
 }: {
   calendars: CalendarInfo[]
   accounts: Account[]
-  accountOrder?: string[]
-  onOrder: (name: keyof SidebarOrder, keys: string[]) => void
+  onOrder: (name: OrderName, keys: string[]) => void
   taskLists?: TaskList[]
   tasksHidden?: string[]
   onTasksShown: (list: TaskList, shown: boolean) => void
@@ -56,9 +53,9 @@ export function CalendarSidebar({
   useEffect(() => setFocus(day), [day.getTime()])
   const { open, menu } = useContextMenu()
   const openMenu = (e: MouseEvent, spot: CalendarSpot) => (e.stopPropagation(), open(e, menuOf(spot)))
-  const shownAccounts = inOrder(accounts, (a) => a.id, accountOrder)
-  const reorder = useOrders<'calendarAccounts' | 'calendars' | 'taskLists'>(
-    (name) => (name === 'calendarAccounts' ? shownAccounts : name === 'calendars' ? calendars : taskLists).map((item) => item.id),
+  const fold = folding(collapsed, onCollapse)
+  const reorder = useOrders<'accounts' | 'calendars' | 'taskLists'>(
+    (name) => (name === 'accounts' ? accounts : name === 'calendars' ? calendars : taskLists).map((item) => item.id),
     onOrder,
   )
   const calendarRow = (calendar: CalendarInfo) => (
@@ -80,7 +77,7 @@ export function CalendarSidebar({
       <NavItem
         key={`tasks ${list.id}`}
         {...reorder.row(spotIn('taskLists', list.source, list.id))}
-        icon={<CheckDot color={colorOf(list, accounts)} on={on} round />}
+        icon={<CheckDot color={colorOf(list, accounts)} on={on} className="sidebar-check-round" />}
         label={name}
         aria-pressed={on}
         title={on ? t('Hide the tasks of {name}', { name }) : t('Show the tasks of {name}', { name })}
@@ -89,20 +86,22 @@ export function CalendarSidebar({
       />
     )
   }
-  const group = ({ id, name, spot, badge, account, calendars = [], lists = [] }: { id: string; name: string; spot: CalendarSpot; badge?: ReactNode; account?: Named<'calendarAccounts'>; calendars?: CalendarInfo[]; lists?: TaskList[] }) => {
+  const group = ({ id, name, spot, account, calendars = [], lists = [] }: { id: string; name: string; spot: CalendarSpot; account?: Account; calendars?: CalendarInfo[]; lists?: TaskList[] }) => {
     if (!calendars.length && !lists.length) return null
-    const { head, ...headed } = (account && reorder.headed(account)) || {}
-    const rows = [...calendars.map(calendarRow), ...lists.map(taskRow)]
-    if (!calendars.length && soleList({ name, lists }))
-      return (
-        <NavRows key={id} {...headed}>
-          {rows}
-        </NavRows>
-      )
+    const moving = account && reorder.headed(spotIn('accounts', '', account.id))
     return (
-      <NavGroup key={id} name={name} badge={badge} open={!collapsed.includes(id)} onToggle={() => onCollapse(id)} {...headed} head={{ ...head, onContextMenu: (e) => openMenu(e, spot) }}>
-        {rows}
-      </NavGroup>
+      <NavGroupUnlessFlat
+        key={id}
+        flat={!calendars.length && soleList({ name, account, lists })}
+        {...moving}
+        name={name}
+        mark={account && <AccountMark account={account} />}
+        {...fold(id)}
+        head={{ ...moving?.head, onContextMenu: (e) => openMenu(e, spot) }}
+      >
+        {calendars.map(calendarRow)}
+        {lists.map(taskRow)}
+      </NavGroupUnlessFlat>
     )
   }
   const shownLists = taskLists.filter((l) => !l.hidden)
@@ -119,13 +118,12 @@ export function CalendarSidebar({
       }
     >
       <MonthGrid className="sidebar-month" chosen={day} marked={marked} focus={focus} onFocus={setFocus} onPick={onDay} />
-      {shownAccounts.map((a) =>
+      {accounts.map((a) =>
         group({
           id: a.id,
           name: accountName(a),
           spot: { account: a.id },
-          badge: <AccountBadge account={a} />,
-          account: spotIn('calendarAccounts', '', a.id),
+          account: a,
           calendars: calendars.filter((c) => c.source === a.id),
           lists: shownLists.filter((l) => l.source === a.id),
         }),

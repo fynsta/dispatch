@@ -381,48 +381,6 @@
   color: var(--muted);
 }
 
-.mailbox-buttons {
-  display: flex;
-  gap: var(--s2);
-}
-
-.shared-mailboxes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  margin: 0 0 var(--s3);
-  padding: 0;
-  list-style: none;
-}
-
-.shared-mailboxes .account-row {
-  gap: var(--s2);
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: none;
-}
-
-.shared-mailboxes .account-row:not(:disabled):hover {
-  background: var(--selected);
-}
-
-.shared-mailboxes .shared-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.shared-add {
-  display: flex;
-  gap: var(--s2);
-}
-
-.shared-add input {
-  flex: 1;
-  min-width: 0;
-}
-
 .account-filters + .account-filters {
   margin-top: var(--s5);
   padding-top: var(--s4);

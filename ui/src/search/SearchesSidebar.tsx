@@ -1,6 +1,6 @@
 import { Bookmark, Clock, Settings2 } from 'lucide-react'
 import { t } from '../i18n'
-import { NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { folding, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import type { SavedSearch } from '../../../server/api/settings.js'
@@ -23,16 +23,17 @@ export function SearchesSidebar({ saved, recent, shown, query, collapsed, onColl
   recentsMenu: () => Command[]
 }) {
   const { open, menu } = useContextMenu()
+  const fold = folding(collapsed, onCollapse)
   return (
     <SideNav label={t('Searches')} foot={<NavItem icon={Settings2} label={t('Manage searches')} onClick={onManage} />}>
       {saved.length > 0 && (
-        <NavGroup name={t('Saved')} open={!collapsed.includes(SAVED)} onToggle={() => onCollapse(SAVED)}>
+        <NavGroup name={t('Saved')} {...fold(SAVED)}>
           {saved.map((s) => (
             <NavItem key={s.id} icon={Bookmark} label={s.name} title={s.query} current={s.id === shown?.id} onClick={() => onSaved(s)} onContextMenu={(e) => open(e, savedMenu(s))} />
           ))}
         </NavGroup>
       )}
-      <NavGroup name={t('Recent')} open={!collapsed.includes(RECENT)} onToggle={() => onCollapse(RECENT)} head={{ onContextMenu: (e) => open(e, recentsMenu()) }}>
+      <NavGroup name={t('Recent')} {...fold(RECENT)} head={{ onContextMenu: (e) => open(e, recentsMenu()) }}>
         {recent.map((q) => (
           <NavItem key={q} icon={Clock} label={q} current={!shown && q === query} onClick={() => onRecent(q)} onContextMenu={(e) => open(e, recentMenu(q))} />
         ))}

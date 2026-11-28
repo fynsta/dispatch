@@ -1,7 +1,7 @@
 import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { useContextMenu } from '../components/ContextMenu'
-import { NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { folding, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { labelOf, titled, useKey } from '../keys'
 import type { ContactsShown } from './contactList'
@@ -75,7 +75,7 @@ export function PeopleSidebar({
         />
       ))}
       {groups.length > 0 && (
-        <NavGroup name={t('Groups')} open={!collapsed.includes(GROUPS)} onToggle={() => onCollapse(GROUPS)} count={groups.length}>
+        <NavGroup name={t('Groups')} {...folding(collapsed, onCollapse)(GROUPS)} count={groups.length}>
           {groups.map((g) => (
             <NavItem
               key={g.id}

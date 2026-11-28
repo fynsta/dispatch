@@ -98,7 +98,7 @@ export const railItem = (name: string | RegExp) => within(document.querySelector
 export const sheet = () => within(document.querySelector('.sheet') as HTMLElement)
 export const sidebar = () => document.querySelector<HTMLElement>('nav.sidebar')
 export function folderItems(name: string) {
-  const section = [...document.querySelectorAll<HTMLElement>('.sidebar-account')].find((s) => s.querySelector('.account-head .name')?.textContent === name)
+  const section = [...document.querySelectorAll<HTMLElement>('.nav-group')].find((s) => s.querySelector('.nav-group-head .name')?.textContent === name)
   return section ? [...section.querySelectorAll<HTMLElement>('.item')] : []
 }
 export const dragTo = (type: 'dragover' | 'drop', target: HTMLElement, clientY: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientY }))

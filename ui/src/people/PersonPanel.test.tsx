@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, FakeServer, mail } from '../../../test/fake-backend'
@@ -122,6 +122,36 @@ describe('a group address in the panel', () => {
     expect(within(panel()!).getByText('Microsoft 365 group')).toBeInTheDocument()
     expect(within(panel()!).getByText('Only your organisation’s admin can let Dispatch see who is in it')).toBeInTheDocument()
     expect(panel()!.querySelector('.entry.member')).toBeNull()
+  })
+})
+
+describe('their time', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('turns over on the minute', () => {
+    vi.useFakeTimers({ now: new Date('2026-07-01T14:40:50Z') })
+    render(
+      <PersonPanel
+        person={anna}
+        people={[anna]}
+        info={annaInfo}
+        rows={[]}
+        accounts={[me]}
+        isOwn={() => false}
+        selected={null}
+        over={false}
+        onPerson={vi.fn()}
+        onWrite={vi.fn()}
+        onSearch={vi.fn()}
+        onOpen={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    )
+    const at = (h: number, m: number) => clock(new Date(2026, 0, 1, h, m))
+    const shownTime = () => panel()!.querySelector('.their-time .event-zone-name')!.textContent
+    expect(shownTime()).toBe(`${at(10, 40)} for them`)
+    act(() => vi.advanceTimersByTime(10_000))
+    expect(shownTime()).toBe(`${at(10, 41)} for them`)
   })
 })
 

@@ -69,7 +69,7 @@ describe('the calendar’s sidebar', () => {
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toContain(next.toLocaleDateString('en', { month: 'long' })))
   })
 
-  it('orders accounts and calendars by dragging', async () => {
+  it('orders accounts and calendars by dragging, the accounts in Mail too', async () => {
     const server = withCalendar()
     server.accounts.push(account('a2', 'me@work.org', 'Work'))
     const calendar = (id: string, source: string, name: string) => ({ ...server.calendars[0], id, source, name, url: undefined })
@@ -77,12 +77,12 @@ describe('the calendar’s sidebar', () => {
     await start(server)
     go('c')
     const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
-    const groups = () => [...sidebar.querySelectorAll<HTMLElement>('.sidebar-account')].filter((g) => g.querySelector('.account-head'))
-    const heads = () => groups().map((g) => g.querySelector('.account-head .name')!.textContent)
+    const groups = () => [...sidebar.querySelectorAll<HTMLElement>('.nav-group')].filter((g) => g.querySelector('.nav-group-head'))
+    const heads = () => groups().map((g) => g.querySelector('.nav-group-head .name')!.textContent)
     const calendarNamed = (name: string) => within(sidebar).getByRole('button', { name })
     await waitFor(() => expect(heads()).toEqual(['me@example.com', 'me@work.org', 'Subscriptions', 'On this Mac']))
 
-    fireEvent.dragStart(groups()[1].querySelector('.account-head')!)
+    fireEvent.dragStart(groups()[1].querySelector('.nav-group-head')!)
     dragTo('dragover', groups()[0], 0)
     expect(groups()[0]).toHaveClass('drop-before')
     dragTo('dragover', calendarNamed('Home'), 0)
@@ -90,7 +90,7 @@ describe('the calendar’s sidebar', () => {
     dragTo('dragover', groups()[0], 0)
     dragTo('drop', groups()[0], 0)
     expect(heads()).toEqual(['me@work.org', 'me@example.com', 'Subscriptions', 'On this Mac'])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { calendarAccounts: ['a2', 'a1'] } } })
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
 
     fireEvent.dragStart(calendarNamed('Family'))
     dragTo('dragover', calendarNamed('Office'), 0)
@@ -101,7 +101,17 @@ describe('the calendar’s sidebar', () => {
     expect(server.requests('POST settings').at(-1)!.body.sidebar.order.calendars).toEqual(['c1', 'k2', 'k1', 'k3'])
 
     go('i')
-    await waitFor(() => expect([...document.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org']))
+    await waitFor(() => expect([...document.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
+  })
+
+  it('heads an account’s one task list named as the account with the account', async () => {
+    const server = withCalendar()
+    server.taskLists.push({ ...server.taskLists[0], id: 'mine', source: 'a1', kind: 'caldav', name: 'me@example.com' })
+    await start(server)
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    const account = await waitFor(() => within(sidebar).getByRole('button', { name: 'me@example.com', pressed: true }).closest<HTMLElement>('.nav-group')!)
+    expect(account.querySelector('.nav-group-head .name')?.textContent).toBe('me@example.com')
   })
 
   it('follows the calendar to the day it shows', async () => {
@@ -151,7 +161,7 @@ describe('the calendar’s sidebar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show all' }))
     await waitFor(() => expect(shown()).toEqual(['Home', 'Family', 'Team', 'Tasks']))
 
-    const head = [...sidebar.querySelectorAll<HTMLElement>('.account-head')].find((h) => h.textContent?.includes('me@example.com'))!
+    const head = [...sidebar.querySelectorAll<HTMLElement>('.nav-group-head')].find((h) => h.textContent?.includes('me@example.com'))!
     expect(menuOf(head)).toEqual(['Hide all', 'Fetch now'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch now' }))
     await waitFor(() => expect(server.requests('POST calendars/refresh').map((r) => r.body)).toEqual([{ id: 'k1' }, { id: 'k2' }]))
@@ -194,7 +204,7 @@ describe('the calendar’s sidebar', () => {
     expect(await screen.findByPlaceholderText(/Subscribe to a calendar/)).toBeInTheDocument()
     press('Escape')
 
-    const subscriptions = [...sidebar.querySelectorAll<HTMLElement>('.account-head')].find((h) => h.textContent?.includes('Subscriptions'))!
+    const subscriptions = [...sidebar.querySelectorAll<HTMLElement>('.nav-group-head')].find((h) => h.textContent?.includes('Subscriptions'))!
     fireEvent.contextMenu(subscriptions, { clientX: 40, clientY: 80 })
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Subscribe to a calendar…', 'Hide all', 'Fetch now'])
     press('Escape')

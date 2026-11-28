@@ -6,7 +6,7 @@ async ({ sleep, until, $, say, click, button }) => {
   await until('the inbox and Trash', () => rows().length >= 2 && sidebarItem('Trash').length).catch(() => null)
   seen.push(`sidebar: ${[...document.querySelectorAll('nav.sidebar .name')].map((n) => n.textContent).join(', ')}`)
   await sleep(1200)
-  const tag = $('.list-row .tag.account')
+  const tag = $('.list-row-account')
   seen.push(`All inboxes: ${rows().length} rows, account tag "${tag?.textContent}" ${tag ? `background ${getComputedStyle(tag).backgroundColor}` : ''}`)
   await say('In All inboxes, the account shows as a dot in its color, apart from labels', 2600)
   await click(sidebarItem('Trash')[0])

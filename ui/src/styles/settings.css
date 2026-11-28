@@ -525,25 +525,55 @@
   margin: 6px 0 0;
 }
 
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
+.account-colors {
   gap: 10px;
 }
 
-.swatch {
+.account-colors button,
+.account-colors button > span {
   width: 26px;
   height: 26px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
-  color: var(--avatar-fg);
+}
+
+.account-colors button > span {
+  color: #fff;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent);
 }
 
-.swatch[aria-checked='true'] {
+.account-colors button[aria-checked='true'] {
   box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--accent);
+}
+
+.account-icons {
+  gap: 3px;
+}
+
+.account-icons button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.account-icons svg {
+  width: 17px;
+  height: 17px;
+}
+
+.account-icons button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.account-icons button[aria-checked='true'] {
+  color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--mark);
 }
 
 .danger-zone {
@@ -553,6 +583,52 @@
   margin-top: var(--s6);
   padding-top: var(--s5);
   border-top: 1px solid var(--line);
+}
+
+.settings-buttons {
+  display: flex;
+  gap: var(--s2);
+}
+
+.shared-mailboxes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.shared-mailbox-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+}
+
+.shared-mailbox-row:not(:disabled):hover {
+  background: var(--selected);
+}
+
+.shared-mailboxes .shared-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shared-add {
+  display: flex;
+  gap: var(--s2);
+}
+
+.shared-add input {
+  flex: 1;
+  min-width: 0;
 }
 
 .server-actions {
@@ -584,12 +660,12 @@
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-input.big,
+.account-email-field,
 label.stacked input,
 label.stacked textarea,
 .ai-key input,
 .key-tools input,
-.server input {
+.account-server input {
   width: 100%;
   padding: 10px var(--s3);
   border: 1px solid var(--line);
@@ -599,16 +675,16 @@ label.stacked textarea,
   transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
 }
 
-input.big {
+.account-email-field {
   font-size: var(--text-lg);
 }
 
-input.big:focus,
+.account-email-field:focus,
 label.stacked input:focus,
 label.stacked textarea:focus,
 .ai-key input:focus,
 .key-tools input:focus,
-.server input:focus {
+.account-server input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
@@ -620,7 +696,7 @@ label.stacked textarea:focus,
 
 label.stacked span,
 div.stacked > span,
-.server span {
+.account-server span {
   display: block;
   margin-bottom: 6px;
   font-size: var(--text-sm);
@@ -637,7 +713,7 @@ summary {
   font-size: var(--text-sm);
 }
 
-.server {
+.account-server {
   display: grid;
   grid-template-columns: 1fr 90px;
   gap: 10px;
@@ -704,4 +780,39 @@ summary {
   border-radius: var(--radius);
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.app-password {
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  border: 1px solid var(--accent-ring);
+  background: var(--hover);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.app-password h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.app-password p {
+  margin: 0 0 var(--s2);
+}
+
+.app-password ol {
+  margin: 0 0 var(--s2);
+  padding-left: 1.4em;
+}
+
+.app-password a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.password-warning {
+  margin: var(--s1) 0 0;
+  color: var(--danger);
 }

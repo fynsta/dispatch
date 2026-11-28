@@ -1,9 +1,10 @@
 // Accounts' routes (server/routes/accounts.ts): adding, changing and removing accounts, server discovery, signing in.
 import type { App as AppOf, Elsewhere } from './routes.js'
 import type { HostId } from '../accounts/services.ts'
+import type { PictogramId } from '../accounts/pictograms.ts'
 
 /**
- * `label` and `color` (a hue) are what the user set in Dispatch. `calendar` is the address of its calendars once
+ * `label`, `color` (a hue) and `pictogram` are what the user set in Dispatch. `calendar` is the address of its calendars once
  * shown. `smime` and `pgp` hold the addresses its S/MIME certificate and PGP key are for and whether they sign new mail
  * by default, once it has them.
  */
@@ -20,6 +21,7 @@ export type Account = {
   email: string
   label?: string
   color?: number | null
+  pictogram?: PictogramId | null
   calendar?: string | null
   /** Whether a Google or Microsoft account's tasks are shown; an IMAP account's come with its calendars. */
   tasks?: boolean
@@ -68,7 +70,7 @@ export type Routes = {
   'POST /api/discover': { body: { email: string }; answer: Discovery }
   // Refused with `servers` set when the server settings are what to check. A posted `id` is ignored.
   'POST /api/accounts': { body: NewAccount & { id?: never }; answer: Account }
-  'PATCH /api/accounts/:id': { body: Partial<Pick<Account, 'label' | 'name' | 'color'>>; answer: Account }
+  'PATCH /api/accounts/:id': { body: Partial<Pick<Account, 'label' | 'name' | 'color' | 'pictogram'>>; answer: Account }
   // Adds a Microsoft shared mailbox as an account of its own.
   'POST /api/accounts/:id/shared': { body: { email: string; name?: string }; answer: Account }
   'GET /api/accounts/:id/permissions': { answer: Permission[] }

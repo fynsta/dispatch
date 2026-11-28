@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react'
 import { classes } from '../classes'
-import { useState, type DragEvent, type MouseEvent } from 'react'
 import { t } from '../i18n'
-import { commandHeld, titled } from '../keys'
+import { titled } from '../keys'
 import { useRising } from '../useRising'
-import { useReorder, type Spot } from '../order'
+import { useDropInto, useReorder, type Spot } from '../order'
+import { openHereOrInWindow, windowItem } from '../app/windows'
 import { useContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 
@@ -33,26 +33,19 @@ export function Rail<Id extends string>({
   onMove: (from: Id, to: Id, after: boolean) => void
 }) {
   const { open: openMenu, menu } = useContextMenu()
-  const [over, setOver] = useState<string | null>(null)
+  const dropInto = useDropInto('copy')
   const reorder = useReorder<Spot & { id: Id }>((from, to, after) => onMove(from.id, to.id, after))
-  const take = (id: string, takes: NonNullable<RailItem['takes']>) => ({
-    onDragOver: (e: DragEvent) => takes.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setOver(id)),
-    onDragLeave: () => setOver(null),
-    onDrop: (e: DragEvent) => takes.fits() && (e.preventDefault(), setOver(null), takes.onDrop()),
-  })
 
   const button = (item: RailItem, section?: Id) => {
     const { id, label, icon: Icon, keys, badge, current, open, inWindow, takes, hide } = item
-    const click = (e: MouseEvent) => (commandHeld(e) && inWindow ? inWindow() : open())
     const menuItems: Command[] = [
       ...(badge?.fix ? [{ id: 'menu:fix', group: '', ...badge.fix }] : []),
-      ...(inWindow ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: inWindow }] : []),
+      ...windowItem(inWindow),
       ...(hide ? [{ id: 'menu:hide', label: t('Hide'), group: '', run: hide }] : []),
     ]
-    const taking = takes ? take(id, takes) : undefined
-    const base = classes('section-rail-item', over === id && 'drop-into')
+    const taking = takes && dropInto(id, () => !reorder.dragging.current && takes.fits(), takes.onDrop)
+    const base = classes('section-rail-item', taking?.className)
     const moving = section && reorder.row({ group: 'sections', key: section, id: section }, base)
-    const drop = reorder.dragging.current ? moving : taking
     return (
       <button
         key={id}
@@ -61,11 +54,11 @@ export function Rail<Id extends string>({
         aria-current={current || undefined}
         aria-label={badge ? `${label}, ${badge.label}` : undefined}
         title={badge ? `${titled(label, keys)}\n${badge.label}` : titled(label, keys)}
-        onClick={click}
+        onClick={(e) => openHereOrInWindow(e, open, inWindow)}
         onContextMenu={(e) => openMenu(e, menuItems)}
-        onDragOver={drop?.onDragOver}
+        onDragOver={(e) => (moving?.onDragOver(e), taking?.onDragOver(e))}
         onDragLeave={taking?.onDragLeave}
-        onDrop={drop?.onDrop}
+        onDrop={(e) => (moving?.onDrop(e), taking?.onDrop(e))}
       >
         <span className="section-rail-icon">
           <Icon size={19} />

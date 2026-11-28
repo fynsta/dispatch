@@ -290,8 +290,8 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
       await spot($('.list') ?? row(/Northwind kickoff/).parentElement, 'All accounts', 'Every account’s inbox, Drafts, Sent and Trash in one list, the account marked on each row.', 4400)
       await unspot()
     }
-    seen.push(`sidebar accounts: ${texts('.sidebar .account-head').join(' | ')}`)
-    const section = [...document.querySelectorAll('.sidebar-account')].find((a) => /fieldwork/.test(a.querySelector('.account-head')?.textContent ?? ''))
+    seen.push(`sidebar accounts: ${texts('.sidebar .nav-group-head').join(' | ')}`)
+    const section = [...document.querySelectorAll('.nav-group')].find((a) => /fieldwork/.test(a.querySelector('.nav-group-head')?.textContent ?? ''))
     const inbox = section && [...section.querySelectorAll('.item')].find((b) => b.querySelector('.name')?.textContent === 'Inbox')
     if (inbox) {
       await click(inbox)

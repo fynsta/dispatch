@@ -1,0 +1,11 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@gmx.de" },
+  "others": [
+    { "name": "Mila Krause", "email": "mila@studio.test" },
+    { "name": "Mila Krause", "email": "mila@cs.example.ac.uk" }
+  ],
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 240 },
+    { "account": "mila@studio.test", "from": "Mara Klein <mara@client.test>", "subject": "Logo sketches", "text": "Hi Mila,\n\ncould you send the next round by Friday?\n\nMara", "minutesAgo": 30 }
+  ]
+}

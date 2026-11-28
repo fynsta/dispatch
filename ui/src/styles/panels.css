@@ -409,6 +409,18 @@
   color: var(--muted);
 }
 
+.person-place-badge {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font: 700 10px/1 var(--font);
+  background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
+  color: var(--avatar-fg);
+}
+
 .person-facts dd,
 .event-facts dd {
   min-width: 0;

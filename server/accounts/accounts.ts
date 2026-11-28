@@ -3,6 +3,8 @@ import { readData, writeData } from '../files.ts'
 import { forgetKept } from '../forget.ts'
 import { getSecret, removeSecret, seal, setSealed } from '../secrets.ts'
 import { handOverEach } from '../link.ts'
+import { isPictogram } from './pictograms.ts'
+import { isHue } from '../colors.ts'
 import { t } from '../text/words.ts'
 import type { Account as ApiAccount, Server } from '../api/accounts.js'
 
@@ -13,7 +15,7 @@ export const listAccounts = (): Account[] => readData('accounts.json', [])
 handOverEach(
   'accounts',
   () =>
-    [...listAccounts().filter((account) => !account.via), ...listAccounts().filter((account) => account.via)].map((account) => ({
+    listAccounts().toSorted((a, b) => Number(Boolean(a.via)) - Number(Boolean(b.via))).map((account) => ({
       id: account.id,
       body: () => (account.via ? { account } : { account, secret: getSecret(account.id) }),
     })),
@@ -30,10 +32,13 @@ export function getAccount(id: string): Account {
   return account
 }
 
+const SET_IN_DISPATCH = ['label', 'color', 'pictogram', 'calendar', 'tasks', 'contacts'] as const
+
 export function saveAccount(account: { id?: string; email: string } & Record<string, unknown>): Account {
   const accounts = listAccounts()
   const existing = accounts.find((candidate) => candidate.id === account.id || candidate.email === account.email)
-  const saved = { label: existing?.label, color: existing?.color, calendar: existing?.calendar, tasks: existing?.tasks, contacts: existing?.contacts, ...account, id: existing?.id ?? account.id ?? randomUUID() } as unknown as Account
+  const kept = Object.fromEntries(SET_IN_DISPATCH.map((key) => [key, existing?.[key]]))
+  const saved = { ...kept, ...account, id: existing?.id ?? account.id ?? randomUUID() } as unknown as Account
   writeData('accounts.json', existing ? accounts.map((candidate) => (candidate === existing ? saved : candidate)) : [...accounts, saved])
   return saved
 }
@@ -45,12 +50,13 @@ export function saveAccountWithSecret(account: Parameters<typeof saveAccount>[0]
   return saved
 }
 
-export function updateAccount(id: string, { label, color, name }: Partial<Pick<ApiAccount, 'label' | 'name' | 'color'>>) {
+export function updateAccount(id: string, { label, color, name, pictogram }: Partial<Pick<ApiAccount, 'label' | 'name' | 'color' | 'pictogram'>>) {
   const account = getAccount(id)
   const changes = {
     ...(typeof label === 'string' && { label: label.trim() }),
     ...(typeof name === 'string' && { name: name.trim() }),
-    ...((color === null || (typeof color === 'number' && Number.isInteger(color) && color >= 0 && color < 360)) && { color }),
+    ...((color === null || isHue(color)) && { color }),
+    ...((pictogram === null || isPictogram(pictogram)) && { pictogram }),
   }
   return saveAccount({ ...account, ...changes })
 }

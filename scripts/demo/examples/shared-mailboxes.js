@@ -2,10 +2,10 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click,
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
-  const sidebar = () => [...document.querySelectorAll('.sidebar-account .account-head .name')].map((a) => a.textContent.trim())
+  const sidebar = () => [...document.querySelectorAll('.nav-group .nav-group-head .name')].map((a) => a.textContent.trim())
   const folderOf = (address, name) => {
-    const section = [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head')?.textContent.includes(address))
-    return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
+    const section = [...document.querySelectorAll('.nav-group')].find((s) => s.querySelector('.nav-group-head')?.textContent.includes(address))
+    return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.nav-group-head') && b.textContent.trim().startsWith(name))
   }
   const field = () => $('.shared-add input')
   const typeAddress = async (address) => {
@@ -82,9 +82,9 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click,
   await click(inSheet(/^\s*Accounts$/))
   await sleep(400)
   await click(inSheet(/info@northwind\.test/))
-  await until('its settings', () => $('.account-settings .mailbox-buttons'))
-  $('.account-settings .mailbox-buttons').scrollIntoView({ block: 'center', behavior: 'smooth' })
+  await until('its settings', () => $('.account-settings .settings-buttons'))
+  $('.account-settings .settings-buttons').scrollIntoView({ block: 'center', behavior: 'smooth' })
   await sleep(2600)
-  seen.push(`its settings: ${[...document.querySelectorAll('.account-settings .mailbox-buttons button')].map((b) => b.textContent).join(' | ')} / ${$('.account-settings .mailbox-buttons + .hint')?.textContent}`)
+  seen.push(`its settings: ${[...document.querySelectorAll('.account-settings .settings-buttons button')].map((b) => b.textContent).join(' | ')} / ${$('.account-settings .settings-buttons + .hint')?.textContent}`)
   return seen
 }

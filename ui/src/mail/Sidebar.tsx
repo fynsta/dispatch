@@ -1,18 +1,20 @@
 import { classes } from '../classes'
 import { Bookmark, Check, Clock, CloudOff,FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
-import { Fragment, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react'
-import { AccountBadge } from '../components/AccountBadge'
+import { Fragment, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from 'react'
+import { AccountMark } from '../components/AccountMark'
 import { Action } from '../components/Action'
 import type { View } from '../app/view'
+import { openHereOrInWindow, windowItem } from '../app/windows'
 import { accountName } from '../../../server/accounts/names.ts'
 import { shownColor } from '../../../server/mail/foldercolors.ts'
+import { phrase } from '../../../server/text/i18n.ts'
 import { useContextMenu } from '../components/ContextMenu'
-import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { folding, NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { folderAt, folderName, hasRole, isLabelFolder, roleName, sidebarFolders, TOGETHER, unfoldedFolders } from './folders'
-import { moved, useReorder, type Spot } from '../order'
+import { totalOf } from './searches'
+import { moved, useDropInto, useReorder, type Spot } from '../order'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
-import { commandHeld } from '../keys'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder, Label } from '../../../server/api/mail.js'
 import type { Favorite, SavedSearch } from '../../../server/api/settings.js'
@@ -116,14 +118,10 @@ export function Sidebar({
   favorites,
 }: Props) {
   const { open, menu } = useContextMenu()
+  const fold = folding(collapsed, onCollapse)
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
-    const opening = to && inWindow(to)
     const own = to?.account && to.label ? labelMenu?.(to.account, to.label) : folderMenu?.(accountId, path)
-    open(e, [
-      ...(own ?? []),
-      ...(opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : []),
-      ...(to && favorites ? [favorites.favoriteItem(favoriteOf(to))] : []),
-    ])
+    open(e, [...(own ?? []), ...windowItem(to && inWindow(to)), ...(to && favorites ? [favorites.favoriteItem(favoriteOf(to))] : [])])
   }
   const listed = (a: Account) => sidebarFolders(folders[a.id] ?? FOLDERS_BEFORE_LOADED, folderOrder[a.id])
   const reorder = useReorder<Dragged>((from, to, after) => {
@@ -133,41 +131,15 @@ export function Sidebar({
     else if (account) onOrderFolders(account.id, moved(listed(account).map(({ folder }) => folder.path), from.key, to.key, after))
     else onMoveSplit(from.key, to.key, after)
   })
-  const nowhere = {
-    onDragOver: (e: DragEvent<HTMLElement>) => (setInto(null), reorder.nowhere.onDragOver(e)),
-    onDragLeave: (e: DragEvent<HTMLElement>) => (reorder.nowhere.onDragLeave(e), !e.currentTarget.contains(e.relatedTarget as Node | null) && setInto(null)),
-  }
-  const [into, setInto] = useState<View | null>(null)
-  const takes = (to: View) => ({
-    onDragOver: (e: DragEvent<HTMLElement>) => {
-      if (reorder.dragging.current || !conversations?.fits(to)) return
-      e.preventDefault()
-      e.stopPropagation()
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-      if (!samePlace(into, to)) setInto(to)
-    },
-    onDrop: (e: DragEvent<HTMLElement>) => {
-      if (reorder.dragging.current || !conversations?.fits(to)) return
-      e.preventDefault()
-      e.stopPropagation()
-      setInto(null)
-      conversations.onDrop(to)
-    },
-  })
-  const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
+  const dropInto = useDropInto()
+  const total = totalOf(unread)
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split, label: view.label } : view
-  const opensWindow = (e: MouseEvent, to: View) => {
-    const opening = commandHeld(e) && inWindow(to)
-    if (opening) opening()
-    return Boolean(opening)
-  }
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, { count = 0, depth = 0, title, spot, menuFolder, color, own, after }: Row = {}) => {
     const forMenu = menuFolder ?? (spot?.account ? { account: spot.account, path: spot.key } : undefined)
     const on = samePlace(to, here) && to.role === here.role && to.split === here.split
-    const lit = samePlace(into, to)
-    const base = classes(own && 'own', lit && 'drop-into')
+    const take = dropInto(placeKey(to), () => !reorder.dragging.current && Boolean(conversations?.fits(to)), () => conversations!.onDrop(to))
+    const base = classes(own && 'own', take.className)
     const moving = spot && reorder.row(spot, base)
-    const take = takes(to)
     return (
       <NavItem
         key={to.split ? `split:${to.split}` : to.label ? `label:${to.label}` : (to.folder ?? to.account ?? to.role ?? 'inbox')}
@@ -181,9 +153,10 @@ export function Sidebar({
         {...moving}
         className={moving?.className ?? (base || undefined)}
         onDragOver={(e) => (moving?.onDragOver(e), take.onDragOver(e))}
+        onDragLeave={take.onDragLeave}
         onDrop={(e) => (moving?.onDrop(e), take.onDrop(e))}
         title={title}
-        onClick={(e) => (opensWindow(e, to) ? undefined : onView(to))}
+        onClick={(e) => openHereOrInWindow(e, () => onView(to), inWindow(to))}
         onContextMenu={(e) => openMenu(e, forMenu?.account, forMenu?.path, to)}
       />
     )
@@ -204,11 +177,11 @@ export function Sidebar({
   }
 
   const roleItem = (role: string, row: Row = {}) =>
-    item({ role }, roleName(role), ICONS[role], { count: role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0, ...row })
+    item({ role }, roleName(role), ICONS[role], { count: role === 'drafts' ? totalOf(drafts) : 0, ...row })
 
   const folderItem = (a: Account, f: Folder, row: Row & { open?: boolean; holds?: boolean } = {}) => {
     const plain = (f.role && ICONS[f.role]) || (row.holds && row.open ? FolderOpen : FolderIcon)
-    const icon = isGmailLabel(a, f) ? labelIcon(f.color) : f.shared?.inbox ? Inbox : plain
+    const icon = isFolderLabel(a, f) ? labelIcon(f.color) : f.shared?.inbox ? Inbox : plain
     return item({ account: a.id, folder: f.path }, folderName(f), icon, {
       count: f.role === 'drafts' ? (drafts[a.id] ?? 0) : f.shared ? (sharedUnread[a.id]?.[f.path] ?? 0) : 0,
       title: f.shared ? sharedTitle(f) : f.role ? undefined : f.path,
@@ -218,7 +191,7 @@ export function Sidebar({
     })
   }
 
-  const labelItem = (a: Account, l: Label, row: Row = {}) => item({ account: a.id, label: l.name }, l.name, labelIcon(l.color), { color: shownColor(l.color), own: true, ...row })
+  const labelItem = (a: Account, l: Label, row: Row = {}) => item({ account: a.id, label: l.name }, l.name, labelIcon(l.color), { own: true, ...row })
 
   const savedItem = ({ searches, onSaved, savedMenu, favoriteItem }: Favorites, f: { search: string }, spot: Dragged) => {
     const saved = searches.find((s) => s.id === f.search)
@@ -243,7 +216,7 @@ export function Sidebar({
     if (!f.account) return f.role ? roleItem(f.role, { spot }) : inboxItem({}, total, { spot })
     const a = accounts.find((a) => a.id === f.account)
     if (!a) return null
-    const after = accounts.length > 1 && <AccountBadge account={a} />
+    const after = accounts.length > 1 && <AccountMark account={a} />
     if (f.label) {
       const l = labels[a.id]?.find((l) => l.name === f.label)
       return l ? labelItem(a, l, { spot, after }) : null
@@ -255,6 +228,48 @@ export function Sidebar({
   }
   const favoriteRows = favorites?.list.map(favoriteRow).filter(Boolean) ?? []
 
+  const folderRows = (a: Account) =>
+    unfoldedFolders(listed(a), (path) => collapsed.includes(foldKey(a.id, path))).map(({ folder: f, depth, parent, holds }, i, all) => {
+      const spot = folderSpot(a.id, f.path, parent)
+      if (f.role === 'inbox') return inboxWithSplits({ account: a.id }, unread[a.id], spot)
+      const folded = fold(foldKey(a.id, f.path))
+      const folderRow = folderItem(a, f, { depth, spot, open: folded.open, holds })
+      const row = holds ? <NavFolder key={f.path} name={folderName(f)} depth={depth} {...folded} row={folderRow} /> : folderRow
+      const heading = headingBefore(a, all.map(({ folder }) => folder), i)
+      return heading ? [<div key={heading} className="sidebar-heading">{t(heading)}</div>, row] : row
+    })
+
+  const accountGroup = (a: Account) => {
+    const name = accountName(a)
+    const moving = reorder.headed({ group: ACCOUNTS, key: a.id })
+    return (
+      <NavGroup
+        key={a.id}
+        {...moving}
+        name={name}
+        mark={<AccountMark account={a} />}
+        {...fold(a.id)}
+        count={unread[a.id]}
+        title={a.label ? a.email : undefined}
+        head={{ ...moving.head, onContextMenu: (e) => openMenu(e, a.id) }}
+        actions={
+          <>
+            {(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
+            <Action className="small" icon={<Settings2 size={13} />} label={t('Settings for {name}', { name })} tip={t('Account settings')} onClick={() => onSettings(a.id)} />
+          </>
+        }
+      >
+        {folderRows(a)}
+        {providerOf(a).labels === 'categories' && Boolean(labels[a.id]?.length) && (
+          <>
+            <div className="sidebar-heading">{t('Labels')}</div>
+            {labels[a.id].map((l) => labelItem(a, l))}
+          </>
+        )}
+      </NavGroup>
+    )
+  }
+
   return (
     <SideNav
       label={t('Accounts')}
@@ -264,92 +279,37 @@ export function Sidebar({
           <NavItem icon={Settings2} label={t('Manage accounts')} onClick={onManage} />
         </>
       }
-      {...nowhere}
+      {...reorder.nowhere}
     >
-        {favoriteRows.length > 0 && (
-          <NavGroup
-            className="sidebar-favorites"
-            name={t('Favorites')}
-            badge={
-              <span className="badge favorites" aria-hidden>
-                <Star size={11} strokeWidth={2.75} />
-              </span>
-            }
-            open={!collapsed.includes(FAVORITES)}
-            onToggle={() => onCollapse(FAVORITES)}
-          >
-            {favoriteRows}
-          </NavGroup>
-        )}
-        {together && (
-          <NavGroup
-            className="sidebar-together"
-            name={t('All accounts')}
-            badge={
-              <span className="badge together" aria-hidden>
-                <Layers size={11} strokeWidth={2.75} />
-              </span>
-            }
-            open={!collapsed.includes(ALL_ACCOUNTS)}
-            onToggle={() => onCollapse(ALL_ACCOUNTS)}
-            head={{ onContextMenu: (e) => openMenu(e, undefined) }}
-            count={total}
-          >
-            {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => hasRole(a, folders[a.id], role))).map((role) =>
-              role === 'inbox' ? inboxWithSplits({}, total) : roleItem(role),
-            )}
-          </NavGroup>
-        )}
-        {accounts.map((a) => {
-          const open = !collapsed.includes(a.id)
-          const name = accountName(a)
-          const moving = reorder.headed({ group: ACCOUNTS, key: a.id })
-          return (
-            <NavGroup
-              key={a.id}
-              {...moving}
-              name={name}
-              badge={<AccountBadge account={a} />}
-              open={open}
-              onToggle={() => onCollapse(a.id)}
-              count={unread[a.id]}
-              title={a.label ? a.email : undefined}
-              head={{ ...moving.head, onContextMenu: (e) => openMenu(e, a.id) }}
-              actions={
-                <>
-                  {(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
-                  <Action className="small" icon={<Settings2 size={13} />} label={t('Settings for {name}', { name })} tip={t('Account settings')} onClick={() => onSettings(a.id)} />
-                </>
-              }
-            >
-              {unfoldedFolders(listed(a), (path) => collapsed.includes(foldKey(a.id, path))).map(({ folder: f, depth, parent, holds }, i, all) => {
-                  const spot = folderSpot(a.id, f.path, parent)
-                  if (f.role === 'inbox') return inboxWithSplits({ account: a.id }, unread[a.id], spot)
-                  const open = !collapsed.includes(foldKey(a.id, f.path))
-                  const folderRow = folderItem(a, f, { depth, spot, open, holds })
-                  const row = holds ? <NavFolder key={f.path} name={folderName(f)} open={open} depth={depth} onToggle={() => onCollapse(foldKey(a.id, f.path))} row={folderRow} /> : folderRow
-                  const first = isGmailLabel(a, f) && !all.slice(0, i).some(({ folder }) => isLabelFolder(folder))
-                  if (first) return [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row]
-                  if (f.shared && !all[i - 1]?.folder.shared) return [<div key="shared" className="sidebar-heading">{t('Shared')}</div>, row]
-                  return row
-                })}
-              {providerOf(a).labels === 'categories' && Boolean(labels[a.id]?.length) && (
-                <>
-                  <div className="sidebar-heading">{t('Labels')}</div>
-                  {labels[a.id].map((l) => labelItem(a, l))}
-                </>
-              )}
-            </NavGroup>
-          )
-        })}
+      {favoriteRows.length > 0 && (
+        <NavGroup className="sidebar-favorites" name={t('Favorites')} mark={Star} {...fold(FAVORITES)}>
+          {favoriteRows}
+        </NavGroup>
+      )}
+      {together && (
+        <NavGroup className="sidebar-together" name={t('All accounts')} mark={Layers} {...fold(ALL_ACCOUNTS)} head={{ onContextMenu: (e) => openMenu(e, undefined) }} count={total}>
+          {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => hasRole(a, folders[a.id], role))).map((role) =>
+            role === 'inbox' ? inboxWithSplits({}, total) : roleItem(role),
+          )}
+        </NavGroup>
+      )}
+      {accounts.map(accountGroup)}
       {menu}
     </SideNav>
   )
 }
 
-const isGmailLabel = (a: Account, f: Folder) => labelsAreFolders(a) && isLabelFolder(f)
+const isFolderLabel = (a: Account, f: Folder) => labelsAreFolders(a) && isLabelFolder(f)
 
-const samePlace = (a: View | null, b: View) => a !== null && a.account === b.account && a.folder === b.folder && a.label === b.label
+function headingBefore(a: Account, folders: Folder[], i: number) {
+  const f = folders[i]
+  if (isFolderLabel(a, f) && !folders.slice(0, i).some(isLabelFolder)) return phrase('Labels')
+  if (f.shared && !folders[i - 1]?.shared) return phrase('Shared')
+}
+
+const placeKey = (v: View) => [v.account, v.folder, v.label].join('\n')
+
+const samePlace = (a: View, b: View) => placeKey(a) === placeKey(b)
 
 const labelIcon = (color?: string | null) => <Tag size={15} className="label-icon" style={color ? ({ '--label': shownColor(color) } as CSSProperties) : undefined} />
 

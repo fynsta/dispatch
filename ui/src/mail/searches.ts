@@ -10,10 +10,12 @@ export const splittable = (view: View) => isInbox(view) && sectionOf(view) === '
 
 export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] => (splittable(view) ? splitsOf(searches, view.account) : [])
 
+export const totalOf = (counts: Record<string, number> | number[]) => Object.values(counts).reduce((sum, n) => sum + n, 0)
+
 export function unreadIn(counts: Record<string, Record<string, number>>, view: View, split = '', unread: Record<string, number> = {}): number | undefined {
   const ids = view.account ? [view.account] : [...new Set([...Object.keys(counts), ...Object.keys(unread)])]
   const perAccount = ids.map((id) => counts[id]?.[split] ?? (split === '' && !counts[id] && !view.account ? unread[id] : undefined)).filter((n) => n !== undefined)
-  return perAccount.length ? perAccount.reduce((sum, n) => sum + n, 0) : undefined
+  return perAccount.length ? totalOf(perAccount) : undefined
 }
 
 const sameView = (a: View, b: View) => (a.account ?? '') === (b.account ?? '') && (a.folder ?? '') === (b.folder ?? '') && (a.role ?? '') === (b.role ?? '')

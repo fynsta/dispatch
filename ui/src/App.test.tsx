@@ -1013,7 +1013,7 @@ describe('account settings', () => {
     expect(server.requests('PATCH accounts/a2').map((r) => r.body)).toEqual([{ label: 'Work', color: 145 }])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ signatures: { a2: 'Me\nWork Inc.' } })
     expect(folderItems('Work')[0]).toHaveTextContent('Inbox1')
-    expect(rows()[0].querySelector('.tag')).toHaveTextContent('Work')
+    expect(rows()[0].querySelector('.list-row-account')).toHaveTextContent('Work')
     expect(selected()).toBe('Home again')
     expect(server.requests('GET messages')).toHaveLength(pages)
 
@@ -1222,7 +1222,7 @@ describe('settings', () => {
   it('makes a folder from All accounts’ head, in the account picked', async () => {
     await start(twoAccounts())
     await waitFor(() => expect(folderItems('All accounts')[0]).toHaveTextContent('Inbox'))
-    fireEvent.contextMenu(document.querySelector('.sidebar-together .account-head')!, { clientX: 40, clientY: 80 })
+    fireEvent.contextMenu(document.querySelector('.sidebar-together .nav-group-head')!, { clientX: 40, clientY: 80 })
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }))
     expect(screen.getByPlaceholderText('New folder in…')).toBeInTheDocument()
@@ -1567,7 +1567,7 @@ describe('sidebar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add to favorites' }))
     expect(server.requests('POST settings').at(-1)!.body.sidebar.favorites).toEqual([{ account: 'a1', folder: 'Projects' }, { role: 'sent' }])
     await waitFor(() => expect(folderItems('Favorites').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Projects', 'Sent']))
-    expect(sidebar()!.querySelector('.sidebar-account .account-head .name')).toHaveTextContent('Favorites')
+    expect(sidebar()!.querySelector('.nav-group .nav-group-head .name')).toHaveTextContent('Favorites')
     fireEvent.click(folderItems('Favorites')[0])
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Projects'))
     expect(folderItems('Favorites')[0]).toHaveAttribute('aria-current')
@@ -1604,10 +1604,10 @@ describe('sidebar', () => {
     await waitFor(() => expect(all).toHaveTextContent('Inbox3'))
     expect(folderItems('All accounts').map((item) => item.textContent)).toEqual(['Inbox3', 'Drafts', 'Sent', 'Snoozed', 'Done', 'Spam', 'Trash'])
     expect(sidebar()!.querySelector('.drop-into')).toBeNull()
-    expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
+    expect([...sidebar()!.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
     expect(folderItems('me@example.com').map((item) => item.textContent)).toEqual(['Inbox2', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash', 'Projects'])
     expect(folderItems('me@work.org')[0]).toHaveTextContent('Inbox1')
-    expect(rows().map((r) => r.querySelector('.tag')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
+    expect(rows().map((r) => r.querySelector('.list-row-account')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
   })
 
   it("goes through the inboxes with Tab, and back with ⇧Tab", async () => {
@@ -1668,7 +1668,7 @@ describe('sidebar', () => {
 
   it('tags mail by address when the accounts share a domain', async () => {
     await start(twoAccounts(account('a2', 'two@example.com')))
-    expect(new Set(rows().map((r) => r.querySelector('.tag')?.textContent))).toEqual(new Set(['me@example.com', 'two@example.com']))
+    expect(new Set(rows().map((r) => r.querySelector('.list-row-account')?.textContent))).toEqual(new Set(['me@example.com', 'two@example.com']))
   })
 
   it("shows one account's inbox, and its folders", async () => {
@@ -1676,7 +1676,7 @@ describe('sidebar', () => {
     openFolder('me@work.org')
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
-    expect(document.querySelector('.list-row .tag')).toBeNull()
+    expect(document.querySelector('.list-row-account')).toBeNull()
     expect(title()).toBe('Inbox')
     expect(folderItems('me@work.org')[0]).toHaveAttribute('aria-current')
 
@@ -1781,12 +1781,12 @@ describe('sidebar', () => {
 
   it('reorders accounts by dragging them', async () => {
     const server = await start(twoAccounts())
-    const [home, work] = sidebar()!.querySelectorAll<HTMLElement>('.sidebar-account:not(.sidebar-together)')
-    fireEvent.dragStart(work.querySelector('.account-head')!)
+    const [home, work] = sidebar()!.querySelectorAll<HTMLElement>('.nav-group:not(.sidebar-together)')
+    fireEvent.dragStart(work.querySelector('.nav-group-head')!)
     dragTo('dragover', home, 0)
     expect(home).toHaveClass('drop-before')
     dragTo('drop', home, 0)
-    expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
+    expect([...sidebar()!.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
     expect(sidebar()!.querySelector('.drop-before, .drop-after, .dragged')).toBeNull()
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
     press('Tab')
@@ -1795,7 +1795,7 @@ describe('sidebar', () => {
 
   it('moves what is focused in the sidebar with ⌥↑ and ⌥↓', async () => {
     const server = await start(twoAccounts())
-    const heads = () => [...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)
+    const heads = () => [...sidebar()!.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)
     const home = within(sidebar()!).getByRole('button', { name: /me@example\.com/, expanded: true })
     home.focus()
     fireEvent.keyDown(home, { key: 'ArrowDown', altKey: true })
@@ -1821,8 +1821,8 @@ describe('sidebar', () => {
     vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 500, left: 0, right: 200, width: 200, height: 400, x: 0, y: 100, toJSON: () => ({}) })
     let top = 200
     Object.defineProperty(list, 'scrollTop', { get: () => top, set: (to: number) => (top = to) })
-    const [home] = sidebar()!.querySelectorAll<HTMLElement>('.sidebar-account:not(.sidebar-together)')
-    fireEvent.dragStart(home.querySelector('.account-head')!)
+    const [home] = sidebar()!.querySelectorAll<HTMLElement>('.nav-group:not(.sidebar-together)')
+    fireEvent.dragStart(home.querySelector('.nav-group-head')!)
     dragTo('dragover', home, 300)
     expect(top).toBe(200)
     dragTo('dragover', home, 480)
@@ -1858,7 +1858,7 @@ describe('sidebar', () => {
     const server = twoAccounts()
     server.settings = { sidebar: { accounts: ['a2'], folders: { a1: ['Trash', 'INBOX'] } } }
     await start(server)
-    await waitFor(() => expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
+    await waitFor(() => expect([...sidebar()!.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Trash', 'Inbox', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Projects'])
   })
 
@@ -1898,8 +1898,8 @@ describe('sidebar', () => {
   it('names accounts and tags their mail as set for them', async () => {
     await start(twoAccounts({ ...account('a2', 'me@work.org'), label: 'LAUNCH', color: 145 }))
     expect(folderItems('LAUNCH')[0]).toHaveTextContent('Inbox1')
-    const tag = rows()[0].querySelector<HTMLElement>('.tag')!
+    const tag = rows()[0].querySelector<HTMLElement>('.list-row-account')!
     expect(tag).toHaveTextContent('LAUNCH')
-    expect(tag.style.getPropertyValue('--hue')).toBe('145')
+    expect(tag.querySelector<HTMLElement>('.account-mark')!.style.color).toBe('rgb(59, 206, 120)')
   })
 })

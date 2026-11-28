@@ -8,7 +8,7 @@ import { TasksSidebar } from '../tasks/TasksSidebar'
 import { SearchesSidebar } from '../search/SearchesSidebar'
 import { calendarSidebar } from './calendarMenus'
 import type { AppScope } from './scope'
-import type { SidebarOrder } from '../../../server/api/settings.js'
+import type { OrderName } from '../order'
 
 export type SidebarScope = Pick<
   AppScope,
@@ -37,20 +37,19 @@ function arranged({ side }: SidebarScope) {
     collapsed: side.sidebar.collapsed ?? [],
     onCollapse: side.collapse,
     order,
-    onOrder: (name: keyof SidebarOrder, keys: string[]) => side.saveSidebar({ order: { ...order, [name]: keys } }),
+    onOrder: (name: OrderName, keys: string[]) => side.saveSidebar(name === 'accounts' ? { accounts: keys } : { order: { ...order, [name]: keys } }),
   }
 }
 
 function calendarSide(scope: SidebarScope) {
   const { calendar, tasks, accounts } = scope
   const { setOverlay, openSettings } = scope.screen
-  const { collapsed, onCollapse, order, onOrder } = arranged(scope)
+  const { collapsed, onCollapse, onOrder } = arranged(scope)
   const { menu, showTasks } = calendarSidebar(scope)
   return (
     <CalendarSidebar
       calendars={calendar.calendars}
       accounts={accounts}
-      accountOrder={order.calendarAccounts}
       onOrder={onOrder}
       collapsed={collapsed}
       onCollapse={onCollapse}
@@ -168,7 +167,7 @@ function mailSide(scope: SidebarScope) {
   const { inWindow } = scope.windows
   const { waitingCommands, showWaiting } = scope.outboxOps
   const { sidebar, saveSidebar, favorites, orderFavorites, favoriteItem } = scope.side
-  const { collapsed, onCollapse } = arranged(scope)
+  const { collapsed, onCollapse, onOrder } = arranged(scope)
   return (
     <Sidebar
       accounts={accounts}
@@ -185,7 +184,7 @@ function mailSide(scope: SidebarScope) {
       folderOrder={sidebar.folders ?? {}}
       onView={show}
       onCollapse={onCollapse}
-      onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
+      onOrderAccounts={(ids) => onOrder('accounts', ids)}
       onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
       onMoveSplit={moveSearch}
       onSettings={(id) => openSettings('accounts', { name: 'settings', id })}

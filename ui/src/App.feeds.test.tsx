@@ -38,7 +38,7 @@ describe('feeds', () => {
     server.settings.feeds = true
     return server
   }
-  const accountHeads = () => [...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)
+  const accountHeads = () => [...sidebar()!.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)
 
   it('has feeds only while Settings has them on', async () => {
     const server = await start()

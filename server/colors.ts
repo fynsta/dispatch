@@ -3,7 +3,7 @@ import { localOf } from './text/addresses.ts'
 
 export const PAGE_COLORS = { light: '#fff', dark: '#12171b' }
 
-type Colored = { id: string; color?: number | null }
+type ColoredAccount = { id: string; color?: number | null }
 type Owned = { color?: string | null; source?: string } | undefined
 
 export const COLORS: { hue: number; name: string }[] = [
@@ -17,7 +17,9 @@ export const COLORS: { hue: number; name: string }[] = [
   { hue: 265, name: phrase('Purple') },
 ]
 
-export const hueOf = (account: Colored): number => account.color ?? COLORS[[...account.id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % COLORS.length, 0)].hue
+export const isHue = (hue: unknown): hue is number => Number.isInteger(hue) && (hue as number) >= 0 && (hue as number) < 360
+
+export const accountHue = (account: ColoredAccount): number => account.color ?? COLORS[[...account.id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % COLORS.length, 0)].hue
 
 export const EVENT_COLORS = [
   { google: '1', color: 'slateblue', shown: '#7986cb', name: phrase('Lavender') },
@@ -48,15 +50,17 @@ export function rgbOfHsl(hue: number, saturation: number, lightness: number): [n
   return [channel(0), channel(8), channel(4)]
 }
 
-const hexOfHue = (hue: number) => `#${rgbOfHsl(hue, 0.6, 0.52).map((c) => Math.round(255 * c).toString(16).padStart(2, '0')).join('')}`
+export const hexOfHue = (hue: number) => `#${rgbOfHsl(hue, 0.6, 0.52).map((c) => Math.round(255 * c).toString(16).padStart(2, '0')).join('')}`
 
-export function ownedColor(owned: Owned, accounts: Colored[] | null | undefined): string | null {
+export const accountColor = (account: ColoredAccount): string => hexOfHue(accountHue(account))
+
+export function ownedColor(owned: Owned, accounts: ColoredAccount[] | null | undefined): string | null {
   if (owned?.color) return owned.color
   const account = accounts?.find((a) => a.id === owned?.source)
-  return account ? hexOfHue(hueOf(account)) : null
+  return account ? accountColor(account) : null
 }
 
-export const ownedEventColor = (event: { color?: string | null }, calendar: Owned, accounts: Colored[] | null | undefined) => shownEventColor(event.color) ?? ownedColor(calendar, accounts)
+export const ownedEventColor = (event: { color?: string | null }, calendar: Owned, accounts: ColoredAccount[] | null | undefined) => shownEventColor(event.color) ?? ownedColor(calendar, accounts)
 
 export const hueFor = (text: string): number => {
   let hash = 0x811c9dc5

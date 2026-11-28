@@ -7,7 +7,8 @@ import { EventDetail } from '../calendar/EventDetail'
 import { eventStyle } from '../calendar/calendar'
 import { Contacts } from '../people/Contacts'
 import { withAll } from '../people/contactList'
-import { PersonPanel } from '../people/PersonPanel'
+import { PersonAside, PersonPanel } from '../people/PersonPanel'
+import { displayName } from '../../../server/text/addresses.ts'
 import { PeoplePicked } from '../people/PeoplePicked'
 import { EditContact } from '../people/EditContact'
 import { PersonFoot, PersonInPeople } from '../people/PersonInPeople'
@@ -222,6 +223,12 @@ const previewsPerson = (scope: AppLayoutScope) => scope.besideList && scope.resu
 function personPanel(scope: AppLayoutScope, person: Person) {
   const { calendar, people, accounts, inContacts } = scope
   const whole = inContacts || previewsPerson(scope)
+  if (people.editing && people.personInfo)
+    return (
+      <PersonAside label={people.personInfo.name || displayName(person)} over={people.personOver} always={whole}>
+        <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />
+      </PersonAside>
+    )
   return (
     <PersonPanel
       person={person}
@@ -245,7 +252,6 @@ function personPanel(scope: AppLayoutScope, person: Person) {
       onWriteTo={(address) => people.writeToPerson({ name: person.name, address })}
       onDone={(summary) => people.doneWith(summary, scope.triage.markDone)}
       onEdit={() => people.editPerson(person.address!.toLowerCase())}
-      editor={people.editing && people.personInfo && <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />}
       after={
         whole &&
         people.personInfo && (

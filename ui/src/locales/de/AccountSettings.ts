@@ -4,6 +4,7 @@ export default {
   Keep: 'Behalten',
   'Name in Dispatch': 'Name in Dispatch',
   Color: 'Farbe',
+  Icon: 'Symbol',
   'None, just the address': 'Keiner, nur die Adresse',
   Signature: 'Signatur',
   'No signature': 'Keine Signatur',

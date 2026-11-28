@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import { hueOf } from '../../../server/colors.ts'
 import { shortName } from '../../../server/accounts/names.ts'
 import { t } from '../i18n'
 import { unreadIn } from '../mail/searches'
@@ -13,7 +12,7 @@ import { shown } from '../keys'
 import { labelsOn, sizeKey, type Thread } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
 import { taskMark } from '../tasks/tasks'
-import type { Trash } from '../mail/FolderDialogs'
+import { trashesOfView } from './folders'
 import type { AppScope } from './scope'
 import { listKey } from './view'
 import { onConversations } from './actions'
@@ -22,22 +21,13 @@ import { useEmptied } from '../useEmptied'
 export function MailList(scope: AppListScope) {
   const { splits, splitsShown, splitShown, inboxView, showSplit, splitOff, moveSearch, doneWithAll } = scope.saved
   const { search, view, viewRole } = scope.looking
-  const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders } = scope.data
+  const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders, saveSettings, accountOf } = scope.data
   const { threads, entries, selectedId, select, selectThread, isChecked, check, sizes, loading, hasMore, loadMore } = scope.list
   const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, flag, openInBrowser, acting } = scope.triage
   const { searching, showLabel } = scope.nav
   const { setOverlay } = scope.screen
-  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, openEntry, tasks, people, folderOps, folderOfView, results, besideList, hovered, fetchAhead } = scope
-  const { saveSettings } = scope.data
-  const { accountOf } = scope.data
-  const accountOfView = accountOf(view.account)
-  const trashesOfView: Trash[] = search
-    ? []
-    : view.role === 'trash'
-      ? accounts.flatMap((a) => (folders[a.id] ?? []).filter((f) => f.role === 'trash').map((folder) => ({ account: a, folder })))
-      : accountOfView && folderOfView?.role === 'trash'
-        ? [{ account: accountOfView, folder: folderOfView }]
-        : []
+  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, openEntry, tasks, folderOps, folderOfView, results, besideList, hovered, fetchAhead } = scope
+  const trashes = search ? [] : trashesOfView(view, accounts, folders, folderOfView)
 
   function clickRow(i: number) {
     const thread = threads[i]
@@ -45,6 +35,16 @@ export function MailList(scope: AppListScope) {
     selectThread(thread)
     openInBrowser([thread])
     if (!thread.seen) flag([thread.latest], 'seen', true)
+  }
+
+  function accountTag(accountId: string) {
+    const account = accountOf(accountId)
+    return account && { label: shortName(account, accounts), account }
+  }
+
+  function taskMarkOf(thread: Thread) {
+    const task = tasks.taskOf(thread)
+    return task && taskMark(task)
   }
 
   const cleared = useEmptied(listKey(view, search), threads.length, loading) && viewRole === 'inbox' && !inFeeds && !search
@@ -67,10 +67,7 @@ export function MailList(scope: AppListScope) {
       checked={isChecked}
       selecting={picked > 0}
       isOwn={isOwn}
-      accountTag={accounts.length > 1 && !view.account ? (id) => {
-            const account = accountOf(id)
-            return account ? { label: shortName(account, accounts), hue: hueOf(account) } : undefined
-          } : undefined}
+      accountTag={accounts.length > 1 && !view.account ? accountTag : undefined}
       folderLabel={search || view.label ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}
       labels={(thread) => shownLabels(thread.accountId, labelsOn(thread.messages).filter((l) => l !== view.label && !(thread.folder === view.folder && l === view.folder)))}
       onLabel={(thread, path) => showLabel(thread.accountId, path)}
@@ -81,16 +78,9 @@ export function MailList(scope: AppListScope) {
       answered={hasAnswer}
       forwarded={hasForward}
       size={(thread) => sizes[sizeKey(thread)]}
-      openedOut={{
-        isOpen: openedOut.isOpen,
-        messagesOf: openedOut.messagesOf,
-        onToggle: openedOut.toggle,
-        onOpenAt: (i, m) => open(i, m.id),
-      }}
-      task={(thread) => {
-        const task = tasks.taskOf(thread)
-        return task && taskMark(task)
-      }}
+      openedOut={openedOut}
+      onOpenMessage={open}
+      task={taskMarkOf}
       loading={loading && (!searching || results.mailShown)}
       hasMore={hasMore && (!searching || results.mailShown)}
       empty={search ? t('Nothing matches.') : cleared ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
@@ -127,14 +117,7 @@ export function MailList(scope: AppListScope) {
               onEdit={() => setOverlay({ name: 'settings', section: 'searches' })}
             />
           )}
-          {trashesOfView.length > 0 && (
-            <div className="list-banner">
-              <span>{view.role ? t('Messages in every account’s Trash can be deleted for good.') : t('Messages in Trash can be deleted for good.')}</span>
-              <button className="link" onClick={() => folderOps.clearTrash(trashesOfView)}>
-                {view.role ? t('Clear Trash of all accounts') : t('Clear Trash')}
-              </button>
-            </div>
-          )}
+          {trashes.length > 0 && <TrashBanner everyAccount={!!view.role} onClear={() => folderOps.clearTrash(trashes)} />}
         </>
       }
       onOpen={clickRow}
@@ -155,10 +138,21 @@ export function MailList(scope: AppListScope) {
   )
 }
 
+function TrashBanner({ everyAccount, onClear }: { everyAccount: boolean; onClear: () => void }) {
+  return (
+    <div className="list-banner">
+      <span>{everyAccount ? t('Messages in every account’s Trash can be deleted for good.') : t('Messages in Trash can be deleted for good.')}</span>
+      <button className="link" onClick={onClear}>
+        {everyAccount ? t('Clear Trash of all accounts') : t('Clear Trash')}
+      </button>
+    </div>
+  )
+}
+
 type AppListScope = Pick<
   AppScope,
   | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
-  | 'feedIcons' | 'openedOut' | 'open' | 'openEntry' | 'tasks' | 'people' | 'folderOps' | 'folderOfView' | 'results' | 'besideList'
+  | 'feedIcons' | 'openedOut' | 'open' | 'openEntry' | 'tasks' | 'folderOps' | 'folderOfView' | 'results' | 'besideList'
 > & {
   hovered: RefObject<Thread | null>
   fetchAhead: () => void

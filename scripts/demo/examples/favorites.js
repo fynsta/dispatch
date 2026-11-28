@@ -2,8 +2,8 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick, menuItem, pale
   const seen = []
   const favorites = () => [...document.querySelectorAll('.sidebar-favorites .item .name')].map((n) => n.textContent)
   const inGroup = (group, name) =>
-    [...document.querySelectorAll('.sidebar-account')]
-      .find((s) => s.querySelector('.account-head .name')?.textContent === group)
+    [...document.querySelectorAll('.nav-group')]
+      .find((s) => s.querySelector('.nav-group-head .name')?.textContent === group)
       ?.querySelectorAll('.item')
       .values()
       .find((b) => b.querySelector('.name')?.textContent === name)

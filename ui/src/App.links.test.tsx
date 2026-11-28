@@ -442,7 +442,7 @@ describe('new windows, in the app', () => {
     expect(firstShown('.calendar')).toBeNull()
   })
 
-  it('opens a Tasks view in a new window from its right-click in the sidebar', async () => {
+  it('opens a Tasks view in a new window from its right-click or ⌘-click in the sidebar', async () => {
     const server = await start(windowed())
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     fireEvent.click(railItem(/^Tasks/))
@@ -450,6 +450,9 @@ describe('new windows, in the app', () => {
     fireEvent.contextMenu(within(tasks).getByRole('button', { name: /^Starred/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in a new window' }))
     await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://tasks?view=starred']))
+    fireEvent.click(within(tasks).getByRole('button', { name: /^Upcoming/ }), { metaKey: true })
+    await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://tasks?view=starred', 'dispatch://tasks?view=upcoming']))
+    expect(within(tasks).getByRole('button', { name: /^Upcoming/ })).not.toHaveAttribute('aria-current')
   })
 
   it('opens the conversation a dispatch: link names by its Message-ID', async () => {

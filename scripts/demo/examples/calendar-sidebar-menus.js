@@ -3,7 +3,7 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick }) => {
   const key = (k) => keydown(document.body, k)
   const sidebar = () => $('nav[aria-label="Calendar"]')
   const row = (name) => [...sidebar().querySelectorAll('button[aria-pressed]')].find((b) => b.textContent.trim() === name)
-  const head = (name) => [...sidebar().querySelectorAll('.account-head')].find((h) => h.textContent.includes(name))
+  const head = (name) => [...sidebar().querySelectorAll('.nav-group-head')].find((h) => h.textContent.includes(name))
   const item = (name) => [...document.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent.trim() === name)
   const menu = () => [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent.trim()).join(', ')
   const shown = () => [...sidebar().querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent.trim()).join(', ')
