@@ -556,6 +556,9 @@ export const GERMAN = {
   'That calendar can’t be booked into from here.': 'In diesen Kalender kann von hier aus nicht gebucht werden.',
   'This booking has been cancelled already, or is over.': 'Diese Buchung wurde schon abgesagt oder ist vorbei.',
   'Dispatch has no account named {name}.': 'Dispatch hat kein Konto namens {name}.',
+  'Dispatch has no account to send from.': 'Dispatch hat kein Konto, von dem es senden kann.',
+  'Dispatch has no account or address {name} to send from.': 'Dispatch hat kein Konto und keine Adresse {name}, von der es senden kann.',
+  'That isn’t a message ID.': 'Das ist keine Nachrichten-ID.',
   'Say what to search for.': 'Sag, wonach gesucht werden soll.',
   'Apple’s Reminders show only on a Mac.': 'Apples Erinnerungen gibt es nur auf einem Mac.',
   'Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.':

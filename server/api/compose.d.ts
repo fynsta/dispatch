@@ -102,6 +102,9 @@ export type Routes = {
   'DELETE /api/templates/:id': { answer: TemplateInfo[] }
   // With `after` (milliseconds), held under `id` for Undo; /api/unschedule takes it back.
   'POST /api/send': { body: Draft & { id?: string; after?: number }; answer: Sent }
+  // For the command line: sent from `from`, an account (by address, name or label) or one of its addresses, or else
+  // from the default sending account.
+  'POST /api/cli/send': { body: Pick<Draft, 'to' | 'cc' | 'bcc' | 'subject' | 'text' | 'attachments'> & { from?: string; id?: string; after?: number }; answer: Sent }
   'GET /api/outbox': { answer: Outbox }
   'POST /api/outbox/cancel': { body: { id: string }; answer: {} }
   // `offline`: the accounts whose servers still don't answer.

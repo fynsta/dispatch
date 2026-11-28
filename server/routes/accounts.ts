@@ -1,7 +1,6 @@
 import { getAccount, listAccounts, updateAccount } from '../accounts/accounts.ts'
 import { addPasswordAccount, leftOut } from '../accounts/adding.ts'
 import { discover } from '../accounts/discover.ts'
-import * as identities from '../mail/identities.ts'
 import { notice } from '../accounts/notice.ts'
 import { forgetAccount } from '../removing.ts'
 import { signedInAgain } from '../forget.ts'
@@ -10,7 +9,7 @@ import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn, type
 import { addShared, onAccountsChanged } from '../mail/sharedMailboxes.ts'
 import * as smtp from '../mail/send.ts'
 import { t } from '../text/words.ts'
-import { misfit, shown, type Context } from './shared.ts'
+import { identitiesByAccount, misfit, shown, type Context } from './shared.ts'
 import type { App } from '../api/accounts.js'
 
 export function accountsRoutes(app: App, { broadcast, listening, openExternal, watchAll }: Context) {
@@ -21,10 +20,7 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
     res.json(listAccounts().map(shown))
   })
 
-  app.get('/api/identities', async (req, res) => {
-    const accounts = listAccounts()
-    res.json(Object.fromEntries(await Promise.all(accounts.map(async (account) => [account.id, await identities.identities(account)]))))
-  })
+  app.get('/api/identities', async (req, res) => res.json(await identitiesByAccount()))
 
   app.post('/api/discover', async (req, res) => {
     if (typeof req.body.email !== 'string') throw misfit()

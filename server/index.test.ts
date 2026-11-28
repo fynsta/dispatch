@@ -57,6 +57,8 @@ describe('Shortcuts', () => {
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-shortcuts': shortcutsKey } })).status).toBe(401)
     expect((await fetch(`${base}/api/accounts`, { headers: { 'x-dispatch-shortcuts': shortcutsKey } })).status).toBe(401)
     expect((await ask('find?q=hi', shortcutsKey, 'POST')).status).toBe(401)
+    expect((await ask('message?id=me@example.com:INBOX:1')).status).toBe(401)
+    expect((await fetch(`${base}/api/cli/message?id=me@example.com:INBOX:1`, { headers: { 'x-dispatch-shortcuts': shortcutsKey } })).status).toBe(401)
   })
 
   it('counts what is unread', async () => {

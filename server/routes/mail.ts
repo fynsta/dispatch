@@ -1,4 +1,7 @@
 import { getAccount } from '../accounts/accounts.ts'
+import { listedAt } from '../mail/listed.ts'
+import { refusal } from '../refusal.ts'
+import { t } from '../text/words.ts'
 import { answerReceipt } from '../mail/outgoing.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as mailbox from '../mail/mailbox.ts'
@@ -93,6 +96,12 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
   app.get('/api/message', async (req, res) => {
     const { account, folder, uid, whole } = req.query
     res.json(await sourceOf(account).message(folder, uid, { whole: whole === '1' }))
+  })
+
+  app.get('/api/cli/message', async (req, res) => {
+    const at = listedAt(String(req.query.id ?? ''))
+    if (!at) throw refusal(400, t('That isn’t a message ID.'))
+    res.json(await sourceOf(at.accountId).message(at.folder, at.uid))
   })
 
   app.get('/api/where', (req, res) => res.json(cached.placeOf(req.query.messageId, req.query.account)))

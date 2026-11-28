@@ -30,6 +30,7 @@ const QUIET = {
   'PATCH /api/templates/:id': 'templates are read when a composer opens',
   'DELETE /api/templates/:id': 'templates are read when a composer opens',
   'POST /api/send': 'the schedule tells once it went (schedule.js)',
+  'POST /api/cli/send': 'the schedule tells once it went (schedule.js)',
   'POST /api/outbox/retry': 'the outbox tells once it did what waited',
   'POST /api/refresh': 'the sync tells `mail` for each folder that changed, and feeds when the fetch brought new items or corrected some',
   'PUT /api/autoreply': 'the auto-reply is read when Settings opens',

@@ -121,7 +121,8 @@ export async function startServer({
   const asFile = (req: Req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && isHanded(String(req.query.selection))
   const shortcutsKey = randomBytes(24).toString('base64url')
   const isShortcutsKey = matching(shortcutsKey)
-  const fromShortcuts = (req: Req) => req.method === 'GET' && req.path.startsWith('/shortcuts/') && isShortcutsKey(req.get('x-dispatch-shortcuts'))
+  const SHORTCUTS_READ = ['/shortcuts/accounts', '/shortcuts/unread', '/shortcuts/find']
+  const fromShortcuts = (req: Req) => req.method === 'GET' && SHORTCUTS_READ.includes(req.path) && isShortcutsKey(req.get('x-dispatch-shortcuts'))
   // Cookies are scoped by host only, so the name includes the port.
   const cookieName = () => `dispatch-${listeningPort}`
   const fromCookie = (req: Req) => {

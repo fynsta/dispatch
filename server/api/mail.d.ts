@@ -401,6 +401,8 @@ export type Routes = {
   // `more` is set when an account has more than the maximum returned.
   'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
   'GET /api/message': { query: { account: string; folder: string; uid: string; whole?: string }; answer: Message }
+  // For the command line: a message by the `id` /api/shortcuts/find gives it.
+  'GET /api/cli/message': { query: { id: string }; answer: Message }
   // Null when the local copy doesn't have it.
   // `place`: the folder it is in, where the account's folder list has it.
   'GET /api/where': { query: { messageId: string; account?: string }; answer: (Summary & { place?: Folder }) | null }

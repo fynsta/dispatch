@@ -1,4 +1,5 @@
-import { getAccount } from '../accounts/accounts.ts'
+import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import * as identities from '../mail/identities.ts'
 import { pgpInfo, smimeInfo } from '../trust/own-keys.ts'
 import { restOf, sourceOf } from '../mail/sources.ts'
 import { attachmentName, readMessage } from '../mail/reading.ts'
@@ -13,6 +14,10 @@ import type { Broadcast, Tell } from '../events.js'
 import type { Abilities, Unread } from '../api/desktop.js'
 import type { Named } from '../system/notified.ts'
 import type { Res } from '../api/routes.js'
+import type { Identity } from '../api/accounts.js'
+
+export const identitiesByAccount = async (): Promise<Record<string, Identity[]>> =>
+  Object.fromEntries(await Promise.all(listAccounts().map(async (account) => [account.id, await identities.identities(account)])))
 
 export type Context = {
   broadcast: Broadcast

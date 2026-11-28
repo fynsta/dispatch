@@ -74,7 +74,7 @@ describe('reading', () => {
     mail.message.mockResolvedValue(await simpleParser(['From: Anna <anna@example.com>', 'To: me@example.com', 'Subject: Plan', 'Date: Thu, 22 Oct 2026 08:00:00 +0000', 'Message-ID: <p@x>', '', 'See you at ten.', ''].join('\r\n')))
     const { code, out } = await dispatch(['show', `${one.id}:INBOX:7`])
     expect(code).toBe(0)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 7)
     expect(out).toContain('From: Anna <anna@example.com>')
     expect(out).toContain('Subject: Plan')
     expect(out).toMatch(/\n\nSee you at ten\.\n$/)
@@ -130,6 +130,21 @@ describe('changing', () => {
     expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), expect.objectContaining({ from: 'help@example.com' }))
   })
 
+  it('sends from the default sending account when none is named', async () => {
+    account('one@example.com')
+    const two = account('two@example.com')
+    await api('settings', { defaultSendingAccount: two.id })
+    expect(await dispatch(['send', '--to', 'a@example.com', '--subject', 'Hi', '--now'], { stdin: 'Hello' })).toMatchObject({ code: 0 })
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: two.id }), expect.anything())
+  })
+
+  it('refuses to send from an account or address it lacks', async () => {
+    account('one@example.com')
+    const { code, err } = await dispatch(['send', '--to', 'a@example.com', '--subject', 'Hi', '--account', 'nobody@example.com', '--now'], { stdin: 'Hello' })
+    expect({ code, err }).toEqual({ code: 1, err: 'dispatch: Dispatch has no account or address nobody@example.com to send from.\n' })
+    expect(smtp.send).not.toHaveBeenCalled()
+  })
+
   it('moves messages to a folder by its role or its path', async () => {
     const me = account('me@example.com')
     const { code, out } = await dispatch(['move', `${me.id}:Archive:4`, `${me.id}:Archive:5`, '--to', 'To delete'])
@@ -179,7 +194,7 @@ describe('reaching Dispatch', () => {
 
   it('exits 1 for what the server refuses, 2 for misuse', async () => {
     account('me@example.com')
-    expect(await dispatch(['show', 'nonsense'])).toMatchObject({ code: 2 })
+    expect(await dispatch(['show', 'nonsense'])).toMatchObject({ code: 1, err: 'dispatch: That isn’t a message ID.\n' })
     expect(await dispatch(['frobnicate'])).toMatchObject({ code: 2 })
     expect(await dispatch(['send', '--to', 'a@example.com', '--sbject', 'Hi', '--body', 'x'])).toMatchObject({ code: 2, err: 'dispatch: send takes no --sbject.\n' })
     mail.search.mockResolvedValue([])

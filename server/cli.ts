@@ -4,8 +4,6 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { senderNamed } from './system/dispatchLinks.ts'
-import { defaultSendingAccountOf } from './accounts/sending.ts'
 import { addDays, dayKey, isDay, onDay, startOfDay } from './text/dates.ts'
 import { dueDayKey } from './tasks/due.ts'
 import { formatPerson } from './text/addresses.ts'
@@ -164,8 +162,7 @@ function idOf(id: string) {
 async function show(call: Call, options: Options, { out }: Terminal) {
   const id = options.rest[1]
   if (!id) throw new Usage('Say which message: dispatch show <id>.')
-  const { accountId, folder, uid } = idOf(id)
-  const message: Message = await call('GET /api/message', { account: accountId, folder, uid: String(uid) })
+  const message: Message = await call('GET /api/cli/message', { id })
   if (one(options, 'json')) return out(`${JSON.stringify({ ...message, html: undefined }, null, 2)}\n`)
   const header = [['From', formatPerson(message.from)], ['To', message.to.map(formatPerson).join(', ')], ['Cc', message.cc.map(formatPerson).join(', ')], ['Date', new Date(message.date).toString()], ['Subject', message.subject]]
   for (const [name, value] of header) if (value) out(`${name}: ${value}\n`)
@@ -190,15 +187,10 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
     }
     return { filename: basename(path), contentType: TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream', content: content.toString('base64'), size: content.length }
   })
-  const accounts = await call('GET /api/accounts')
-  const settings = await call('GET /api/settings')
-  const named = one(options, 'account')
-  const byDefault = defaultSendingAccountOf(accounts, settings.defaultSendingAccount)
-  const sender = named ? senderNamed(accounts, await call('GET /api/identities'), named) : byDefault && { account: byDefault }
-  if (!sender) throw new Refused(named ? `Dispatch has no account or address ${named} to send from.` : 'Dispatch has no account to send from.')
-  const draft = { accountId: sender.account.id, ...(sender.from && { from: sender.from }), to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
-  if (one(options, 'now')) return report(await call('POST /api/send', draft), out, err, one(options, 'json'))
-  const seconds = settings.undoSend ?? 5
+  const from = one(options, 'account')
+  const draft = { ...(from && { from }), to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
+  if (one(options, 'now')) return report(await call('POST /api/cli/send', draft), out, err, one(options, 'json'))
+  const seconds = (await call('GET /api/settings')).undoSend ?? 5
   const id = randomUUID()
   const waiting = new AbortController()
   const takeBack = () => call('POST /api/unschedule', { id }).then(() => err('Sending undone.\n'), () => err('It has gone already.\n'))
@@ -206,7 +198,7 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   if (seconds) err(`Sending in ${seconds} s. Ctrl-C takes it back.\n`)
   process.once('SIGINT', onInterrupt)
   try {
-    report(await call('POST /api/send', { ...draft, id, after: seconds * 1000 }, { signal: waiting.signal }), out, err, one(options, 'json'))
+    report(await call('POST /api/cli/send', { ...draft, id, after: seconds * 1000 }, { signal: waiting.signal }), out, err, one(options, 'json'))
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error
   } finally {

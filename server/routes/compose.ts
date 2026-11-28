@@ -11,8 +11,12 @@ import * as templates from '../mail/templates.ts'
 import { t } from '../text/words.ts'
 import { deleteDrafts, newestCopy, saveDraft, sendNow, undeleteDrafts } from '../mail/outgoing.ts'
 import { refusal } from '../refusal.ts'
-import { misfit, needsTime, type Context } from './shared.ts'
-import type { App, Saved } from '../api/compose.js'
+import { identitiesByAccount, misfit, needsTime, type Context } from './shared.ts'
+import { defaultSendingAccountOf } from '../accounts/sending.ts'
+import { senderNamed } from '../system/dispatchLinks.ts'
+import { settings } from '../settings.ts'
+import type { Res } from '../api/routes.js'
+import type { App, Draft, Saved, Sent } from '../api/compose.js'
 
 export function composeRoutes(app: App, { broadcast }: Context) {
   app.get('/api/links/name', async (req, res) => {
@@ -88,18 +92,40 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   app.patch('/api/templates/:id', (req, res) => (templates.rename(req.params.id, req.body.name), res.json(templates.list())))
   app.delete('/api/templates/:id', (req, res) => (templates.remove(req.params.id), res.json(templates.list())))
 
-  app.post('/api/send', async (req, res) => {
-    const { id, after, ...draft } = req.body
+  const senderOf = async (name: unknown) => {
+    const accounts = listAccounts()
+    if (!name) {
+      const account = defaultSendingAccountOf(accounts, settings().defaultSendingAccount)
+      if (!account) throw refusal(404, t('Dispatch has no account to send from.'))
+      return { account }
+    }
+    const sender = senderNamed(accounts, await identitiesByAccount(), String(name))
+    if (!sender) throw refusal(404, t('Dispatch has no account or address {name} to send from.', { name: String(name) }))
+    return sender
+  }
+
+  const send = async (draft: Draft, id: unknown, after: unknown, res: Res<Sent>) => {
     if (draft.remind) needsTime(draft.remind)
     getAccount(draft.accountId)
     if (after === undefined) return res.json(await sendNow(draft))
-    if (!(Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) throw misfit()
+    if (!(typeof after === 'number' && Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) throw misfit()
     // A demo's page runs DISPATCH_TIME_SCALE times faster than this clock, and `after` is in page time.
     const at = new Date(Date.now() + after / (Number(process.env.DISPATCH_TIME_SCALE) || 1)).toISOString()
     if (draft.kept) kept.forget(draft.kept)
     const going = schedule.hold(id, draft, at)
     res.on('close', () => res.writableFinished || schedule.release(id))
     res.json(await going)
+  }
+
+  app.post('/api/send', async (req, res) => {
+    const { id, after, ...draft } = req.body
+    await send(draft, id, after, res)
+  })
+
+  app.post('/api/cli/send', async (req, res) => {
+    const { from, id, after, ...draft } = req.body
+    const sender = await senderOf(from)
+    await send({ ...draft, accountId: sender.account.id, ...(sender.from && { from: sender.from }) }, id, after, res)
   })
 
   app.get('/api/outbox', (req, res) => res.json(outbox.list()))
