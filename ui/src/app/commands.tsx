@@ -23,7 +23,7 @@ import { favoriteOf } from '../mail/favorites'
 type CommandsScope = ActionScope &
   Pick<
     AppScope,
-    | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together' | 'title' | 'elsewhere'
+    | 'pane' | 'tour' | 'accounts' | 'together' | 'title' | 'elsewhere'
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
     composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'exposed' | 'askMoveToBcc'>
@@ -164,23 +164,14 @@ function readingCommands(scope: CommandsScope): Command[] {
 function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { openThread } = scope.list
   const { settings } = scope.data
-  const { openSettings, setOverlay } = scope.screen
-  const { feedOps, feedOfView, reader } = scope
+  const { feedOps, reader } = scope
   return [
-    ...(sectionOn(settings, 'feeds')
-      ? [
-          { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
-          { id: 'new-feed-folder', label: t('New folder of feeds'), group: t('Feeds'), run: feedOps.newFeedFolder },
-          { id: 'manage-feeds', label: t('Feed settings'), group: t('Feeds'), run: () => openSettings('feeds') },
-          ...feedOps.commands(),
-        ]
-      : [turnOn(scope, 'feeds', t('Turn on feeds'), t('Feeds'))]),
+    ...(sectionOn(settings, 'feeds') ? feedOps.commands() : [turnOn(scope, 'feeds', t('Turn on feeds'), t('Feeds'))]),
     ...offer(scope, 'ai'),
     ...(openThread && translatableOf(settings).translates()
       ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this conversation'), group: t('Actions'), run: () => reader.current?.act('translate') }]
       : []),
     settings.ai?.on ? settingsPage(scope, 'ai-settings', t('AI settings'), 'ai') : settingsPage(scope, 'ai-on', t('Turn on AI'), 'ai'),
-    ...(feedOfView ? [{ id: 'unfollow', ...named('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => feedOps.confirmUnfollow([feedOfView.path]) }] : []),
   ]
 }
 

@@ -104,6 +104,16 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await folder('Archive')).toEqual([])
   })
 
+  it('marks all of a folder read', async () => {
+    await client.append('Archive', raw({ to: email, subject: 'Minutes', id: '<minutes@test.local>' }))
+    await client.append('Archive', raw({ to: email, subject: 'Agenda', id: '<agenda@test.local>' }))
+    expect((await folder('Archive')).map((m) => m.seen)).toEqual([false, false])
+
+    const { items } = await api('read-all', { accountId: account.id, folder: 'Archive' })
+    expect(items).toHaveLength(2)
+    expect((await folder('Archive')).map((m) => m.seen)).toEqual([true, true])
+  })
+
   it('stars a message', async () => {
     const [message] = await inbox()
     await api('flag', { items: [itemOf(message)], flag: 'starred', value: true })

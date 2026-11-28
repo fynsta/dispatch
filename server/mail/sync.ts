@@ -8,6 +8,7 @@ import { providerOf } from './providers.ts'
 import * as log from '../log.ts'
 import * as outbox from './outbox.ts'
 import * as categories from './categories.ts'
+import * as connections from './connections.ts'
 import { expiring } from '../expiring.ts'
 import * as scheduler from '../scheduler.ts'
 import { during } from '../stalls.ts'
@@ -81,6 +82,11 @@ export async function everything(account: Account) {
   } catch (error) {
     log.failing(`sync ${account.id}`, 'sync: could not list the folders', { account: account.id, error })
   }
+}
+
+export async function refresh(account: Account) {
+  await connections.reconnect(account)
+  await everything(account)
 }
 
 export function soon(account: Account, path: string, { heard = false, listed }: { heard?: boolean; listed?: StatusObject } = {}): Promise<number> {

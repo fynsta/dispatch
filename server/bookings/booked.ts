@@ -10,7 +10,6 @@ import type { Booked, Flight, Hotel, Summary } from '../api/mail.js'
 import type { Booking, CalendarEvent } from '../api/calendar.js'
 import type { TaskMail } from '../api/tasks.js'
 import * as reading from '../calendar/reading.ts'
-import { writtenTo } from '../mail/written.ts'
 import { roleOf } from '../mail/folders.ts'
 import { displayName } from '../text/addresses.ts'
 import { DAY_MS, day } from '../text/dates.ts'
@@ -22,7 +21,7 @@ const inJunk = async (accountId: string, folder: string) => {
 
 export async function readBookings(account: Account, folder: string, uids: number[]) {
   if (await inJunk(account.id, folder)) return
-  for (const uid of uids) await sourceOf(account.id).message(folder, uid, { writtenTo }).catch(() => null)
+  for (const uid of uids) await sourceOf(account.id).message(folder, uid).catch(() => null)
 }
 
 const tried = new Set<string>()
@@ -32,7 +31,7 @@ export async function linkBookedEvents() {
     const event = !tried.has(id) && reading.event(id)
     if (!event || (event.mail && !cached.withMessageIdAnywhere(event.mail))) continue
     tried.add(id)
-    await bookingOf(id, writtenTo).catch(() => null)
+    await bookingOf(id).catch(() => null)
   }
 }
 
@@ -46,12 +45,12 @@ function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] }
   return { kind: 'flights', words: [`"${titled.name}"`, ...new Set([1, 3, 4].map((n) => airline + number.padStart(n, '0')))] }
 }
 
-export async function bookingOf(id: string, writtenTo: (() => ReadonlyMap<string, string>) | undefined): Promise<Booking | null> {
+export async function bookingOf(id: string): Promise<Booking | null> {
   const event = reading.event(id)
   if (!event) return null
   const bookedIn: (accountId: string, m: { folder: string; uid: number }, kind: keyof Booked) => Promise<Booked[keyof Booked][number] | undefined> = async (accountId, m, kind): Promise<Booked[keyof Booked][number] | undefined> =>
     (await inJunk(accountId, m.folder)) ? undefined : (((await sourceOf(accountId)
-      .message(m.folder, m.uid, { writtenTo })
+      .message(m.folder, m.uid)
       .catch(() => null)) as Booked | null)?.[kind] as Booked[keyof Booked][number][] | undefined)?.find((b) => b.event?.id === event.id)
   const known = linkOf(event.uid)
   const kept = known && (!event.mail || known.messageId === event.mail) && cached.withMessageId(known.account, known.messageId)

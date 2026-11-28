@@ -6,8 +6,7 @@ import { readFeed, type Feed as Read, type Item } from './rss.ts'
 import { iconLinks } from './pages.ts'
 import { pool, type Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
-import { folderPath, spansAll } from './spanning.ts'
-import { data, feedOf, FEEDS, inTransaction, type FeedRow, type ItemRow } from './store.ts'
+import { data, feedOf, FEEDS, feedsWhere, inTransaction, itemOf, type FeedRow, type ItemRow } from './store.ts'
 import { mayRead } from '../onScreen.ts'
 import { DAY_MS } from '../text/dates.ts'
 
@@ -21,7 +20,10 @@ const LONGEST = DAY_MS
 const ICON_AGAIN = 7 * DAY_MS
 const READ_ITEMS_KEPT_FOR = 30 * DAY_MS
 
+const ACCEPT_PAGE = 'text/html, application/xhtml+xml;q=0.9, */*;q=0.1'
+
 export const getFeed = (url: string, options: Options = {}) => get(url, { agent: READER, accept: ACCEPT, ...options })
+export const getPage = (url: string, options: Options = {}) => get(url, { agent: READER, accept: ACCEPT_PAGE, ...options })
 
 export function dueAfter(keep: number, ttl: number | null | undefined) {
   const wait = Math.min(Math.max(keep, ttl ?? 0), LONGEST_CACHE_HONOURED)
@@ -145,8 +147,16 @@ export function stop() {
   notify = () => {}
 }
 
-export const feedsIn = (path: string) =>
-  (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => spansAll(path) || f.id === path || (f.folder && folderPath(f.folder) === path))
+export function feedsIn(path: string) {
+  const where = feedsWhere(path)
+  return data().prepare(`SELECT id, checked, folder, due, gone FROM feeds WHERE ${where.sql}`).all(...where.params) as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]
+}
+
+export async function refreshIn(path: string) {
+  const fetched = await refreshEach(feedsIn(path).map((feed) => feed.id))
+  if (anything(fetched)) notify()
+  return fetched
+}
 
 export async function soon(path: string, now = Date.now()) {
   const toFetch = feedsIn(path).filter((f) => !(f.checked && Date.parse(f.checked) + OPEN_REFRESH_SKIPPED_WITHIN > now) && !leftAlone(f, now))
@@ -167,7 +177,7 @@ export function icon(id: string) {
   return row?.icon ? { type: row.icon_type, data: Buffer.from(row.icon) } : null
 }
 
-export async function firstImage(urls: Iterable<string>, own: string) {
+async function firstImage(urls: Iterable<string>, own: string) {
   for (const url of urls) {
     const image = await getImage(url, { own, agent: READER }).catch(() => null)
     if (image) return image
@@ -175,13 +185,24 @@ export async function firstImage(urls: Iterable<string>, own: string) {
   return null
 }
 
+async function iconLinksOf(address: string, own: string) {
+  const page = await getPage(address, { own }).catch(() => null)
+  return iconLinks(page?.body ?? '', page?.url ?? address)
+}
+
+export async function itemIcon(uid: number | string) {
+  const row = itemOf(uid)
+  const address = row?.external ?? row?.link
+  if (!row || !address) return null
+  return firstImage(await iconLinksOf(address, row.feed_url), row.feed_url)
+}
+
 export async function findIcon(id: string, named?: string | null) {
   const feed = feedOf(id)
   if (!feed) return
   try {
-    const site = feed.site_url ?? feed.url
-    const page = feed.site_url ? await getFeed(feed.site_url, { own: feed.url }).catch(() => null) : null
-    const image = await firstImage(new Set([...(named ? [named] : []), ...iconLinks(page?.body ?? '', page?.url ?? site)]), feed.url)
+    const links = feed.site_url ? await iconLinksOf(feed.site_url, feed.url) : iconLinks('', feed.url)
+    const image = await firstImage(new Set([...(named ? [named] : []), ...links]), feed.url)
     if (image) {
       data().prepare('UPDATE feeds SET icon = ?, icon_type = ?, icon_checked = ? WHERE id = ?').run(image.data, image.type, new Date().toISOString(), id)
       return

@@ -2,17 +2,23 @@ import { call } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { holdsFolders, mayIn, refusal } from '../../../server/mail/foldernames.ts'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
-import { folderAt, folderName } from '../mail/folders'
+import { folderAt, folderName, roleName } from '../mail/folders'
 import type { Trash } from '../mail/FolderDialogs'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named, type Command } from '../components/Palette'
 import type { View } from './view'
 import type { Data } from './data'
-import { askColor, askName, type Shared } from './shared'
+import { askColorFor, askName, askRename } from './asking'
+import type { Shared } from './screen'
+import { failed } from './toast'
+import { markAllRead, markReadCommand, type Place } from './markAllRead'
 import type { useMailFiles } from './useMailFiles'
+import type { SectionId } from '../../../server/sections.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
+
+type Marked = { places: Place[]; name: string }
 
 const delimiterIn = (list: Folder[]) => {
   const nested = list.find((f) => f.parent && f.path.startsWith(f.parent))
@@ -38,16 +44,20 @@ export function folderActions({
   accounts,
   accountOf,
   notify,
+  remember,
   setOverlay,
   k,
   folders,
   refreshFolders,
   makeFolder,
   refreshSettings,
+  section,
   view,
+  search,
   setView,
   show,
   reload,
+  refresh,
   importFolder,
   pickImport,
   exportFolder,
@@ -56,20 +66,55 @@ export function folderActions({
   refreshFolders: () => Promise<Record<string, Folder[]>>
   makeFolder: Data['makeFolder']
   refreshSettings: Data['refreshSettings']
+  section: SectionId
   view: View
+  search: string
   setView: (view: View) => void
   show: (view: View) => void
   reload: () => void
+  refresh: () => Promise<void>
 }) {
   const foldersChanged = () => Promise.all([refreshFolders(), refreshSettings('sidebar')])
 
+  const markMailRead = ({ places, name }: Marked) =>
+    markAllRead(
+      { notify, remember },
+      { places, name, after: () => void refresh(), told: (n) => tn(n, 'Marked {n} message in {name} read', 'Marked {n} messages in {name} read', { name }) },
+    )
+
+  function inEveryAccount(role: string): Marked | undefined {
+    const places = (accounts ?? []).flatMap((a) => {
+      const folder = folders[a.id]?.find((f) => f.role === role)
+      return folder && mayIn(folder, 'seen') ? [{ accountId: a.id, folder: folder.path }] : []
+    })
+    return places.length ? { places, name: t('{folder}, all accounts', { folder: roleName(role) }) } : undefined
+  }
+
+  const inboxOf = (account: Account): Marked => ({ places: [{ accountId: account.id }], name: t('{account}’s Inbox', { account: accountName(account) }) })
+
+  function placeShown(): Marked | undefined {
+    if (section !== 'mail' || search || view.label || view.split) return undefined
+    if (!view.account) return inEveryAccount(view.role ?? 'inbox')
+    const account = accountOf(view.account)
+    if (!account || view.role) return undefined
+    if (!view.folder) return inboxOf(account)
+    const folder = folderAt(folders, view)
+    return folder && mayIn(folder, 'seen') ? { places: [{ accountId: account.id, folder: folder.path }], name: folderName(folder) } : undefined
+  }
+
+  const markInboxRead = (accountId: string) => {
+    const account = accountOf(accountId)
+    if (account) void markMailRead(inboxOf(account))
+  }
+
   function colorFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Color for folder…'), colorable, colorFolder)
-    const set = (color: string | null) =>
-      call('POST /api/folders/color', { accountId: account.id, path: folder.path, color })
+    askColorFor(setOverlay, folder.name, (c, done) =>
+      call('POST /api/folders/color', { accountId: account.id, path: folder.path, color: c && c.color })
         .then(refreshFolders)
-        .catch((e) => notify(e.message))
-    askColor(setOverlay, t('Color for {folder}…', { folder: folder.name }), (c) => set(c && c.color))
+        .then(() => notify(done))
+        .catch(failed(notify)),
+    )
   }
 
   function chooseOwnFolder(placeholder: string, fits: (folder: Folder) => boolean, onPick: (account: Account, folder: Folder) => void) {
@@ -114,14 +159,13 @@ export function folderActions({
 
   function renameFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), changeable, (a, f) => renameFolder(a, f))
-    askName(setOverlay, {
-      placeholder: t('New name for {folder}…', { folder: folder.name }),
-      group: t('Folder'),
-      initial: folder.name,
-      label: (name) => named('Rename {folder} to {name}', { folder: folder.name, name }),
-      onName: (name) => changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
-      refused: (name) => folderRefuses(account, folders[account.id] ?? [], name, folder.parent ?? null, folder.path),
-    })
+    askRename(
+      setOverlay,
+      folder.name,
+      t('Folder'),
+      (name, done) => changeFolder(account, folder, { name }, done),
+      (name) => folderRefuses(account, folders[account.id] ?? [], name, folder.parent ?? null, folder.path),
+    )
   }
 
   function moveFolder(account?: Account, folder?: Folder) {
@@ -195,14 +239,16 @@ export function folderActions({
     else notify(deleted ? tn(deleted, 'Deleted {n} message in Trash for good', 'Deleted {n} messages in Trash for good') : t('Trash was already empty'))
   }
 
-  function folderMenu(accountId: string | undefined, path?: string): Command[] {
-    if (accountId === undefined) return [{ id: 'menu:new', label: t('New folder…'), group: '', run: () => newFolder() }]
+  function folderMenu(accountId: string | undefined, path?: string, role = 'inbox'): Command[] {
+    const read = (marked: Marked | undefined): Command[] => (marked ? [{ id: 'menu:read', label: t('Mark all read'), group: '', run: () => void markMailRead(marked) }] : [])
+    if (accountId === undefined) return [...read(inEveryAccount(role)), { id: 'menu:new', label: t('New folder…'), group: '', run: () => newFolder() }]
     const account = accountOf(accountId)
     if (!account) return []
     const folder = path ? folderAt(folders, { account: accountId, folder: path }) : undefined
     const canHold = (!folder || holdsFolders(account, folder)) && mayIn(folder, 'create')
     const changes = folder && changeable(folder)
     return [
+      ...read(folder && mayIn(folder, 'seen') ? { places: [{ accountId, folder: folder.path }], name: folderName(folder) } : undefined),
       ...(canHold ? [{ id: 'menu:new', label: folder ? t('New folder inside…') : t('New folder…'), group: '', run: () => newFolder(account, folder ?? null) }] : []),
       ...(changes ? [{ id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFolder(account, folder) }, { id: 'menu:move', label: t('Move to…'), group: '', run: () => moveFolder(account, folder) }] : []),
       ...(folder && colorable(folder) ? [{ id: 'menu:color', label: t('Color…'), group: '', run: () => colorFolder(account, folder) }] : []),
@@ -236,12 +282,18 @@ export function folderActions({
     })
   }
 
+  function readCommand(): Command[] {
+    const shown = placeShown()
+    return shown ? [markReadCommand(shown.name, t('Folders'), () => void markMailRead(shown))] : []
+  }
+
   const folderCommands = (): Command[] => [
+    ...readCommand(),
     { id: 'folder-color', label: t('Folder color'), group: t('Folders'), run: () => colorFolder() },
     { id: 'rename-folder', label: t('Rename folder'), group: t('Folders'), run: () => renameFolder() },
     { id: 'move-folder', label: t('Move folder'), group: t('Folders'), run: () => moveFolder() },
     { id: 'delete-folder', label: t('Delete folder'), group: t('Folders'), run: () => deleteFolder() },
   ]
 
-  return { newFolder, confirmDeleteFolder, clearTrash, confirmClearTrash, folderMenu, chooseAccounts, commands: folderCommands }
+  return { newFolder, confirmDeleteFolder, clearTrash, confirmClearTrash, folderMenu, markInboxRead, chooseAccounts, commands: folderCommands }
 }

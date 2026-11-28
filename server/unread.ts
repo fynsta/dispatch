@@ -12,7 +12,7 @@ import * as reading from './feeds/reading.ts'
 import * as cachePages from './mail/cachePages.ts'
 import * as finding from './mail/finding.ts'
 import * as mailDrafts from './mail/drafts.ts'
-import { answerableSplits } from './mail/sources.ts'
+import { answerableSplits } from './mail/splitQueries.ts'
 
 
 const sharedUnseen = (account: Account) =>
@@ -57,6 +57,6 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
     shared: Object.fromEntries(listAccounts().map((a: Account) => [a.id, sharedUnseen(a)])),
     drafts,
     replies,
-    feeds: isOn('feeds') ? reading.unread() : {},
+    feeds: isOn('feeds') ? reading.unreadByPlace() : {},
   }
 }

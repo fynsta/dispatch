@@ -5,6 +5,8 @@ import type { Kind } from '../syncing.ts'
 import { isAbout, readable, showsMedia } from './article.ts'
 import { stripTags } from '../text/html.ts'
 import { t } from '../text/words.ts'
+import { ALWAYS, type Condition } from '../mail/cacheQuery.ts'
+import { FOLDER, spansAll } from './spanning.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Feed } from '../api/feeds.js'
 
@@ -133,3 +135,13 @@ export const list = (): Feed[] =>
       .all() as (Omit<Feed, 'articles'> & { articles: number })[]).map((f) => ({ ...f, articles: Boolean(f.articles) }))
 
 export const feedOf = (id: string) => (data().prepare('SELECT * FROM feeds WHERE id = ?').get(id) as FeedRow | undefined)
+
+export function feedsWhere(path: string): Condition {
+  if (spansAll(path)) return ALWAYS
+  if (path.startsWith(FOLDER)) return { sql: 'folder = ?', params: [path.slice(FOLDER.length)] }
+  return { sql: 'id = ?', params: [path] }
+}
+
+export const ITEMS_WITH_FEED = 'SELECT items.*, feeds.title AS feed_title, feeds.url AS feed_url, feeds.articles AS feed_articles FROM items JOIN feeds ON feeds.id = items.feed'
+
+export const itemOf = (uid: number | string) => (data().prepare(`${ITEMS_WITH_FEED} WHERE uid = ? AND forgotten = 0`).get(Number(uid)) as ListedRow | undefined)

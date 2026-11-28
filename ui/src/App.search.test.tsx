@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems, firstShown, onScreen, dragTo } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, paletteLabel, pickCommand, typeInPalette, sidebarRow, sheet, sidebar, folderItems, openFolder, runCommand, toasted, railItem, paletteItems, firstShown, onScreen, dragTo } from '../../test/app'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -416,7 +416,7 @@ describe('search and the palette', () => {
     server.scheduledDrafts.set('s1', { accountId: 'a1', to: 'ben@example.com, ', cc: '', bcc: '', subject: 'Plans', text: 'See you', attachments: [] })
     await start(server)
     press('k', { metaKey: true })
-    fireEvent.click(await screen.findByText(item('Edit Plans to ben@example.com')))
+    fireEvent.click(await screen.findByText(paletteLabel('Edit Plans to ben@example.com')))
     await waitFor(() => expect(field('Subject')).toHaveValue('Plans'))
     expect(server.requests('POST unschedule')[0].body).toEqual({ id: 's1' })
     await toasted('No longer scheduled')
@@ -430,9 +430,9 @@ describe('search and the palette', () => {
     ]
     await start(server)
     press('k', { metaKey: true })
-    const late = (await screen.findByText(item('Edit (no subject) to ben@example.com'))).closest('.palette-item')!
+    const late = (await screen.findByText(paletteLabel('Edit (no subject) to ben@example.com'))).closest('.palette-item')!
     expect(late).toHaveTextContent('Not sent yet: Connection refused')
-    expect(screen.getByText(item('Edit Plans to anna@example.com')).closest('.palette-item')).toHaveTextContent(`Scheduled for ${inSentence(new Date(day(30)))}`)
+    expect(screen.getByText(paletteLabel('Edit Plans to anna@example.com')).closest('.palette-item')).toHaveTextContent(`Scheduled for ${inSentence(new Date(day(30)))}`)
   })
 
   it('shows the shortcuts with ?, and Escape or ? closes them', async () => {
@@ -516,7 +516,7 @@ describe('saved searches', () => {
     const server = inbox()
     server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
     await start(server)
-    command('Lunch')
+    pickCommand('Lunch')
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
     expect(searchField()).toHaveValue('lunch')
   })
@@ -622,6 +622,20 @@ describe('a split inbox', () => {
     expect(server.requests('POST settings').at(-1)!.body.searches.map((s: { id: string }) => s.id)).toEqual(['s1', 's2', 's3'])
   })
 
+  it('lights only the split a conversation is dragged onto', async () => {
+    const server = splitInbox()
+    server.settings.splitsShown = 'sidebar'
+    await start(server)
+    const named = (name: string) => [...sidebar()!.querySelectorAll<HTMLElement>('.item')].find((row) => row.querySelector('.name')?.textContent === name)!
+    await waitFor(() => expect(named('Ben')).toBeTruthy())
+    openFolder('me@example.com', 'Sent')
+    const sent = await screen.findByText('Re: Lunch on Friday?', { selector: '.subject' })
+    fireEvent.dragStart(sent.closest('.list-row')!, { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' } })
+    dragTo('dragover', named('Ben'), 0)
+    expect(named('Ben')).toHaveClass('drop-into')
+    expect(named('Inbox')).not.toHaveClass('drop-into')
+  })
+
   it('goes between splits with ⇧⌘1, ⇧⌘2 and on', async () => {
     await start(splitInbox())
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
@@ -663,7 +677,7 @@ describe('a split inbox', () => {
 
   it('opens a split from ⌘K by its name', async () => {
     await start(splitInbox())
-    command('Shopping')
+    pickCommand('Shopping')
     await waitFor(() => expect(subjects()).toEqual(['Autumn sale']))
     expect(tab(/^Shopping/)).toHaveAttribute('aria-selected', 'true')
     expect(searchField()).toBeNull()

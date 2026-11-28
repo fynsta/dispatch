@@ -16,7 +16,7 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import type { Undo } from './shared'
+import type { Undo } from './screen'
 import type { Draft, Saved, Sent, TemplateInfo } from '../../../server/api/compose.js'
 import type { Message, Summary } from '../../../server/api/mail.js'
 import { type Attaching } from '../compose/useComposerFiles'
@@ -163,6 +163,8 @@ export function useCompose({
   }
 
   const newDraft = (accountId: string, from?: string): Draft => ({ ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) })
+
+  const writeFrom = (accountId: string, to = '') => showDraft({ draft: { ...newDraft(accountId), to } })
 
   function compose(listen = false) {
     const id = writingAccount()
@@ -388,7 +390,7 @@ export function useCompose({
 
   return {
     composing,
-    newDraft,
+    writeFrom,
     closed,
     outgoingOf,
     sending: outgoing.some((o) => o.state === 'sending'),

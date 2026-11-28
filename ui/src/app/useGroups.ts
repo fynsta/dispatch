@@ -6,7 +6,8 @@ import { forgetGroups, loadGroups } from '../people/suggestions'
 import { placesFor, type ContactPlace } from '../people/NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { askName, type Overlay } from './shared'
+import { askName, askRename } from './asking'
+import type { Overlay } from './screen'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
@@ -113,17 +114,17 @@ export function useGroups({
   }
 
   function renameGroup(group: ContactGroup) {
-    askName(setOverlay, {
-      placeholder: t('New name for {group}…', { group: group.name }),
-      group: group.name,
-      label: (name) => named('Rename to {name}', { name }),
-      onName: (name) =>
+    askRename(
+      setOverlay,
+      group.name,
+      group.name,
+      (name, done) =>
         void call('PATCH /api/groups', { place: group.place, id: group.id, name })
-          .then(() => notify(t('Renamed {group} to {name}', { group: group.name, name })))
+          .then(() => notify(done))
           .catch((e) => notify((e as Error).message))
           .finally(groupsChanged),
-      refused: (name) => (name === group.name || taken(name, groups ?? [], group) ? '' : null),
-    })
+      (name) => (name === group.name || taken(name, groups ?? [], group) ? '' : null),
+    )
   }
 
   function deleteGroup(group: ContactGroup) {

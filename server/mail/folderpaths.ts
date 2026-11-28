@@ -3,7 +3,7 @@ import type { Account } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { t } from '../text/words.ts'
-import type { Favorite } from '../api/settings.js'
+import type { Favorite, Settings } from '../api/settings.js'
 import { folderColorOf } from './foldercolors.ts'
 import { foldKey } from './foldernames.ts'
 import { forgetGraphFolders } from './graphmail.ts'
@@ -49,28 +49,38 @@ export function pathAfter(moved: Moved) {
   return (path: string | null | undefined) => (changed.has(path) ? changed.get(path) : path)
 }
 
+type After = ReturnType<typeof pathAfter>
+type Sidebar = NonNullable<Settings['sidebar']>
+
+export const orderAfter = (order: string[] | undefined, after: After) => order?.map(after).filter((path) => path != null)
+
+export function placesAfter(sidebar: Sidebar, accountId: string, after: After): Pick<Sidebar, 'collapsed' | 'favorites'> {
+  const ours = foldKey(accountId, '')
+  const collapsed = sidebar.collapsed?.flatMap((key: string) => {
+    if (!key.startsWith(ours)) return [key]
+    const to = after(key.slice(ours.length))
+    return to ? [foldKey(accountId, to)] : []
+  })
+  const favorites = sidebar.favorites?.flatMap((f: Favorite) => {
+    if (!('folder' in f) || f.account !== accountId) return [f]
+    const to = after(f.folder)
+    return to ? [{ ...f, folder: to }] : []
+  })
+  return { ...(collapsed && { collapsed }), ...(favorites && { favorites }) }
+}
+
 export function pathsChanged(account: Account, moved: Moved) {
   forgetLabels(account.id)
   forgetGraphFolders(account.id)
   const after = pathAfter(moved)
   const { folderColors = {}, sidebar = {} } = settings()
   const colors = Object.entries(folderColors[account.id] ?? {}).flatMap(([path, color]) => (after(path) ? [[after(path), color]] : []))
-  const order = sidebar.folders?.[account.id]?.map(after).filter(Boolean)
-  const ours = foldKey(account.id, '')
-  const collapsed = sidebar.collapsed?.flatMap((key: string) => {
-    if (!key.startsWith(ours)) return [key]
-    const to = after(key.slice(ours.length))
-    return to ? [foldKey(account.id, to)] : []
-  })
-  const favorites = sidebar.favorites?.flatMap((f: Favorite) => {
-    if (!('folder' in f) || f.account !== account.id) return [f]
-    const to = after(f.folder)
-    return to ? [{ ...f, folder: to }] : []
-  })
+  const order = orderAfter(sidebar.folders?.[account.id], after)
+  const places = placesAfter(sidebar, account.id, after)
   updateSettings({
     ...(!labelsAreFolders(account) && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
-    ...((order || collapsed || favorites) && {
-      sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...(collapsed && { collapsed }), ...(favorites && { favorites }) },
+    ...((order || places.collapsed || places.favorites) && {
+      sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...places },
     }),
   })
 }

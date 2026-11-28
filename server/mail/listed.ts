@@ -13,6 +13,15 @@ export const accountOfListed = (id: string): string => listedAt(id)?.accountId ?
 
 export const EVERY = 10_000
 
+export type Position = { date: string; uid: number }
+
+export const cursorAt = ({ date, uid }: Position): string => `${date} ${uid}`
+
+export function positionAt(cursor: string): Position {
+  const gap = cursor.lastIndexOf(' ')
+  return { date: cursor.slice(0, gap), uid: Number(cursor.slice(gap + 1)) }
+}
+
 export function oncePerMessage<T>(list: T[], idOf: (item: T) => string | null | undefined): T[] {
   const seen = new Set<string>()
   return list.filter((item) => {

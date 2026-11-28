@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
 import { parse } from './typedTimes'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems, searchField, railItem } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, paletteLabel, pickCommand, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems, searchField, railItem } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 import { framed } from '../../test/frames.ts'
 
@@ -830,7 +830,7 @@ describe('drafts in windows of their own', () => {
     await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
     expect(server.requests('POST windows')[0].body).toEqual({ draft: { accountId: 'a1', to: '', cc: '', bcc: '', subject: '', text: '\n\n-- \nMe', attachments: [] } })
     expect(document.querySelector('.composer')).toBeNull()
-    command('Compose in its own window')
+    pickCommand('Compose in its own window')
     await waitFor(() => expect(server.requests('POST windows')).toHaveLength(2))
   })
 
@@ -955,7 +955,7 @@ describe('templates', () => {
     server.templates = [prices]
     await start(server)
     await waitFor(() => expect(server.requests('GET templates')[0]?.result).toBeDefined())
-    command('New message from ;prices')
+    pickCommand('New message from ;prices')
     await waitFor(() => expect(field('Subject')).toHaveValue('Our prices'))
     expect(field('From')).toHaveValue('a2 sales@work.org')
     expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
@@ -968,7 +968,7 @@ describe('templates', () => {
     server.templates = [{ ...prices, to: '' }]
     await start(server)
     await waitFor(() => expect(server.requests('GET templates')[0]?.result).toBeDefined())
-    command('New message from ;prices')
+    pickCommand('New message from ;prices')
     await waitFor(() => expect(field('Subject')).toHaveValue('Our prices'))
     expect(body()).toHaveValue('Hi {first_name},\n\nhere they are.')
   })
@@ -1060,6 +1060,6 @@ describe('offline', () => {
     await toasted('Not sent yet: me@example.com can’t be reached. It goes once it can.')
     await waitFor(() => expect(server.requests('GET scheduled')).toHaveLength(2))
     press('k', { metaKey: true })
-    expect(screen.getByText(item('Edit Re: Quarterly numbers to Ben Okafor <ben@example.com>')).closest('.palette-item')).toHaveTextContent('Waiting for me@example.com to send')
+    expect(screen.getByText(paletteLabel('Edit Re: Quarterly numbers to Ben Okafor <ben@example.com>')).closest('.palette-item')).toHaveTextContent('Waiting for me@example.com to send')
   })
 })

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail } from '../../test/fake-backend'
 import { framed } from '../../test/frames'
-import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
+import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -243,7 +243,7 @@ describe('feeds', () => {
     await waitFor(() => expect(server.mail.filter((m) => m.accountId === 'feeds' && m.seen).map((m) => m.subject)).toEqual(['Post 2', 'Post 3']))
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'refresh{Enter}')
-    await waitFor(() => expect(server.requests('POST feeds/refresh')).toHaveLength(1))
+    await waitFor(() => expect(server.requests('POST refresh')).toHaveLength(1))
     await waitFor(() => expect(server.requests('GET messages').at(-1)?.params?.get('folder')).toBe('unread'))
     expect(screen.getByRole('heading', { name: 'Post 2' })).toBeInTheDocument()
     expect(screen.getByText('2 of 3')).toBeInTheDocument()
@@ -731,7 +731,7 @@ describe('feeds', () => {
     press('Enter')
     await waitFor(() => expect(shown()).toContain('As first posted'))
 
-    server.on('POST feeds/refresh', () => {
+    server.on('POST refresh', () => {
       server.mail = server.mail.map((m) => (m.subject === 'New post' ? { ...m, version: 1 } : m))
       server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>As corrected</p>', link: 'https://blog.example/new' })
       return { new: 0 }
@@ -752,7 +752,7 @@ describe('feeds', () => {
     fireEvent.contextMenu(row('Reading'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Mark all read' }))
     await toasted('Marked 1 item in Reading read')
-    expect(server.requests('POST feeds/read')[0].body).toEqual({ path: 'folder:Reading' })
+    expect(server.requests('POST read-all')[0].body).toEqual({ accountId: 'feeds', folder: 'folder:Reading' })
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
     press('z')
     await toasted('Undone')
@@ -774,7 +774,7 @@ describe('feeds', () => {
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'mark all read in a blog{Enter}')
     await toasted('Marked 1 item in A Blog read')
-    expect(server.requests('POST feeds/read').at(-1)!.body).toEqual({ path: 'f1' })
+    expect(server.requests('POST read-all').at(-1)!.body).toEqual({ accountId: 'feeds', folder: 'f1' })
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading1', 'Plain1', 'A Blog']))
   })
 
@@ -905,7 +905,7 @@ describe('feeds', () => {
     await waitFor(() => expect(title()).toBe('A Blog'))
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'refresh{Enter}')
-    await waitFor(() => expect(server.requests('POST feeds/refresh')[0]?.body).toEqual({ path: 'f1' }))
+    await waitFor(() => expect(server.requests('POST refresh')[0]?.body).toEqual({ accountId: 'feeds', folder: 'f1' }))
   })
 
   it('fetches a folder’s feeds as it opens and one feed on Fetch now, not on reload', async () => {
@@ -914,7 +914,7 @@ describe('feeds', () => {
     await waitFor(() => expect(server.requests('POST feeds/open').map((r) => r.body)).toEqual([{ path: 'INBOX' }]))
     fireEvent.contextMenu(feedRows().find((item) => item.querySelector('.name')?.textContent === 'A Blog')!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch now' }))
-    await waitFor(() => expect(server.requests('POST feeds/refresh').map((r) => r.body)).toEqual([{ path: 'f1' }]))
+    await waitFor(() => expect(server.requests('POST refresh').map((r) => r.body)).toEqual([{ accountId: 'feeds', folder: 'f1' }]))
     emit({ type: 'mail', accountId: 'feeds' })
     await waitFor(() => expect(server.requests('GET messages').length).toBeGreaterThan(1))
     expect(server.requests('POST feeds/open')).toHaveLength(1)

@@ -874,7 +874,10 @@ describe('a group shown alone', () => {
     await waitFor(() => expect(server.requests('POST groups/members')[1]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', remove: 'anna@acme.example' }))
 
     press('r')
-    await userEvent.type(await screen.findByPlaceholderText('New name for Board…'), 'Trustees{Enter}')
+    const renaming = await screen.findByPlaceholderText('New name for Board…')
+    expect(renaming).toHaveValue('Board')
+    await userEvent.clear(renaming)
+    await userEvent.type(renaming, 'Trustees{Enter}')
     await waitFor(() => expect(server.requests('PATCH groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', name: 'Trustees' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'More for Board' }))

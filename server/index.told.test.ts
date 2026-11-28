@@ -31,6 +31,7 @@ const QUIET = {
   'DELETE /api/templates/:id': 'templates are read when a composer opens',
   'POST /api/send': 'the schedule tells once it went (schedule.js)',
   'POST /api/outbox/retry': 'the outbox tells once it did what waited',
+  'POST /api/refresh': 'the sync tells `mail` for each folder that changed, and feeds when the fetch brought new items or corrected some',
   'PUT /api/autoreply': 'the auto-reply is read when Settings opens',
   'POST /api/filters': 'filters are read when Settings opens',
   'PUT /api/filters/:id': 'filters are read when Settings opens',
@@ -60,7 +61,6 @@ const QUIET = {
   'POST /api/tasks/reminders/privacy': 'opens System Settings',
   'POST /api/maps': 'opens a map',
   'POST /api/accounts/:id/tasks': 'tells `tasks` once the account’s lists are found (showTasks in index.js)',
-  'POST /api/feeds/refresh': 'tells `mail` when the fetch brought new items or corrected some, as each round of fetches does',
   'POST /api/discover': 'only reads',
   'POST /api/feeds/find': 'only reads',
   'POST /api/accounts/:id/shared': 'tells `accounts` once the shared mailbox is added (onAccountsChanged in shared.ts)',
@@ -180,7 +180,7 @@ const TELLS = {
   'POST /api/feeds/folders': () => [{ name: 'News' }, 'folders'],
   'POST /api/feeds/folders/rename': async () => (await api('feeds/folders', { name: 'News' }), [{ from: 'News', name: 'Reading' }, 'folders']),
   'POST /api/feeds/folders/delete': async () => (await api('feeds/folders', { name: 'News' }), [{ name: 'News' }, 'folders']),
-  'POST /api/feeds/read': () => [{ path: 'INBOX' }, 'mail'],
+  'POST /api/read-all': () => [{ accountId: 'feeds' }, 'mail'],
   'POST /api/feeds/opml': () => [{ text: `<opml version="2.0"><body><outline type="rss" text="Notes" xmlUrl="http://127.0.0.1:${feed.address().port}/rss.xml"/></body></opml>` }, 'folders'],
   'POST /api/accounts': () => [{ email: 'new@example.com', password: 'secret', imap: { host: 'imap.example.com', port: 993, secure: true }, smtp: { host: 'smtp.example.com', port: 465, secure: true } }, 'accounts'],
   'PATCH /api/accounts/:id': () => [{ label: 'Work' }, 'accounts', `accounts/${one.id}`],
@@ -209,7 +209,7 @@ describe('telling the windows', () => {
   beforeEach(() => {
     one = account('one@example.com')
     mail.folders.mockResolvedValue([{ path: 'Work', name: 'Work', role: null, parent: null }])
-    standIn(categories, { makeCategory: async () => {}, renameCategory: async () => {}, colorCategory: async () => {}, deleteCategory: async () => {} })
+    standIn(categories, { makeCategory: async () => {}, changeCategory: async () => {}, deleteCategory: async () => {} })
   })
 
   it('names every route that changes mail as telling the windows or not', () => {

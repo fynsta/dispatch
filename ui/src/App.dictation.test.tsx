@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
-import { firstShown } from '../../test/app'
+import { firstShown, press, runCommand } from '../../test/app'
 import { standIn } from '../../test/stand-in'
 import { App } from './App'
 import * as voiceLayer from './voice/voice'
@@ -31,14 +31,7 @@ async function start(settings = { voice }) {
   await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
   return server
 }
-const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const field = (name: string) => [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input') as HTMLInputElement | undefined
-const runCommand = (label: string) => {
-  press('k', { metaKey: true })
-  const input = screen.getByPlaceholderText('Type a command or folder…')
-  fireEvent.change(input, { target: { value: label } })
-  fireEvent.keyDown(input, { key: 'Enter' })
-}
 
 describe('dictation from the window', () => {
   it('answers the conversation read by voice with ⌘D', async () => {

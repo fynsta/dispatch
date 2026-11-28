@@ -11,7 +11,7 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView, type View } from './view'
-import { askColorFor, askRename } from './shared'
+import { askColorFor, askRename } from './asking'
 import type { Label, Summary } from '../../../server/api/mail.js'
 import type { MailProvider } from '../../../server/mail/providers.ts'
 

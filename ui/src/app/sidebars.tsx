@@ -1,19 +1,19 @@
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { CalendarSidebar } from '../calendar/CalendarSidebar'
 import { FeedsSidebar } from '../mail/FeedsSidebar'
-import { splitsIn, unreadIn } from '../mail/searches'
 import { Sidebar } from '../mail/Sidebar'
 import { PeopleSidebar } from '../people/PeopleSidebar'
 import { TasksSidebar } from '../tasks/TasksSidebar'
 import { SearchesSidebar } from '../search/SearchesSidebar'
-import { calendarSidebar } from './calendarMenus'
+import { calendarMenus } from './calendarMenus'
 import type { AppScope } from './scope'
 import type { OrderName } from '../order'
+import { accountMenu } from './accountMenu'
 
 export type SidebarScope = Pick<
   AppScope,
   | 'folderOps' | 'feedOps' | 'calendar' | 'tasks' | 'people' | 'section' | 'data' | 'screen' | 'looking' | 'triage' | 'saved'
-  | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'side' | 'together' | 'nav'
+  | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'side' | 'together' | 'nav' | 'composer'
 >
 
 export function sectionSidebar(scope: SidebarScope) {
@@ -45,7 +45,7 @@ function calendarSide(scope: SidebarScope) {
   const { calendar, tasks, accounts } = scope
   const { setOverlay, openSettings } = scope.screen
   const { collapsed, onCollapse, onOrder } = arranged(scope)
-  const { menu, showTasks } = calendarSidebar(scope)
+  const { menu, showTasks } = calendarMenus(scope)
   return (
     <CalendarSidebar
       calendars={calendar.calendars}
@@ -159,13 +159,13 @@ function searchesSide(scope: SidebarScope, query: string) {
 
 function mailSide(scope: SidebarScope) {
   const { folderOps, accounts, together } = scope
-  const { folders, labels, unread, outbox, draftCounts, splitUnread, sharedUnread, desktop } = scope.data
+  const { folders, labels, unread, outbox, draftCounts, sharedUnread } = scope.data
   const { openSettings } = scope.screen
   const { view, show } = scope.looking
   const { takesThreads, dropThreads, labelMenu } = scope.triage
-  const { splitsShown, inboxView, searches, moveSearch } = scope.saved
+  const { splitsShown, inboxView, searches, moveSearch, splitRows, inboxUnread } = scope.saved
   const { inWindow } = scope.windows
-  const { waitingCommands, showWaiting } = scope.outboxOps
+  const { waitingAccounts, showWaiting } = scope.outboxOps
   const { sidebar, saveSidebar, favorites, orderFavorites, favoriteItem } = scope.side
   const { collapsed, onCollapse, onOrder } = arranged(scope)
   return (
@@ -174,7 +174,7 @@ function mailSide(scope: SidebarScope) {
       folders={folders}
       unread={unread}
       offline={outbox.offline}
-      waiting={waitingCommands().flatMap((c) => (c.accountId ? [c.accountId] : []))}
+      waiting={waitingAccounts()}
       onOffline={showWaiting}
       drafts={draftCounts}
       sharedUnread={sharedUnread}
@@ -187,7 +187,7 @@ function mailSide(scope: SidebarScope) {
       onOrderAccounts={(ids) => onOrder('accounts', ids)}
       onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
       onMoveSplit={moveSearch}
-      onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
+      accountMenu={(id) => accountMenu(scope, id)}
       folderMenu={folderOps.folderMenu}
       labels={labels}
       labelMenu={labelMenu}
@@ -195,8 +195,8 @@ function mailSide(scope: SidebarScope) {
       onAdd={() => openSettings('accounts', { name: 'email' })}
       onManage={() => openSettings('accounts')}
       conversations={{ fits: takesThreads, onDrop: dropThreads }}
-      splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
-      inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
+      splits={splitsShown === 'sidebar' ? splitRows : undefined}
+      inboxUnread={inboxUnread}
       favorites={{ list: favorites, searches, onSaved: scope.saved.openSaved, savedMenu: scope.saved.savedMenu, favoriteItem, onOrder: orderFavorites }}
     />
   )

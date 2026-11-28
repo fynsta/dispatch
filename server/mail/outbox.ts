@@ -5,6 +5,7 @@ import * as cached from './cacheReading.ts'
 import { data, database, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
 import { holdFolders, type Tree } from './folders.ts'
+import { within } from './foldernames.ts'
 import { logOut } from './imap.ts'
 import { labelsAreFolders, providerOf } from './providers.ts'
 import * as gmailCopy from './gmail-copy.ts'
@@ -266,6 +267,7 @@ export async function renameFolder(account: Account, path: string, change: { nam
     mailFolders.keepFolders(account, renameIn(tree.list, renamed.moved, path, renamed))
     return { kind: 'rename', accountId: account.id, from: path, to: renamed.path, moved: renamed.moved }
   })
+  folderPaths.pathsChanged(account, renamed.moved)
   return { path: renamed.path, moved: renamed.moved }
 }
 
@@ -277,6 +279,7 @@ export async function deleteFolder(account: Account, path: string) {
     mailFolders.keepFolders(account, tree.list.filter((f: Folder) => !paths.includes(f.path)))
     return { kind: 'delete', accountId: account.id, paths, folders: tree.list.filter((f: Folder) => paths.includes(f.path)) }
   })
+  folderPaths.pathsChanged(account, paths.map((from) => ({ from, to: null })))
   return paths
 }
 
@@ -400,7 +403,7 @@ const accounts = queue({
     return { account, check: validities(account), missing: [] }
   },
   async apply({ action }: Entry, { account, check, missing }: Run) {
-    const without = missing.find((path) => pathsOf(action).some((p) => mailFolders.within(p, path, mailFolders.delimiterOf(account.id))))
+    const without = missing.find((path) => pathsOf(action).some((p) => within(p, path,mailFolders.delimiterOf(account.id))))
     if (without) throw new Error(t('the server did not make the folder “{name}”', { name: mailFolders.nameIn(without, account.id) }))
     await unchanged(check, action)
     await replay(account, action)

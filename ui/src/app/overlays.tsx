@@ -130,7 +130,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
       {overlay?.name === 'about' && <About onClose={() => setOverlay(null)} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'file' && <FileViewer files={overlay.files} at={overlay.at} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.followed} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.showFollowed} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'delete-folder' && (
         <DeleteFolder {...overlay} onConfirm={() => folderOps.confirmDeleteFolder(overlay.account, overlay.folder)} onClose={() => setOverlay(null)} />
       )}

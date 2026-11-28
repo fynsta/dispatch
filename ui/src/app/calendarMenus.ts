@@ -1,14 +1,14 @@
 import { call } from '../api'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
-import { askColorFor, askRename } from './shared'
+import { askColorFor, askRename } from './asking'
 import type { SidebarScope } from './sidebars'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { TaskList } from '../../../server/api/tasks.js'
 
 export type CalendarSpot = { calendar: CalendarInfo } | { list: TaskList } | { account: string } | { subscriptions: true } | Record<string, never>
 
-export function calendarSidebar({ calendar, tasks, data, screen }: Pick<SidebarScope, 'calendar' | 'tasks' | 'data' | 'screen'>) {
+export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarScope, 'calendar' | 'tasks' | 'data' | 'screen'>) {
   const { settings, saveSettings, notify } = data
   const { setOverlay, openSettings } = screen
   const { calendars, changeCalendar, showCalendars, refreshCalendars } = calendar

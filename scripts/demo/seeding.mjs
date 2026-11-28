@@ -96,7 +96,7 @@ export async function seedSettings(seed) {
     if (feed.followed === false) continue
     const { id } = await retry(() => api('feeds', { url: `${DEMO_FEEDS}/${n}/feed.xml` }), { tries: 20, wait: 500 })
     if (feed.folder) await api(`feeds/${id}`, { folder: feed.folder }, 'PATCH')
-    if (feed.items.some((i) => i.later)) await api('feeds/refresh', { id })
+    if (feed.items.some((i) => i.later)) await api('refresh', { accountId: 'feeds', folder: id })
     const { messages } = await api(`messages?account=feeds&folder=${id}`, undefined, 'GET')
     for (const flag of ['seen', 'starred']) {
       const items = messages.filter((m) => feed.items.find((i) => i.title === m.subject)?.[flag]).map((m) => ({ accountId: 'feeds', folder: id, uid: m.uid }))

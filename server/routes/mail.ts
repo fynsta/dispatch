@@ -2,31 +2,27 @@ import { getAccount } from '../accounts/accounts.ts'
 import { answerReceipt } from '../mail/outgoing.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as mailbox from '../mail/mailbox.ts'
-import * as folderPaths from '../mail/folderpaths.ts'
 import { autoReply, setAutoReply } from '../mail/autoreply.ts'
 import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
-import { all as allSources, label, restOf, sourceOf } from '../mail/sources.ts'
-import { moveMail } from '../mail/moving.ts'
+import { restOf, shownSources, sourceOf } from '../mail/sources.ts'
+import { labelMail, moveMail } from '../mail/moving.ts'
 import { bookedIn } from '../bookings/kinds.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
 import { perAccount } from '../accounts/peraccount.ts'
-import { writtenTo } from '../mail/written.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
 import type { App } from '../api/mail.js'
 import * as mailFolders from '../mail/folders.ts'
 import * as categories from '../mail/categories.ts'
-import { providerOf } from '../mail/providers.ts'
 import * as finding from '../mail/finding.ts'
 
 export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead, broadcast }: Context) {
   app.get('/api/folders', async (req, res) => {
     res.json(
-      await perAccount('folders', allSources(), async (source) => {
-        const mail = source.kind === 'mail' ? source.account : null
-        const [folders, colors, labels] = await Promise.all([source.folders(), mail && outbox.folderColors(mail), mail && providerOf(mail).labels === 'categories' && categories.labels(mail)])
-        return { accountId: source.id, folders: folders.map((folder) => (colors?.[folder.path] ? { ...folder, color: colors[folder.path] } : folder)), ...(labels && { labels }) }
+      await perAccount('folders', shownSources(), async (source) => {
+        const [folders, labels] = await Promise.all([source.folders(), source.labels?.()])
+        return { accountId: source.id, folders, ...(labels && { labels }) }
       }),
     )
   })
@@ -40,10 +36,9 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
   })
 
   app.patch('/api/categories', async (req, res) => {
-    const account = getAccount(req.body.accountId)
-    if (req.body.to) await categories.renameCategory(account, req.body.name, req.body.to)
-    if ('color' in req.body) await categories.colorCategory(account, req.body.to ?? req.body.name, req.body.color ?? null)
-    categoriesChanged(account.id)
+    const { accountId, name, ...change } = req.body
+    await categories.changeCategory(getAccount(accountId), name, change)
+    categoriesChanged(accountId)
     res.json({})
   })
 
@@ -61,10 +56,7 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
   app.post('/api/folders', async (req, res) => res.json({ path: await outbox.makeFolder(getAccount(req.body.accountId), req.body.name, req.body.parent) }))
 
   app.post('/api/folders/rename', async (req, res) => {
-    const account = getAccount(req.body.accountId)
-    const { path, moved } = await outbox.renameFolder(account, req.body.path, { name: req.body.name, parent: req.body.parent })
-    folderPaths.pathsChanged(account, moved)
-    res.json({ path, moved })
+    res.json(await outbox.renameFolder(getAccount(req.body.accountId), req.body.path, { name: req.body.name, parent: req.body.parent }))
   })
 
   app.get('/api/folders/size', async (req, res) => {
@@ -72,10 +64,7 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
   })
 
   app.post('/api/folders/delete', async (req, res) => {
-    const account = getAccount(req.body.accountId)
-    const deleted = await outbox.deleteFolder(account, req.body.path)
-    folderPaths.pathsChanged(account, deleted.map((from) => ({ from, to: null })))
-    res.json({ deleted })
+    res.json({ deleted: await outbox.deleteFolder(getAccount(req.body.accountId), req.body.path) })
   })
 
   app.post('/api/folders/empty', async (req, res) => {
@@ -103,19 +92,14 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
 
   app.get('/api/message', async (req, res) => {
     const { account, folder, uid, whole } = req.query
-    res.json(await sourceOf(account).message(folder, uid, { whole: whole === '1', writtenTo }))
+    res.json(await sourceOf(account).message(folder, uid, { whole: whole === '1' }))
   })
 
-  app.get('/api/where', (req, res) => {
-    const { messageId, account } = req.query
-    const found = (account ? [account] : cached.accountsWith(messageId)).map((accountId) => cached.whereIs(accountId, messageId)).find(Boolean)
-    const place = found && cached.folderList(found.accountId)?.find((f) => f.path === found.folder)
-    res.json(found ? { ...found, ...(place && { place }) } : null)
-  })
+  app.get('/api/where', (req, res) => res.json(cached.placeOf(req.query.messageId, req.query.account)))
 
   app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
-    res.json(bookedIn(await sourceOf(account).message(folder, uid, { writtenTo })))
+    res.json(bookedIn(await sourceOf(account).message(folder, uid)))
   })
 
   app.post('/api/receipt', async (req, res) => {
@@ -142,13 +126,26 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
     if (req.body.flag === 'seen' && req.body.value) withdrawRead(req.body.items)
     res.json({})
   })
+  app.post('/api/read-all', async (req, res) => {
+    const { accountId, folder = 'INBOX' } = req.body
+    const source = sourceOf(accountId)
+    const uids = await source.unreadUids(folder)
+    await source.setFlag(folder, uids, 'seen', true)
+    const items = uids.map((uid) => ({ accountId, folder, uid }))
+    withdrawRead(items)
+    broadcast({ type: 'mail', accountId })
+    res.json({ items })
+  })
+  app.post('/api/refresh', async (req, res) => {
+    const { accountId, folder } = req.body
+    if (folder !== undefined && typeof folder !== 'string') throw misfit()
+    await sourceOf(accountId).refresh(folder)
+    res.json({})
+  })
   app.post('/api/move', async (req, res) => res.json({ undo: await moveMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to, req.body.forGood === true) }))
 
   app.post('/api/labels', async (req, res) => {
-    const account = getAccount(req.body.accountId)
-    const conversations = (req.body.conversations ?? []).map(({ threadId = null, ids = [] }) => ({ threadId, ids }))
-    const change = { add: req.body.add ?? [], remove: req.body.remove ?? [] }
-    await label(account, conversations, change, (req.body.conversations ?? []).map((conversation) => conversation.subject ?? ''))
+    await labelMail(getAccount(req.body.accountId), req.body.conversations ?? [], { add: req.body.add, remove: req.body.remove })
     res.json({})
   })
 

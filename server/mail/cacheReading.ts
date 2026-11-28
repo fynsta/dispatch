@@ -172,6 +172,13 @@ export function whereIs(accountId: string, messageId: string | null | undefined)
   return (best && withWoke(accountId, [summary(best)])[0]) ?? null
 }
 
+export function placeOf(messageId: string, accountId?: string): (Summary & { place?: Folder }) | null {
+  const found = (accountId ? [accountId] : accountsWith(messageId)).map((holder) => whereIs(holder, messageId)).find(Boolean)
+  if (!found) return null
+  const place = folderList(found.accountId)?.find((f) => f.path === found.folder)
+  return { ...found, ...(place && { place }) }
+}
+
 export function seen(accountId: string, path: string, uid: number) {
   const row = database()?.prepare('SELECT seen FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
   return row ? Boolean(row.seen) : null

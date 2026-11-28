@@ -1,5 +1,9 @@
 import type { Account } from '../accounts/accounts.ts'
 import { sourceOf, type Source } from './sources.ts'
+import * as cached from './cacheReading.ts'
+import * as outbox from './outbox.ts'
+import { labelsAreFolders } from './providers.ts'
+import * as sync from './sync.ts'
 import type { Item, Moved, MoveTo, Snoozing } from '../api/mail.js'
 import type { Back, To } from './outboxActions.ts'
 import { mayIn, takesMail } from './foldernames.ts'
@@ -41,6 +45,12 @@ export async function moveMail(items: Item[], given: MoveTo, forGood = false): P
   const moves: (Moved | null)[] = []
   for (const group of groups) moves.push(await moveIn(sourceOf(group[0].accountId), group[0].folder, group, to))
   return moves.filter((moved) => moved !== null)
+}
+
+export async function labelMail(account: Account, conversations: { threadId?: string | null; ids?: string[]; subject?: string }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
+  const threads = conversations.map(({ threadId = null, ids = [] }) => ({ threadId, ids }))
+  await outbox.label(account, threads, { add, remove }, conversations.map((conversation) => conversation.subject ?? ''))
+  if (labelsAreFolders(account)) for (const path of add) if (cached.folder(account.id, path)) sync.soon(account, path)
 }
 
 async function refuseUnallowed(source: Source, folder: string, to: To) {

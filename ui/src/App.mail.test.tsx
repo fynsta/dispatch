@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
 import { describe as describeTime } from './times'
 import { parse } from './typedTimes'
-import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown } from '../../test/app'
+import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, paletteLabel, pickCommand, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
 afterEach(() => {
@@ -552,7 +552,7 @@ describe('mailing lists', () => {
     const server = inbox()
     await readSale(server)
     await within(reading() as HTMLElement).findByText('via Shop Talk')
-    command('Mute the list Shop Talk')
+    pickCommand('Mute the list Shop Talk')
     await toasted('Muted Shop Talk and marked its mail done')
     expect(server.requests('POST mute')[0].body.list).toEqual({ accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' })
     expect(subjects()).not.toContain('Autumn sale')
@@ -904,7 +904,7 @@ describe('folders', () => {
 
   it('makes a folder with ⌘K → New folder', async () => {
     const server = await start()
-    command('New folder')
+    pickCommand('New folder')
     typeInPalette('Name of the new folder in me@example.com…', 'Receipts')
     expect(paletteItems()).toEqual(['New folder Receipts in me@example.com'])
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder in me@example.com…'), { key: 'Enter' })
@@ -922,7 +922,7 @@ describe('folders', () => {
       { path: 'Work/Clients', name: 'Clients', role: null, parent: 'Work' },
     ]
     await start(server)
-    command('New folder')
+    pickCommand('New folder')
     fireEvent.click(palette().getByText('me@gmail.com'))
     const field = screen.getByPlaceholderText('Name of the new folder in me@gmail.com…')
     const typed = (name: string) => {
@@ -977,7 +977,7 @@ describe('folders', () => {
     fireEvent.click(sidebarRow('Projects'))
     await waitFor(() => expect(subjects()).toEqual(['Plan']))
     fireEvent.contextMenu(sidebarRow('Projects'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…', 'Rename…', 'Move to…', 'Color…', 'Import mail…', 'Export as mbox', 'Add to favorites', 'Delete…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'New folder inside…', 'Rename…', 'Move to…', 'Color…', 'Import mail…', 'Export as mbox', 'Add to favorites', 'Delete…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
     expect(screen.getByPlaceholderText('New name for Projects…')).toHaveValue('Projects')
     typeInPalette('New name for Projects…', 'Clients')
@@ -991,10 +991,10 @@ describe('folders', () => {
   it('offers a new folder and mail in or out by folder', async () => {
     await start()
     fireEvent.contextMenu(sidebarRow('Sent'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Export as mbox', 'Add to favorites'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Export as mbox', 'Add to favorites'])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     fireEvent.contextMenu(sidebarRow(/^Inbox/))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…', 'Export as mbox', 'Add to favorites'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'New folder inside…', 'Export as mbox', 'Add to favorites'])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
   })
@@ -1003,16 +1003,16 @@ describe('folders', () => {
     const server = inbox()
     server.folders.a1 = [...FOLDERS, { path: 'Clients', name: 'Clients', role: null }]
     await start(server)
-    command('Move folder')
+    pickCommand('Move folder')
     fireEvent.click(palette().getByText('Projects'))
     expect(paletteItems()).toEqual(['Inbox', 'Clients'])
     fireEvent.click(palette().getByText('Clients'))
     await toasted('Moved Projects into Clients')
     expect(server.requests('POST folders/rename')[0].body).toEqual({ accountId: 'a1', path: 'Projects', parent: 'Clients' })
-    command('Move folder')
+    pickCommand('Move folder')
     fireEvent.click(palette().getByText('Clients/Projects'))
     expect(paletteItems()).toEqual(['Out of Clients', 'Inbox'])
-    fireEvent.click(palette().getByText(item('Out of Clients')))
+    fireEvent.click(palette().getByText(paletteLabel('Out of Clients')))
     await toasted('Moved Projects out of Clients')
     expect(server.requests('POST folders/rename')[1].body).toEqual({ accountId: 'a1', path: 'Clients/Projects', parent: null })
   })
@@ -1021,7 +1021,7 @@ describe('folders', () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Projects', subject: 'Plan' }), mail({ folder: 'Projects', subject: 'Budget' }))
     await start(server)
-    command('Delete folder')
+    pickCommand('Delete folder')
     fireEvent.click(palette().getByText('Projects'))
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Projects?' })
     await waitFor(() => expect(within(dialog).getByText('2 messages will be deleted.')).toBeInTheDocument())
@@ -1029,7 +1029,7 @@ describe('folders', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(server.requests('POST folders/delete')).toHaveLength(0)
-    command('Delete folder')
+    pickCommand('Delete folder')
     fireEvent.click(palette().getByText('Projects'))
     fireEvent.click(await screen.findByRole('button', { name: /Delete Projects/ }))
     await toasted('Deleted Projects')
@@ -1179,7 +1179,7 @@ describe('folders', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('role')).toBe('starred')
     go('i')
     await waitFor(() => expect(title()).toBe('Inbox'))
-    command('Starred')
+    pickCommand('Starred')
     await waitFor(() => expect(title()).toBe('Starred'))
   })
 

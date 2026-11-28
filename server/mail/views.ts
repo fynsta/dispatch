@@ -4,17 +4,29 @@ import { settings } from '../settings.ts'
 import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
 import * as finding from './finding.ts'
+import * as mailFolders from './folders.ts'
+import { roleSearch } from './foldernames.ts'
 import * as identities from './identities.ts'
+import type { MailAccount } from './imap.ts'
 import { EVERY, FEEDS, newestFirst, oncePerMessage } from './listed.ts'
 import { withKnownSender } from './relevant.ts'
 import * as schedule from './schedule.ts'
-import { roleView, sourceOf, type Source } from './sources.ts'
+import { everyFound, sourceOf, type Source } from './sources.ts'
 import { inboxOf, isInbox } from './splits.ts'
 import type { Page, Summary, View } from '../api/mail.js'
 import type { SavedSearch, SearchOrder } from '../api/settings.js'
 
 type Expand = (query: string) => Promise<string>
 type Splitting = (searches?: SavedSearch[]) => Promise<SavedSearch[]>
+
+async function roleView(account: MailAccount, role: string): Promise<{ path?: string; query?: string } | null> {
+  const query = roleSearch(account, role)
+  if (query) return { query }
+  const path = await mailFolders.folderFor(account, role).catch(() => undefined)
+  if (path) return { path }
+  if (role === 'starred') return { query: 'is:starred' }
+  return null
+}
 
 async function sourcesOf({ account, folder, role, split, label, q }: View, withSplitMail: Splitting) {
   const inbox = isInbox({ account, folder, role, label }) && !q
@@ -67,13 +79,7 @@ export async function every(view: View, { expand, withSplitMail }: { expand: Exp
   const results = await perAccount(view.q ? 'search' : 'messages', all, async (source) => {
     const path = pathOf(source)
     const asked = queryOf(source)
-    if (asked) {
-      const q = await expand(asked)
-      const found = await source.search(path, q, false, null, EVERY)
-      const deeper = found.deeper ? (await source.search(path, q, true, null, EVERY)).messages : []
-      const messages = onceEach([...found.messages, ...deeper])
-      return { messages: messages.slice(0, EVERY), more: messages.length > EVERY || found.messages.length === EVERY }
-    }
+    if (asked) return everyFound(source.search, path, await expand(asked))
     const messages = []
     let at: number | string | null | undefined
     do {

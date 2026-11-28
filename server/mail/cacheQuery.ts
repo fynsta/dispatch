@@ -6,25 +6,29 @@ export type Condition = { sql: string; params: (string | number)[] }
 
 export const ALWAYS: Condition = { sql: '1', params: [] }
 
+export const NEVER: Condition = { sql: '0', params: [] }
+
 export const like = (value: string) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
-export function matching(text: string, now: Date, own: string[] = []): Condition {
-  const groups = clauses(text).map((group) => {
+export function matchingBy(groups: Token[][], term: (token: Token) => Condition): Condition {
+  const each = groups.map((group) => {
     const conditions = group.map((token) => {
-      const condition = term(token, now, own) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
+      const condition = term(token)
       return token.negated ? { ...condition, sql: `NOT (${condition.sql})` } : condition
     })
     return { sql: `(${conditions.map((c) => c.sql).join(' OR ')})`, params: conditions.flatMap((c) => c.params) }
   })
-  return { sql: groups.map((g) => g.sql).join(' AND ') || '1', params: groups.flatMap((g) => g.params) }
+  return { sql: each.map((g) => g.sql).join(' AND ') || ALWAYS.sql, params: each.flatMap((g) => g.params) }
 }
 
-const likeAny: (expression: string, value: string) => Condition = (expression, value): Condition => {
-  const found = variants(value).map((v) => like(v))
-  return { sql: `(${found.map(() => `${expression} LIKE ? ESCAPE '\\'`).join(' OR ')})`, params: found }
+export const matching = (text: string, now: Date, own: string[] = []): Condition => matchingBy(clauses(text), (token) => term(token, now, own) ?? words(token.raw))
+
+export function containsAny(columns: string[], values: string[]): Condition {
+  const likes = values.flatMap((v) => variants(v).map(like))
+  return { sql: `(${columns.flatMap((column) => likes.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => likes) }
 }
 
-export const contains: (column: string, value: string) => Condition = (column, value): Condition => likeAny(`fold(${column})`, value)
+export const contains = (column: string, value: string): Condition => containsAny([column], [value])
 
 export function ftsQuery(text: string, prefix: boolean) {
   const lists = variants(text.replace(/^"|"$/g, '')).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
@@ -33,22 +37,19 @@ export function ftsQuery(text: string, prefix: boolean) {
   return found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
 }
 
-function words(text: string, prefix: boolean): Condition {
-  const match = ftsQuery(text, prefix)
-  return match ? { sql: 'rowid IN (SELECT rowid FROM text WHERE text MATCH ?)', params: [match] } : { sql: '0', params: [] }
+export const fullTextIn = (table: string, key: string) => (raw: string): Condition => {
+  const typed = raw.replace(/^-/, '')
+  const match = ftsQuery(typed, !typed.startsWith('"'))
+  return match ? { sql: `${key} IN (SELECT rowid FROM ${table} WHERE ${table} MATCH ?)`, params: [match] } : NEVER
 }
 
-function whom(columns: string[], value: string, own: string[]): Condition {
-  const values = isMe(value) && own.length ? own.map((address) => `<${address}>`) : [value]
-  const likes = values.flatMap((v) => variants(v).map(like))
-  return { sql: `(${columns.flatMap((column) => likes.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => likes) }
-}
+const words = fullTextIn('text', 'rowid')
 
-function term({ key, value, raw }: Token, now: Date, own: string[] = []): Condition | null {
+const whom = (columns: string[], value: string, own: string[]): Condition => containsAny(columns, isMe(value) && own.length ? own.map((address) => `<${address}>`) : [value])
+
+function term({ key, value }: Token, now: Date, own: string[] = []): Condition | null {
   if (!value) return null
   switch (key) {
-    case null:
-      return words(value, !raw.replace(/^-/, '').startsWith('"'))
     case 'from':
       return whom(['from_text'], value, own)
     case 'cc':
@@ -67,7 +68,7 @@ function term({ key, value, raw }: Token, now: Date, own: string[] = []): Condit
         params: [folded(value), folded(value).replace(/[\s/]/g, '-')],
       }
     case 'filename': {
-      const name = likeAny("fold(json_extract(value, '$.name'))", value)
+      const name = contains("json_extract(value, '$.name')", value)
       return { sql: `EXISTS (SELECT 1 FROM json_each(messages.files) WHERE ${name.sql})`, params: name.params }
     }
     case 'has':

@@ -413,6 +413,11 @@ export type Routes = {
   'POST /api/conversation': { body: { accountId: string; folder: string; threadId: string | null; ids?: string[] }; answer: Summary[] }
   'POST /api/unsubscribe': { body: Item; answer: Unsubscribed }
   'POST /api/flag': { body: { items: Item[]; flag: 'seen' | 'starred'; value: boolean }; answer: {} }
+  // Marks everything unread in the folder (the Inbox if omitted) read, for mail and feeds alike; `items` are those marked, for undo.
+  'POST /api/read-all': { body: { accountId: string; folder?: string }; answer: { items: Item[] } }
+  // Fetches anew: a mail account reaches its server again and brings every folder's copy up to date (refused while it
+  // can't be reached); feeds fetch those in `folder` (all feeds if omitted).
+  'POST /api/refresh': { body: { accountId: string; folder?: string }; answer: {} }
   // `forGood` lets mail moved to Trash from Trash or Spam be deleted.
   'POST /api/move': { body: { items: Item[]; conversations?: Conversation[]; to: MoveTo; forGood?: boolean }; answer: { undo: Moved[] } }
   // Gmail's labels, given as folder paths, or Outlook's categories, by name.

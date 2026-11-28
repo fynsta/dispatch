@@ -72,7 +72,6 @@ export type AppScope = {
   dictating: boolean
   elsewhere: boolean
   folderOfView: Folder | undefined
-  feedOfView: Folder | undefined
   feedIcons: Map<string, string | null | undefined>
   inContacts: boolean
   inFeeds: boolean

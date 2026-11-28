@@ -5,7 +5,6 @@ import type { Res } from '../api/routes.js'
 import * as store from '../feeds/store.ts'
 import * as following from '../feeds/following.ts'
 import * as folders from '../feeds/folders.ts'
-import * as reading from '../feeds/reading.ts'
 import * as fetching from '../feeds/fetching.ts'
 import { preview } from '../feeds/linkpreview.ts'
 
@@ -49,12 +48,6 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
     res.json({})
   })
 
-  app.post('/api/feeds/read', (req, res) => {
-    const uids = reading.markRead(String(req.body.path ?? 'INBOX'))
-    tellItems()
-    res.json({ uids })
-  })
-
   app.delete('/api/feeds/:id', (req, res) => {
     following.unsubscribe(req.params.id)
     tellBoth()
@@ -78,18 +71,11 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
   app.get('/api/feeds/:id/icon', (req, res) => sendIcon(res, fetching.icon(req.params.id)))
 
   app.get('/api/feeds/items/:uid/icon', async (req, res) => {
-    sendIcon(res, await reading.pageIcon(req.params.uid))
+    sendIcon(res, await fetching.itemIcon(req.params.uid))
   })
 
   app.get('/api/feeds/preview', async (req, res) => {
     res.json({ preview: await preview(String(req.query.url ?? '')) })
-  })
-
-  app.post('/api/feeds/refresh', async (req, res) => {
-    if (typeof req.body.path !== 'string') throw misfit()
-    const { shown, edited } = await fetching.refreshEach(fetching.feedsIn(req.body.path).map((feed) => feed.id))
-    if (shown || edited) tellItems()
-    res.json({ new: shown })
   })
 
   app.post('/api/feeds/open', (req, res) => {

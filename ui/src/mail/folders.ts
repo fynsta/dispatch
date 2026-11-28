@@ -34,7 +34,9 @@ export const inNameOrder = (a: string, b: string) => a.localeCompare(b, undefine
 
 export const isLabelFolder = (f: Folder) => !f.role && !f.shared && !GMAIL_OWN.test(f.path)
 
-export const labelView = (account: Account, name: string): View => (labelsAreFolders(account) ? { account: account.id, folder: name } : { account: account.id, label: name })
+export const isGmailLabel = (account: Account, f: Folder) => labelsAreFolders(account) && isLabelFolder(f)
+
+export const labelView =(account: Account, name: string): View => (labelsAreFolders(account) ? { account: account.id, folder: name } : { account: account.id, label: name })
 
 export const labelsIn = (list: Folder[]): Label[] => list.filter(isLabelFolder).map((f) => ({ name: f.path, color: f.color ?? null }))
 

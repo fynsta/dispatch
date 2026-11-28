@@ -2,7 +2,7 @@ import { call } from '../api'
 import { t } from '../i18n'
 import { subjectOf } from '../mail/threads'
 import { named, type Command } from '../components/Palette'
-import type { Shared } from './shared'
+import type { Shared } from './screen'
 import type { Outbox } from '../../../server/api/compose.js'
 import type { Reminder, Scheduled } from '../../../server/api/later.js'
 import { describe } from '../times'
@@ -65,6 +65,8 @@ export function outboxActions({
       .finally(() => (refreshOutbox(), refreshScheduled()))
   }
 
+  const waitingAccounts = () => waitingCommands().flatMap((c) => (c.accountId ? [c.accountId] : []))
+
   function showWaiting(accountId?: string) {
     const commands = waitingCommands().filter((c) => !accountId || !c.accountId || c.accountId === accountId)
     if (commands.every((c) => c.id === 'outbox-retry')) return tryAgain()
@@ -78,5 +80,5 @@ export function outboxActions({
       .finally(refreshScheduled)
   }
 
-  return { tryAgain, showWaiting, waitingCommands, laterCommands }
+  return { tryAgain, showWaiting, waitingCommands, waitingAccounts, laterCommands }
 }

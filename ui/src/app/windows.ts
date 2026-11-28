@@ -9,12 +9,12 @@ import { mailOf, type Thread } from '../mail/threads'
 import { placeOf, sectionOf, type Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
 import { dispatchLink, messageLink } from '../../../server/system/dispatchLinks.ts'
-import type { Shared } from './shared'
+import type { Shared } from './screen'
 import type { TaskMode } from '../tasks/tasks'
 
 export const openHereOrInWindow = (e: MouseEvent, here: () => void, inWindow: (() => void) | undefined) => (commandHeld(e) && inWindow ? inWindow() : here())
 
-export const windowItem =(run: (() => void) | undefined): Command[] => (run ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run }] : [])
+export const windowItem = (run: (() => void) | undefined, group = ''): Command[] => (run ? [{ id: 'menu:window', label: t('Open in a new window'), group, run }] : [])
 
 export function windowLinks({
   accountOf,

@@ -4,7 +4,7 @@ import { accountName } from '../../../server/accounts/names.ts'
 import { folderAt, folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../mail/searches'
+import { savedOf, savedShown, splitsIn, splittable, unreadIn, viewOf } from '../mail/searches'
 import type { View } from './view'
 import { threadsOf, type Thread } from '../mail/threads'
 import { inOrder, moved } from '../order'
@@ -12,7 +12,7 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import { askName, askRename } from './shared'
+import { askName, askRename } from './asking'
 import { toClipboard } from '../clipboard'
 import { everything } from '../mail/everything'
 import type { SavedSearch } from '../../../server/api/settings.js'
@@ -24,7 +24,7 @@ export function useSearches({
   searchFor: (text: string) => void
   markDone: (list: Thread[]) => void
 }) {
-  const { accounts, accountOf, settings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
+  const { accounts, accountOf, settings, saveSettings, notify, folders, settingsLoaded, refreshUnread, unread, splitUnread } = useData()
   const { setOverlay } = useScreen()
   const { view, inFeeds, inContacts, setView, show, search, searchText, scope, setScope } = useView()
   const { setReading } = useList()
@@ -42,6 +42,9 @@ export function useSearches({
   useEffect(() => {
     if (settingsLoaded && view.split && !splitShown) setView(({ split, ...rest }) => rest)
   }, [settingsLoaded, view.split, splitShown])
+
+  const splitRows = (inbox: View) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) }))
+  const inboxUnread = (inbox: View) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)
 
   function showSplit(id?: string) {
     setReading(false)
@@ -177,6 +180,8 @@ export function useSearches({
     splits,
     splitShown,
     splitsShown,
+    splitRows,
+    inboxUnread,
     showSplit,
     splitOff,
     makeSplit,

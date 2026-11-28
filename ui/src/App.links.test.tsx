@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail, type FakeServer } from '../../test/fake-backend'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted, firstShown } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, pickCommand, typeInPalette, sidebarRow, railItem, sidebar, toasted, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
 afterEach(() => {
@@ -432,8 +432,8 @@ describe('new windows, in the app', () => {
   it('opens the calendar, Tasks and People in new windows', async () => {
     const server = await start(windowed())
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
-    command('Calendar in a new window')
-    command('People in a new window')
+    pickCommand('Calendar in a new window')
+    pickCommand('People in a new window')
     await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://calendar', 'dispatch://people']))
     fireEvent.contextMenu(railItem(/^Tasks/))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in a new window' }))
@@ -453,6 +453,17 @@ describe('new windows, in the app', () => {
     fireEvent.click(within(tasks).getByRole('button', { name: /^Upcoming/ }), { metaKey: true })
     await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://tasks?view=starred', 'dispatch://tasks?view=upcoming']))
     expect(within(tasks).getByRole('button', { name: /^Upcoming/ })).not.toHaveAttribute('aria-current')
+  })
+
+  it('opens a Tasks view in a new window with ⌘-click in the sidebar', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    fireEvent.click(railItem(/^Tasks/))
+    const tasks = await screen.findByRole('navigation', { name: 'Tasks' })
+    fireEvent.click(within(tasks).getByRole('button', { name: /^Starred/ }), { metaKey: true })
+    fireEvent.click(within(tasks).getByRole('button', { name: /^All lists/ }), { metaKey: true })
+    await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://tasks?view=starred', 'dispatch://tasks?view=lists']))
+    expect(within(tasks).getByRole('button', { name: /^Starred/ })).not.toHaveAttribute('aria-current')
   })
 
   it('opens the conversation a dispatch: link names by its Message-ID', async () => {

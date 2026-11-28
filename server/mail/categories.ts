@@ -86,6 +86,11 @@ export async function renameCategory(account: Account, from: string, to: string)
   replaceInFavorites(account, old.name, to.trim())
 }
 
+export async function changeCategory(account: Account, name: string, change: { to?: string; color?: string | null }) {
+  if (change.to) await renameCategory(account, name, change.to)
+  if ('color' in change) await colorCategory(account, change.to ?? name, change.color ?? null)
+}
+
 export async function deleteCategory(account: Account, name: string) {
   const old = await categoryNamed(account, name)
   await replaceOnMail(account, old.name, null)

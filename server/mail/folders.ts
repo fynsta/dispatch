@@ -2,7 +2,7 @@ import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from './graphmail.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
-import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, holdsFolders, OUTLOOK_ROLES, refusal, roleByName, ROLE_NAMES } from './foldernames.ts'
+import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, holdsFolders, OUTLOOK_ROLES, refusal, roleByName, ROLE_NAMES, within } from './foldernames.ts'
 import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
 import { t } from '../text/words.ts'
@@ -205,8 +205,6 @@ export async function destinationFor(account: MailAccount, path: string, role: s
   if (!theirs) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
   return theirs
 }
-
-export const within = (path: string, folder: string, delimiter: string) => path === folder || path.startsWith(folder + delimiter)
 
 export function placeOf(path: string, delimiter: string | null | undefined) {
   const at = delimiter ? path.lastIndexOf(delimiter) : -1

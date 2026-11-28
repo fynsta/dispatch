@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account, type Call } from '../../test/fake-backend'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo, chipNames } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, pickCommand, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, openAccountMenu, openAccountSettings, dragTo, chipNames } from '../../test/app'
 import { applyAppearance } from './appearance'
 import type { Summary } from '../../server/api/mail.js'
 import { version } from '../../package.json'
@@ -15,7 +15,7 @@ afterEach(() => {
 describe('starting', () => {
   it('keeps the license and source in About', async () => {
     await start(inbox())
-    command('About Dispatch')
+    pickCommand('About Dispatch')
     const about = screen.getByRole('dialog', { name: 'About Dispatch' })
     expect(about).toHaveTextContent(`Version ${version}`)
     expect(within(about).getByRole('link', { name: 'AGPL-3.0-or-later' })).toHaveAttribute('href', 'https://www.gnu.org/licenses/agpl-3.0.html')
@@ -998,11 +998,116 @@ describe('focus', () => {
   })
 })
 
+describe('an account’s menu', () => {
+  it('offers what can be done with the account', async () => {
+    await start(twoAccounts())
+    expect(openAccountMenu('me@work.org')).toEqual(['New message', 'Mark Inbox read', 'Fetch now', 'New folder…', 'Account settings'])
+  })
+
+  it('marks the inbox read, and undoes it', async () => {
+    const server = await start(twoAccounts())
+    await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveTextContent('Inbox2'))
+    openAccountMenu('me@example.com')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark Inbox read' }))
+    await toasted('Marked 2 messages in me@example.com’s Inbox read')
+    expect(server.requests('POST read-all')[0].body).toEqual({ accountId: 'a1' })
+    await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveTextContent(/^Inbox$/))
+    expect(folderItems('me@work.org')[0]).toHaveTextContent('Inbox1')
+    press('z')
+    await toasted('Undone')
+    await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveTextContent('Inbox2'))
+
+    openAccountMenu('me@work.org')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch now' }))
+    await waitFor(() => expect(server.requests('POST refresh')[0].body).toEqual({ accountId: 'a2' }))
+  })
+
+  it('writes from the account', async () => {
+    await start(twoAccounts())
+    openAccountMenu('me@work.org')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New message' }))
+    await waitFor(() => expect(field('From')).toHaveValue('a2'))
+  })
+
+  it('marks a folder read from its menu, where the folder allows it', async () => {
+    const server = twoAccounts()
+    const news = { path: 'Shared/team@example.com/News', name: 'News', role: null, parent: 'Shared/team@example.com', shared: { owner: 'team@example.com', inbox: false }, rights: 'lr' }
+    server.folders.a1 = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }, { path: 'Projects', name: 'Projects', role: null }, news]
+    server.mail.push(mail({ folder: 'Projects', subject: 'Plan', date: day(9) }), mail({ folder: 'Projects', subject: 'Budget', date: day(8) }))
+    await start(server)
+    const folderRow = (name: string) => folderItems('me@example.com').find((item) => item.querySelector('.name')?.textContent === name)!
+    fireEvent.contextMenu(folderRow('Projects'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark all read' }))
+    await toasted('Marked 2 messages in Projects read')
+    expect(server.requests('POST read-all')[0].body).toEqual({ accountId: 'a1', folder: 'Projects' })
+    press('z')
+    await toasted('Undone')
+    expect(server.in('Projects').every((m) => !m.seen)).toBe(true)
+
+    fireEvent.contextMenu(folderRow('News'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).not.toContain('Mark all read')
+  })
+
+  it('marks every inbox read from All accounts’ head, with one Undo', async () => {
+    const server = await start(twoAccounts())
+    fireEvent.contextMenu(document.querySelector('.sidebar-together .nav-group-head')!, { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark all read' }))
+    await toasted('Marked 3 messages in Inbox, all accounts read')
+    expect(server.requests('POST read-all').map((r) => r.body)).toEqual([{ accountId: 'a1', folder: 'INBOX' }, { accountId: 'a2', folder: 'INBOX' }])
+    await waitFor(() => expect(folderItems('me@work.org')[0]).toHaveTextContent(/^Inbox$/))
+    press('z')
+    await toasted('Undone')
+    await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveTextContent('Inbox2'))
+    expect(folderItems('me@work.org')[0]).toHaveTextContent('Inbox1')
+  })
+
+  it('marks an All accounts row’s folder read in every account', async () => {
+    const server = twoAccounts()
+    server.mail.push(mail({ folder: 'Sent', subject: 'Sent from home', date: day(9) }), mail({ accountId: 'a2', folder: 'Sent', subject: 'Sent from work', date: day(9) }))
+    await start(server)
+    fireEvent.contextMenu(folderItems('All accounts').find((item) => item.querySelector('.name')?.textContent === 'Sent')!)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark all read' }))
+    await toasted('Marked 2 messages in Sent, all accounts read')
+    expect(server.requests('POST read-all').map((r) => r.body)).toEqual([{ accountId: 'a1', folder: 'Sent' }, { accountId: 'a2', folder: 'Sent' }])
+  })
+
+  it('says why Undo failed, without saying it was undone', async () => {
+    const server = await start(twoAccounts())
+    openAccountMenu('me@example.com')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark Inbox read' }))
+    await toasted('Marked 2 messages in me@example.com’s Inbox read')
+    server.on('POST flag', () => {
+      throw new Refusal('The server is not reachable.')
+    })
+    press('z')
+    await toasted('The server is not reachable.')
+    expect(toast()).not.toHaveTextContent('Undone')
+  })
+
+  it('marks the place shown read from ⌘K', async () => {
+    const server = twoAccounts()
+    server.mail.push(mail({ folder: 'Sent', subject: 'Sent from home', date: day(9) }))
+    await start(server)
+    openFolder('me@work.org')
+    runCommand('Mark all read in me@work.org’s Inbox')
+    await toasted('Marked 1 message in me@work.org’s Inbox read')
+    expect(server.requests('POST read-all')[0].body).toEqual({ accountId: 'a2' })
+
+    fireEvent.click(folderItems('All accounts')[0])
+    runCommand('Mark all read in Inbox, all accounts')
+    await toasted('Marked 2 messages in Inbox, all accounts read')
+
+    fireEvent.click(folderItems('All accounts').find((item) => item.querySelector('.name')?.textContent === 'Sent')!)
+    runCommand('Mark all read in Sent, all accounts')
+    await toasted('Marked 1 message in Sent, all accounts read')
+  })
+})
+
 describe('account settings', () => {
-  it('opens from the sidebar and saves what changed as it closes, without reloading the list', async () => {
+  it('opens from the account’s menu and saves what changed as it closes, without reloading the list', async () => {
     const server = await start(twoAccounts())
     press('j')
-    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Settings for me@work.org' }))
+    openAccountSettings('me@work.org')
     fireEvent.change(screen.getByLabelText('Name in Dispatch'), { target: { value: ' Work ' } })
     fireEvent.click(screen.getByRole('radio', { name: 'Green' }))
     fireEvent.change(screen.getByLabelText('Signature'), { target: { value: 'Me\nWork Inc.' } })
@@ -1025,7 +1130,7 @@ describe('account settings', () => {
 
   it('saves nothing when nothing changed, and closes with Esc', async () => {
     const server = await start(twoAccounts())
-    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Settings for me@example.com' }))
+    openAccountSettings('me@example.com')
     press('Escape')
     expect(screen.queryByLabelText('Name in Dispatch')).toBeNull()
     expect(server.requests('PATCH accounts/a1')).toHaveLength(0)
@@ -1046,7 +1151,7 @@ describe('account settings', () => {
     server.on('PATCH accounts/a2', () => {
       throw new Refusal('That account no longer exists.')
     })
-    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Settings for me@work.org' }))
+    openAccountSettings('me@work.org')
     fireEvent.change(screen.getByLabelText('Name in Dispatch'), { target: { value: 'Work' } })
     fireEvent.click(sheet().getByTitle('Close Esc'))
     await toasted('That account no longer exists.')
@@ -1061,7 +1166,7 @@ describe('account settings', () => {
     })
     openFolder('me@work.org')
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
-    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Settings for me@work.org' }))
+    openAccountSettings('me@work.org')
     fireEvent.click(screen.getByRole('button', { name: 'Remove account' }))
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))
     await waitFor(() => expect(screen.queryByLabelText('Name in Dispatch')).toBeNull())
@@ -1223,7 +1328,7 @@ describe('settings', () => {
     await start(twoAccounts())
     await waitFor(() => expect(folderItems('All accounts')[0]).toHaveTextContent('Inbox'))
     fireEvent.contextMenu(document.querySelector('.sidebar-together .nav-group-head')!, { clientX: 40, clientY: 80 })
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'New folder…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }))
     expect(screen.getByPlaceholderText('New folder in…')).toBeInTheDocument()
   })

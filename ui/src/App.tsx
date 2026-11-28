@@ -16,9 +16,8 @@ import { outboxActions } from './app/outbox'
 import { runPressed } from './app/actions'
 import { appCommands } from './app/commands'
 import { DataProvider, useData } from './app/data'
-import { ToastProvider } from './app/toast'
-import { ScreenProvider, useScreen, useShared } from './app/screen'
-import type { Undo } from './app/shared'
+import { failed, ToastProvider } from './app/toast'
+import { ScreenProvider, useScreen, useShared, type Undo } from './app/screen'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
 import { useFound } from './search/useFound'
@@ -153,7 +152,7 @@ function Main() {
     dayShown,
     roomForPerson: space.roomForPerson,
     writingAccount,
-    write: (accountId, to) => showDraft({ draft: { ...composer.newDraft(accountId), to } }),
+    write: composer.writeFrom,
     searchFor,
     showView: () => setView({}),
     showPeople: () => showSection('people'),
@@ -248,7 +247,7 @@ function Main() {
 
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
 
-  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, inFeeds, setView, show, reload, bodies })
+  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, refreshSettings: data.refreshSettings, view, inFeeds, setView, show, reload, bodies })
 
   const triage = useTriage({
     open,
@@ -267,7 +266,7 @@ function Main() {
   }
 
   async function refresh() {
-    if (inFeeds) await call('POST /api/feeds/refresh', { path: view.folder || 'INBOX' }).catch((e) => notify(e.message))
+    if (inFeeds) await call('POST /api/refresh', { accountId: FEEDS, folder: view.folder || 'INBOX' }).catch(failed(notify))
     ;(reading ? refreshList : reload)()
     refreshUnread()
     if (inFeeds) refreshFolders().catch(() => {})
@@ -286,7 +285,10 @@ function Main() {
   const windows = windowLinks({ ...shared, view, search, current, section, sections, opensWindows: Boolean(desktop.windows) })
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, reminders: data.reminders, refreshOutbox, refreshScheduled, editScheduled, reload: refreshList })
 
-  const folderOps = folderActions({ ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, view, setView, show, reload, importFolder, pickImport, exportFolder })
+  const folderOps = folderActions({
+    ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, section, view, search, setView, show, reload, refresh,
+    importFolder, pickImport, exportFolder,
+  })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
 
@@ -315,7 +317,6 @@ function Main() {
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
   const labelling = mailOnly && (openThread ? hasLabels(openThread.accountId) : view.account ? hasLabels(view.account) : Boolean(accounts?.some((a) => hasLabels(a.id))))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
-  const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
   const kb = (id: string) => {
     const keys = k(id)
@@ -334,7 +335,7 @@ function Main() {
     data, screen, looking, list, openEntry, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, foundWhileTyping,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
-    elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, kb,
+    elsewhere, folderOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,

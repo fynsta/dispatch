@@ -13,7 +13,11 @@ import { checked } from './checked.ts'
 import { bounceOf, isOriginal, isReport } from './bounce.ts'
 import { isCalendarFile } from './filekinds.ts'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.ts'
-import { invitationOf, inviteOf, meetingAsk } from './invitations.ts'
+import { invitationOf, inviteOf, learnOrganizer, meetingAsk } from './invitations.ts'
+import * as calendars from '../calendar/calendars.ts'
+import { keepLinks } from '../calendar/links.ts'
+import { roleOf } from './folders.ts'
+import { writtenTo } from './written.ts'
 import { listOf } from './lists.ts'
 import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
@@ -47,7 +51,18 @@ export async function readMessage(account: MailAccount, path: string, uid: numbe
   }
 }
 
-export async function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown): Promise<Parsed> {
+export async function shownMessage(account: MailAccount, path: string, uid: number | string): Promise<Message> {
+  const parsed = await readMessage(account, path, uid).catch((error) => fromCopy(account, path, uid, error))
+  const inSpam = (await roleOf(account, path).catch(() => null)) === 'spam'
+  const found = await enrich(parsed, account, writtenTo(), inSpam)
+  learnOrganizer(account, parsed)
+  for (const [kind, bookings] of Object.entries(found.holds))
+    checked('its links to its events', () => keepLinks(account.id, parsed.messageId, kind, bookings), null)
+  if (found.gmailAdds) calendars.hurry(account.id, Date.parse(found.gmailAdds))
+  return messageOf(parsed, found)
+}
+
+async function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown): Promise<Parsed> {
   const m = cache.kept(account.id, path, Number(uid))
   if (!m?.headers || !(reach.unreachable(error) || m.body || m.html)) throw error
   log.warn('message: shown from the copy', { error })
@@ -101,7 +116,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
   }
 }
 
-export function messageOf(parsed: Parsed, found: Found): Message {
+function messageOf(parsed: Parsed, found: Found): Message {
   const from: Person = people(parsed.from)[0] ?? {}
   const onBehalf = people(parsed.headers.get('sender') as Field)[0]
   const by = onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase() ? onBehalf : null

@@ -5,6 +5,8 @@ type Account = Parameters<typeof labelsAreFolders>[0]
 
 export const foldKey = (accountId: string, path: string): string => `${accountId}:${path}`
 
+export const within = (path: string, folder: string, delimiter: string): boolean => path === folder || path.startsWith(folder + delimiter)
+
 export const deletesForGood = (folder: Roled | undefined): boolean => ['trash', 'spam'].includes(roleIn(folder) ?? '')
 
 type Roled = { role?: string | null; shared?: { role?: string | null } }

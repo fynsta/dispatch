@@ -86,30 +86,31 @@ export const inSentence = (at: Date) => describeTime(at).replace(/^T(oday|omorro
 export const header = () => within(document.querySelector('header.top') as HTMLElement)
 export const searchField = () => screen.queryByRole('combobox', { name: 'Search' }) as HTMLInputElement | null
 export const palette = () => within(document.querySelector('.palette') as HTMLElement)
-export const item = (label: string) => (_: string, el: Element | null) => Boolean(el?.matches('.palette-item > span:first-child') && el.textContent === label)
-export const command = (name: string) => {
-  press('k', { metaKey: true })
-  fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: name } })
-  fireEvent.click(palette().getByText(item(name)))
+export const paletteLabel = (label: string) => (_: string, el: Element | null) => Boolean(el?.matches('.palette-item > span:first-child') && el.textContent === label)
+export function typeInPalette(placeholder: string, text: string) {
+  const input = screen.getByPlaceholderText(placeholder)
+  fireEvent.change(input, { target: { value: text } })
+  return input
 }
-export const typeInPalette = (placeholder: string, text: string) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value: text } })
-export const sidebarRow = (name: string | RegExp) => within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name })
+const openPalette = (text: string) => (press('k', { metaKey: true }), typeInPalette('Type a command or folder…', text))
+export const pickCommand = (name: string) => (openPalette(name), fireEvent.click(palette().getByText(paletteLabel(name))))
+export const runCommand = (label: string) => fireEvent.keyDown(openPalette(label), { key: 'Enter' })
+export const sidebar = () => document.querySelector<HTMLElement>('nav.sidebar')
+export const sidebarRow = (name: string | RegExp) => within(sidebar()!).getByRole('button', { name })
 export const railItem = (name: string | RegExp) => within(document.querySelector('.section-rail') as HTMLElement).getByRole('button', { name })
 export const sheet = () => within(document.querySelector('.sheet') as HTMLElement)
-export const sidebar = () => document.querySelector<HTMLElement>('nav.sidebar')
-export function folderItems(name: string) {
-  const section = [...document.querySelectorAll<HTMLElement>('.nav-group')].find((s) => s.querySelector('.nav-group-head .name')?.textContent === name)
-  return section ? [...section.querySelectorAll<HTMLElement>('.item')] : []
+const accountGroup = (name: string) => [...document.querySelectorAll<HTMLElement>('.nav-group')].find((s) => s.querySelector('.nav-group-head .name')?.textContent === name)
+export const folderItems = (name: string) => [...(accountGroup(name)?.querySelectorAll<HTMLElement>('.item') ?? [])]
+export function openAccountMenu(name: string) {
+  fireEvent.contextMenu(accountGroup(name)!.querySelector('.nav-group-head')!, { clientX: 40, clientY: 80 })
+  return screen.getAllByRole('menuitem').map((b) => b.textContent)
+}
+export function openAccountSettings(name: string) {
+  openAccountMenu(name)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Account settings' }))
 }
 export const dragTo = (type: 'dragover' | 'drop', target: HTMLElement, clientY: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientY }))
 export const openFolder = (name: string, folder = 'Inbox') => fireEvent.click(folderItems(name).find((item) => item.querySelector('.name')?.textContent === folder)!)
-
-export function runCommand(label: string) {
-  press('k', { metaKey: true })
-  const input = screen.getByPlaceholderText('Type a command or folder…')
-  fireEvent.change(input, { target: { value: label } })
-  fireEvent.keyDown(input, { key: 'Enter' })
-}
 
 export async function toasted(text: string | RegExp) {
   await waitFor(() => expect(toast()).toHaveTextContent(text))

@@ -3,12 +3,17 @@ import { vi } from 'vitest'
 import { formatPerson } from '../server/text/addresses.ts'
 import { msOf } from '../server/text/dates.ts'
 import { FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
+import { FOLDER, folderPath, SPANNING } from '../server/feeds/spanning.ts'
+import { isInbox, splitOf, splitsOf } from '../server/mail/splits.ts'
+import { snippetName } from '../server/mail/snippetnames.ts'
+import { within } from '../server/mail/foldernames.ts'
 import type { Account, Identity } from '../server/api/accounts.js'
-import type { AutoReply, Filter, Folder, Label, Message, Moved, Muted, Summary } from '../server/api/mail.js'
+import type { AutoReply, Filter, Folder, Item, Label, Message, Moved, Muted, Summary } from '../server/api/mail.js'
 import type { Booking, CalendarEvent, CalendarInfo, EventColor, Occurrence } from '../server/api/calendar.js'
 import type { Contact, ContactGroup } from '../server/api/people.js'
 import type { Draft, Outbox, Template } from '../server/api/compose.js'
-import type { Imported, Offered } from '../server/api/feeds.js'
+import type { Feed, Imported, Offered } from '../server/api/feeds.js'
+import type { Desktop, Unread } from '../server/api/desktop.js'
 import type { Reminder, Scheduled } from '../server/api/later.js'
 import type { Settings } from '../server/api/settings.js'
 import { sectionOn } from '../server/sections.ts'
@@ -16,7 +21,6 @@ import type { Task, TaskList } from '../server/api/tasks.js'
 
 export type Call = { method: string; path: string; params: URLSearchParams; body: any; result?: any }
 type Handler = (call: Call) => unknown
-type Item = { accountId: string; folder: string; uid: number; messageId: string | null }
 
 export class Refusal extends Error {
   constructor(
@@ -75,6 +79,7 @@ export function mail(fields: Partial<Summary> = {}): Summary {
 const answer = (status: number, data: unknown) =>
   ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => data, blob: async () => (data instanceof Blob ? data : new Blob([JSON.stringify(data)])) }) as unknown as Response
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
+const inThread =(m: Summary, threadId: string | null, ids: string[]) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))
 
 export class FakeServer {
   accounts: Account[]
@@ -93,11 +98,7 @@ export class FakeServer {
   muted: Muted[] = []
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; updates?: { status: string; version: string; next?: string; percent?: number; error?: string }; print?: boolean; pdf?: boolean; windows?: boolean; open?: boolean; saveAll?: boolean; menuBar?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null } = {
-    quickLook: false,
-    mailApp: null,
-    login: null,
-  }
+  desktop: Partial<Desktop> = { quickLook: false, mailApp: null, login: null }
   templates: Template[] = []
   windows = new Map<string, { draft: Draft; error?: string }>()
   closed = new Map<string, { draft?: Draft; at?: string }>()
@@ -110,7 +111,7 @@ export class FakeServer {
   errors: { email: string; error: string }[] = []
   pageSize = Infinity
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
-  feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null; folder?: string | null; articles?: boolean }[] = []
+  feeds: (Pick<Feed, 'id' | 'url' | 'title'> & Partial<Feed>)[] = []
   feedFolders: string[] = []
   calendars: CalendarInfo[] = []
   eventColors: Record<string, EventColor[]> = {}
@@ -175,7 +176,7 @@ export class FakeServer {
       starred: (m) => m.starred,
     }
     if (views[folder]) return views[folder](m)
-    if (folder.startsWith('folder:')) return this.feeds.some((f) => f.id === m.folder && `folder:${f.folder}` === folder)
+    if (folder.startsWith(FOLDER)) return this.feeds.some((f) => f.id === m.folder && f.folder && folderPath(f.folder) === folder)
     return m.folder === folder
   }
 
@@ -186,12 +187,9 @@ export class FakeServer {
   foldersOf(accountId: string): Folder[] {
     if (accountId === FEEDS)
       return [
-        { path: 'INBOX', name: 'All feeds', role: 'inbox' },
-        { path: 'today', name: 'Today', role: 'today' },
-        { path: 'unread', name: 'Unread', role: 'unread' },
-        { path: 'starred', name: 'Starred', role: 'starred' },
-        ...[...new Set([...this.feedFolders, ...this.feeds.map((f) => f.folder).filter(Boolean)])].sort().map((name) => ({ path: `folder:${name}`, name: name!, role: 'folder' })),
-        ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? `folder:${f.folder}` : null, url: f.url, error: f.error ?? null, icon: f.icon ?? null, articles: f.articles ?? true })),
+        ...SPANNING,
+        ...[...new Set([...this.feedFolders, ...this.feeds.map((f) => f.folder).filter(Boolean)])].sort().map((name) => ({ path: folderPath(name!), name: name!, role: 'folder' })),
+        ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? folderPath(f.folder) : null, url: f.url, error: f.error ?? null, icon: f.icon ?? null, articles: f.articles ?? true })),
       ]
     return this.folders[accountId] ?? FOLDERS
   }
@@ -201,29 +199,29 @@ export class FakeServer {
   }
 
   splitOf(m: Summary) {
-    const finds = (query: string) =>
-      query.split(/\s+/).every((term) => {
-        const [, key, value] = term.match(/^(\w+):(.+)$/) ?? []
-        return key === 'from' ? `${m.from.name} ${m.from.address}`.toLowerCase().includes(value.toLowerCase()) : `${m.subject} ${m.snippet}`.toLowerCase().includes(term.toLowerCase())
-      })
-    const splits = (this.settings.searches ?? []).filter((s) => s.split && s.query.trim() && !s.folder && (!s.role || s.role === 'inbox') && (!s.account || s.account === m.accountId))
-    return splits.find((s) => finds(s.query))?.id ?? ''
+    return splitOf(this.settings.searches, m.accountId, m)?.id ?? ''
+  }
+
+  private pathOf(accountId: string, role: string) {
+    return this.foldersOf(accountId).find((f) => f.role === role)?.path
   }
 
   async fetch(input: string, init: RequestInit = {}) {
     const url = new URL(input, 'http://localhost')
     const call: Call = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/api\//, ''), params: url.searchParams, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body }
-    if (call.method === 'POST' && call.path === 'send' && call.body?.after !== undefined) {
+    if (call.method === 'POST' && call.path === 'send') {
       this.handed.push(call)
-      const { id, after, ...draft } = call.body as Draft & { id: string; after: number }
-      const sent = await new Promise<boolean>((release) => {
-        this.held.set(id, { draft, release })
-        setTimeout(() => release(true), after)
-      })
-      this.held.delete(id)
-      if (!sent) return answer(200, { undone: true })
-      call.body = draft
-    } else if (call.method === 'POST' && call.path === 'send') this.handed.push(call)
+      if (call.body?.after !== undefined) {
+        const { id, after, ...draft } = call.body as Draft & { id: string; after: number }
+        const sent = await new Promise<boolean>((release) => {
+          this.held.set(id, { draft, release })
+          setTimeout(() => release(true), after)
+        })
+        this.held.delete(id)
+        if (!sent) return answer(200, { undone: true })
+        call.body = draft
+      }
+    }
     this.calls.push(call)
     const route = `${call.method} ${call.path}`
     const handler =
@@ -258,7 +256,7 @@ export class FakeServer {
         : account === FEEDS
           ? this.inFeedView(folder, m)
           : m.folder === folder
-    const inbox = !role && !label && !params.get('folder') && !q && account !== FEEDS
+    const inbox = isInbox(Object.fromEntries(params)) && !q
     const split = params.get('split') ?? ''
     return this.mail
       .filter((m) => {
@@ -269,8 +267,21 @@ export class FakeServer {
       .sort(params.get('order') === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst)
   }
 
-  private find(params: URLSearchParams) {
-    return this.mail.find((m) => m.accountId === params.get('account') && m.folder === params.get('folder') && m.uid === Number(params.get('uid')))
+  private found(params: URLSearchParams) {
+    const m = this.mail.find((m) => m.accountId === params.get('account') && m.folder === params.get('folder') && m.uid === Number(params.get('uid')))
+    if (!m) throw new Refusal('This message is gone; it may have been moved.')
+    return m
+  }
+
+  private taskAt(path: string) {
+    const task = this.tasks.find((t) => t.id === decodeURIComponent(path.split('/')[1]))
+    if (!task) throw new Refusal('That task is no longer there.', 500)
+    return task
+  }
+
+  private shownOccurrences() {
+    const hidden = new Set(this.calendars.filter((c) => c.hidden).map((c) => c.id))
+    return this.occurrences.filter((o) => !hidden.has(o.calendar))
   }
 
   private messageOf(m: Summary): Message {
@@ -302,7 +313,7 @@ export class FakeServer {
       const { accountId, folder } = group[0]
       const to = destination(accountId)
       if (!to) throw new Refusal('There is no such folder.')
-      const messages = group.map((item) => ({ was: item.uid, uid: this.relocate(accountId, folder, item.uid, to), messageId: item.messageId }))
+      const messages = group.map((item) => ({ was: item.uid, uid: this.relocate(accountId, folder, item.uid, to), messageId: item.messageId ?? null }))
       return { accountId, from: to, to: folder, messages }
     })
   }
@@ -348,22 +359,21 @@ export class FakeServer {
       const folder = list.find((f) => f.path === body.path)!
       const parent = body.parent === undefined ? (folder.parent ?? null) : body.parent
       const to = [parent, body.name ?? folder.name].filter(Boolean).join('/')
-      const within = (p: string) => p === body.path || p.startsWith(`${body.path}/`)
-      const moved = list.filter((f) => within(f.path)).map((f) => ({ from: f.path, to: to + f.path.slice(body.path.length) }))
+      const inside = (p: string) => within(p, body.path, '/')
+      const moved = list.filter((f) => inside(f.path)).map((f) => ({ from: f.path, to: to + f.path.slice(body.path.length) }))
       const after = (p: string) => moved.find((m) => m.from === p)?.to ?? p
       this.folders[body.accountId] = list.map((f) =>
-        within(f.path) ? { ...f, path: after(f.path), name: f.path === body.path ? (body.name ?? f.name) : f.name, parent: f.path === body.path ? parent : after(f.parent ?? '') } : f,
+        inside(f.path) ? { ...f, path: after(f.path), name: f.path === body.path ? (body.name ?? f.name) : f.name, parent: f.path === body.path ? parent : after(f.parent ?? '') } : f,
       )
-      this.mail = this.mail.map((m) => (m.accountId === body.accountId && within(m.folder) ? { ...m, folder: after(m.folder), id: `${m.accountId}:${after(m.folder)}:${m.uid}` } : m))
+      this.mail = this.mail.map((m) => (m.accountId === body.accountId && inside(m.folder) ? { ...m, folder: after(m.folder), id: listedId({ ...m, folder: after(m.folder) }) } : m))
       return { path: to, moved }
     },
     'GET folders/size': ({ params }) => {
-      const path = params.get('path')!
-      const inside = (p: string) => p === path || p.startsWith(`${path}/`)
+      const inside = (p: string) => within(p, params.get('path')!, '/')
       return { folders: this.foldersOf(params.get('account')!).filter((f) => inside(f.path)).length, messages: this.mail.filter((m) => m.accountId === params.get('account') && inside(m.folder)).length }
     },
     'POST folders/delete': ({ body }) => {
-      const inside = (p: string) => p === body.path || p.startsWith(`${body.path}/`)
+      const inside = (p: string) => within(p, body.path, '/')
       const deleted = this.foldersOf(body.accountId).filter((f) => inside(f.path)).map((f) => f.path)
       this.folders[body.accountId] = this.foldersOf(body.accountId).filter((f) => !inside(f.path))
       this.mail = this.mail.filter((m) => m.accountId !== body.accountId || !inside(m.folder))
@@ -415,14 +425,14 @@ export class FakeServer {
       if (!this.groups) throw new Refusal('No route for GET groups', 404)
       return this.groups
     },
-    'GET unread': () => {
+    'GET unread': (): Unread => {
       const accounts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('INBOX', a.id).filter((m) => !m.seen).length]))
       const items = this.mail.filter((m) => m.accountId === FEEDS && !m.seen)
       const feeds: Record<string, number> = { INBOX: items.length, today: items.filter((m) => this.inFeedView('today', m)).length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
-      for (const f of this.feeds) if (f.folder) feeds[`folder:${f.folder}`] = (feeds[`folder:${f.folder}`] ?? 0) + feeds[f.id]
+      for (const f of this.feeds) if (f.folder) feeds[folderPath(f.folder)] = (feeds[folderPath(f.folder)] ?? 0) + feeds[f.id]
       const splits: Record<string, Record<string, number>> = {}
       for (const a of this.accounts) {
-        const ids = (this.settings.searches ?? []).filter((s) => s.split && !s.folder && (!s.account || s.account === a.id)).map((s) => s.id)
+        const ids = splitsOf(this.settings.searches, a.id).map((s) => s.id)
         if (ids.length) splits[a.id] = Object.fromEntries(['', ...ids].map((id) => [id, this.in('INBOX', a.id).filter((m) => !m.seen && this.splitOf(m) === id).length]))
       }
       const drafts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('Drafts', a.id).length]))
@@ -432,7 +442,7 @@ export class FakeServer {
       const shared = Object.fromEntries(
         this.accounts.map((a) => [a.id, Object.fromEntries(this.foldersOf(a.id).filter((f) => f.shared).map((f) => [f.path, this.in(f.path, a.id).filter((m) => !m.seen).length] as const).filter(([, n]) => n > 0))]),
       )
-      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, shared, drafts, replies, feeds }
+      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, loud: accounts, splits, shared, drafts, replies, feeds }
     },
     'POST feeds': ({ body }) => {
       if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
@@ -473,13 +483,7 @@ export class FakeServer {
       this.feeds = this.feeds.filter((f) => f.id !== id)
       this.mail = this.mail.filter((m) => !(m.accountId === FEEDS && m.folder === id))
     },
-    'POST feeds/refresh': () => ({ new: 0 }),
     'POST feeds/open': () => ({}),
-    'POST feeds/read': ({ body }) => {
-      const marked = this.mail.filter((m) => m.accountId === FEEDS && !m.seen && this.inFeedView(body.path, m))
-      this.mail = this.mail.map((m) => (marked.includes(m) ? { ...m, seen: true } : m))
-      return { uids: marked.map((m) => m.uid) }
-    },
     'GET templates': () => this.templateList(),
     'GET templates/:id': ({ path }) => {
       const template = this.templates.find((t) => t.id === path.split('/')[1])
@@ -487,7 +491,7 @@ export class FakeServer {
       return template
     },
     'POST templates': ({ body }) => {
-      const name = body.name.trim().replace(/^;+/, '').replace(/\s+/g, '-')
+      const name = snippetName(body.name)
       const before = this.templates.find((t) => t.name.toLowerCase() === name.toLowerCase())
       const { quote, inReplyTo, references, saved, remind, ...draft } = body.draft
       const template = { ...draft, id: before?.id ?? `t${this.nextUid++}`, name }
@@ -495,7 +499,7 @@ export class FakeServer {
       return this.templateList().find((t) => t.id === template.id)
     },
     'PATCH templates/:id': ({ path, body }) => {
-      this.templates = this.templates.map((t) => (t.id === path.split('/')[1] ? { ...t, name: body.name.trim().replace(/\s+/g, '-') } : t))
+      this.templates = this.templates.map((t) => (t.id === path.split('/')[1] ? { ...t, name: snippetName(body.name) } : t))
       return this.templateList()
     },
     'DELETE templates/:id': ({ path }) => {
@@ -541,13 +545,11 @@ export class FakeServer {
     'POST calendars/refresh': () => ({ changed: false }),
     'GET occurrences': ({ params }) => {
       const [from, to] = [Date.parse(params.get('from')!), Date.parse(params.get('to')!)]
-      const hidden = new Set(this.calendars.filter((c) => c.hidden).map((c) => c.id))
-      return this.occurrences.filter((o) => !hidden.has(o.calendar) && msOf(o.start) < to && Math.max(msOf(o.end), msOf(o.start) + 1) > from)
+      return this.shownOccurrences().filter((o) => msOf(o.start) < to && Math.max(msOf(o.end), msOf(o.start) + 1) > from)
     },
     'GET occurrences/search': ({ params }) => {
       const words = (params.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
-      const hidden = new Set(this.calendars.filter((c) => c.hidden).map((c) => c.id))
-      return this.occurrences.filter((o) => !hidden.has(o.calendar) && words.length && words.every((w) => `${o.summary} ${o.location}`.toLowerCase().includes(w)))
+      return this.shownOccurrences().filter((o) => words.length && words.every((w) => `${o.summary} ${o.location}`.toLowerCase().includes(w)))
     },
     'GET clashes': ({ params }) => {
       const [from, to] = [Date.parse(params.get('start')!), Date.parse(params.get('end')!)]
@@ -608,9 +610,8 @@ export class FakeServer {
       return made
     },
     'PATCH tasks/:id': ({ path, body }) => {
-      const id = decodeURIComponent(path.split('/')[1])
-      const before = this.tasks.find((t) => t.id === id)
-      if (!before) throw new Refusal('That task is no longer there.', 500)
+      const before = this.taskAt(path)
+      const id = before.id
       const { done, list, ...fields } = body
       const after: Task = { ...before, ...fields, ...(done !== undefined && { done: done ? (before.done ?? new Date().toISOString()) : null }), ...(list && { id: `made${this.nextTask++}`, list }) }
       this.tasks = this.tasks.map((t) => (t.id === id ? after : t.parent === id ? { ...t, parent: after.id, list: after.list } : t))
@@ -623,15 +624,13 @@ export class FakeServer {
       return after
     },
     'POST tasks/:id/files': ({ path, body }) => {
-      const task = this.tasks.find((t) => t.id === decodeURIComponent(path.split('/')[1]))
-      if (!task) throw new Refusal('That task is no longer there.', 500)
+      const task = this.taskAt(path)
       task.attachments = [...task.attachments, { id: `file${this.nextTask++}`, name: body.filename, type: body.contentType, size: Math.floor((body.content.length * 3) / 4) }]
       return task
     },
     'DELETE tasks/:id/files/:file': ({ path }) => {
-      const [, id, , file] = path.split('/').map(decodeURIComponent)
-      const task = this.tasks.find((t) => t.id === id)
-      if (!task) throw new Refusal('That task is no longer there.', 500)
+      const task = this.taskAt(path)
+      const file = decodeURIComponent(path.split('/')[3])
       task.attachments = task.attachments.filter((f) => f.id !== file)
       return task
     },
@@ -723,36 +722,25 @@ export class FakeServer {
       return m ? { ...m, ...(place && { place }) } : null
     },
     'GET every': ({ params }) => ({ messages: this.listed(params), errors: this.errors }),
-    'GET message': ({ params }) => {
-      const m = this.find(params)
-      if (!m) throw new Refusal('This message is gone; it may have been moved.')
-      return this.messageOf(m)
-    },
-    'GET attachments': ({ params }) => {
-      const m = this.find(params)
-      if (!m) throw new Refusal('This message is gone; it may have been moved.')
-      return this.messageOf(m).attachments.map(({ filename, contentType, size }) => ({ filename, contentType, size, content: btoa(`Content of ${filename}`) }))
-    },
+    'GET message': ({ params }) => this.messageOf(this.found(params)),
+    'GET attachments': ({ params }) =>
+      this.messageOf(this.found(params)).attachments.map(({ filename, contentType, size }) => ({ filename, contentType, size, content: btoa(`Content of ${filename}`) })),
     'POST conversation': ({ body }) => {
       const { accountId, folder, threadId, ids } = body as { accountId: string; folder: string; threadId: string | null; ids: string[] }
       if (accountId === FEEDS) return []
       return this.mail
-        .filter((m) => m.accountId === accountId && [folder, 'INBOX', 'Sent', 'Archive', 'Drafts'].includes(m.folder))
-        .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p))))
+        .filter((m) => m.accountId === accountId && [folder, 'INBOX', 'Sent', 'Archive', 'Drafts'].includes(m.folder) && inThread(m, threadId, ids))
         .sort(oldestFirst)
     },
     'POST sizes': ({ body }) => {
       const sizes: Record<string, number> = {}
       for (const { key, accountId, folder, threadId, ids } of body.conversations as { key: string; accountId: string; folder: string; threadId: string | null; ids: string[] }[]) {
-        sizes[key] = this.mail
-          .filter((m) => m.accountId === accountId && !m.draft && [folder, 'INBOX', 'Sent', 'Archive'].includes(m.folder))
-          .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))).length
+        sizes[key] = this.mail.filter((m) => m.accountId === accountId && !m.draft && [folder, 'INBOX', 'Sent', 'Archive'].includes(m.folder) && inThread(m, threadId, ids)).length
       }
       return { sizes }
     },
     'GET draft': ({ params }) => {
-      const m = this.find(params)
-      if (!m) throw new Refusal('This message is gone; it may have been moved.')
+      const m = this.found(params)
       return (
         this.drafts.get(m.messageId ?? '') ?? {
           accountId: m.accountId,
@@ -777,7 +765,10 @@ export class FakeServer {
       return { undo }
     },
     'POST drafts/undelete': ({ body }) => {
-      const back = (this.discarded.get(body.undo) ?? []).map((m) => ({ ...m, uid: this.nextUid, id: `${m.accountId}:${m.folder}:${this.nextUid++}` }))
+      const back = (this.discarded.get(body.undo) ?? []).map((m) => {
+        const uid = this.nextUid++
+        return { ...m, uid, id: listedId({ ...m, uid }) }
+      })
       this.mail.push(...back)
       return { restored: back.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) }
     },
@@ -799,6 +790,13 @@ export class FakeServer {
       const flagged = (m: Summary) => body.items.some((i: Item) => i.accountId === m.accountId && (i.folder === m.folder || m.accountId === FEEDS) && i.uid === m.uid)
       this.mail = this.mail.map((m) => (flagged(m) ? { ...m, [name]: body.value } : m))
     },
+    'POST read-all': ({ body }) => {
+      const folder = body.folder ?? 'INBOX'
+      const marked = this.listed(new URLSearchParams({ account: body.accountId, folder })).filter((m) => !m.seen)
+      this.mail = this.mail.map((m) => (marked.includes(m) ? { ...m, seen: true } : m))
+      return { items: marked.map((m) => ({ accountId: m.accountId, folder, uid: m.uid })) }
+    },
+    'POST refresh': () => ({}),
     'POST labels': ({ body }) => {
       const inIt = (m: Summary) =>
         m.accountId === body.accountId &&
@@ -816,8 +814,7 @@ export class FakeServer {
         const copy = this.mail.find((m) => m.accountId === i.accountId && m.folder === 'INBOX' && m.messageId === i.messageId)
         return copy ? [{ ...i, folder: 'INBOX', uid: copy.uid }] : []
       })
-      const role = (accountId: string, r: string) => this.foldersOf(accountId).find((f) => f.role === r)?.path
-      return { undo: this.move(items, (accountId) => to.path ?? role(accountId, to.role) ?? (to.role === 'archive' ? role(accountId, 'all') : undefined)) }
+      return { undo: this.move(items, (accountId) => to.path ?? this.pathOf(accountId, to.role) ?? (to.role === 'archive' ? this.pathOf(accountId, 'all') : undefined)) }
     },
     'POST restore': ({ body }) => ({
       restored: (body.moves as Moved[]).flatMap((move) =>
@@ -827,7 +824,7 @@ export class FakeServer {
     'POST snooze': ({ body }) => {
       const undo: Moved[] = []
       for (const { items } of body.threads as { items: Item[] }[]) {
-        const snoozed = this.foldersOf(items[0].accountId).find((f) => f.role === 'snoozed')?.path ?? 'Snoozed'
+        const snoozed = this.pathOf(items[0].accountId, 'snoozed') ?? 'Snoozed'
         if (items[0].folder !== snoozed) undo.push(...this.move(items, () => snoozed))
       }
       return { undo }
@@ -885,8 +882,7 @@ export class FakeServer {
       const list = body.list as { accountId: string; id: string; name: string } | undefined
       if (list) this.muted.push({ accountId: list.accountId, threadId: null, ids: [], list: list.id, name: list.name })
       else this.muted.push(...threads.map((t) => ({ accountId: t.items[0].accountId, threadId: t.threadId, ids: [...t.ids] })))
-      const archive = (accountId: string) => this.foldersOf(accountId).find((f) => f.role === 'archive')?.path
-      return { undo: threads.flatMap((t) => this.move(t.items, archive)) }
+      return { undo: threads.flatMap((t) => this.move(t.items, (accountId) => this.pathOf(accountId, 'archive'))) }
     },
     'POST unmute': ({ body }) => {
       const list = body.list as { accountId: string; id: string } | undefined
@@ -895,9 +891,8 @@ export class FakeServer {
       this.muted = this.muted.filter((e) => !e.ids.some((id) => ids.includes(id)))
     },
     'GET source': ({ params }) => {
-      const m = this.find(params)
-      if (!m) throw new Refusal('This message is gone; it may have been moved.')
-      return { source: `Subject: ${m.subject}\r\n\r\nText of ${m.subject}` }
+      const { subject } = this.found(params)
+      return { source: `Subject: ${subject}\r\n\r\nText of ${subject}` }
     },
   }
 }

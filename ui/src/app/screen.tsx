@@ -1,9 +1,47 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { t } from '../i18n'
 import type { Section } from '../settings/sections'
-import { useData } from './data'
-import type { Overlay, Shared, Undo } from './shared'
+import { useData, type Data } from './data'
 import { useToasting } from './toast'
+import type { Command } from '../components/Palette'
+import type { Thread } from '../mail/threads'
+import type { Trash } from '../mail/FolderDialogs'
+import type { Shown } from '../mail/FileViewer'
+import type { Choice } from '../times'
+import type { ServerError } from '../api'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Folder, FolderSize, Summary } from '../../../server/api/mail.js'
+import type { TaskList } from '../../../server/api/tasks.js'
+
+export type Overlay =
+  | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | string | null }
+  | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
+  | { name: 'delete-task-list'; list: TaskList }
+  | { name: 'clear-trash'; trashes: Trash[] }
+  | { name: 'delete-for-good'; threads: Thread[]; messages: number; from: 'trash' | 'spam' }
+  | { name: 'confirm'; title: string; detail?: string; confirm: string; danger?: boolean; run: () => void }
+  | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
+  | { name: 'shortcuts' }
+  | { name: 'about' }
+  | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } | { name: 'export' } }
+  | { name: 'autoreply'; accountIds: string[] }
+  | { name: 'filters'; accountIds?: string[] }
+  | { name: 'new-filter'; accountIds: string[]; query?: string }
+  | { name: 'split'; query: string }
+  | { name: 'source'; summary: Summary }
+  | { name: 'file'; files: Shown[]; at: number }
+  | { name: 'subscribe' }
+  | { name: 'subscribe-calendar'; fromSettings?: boolean }
+  | { name: 'booking-link' }
+  | { name: 'ask' }
+  | { name: 'save-contact'; account: Account; title: string; error: ServerError; retry: () => void }
+  | { name: 'new-contact' }
+  | { name: 'duplicates' }
+  | null
+
+export type Undo = { run: () => Promise<void> | void }
+
+export type Shared = Pick<Data, 'accounts' | 'accountOf' | 'settings' | 'setSettings' | 'saveSettings' | 'notify' | 'k'> & Pick<Screen, 'setOverlay' | 'openSettings' | 'remember'>
 
 export type Screen = {
   overlay: Overlay

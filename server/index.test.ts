@@ -239,7 +239,7 @@ describe('who may ask', () => {
       ['mute', {}],
       ['restore', {}],
       ['bounce/invitation', {}],
-      ['feeds/refresh', { path: { a: 1 } }],
+      ['refresh', { accountId: 'feeds', folder: { a: 1 } }],
       ['feeds/open', {}],
       ['calendars/refresh', { id: { a: 1 } }],
     ]

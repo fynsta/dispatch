@@ -11,6 +11,10 @@ import * as feedsFollowing from './following.ts'
 import * as reading from './reading.ts'
 import * as feedsFetching from './fetching.ts'
 import * as feedsFolders from './folders.ts'
+import { folderPath } from './spanning.ts'
+import { foldKey } from '../mail/foldernames.ts'
+import { FEEDS } from '../mail/listed.ts'
+import { settings, updateSettings } from '../settings.ts'
 
 class DatabaseSync extends Sqlite {
   constructor(...args) {
@@ -71,7 +75,7 @@ describe('following feeds', () => {
     expect(reading.page('INBOX').messages).toHaveLength(15)
     expect(next).toBeNull()
     expect(messages[0].link).toMatch(/\/posts\/15$/)
-    expect(reading.unread()).toEqual({ INBOX: 10, today: 0, [feed.id]: 10 })
+    expect(reading.unreadByPlace()).toEqual({ INBOX: 10, today: 0, [feed.id]: 10 })
     if (process.platform !== 'win32') expect(statSync(join(dir, 'feeds.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -165,7 +169,7 @@ describe('following feeds', () => {
     const first = reading.page('unread')
     expect(first.messages).toHaveLength(50)
     expect(first.left).toBe(10)
-    reading.setFlag(first.messages.slice(0, 40).map((m) => m.uid), 'seen', true)
+    reading.markSeen(first.messages.slice(0, 40).map((m) => m.uid), true)
     const second = reading.page('unread', first.next)
     expect(subjects(second.messages)).toEqual(['Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
     expect(second).toMatchObject({ next: null, left: 0 })
@@ -245,7 +249,7 @@ describe('following feeds', () => {
     pages['/other.xml'] = { body: rss(1, 1, 'Other') }
     const { id } = await feedsFollowing.subscribe(`${base}/front.xml`, { folder: 'Reading' })
     feedsFollowing.rename(id, 'Mine')
-    reading.setFlag([reading.page(id).messages.find((m) => m.subject === 'Post 3').uid], 'seen', true)
+    reading.markSeen([reading.page(id).messages.find((m) => m.subject === 'Post 3').uid], true)
     await feedsFollowing.changeAddress(id, `${base}/curated.xml`)
     expect(store.list()).toEqual([expect.objectContaining({ id, url: `${base}/curated.xml`, title: 'Mine', folder: 'Reading', error: null })])
     const { messages } = reading.page(id)
@@ -273,7 +277,7 @@ describe('following feeds', () => {
       ['B', 'Tech'],
       ['C', 'Art'],
     ])
-    expect(reading.folders().slice(4)).toEqual([
+    expect(feedsFolders.sidebarFolders().slice(4)).toEqual([
       { path: 'folder:Art', name: 'Art', role: 'folder' },
       { path: 'folder:Tech', name: 'Tech', role: 'folder' },
       expect.objectContaining({ path: a.id, parent: 'folder:Tech' }),
@@ -285,7 +289,7 @@ describe('following feeds', () => {
     expect(reading.search('INBOX', 'post in:art')).toHaveLength(1)
     expect(reading.search('INBOX', 'post -in:tech')).toHaveLength(1)
     expect(reading.search('INBOX', 'post in:anywhere')).toHaveLength(6)
-    expect(reading.unread()).toEqual({ INBOX: 6, today: 0, [a.id]: 2, [b.id]: 3, [c.id]: 1, 'folder:Tech': 5, 'folder:Art': 1 })
+    expect(reading.unreadByPlace()).toEqual({ INBOX: 6, today: 0, [a.id]: 2, [b.id]: 3, [c.id]: 1, 'folder:Tech': 5, 'folder:Art': 1 })
 
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     db.prepare('UPDATE feeds SET checked = ?').run(new Date(Date.now() - 3 * 60_000).toISOString())
@@ -298,7 +302,7 @@ describe('following feeds', () => {
     expect(feedsFetching.feedsIn('INBOX')).toHaveLength(3)
 
     feedsFolders.moveToFolder(c.id, '')
-    expect(reading.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Art', 'Tech'])
+    expect(feedsFolders.sidebarFolders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Art', 'Tech'])
     expect(store.list().find((f) => f.id === c.id)?.folder).toBeNull()
     feedsFolders.moveToFolder(c.id, 'art')
     expect(store.list().find((f) => f.id === c.id)?.folder).toBe('Art')
@@ -309,7 +313,7 @@ describe('following feeds', () => {
     pages['/b.xml'] = { body: rss(1, 1, 'B') }
     const a = await feedsFollowing.subscribe(`${base}/a.xml`, { folder: 'Tech' })
     const b = await feedsFollowing.subscribe(`${base}/b.xml`, { folder: 'Art' })
-    const named = () => reading.folders().filter((f) => f.role === 'folder').map((f) => f.name)
+    const named = () => feedsFolders.sidebarFolders().filter((f) => f.role === 'folder').map((f) => f.name)
     expect(feedsFolders.addFolder('  Later  ')).toBe('Later')
     expect(() => feedsFolders.addFolder('later')).toThrow('There is already a folder named later.')
     expect(feedsFolders.addFolder('Ärger')).toBe('Ärger')
@@ -339,6 +343,15 @@ describe('following feeds', () => {
     expect(store.list().find((f) => f.id === a.id)?.folder).toBeNull()
     feedsFolders.moveToFolder('nobody', 'Ghosts')
     expect(named()).toEqual(['Later'])
+  })
+
+  it('keeps a renamed folder’s place in the sidebar and whether it is collapsed', () => {
+    feedsFolders.addFolder('Tech')
+    feedsFolders.addFolder('Art')
+    const [tech, art, techNow] = ['Tech', 'Art', 'Technology'].map(folderPath)
+    updateSettings({ sidebar: { order: { feeds: [tech, art] }, collapsed: [foldKey(FEEDS, tech), foldKey('a1', tech)] } })
+    feedsFolders.renameFolder('Tech', 'Technology')
+    expect(settings().sidebar).toMatchObject({ order: { feeds: [techNow, art] }, collapsed: [foldKey(FEEDS, techNow), foldKey('a1', tech)] })
   })
 })
 
@@ -410,7 +423,7 @@ describe('fetching as the sites ask', () => {
     const same = (...ns) => `<?xml version="1.0"?><rss version="2.0"><channel><title>Same</title><link>${base}/</link>${ns.map((n) => `<item><title>Post ${n}</title><link>${base}/posts/${n}</link><guid isPermaLink="false">same</guid><pubDate>${new Date(Date.UTC(2026, 9, n, 8)).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`
     pages['/same.xml'] = { body: same(2, 1) }
     const feed = await feedsFollowing.subscribe(`${base}/same.xml`)
-    reading.setFlag(reading.page('INBOX').messages.map((m) => m.uid), 'seen', true)
+    reading.markSeen(reading.page('INBOX').messages.map((m) => m.uid), true)
     pages['/same.xml'] = { body: same(3, 2, 1) }
     await feedsFetching.refresh(feed.id)
     expect(subjects(reading.page('INBOX').messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
@@ -529,7 +542,7 @@ describe('feed items as messages', () => {
     expect((await reading.message(three.uid)).html).toContain('Feeds keep the web open')
     feedsFollowing.setArticles(feed.id, false)
     expect(store.list()[0].articles).toBe(false)
-    expect(reading.folders().find((f) => f.path === feed.id).articles).toBe(false)
+    expect(feedsFolders.sidebarFolders().find((f) => f.path === feed.id).articles).toBe(false)
     expect((await reading.message(three.uid)).html).toBe('<p>Words of post 3</p>')
     expect((await reading.message(two.uid)).html).toBe('<p>Words of post 2</p>')
     expect(asked.filter((a) => a.path === '/posts/2')).toHaveLength(0)
@@ -560,7 +573,7 @@ describe('feed items as messages', () => {
 
   it('takes what the feed says of a changed item without marking it unread', async () => {
     const [three] = reading.page('INBOX').messages
-    reading.setFlag([three.uid], 'seen', true)
+    reading.markSeen([three.uid], true)
     pages['/feed.xml'] = { body: rss(3).replace('Post 3</title>', 'Post 3, corrected</title>').replace('Words of post 3', 'Words of post 3, put right') }
     expect(await feedsFetching.refresh(feed.id)).toEqual({ shown: 0, edited: 1 })
     const [now] = reading.page('INBOX').messages
@@ -674,15 +687,17 @@ describe('feed items as messages', () => {
     db.close()
   })
 
-  it('lists what is unread in all feeds', () => {
+  it('lists and searches what is unread in all feeds', () => {
     const [, two] = reading.page('INBOX').messages
-    reading.setFlag([two.uid], 'seen', true)
+    reading.markSeen([two.uid], true)
+    reading.star([two.uid], true)
     expect(subjects(reading.page('unread').messages)).toEqual(['Post 3', 'Post 1'])
     expect(subjects(reading.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     expect(subjects(reading.page('INBOX').messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
-    expect(subjects(reading.search('unread', 'post'))).toEqual(['Post 3', 'Post 2', 'Post 1'])
-    expect(reading.unread()).toEqual({ INBOX: 2, today: 0, [feed.id]: 2 })
-    expect(reading.folders().map((f) => f.name)).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'Example'])
+    expect(subjects(reading.search('unread', 'post'))).toEqual(['Post 3', 'Post 1'])
+    expect(subjects(reading.search('starred', 'post'))).toEqual(['Post 2'])
+    expect(reading.unreadByPlace()).toEqual({ INBOX: 2, today: 0, [feed.id]: 2 })
+    expect(feedsFolders.sidebarFolders().map((f) => f.name)).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'Example'])
   })
 
   it('lists in Today what came since the day began here', () => {
@@ -693,9 +708,9 @@ describe('feed items as messages', () => {
     db.prepare('UPDATE items SET date = ? WHERE uid = ?').run(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59).toISOString(), two.uid)
     db.close()
     expect(subjects(reading.page('today').messages)).toEqual(['Post 3'])
-    expect(reading.unread(now)).toEqual({ INBOX: 3, today: 1, [feed.id]: 3 })
-    reading.setFlag([three.uid], 'seen', true)
-    expect(reading.unread(now).today).toBe(0)
+    expect(reading.unreadByPlace(now)).toEqual({ INBOX: 3, today: 1, [feed.id]: 3 })
+    reading.markSeen([three.uid], true)
+    expect(reading.unreadByPlace(now).today).toBe(0)
     expect(subjects(reading.page('today').messages)).toEqual(['Post 3'])
   })
 
@@ -707,23 +722,22 @@ describe('feed items as messages', () => {
     db.prepare('UPDATE items SET date = ? WHERE uid = ?').run(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 20).toISOString(), three.uid)
     db.close()
     expect(subjects(reading.page('today').messages)).toEqual(['Post 2'])
-    expect(reading.unread(now).today).toBe(1)
+    expect(reading.unreadByPlace(now).today).toBe(1)
   })
 
-  it('marks all a folder shows read', () => {
+  it('finds what a folder shows unread', () => {
     const [three, two, one] = reading.page('INBOX').messages
-    reading.setFlag([one.uid], 'seen', true)
-    reading.setFlag([two.uid], 'starred', true)
-    expect(reading.markRead('starred')).toEqual([two.uid])
-    expect(reading.unread()).toEqual({ INBOX: 1, today: 0, [feed.id]: 1 })
-    expect(reading.markRead(feed.id)).toEqual([three.uid])
-    expect(reading.markRead('INBOX')).toEqual([])
-    expect(reading.unread()).toEqual({ INBOX: 0, today: 0 })
+    reading.markSeen([one.uid], true)
+    reading.star([two.uid], true)
+    expect(reading.unreadUids('starred')).toEqual([two.uid])
+    expect(reading.unreadUids(feed.id)).toEqual([two.uid, three.uid])
+    reading.markSeen([two.uid, three.uid], true)
+    expect(reading.unreadUids('INBOX')).toEqual([])
   })
 
   it('stars and deletes, and undoes each as mail is', async () => {
     const [three, two, one] = reading.page(feed.id).messages
-    reading.setFlag([two.uid], 'starred', true)
+    reading.star([two.uid], true)
     expect(subjects(reading.page('starred').messages)).toEqual(['Post 2'])
 
     const deleted = reading.move('INBOX', [one], { role: 'trash' })
@@ -738,7 +752,7 @@ describe('feed items as messages', () => {
 
   it('searches words, feeds and flags', () => {
     const [three] = reading.page('INBOX').messages
-    reading.setFlag([three.uid], 'seen', true)
+    reading.markSeen([three.uid], true)
     const now = new Date('2026-10-04T00:00:00Z')
     expect(subjects(reading.search('INBOX', 'post', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
     expect(subjects(reading.search('INBOX', '"words of post 2"', now))).toEqual(['Post 2'])
@@ -772,14 +786,14 @@ describe('feed items as messages', () => {
 
   it('keeps an item a month after it is read', () => {
     const [three, two, one] = reading.page('INBOX').messages
-    reading.setFlag([one.uid], 'seen', true, new Date('2026-12-01T00:00:00Z'))
+    reading.markSeen([one.uid], true, new Date('2026-12-01T00:00:00Z'))
     feedsFetching.forgetOld(new Date('2026-12-15T00:00:00Z').getTime())
     expect(subjects(reading.page(store.list()[0].id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     feedsFetching.forgetOld(new Date('2027-01-05T00:00:00Z').getTime())
     expect(subjects(reading.page(store.list()[0].id).messages)).toEqual(['Post 3', 'Post 2'])
-    reading.setFlag([two.uid], 'seen', true, new Date('2026-12-01T00:00:00Z'))
-    reading.setFlag([two.uid], 'seen', false)
-    reading.setFlag([two.uid], 'seen', true, new Date('2027-01-04T00:00:00Z'))
+    reading.markSeen([two.uid], true, new Date('2026-12-01T00:00:00Z'))
+    reading.markSeen([two.uid], false)
+    reading.markSeen([two.uid], true, new Date('2027-01-04T00:00:00Z'))
     feedsFetching.forgetOld(new Date('2027-01-05T00:00:00Z').getTime())
     expect(subjects(reading.page(store.list()[0].id).messages)).toEqual(['Post 3', 'Post 2'])
     expect(three.seen).toBe(false)
@@ -787,8 +801,8 @@ describe('feed items as messages', () => {
 
   it('lets read items go after a month and does not bring them back', async () => {
     const [three, two, one] = reading.page('INBOX').messages
-    reading.setFlag([one.uid, two.uid], 'seen', true, new Date('2026-10-05T00:00:00Z'))
-    reading.setFlag([two.uid], 'starred', true)
+    reading.markSeen([one.uid, two.uid], true, new Date('2026-10-05T00:00:00Z'))
+    reading.star([two.uid], true)
     feedsFetching.forgetOld(new Date('2026-10-20T00:00:00Z').getTime())
     expect(subjects(reading.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     feedsFetching.forgetOld(new Date('2026-11-15T00:00:00Z').getTime())
@@ -810,8 +824,8 @@ describe('icons', () => {
     pages['/favicon.ico'] = { body: ICO }
     await feedsFollowing.subscribe(`${base}/feed.xml`)
     const item = reading.page('INBOX').messages[0]
-    expect(await reading.pageIcon(item.uid)).toEqual({ type: 'image/png', data: PNG })
-    expect(await reading.pageIcon(999999)).toBeNull()
+    expect(await feedsFetching.itemIcon(item.uid)).toEqual({ type: 'image/png', data: PNG })
+    expect(await feedsFetching.itemIcon(999999)).toBeNull()
   })
 
   it('does not fetch a linked page inside another host on the user’s network', async () => {
@@ -821,7 +835,7 @@ describe('icons', () => {
     pages['/post.png'] = { body: PNG }
     await feedsFollowing.subscribe(`${base}/feed.xml`)
     asked = []
-    expect(await reading.pageIcon(reading.page('INBOX').messages[0].uid)).toBeNull()
+    expect(await feedsFetching.itemIcon(reading.page('INBOX').messages[0].uid)).toBeNull()
     expect(asked).toEqual([])
   })
 
@@ -832,7 +846,7 @@ describe('icons', () => {
     const feed = await feedsFollowing.subscribe(`${base}/feed.xml`)
     expect(feed.icon).toEqual(expect.any(String))
     expect(feedsFetching.icon(feed.id)).toEqual({ type: 'image/png', data: PNG })
-    expect(reading.folders().find((f) => f.path === feed.id)?.icon).toBe(feed.icon)
+    expect(feedsFolders.sidebarFolders().find((f) => f.path === feed.id)?.icon).toBe(feed.icon)
   })
 
   it('takes the icon the feed names first, and else /favicon.ico', async () => {
@@ -898,7 +912,7 @@ describe('OPML', () => {
     const a = store.list().find((f) => f.url === `${base}/a.xml`)
     expect(a?.title).toBe('My A')
     expect(subjects(reading.page(`${a.id}`).messages)).toHaveLength(8)
-    expect(reading.unread()[a.id]).toBe(3)
+    expect(reading.unreadByPlace()[a.id]).toBe(3)
     expect(store.list().find((f) => f.id === known.id)?.title).toBe('B')
     expect(a.folder).toBe('News')
     expect(store.list().find((f) => f.id === known.id)?.folder).toBeNull()
@@ -920,16 +934,16 @@ describe('OPML', () => {
       <outline type="rss" text="A" xmlUrl="feed:${base}/a.xml"/>
       <outline type="rss" text="Odd" xmlUrl="ftp://odd.example/rss"/></body></opml>`
     expect(await feedsFollowing.importOpml(opml)).toEqual({ added: 1, known: 0, failed: [{ url: 'ftp://odd.example/rss', title: 'Odd', error: 'That is not a web address.' }] })
-    expect(reading.folders().filter((f) => f.role === 'folder')).toEqual([])
+    expect(feedsFolders.sidebarFolders().filter((f) => f.role === 'folder')).toEqual([])
   })
 
   it('makes the folders an OPML file has, those with no feed too', async () => {
     feedsFolders.addFolder('Empty')
     const given = feedsFollowing.exportOpml()
     feedsFolders.deleteFolder('Empty')
-    expect(reading.folders().map((f) => f.name)).not.toContain('Empty')
+    expect(feedsFolders.sidebarFolders().map((f) => f.name)).not.toContain('Empty')
     await feedsFollowing.importOpml(given)
-    expect(reading.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Empty'])
+    expect(feedsFolders.sidebarFolders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Empty'])
   })
 
   it('gives the feeds followed as OPML', async () => {
@@ -965,7 +979,7 @@ describe('the database', () => {
       ['Not done', false],
       ['Done before', true],
     ])
-    expect(reading.unread()).toEqual({ INBOX: 1, today: 0, f1: 1 })
+    expect(reading.unreadByPlace()).toEqual({ INBOX: 1, today: 0, f1: 1 })
   })
 
   it('keeps the folders feeds were in before folders were kept on their own', () => {
@@ -980,7 +994,7 @@ describe('the database', () => {
       PRAGMA user_version = 5;`)
     old.close()
     store.open(dir)
-    expect(reading.folders().filter((f) => f.role === 'folder')).toEqual([{ path: 'folder:News', name: 'News', role: 'folder' }])
+    expect(feedsFolders.sidebarFolders().filter((f) => f.role === 'folder')).toEqual([{ path: 'folder:News', name: 'News', role: 'folder' }])
   })
 
   it('forgets articles kept that were not their items’', () => {

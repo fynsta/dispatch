@@ -25,8 +25,6 @@ export type Routes = {
   // `name` is the resulting name, which may be another folder's, in which case the two merge.
   'POST /api/feeds/folders/rename': { body: { from: string; name: string }; answer: { name: string } }
   'POST /api/feeds/folders/delete': { body: { name: string }; answer: {} }
-  // Marks everything the folder at `path` shows as read (all feeds if omitted); `uids` are the items marked, for undo.
-  'POST /api/feeds/read': { body: { path?: string }; answer: { uids: number[] } }
   'GET /api/feeds/opml': { answer: Elsewhere }
   // The text of another reader's OPML file.
   'POST /api/feeds/opml': { body: { text: string }; answer: Imported }
@@ -34,7 +32,6 @@ export type Routes = {
   'GET /api/feeds/:id/icon': { query: { v: string }; answer: Elsewhere }
   'GET /api/feeds/items/:uid/icon': { answer: Elsewhere }
   // Fetches every feed the feeds folder `path` shows (Refresh, Fetch now); `new` is how many new items appeared.
-  'POST /api/feeds/refresh': { body: { path: string }; answer: { new: number } }
   // A feeds folder was opened: fetches its feeds not fetched a moment ago, in the background.
   'POST /api/feeds/open': { body: { path: string }; answer: {} }
 }

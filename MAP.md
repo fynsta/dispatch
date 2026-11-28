@@ -29,10 +29,10 @@ or component by name. A new area or a folder that moves updates this map in the 
   `useLabels.ts` and dragging them in `useMailDrag.ts`; what may be done to a conversation and what the list shows of it
   (a draft, an answer, muted) is `mail/threadFacts.ts`, which holds no state. The hooks read what they share from the providers `data.tsx` (what the server
   keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read); `toast.tsx` holds the
-  toast, which only its `ToastLine` reads, so a toast renders nothing else.
+  toast, which only its `ToastLine` reads, so a toast renders nothing else. `app/asking.ts` asks for a name or a colour in the palette (naming, renaming, colouring a folder, list or calendar).
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette and the window links go to; `badges.ts` says what each
-  shows on the rail, `places.ts` where each was left, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
+  shows on the rail, `places.ts` where each was left, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups. `accountMenu.ts` is what a right-click on an account offers, and `markAllRead.ts` marks places read, with one Undo, for it, folders (`folders.tsx`), All accounts and the feeds.
   Across the top of the main window, `layout.tsx`'s bar holds what every section has: the sidebar's switch, back and
   forward through the places looked at (`useHistory.ts`), search, what is on soon or can't be sent (`StatusChip.tsx`)
   and commands; `panes.tsx` lays out what is under it: the list, the section's page or the reader, and the person and day panels
@@ -77,11 +77,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   the connection `syncConnection.ts` holds: `syncFolderChanges.ts` finds what changed in a folder, `syncFailSafeFetch.ts`
   fetches past messages the server fails on, and `syncBeyondHeaders.ts` fills in what else is kept of a message (its
   source, text, HTML, images). `mailKeptSince.ts` is how far back that is kept, from Settings → Advanced. `sources.ts` is where messages come from, each account and
-  what other areas add with `addSource`, as the feeds do (a `Source`);
-  `reading.ts` reads a message in full (`readMessage`, which every route that reads one goes through, from the copy
-  while its server can't be reached) and finds what the reader shows besides what it says (`enrich`, which asks
+  what other areas add with `addSource`, as the feeds do (a `Source`); `splitQueries.ts` turns the inbox's splits the
+  copy can't answer into ones it can, and `cancellations.ts` finds the mail that called off an event;
+  `reading.ts` reads a message in full (`readMessage`, which every route that reads one goes through; `shownMessage`
+  as the reader shows it, from the copy while its server can't be reached) and finds what the reader shows besides what it says (`enrich`, which asks
   `bookings/inMail.ts` what it books), and `invitations.ts` the invitation or meeting a message is about. `providers.ts` says what sets Gmail, Microsoft and
-  other IMAP hosts apart (labels, how mail is sent, who keeps filters…), chosen once by `providerOf(account)`, which the window asks as well rather than an account's kind. `moving.ts` is the one way mail moves, whoever moves it, and what follows a move (a snooze
+  other IMAP hosts apart (labels, how mail is sent, who keeps filters…), chosen once by `providerOf(account)`, which the window asks as well rather than an account's kind. `moving.ts` is the one way mail moves or is labelled, whoever does it, and what follows a move (a snooze
   ending, a notification taken back) is registered there by the module it is about (`onMoved`). `outbox.ts` changes the
   copy at once and does the same at the server once it answers, with what each kind of action holds and names in
   `outboxActions.ts`. `sending.ts` is what every
@@ -100,7 +101,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `threading.ts` which messages are one conversation, for both sides, `filterwords.ts` a filter in words and a search read as one, for both sides, and
   `snippetnames.ts` what snippets and templates may be called. `mailbox.ts` keeps the filters where the host keeps them;
   `filing.ts` files mail coming into the inbox, before anything announces it, as `mute.ts`'s muted conversations and
-  `rules.ts`'s filters (for hosts without their own) say; and `folderpaths.ts` folder colours and what else Dispatch keeps by a folder's path, following it when it is renamed.
+  `rules.ts`'s filters (for hosts without their own) say; and `folderpaths.ts` folder colours and what else Dispatch keeps by a folder's path, following it when it is renamed (feeds' folders' too).
   `bounce.ts` reads delivery reports and `receipts.ts` read receipts, from the fields `reports.ts` reads; `reportWords.ts`
   says them, for their cards and notifications alike.
   `identities.ts` is the addresses an account sends from, `sharedMailboxes.ts` Microsoft's shared mailboxes,
@@ -244,7 +245,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   dropped file and downloads one; `browser.ts` opens a page in the browser;
   `appearance.ts` applies the theme, text size, density and a window's language (`useWindowLooks`), and says whether things may move (`motionAllowed`);
   `useWork.ts` runs a form's or pane's work one at a time, with its spinner and the error it failed with;
-  `listKeys.ts` moves ↑ and ↓ through a list; `order.ts` keeps the order things are dragged into; `stored.ts` keeps a window's conveniences in the browser; `watched.ts` a value the whole window shares and redraws on (the language, the appearance, the week's start);
+  `listKeys.ts` moves ↑ and ↓ through a list; `order.ts` keeps the order things are dragged into and lights the row something is dropped into; `stored.ts` keeps a window's conveniences in the browser; `watched.ts` a value the whole window shares and redraws on (the language, the appearance, the week's start);
   `useRowMotion.ts` slides away rows that leave a list and glides the rest into place, `useEmptied.ts` says a list was
   just emptied, which `Empty` marks, and `useRising.ts` that a value just went up, for something to bump once.
   `app/keyHints.ts` says a control's key once it has been clicked a few times, as `Tooltip` tells it.

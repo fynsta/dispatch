@@ -1,26 +1,35 @@
 import { isOn } from '../settings.ts'
-import { addSource, type MessageOptions, type Source } from '../mail/sources.ts'
-import type { Message } from '../api/mail.js'
+import { addSource, type Source } from '../mail/sources.ts'
+import { t } from '../text/words.ts'
 import * as store from './store.ts'
 import { FEEDS } from '../mail/listed.ts'
 import * as reading from './reading.ts'
+import * as fetching from './fetching.ts'
+import { sidebarFolders } from './folders.ts'
 
+function setFlag(uids: (number | string)[], flag: string, value: boolean) {
+  if (flag === 'seen') return reading.markSeen(uids, value)
+  if (flag === 'starred') return reading.star(uids, value)
+  throw new Error(t('Feeds have no such flag.'))
+}
 
 const feedSource: Source = {
   id: FEEDS,
   email: 'Feeds',
   kind: 'feeds',
-  folders: async () => reading.folders(),
-  page: async (path, at, split, oldest) => reading.page(path, at, oldest),
-  search: async (path, q, deep, at, most) => ({ messages: reading.search(path, q, undefined, most), deeper: undefined }),
+  folders: async () => sidebarFolders(),
+  page: async (path, at, split, oldest, size) => reading.page(path, at, oldest, size),
+  search: async (path, q, deep, at, most) => ({ messages: reading.search(path, q, undefined, most) }),
   best: async () => [],
-  message: async (path, uid, { whole }: MessageOptions = {}): Promise<Message> => reading.message(uid, { whole }),
+  message: async (path, uid, options) => reading.message(uid, options),
   conversation: async () => [],
   inFolder: async () => [],
-  setFlag: async (path, uids, flag, value) => reading.setFlag(uids, flag, value),
-  unread: async () => reading.unread().INBOX,
+  setFlag: async (path, uids, flag, value) => setFlag(uids, flag, value),
+  unread: async () => reading.unreadByPlace().INBOX,
+  unreadUids: async (path) => reading.unreadUids(path),
   move: async (folder, items, to) => reading.move(folder, items, to),
   restore: async (move) => reading.restore(move),
+  refresh: (path = 'INBOX') => fetching.refreshIn(path),
 }
 
 addSource(feedSource, () => isOn('feeds') && store.list().length > 0)

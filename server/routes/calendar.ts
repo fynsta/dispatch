@@ -9,10 +9,9 @@ import { places } from '../calendar/places.ts'
 import { hideCalendars, showCalendars } from '../allowed.ts'
 import { isOn } from '../settings.ts'
 import { moveMail } from '../mail/moving.ts'
-import { callingOff } from '../mail/sources.ts'
+import { cancellationOf } from '../mail/cancellations.ts'
 import { meetingIn } from '../mail/invitations.ts'
 import { t } from '../text/words.ts'
-import { writtenTo } from '../mail/written.ts'
 import { misfit, needsTime, shown, type Context } from './shared.ts'
 import { refusal } from '../refusal.ts'
 import { bookingOf } from '../bookings/booked.ts'
@@ -103,7 +102,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json(event)
   })
 
-  app.get('/api/event/booking',async (req, res) => res.json(await bookingOf(String(req.query.id), writtenTo)))
+  app.get('/api/event/booking',async (req, res) => res.json(await bookingOf(String(req.query.id))))
 
   app.get('/api/meeting', async (req, res) => {
     const { account, uid, start, subject, topic, organizer, name, messageId } = req.query
@@ -147,7 +146,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.delete('/api/event', async (req, res) => {
     const { id, which, done } = req.body
-    const calling = done ? await callingOff(String(id)) : null
+    const calling = done ? await cancellationOf(String(id)) : null
     await writing.remove(String(id), { which: whichOf(which) })
     if (calling) {
       await moveMail([calling], 'archive')

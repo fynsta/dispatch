@@ -19,6 +19,8 @@ let notifying: Toasting['notify'] | undefined
 
 export const notifyWindow = (text: string) => notifying?.(text)
 
+export const failed = (notify: Toasting['notify']) => (e: unknown) => notify((e as Error).message)
+
 export function useToasting(): Toasting {
   const toasting = useContext(ToastingContext)
   if (!toasting) throw new Error('useToasting is used outside ToastProvider')

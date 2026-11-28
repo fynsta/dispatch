@@ -372,6 +372,16 @@ describe('searching an account', () => {
   })
 })
 
+describe('the unread mail of a folder', () => {
+  it('is found on the server where the copy lacks the folder, and only there', async () => {
+    host.addFolder({ path: 'Work' })
+    host.add('Work', [{ subject: 'Read', flags: ['\\Seen'] }, { subject: 'New' }])
+    kept(5, { subject: 'Unread in the inbox', seen: false })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    expect(await sourceOf(account.id).unreadUids('Work')).toEqual([2])
+  })
+})
+
 describe('the rest of a conversation the list has not loaded', () => {
   const conversation = () => ({ items: [{ accountId: account.id, folder: 'INBOX', uid: 3, messageId: '<c@example.com>' }], ids: ['<c@example.com>', '<a@example.com>'], threadId: null })
   const thread = () => {
@@ -449,6 +459,12 @@ describe('a split by what only the server can tell', () => {
     const subjects = async (homes) => (await sourceOf(account.id).page('INBOX', null, split(homes))).messages.map((m) => m.subject)
     expect(await subjects([0])).toEqual(['Large'])
     expect(await subjects([-1])).toEqual(['Small'])
+  })
+
+  it('lists the inbox from the copy while the server can’t be searched', async () => {
+    await inbox()
+    host.down = true
+    await expect(sourceOf(account.id).page('INBOX', null, split([-1]))).resolves.toMatchObject({ messages: expect.any(Array) })
   })
 
   it('counts the mail the server finds as the split’s, apart from the inbox’s own', async () => {
