@@ -871,7 +871,7 @@ describe('find', () => {
     fireEvent.change(field(), { target: { value: 'lunch' } })
     await waitFor(() => expect(folded()).toHaveLength(0))
     await waitFor(() => expect(count()).toBe('1 of 3'))
-    expect(marked('find-current')).toEqual(['Lunch'])
+    await waitFor(() => expect(marked('find-current')).toEqual(['Lunch']))
     expect(marked('find')).toEqual(['Lunch', 'Lunch'])
     key('Enter')
     expect(count()).toBe('2 of 3')
