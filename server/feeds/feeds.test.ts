@@ -27,8 +27,6 @@ let pages
 let asked
 let base
 const server = createServer((req, res) => {
-  // Windows resets a kept-alive connection an earlier test left open, and fetch reuses it
-  res.setHeader('connection', 'close')
   asked.push({ path: req.url, etag: req.headers['if-none-match'] })
   const page = pages[req.url]
   if (!page) return res.writeHead(404).end()
