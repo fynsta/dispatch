@@ -78,7 +78,7 @@ beforeAll(() => new Promise((resolve) => feed.listen(0, '127.0.0.1', resolve)))
 afterAll(() => feed.close())
 const walk = lunch.replace('UID:lunch', 'UID:walk').replace(/\r\nORGANIZER.*\r\nATTENDEE.*/, '')
 const occurrence = (uid = 'walk') => calendars.occurrenceOf(home(), uid).id
-const home = () => writing.writable()[0].id
+const home = () => sources.writableCalendars()[0].id
 async function withCalendar() {
   sources.addSource('told', (a) => a?.email === 'one@example.com', {
     calendars: async () => [{ remote: '/home/', name: 'Home', writable: true }],

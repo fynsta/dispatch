@@ -1264,6 +1264,17 @@ describe('making and changing events', () => {
     expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit', 'Move to calendar…', 'Color…', 'Duplicate', 'Delete'])
   })
 
+  it('closes an event in the day beside the mail once it leaves that day', async () => {
+    const server = await start(withHome())
+    press('d')
+    await waitFor(() => expect([...document.querySelectorAll('.day-panel .event')].some((e) => e.textContent?.includes('Dentist'))).toBe(true))
+    fireEvent.click([...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!)
+    await waitFor(() => expect(document.querySelector('.day-panel .event-detail h2')?.textContent).toBe('Dentist'))
+    server.occurrences = server.occurrences.filter((o) => o.summary !== 'Dentist')
+    emit({ type: 'calendar' })
+    await waitFor(() => expect(document.querySelector('.day-panel .event-detail')).toBeNull())
+  })
+
   it('edits an event of one’s own with E, sending only what changed', async () => {
     const server = await start(withHome())
     await openAgenda()
@@ -1361,7 +1372,7 @@ describe('making and changing events', () => {
     await start(server)
     await openAgenda()
     pick('Yoga')
-    await waitFor(() => expect(document.querySelector('.event-detail-repeats')?.textContent).toContain('Every day, 10 times'))
+    await waitFor(() => expect(document.querySelector('.event-detail-tag')?.textContent).toContain('Every day, 10 times'))
     press('e')
     const editor = await screen.findByRole('dialog', { name: 'Edit event' })
     expect(within(editor).getByRole('spinbutton', { name: 'Times' })).toHaveValue(10)

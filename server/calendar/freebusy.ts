@@ -18,8 +18,9 @@ export async function freeBusy({ calendar, guests, start, end, uid }: { calendar
   const from = (instantAt(dayIn(msOf(start), zone), '00:00', zone, { forward: true }) as number)
   const to = from + FREE_BUSY_DAYS * DAY_MS
   const you = busyBetween(from, to, { uid })
-  const source = calendarRow(calendar)?.source
-  const provider = source ? writerOf(kindOf(source)) : null
+  const row = calendarRow(calendar)
+  const source = row?.source
+  const provider = row ? writerOf(kindOf(row)) : null
   const guestBusy = provider?.busy && guests.length ? await provider.busy((ownerOf(source as string) as CalendarAccount), guests, new Date(from).toISOString(), new Date(to).toISOString()) : {}
   const busyByGuest = Object.fromEntries(guests.map((g) => [g, guestBusy[g] ?? null]))
   const busy = [...you, ...Object.values(busyByGuest).flatMap((spans) => spans ?? [])]
@@ -27,7 +28,7 @@ export async function freeBusy({ calendar, guests, start, end, uid }: { calendar
   return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), you, guests: busyByGuest, free }
 }
 
-export function timesFor({ start, end, uid }: { start: string; end: string; uid?: string }, now = Date.now()) {
+export function timesToPropose({ start, end, uid }: { start: string; end: string; uid?: string }, now = Date.now()) {
   const zone = hereZone()
   const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { timeZone: zone })
   const days: Map<string, { start: string; end: string }> = new Map()

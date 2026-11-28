@@ -8,4 +8,19 @@ export type CalendarChoices = { subscriptions: Subscription[]; names: Record<str
 export const calendarChoices = (): CalendarChoices => ({ subscriptions: [], names: {}, colors: {}, hidden: [], ...readData('calendars.json', {}) })
 export const saveCalendarChoices = (changes: Partial<CalendarChoices>) => writeData('calendars.json', { ...calendarChoices(), ...changes })
 
+export const ownReminders = (calendar: string, uid: string) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
+
+export function remindersOf(calendar: string, uid: string, alarms: number[] | null) {
+  const ours = ownReminders(calendar, uid).map((minutes) => minutes * 60_000)
+  return alarms || ours.length ? [...(alarms ?? []), ...ours] : null
+}
+
+export function keepReminders(calendar: string, uid: string, minutes: number[]) {
+  const all = calendarChoices().reminders ?? {}
+  const kept = { ...all[calendar] }
+  if (minutes.length) kept[uid] = minutes
+  else delete kept[uid]
+  saveCalendarChoices({ reminders: { ...all, [calendar]: kept } })
+}
+
 handOver('calendars', () => ({ choices: calendarChoices() }))

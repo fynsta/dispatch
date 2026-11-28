@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
 import * as meetingmail from '../mail/meetingmail.ts'
+import * as contacts from '../contacts/saved.ts'
+import { noDetails } from '../contacts/details.ts'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { saveAnswer } from './answers.ts'
@@ -23,6 +25,7 @@ import * as writing from './writing.ts'
 
 const exchange = { meetings: {} }
 vi.mock('../mail/meetingmail.ts', { spy: true })
+vi.mock('../contacts/saved.ts', { spy: true })
 
 let pages
 let asked
@@ -52,7 +55,7 @@ beforeEach(() => {
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   copy.open(dir)
 })
-afterEach(() => copy.close())
+afterEach(() => (copy.close(), vi.mocked(contacts.savedRecords).mockRestore()))
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const ics = (events, head = ['X-WR-CALNAME:Team', 'X-APPLE-CALENDAR-COLOR:#1BADF8']) =>
@@ -277,6 +280,18 @@ describe('occurrences', () => {
     ])
   })
 
+  it('shows an event in several calendars once', async () => {
+    pages['/team.ics'] = { body: ics([standup, lunch]) }
+    pages['/home.ics'] = { body: ics([lunch], ['X-WR-CALNAME:Home']) }
+    const team = await calendars.subscribe(`${base}/team.ics`)
+    const home = await calendars.subscribe(`${base}/home.ics`)
+    const shown = reading.onePerEvent(calendars.between(soon, soon + 4 * HOUR))
+    expect(shown.map((o) => [o.summary, o.calendar, o.alsoIn])).toEqual([
+      ['Standup', team.id, undefined],
+      ['Lunch', team.id, [home.id]],
+    ])
+  })
+
   it('says what clashes with a time', async () => {
     pages['/team.ics'] = {
       body: ics([
@@ -296,6 +311,15 @@ describe('occurrences', () => {
     expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR)))).toEqual(['Lunch'])
     expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR), { uid: 'lunch' }))).toEqual([])
     expect(summaries(calendars.clashes(at(soon + 4 * HOUR), at(soon + 5 * HOUR)))).toEqual([])
+  })
+
+  it('names a clash once when its event is in two calendars', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    pages['/home.ics'] = { body: ics([lunch], ['X-WR-CALNAME:Home']) }
+    await calendars.subscribe(`${base}/team.ics`)
+    await calendars.subscribe(`${base}/home.ics`)
+    const at = (ms) => new Date(ms).toISOString()
+    expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR)))).toEqual(['Lunch'])
   })
 
   it('counts as busy what booking counts: a busy day, in the calendars Busy in ticks', async () => {
@@ -598,6 +622,31 @@ describe('accounts’ calendars', () => {
     ])
   })
 
+  it('keeps an account’s birthdays with the account', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    changes = () => ({ cursor: 'none', all: [] })
+    const lena = { id: 'acc lena', place: { account: 'acc' }, name: 'Lena Vogel', addresses: ['lena@example.com'], labels: {}, organization: null, title: null, details: { ...noDetails(), birthday: '2001-11-28' }, photo: false }
+    let records = [lena]
+    standIn(contacts, { savedRecords: async () => records })
+    await calendars.refreshNow()
+    const birthdays = sources.list().find((c) => c.name === 'Birthdays')
+    expect(birthdays).toMatchObject({ source: 'acc', writable: false })
+    expect(calendars.between(now, now + 360 * 24 * HOUR).filter((o) => o.calendar === birthdays.id).map((o) => [o.summary, o.kind])).toEqual([['Lena Vogel', 'birthday']])
+    records = []
+    expect(await calendars.refreshBirthdays()).toBe(true)
+    expect(sources.list().map((c) => c.name)).toEqual(['Work'])
+  })
+
+  it('shows no birthdays for an account whose calendars aren’t shown', async () => {
+    saveAccount({ ...account, id: 'bare', email: 'bare@example.com' })
+    const lena = { id: 'bare lena', place: { account: 'bare' }, name: 'Lena Vogel', addresses: ['lena@example.com'], labels: {}, organization: null, title: null, details: { ...noDetails(), birthday: '2001-11-28' }, photo: false }
+    standIn(contacts, { savedRecords: async () => [lena] })
+    await calendars.refreshNow()
+    await calendars.refreshBirthdays()
+    expect(sources.list().filter((c) => c.source === 'bare')).toEqual([])
+  })
+
   it('shows how an invitation was answered in the calendar', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
@@ -667,7 +716,7 @@ describe('accounts’ calendars', () => {
     const invite = inviteOf(account, message)
     expect(invite).toMatchObject({ uid: series(hex), answer: 'accepted' })
     expect(calendars.clashes(invite.start, invite.end, { uid: invite.uid })).toEqual([])
-    expect(reading.event(calendars.inCalendar('acc', invite.uid))).toMatchObject({ answer: 'accepted' })
+    expect(reading.event(calendars.invitedOccurrence('acc', invite.uid))).toMatchObject({ answer: 'accepted' })
   })
 
   it('shows an invitation unanswered once the calendar asks again', async () => {
@@ -709,7 +758,7 @@ describe('accounts’ calendars', () => {
       expect(calendars.between(soon, soon + 24 * HOUR).map((o) => [o.summary, o.answer, o.mine])).toEqual([
         ['Lunch', 'tentative', false],
       ])
-      expect(reading.event(calendars.inCalendar('acc', 'lunch'))).toMatchObject({
+      expect(reading.event(calendars.invitedOccurrence('acc', 'lunch'))).toMatchObject({
         answer: 'tentative',
         attendees: [{ address: 'me@work.example', status: 'tentative', me: true }],
       })
@@ -1283,7 +1332,7 @@ describe('writing to an account’s calendar', () => {
   })
 
   it('makes an event in a calendar that can have them', async () => {
-    const [home] = writing.writable()
+    const [home] = sources.writableCalendars()
     expect(home).toMatchObject({ name: 'Home', writable: true })
     await writing.create(home.id, {
       summary: 'Dentist',
@@ -1325,7 +1374,7 @@ describe('writing to an account’s calendar', () => {
     expect(reading.event(first.id)).toMatchObject({ repeats: true, repeat: 'FREQ=DAILY;COUNT=3' })
     expect(reading.event(lunchShown.id)).toMatchObject({ repeats: false, repeat: null })
     await writing.change(first.id, { summary: 'Later' }, { which: 'following' })
-    await writing.create(writing.writable()[0].id, {
+    await writing.create(sources.writableCalendars()[0].id, {
       summary: 'Dentist',
       start: new Date(soon + 6 * HOUR).toISOString(),
       end: new Date(soon + 7 * HOUR).toISOString(),
@@ -1364,7 +1413,7 @@ describe('writing to an account’s calendar', () => {
   })
 
   it('gives the reminders Dispatch keeps to the event that takes over', async () => {
-    const [home] = writing.writable()
+    const [home] = sources.writableCalendars()
     saveCalendarChoices({ reminders: { [home.id]: { standup: [60] } } })
     const [, , second] = calendars.between(soon, soon + 48 * HOUR)
     await writing.change(second.id, { summary: 'Split' }, { which: 'following' })
@@ -1373,16 +1422,16 @@ describe('writing to an account’s calendar', () => {
   })
 
   it('answers an invitation in the calendar by its UID', async () => {
-    const id = calendars.inCalendar('writer', 'lunch')
+    const id = calendars.invitedOccurrence('writer', 'lunch')
     expect(reading.event(id)).toMatchObject({ summary: 'Lunch', mine: false, answer: 'needs-action' })
-    expect(calendars.inCalendar('writer', 'standup')).toBeNull()
+    expect(calendars.invitedOccurrence('writer', 'standup')).toBeNull()
     await writing.respond(id, 'accepted')
     expect(done).toEqual([['respond', 'lunch', 'accepted']])
     await expect(writing.respond(id, 'perhaps')).rejects.toThrow('not an answer')
   })
 
   it('gives an answer the invitation already has no more', async () => {
-    const id = calendars.inCalendar('writer', 'lunch')
+    const id = calendars.invitedOccurrence('writer', 'lunch')
     await (await writing.respond(id, 'accepted')).done
     await (await writing.respond(id, 'accepted')).done
     await (await writing.respond(id, 'declined', { tell: false })).done
@@ -1415,7 +1464,7 @@ describe('writing to an account’s calendar', () => {
   it('refuses to write to a subscription', async () => {
     pages['/team.ics'] = { body: ics([lunch]) }
     const team = await calendars.subscribe(`${base}/team.ics`)
-    expect(writing.writable().map((c) => c.name)).toEqual(['Home'])
+    expect(sources.writableCalendars().map((c) => c.name)).toEqual(['Home'])
     await expect(writing.create(team.id, { summary: 'No' })).rejects.toThrow('cannot be changed from Dispatch')
   })
 })

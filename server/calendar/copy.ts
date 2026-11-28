@@ -1,27 +1,25 @@
 import { join } from 'node:path'
-import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { findAccount } from '../accounts/accounts.ts'
-import { isAnswer, ownAddresses } from './answers.ts'
+import { ownAddresses, ownAnswer } from './answers.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
 import { mayChange } from './drafted.ts'
-import { addressOf, alarmsIn, calendarOf, colorIn, first, statusOf, text, time } from './ical.ts'
+import { alarmsIn, calendarOf, colorIn, first, text, time } from './ical.ts'
 import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { dataDir } from '../platform.ts'
 import { standIns } from '../queue.ts'
 import { lazyStore, openStore } from '../store.ts'
-import { applyChanges, fetched, type Changes, type Kind } from '../syncing.ts'
+import { applyChanges, fetched, rowId, type Changes, type Kind } from '../syncing.ts'
 import { expand } from './recur.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
-import { BIRTHDAYS } from './birthdays.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
-import type { Occurrence, Rsvp } from '../api/calendar.js'
+import type { Occurrence } from '../api/calendar.js'
 
 const VERSION = 19
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
-    -- 'subscription', or the ID of the account whose calendar it is.
+    -- 'subscription', 'birthdays' for address books outside accounts, or the ID of the account whose calendar it is.
     source TEXT NOT NULL,
     remote TEXT NOT NULL, name TEXT NOT NULL, color TEXT, writable INTEGER NOT NULL DEFAULT 0, main INTEGER NOT NULL DEFAULT 0,
     cursor TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT,
@@ -68,6 +66,10 @@ export type Window = { from: number; to: number }
 
 export const CALENDARS: Kind = { area: 'calendars', table: 'calendars', one: 'calendar', many: 'calendars' }
 
+export const BIRTHDAYS = 'birthdays'
+
+export const isBirthdays = (calendarId: string) => calendarId.endsWith(rowId('', BIRTHDAYS))
+
 export const { open, close, data, inTransaction } = lazyStore((dir: string = join(dataDir(), 'cache')) =>
   openStore(join(dir, 'calendars.db'), {
     version: VERSION,
@@ -85,7 +87,7 @@ export const calendarRow = (id: string) =>
 
 export const fetchWhole = (id: string) => data().prepare('UPDATE calendars SET cursor = NULL WHERE id = ?').run(id)
 
-export function kept(now = Date.now()): Window {
+export function keptSpan(now = Date.now()): Window {
   const saved = (data().prepare("SELECT value FROM meta WHERE key = 'window'").get() as { value: string } | undefined)
   const span = saved && JSON.parse(saved.value)
   if (span && now - BEHIND - span.from < MONTH && now - BEHIND >= span.from) return span
@@ -95,7 +97,8 @@ export function kept(now = Date.now()): Window {
       "INSERT INTO meta (key, value) VALUES ('window', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
     ).run(JSON.stringify(fresh))
     db.exec('DELETE FROM occurrences')
-    for (const resource of allResources()) store(resource, fresh)
+    const sources = sourcesById()
+    for (const resource of allResources()) store(resource, fresh, sources)
   })
   return fresh
 }
@@ -104,19 +107,22 @@ export const allResources = () => data().prepare('SELECT calendar, href, ics FRO
 
 export const resourceOf = (calendar: string, href: string) => data().prepare('SELECT * FROM resources WHERE calendar = ? AND href = ?').get(calendar, href) as ResourceRow | undefined
 
-export const ownersOf =(source: string | undefined) => ownAddresses(findAccount(source))
-const owners: Map<string | undefined, Set<string>> = new Map()
+const ownAddressesBySource: Map<string | undefined, Set<string>> = new Map()
 
-export const forgetOwners = (source?: string | undefined) => (source === undefined ? owners.clear() : owners.delete(source))
+export function ownAddressesOf(source: string | undefined) {
+  if (!ownAddressesBySource.has(source)) ownAddressesBySource.set(source, ownAddresses(findAccount(source)))
+  return ownAddressesBySource.get(source) as Set<string>
+}
 
-function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, span: Window) {
+export const forgetOwners = (source?: string | undefined) => (source === undefined ? ownAddressesBySource.clear() : ownAddressesBySource.delete(source))
+
+function store(resource: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, span: Window, sources: Record<string, string>) {
   const insert = data().prepare(
     `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, alarms, lead, mine, reschedulable, color)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-  const source = (data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar) as Pick<CalendarRow, 'source'> | undefined)?.source
-  if (!owners.has(source)) owners.set(source, ownersOf(source))
-  for (const o of occurrencesIn(ics, span.from, span.to, owners.get(source), source === SUBSCRIPTION)) {
+  const { calendar, href } = resource
+  for (const o of occurrencesOfResource(resource, span.from, span.to, sources)) {
     insert.run(
       calendar,
       href,
@@ -142,14 +148,14 @@ function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 
   }
 }
 
-export function occurrencesIn(ics: string, from: number, to: number, ownAddresses: Set<string> = new Set(), subscribed = false) {
+export function occurrencesIn(ics: string, from: number, to: number, own: Set<string> = new Set(), subscribed = false) {
   const read = calendarOf(ics)
   if (!read) return []
   return expand(read.events, read.zones, from, to).map((o) => {
     const status = text(o.event, 'STATUS').toUpperCase()
     const transparent = text(o.event, 'TRANSP').toUpperCase() === 'TRANSPARENT'
-    const answer = ownAnswer(o.event, ownAddresses)
-    const mine = isMine(o.event, ownAddresses)
+    const answer = ownAnswer(o.event, own)
+    const mine = isMine(o.event, own)
     return {
       uid: o.uid,
       key: o.key,
@@ -175,15 +181,9 @@ export function occurrencesIn(ics: string, from: number, to: number, ownAddresse
 export const sourcesById = (): Record<string, string> =>
   Object.fromEntries((data().prepare('SELECT id, source FROM calendars').all() as Pick<CalendarRow, 'id' | 'source'>[]).map((c) => [c.id, c.source]))
 
-export const occurrencesOfResource = ({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, from: number, to: number, sources: Record<string, string>) =>
-  occurrencesIn(ics, from, to, ownersOf(sources[calendar]), sources[calendar] === SUBSCRIPTION).map((o) => ({ ...o, calendar, href }))
-
-
-export function ownAnswer(event: Component, ownAddresses: Set<string>): Rsvp | 'needs-action' | null {
-  const own = event.lines.find((l) => l.name === 'ATTENDEE' && ownAddresses.has(addressOf(l)))
-  if (!own) return null
-  const status = statusOf(own)
-  return isAnswer(status) ? status : 'needs-action'
+export function occurrencesOfResource({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, from: number, to: number, sources: Record<string, string> = sourcesById()) {
+  const source = sources[calendar]
+  return occurrencesIn(ics, from, to, ownAddressesOf(source), source === SUBSCRIPTION).map((o) => ({ ...o, calendar, href }))
 }
 
 export function alarmsOf(event: Component, { zones = [], subscribed = false }: { zones?: Component[]; subscribed?: boolean } = {}): number[] | null {
@@ -192,21 +192,6 @@ export function alarmsOf(event: Component, { zones = [], subscribed = false }: {
   const leads = alarmsIn(event, zones).flatMap((alarm) => ('at' in alarm ? (start ? [msOf(start) - msOf(alarm.at)] : []) : alarm.fromEnd ? [] : [-alarm.offset]))
   const alarms = [...new Set(leads)]
   return alarms.length ? alarms.sort((a, b) => b - a) : subscribed ? [] : null
-}
-
-export const ownReminders = (calendar: string, uid: string) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
-
-export function remindersOf(calendar: string, uid: string, alarms: number[] | null) {
-  const ours = ownReminders(calendar, uid).map((minutes) => minutes * 60_000)
-  return alarms || ours.length ? [...(alarms ?? []), ...ours] : null
-}
-
-export function keepReminders(calendar: string, uid: string, minutes: number[]) {
-  const all = calendarChoices().reminders ?? {}
-  const kept = { ...all[calendar] }
-  if (minutes.length) kept[uid] = minutes
-  else delete kept[uid]
-  saveCalendarChoices({ reminders: { ...all, [calendar]: kept } })
 }
 
 export type OccurrenceKey = Pick<OccurrenceRow, 'calendar' | 'href' | 'uid' | 'key'>
@@ -221,9 +206,7 @@ export function fromId(id: unknown): OccurrenceKey | null {
   }
 }
 
-const ids = standIns()
-export const current = ids.current
-export const rename = ids.renamed
+export const { current, renamed } = standIns()
 
 export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean; reschedulable?: number | boolean; color?: string | null }): Occurrence => ({
   id: idOf(o),
@@ -241,7 +224,7 @@ export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | '
   mine: Boolean(o.mine ?? true),
   reschedulable: Boolean(o.reschedulable ?? true),
   color: o.color ?? null,
-  ...(o.calendar.startsWith(`${BIRTHDAYS}:`) && { kind: 'birthday' as const }),
+  ...(isBirthdays(o.calendar) && { kind: 'birthday' as const }),
 })
 
 function unkeep(calendarId: string, href: string) {
@@ -251,31 +234,33 @@ function unkeep(calendarId: string, href: string) {
 
 export type Resource = { href: string; etag?: string | null; ics: string }
 
-function keep(calendarId: string, { href, etag, ics }: Resource, span: Window) {
+function keep(calendarId: string, { href, etag, ics }: Resource, span: Window, sources: Record<string, string>) {
   data().prepare(
     'INSERT INTO resources (calendar, href, etag, ics) VALUES (?, ?, ?, ?) ON CONFLICT (calendar, href) DO UPDATE SET ics = excluded.ics' +
       (etag === undefined ? '' : ', etag = excluded.etag'),
   ).run(calendarId, href, etag ?? null, ics)
   data().prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendarId, href)
-  store({ calendar: calendarId, href, ics }, span)
+  store({ calendar: calendarId, href, ics }, span, sources)
 }
 
 export function putInCopy(calendarId: string, { set = [], dropped = [] }: { set?: Resource[]; dropped?: string[] }) {
-  const span = kept()
+  const span = keptSpan()
+  const sources = sourcesById()
   inTransaction(() => {
     for (const href of dropped) unkeep(calendarId, href)
-    for (const resource of set) keep(calendarId, { href: resource.href, ics: resource.ics }, span)
+    for (const resource of set) keep(calendarId, { href: resource.href, ics: resource.ics }, span, sources)
   })
 }
 
 export function apply(calendar: { id: string }, { cursor, name, color, ...changes }: { cursor?: string | null; name?: string | null; color?: string | null } & Changes<Resource>, dropped: (href: string) => boolean = () => false) {
-  const span = kept()
+  const span = keptSpan()
+  const sources = sourcesById()
   return inTransaction((db) => {
     const changed = applyChanges(changes, {
       had: (db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id) as Pick<ResourceRow, 'href'>[]).map((r) => r.href),
       keys: (resource) => [resource.href],
       drop: (href) => unkeep(calendar.id, href),
-      keep: (resource) => keep(calendar.id, { ...resource, etag: resource.etag ?? null }, span),
+      keep: (resource) => keep(calendar.id, { ...resource, etag: resource.etag ?? null }, span, sources),
       dropped,
     })
     fetched(db, CALENDARS, calendar.id, { set: { cursor: cursor ?? null, gone: 0, due: null }, orKept: { name: name || null, color: color ?? null } })

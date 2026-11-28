@@ -32,7 +32,7 @@ export async function answerInvitation(account: MailAccount, { folder, uid }: At
   const organizer = invite?.organizer
   if (!invite || !organizer?.address || invite.cancelled) throw noInvitation()
   if (invite.answer === answer) return { answer }
-  const inCalendar = isOn('calendar') && (invite.event ?? calendars.inCalendar(account.id, invite.uid, { at: invite.occurrence ?? null }))
+  const inCalendar = isOn('calendar') && (invite.event ?? calendars.invitedOccurrence(account.id, invite.uid, invite.occurrence ?? null))
   if (inCalendar) {
     await writing.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })
     saveAnswer(inviteKey(account.id, invite.uid), { answer, calendar: answer })
@@ -53,8 +53,8 @@ export async function proposeTime(account: MailAccount, { folder, uid }: At, pro
   const ics = inviteText(parsed.attachments)
   const invite = ics ? inviteOf(account, parsed) : null
   if (!ics || invite?.method !== 'REQUEST' || !invite.organizer?.address || invite.cancelled) throw noInvitation()
-  const inCalendar = isOn('calendar') && calendars.inCalendar(account.id, invite.uid)
-  if (inCalendar && sources.kindOf(account.id) === 'microsoft') {
+  const inCalendar = isOn('calendar') && calendars.invitedOccurrence(account.id, invite.uid)
+  if (inCalendar && sources.kindOfSource(account.id) === 'microsoft') {
     const answer: Rsvp = invite.answer === 'declined' ? 'declined' : 'tentative'
     await writing.respond(inCalendar, answer, { proposal: { ...proposed, comment } })
     saveAnswer(inviteKey(account.id, invite.uid), { answer, calendar: answer, proposed })

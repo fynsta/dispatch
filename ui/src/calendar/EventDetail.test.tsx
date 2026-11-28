@@ -33,6 +33,22 @@ it('shows what the calendar shows of the event while the rest of it loads', () =
   expect(screen.getByRole('heading', { name: 'Standup' })).toBeInTheDocument()
 })
 
+it('shows a birthday by who it is and how old they turn', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  server.on('GET event', () => ({
+    id: 'anna', summary: 'Anna Weber', location: '', start: '2026-11-28', end: '2026-11-29', allDay: true, repeats: true, repeat: 'FREQ=YEARLY',
+    attendees: [], files: [], calendarName: 'Birthdays', birthday: { born: '2001-11-28', of: 'anna@example.com' },
+  }))
+  const onPerson = vi.fn()
+  render(<EventDetail id="anna" style={style} onClose={() => {}} onPerson={onPerson} />)
+  expect(await screen.findByText('Birthday · turns 25')).toBeInTheDocument()
+  expect(screen.queryByText('All day')).toBeNull()
+  expect(screen.queryByText(/Every year/)).toBeNull()
+  expect(screen.getAllByText('Anna Weber')).toHaveLength(1)
+  fireEvent.click(screen.getByTitle('Show in People'))
+  expect(onPerson).toHaveBeenCalledWith('anna@example.com')
+})
+
 it('still offers Maps for a physical location alongside a Teams meeting', async () => {
   const server = new FakeServer({ accounts: [] }).install()
   server.on('GET event', () => ({

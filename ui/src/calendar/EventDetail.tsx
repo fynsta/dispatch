@@ -1,4 +1,4 @@
-import { AlignLeft, Cake, Mail, MapPin, Paperclip, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
+import { AlignLeft, Cake, ChevronRight, Mail, MapPin, Paperclip, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
 import { splitNotes } from '../../../server/calendar/notes.ts'
 import { dialInOf, placeOf, type DialIn } from '../../../server/calendar/meetings.ts'
 import { NotesEditor } from '../compose/NotesEditor'
@@ -17,7 +17,7 @@ import { JoinMeeting } from './JoinMeeting'
 import { notesOf } from './eventDrafts'
 import { dayText, spanWithinDay } from '../times'
 import { type EventActions } from './Events'
-import { EVENT_ICONS, onEvent, type EventActionId } from './EventMenu'
+import { EVENT_ICONS, actionsOn, type EventActionId } from './EventMenu'
 import { t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
 import { MailCard } from '../components/MailCard'
@@ -107,12 +107,10 @@ function Attendees({ guests, organizes, onPerson }: { guests: Guest[]; organizes
             <span className="attendee-name">
               {a.me ? (
                 <span title={a.address}>{t('Me')}</span>
-              ) : onPerson && a.address ? (
-                <button title={t('Show in People')} onClick={() => onPerson(a.address!)}>
-                  {a.name || a.address}
-                </button>
               ) : (
-                a.name || a.address
+                <PersonLink address={a.address} onPerson={onPerson}>
+                  {a.name || a.address}
+                </PersonLink>
               )}
               {organizes(a) && <span className="muted"> · {t('Organizer')}</span>}
             </span>
@@ -124,7 +122,26 @@ function Attendees({ guests, organizes, onPerson }: { guests: Guest[]; organizes
   )
 }
 
-export function EventDetail({ id, occurrence, renamed, style, calendar, version, actions, keyed, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; style: CSSProperties; calendar?: string; version?: number; actions?: EventActions; keyed?: boolean; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
+function PersonLink({ address, onPerson, className, children }: { address?: string | null; onPerson?: (address: string) => void; className?: string; children: ReactNode }) {
+  if (!address || !onPerson) return <span className={className}>{children}</span>
+  return (
+    <button className={className} title={t('Show in People')} onClick={() => onPerson(address)}>
+      {children}
+    </button>
+  )
+}
+
+function BirthdayPerson({ name, address, onPerson }: { name: string; address: string | null; onPerson?: (address: string) => void }) {
+  return (
+    <PersonLink className="event-detail-person" address={address} onPerson={onPerson}>
+      <Avatar person={{ name, address: address ?? undefined }} />
+      <span className="event-detail-person-name">{name}</span>
+      {address && onPerson && <ChevronRight size={18} className="event-detail-person-go" />}
+    </PersonLink>
+  )
+}
+
+export function EventDetail({ id, occurrence, renamed, style, shownIn, version, actions, keyed, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; style: CSSProperties; shownIn?: { id: string; name: string; color: string | null }[]; version?: number; actions?: EventActions; keyed?: boolean; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [booking, setBooking] = useState<Booking | null>(null)
@@ -144,12 +161,15 @@ export function EventDetail({ id, occurrence, renamed, style, calendar, version,
   const listed = guests.some(organizes)
   const { notes, block } = splitNotes(event ? notesOf(event, booking) : '')
   const dialIn = block && dialInOf(block)
+  const birthday = occurrence?.kind === 'birthday' || Boolean(event?.birthday)
+  const age = event?.birthday && turns(event.birthday.born, at.getFullYear())
+  const calendars = shownIn?.length ? shownIn : event ? [{ id: event.calendar, name: event.calendarName, color: null }] : []
   return (
     <aside className="event-detail" aria-label={t('Event')} style={style}>
       <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
         {actions &&
           event &&
-          Object.entries(onEvent(event, actions)).map(
+          Object.entries(actionsOn(event, actions)).map(
             ([id, action]) => action.available && <Action key={id} icon={EVENT_ICONS[id as EventActionId]} label={action.label} keys={keyed ? key(id) : undefined} onClick={action.run} />,
           )}
         <Action icon={<X size={16} />} label={t('Close')} keys="Esc" className="event-detail-close" onClick={onClose} />
@@ -158,19 +178,35 @@ export function EventDetail({ id, occurrence, renamed, style, calendar, version,
       {head && (
         <header className="event-detail-head">
           {event?.cancelled && <p className="event-detail-state">{t('Cancelled')}</p>}
-          <h2 className={event?.cancelled ? 'cancelled' : undefined}>{head.summary || t('Untitled event')}</h2>
+          <h2 className={event?.cancelled ? 'cancelled' : undefined}>
+            {birthday ? <BirthdayPerson name={head.summary} address={event?.birthday?.of ?? null} onPerson={onPerson} /> : head.summary || t('Untitled event')}
+          </h2>
           <p className="event-detail-day">{dayText(at)}</p>
           <p className="event-detail-time">
-            {spanWithinDay(head)}
-            {head.repeats && (
-              <span className="event-detail-repeats">
-                <Repeat size={12} /> {event?.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}
+            {birthday ? (
+              <span className="event-detail-tag">
+                <Cake size={12} /> {age ? t('Birthday · turns {n}', { n: age }) : t('Birthday')}
               </span>
+            ) : (
+              <>
+                {spanWithinDay(head)}
+                {head.repeats && (
+                  <span className="event-detail-tag">
+                    <Repeat size={12} /> {event?.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}
+                  </span>
+                )}
+              </>
             )}
           </p>
-          <p className="calendar-name">
-            <span className="calendar-dot" /> {calendar ?? event?.calendarName}
-          </p>
+          {calendars.length > 0 && (
+            <ul className="event-detail-calendars">
+              {calendars.map(({ id, name, color }) => (
+                <li key={id} className="event-detail-calendar">
+                  <span className="calendar-dot" style={color ? ({ '--calendar': color } as CSSProperties) : undefined} /> {name}
+                </li>
+              ))}
+            </ul>
+          )}
         </header>
       )}
       {!event && !error && <span className="spinner" />}
@@ -190,18 +226,6 @@ export function EventDetail({ id, occurrence, renamed, style, calendar, version,
           )}
           <dl className="event-facts">
             {dialIn && !event.cancelled && <DialInFacts dialIn={dialIn} />}
-            {event.birthday && (
-              <Fact icon={<Cake size={15} />} label={t('Birthday')}>
-                {onPerson && event.birthday.of ? (
-                  <button className="attendee-name" title={t('Show in People')} onClick={() => onPerson(event.birthday!.of!)}>
-                    {event.summary}
-                  </button>
-                ) : (
-                  event.summary
-                )}
-                {turns(event.birthday.born, at.getFullYear()) && <span className="muted"> · {t('turns {n}', { n: turns(event.birthday.born, at.getFullYear())! })}</span>}
-              </Fact>
-            )}
             {event.location && (
               <Fact icon={<MapPin size={15} />} label={t('Where')}>
                 <Place location={event.location} meeting={event.cancelled ? null : event.meeting} />

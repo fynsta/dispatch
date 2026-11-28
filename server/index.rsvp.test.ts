@@ -73,7 +73,7 @@ describe('deleting a meeting called off', () => {
     mail.folderFor.mockImplementation(async (account, role) => ({ archive: 'Archive', trash: 'Trash' })[role] ?? null)
     mail.search.mockResolvedValue([{ folder: 'INBOX', uid: 3, messageId: '<3@x>', subject: 'Cancelled: Lunch', from: { address: 'anna@example.com' }, date: '2099-09-30T10:00:00Z' }])
     mail.message.mockResolvedValue({ subject: 'Cancelled: Lunch', messageId: '<3@x>', from: { value: [{ address: 'anna@example.com', name: 'Anna' }] }, headers: new Map(), attachments: [{ contentType: 'text/calendar', content: Buffer.from(called) }] })
-    return { one, id: calendars.occurrenceOf(writing.writable()[0].id, 'lunch').id }
+    return { one, id: calendars.occurrenceOf(sources.writableCalendars()[0].id, 'lunch').id }
   }
 
   it('marks the mail that called it off done', async () => {

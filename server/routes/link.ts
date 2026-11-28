@@ -15,7 +15,7 @@ import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { failsWith, misfit, type Context } from './shared.ts'
 import type { App } from '../api/handing.js'
-import * as writing from '../calendar/writing.ts'
+import { writableCalendars } from '../calendar/sources.ts'
 
 export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
   app.get('/api/server', (req, res) => res.json(link.status()))
@@ -88,7 +88,7 @@ export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
   })
   app.get('/api/link/booking/links', (req, res) => res.json(booking.openLinks()))
   app.post('/api/link/booking/links', (req, res) => {
-    if (req.body.calendar && !writing.writable().some((calendar) => calendar.id === req.body.calendar)) throw refusal(400, t('That calendar can’t be booked into from here.'))
+    if (req.body.calendar && !writableCalendars().some((calendar) => calendar.id === req.body.calendar)) throw refusal(400, t('That calendar can’t be booked into from here.'))
     res.json(booking.makeLink(req.body))
   })
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))

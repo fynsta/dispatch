@@ -137,14 +137,14 @@ describe('a change to an event', () => {
   })
 
   it('repeats every month from the 31st on the last day of shorter months', async () => {
-    const [home] = writing.writable()
+    const [home] = sources.writableCalendars()
     await writing.create(home.id, { summary: 'Rent', allDay: true, start: '2027-01-31', end: '2027-02-01', repeat: 'FREQ=MONTHLY' })
     const days = calendars.between(Date.UTC(2027, 0, 1), Date.UTC(2027, 4, 1)).filter((o) => o.summary === 'Rent').map((o) => o.start)
     expect(days).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'])
   })
 
   it('shows a new event at once by a stand-in', async () => {
-    const [home] = writing.writable()
+    const [home] = sources.writableCalendars()
     const { id, done } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString(), guests: [{ name: '', address: 'bo@example.com' }] })
     expect(summaries()).toEqual(['Lunch', 'Dentist'])
     expect(reading.event(id)).toMatchObject({ summary: 'Dentist', writable: true })
@@ -167,7 +167,7 @@ describe('a change to an event', () => {
   it('stays made when the fetch after it doesn’t list it yet', async () => {
     cursored = true
     await calendars.refreshNow()
-    const [home] = writing.writable()
+    const [home] = sources.writableCalendars()
     const { done } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
     gate.open()
     const { uid } = await done
@@ -176,7 +176,7 @@ describe('a change to an event', () => {
   })
 
   it('is kept when a fetch begun before it answers without it', async () => {
-    const [home] = writing.writable()
+    const [home] = sources.writableCalendars()
     let begun
     let open
     slow = { begun: () => begun(), held: new Promise((resolve) => (open = resolve)) }
@@ -260,7 +260,7 @@ describe('moving an event to another calendar', () => {
   const into = async () => {
     work = true
     await calendars.refreshNow()
-    return writing.writable().find((c) => c.name === 'Work').id
+    return sources.writableCalendars().find((c) => c.name === 'Work').id
   }
   const shownIn = () => calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.calendar])
 
@@ -346,7 +346,7 @@ describe('an answer to an invitation', () => {
     await (await writing.respond(shown.id, 'tentative')).given()
     expect(reading.event(shown.id)?.answer).toBe('tentative')
     away = false
-    await flush(writing.writable()[0].id)
+    await flush(sources.writableCalendars()[0].id)
   })
 })
 
@@ -382,7 +382,7 @@ describe('a change its server refuses', () => {
 
   it('takes what waited to change an event it would not make with it', async () => {
     refuse = 'No room'
-    const [home] = writing.writable()
+    const [home] = sources.writableCalendars()
     const { id } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
     const { done } = await writing.change(id, { summary: 'Dentist, later' })
     gate.open()
@@ -409,7 +409,7 @@ describe('a change its server can’t be reached for', () => {
     copy.open(dir)
     expect(summaries()).toEqual(['Dinner'])
     away = false
-    await flush(writing.writable()[0].id)
+    await flush(sources.writableCalendars()[0].id)
     await writing.settled()
     expect(asked.slice(1).map((a) => a[3])).toEqual(['Brunch', 'Dinner'])
     expect(summaries()).toEqual(['Dinner'])

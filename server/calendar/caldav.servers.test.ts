@@ -219,7 +219,7 @@ describe('writing', () => {
   it('answers an invitation in the calendar', async () => {
     await put(path, 'party', event('party', 'Party', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`]))
     await calendars.refreshNow(account.id)
-    const id = calendars.inCalendar(account.id, 'party')
+    const id = calendars.invitedOccurrence(account.id, 'party')
     const { mail } = await done(writing.respond(id, 'tentative'))
     expect(shown().map((o) => o.answer)).toEqual(['tentative'])
     expect(await onServer('party')).toContain(`ATTENDEE;PARTSTAT=TENTATIVE:mailto:${account.email}`)
@@ -231,7 +231,7 @@ describe('writing', () => {
     try {
       await put(path, 'offsite', event('offsite', 'Offsite', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', 'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:Me@Work.test']))
       await calendars.refreshNow(account.id)
-      const id = calendars.inCalendar(account.id, 'offsite')
+      const id = calendars.invitedOccurrence(account.id, 'offsite')
       const { mail } = await done(writing.respond(id, 'declined'))
       expect(shown().map((o) => o.answer)).toEqual(['declined'])
       expect(await onServer('offsite')).toContain('ATTENDEE;PARTSTAT=DECLINED:mailto:Me@Work.test')

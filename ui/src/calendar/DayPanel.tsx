@@ -52,10 +52,12 @@ export function DayPanel({
   onOpenMail?: (mail: TaskMail) => void
 }) {
   const key = useKey()
-  const [open, setOpen] = useState<Occurrence | null>(null)
-  useFollow(renamed, (to) => setOpen((o) => (o && to[o.id] ? { ...o, id: to[o.id] } : o)))
+  const [openId, setOpenId] = useState<string | null>(null)
+  useFollow(renamed, (to) => setOpenId((id) => (id && to[id]) || id))
   const from = startOfDay(day)
-  const { list, styleOf, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to: addDays(day, 1), calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
+  const { list, styleOf, cardOf, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to: addDays(day, 1), calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
+  const open = list.find((o) => o.id === openId)
+  const setOpen = (o: Occurrence | null) => setOpenId(o?.id ?? null)
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
   const second = useZoneHours([day])
@@ -74,7 +76,7 @@ export function DayPanel({
         <Action icon={<X size={16} />} label={t('Hide the day')} keys={key('day-panel')} onClick={onClose} />
       </div>
       {open ? (
-        <EventDetail id={open.id} occurrence={open} renamed={renamed} style={styleOf(open)} calendar={named(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+        <EventDetail id={open.id} occurrence={open} renamed={renamed} {...cardOf(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet. Set them up in ⌘K → Manage calendars.'))}</p>}

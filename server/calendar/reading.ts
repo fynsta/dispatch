@@ -11,17 +11,19 @@ import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
 import { expand } from './recur.ts'
 import { MONTH } from './span.ts'
 import { splitNotes } from './notes.ts'
-import { alarmsOf, allResources, calendarRow, current, data, fromId, kept, occurrencesOfResource, ownAnswer, ownersOf, remindersOf, resourceOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
-import { kindOf, list } from './sources.ts'
+import { alarmsOf, allResources, calendarRow, current, data, fromId, keptSpan, occurrencesOfResource, ownAddressesOf, resourceOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { ownAnswer } from './answers.ts'
+import { remindersOf } from './choices.ts'
+import { kindOf, list, writableCalendars } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
 import type { CalendarEvent, Occurrence } from '../api/calendar.js'
 
 const MAX_RESULTS = 20
 const LOOKED = 5 * 12 * MONTH
 
-export type Named = { name: string; address: string }
+type Named = { name: string; address: string }
 
-export type Described = { uid: string; summary: string; location: string; description: string; organizer: Named | null; attendees: Named[] }
+type Described ={ uid: string; summary: string; location: string; description: string; organizer: Named | null; attendees: Named[] }
 
 const described: Map<string, { ics: string; events: Described[] }> = new Map()
 function eventsOf({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>) {
@@ -56,9 +58,18 @@ function eventsOf({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href'
   return events
 }
 
+export function onePerEvent(occurrences: Occurrence[]): Occurrence[] {
+  const writable = new Set(writableCalendars().map((c) => c.id))
+  const rank = (o: Occurrence) => 2 * Number(writable.has(o.calendar)) + Number(o.mine)
+  return [...Map.groupBy(occurrences, (o) => `${o.uid}\n${o.start}`).values()].map((same) => {
+    const [shown, ...others] = same.toSorted((a, b) => rank(b) - rank(a))
+    return others.length ? { ...shown, alsoIn: others.map((o) => o.calendar) } : shown
+  })
+}
+
 export function search(query: string, now = new Date(), { except = [] } = ({} as { except?: string[] })) {
   if (!query.trim()) return []
-  const keptSpan = kept(now.getTime())
+  const kept = keptSpan(now.getTime())
   const hiddenCalendars = new Set(calendarChoices().hidden)
   const occurrences = Map.groupBy(
     data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all() as OccurrenceRow[],
@@ -75,7 +86,7 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
     for (const event of eventsOf(resource)) {
       const all = (
         occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
-        occurrencesOfResource(resource, Math.min(keptSpan.from, now.getTime() - LOOKED), Math.max(keptSpan.to, now.getTime() + LOOKED), sources).filter((o) => o.uid === event.uid)
+        occurrencesOfResource(resource, Math.min(kept.from, now.getTime() - LOOKED), Math.max(kept.to, now.getTime() + LOOKED), sources).filter((o) => o.uid === event.uid)
       ).map(shape)
       if (!all.length) continue
       const hits = dated ? all.filter((o) => matches(event, o)) : matches(event, all[0]) ? all : []
@@ -85,7 +96,7 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
     }
   }
   const startOf = (o: Occurrence) => msOf(o.start)
-  return [...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))].slice(0, MAX_RESULTS)
+  return onePerEvent([...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))]).slice(0, MAX_RESULTS)
 }
 
 export function answerOf(accountId: string, uid: string) {
@@ -113,8 +124,9 @@ export function event(id: string): CalendarEvent | null {
   ).find((o) => o.key === name.key)
   if (!occurrence) return null
   const calendar = list().find((c) => c.id === name.calendar)
-  const source = calendarRow(name.calendar)?.source
-  const ownAddresses = ownersOf(source)
+  const row = calendarRow(name.calendar)
+  const source = row?.source
+  const ownAddresses = ownAddressesOf(source)
   const tzid = tzidOf(first(occurrence.event, 'DTSTART'))
   const endTzid = tzidOf(first(occurrence.event, 'DTEND'))
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
@@ -127,7 +139,7 @@ export function event(id: string): CalendarEvent | null {
     meeting: (mine && splitNotes(shown.description).link) || shown.meeting,
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     writable: Boolean(calendar?.writable),
-    kind: (kindOf(source) ?? null) as CalendarEvent['kind'],
+    kind: ((row && kindOf(row)) ?? null) as CalendarEvent['kind'],
     answer: ownAnswer(occurrence.event, ownAddresses),
     mine,
     reminders: reminders && reminders.map((ms) => Math.round(ms / 60_000)),

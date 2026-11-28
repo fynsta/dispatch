@@ -24,12 +24,12 @@ export const EVENT_ICONS: Record<EventActionId, ReactElement> = {
   'calendar-delete': <Trash2 size={16} />,
 }
 
-export function onEvent(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
+export function actionsOn(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
   return {
     'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
     'calendar-move': { label: t('Move to calendar…'), available: event.writable && movable(event), run: () => actions.moveTo(event.id) },
     'calendar-color': { label: t('Color…'), available: event.writable, run: () => actions.colorTo(event.id) },
-    'calendar-duplicate': { label: t('Duplicate'), available: true, run: () => actions.duplicate(event.id) },
+    'calendar-duplicate': { label: t('Duplicate'), available: !event.birthday, run: () => actions.duplicate(event.id) },
     'calendar-delete': { label: t('Delete'), available: event.writable && (event.mine || event.cancelled), run: () => actions.remove(event) },
   }
 }
@@ -56,7 +56,7 @@ function EventMenu({
   useCalled('GET /api/event', [{ id: occurrence.id }], [occurrence.id], setEvent, { failed: onClose })
   if (!event) return null
   const keys = (id: string) => (keyed ? key(id) : undefined)
-  const on = onEvent(event, actions)
+  const on = actionsOn(event, actions)
   const item = (id: EventActionId, more?: Partial<Command>): Command[] => (on[id].available ? [{ id, label: on[id].label, group: 'Event', keys: keys(id), run: on[id].run, ...more }] : [])
   const items: Command[] = [
     { id: 'event-open', label: t('Open'), group: 'Event', keys: keys('calendar-open'), run: () => onOpen(occurrence) },

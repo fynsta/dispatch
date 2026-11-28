@@ -388,6 +388,11 @@
   border-top: 1px solid var(--line);
 }
 
+.person-facts:empty,
+.event-facts:empty {
+  display: none;
+}
+
 .person-facts > div,
 .event-facts > div {
   display: grid;

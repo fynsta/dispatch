@@ -3,11 +3,10 @@ import { findAccount } from '../accounts/accounts.ts'
 import * as caldav from './caldav.ts'
 import * as gcal from './gcal.ts'
 import * as mscal from './mscal.ts'
-import * as birthdays from './birthdays.ts'
-import { BIRTHDAYS } from './birthdays.ts'
-import { SUBSCRIPTION, subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
+import { birthdaysByOwner, resourcesOf } from './birthdays.ts'
+import { SUBSCRIPTION, subscriptionChanges } from './subscriptions.ts'
 import { davColors, davCreate, davRemove, davRespond, davUpdate, type Mail } from './davWriting.ts'
-import { data, type CalendarRow, type Resource } from './copy.ts'
+import { BIRTHDAYS, data, isBirthdays, type CalendarRow, type Resource } from './copy.ts'
 import type { Answering, CalendarInfo, EventColor, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { CalendarAccount, Synced, Target } from './caldav.ts'
 
@@ -17,14 +16,18 @@ export type RemoteCalendar = Omit<caldav.RemoteCalendar, 'color'> & { color?: st
 
 export type Changes = caldav.Changes & { name?: string | null; color?: string | null }
 
-export type Source = { of?(account: Account | Subscription | null | undefined): boolean; calendars(owner: Account | Subscription): RemoteCalendar[] | Promise<RemoteCalendar[]>; changes(owner: Account | Subscription, calendar: Synced): Promise<Changes> } & Partial<Writer>
+export type Source = {
+  of?(account: Account | Subscription | null | undefined): boolean
+  calendars?(owner: Account | Subscription): RemoteCalendar[] | Promise<RemoteCalendar[]>
+  changes(owner: Account | Subscription | null, calendar: Synced): Promise<Changes>
+} & Partial<Writer>
 
 const kinds: Record<string, Source> = {
-  [SUBSCRIPTION]: { calendars: subscriptionCalendars, changes: subscriptionChanges },
-  [BIRTHDAYS]: { calendars: birthdays.calendars, changes: birthdays.changes },
-  caldav: { of: caldav.of, calendars: caldav.calendars, changes: caldav.changes },
-  google: { of: gcal.of, calendars: gcal.calendars, changes: gcal.changes },
-  microsoft: { of: mscal.of, calendars: mscal.calendars, changes: mscal.changes },
+  [SUBSCRIPTION]: { changes: subscriptionChanges },
+  [BIRTHDAYS]: { changes: async (_owner, calendar) => resourcesOf((await birthdaysByOwner()).get(calendar.source) ?? []) },
+  caldav: { of: caldav.of, calendars: caldav.calendars, changes: caldav.changes, create: davCreate, update: davUpdate, remove: davRemove, respond: davRespond, colors: davColors },
+  google: gcal,
+  microsoft: mscal,
 }
 
 export function addSource(kind: string, of: (account: Account | Subscription | null | undefined) => boolean, source: Omit<Source, 'of'>) {
@@ -33,17 +36,16 @@ export function addSource(kind: string, of: (account: Account | Subscription | n
 
 export const sourceOf = (kind: string) => kinds[kind]
 
-export const kindOfAccount = (account: Account | Subscription | null | undefined) =>
-  Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of?.(account))
+export const kindOfAccount = (account: Account | Subscription | null | undefined) => Object.keys(kinds).find((k) => kinds[k].of?.(account))
 
 export function ownerOf(source: string | undefined, id?: string): Account | Subscription | null {
   if (source === SUBSCRIPTION) return calendarChoices().subscriptions.find((s) => s.id === id) ?? null
-  if (source === BIRTHDAYS) return {} as Account
   return findAccount(source) ?? null
 }
 
-export const kindOf = (source: string | undefined) =>
-  source === SUBSCRIPTION || source === BIRTHDAYS ? source : kindOfAccount(ownerOf(source))
+export const kindOfSource = (source: string | undefined) => (source === SUBSCRIPTION || source === BIRTHDAYS ? source : kindOfAccount(findAccount(source)))
+
+export const kindOf = (calendar: Pick<CalendarRow, 'id' | 'source'>) => (isBirthdays(calendar.id) ? BIRTHDAYS : kindOfSource(calendar.source))
 
 export type Draft = Partial<EventDraft>
 
@@ -64,31 +66,33 @@ export type Writer = {
   REMINDERS?: number
 }
 
-const writers: Record<string, Writer> = {
-  caldav: { create: davCreate, update: davUpdate, remove: davRemove, respond: davRespond, colors: davColors },
-  google: gcal,
-  microsoft: mscal,
-}
-export const writerOf = (kind: string | undefined) =>
-  kind ? (writers[kind] ?? (kinds[kind]?.create ? (kinds[kind] as Writer) : null)) : null
+export const writerOf = (kind: string | undefined) => (kind && kinds[kind]?.create ? (kinds[kind] as Writer) : null)
 
 export function list(): CalendarInfo[] {
   const { names, colors, hidden, subscriptions } = calendarChoices()
   const urls = Object.fromEntries(subscriptions.map((s) => [s.id, s.url]))
   const rows = data().prepare('SELECT id, source, name, color, writable, main, error, checked FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'name' | 'color' | 'writable' | 'main' | 'error' | 'checked'>[]
   return rows
-    .map((c) => ({
-      id: c.id,
-      source: c.source,
-      name: names[c.id] || c.name,
-      color: colors[c.id] ?? c.color ?? null,
-      writable: Boolean(c.writable) && c.source !== SUBSCRIPTION && Boolean(writerOf(kindOf(c.source))),
-      main: Boolean(c.main),
-      reminders: writerOf(kindOf(c.source))?.REMINDERS,
-      hidden: hidden.includes(c.id),
-      error: c.error,
-      checked: c.checked,
-      ...(c.source === SUBSCRIPTION && { url: urls[c.id] }),
-    }))
+    .map((c) => {
+      const writer = writerOf(kindOf(c))
+      return {
+        id: c.id,
+        source: c.source,
+        name: names[c.id] || c.name,
+        color: colors[c.id] ?? c.color ?? null,
+        writable: Boolean(c.writable && writer),
+        main: Boolean(c.main),
+        reminders: writer?.REMINDERS,
+        hidden: hidden.includes(c.id),
+        error: c.error,
+        checked: c.checked,
+        ...(c.source === SUBSCRIPTION && { url: urls[c.id] }),
+        ...(isBirthdays(c.id) && { birthdays: true as const }),
+      }
+    })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
+
+export const writableCalendars = () => list().filter((c) => c.writable)
+
+export const hasCalendars = (accountId: string) => list().some((c) => c.source === accountId && !c.birthdays)

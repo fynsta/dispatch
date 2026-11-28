@@ -7,11 +7,11 @@ import type { AppScope } from '../app/scope'
 
 export function EntryPreview({ entry, calendar, tasks, accounts, onPerson, onClose }: { entry: Entry; onPerson: (address: string) => void; onClose: () => void } & Pick<AppScope, 'calendar' | 'tasks' | 'accounts'>) {
   const titleField = useRef<HTMLInputElement>(null)
-  const { styleOf } = useCalendarLooks(calendar.calendars, accounts)
+  const { cardOf } = useCalendarLooks(calendar.calendars, accounts)
   if (entry.kind === 'event')
     return (
       <div className="result-preview">
-        <EventDetail key={entry.event.id} id={entry.event.id} occurrence={entry.event} style={styleOf(entry.event)} version={calendar.calendarVersion} renamed={calendar.renamed} actions={calendar.dialogs.actions} onClose={onClose} onPerson={onPerson} onOpenMail={tasks.openTaskMail} />
+        <EventDetail key={entry.event.id} id={entry.event.id} occurrence={entry.event} {...cardOf(entry.event)} version={calendar.calendarVersion} renamed={calendar.renamed} actions={calendar.dialogs.actions} onClose={onClose} onPerson={onPerson} onOpenMail={tasks.openTaskMail} />
       </div>
     )
   const data = tasks.taskData

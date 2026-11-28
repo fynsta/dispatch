@@ -595,6 +595,35 @@
   margin: 2px 0;
 }
 
+.event-detail-person {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-left: calc(-1 * var(--s2));
+  padding: var(--s1) var(--s2);
+  letter-spacing: inherit;
+  text-align: left;
+  border-radius: var(--radius);
+}
+
+button.event-detail-person:hover,
+button.event-detail-person:focus-visible {
+  background: var(--hover);
+}
+
+.event-detail-person-name {
+  min-width: 0;
+}
+
+.event-detail-person-go {
+  flex: none;
+  color: var(--muted);
+}
+
+button.event-detail-person:hover .event-detail-person-go {
+  color: var(--fg);
+}
+
 .event-detail-day {
   font-weight: 600;
 }
@@ -608,23 +637,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-.event-detail-repeats {
+.event-detail-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.event-detail .calendar-name {
+.event-detail-calendars {
+  display: grid;
+  gap: 2px;
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-detail .event-detail-calendar {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: var(--s2);
   color: var(--muted);
   font-size: var(--text-sm);
-}
-
-.event-detail .calendar-name .tag {
-  margin-left: var(--s1);
 }
 
 .event-detail-head .event-detail-state {

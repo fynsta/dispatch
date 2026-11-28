@@ -9,15 +9,16 @@ import { dayIn } from '../text/zones.ts'
 import { clamped } from './rrule.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
-import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, ownReminders, putInCopy, rename, resourceOf, UNFOLDED } from './copy.ts'
+import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, putInCopy, renamed, resourceOf, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
+import { keepReminders, ownReminders } from './choices.ts'
 import { eventDraft, mayChange, movable } from './drafted.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, text } from './ical.ts'
 import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
-import { kindOf, list, ownerOf, writerOf } from './sources.ts'
+import { kindOf, ownerOf, writerOf } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
 import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.js'
 import type { CalendarRow, OccurrenceRow, WaitingRow, Resource } from './copy.ts'
@@ -38,27 +39,34 @@ let refresh: (id: string, options: { queue: boolean }) => Promise<boolean> = asy
 
 export const fetchesWith = (given: typeof refresh) => (refresh = given)
 
-function writerFor(calendarId: string, { answering = false } = {}) {
+function partsOf(calendarId: string) {
   const calendar = calendarRow(calendarId)
   if (!calendar) throw new Error(t('That calendar no longer exists.'))
-  const kind = kindOf(calendar.source)
-  const account = calendar.source !== SUBSCRIPTION && (ownerOf(calendar.source) as Account | null)
-  const writer = writerOf(kind)
-  if (answering && (!account || !writer)) throw new Error(t('That invitation cannot be answered from its calendar.'))
-  if (!account || !writer || (!calendar.writable && !answering)) throw new Error(t('{name} cannot be changed from Dispatch.', { name: calendar.name }))
-  return { calendar, account, kind, writer }
+  const kind = kindOf(calendar)
+  const account = calendar.source === SUBSCRIPTION ? null : (ownerOf(calendar.source) as Account | null)
+  return { calendar, kind, account, writer: writerOf(kind) }
 }
 
-function resourceFor(id: string): Target {
+function writerFor(calendarId: string) {
+  const { calendar, kind, account, writer } = partsOf(calendarId)
+  if (!account || !writer || !calendar.writable) throw new Error(t('{name} cannot be changed from Dispatch.', { name: calendar.name }))
+  return { calendar, kind, account, writer }
+}
+
+function answererFor(calendarId: string) {
+  const { calendar, kind, account, writer } = partsOf(calendarId)
+  if (!account || !writer) throw new Error(t('That invitation cannot be answered from its calendar.'))
+  return { calendar, kind, account, writer }
+}
+
+function targetOf(id: string): { target: Target; read: CalendarEvent } {
   id = current(id)
   const name = fromId(id)
   const row = name && resourceOf(name.calendar, name.href)
-  const occurrence = row && event(id)
-  if (!name || !row || !occurrence) throw new Error(t('That event is no longer in the calendar.'))
-  return { ...name, was: { start: occurrence.start, end: occurrence.end ?? occurrence.start }, repeats: occurrence.repeats, ics: row.ics, etag: row.etag }
+  const read = row && event(id)
+  if (!name || !row || !read) throw new Error(t('That event is no longer in the calendar.'))
+  return { target: { ...name, was: { start: read.start, end: read.end ?? read.start }, repeats: read.repeats, ics: row.ics, etag: row.etag }, read }
 }
-
-export const writable = () => list().filter((c) => c.writable)
 
 function ruled(draft: Draft, event: { allDay?: boolean; timeZone?: string | null; start?: string }): Draft {
   if (!draft.repeat) return draft
@@ -69,7 +77,7 @@ function ruled(draft: Draft, event: { allDay?: boolean; timeZone?: string | null
   return { ...draft, ...(zone && !allDay && draft.start && { timeZone: zone }), repeat: untilFor(repeat, { allDay, zone }) }
 }
 
-function guess(calendarId: string, work: () => Parameters<typeof putInCopy>[1]) {
+function changeCopyFirst(calendarId: string, work: () => Parameters<typeof putInCopy>[1]) {
   try {
     putInCopy(calendarId, work())
   } catch (error) {
@@ -79,7 +87,7 @@ function guess(calendarId: string, work: () => Parameters<typeof putInCopy>[1]) 
 
 const seriesLine = (series: string) => `${mscal.SERIES}:${series}\r\n`
 
-function siblings(calendarId: string, resource: Target) {
+function othersInSeries(calendarId: string, resource: Target) {
   const read = calendarOf(resource.ics)?.events[0]
   const series = read && text(read, mscal.SERIES)
   if (!series) return []
@@ -91,8 +99,8 @@ function siblings(calendarId: string, resource: Target) {
       .all(calendarId, resource.href, seriesLine(series)) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
 }
 
-const apartInExchange = (calendarId: string, others: ReturnType<typeof siblings>) =>
-  others.filter((s) => mscal.apart(s.ics)).map((o) => resourceFor(idOf({ ...o, calendar: calendarId })))
+const apartInExchange = (calendarId: string, others: ReturnType<typeof othersInSeries>) =>
+  others.filter((s) => mscal.apart(s.ics)).map((o) => targetOf(idOf({ ...o, calendar: calendarId })).target)
 
 const dayMs = (at: string) => Date.parse(at.slice(0, 10))
 
@@ -116,15 +124,14 @@ export async function create(calendarId: string, draft: Draft) {
   const kept = Array.isArray(draft.reminders) ? keptBy(writer.REMINDERS, draft.reminders) : null
   const uid = `${randomUUID()}@dispatch`
   const href = standIn()
-  guess(calendarId, () => ({ set: [{ href, ics: newEvent(ruled(draft, draft), { organizer: meOf(account), uid }).ics }] }))
+  changeCopyFirst(calendarId, () => ({ set: [{ href, ics: newEvent(ruled(draft, draft), { organizer: meOf(account), uid }).ics }] }))
   const done = wait(calendar, { kind: 'create', href, uid, draft: ruled(kept ? { ...draft, reminders: kept.theirs } : draft, draft), ours: kept?.ours ?? [], title: draft.summary })
-  const shown = (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND href = ? ORDER BY start_ms LIMIT 1').get(calendarId, href) as OccurrenceRow | undefined)
+  const [shown] = occurrencesAt(calendarId, href)
   return { id: shown ? idOf(shown) : null, done }
 }
 
 export async function change(id: string, patch: Draft, { which = 'all' }: { which?: Which } = {}) {
-  const resource = resourceFor(id)
-  const read = (event(id) as CalendarEvent)
+  const { target: resource, read } = targetOf(id)
   if (!Object.keys(patch).every((field) => mayChange(read, field as keyof Draft)))
     throw new Error(read.fromGmail ? t('Gmail made this event, so only its reminders can change. Edit it to make it your own.') : t('Only its organizer can change more than its reminders.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
@@ -135,13 +142,13 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   const shown = ruled(patch, read)
   const split = which === 'following' && splitEvent(resource.ics, resource, shown, { organizer })
   const made = split ? standIn() : null
-  guess(calendar.id, () => {
+  changeCopyFirst(calendar.id, () => {
     if (split) return { set: [{ href: resource.href, ics: split.ics }, { href: (made as string), ics: split.made.ics }] }
     const changed = changeEvent(resource.ics, resource, shown, { which: which === 'following' ? 'all' : which, organizer }).ics
     const set = [{ href: resource.href, ics: which === 'one' ? mscal.markedApart(changed) : changed }]
     const { repeat: _r, start: _s, end: _e, allDay, timeZone: _t, ...content } = shown
     const nowAllDay = allDay ?? read.allDay
-    for (const s of which === 'one' ? [] : siblings(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)) {
+    for (const s of which === 'one' ? [] : othersInSeries(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)) {
       const moved = shown.start && (nowAllDay === read.allDay ? shiftedWith : movedAlong)(s, resource.was, shown as typeof shown & { start: string }, nowAllDay)
       set.push({ href: s.href, ics: changeEvent(s.ics, { uid: s.uid, key: s.key, was: { start: s.start, end: s.end } }, { ...content, ...moved }, { which: 'one', organizer }).ics })
     }
@@ -154,15 +161,14 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
 }
 
 export async function remove(id: string, { which = 'all', untold = [] }: { which?: Which; untold?: string[] } = {}) {
-  const resource = resourceFor(id)
-  const read = (event(id) as CalendarEvent)
+  const { target: resource, read } = targetOf(id)
   if (!read.mine && !read.cancelled) throw new Error(t('Only its organizer can delete this event. Answer No to decline it.'))
   const { calendar } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
   if (which === 'all') keepReminders(calendar.id, resource.uid, [])
-  guess(calendar.id, () => {
+  changeCopyFirst(calendar.id, () => {
     const left = which === 'following' ? endingBefore(resource.ics, resource) : which === 'one' ? withoutOccurrence(resource.ics, resource) : null
-    const gone = which === 'one' ? [] : siblings(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)
+    const gone = which === 'one' ? [] : othersInSeries(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)
     return { set: left ? [{ href: resource.href, ics: left }] : [], dropped: [...(left ? [] : [resource.href]), ...gone.map((s) => s.href)] }
   })
   return { done: wait(calendar, { kind: 'remove', resource, which, untold, title: read.summary }) }
@@ -170,37 +176,35 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
 
 const movesItself = (from: ReturnType<typeof writerFor>, to: ReturnType<typeof writerFor>) => from.account.id === to.account.id && Boolean(from.writer.move)
 
-export function mayMove(id: string, calendarId: string) {
-  const read = event(id) as CalendarEvent
+function moving(id: string, calendarId: string) {
+  const { target: resource, read } = targetOf(id)
   if (!movable(read)) throw refusal(409, t('Only its organizer can move this event.'))
-  const resource = resourceFor(id)
   const from = writerFor(resource.calendar)
   const to = writerFor(calendarId)
-  if (from.calendar.id === to.calendar.id || movesItself(from, to)) return
-  if (eventDraft(read).guests.length || resource.repeats) throw refusal(409, t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
+  if (from.calendar.id !== to.calendar.id && !movesItself(from, to) && (eventDraft(read).guests.length || resource.repeats))
+    throw refusal(409, t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
+  return { resource, read, from, to }
 }
 
+export const mayMove = (id: string, calendarId: string) => void moving(id, calendarId)
+
 export async function move(id: string, calendarId: string) {
-  mayMove(id, calendarId)
-  const resource = resourceFor(id)
-  const read = event(id) as CalendarEvent
-  const from = writerFor(resource.calendar)
-  const to = writerFor(calendarId)
+  const { resource, read, from, to } = moving(id, calendarId)
   if (from.calendar.id === to.calendar.id) return { done: Promise.resolve() }
   if (movesItself(from, to)) {
-    guess(from.calendar.id, () => ({ dropped: [resource.href] }))
-    guess(to.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
+    changeCopyFirst(from.calendar.id, () => ({ dropped: [resource.href] }))
+    changeCopyFirst(to.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
     follow(id, idOf({ ...resource, calendar: to.calendar.id }))
     const done = wait(from.calendar, { kind: 'move', resource, to: to.calendar.id, title: read.summary })
     return { done: done.finally(() => refresh(to.calendar.id, { queue: false }).then(() => hooks.changed({ type: 'calendar' }))) }
   }
   const made = await create(calendarId, eventDraft(read))
-  guess(from.calendar.id, () => ({ dropped: [resource.href] }))
+  changeCopyFirst(from.calendar.id, () => ({ dropped: [resource.href] }))
   if (made.id) follow(id, made.id)
   const deleted = made.done.then(
     () => (keepReminders(from.calendar.id, resource.uid, []), wait(from.calendar, { kind: 'remove', resource, which: 'all', untold: [], title: read.summary })),
     (error) => {
-      guess(from.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
+      changeCopyFirst(from.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
       hooks.changed({ type: 'calendar' })
       throw error
     },
@@ -212,15 +216,14 @@ const follow = (id: string, to: string) => hooks.changed({ type: 'calendar', ren
 
 export async function respond(id: string, answer: Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: Proposal | null; which?: Answering } = {}) {
   if (!isAnswer(answer)) throw new Error(t('That is not an answer.'))
-  const resource = resourceFor(id)
+  const { target: resource, read } = targetOf(id)
   if (!resource.repeats) which = 'all'
-  const answersOneOccurrence = which === 'one' || !resource.repeats
-  if (!proposal && answersOneOccurrence && event(id)?.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
-  const { calendar, account } = writerFor(resource.calendar, { answering: true })
+  if (!proposal && (which === 'one' || !resource.repeats) && read.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
+  const { calendar, account } = answererFor(resource.calendar)
   const mine = ownAddresses(account)
-  const others = which === 'one' ? [] : siblings(calendar.id, resource)
+  const others = which === 'one' ? [] : othersInSeries(calendar.id, resource)
   const apart = apartInExchange(calendar.id, others)
-  guess(calendar.id, () => ({
+  changeCopyFirst(calendar.id, () => ({
     set: [resource, ...others]
       .map((r) => {
         const answered = answerIn(r.ics, r, mine, answer, { tell, which })
@@ -228,7 +231,7 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
       })
       .filter((r): r is Resource => Boolean(r.ics)),
   }))
-  const title = event(id)?.summary ?? ''
+  const title = read.summary
   const done = wait(calendar, { kind: 'respond', resource, answer, tell, which, ...(proposal && { proposal }), title })
   for (const r of apart) wait(calendar, { kind: 'respond', resource: r, answer, tell, which: 'one', title })
   return { done, given: () => Promise.race([done, flush(calendar.id)]) }
@@ -244,9 +247,14 @@ export type Entry = { id: number; calendar: string; action: Action; result?: Wri
 
 const entryOf = (row: { seq: number; calendar: string; action: Action }): Entry => ({ id: row.seq, calendar: row.calendar, action: row.action })
 
-function unqueue({ id: seq, calendar, action }: Entry, error: Error) {
-  promised.get(seq)?.reject(error)
+function take(seq: number) {
+  const promise = promised.get(seq)
   promised.delete(seq)
+  return promise
+}
+
+function unqueue({ id: seq, calendar, action }: Entry, error: Error) {
+  take(seq)?.reject(error)
   inTransaction(() => (waiting.drop(seq), fetchWhole(calendar)))
   const made = action.kind === 'create' ? action.href : action.made
   if (made) for (const w of waiting.of(calendar).filter((w) => w.action.resource?.href === made)) unwait(w.seq, error)
@@ -274,23 +282,22 @@ const calendars = queue({
       })
     if (!stopped) await refresh(id, { queue: true })
     keepUnlisted(id, before.map((d) => d.result?.made))
-    const renamed: Record<string, string> = {}
+    const renamedIds: Record<string, string> = {}
     for (const d of before) {
       const made = madeIn(id, d.result?.made)
       if (!made) continue
       if (d.action.ours?.length) keepReminders(id, made.uid, d.action.ours)
       for (const o of d.shown) {
         const madeOccurrence = (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND key = ?').get(id, made.uid, o.key) as OccurrenceRow | undefined)
-        if (madeOccurrence) rename(idOf(o), (renamed[idOf(o)] = idOf(madeOccurrence)))
+        if (madeOccurrence) renamed(idOf(o), (renamedIds[idOf(o)] = idOf(madeOccurrence)))
       }
       d.uid = made.uid
     }
     for (const d of done) {
       if (d.action.kind === 'update' && d.action.kept && !d.result?.made) keepReminders(id, d.action.resource.uid, d.action.kept)
-      promised.get(d.id)?.resolve({ uid: before.find((b) => b.id === d.id)?.uid ?? null, mail: d.result?.mail ?? [] })
-      promised.delete(d.id)
+      take(d.id)?.resolve({ uid: before.find((b) => b.id === d.id)?.uid ?? null, mail: d.result?.mail ?? [] })
     }
-    hooks.changed({ type: 'calendar', ...(Object.keys(renamed).length && { renamed }) })
+    hooks.changed({ type: 'calendar', ...(Object.keys(renamedIds).length && { renamed: renamedIds }) })
   },
   owner(id: string) {
     const calendar = calendarRow(id)
@@ -298,7 +305,7 @@ const calendars = queue({
     return (account?.email && accountName(account)) || calendar?.name || t('A calendar')
   },
   accountOf: (id: string) => calendarRow(id)?.source,
-  describe: (action: Action) => describeAction(action),
+  describe: (action: Action) => t({ ...SAID, respond: phrase('Answer “{title}”'), move: phrase('Move “{title}”') }[action.kind], { title: action.title || t('Untitled event') }),
   notice: (text: string, alert: boolean) => hooks.notice(text, alert),
   words: {
     down: phrase('{owner} can’t be reached. Your changes to its calendar go through once it can.'),
@@ -326,15 +333,14 @@ export const retry = (id: string) => (calendars.running(id) ? false : flush(id))
 
 function unwait(seq: number, error: unknown) {
   waiting.drop(seq)
-  promised.get(seq)?.reject(error)
-  promised.delete(seq)
+  take(seq)?.reject(error)
 }
 
 const occurrencesAt = (id: string, href: string) =>
-  (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND href = ?').all(id, href) as OccurrenceRow[])
+  (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND href = ? ORDER BY start_ms').all(id, href) as OccurrenceRow[])
 
 async function replay(id: string, action: Action): Promise<Written | void> {
-  const { calendar, account, writer } = writerFor(id, { answering: action.kind === 'respond' })
+  const { calendar, account, writer } = (action.kind === 'respond' ? answererFor : writerFor)(id)
   const resource = action.resource
   if (resource && standsIn(resource.href)) throw new Error(t('it was never made'))
   let result
@@ -374,5 +380,3 @@ function madeIn(calendarId: string, made: Written | null | undefined): Pick<Occu
   const occurrence = (data().prepare(`SELECT href FROM resources WHERE calendar = ? AND instr(${UNFOLDED}, ?) > 0 LIMIT 1`).get(calendarId, seriesLine(made.href)) as Pick<OccurrenceRow, 'href'> | undefined)
   return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href) as Pick<OccurrenceRow, 'uid'> | undefined) ?? null
 }
-
-const describeAction = (action: Action) => t({ ...SAID, respond: phrase('Answer “{title}”'), move: phrase('Move “{title}”') }[action.kind], { title: action.title || t('Untitled event') })

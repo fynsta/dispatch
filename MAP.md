@@ -141,17 +141,22 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are
   busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` fetches the calendars and
   answers what else asks of them; `sources.ts` says where calendars come from, how each kind writes, and so what each calendar can do (`list`), `copy.ts` keeps
-  their copy in calendars.db (its occurrences, IDs and reminders), over the span of `span.ts`, which Microsoft's are
+  their copy in calendars.db (its occurrences and IDs), over the span of `span.ts`, `choices.ts` what the user set for
+  them (names, colors, the hidden, subscriptions, and the reminders Dispatch keeps itself), which Microsoft's are
   fetched for too; `requested.ts` checks what a request asks of an event, `reminders.ts` the reminders an event gets
   without its own, how many it may have and which its provider keeps, for both sides, `writing.ts` changes events in the copy
-  first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
+  first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it, and shows an event in several calendars once
+  (`onePerEvent`); `rrule.ts`
   reads a repeat rule into its parts, checks it, reads and sets its end and writes it back, for the server and the UI
   alike, and `graphRepeats.ts` turns one into Graph's recurrence and back, for Outlook's calendars and To Do alike;
   `meetings.ts` is how to join a meeting, for both sides: the service its link is on, its link, the location a card
   shows beside it and how to dial in; `notes.ts` splits an event's notes from the block Teams, Meet or Zoom adds to
   join, for both sides too; `data/` holds Outlook's Windows zone names in IANA's
-  (`scripts/update-windows-zones.mjs`). `birthdays.ts` is the Birthdays calendar, made from the contacts' birthdays as
-  a source beside accounts and subscriptions. `invite.ts` reads and writes what mail carries of invitations (iMIP),
+  (`scripts/update-windows-zones.mjs`). `birthdays.ts` makes a Birthdays calendar for each account from the birthdays of
+  the contacts saved there, stored under the account with the remote `birthdays` (one more, source `birthdays`, for
+  address books outside accounts); `copy.ts` `isBirthdays` tells one by its ID. A person's
+  birthday has one UID in every account, so `onePerEvent` shows it once, as it does any event in several
+  calendars. `invite.ts` reads and writes what mail carries of invitations (iMIP),
   `answering.ts` answers them (and a guest's proposal of another time) in the calendar or by mail, and
   `proposals.ts` what became of a guest's proposal of another time, `inviteChanges.ts` where the meeting an invitation
   sets moved before and since, by the account's other mail about it, and the free times to propose (with booking's

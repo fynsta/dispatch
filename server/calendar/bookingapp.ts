@@ -16,7 +16,7 @@ export function startBooking({ broadcast }: { broadcast: Broadcast }) {
     busy: (from, to, ids) => calendars.busyBetween(from, to, { calendars: new Set(ids) }),
     refresh: async (ids) => {
       for (const id of ids) await calendars.fetchNow(id)
-      return ids.every(calendars.fetched)
+      return ids.every(calendars.fetchedCleanly)
     },
     create: async (calendar, draft) => {
       const { uid } = await (await writing.create(calendar, draftOf(draft))).done

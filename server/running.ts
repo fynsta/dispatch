@@ -1,7 +1,6 @@
 import { findAccount, getAccount, listAccounts } from './accounts/accounts.ts'
 import { onShown, showWhatIsAllowed } from './allowed.ts'
 import { startArrivals } from './arrivals.ts'
-import { BIRTHDAYS } from './calendar/birthdays.ts'
 import { linkBookedEvents, readBookings } from './bookings/booked.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
@@ -79,12 +78,10 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   const linkBookings = () => void linkBookedEvents().catch((error) => log.warn('calendars: could not link events to their mail', { error }))
   const calendarChanged = () => (broadcast({ type: 'calendar' }), linkBookings())
 
-  const calendarNews = (id?: string, options?: { list: boolean }) =>
-    isOn('calendar') &&
-    calendars
-      .refreshNow(id, options)
-      .then((changed) => changed && calendarChanged())
-      .catch((error) => log.warn('calendars: could not fetch', { account: id, error }))
+  const broadcastIfChanged = (fetching: Promise<boolean>, account?: string) =>
+    fetching.then((changed) => changed && calendarChanged()).catch((error) => log.warn('calendars: could not fetch', { account, error }))
+  const calendarNews = (id?: string) => isOn('calendar') && broadcastIfChanged(calendars.refreshNow(id), id)
+  const birthdayNews = () => isOn('calendar') && broadcastIfChanged(calendars.refreshBirthdays())
 
   const fetchFeeds = () => (isOn('feeds') ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
   const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
@@ -117,7 +114,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
 
   function startPeople() {
-    peopleWriting.onWrite({ changed: (event) => (broadcast(event), calendarNews(BIRTHDAYS, { list: true })), notice })
+    peopleWriting.onWrite({ changed: (event) => (broadcast(event), birthdayNews()), notice })
     peopleWriting.resume()
     contactLinks.start()
     blocking.check()

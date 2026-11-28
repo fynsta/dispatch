@@ -146,7 +146,7 @@ export const CalendarView = forwardRef<
   const days = useMemo(() => daysOf(mode, anchor, weekStart), [mode, anchor.getTime(), weekStart])
   useEffect(() => onView?.({ day: anchor, marked: mode === 'month' ? [] : days }), [days])
   const { from, to } = spanOf(days)
-  const { list, loaded, error, styleOf, named, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
+  const { list, loaded, error, styleOf, cardOf, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
   const openWhenFound = useOpenWhenFound(list, loaded, openId)
   const grid = useRef<HTMLDivElement>(null)
   const hours = useHourHeight(grid)
@@ -278,7 +278,7 @@ export const CalendarView = forwardRef<
           {menus}
           {opened && (
             <EventPopover onClose={() => setOpen(null)}>
-              <EventDetail id={opened.id} occurrence={opened} renamed={renamed} style={styleOf(opened)} calendar={named(opened)} version={version} actions={actions} keyed onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+              <EventDetail id={opened.id} occurrence={opened} renamed={renamed} {...cardOf(opened)} version={version} actions={actions} keyed onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
             </EventPopover>
           )}
         </div>

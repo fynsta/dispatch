@@ -6,14 +6,16 @@ import type { TaskMail } from './tasks.js'
 
 /**
  * A shown calendar: an account's (`source` is the account's ID), a subscription (`source` 'subscription', `url` is its
- * address), or the contacts' birthdays ('birthdays'). `color` is a CSS color set in Dispatch or by the server; `hidden`
+ * address), or the birthdays of the contacts saved in an account (that account's ID) or in
+ * address books outside any account ('birthdays'). `color` is a CSS color set in Dispatch or by the server; `hidden`
  * calendars are left out of the views.
  */
 /**
  * `reminders`: how many reminders before the start its provider keeps (reminders.ts `keptBy`); every one when absent.
  * `main`: its account's default calendar, where events from that account's mail go.
+ * `birthdays`: a Birthdays calendar Dispatch makes from contacts.
  */
-export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string; main?: boolean }
+export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string; main?: boolean; birthdays?: true }
 /** One occurrence of an event, as the views list it. */
 export type Occurrence = {
   id: string
@@ -45,6 +47,8 @@ export type Occurrence = {
    */
   stay?: { checkIn?: string; checkOut?: string; hotel: string }
   part?: 'checkIn' | 'checkOut'
+  /** The other shown calendars that hold the same event (by UID and start), which the views show once, as this calendar's. */
+  alsoIn?: string[]
 }
 export type EventKind = 'birthday' | keyof Booked
 /**

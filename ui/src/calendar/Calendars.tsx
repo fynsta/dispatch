@@ -140,6 +140,7 @@ export function CalendarSettings({
 
       {accounts.map((account) => {
         const own = calendars?.filter((c) => c.source === account.id) ?? []
+        const hasOwn = own.some((c) => !c.birthdays)
         return (
           <Group
             key={account.id}
@@ -153,11 +154,9 @@ export function CalendarSettings({
               )
             }
           >
+            {own.map(row)}
             {account.calendar ? (
-              <>
-                {own.map(row)}
-                {calendars && !own.length && <CardEmpty>{t('No calendars yet.')}</CardEmpty>}
-              </>
+              calendars && !hasOwn && <CardEmpty>{t('No calendars yet.')}</CardEmpty>
             ) : asking?.id === account.id ? (
               <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
                 <input autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />

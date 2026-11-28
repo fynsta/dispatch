@@ -50,7 +50,7 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
 
 function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'uid' | 'occurrence' | 'attendees'>) {
   const reply = invite.method === 'REPLY'
-  const id = calendars.inCalendar(account.id, invite.uid, { own: reply, at: invite.occurrence ?? null })
+  const id = (reply ? calendars.ownOccurrence : calendars.invitedOccurrence)(account.id, invite.uid, invite.occurrence ?? null)
   const event = id && reading.event(id)
   if (!event || event.cancelled) return null
   const said = new Map(invite.attendees.map((a) => [a.address?.toLowerCase(), a.status]))

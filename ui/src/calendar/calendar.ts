@@ -29,12 +29,15 @@ export function ownedEventStyle(event: Pick<Occurrence, 'color'>, calendar: Cale
 
 export function useCalendarLooks(calendars: CalendarInfo[], accounts: Account[]) {
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
+  const styleOf = (o: Occurrence) => ownedEventStyle(o, byId.get(o.calendar), accounts)
   return {
-    styleOf: (o: Occurrence) => ownedEventStyle(o, byId.get(o.calendar), accounts),
-    named: (o: Occurrence) => {
-      const calendar = byId.get(o.calendar)
-      return calendar && calendarName(calendar, accounts)
-    },
+    styleOf,
+    cardOf: (o: Occurrence) => ({
+      style: styleOf(o),
+      shownIn: [o.calendar, ...(o.alsoIn ?? [])]
+        .flatMap((id) => byId.get(id) ?? [])
+        .map((calendar) => ({ id: calendar.id, name: calendarName(calendar, accounts), color: colorOf(calendar, accounts) })),
+    }),
   }
 }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { calendarChoices, saveCalendarChoices, type CalendarChoices, type Subscription } from './choices.ts'
+import { calendarChoices, remindersOf, saveCalendarChoices, type CalendarChoices, type Subscription } from './choices.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import { colorOf, givenName } from './requested.ts'
 import { defaultReminders } from './reminders.ts'
@@ -16,14 +16,14 @@ import { atTyped, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { fromFile, get, SUBSCRIPTION, subscriptionCalendars } from './subscriptions.ts'
 import { DAY_MS, msOf } from '../text/dates.ts'
-import { allResources, apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, occurrencesOfResource, remindersOf, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
-import { kindOf, kindOfAccount, list, ownerOf, sourceOf, writerOf, type RemoteCalendar } from './sources.ts'
+import { allResources, apply, BIRTHDAYS, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, keptSpan, occurrencesOfResource, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { kindOf, kindOfAccount, kindOfSource, list, ownerOf, sourceOf, writerOf, type RemoteCalendar } from './sources.ts'
 import type { CalendarAccount as Account } from './caldav.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
-import { event } from './reading.ts'
+import { event, onePerEvent } from './reading.ts'
 import { onChange as onReach } from '../net/reach.ts'
 import type { Loop } from '../scheduler.ts'
-import * as birthdays from './birthdays.ts'
+import { birthdaysByOwner, birthdaysCalendar } from './birthdays.ts'
 import type { CalendarInfo, Occurrence, Routes } from '../api/calendar.js'
 
 const FETCH_EVERY = { subscription: 3600_000, account: 5 * 60_000 }
@@ -119,10 +119,10 @@ const subscriptionRows = (subscriptions: Subscription[]) =>
   )
 
 export function between(from: number, to: number, { hidden = false } = {}): Occurrence[] {
-  const keptSpan = kept()
+  const kept = keptSpan()
   const hiddenIds = new Set(hidden ? [] : calendarChoices().hidden)
   let found: Parameters<typeof shape>[0][]
-  if (from >= keptSpan.from && to <= keptSpan.to) {
+  if (from >= kept.from && to <= kept.to) {
     found = (data()
         .prepare(
           'SELECT * FROM occurrences WHERE start_ms < ? AND max(end_ms, start_ms + 1) > ? ORDER BY start_ms, all_day DESC, end_ms',
@@ -139,7 +139,7 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
 
 export const counted = (chosen: Record<string, boolean> = settings().booking?.settings?.busy ?? {}) => new Set(list().filter((c) => chosen[c.id] ?? !c.hidden).map((c) => c.id))
 
-export const busyIn = (from: number, to: number, { uid, calendars = counted() }: { uid?: string; calendars?: Set<string> } = {}) =>
+const busyIn = (from: number, to: number, { uid, calendars = counted() }: { uid?: string; calendars?: Set<string> } = {}) =>
   between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && o.uid !== uid)
 
 export const busyBetween = (from: number, to: number, given: Parameters<typeof busyIn>[2] = {}) => busyIn(from, to, given).map(({ start, end, allDay }) => ({ start, end, allDay }))
@@ -147,7 +147,7 @@ export const busyBetween = (from: number, to: number, given: Parameters<typeof b
 export function clashes(start: string, end: string, { uid } = ({} as { uid?: string })) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
-  return busyIn(from, to, { uid }).filter((o) => msOf(o.start) < to && msOf(o.end) > from)
+  return onePerEvent(busyIn(from, to, { uid })).filter((o) => msOf(o.start) < to && msOf(o.end) > from)
 }
 
 export async function refresh(id: string, { queue = false } = {}) {
@@ -155,9 +155,9 @@ export async function refresh(id: string, { queue = false } = {}) {
   if (!calendar) return false
   const again = !calendar.cursor
   if (!queue && held(id)) return (await retry(id), false)
-  const kind = kindOf(calendar.source)
+  const kind = kindOf(calendar)
   const owner = ownerOf(calendar.source, id)
-  if (!kind || !owner) return false
+  if (!kind || (!owner && kind !== BIRTHDAYS)) return false
   forgetOwners(calendar.source)
   return fetchInto(data, CALENDARS, id, {
     changes() {
@@ -186,17 +186,35 @@ export async function fetchNow(id: string) {
   return (await refresh(id)) || listed
 }
 
+const birthdayOwners = async () => new Set((await birthdaysByOwner()).keys())
+
 async function discover(source?: string) {
   forgetOwners()
+  const owners = await birthdayOwners().catch((error) => (log.warn('calendars: could not read the birthdays', { error }), new Set<string>()))
+  const birthdaysOf = (owner: string) => (owners.has(owner) ? [birthdaysCalendar()] : [])
   let changed = source ? false : subscriptionRows(calendarChoices().subscriptions)
-  if (!source || source === birthdays.BIRTHDAYS)
-    changed = ensureRows(birthdays.BIRTHDAYS, await birthdays.calendars().catch((error) => (log.warn('calendars: could not read the birthdays', { error }), [])), { prune: true }) || changed
+  if (!source || source === BIRTHDAYS) changed = ensureRows(BIRTHDAYS, birthdaysOf(BIRTHDAYS), { prune: true }) || changed
   const accounts = (listAccounts() as Account[]).filter((a) => !source || a.id === source)
   const calendarsOf = (account: Account) => {
     const kind = kindOfAccount(account)
-    return kind ? () => sourceOf(kind).calendars(account) : null
+    return kind ? async () => [...((await sourceOf(kind).calendars?.(account)) ?? []), ...birthdaysOf(account.id)] : null
   }
   return (await listEach(CALENDARS, accounts, calendarsOf, (id, found) => ensureRows(id, found, { prune: true }))) || changed
+}
+
+const showingCalendars = () => (listAccounts() as Account[]).filter((a) => kindOfAccount(a)).map((a) => a.id)
+
+export async function refreshBirthdays() {
+  const owners = await birthdayOwners()
+  const kept: string[] = []
+  let changed = false
+  for (const source of [BIRTHDAYS, ...showingCalendars()]) {
+    const id = rowId(source, BIRTHDAYS)
+    if (owners.has(source)) (kept.push(id), (changed = ensureRows(source, [birthdaysCalendar()]) || changed))
+    else if (calendarRow(id)) (drop(id), (changed = true))
+  }
+  for (const id of kept) changed = (await refresh(id)) || changed
+  return changed
 }
 
 let timer: Loop | null = null
@@ -227,9 +245,7 @@ export function hurry(source: string, until: number) {
 
 export async function refreshNow(source?: string, { list = !source } = {}) {
   let changed = list ? await discover(source) : false
-  const calendars = (data()
-      .prepare(`SELECT id FROM calendars${source ? ' WHERE source = ?' : ''}`)
-      .all(...(source ? [source] : [])) as Pick<CalendarRow, 'id'>[])
+  const calendars = source ? idsOf(source) : (data().prepare('SELECT id FROM calendars').all() as Pick<CalendarRow, 'id'>[])
   for (const { id } of calendars) changed = (await refresh(id)) || changed
   return changed
 }
@@ -266,7 +282,10 @@ export function occurrenceOf(calendarId: string, uid: string) {
 
 export const accountIdOf = (id: string) => calendarRow(id)?.source
 
-export const fetched = (id: string) => Boolean(calendarRow(id)?.checked) && !calendarRow(id)?.error
+export function fetchedCleanly(id: string) {
+  const row = calendarRow(id)
+  return Boolean(row?.checked) && !row?.error
+}
 
 export function cancelledIn(accountId: string, { uid, start, titles = [], organizer } = ({} as { uid?: string, start?: string, titles?: string[], organizer?: string })) {
   const rows = (data()
@@ -317,15 +336,27 @@ export const gmailMakesEvents = (source: string) =>
       .get(source, `%${FROM_GMAIL}%`),
   )
 
-export function inCalendar(accountId: string, uid: string, { own = false, at = null } = ({} as { own?: boolean, at?: string | null })) {
-  const rows = (data()
-      .prepare(
-        `SELECT o.calendar, o.href, o.uid, o.key, o.start_ms FROM occurrences o JOIN calendars c ON c.id = o.calendar
-       WHERE c.source = ? AND o.uid = ? AND ${own ? 'o.mine = 1' : 'o.answer IS NOT NULL'} ORDER BY o.start_ms`,
-      )
-      .all(accountId, uid) as Pick<OccurrenceRow, 'calendar' | 'href' | 'uid' | 'key' | 'start_ms'>[])
-  const row = at ? rows.find((r) => msOf(r.key) === msOf(at)) : own ? (rows.find((r) => r.start_ms >= Date.now()) ?? rows.at(-1)) : rows[0]
-  return row && writerOf(kindOf(accountId)) ? idOf(row) : null
+type Found = Pick<OccurrenceRow, 'calendar' | 'href' | 'uid' | 'key' | 'start_ms'>
+
+function occurrencesOfUid(accountId: string, uid: string, which: 'o.mine = 1' | 'o.answer IS NOT NULL') {
+  if (!writerOf(kindOfSource(accountId))) return []
+  return data()
+    .prepare(`SELECT o.calendar, o.href, o.uid, o.key, o.start_ms FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.uid = ? AND ${which} ORDER BY o.start_ms`)
+    .all(accountId, uid) as Found[]
+}
+
+const atKey = (rows: Found[], at: string) => rows.find((r) => msOf(r.key) === msOf(at))
+
+export function invitedOccurrence(accountId: string, uid: string, at: string | null = null) {
+  const rows = occurrencesOfUid(accountId, uid, 'o.answer IS NOT NULL')
+  const row = at ? atKey(rows, at) : rows[0]
+  return row ? idOf(row) : null
+}
+
+export function ownOccurrence(accountId: string, uid: string, at: string | null = null) {
+  const rows = occurrencesOfUid(accountId, uid, 'o.mine = 1')
+  const row = at ? atKey(rows, at) : (rows.find((r) => r.start_ms >= Date.now()) ?? rows.at(-1))
+  return row ? idOf(row) : null
 }
 
 const defaultAlarms = (allDay: boolean) => defaultReminders(allDay).map((minutes) => minutes * 60_000)

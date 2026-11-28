@@ -41,7 +41,7 @@ export default {
   'Get a booking link': 'Buchungslink holen',
   '{n} more': '{n} weitere',
   Birthday: 'Geburtstag',
-  'turns {n}': 'wird {n}',
+  'Birthday · turns {n}': 'Geburtstag · wird {n}',
   'Dial in': 'Einwahl',
   'More numbers': 'Weitere Nummern',
   'Meeting ID': 'Besprechungs-ID',

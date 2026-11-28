@@ -3,7 +3,7 @@ import { answerInvitation, answerProposal, proposeTime } from '../calendar/answe
 import * as calendars from '../calendar/calendars.ts'
 import { withBookings } from '../calendar/links.ts'
 import { draftOf } from '../calendar/requested.ts'
-import { freeBusy, timesFor } from '../calendar/freebusy.ts'
+import { freeBusy, timesToPropose } from '../calendar/freebusy.ts'
 import { mapsLink } from '../calendar/maps.ts'
 import { places } from '../calendar/places.ts'
 import { hideCalendars, showCalendars } from '../allowed.ts'
@@ -19,7 +19,7 @@ import { bookingOf } from '../bookings/booked.ts'
 import type { App, Which } from '../api/calendar.js'
 import * as writing from '../calendar/writing.ts'
 import * as reading from '../calendar/reading.ts'
-import { list } from '../calendar/sources.ts'
+import { hasCalendars, list, writableCalendars } from '../calendar/sources.ts'
 
 export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.post('/api/rsvp', async (req, res) => {
@@ -83,7 +83,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.get('/api/occurrences', (req, res) => {
     const [from, to] = [Date.parse(req.query.from), Date.parse(req.query.to)]
     if (!(from < to)) throw refusal(400, t('That is not a span of time.'))
-    res.json(withBookings(calendars.between(from, to)))
+    res.json(withBookings(reading.onePerEvent(calendars.between(from, to))))
   })
 
   app.get('/api/occurrences/search', (req, res) => res.json(isOn('calendar') ? withBookings(reading.search(String(req.query.q ?? ''))) : []))
@@ -110,13 +110,13 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     const known = findAccount(account)
     if (!known) return res.json({ invite: null, calendars: false })
     const invite = await meetingIn(known, { uid, start, subject, topic, organizer, name, messageId })
-    res.json({ invite, calendars: list().some((calendar) => calendar.source === known.id) })
+    res.json({ invite, calendars: hasCalendars(known.id) })
   })
 
   app.get('/api/free-times', (req, res) => {
     const { start, end, uid } = req.query
     needsTime(start, end)
-    res.json(timesFor({ start: String(start), end: String(end), uid: uid ? String(uid) : undefined }))
+    res.json(timesToPropose({ start: String(start), end: String(end), uid: uid ? String(uid) : undefined }))
   })
 
   app.post('/api/free-busy', async (req, res) => {
@@ -128,7 +128,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.get('/api/clashes',(req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
 
-  app.get('/api/calendars/writable', (req, res) => res.json(writing.writable()))
+  app.get('/api/calendars/writable', (req, res) => res.json(writableCalendars()))
 
   app.post('/api/event', async (req, res) => {
     const { calendar, ...fields } = req.body
