@@ -1,5 +1,5 @@
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react'
-import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactElement, type ReactNode, useId } from 'react'
 import { t } from '../i18n'
 import { classes } from '../classes'
 
@@ -89,10 +89,12 @@ type GroupProps = {
 } & Omit<HTMLAttributes<HTMLElement>, 'title'>
 
 export function NavGroup({ name, mark: Mark, open, onToggle, count = 0, title, actions, head, className, children, ...rest }: GroupProps) {
+  const countId = useId()
+  const shownCount = !open && count > 0
   return (
     <section className={classes('nav-group', className)} {...rest}>
       <div className="nav-group-head" {...head}>
-        <button className="toggle" aria-expanded={open} title={title} onClick={onToggle}>
+        <button className="toggle" aria-expanded={open} aria-describedby={shownCount ? countId : undefined} title={title} onClick={onToggle}>
           <ChevronRight size={13} className="chevron" />
           {Mark &&
             (isValidElement(Mark) ? (
@@ -103,9 +105,9 @@ export function NavGroup({ name, mark: Mark, open, onToggle, count = 0, title, a
               </span>
             ))}
           <span className="name">{name}</span>
-          {!open && count > 0 && <span className="count">{count}</span>}
         </button>
         {actions}
+        {shownCount && <span className="count" id={countId}>{count}</span>}
       </div>
       {open && children}
     </section>

@@ -182,6 +182,10 @@
   text-align: left;
 }
 
+.nav-group-head > .count {
+  padding-right: var(--s2);
+}
+
 .nav-group-head .toggle:hover {
   background: var(--sidebar-hover);
 }

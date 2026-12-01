@@ -1877,7 +1877,7 @@ describe('sidebar', () => {
     fireEvent.click(toggle)
     expect(folderItems('me@example.com')).toEqual([])
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveTextContent('me@example.com2')
+    expect(toggle).toHaveAccessibleDescription('2')
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: ['a1'] } })
     fireEvent.click(toggle)
     expect(folderItems('me@example.com')).toHaveLength(8)
