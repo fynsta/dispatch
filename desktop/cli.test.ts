@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,7 +37,7 @@ describe.runIf(unix)('the installed command', () => {
 
   it('runs the app where the script is not beside it', () => {
     const file = join(dir, 'dispatch')
-    writeFileSync(file, shim({ script: join(dir, 'app.asar.unpacked', 'server', 'cli.ts'), app: ['/bin/echo', 'it’s the app'] }, 'darwin'))
+    writeFileSync(file, shim({ script: join(dir, 'app.asar.unpacked', 'dist', 'cli', 'cli.js'), app: ['/bin/echo', 'it’s the app'] }, 'darwin'))
     expect(run(file, ['--help'])).toBe('it’s the app --cli --help\n')
   })
 
@@ -48,17 +48,8 @@ describe.runIf(unix)('the installed command', () => {
   })
 })
 
-describe('what the installers unpack beside the asar', () => {
-  it('is all server/cli.ts needs for Node to run it there', () => {
-    const root = dirname(dirname(script))
-    const unpacked: string[] = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).build.asarUnpack
-    for (const file of unpacked) cpSync(join(root, file), join(dir, file))
-    expect(execFileSync(process.execPath, [join(dir, 'server', 'cli.ts'), '--help'], { encoding: 'utf8' })).toMatch(/^Usage: dispatch/)
-  })
-})
-
 describe('installing the command', () => {
-  const runs = { script: '/Applications/Dispatch.app/Contents/Resources/app/server/cli.ts', app: ['/Applications/Dispatch.app/Contents/MacOS/Dispatch'] }
+  const runs = { script: '/Applications/Dispatch.app/Contents/Resources/app/dist/cli/cli.js', app: ['/Applications/Dispatch.app/Contents/MacOS/Dispatch'] }
 
   it('makes the first folder where none can be written', () => {
     const mine = join(dir, '.local', 'bin')
@@ -90,7 +81,7 @@ describe('installing the command', () => {
   it('puts a .cmd in WindowsApps on Windows', () => {
     const local = join(dir, 'Local')
     const apps = join(local, 'Microsoft', 'WindowsApps')
-    const script = 'C:\\Program Files\\Dispatch\\resources\\app.asar.unpacked\\server\\cli.ts'
+    const script = 'C:\\Program Files\\Dispatch\\resources\\app.asar.unpacked\\dist\\cli\\cli.js'
     const { file, onPath } = installCli({ script, app: [] }, { home: dir, path: `C:\\Windows;${apps.toUpperCase()}`, system: 'win32', env: { LOCALAPPDATA: local } })
     expect(file).toBe(join(apps, 'dispatch.cmd'))
     expect(dirname(file)).toBe(apps)

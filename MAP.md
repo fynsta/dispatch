@@ -5,7 +5,8 @@ or component by name. A new area or a folder that moves updates this map in the 
 
 ## The three parts
 
-- `main.ts`: the Electron app: windows, `mailto:` and `dispatch:` links; `desktop/` its parts on their own,
+- `main.ts`: the Electron app, which Electron runs bundled with `server/process.ts` into `dist/main` (`rolldown.config.ts`):
+  windows, `mailto:` and `dispatch:` links; `desktop/` its parts on their own,
   `menu.ts` the menu bar and the keys it takes, `windows.ts` what the main and draft windows open with, `notify.ts` the notifications of mail, events, tasks and alerts, and
   `icons.ts` their icons (someone's picture or initials, an event's day, a task's tick),
   `menubar.ts` the icon in the menu bar (the tray, off the Mac) with its unread count and popover (`ui/src/menubar/`, listed by

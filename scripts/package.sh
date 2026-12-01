@@ -22,9 +22,9 @@ npx electron-packager . Dispatch \
   --protocol=dispatch --protocol-name='Dispatch link' \
   --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=dist/helper/dispatch-translate --extra-resource=dist/helper/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
-  --ignore='^/(?!(main\.ts|desktop|package\.json|server|extensions|dist|node_modules|assets)($|/))' --ignore='^/dist/(?!ui($|/))' \
+  --ignore='^/(?!(package\.json|extensions|dist|assets)($|/))' --ignore='^/dist/(?!(ui|main|cli)($|/))' \
   --ignore='^/assets/(?!Tray[^/]*Template[^/]*\.png$)' \
-  --ignore='^/node_modules/\.' --ignore='^/(server|desktop|extensions)/.*\.(test|d)\.ts$'
+  --ignore='^/extensions/.*\.(test|d)\.ts$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 mkdir -p "$app/Contents/Extensions"
 cp -R native/shortcuts/build/DispatchActions.appex "$app/Contents/Extensions/"

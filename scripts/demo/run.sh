@@ -47,8 +47,9 @@ docker build -q -t dispatch-test-ldap test/ldap >/dev/null
 docker run -d --name $name-ldap -p 127.0.0.1:$ldap:389 dispatch-test-ldap >/dev/null
 fi
 
-echo "Building the UI…"
+echo "Building the app…"
 npx vite build --logLevel error
+npx rolldown -c --logLevel warn
 
 node scripts/demo/reminders.mjs "$seed" "$work/reminders.json"
 export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.ts DISPATCH_FAKE_REMINDERS=$work/reminders.json

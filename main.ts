@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { startServerProcess } from './desktop/server.ts'
 import { quickLook, removePreviews, thumbnail } from './desktop/previews.ts'
 import { createUpdates } from './server/system/updates.ts'
@@ -25,7 +24,7 @@ import type { Senders, ServerEvent } from './server/events.js'
 const headless = process.env.DISPATCH_HEADLESS === '1'
 const mac = process.platform === 'darwin'
 const windows = process.platform === 'win32'
-const icon = (name: string) => fileURLToPath(new URL(`./assets/${name}`, import.meta.url))
+const icon = (name: string) => join(app.getAppPath(), 'assets', name)
 const appIcon = windows ? 'Dispatch.ico' : 'Dispatch.png'
 
 const cliIndex = process.argv.indexOf('--cli')
@@ -235,7 +234,7 @@ async function installCommand() {
   const appPath = app.getAppPath()
   const runs = process.env.APPIMAGE
     ? { script: null, app: [process.env.APPIMAGE] }
-    : { script: join(appPath.replace(/app\.asar$/, 'app.asar.unpacked'), 'server', 'cli.ts'), app: app.isPackaged ? [process.execPath] : [process.execPath, appPath] }
+    : { script: join(appPath.replace(/app\.asar$/, 'app.asar.unpacked'), 'dist', 'cli', 'cli.js'), app: app.isPackaged ? [process.execPath] : [process.execPath, appPath] }
   try {
     const { file, dir, onPath } = installCli(runs, { home: homedir(), path: process.env.PATH })
     await dialog.showMessageBox({ type: 'info', message: t('The dispatch command is installed in {folder}.', { folder: dir }), detail: onPath ? file : t('{folder} is not on your PATH. Add it to run dispatch in a terminal.', { folder: dir }) })
@@ -267,10 +266,10 @@ app.whenReady().then(async () => {
   const keyring = !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
   if (!keyring) safeStorage.setUsePlainTextEncryption(true)
   server = await startServerProcess({
-    platform: { dataDir: app.getPath('userData'), version: app.getVersion(), packaged: app.isPackaged },
+    platform: { dataDir: app.getPath('userData'), appDir: app.getAppPath(), version: app.getVersion(), packaged: app.isPackaged },
     port: headless ? Number(process.env.DISPATCH_PORT) || 4517 : 0,
     token: process.env.DISPATCH_TOKEN || undefined,
-    staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
+    staticDir: join(app.getAppPath(), 'dist', 'ui'),
     openExternal: (url: string) => shell.openExternal(url),
     onBadge: badge,
     onNewMail: quiet ? undefined : notify,

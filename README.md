@@ -139,8 +139,8 @@ DISPATCH_DEBUG=imap,smtp ~/Applications/Dispatch.app/Contents/MacOS/Dispatch
 
 The `dispatch` command (`server/cli.ts`, `bin` in package.json) is plain Node, run as it is: `npm link` puts your checkout's
 on the PATH. Help → Install Command Line Tool writes a script into `~/.local/bin` (or `/usr/local/bin`, or WindowsApps)
-that runs it with Node 22.18 or newer, and on a Mac or Linux without one with the app itself, `Dispatch --cli …`, which
-takes half a second longer. Packaged with an asar, `server/cli.ts` and the modules it imports stay unpacked beside it for
+that runs `dist/cli/cli.js`, the command built into one file, with Node, and on a Mac or Linux without Node with the app
+itself, `Dispatch --cli …`, which takes half a second longer. Packaged with an asar, `cli.js` stays unpacked beside it for
 Node (`asarUnpack`). It finds the running app by `cli.json` in the data folder, which a headless backend writes with
 `DISPATCH_CLI=1`, or by `DISPATCH_URL` and `DISPATCH_TOKEN`, so `DISPATCH_URL=http://localhost:4517 DISPATCH_TOKEN=…
 dispatch unread` also drives a standalone server.
@@ -185,6 +185,10 @@ npm run package:share     # the same app zipped in dist/ to send someone, with h
 npm run package:windows   # an installer in dist/installers
 npm run package:linux     # an AppImage and a .deb in dist/installers
 ```
+
+Electron runs `dist/main/main.js`, which `npm run build` bundles with Rolldown (`rolldown.config.ts`) from `main.ts` and
+`server/process.ts` with every library they use, so installers carry no `node_modules`; `npm start` and
+`npm run backend` build it first.
 
 The Mac build needs Xcode's command line tools for its helpers (`npm run helpers`) and takes whisper.cpp's
 `whisper-server` from `vendor/whisper/` where one is built there. It is signed with your Apple Development certificate

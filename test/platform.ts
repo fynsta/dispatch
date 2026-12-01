@@ -1,11 +1,13 @@
 import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const userData = mkdtempSync(join(tmpdir(), 'dispatch-test-'))
 
 export const platform = {
   dataDir: userData,
+  appDir: fileURLToPath(new URL('..', import.meta.url)),
   secrets: {
     encryptString: (text) => Buffer.from(`sealed:${Buffer.from(text).toString('hex')}`),
     decryptString: (sealed) => Buffer.from(sealed.toString().replace(/^sealed:/, ''), 'hex').toString(),

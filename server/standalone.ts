@@ -16,7 +16,8 @@ try {
   process.exit(1)
 }
 
-const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const appDir = fileURLToPath(new URL('..', import.meta.url))
+const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8'))
 const data = process.env.DISPATCH_DATA || '/data'
 mkdirSync(data, { recursive: true })
 const token = process.env.DISPATCH_TOKEN || kept(join(data, 'token'))
@@ -24,14 +25,14 @@ const port = Number(process.env.DISPATCH_PORT) || 4517
 const host = process.env.DISPATCH_HOST || '0.0.0.0'
 
 const server = await startServer({
-  platform: { dataDir: data, secrets: sealer(key), version, packaged: false, alwaysOn: true },
+  platform: { dataDir: data, appDir, secrets: sealer(key), version, packaged: false, alwaysOn: true },
   host,
   anyHost: true,
   booking: true,
   trustProxy: process.env.DISPATCH_TRUST_PROXY,
   port,
   token,
-  staticDir: process.env.DISPATCH_UI === '1' ? fileURLToPath(new URL('../dist/ui', import.meta.url)) : undefined,
+  staticDir: process.env.DISPATCH_UI === '1' ? join(appDir, 'dist', 'ui') : undefined,
   openExternal: () => {},
   keepLog: true,
   keepCache: true,

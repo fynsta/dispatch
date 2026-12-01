@@ -29,7 +29,7 @@ export function startServerProcess(options: { desktop?: Abilities } & Record<str
   const { resealed, unopened } = resealOld(platform.dataDir, { open: (sealed) => safeStorage.decryptString(sealed), seal: sealer(Buffer.from(key, 'base64')).encryptString })
   if (resealed || unopened.length) console.log(`Dispatch sealed ${resealed} secret(s) again with the server's key; ${unopened.length} did not open.`)
   const { shape, functions } = described({ ...rest, platform: { ...platform, secrets: undefined } })
-  const child = utilityProcess.fork(fileURLToPath(new URL('../server/process.ts', import.meta.url)), [], { serviceName: 'Dispatch Server', stdio: 'inherit' })
+  const child = utilityProcess.fork(fileURLToPath(new URL('./process.js', import.meta.url)), [], { serviceName: 'Dispatch Server', stdio: 'inherit' })
   const end = line((message) => child.postMessage(message), functions)
   return new Promise((resolve, reject) => {
     let started = false

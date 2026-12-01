@@ -131,7 +131,7 @@ describe('the log', () => {
     const script = `
       import { setPlatform } from ${at('./platform.ts')}
       import { openLog } from ${at('./log.ts')}
-      setPlatform({ dataDir: ${JSON.stringify(own)}, version: '1.2.3', packaged: false })
+      setPlatform({ dataDir: ${JSON.stringify(own)}, appDir: ${JSON.stringify(own)}, version: '1.2.3', packaged: false })
       openLog(${JSON.stringify(own)})
       Promise.reject(new Error('lost'))
       setTimeout(() => console.log('still here'), 50)

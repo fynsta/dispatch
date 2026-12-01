@@ -3,11 +3,10 @@ import { createHash } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { cpus } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import * as log from '../log.ts'
 import { clamp } from '../numbers.ts'
-import { dataDir } from '../platform.ts'
+import { appFile, dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
@@ -27,7 +26,7 @@ export function program() {
   const given = process.env.DISPATCH_WHISPER
   if (given) return given === 'none' ? null : given
   const packaged = process.resourcesPath && join(process.resourcesPath, 'whisper', exe)
-  const repository = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'vendor', 'whisper', exe)
+  const repository = appFile('vendor', 'whisper', exe)
   return [packaged, repository].find((path) => path && existsSync(path)) ?? null
 }
 

@@ -8,12 +8,11 @@ const MARK = "Dispatch's command line"
 const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
 export function shim({ script, app }: Runs, system: NodeJS.Platform) {
-  const typescript = 'process.exit(process.features.typescript ? 0 : 1)'
   if (system === 'win32') {
     return [
       '@echo off',
       `rem ${MARK}, from Help > Install Command Line Tool.`,
-      `node -e "${typescript}" 2>nul || (echo dispatch needs Node 22.18 or newer, from https://nodejs.org 1>&2 & exit /b 3)`,
+      'where node >nul 2>nul || (echo dispatch needs Node, from https://nodejs.org 1>&2 & exit /b 3)',
       `node "${script}" %*`,
       '',
     ].join('\r\n')
@@ -21,7 +20,7 @@ export function shim({ script, app }: Runs, system: NodeJS.Platform) {
   return [
     '#!/bin/sh',
     `# ${MARK}, from Help → Install Command Line Tool.`,
-    ...(script ? [`if [ -f ${quoted(script)} ] && node -e '${typescript}' 2>/dev/null; then exec node ${quoted(script)} "$@"; fi`] : []),
+    ...(script ? [`if [ -f ${quoted(script)} ] && command -v node >/dev/null 2>&1; then exec node ${quoted(script)} "$@"; fi`] : []),
     `exec ${app.map(quoted).join(' ')} --cli "$@"`,
     '',
   ].join('\n')

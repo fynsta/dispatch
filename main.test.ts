@@ -547,7 +547,7 @@ describe('Shortcuts, Spotlight and Handoff', () => {
     await launch()
     fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool…').click()
     await vi.waitFor(() => expect(fake.dialog.showMessageBox).toHaveBeenCalled())
-    expect(vi.mocked(installCli).mock.calls[0][0]).toEqual({ script: join('/Applications/Dispatch.app/Contents/Resources/app', 'server', 'cli.ts'), app: [process.execPath] })
+    expect(vi.mocked(installCli).mock.calls[0][0]).toEqual({ script: join('/Applications/Dispatch.app/Contents/Resources/app', 'dist', 'cli', 'cli.js'), app: [process.execPath] })
     expect(fake.dialog.showMessageBox.mock.calls[0][0]).toMatchObject({ message: 'The dispatch command is installed in /home/me/.local/bin.', detail: '/home/me/.local/bin is not on your PATH. Add it to run dispatch in a terminal.' })
   })
 
@@ -558,7 +558,7 @@ describe('Shortcuts, Spotlight and Handoff', () => {
     await launch({ system: 'linux' })
     install()
     await vi.waitFor(() => expect(installCli).toHaveBeenCalledTimes(1))
-    expect(vi.mocked(installCli).mock.calls[0][0].script).toBe(join('/opt/Dispatch/resources/app.asar.unpacked', 'server', 'cli.ts'))
+    expect(vi.mocked(installCli).mock.calls[0][0].script).toBe(join('/opt/Dispatch/resources/app.asar.unpacked', 'dist', 'cli', 'cli.js'))
     process.env.APPIMAGE = '/home/me/Dispatch.AppImage'
     try {
       install()
