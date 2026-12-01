@@ -625,7 +625,7 @@ describe('feeds', () => {
     const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent === name)!
 
     fireEvent.contextMenu(document.querySelector('.feed-tree')!)
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'New folder…', 'Subscribe to a feed…', 'Feed settings…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Fetch now', 'New folder…', 'Subscribe to a feed…', 'Feed settings…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }))
     typeInPalette('Name of the new folder of feeds…', 'Reading')
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder of feeds…'), { key: 'Enter' })
@@ -634,7 +634,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'A Blog1', 'Plain']))
 
     fireEvent.contextMenu(row('A Blog'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Move to folder…', 'Fetch now', 'Show only what the feed sends', 'Change address…', 'Copy the feed’s address', 'Unsubscribe…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Fetch now', 'Rename…', 'Move to folder…', 'Show only what the feed sends', 'Change address…', 'Copy the feed’s address', 'Unsubscribe…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move to folder…' }))
     expect(paletteItems()).toEqual(['Reading'])
     fireEvent.click(palette().getByText('Reading'))
@@ -661,7 +661,10 @@ describe('feeds', () => {
     const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent?.startsWith(name))!
 
     fireEvent.contextMenu(row('Reading'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Delete'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Fetch now', 'Rename…', 'Delete'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch now' }))
+    await waitFor(() => expect(server.requests('POST refresh')[0]?.body).toEqual({ accountId: 'feeds', folder: 'folder:Reading' }))
+    fireEvent.contextMenu(row('Reading'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
     expect(screen.getByPlaceholderText('New name for Reading…')).toHaveValue('Reading')
     typeInPalette('New name for Reading…', 'Later')
@@ -759,7 +762,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread2', 'Starred', 'Reading1', 'Plain1', 'A Blog1']))
 
     fireEvent.contextMenu(row('Unread'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Fetch now'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Mark all read' }))
     await toasted('Marked 2 items in Unread read')
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'Reading', 'Plain', 'A Blog']))

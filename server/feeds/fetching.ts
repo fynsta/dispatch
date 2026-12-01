@@ -73,13 +73,13 @@ function save(feedId: string, items: Item[], read: (item: Item) => boolean = () 
   return saved
 }
 
-export type Fetched = { shown: number; edited: number }
+export type Fetched = { shown: number; edited: number; errorsChanged: number }
 
-const NOTHING: Fetched = { shown: 0, edited: 0 }
+const NOTHING: Fetched = { shown: 0, edited: 0, errorsChanged: 0 }
 
-const both = (a: Fetched, b: Fetched): Fetched => ({ shown: a.shown + b.shown, edited: a.edited + b.edited })
+const both = (a: Fetched, b: Fetched): Fetched => ({ shown: a.shown + b.shown, edited: a.edited + b.edited, errorsChanged: a.errorsChanged + b.errorsChanged })
 
-const anything = ({ shown, edited }: Fetched) => shown + edited > 0
+const anything = ({ shown, edited, errorsChanged }: Fetched) => shown + edited + errorsChanged > 0
 
 const byDate = (items: Item[]) => items.map((item, i) => ({ item, i })).sort((a, b) => (b.item.date && a.item.date ? b.item.date.localeCompare(a.item.date) : 0) || a.i - b.i).map((entry) => entry.item)
 
@@ -124,7 +124,7 @@ async function fetchFeed(id: string): Promise<Fetched> {
   })
   const iconDue = !feed.icon_checked || Date.parse(feed.icon_checked) + ICON_AGAIN <= Date.now()
   if ('read' in took && iconDue) await findIcon(id, took.read?.icon)
-  return saved
+  return { ...saved, errorsChanged: Number(feedOf(id)?.error !== feed.error) }
 }
 
 let timer: Loop | null = null

@@ -207,6 +207,27 @@ describe('following feeds', () => {
     }
   })
 
+  it('tells the window when a feed fails or works again with nothing new', async () => {
+    pages['/feed.xml'] = { body: rss(1), etag: '"1"' }
+    const { id } = await feedsFollowing.subscribe(`${base}/feed.xml`)
+    let told = 0
+    feedsFetching.start(() => told++)
+    try {
+      const later = (minutes) => Date.now() + minutes * 60_000
+      pages['/feed.xml'] = { status: 503, body: 'down' }
+      await feedsFetching.soon(id, later(3))
+      expect(told).toBe(1)
+      pages['/feed.xml'] = { body: rss(1), etag: '"1"' }
+      await feedsFetching.soon(id, later(6))
+      expect(store.list()[0].error).toBeNull()
+      expect(told).toBe(2)
+      await feedsFetching.soon(id, later(9))
+      expect(told).toBe(2)
+    } finally {
+      feedsFetching.stop()
+    }
+  })
+
   it('fetches a feed asked for twice at once only once', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     const { id } = await feedsFollowing.subscribe(`${base}/feed.xml`)
@@ -575,7 +596,7 @@ describe('feed items as messages', () => {
     const [three] = reading.page('INBOX').messages
     reading.markSeen([three.uid], true)
     pages['/feed.xml'] = { body: rss(3).replace('Post 3</title>', 'Post 3, corrected</title>').replace('Words of post 3', 'Words of post 3, put right') }
-    expect(await feedsFetching.refresh(feed.id)).toEqual({ shown: 0, edited: 1 })
+    expect(await feedsFetching.refresh(feed.id)).toEqual({ shown: 0, edited: 1, errorsChanged: 0 })
     const [now] = reading.page('INBOX').messages
     expect(now).toMatchObject({ uid: three.uid, subject: 'Post 3, corrected', snippet: 'Words of post 3, put right', seen: true, date: three.date })
     expect((await reading.message(three.uid)).html).toBe('<p>Words of post 3, put right</p>')
@@ -585,7 +606,7 @@ describe('feed items as messages', () => {
   it('counts the versions of an item its feed corrects', async () => {
     const version = () => reading.page('INBOX').messages[0].version
     expect(version()).toBe(0)
-    expect(await feedsFetching.refresh(feed.id)).toEqual({ shown: 0, edited: 0 })
+    expect(await feedsFetching.refresh(feed.id)).toEqual({ shown: 0, edited: 0, errorsChanged: 0 })
     expect(version()).toBe(0)
     pages['/feed.xml'] = { body: rss(3).replace('Words of post 3', 'Words of post 3, put right') }
     await feedsFetching.refresh(feed.id)

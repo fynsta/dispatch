@@ -54,10 +54,13 @@ export function feedActions({
 
   function feedMenu(path?: string): Command[] {
     const item = path ? feedAt(path) : undefined
-    const read = { id: 'menu:read', label: t('Mark all read'), group: '', run: () => markFeedRead(item?.path ?? 'INBOX') }
+    const shown = item?.path ?? 'INBOX'
+    const read = { id: 'menu:read', label: t('Mark all read'), group: '', run: () => markFeedRead(shown) }
+    const fetchNow = { id: 'menu:refresh', label: t('Fetch now'), group: '', run: () => fetchFeeds(shown) }
     if (!item)
       return [
         read,
+        fetchNow,
         { id: 'menu:new', label: t('New folder…'), group: '', run: newFeedFolder },
         { id: 'menu:subscribe', label: t('Subscribe to a feed…'), group: '', run: () => setOverlay({ name: 'subscribe' }) },
         { id: 'menu:manage', label: t('Feed settings…'), group: '', run: () => openSettings('feeds') },
@@ -65,15 +68,16 @@ export function feedActions({
     if (item.role === 'folder')
       return [
         read,
+        fetchNow,
         { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeedFolder(item.name) },
         { id: 'menu:delete', label: t('Delete'), group: '', danger: true, run: () => deleteFeedFolder(item.name) },
       ]
-    if (item.role) return [read]
+    if (item.role) return [read, fetchNow]
     return [
       read,
+      fetchNow,
       { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeed(item) },
       { id: 'menu:move', label: t('Move to folder…'), group: '', run: () => chooseFeedFolder(item) },
-      { id: 'menu:refresh', label: t('Fetch now'), group: '', run: () => fetchFeed(item) },
       articlesToggle(item, 'menu:articles', '', { label: t('Show whole articles') }, { label: t('Show only what the feed sends') }),
       { id: 'menu:address', label: t('Change address…'), group: '', run: () => changeFeedAddress(item) },
       ...(item.url ? [{ id: 'menu:copy', label: t('Copy the feed’s address'), group: '', run: () => void toClipboard(item.url!, t('Copied the feed’s address')) }] : []),
@@ -224,7 +228,7 @@ export function feedActions({
     })
   }
 
-  const fetchFeed = (feed: Folder) => void changeFeeds(() => call('POST /api/refresh', { accountId: FEEDS, folder: feed.path }))
+  const fetchFeeds = (path: string) => void changeFeeds(() => call('POST /api/refresh', { accountId: FEEDS, folder: path }))
 
   function confirmUnfollow(ids: string[]) {
     if (!ids.length) return
