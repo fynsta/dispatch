@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { emit } from '../../test/fake-backend'
+import { emit, FakeEvents } from '../../test/fake-backend'
 import { go, inbox, press, railItem, reading, sidebarRow, start, subjects, title } from '../../test/app'
 
 function withCalendar() {
@@ -54,6 +54,29 @@ describe('going back and ahead', () => {
     expect(inCalendar()).not.toBeNull()
 
     fireEvent.click(railItem(/^Mail/))
+    await waitFor(() => expect(title()).toBe('Sent'))
+    back()
+    await waitFor(() => expect(title()).toBe('Inbox'))
+  })
+
+  it('keeps a switch made before the last render’s effects ran', async () => {
+    await start(withCalendar())
+    await waitFor(() => expect(subjects()).toContain('Quarterly numbers'))
+    fireEvent.click(sidebarRow(/^Sent/))
+    await waitFor(() => expect(title()).toBe('Sent'))
+    go('c')
+    await waitFor(() => expect(inCalendar()).not.toBeNull())
+
+    // A slow machine lets a click in once React has drawn a render, before it runs that render's effects
+    await new Promise<void>((done) => {
+      const drawn = new MutationObserver(() => {
+        drawn.disconnect()
+        fireEvent.click(railItem(/^Mail/))
+        done()
+      })
+      drawn.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+      FakeEvents.current!.onmessage!({ data: JSON.stringify({ type: 'calendar' }) })
+    })
     await waitFor(() => expect(title()).toBe('Sent'))
     back()
     await waitFor(() => expect(title()).toBe('Inbox'))

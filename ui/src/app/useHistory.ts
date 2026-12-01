@@ -38,7 +38,7 @@ export function useHistory(homes: Partial<Record<SectionId, () => void>>) {
     const came = seen.current
     seen.current = section
     const switched = switching.current === section
-    switching.current = null
+    if (switched) switching.current = null
     const followed = came && came !== section && !switched ? came : undefined
     const open = shown?.reading && !shown.stale ? (shown.openThread?.messages[0].id ?? null) : null
     const here: Step = { section, place, search: searched[list].search, open }
