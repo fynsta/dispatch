@@ -43,6 +43,7 @@ export const TRACKING: Tracking[] = [
   { host: /(?:^|\.)outreach\.io$/, by: 'Outreach', pixel: /\/(?:api\/)?(?:t|o)\// },
   { host: /./, by: 'SendGrid', pixel: /^\/wf\/open\?upn=/, brandedClicks: /^\/ls\/click\?upn=/ },
   { host: /./, by: 'Oracle Responsys', pixel: /^\/ee\/v1\/open\?|^\/pub\/as\?_ri_=/, brandedClicks: /^\/pub\/cc\?_ri_=/ },
+  { host: /./, by: 'Evalanche', brandedClicks: /^\/goto\.php\?l=[\w.]+,u=/ },
 ]
 
 export const pixelOf = (host: string, path: string) => TRACKING.find((t) => t.pixel?.test(path) && t.host.test(host))?.by

@@ -562,6 +562,8 @@ describe('links that say one address and go to another', () => {
     it('leaves out a confirmed sender’s own click tracking', async () => {
       const parsed = await delivered('Shop <mail@crm.example.com>', ['dmarc=pass header.from=crm.example.com'])
       expect(deceptiveLinks(parsed, { account: gmail })).toEqual([])
+      const evalanche = await delivered('Career Services <careerservices@news.example.ch>', ['dmarc=pass header.from=news.example.ch'], '<a href="https://newsletter.example.ch/goto.php?l=uyk7y6.13m5idr,u=b56e,n=af08t">https://www.survey.example.com/c/abc</a>')
+      expect(deceptiveLinks(evalanche, { account: gmail })).toEqual([])
     })
 
     it('leaves out a confirmed sender naming itself', async () => {
