@@ -632,7 +632,7 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     const birthdays = sources.list().find((c) => c.name === 'Birthdays')
     expect(birthdays).toMatchObject({ source: 'acc', writable: false })
-    expect(calendars.between(now, now + 360 * 24 * HOUR).filter((o) => o.calendar === birthdays.id).map((o) => [o.summary, o.kind])).toEqual([['Lena Vogel', 'birthday']])
+    expect(calendars.between(now, now + 366 * 24 * HOUR).filter((o) => o.calendar === birthdays.id).map((o) => [o.summary, o.kind])).toEqual([['Lena Vogel', 'birthday']])
     records = []
     expect(await calendars.refreshBirthdays()).toBe(true)
     expect(sources.list().map((c) => c.name)).toEqual(['Work'])
