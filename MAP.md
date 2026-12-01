@@ -204,7 +204,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   list (`contactList.ts` filtering, sorting and searching it), the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
   `EditDetails.tsx`, `ContactFacts.tsx`, the details in the panel, and `DuplicateContacts.tsx`, the merge sheet).
 - `feeds/` (server): feeds. `store.ts` keeps feeds.db, `following.ts` follows a feed or an
-  OPML file's, `folders.ts` groups them, `spanning.ts` names the folders that span every feed (All feeds, Today…) for both sides, `fetching.ts` fetches each when due with its icon, `reading.ts` shows them as
+  OPML file's, `folders.ts` groups them, `spanning.ts` names the folders that span every feed (All feeds, Today…) for both sides, `fetching.ts` fetches each when due, `items.ts` saves their items and forgets old read ones, `icons.ts` finds feeds' and items' icons, `web.ts` asks the web as the feed reader, `reading.ts` shows them as
   messages, `source.ts` adds them to mail's sources (and says whether feeds are on), `rss.ts` reads feeds, `pages.ts` the
   feeds and icons a page names and its embeds, `opml.ts` reads and writes OPML, `article.ts` finds an item's article on its page, and `linkpreview.ts` says what a link in an item leads to while the pointer rests on it
   (`ui/src/mail/LinkTip.tsx`); mail's links are never loaded.

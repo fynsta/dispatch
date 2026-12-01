@@ -29,7 +29,7 @@ const feedSource: Source = {
   unreadUids: async (path) => reading.unreadUids(path),
   move: async (folder, items, to) => reading.move(folder, items, to),
   restore: async (move) => reading.restore(move),
-  refresh: (path = 'INBOX') => fetching.refreshIn(path),
+  refresh: (path = 'INBOX') => fetching.fetchPlace(path),
 }
 
 addSource(feedSource, () => isOn('feeds') && store.list().length > 0)

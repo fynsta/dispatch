@@ -5,7 +5,8 @@ import type { Res } from '../api/routes.js'
 import * as store from '../feeds/store.ts'
 import * as following from '../feeds/following.ts'
 import * as folders from '../feeds/folders.ts'
-import * as fetching from '../feeds/fetching.ts'
+import { fetchOpened } from '../feeds/fetching.ts'
+import { itemIcon, storedIcon } from '../feeds/icons.ts'
 import { preview } from '../feeds/linkpreview.ts'
 
 export function feedsRoutes(app: App, { broadcast }: Context) {
@@ -68,10 +69,10 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
     if (!icon) return res.status(404).end()
     inert(res).set('cache-control', 'private, max-age=86400').type(icon.type).send(icon.data)
   }
-  app.get('/api/feeds/:id/icon', (req, res) => sendIcon(res, fetching.icon(req.params.id)))
+  app.get('/api/feeds/:id/icon', (req, res) => sendIcon(res, storedIcon(req.params.id)))
 
   app.get('/api/feeds/items/:uid/icon', async (req, res) => {
-    sendIcon(res, await fetching.itemIcon(req.params.uid))
+    sendIcon(res, await itemIcon(req.params.uid))
   })
 
   app.get('/api/feeds/preview', async (req, res) => {
@@ -80,7 +81,7 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
 
   app.post('/api/feeds/open', (req, res) => {
     if (typeof req.body.path !== 'string') throw misfit()
-    fetching.soon(req.body.path).catch(() => {})
+    fetchOpened(req.body.path).catch(() => {})
     res.json({})
   })
 }

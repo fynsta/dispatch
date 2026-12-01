@@ -8,7 +8,10 @@ import { readFeed } from './rss.ts'
 import { feedLinks } from './pages.ts'
 import { readOpml, toOpml } from './opml.ts'
 import { t } from '../text/words.ts'
-import { dueAfter, findIcon, getFeed, saveFirst } from './fetching.ts'
+import { nextDue } from './fetching.ts'
+import { findIcon } from './icons.ts'
+import { saveWithNewestUnread } from './items.ts'
+import { getFeed } from './web.ts'
 import { folderNames, keepFolder } from './folders.ts'
 import { data, feedOf, FEEDS, inTransaction, list, type FeedRow } from './store.ts'
 import type { Feed, Imported, Offered } from '../api/feeds.js'
@@ -30,10 +33,10 @@ export async function subscribe(address: string, { title, unread = UNREAD_IN_NEW
       new Date().toISOString(),
       new Date().toISOString(),
       keepFolder(folder),
-      dueAfter(page.keep, feed.ttl),
+      nextDue(page.keep, feed.ttl),
       feed.ttl ?? null,
     )
-    saveFirst(id, feed.items, unread)
+    saveWithNewestUnread(id, feed.items, unread)
   })
   log.info('feeds: followed', { feed: id, items: feed.items.length })
   await findIcon(id, feed.icon)
@@ -44,8 +47,8 @@ export async function changeAddress(id: string, address: string) {
   if (!feedOf(id)) return
   const { feed, page, url } = await unfollowedFeedAt(address, id)
   inTransaction(() => {
-    fetched(data(), FEEDS, id, { set: { url, site_url: feed.siteUrl, etag: page.etag ?? null, last_modified: page.lastModified ?? null, gone: 0, due: dueAfter(page.keep, feed.ttl), ttl: feed.ttl ?? null } })
-    saveFirst(id, feed.items, UNREAD_IN_NEW_FEED)
+    fetched(data(), FEEDS, id, { set: { url, site_url: feed.siteUrl, etag: page.etag ?? null, last_modified: page.lastModified ?? null, gone: 0, due: nextDue(page.keep, feed.ttl), ttl: feed.ttl ?? null } })
+    saveWithNewestUnread(id, feed.items, UNREAD_IN_NEW_FEED)
   })
   log.info('feeds: address changed', { feed: id })
   await findIcon(id, feed.icon)

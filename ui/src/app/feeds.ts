@@ -41,6 +41,7 @@ export function feedActions({
     bodies: Bodies
   }) {
   const feedAt = (path: string) => folderAt(folders, { account: FEEDS, folder: path })
+  const nameOf = (id: string) => feedAt(id)?.name ?? t('the feed')
 
   async function changeFeeds<T>(work: () => Promise<T>, then: (result: T) => void = () => {}) {
     try {
@@ -54,28 +55,28 @@ export function feedActions({
 
   function feedMenu(path?: string): Command[] {
     const item = path ? feedAt(path) : undefined
-    const shown = item?.path ?? 'INBOX'
-    const read = { id: 'menu:read', label: t('Mark all read'), group: '', run: () => markFeedRead(shown) }
-    const fetchNow = { id: 'menu:refresh', label: t('Fetch now'), group: '', run: () => fetchFeeds(shown) }
-    if (!item)
-      return [
-        read,
-        fetchNow,
-        { id: 'menu:new', label: t('New folder…'), group: '', run: newFeedFolder },
-        { id: 'menu:subscribe', label: t('Subscribe to a feed…'), group: '', run: () => setOverlay({ name: 'subscribe' }) },
-        { id: 'menu:manage', label: t('Feed settings…'), group: '', run: () => openSettings('feeds') },
-      ]
+    const place = item?.path ?? 'INBOX'
+    return [
+      { id: 'menu:read', label: t('Mark all read'), group: '', run: () => markPlaceRead(place) },
+      { id: 'menu:refresh', label: t('Fetch now'), group: '', run: () => fetchPlace(place) },
+      ...(item ? menuOf(item) : allFeedsMenu()),
+    ]
+  }
+
+  const allFeedsMenu = (): Command[] => [
+    { id: 'menu:new', label: t('New folder…'), group: '', run: newFeedFolder },
+    { id: 'menu:subscribe', label: t('Subscribe to a feed…'), group: '', run: () => setOverlay({ name: 'subscribe' }) },
+    { id: 'menu:manage', label: t('Feed settings…'), group: '', run: () => openSettings('feeds') },
+  ]
+
+  function menuOf(item: Folder): Command[] {
     if (item.role === 'folder')
       return [
-        read,
-        fetchNow,
         { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeedFolder(item.name) },
         { id: 'menu:delete', label: t('Delete'), group: '', danger: true, run: () => deleteFeedFolder(item.name) },
       ]
-    if (item.role) return [read, fetchNow]
+    if (item.role) return []
     return [
-      read,
-      fetchNow,
       { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeed(item) },
       { id: 'menu:move', label: t('Move to folder…'), group: '', run: () => chooseFeedFolder(item) },
       articlesToggle(item, 'menu:articles', '', { label: t('Show whole articles') }, { label: t('Show only what the feed sends') }),
@@ -85,13 +86,12 @@ export function feedActions({
     ]
   }
 
-  const shownPath = () => (inFeeds && view.folder) || 'INBOX'
   const placeName = (path: string) => {
     const f = feedAt(path)
     return f ? feedName(f) : t('All feeds')
   }
 
-  function markFeedRead(path: string) {
+  function markPlaceRead(path: string) {
     const feed = placeName(path)
     void markAllRead(
       { notify, remember },
@@ -107,10 +107,11 @@ export function feedActions({
   function shownCommands(): Command[] {
     if (!inFeeds) return []
     const group = t('Feeds')
-    const shown = feedAt(shownPath())
+    const place = view.folder || 'INBOX'
+    const shown = feedAt(place)
     const feed = shown?.role ? undefined : shown
     return [
-      markReadCommand(placeName(shownPath()), group, () => markFeedRead(shownPath())),
+      markReadCommand(placeName(place), group, () => markPlaceRead(place)),
       ...(feed
         ? [
             articlesToggle(feed, 'feeds-articles', group, named('Show whole articles in {feed}', { feed: feed.name }), named('Show only what {feed} sends', { feed: feed.name })),
@@ -201,7 +202,7 @@ export function feedActions({
   function moveFeed(id: string, folder: string) {
     const feed = feedAt(id)
     const from = feed?.parent ? feedAt(feed.parent)?.name : undefined
-    const name = feed?.name ?? t('the feed')
+    const name = nameOf(id)
     void changeFeeds(
       () => call('PATCH /api/feeds/:id', { id }, { folder }),
       () => {
@@ -228,11 +229,11 @@ export function feedActions({
     })
   }
 
-  const fetchFeeds = (path: string) => void changeFeeds(() => call('POST /api/refresh', { accountId: FEEDS, folder: path }))
+  const fetchPlace = (path: string) => void changeFeeds(() => call('POST /api/refresh', { accountId: FEEDS, folder: path }))
 
   function confirmUnfollow(ids: string[]) {
     if (!ids.length) return
-    const name = feedAt(ids[0])?.name ?? t('the feed')
+    const name = nameOf(ids[0])
     setOverlay({
       name: 'confirm',
       title: ids.length > 1 ? t('Unsubscribe from {n} feeds?', { n: ids.length }) : t('Unsubscribe from {feed}?', { feed: name }),
@@ -250,17 +251,18 @@ export function feedActions({
     notify(t('Subscribed to {feed}', { feed: feed.title }))
   }
 
-  async function unfollow(ids: string[]) {
-    const names = ids.map((id) => feedAt(id)?.name ?? t('the feed'))
-    try {
-      for (const id of ids) await call('DELETE /api/feeds/:id', { id })
-    } catch (e) {
-      return failed(notify)(e)
-    }
-    if (!inFeeds) reload()
-    await refreshFolders().catch(() => {})
-    refreshUnread()
-    notify(ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: names[0] }))
+  function unfollow(ids: string[]) {
+    const name = nameOf(ids[0])
+    void changeFeeds(
+      async () => {
+        for (const id of ids) await call('DELETE /api/feeds/:id', { id })
+      },
+      () => {
+        if (!inFeeds) reload()
+        refreshUnread()
+        notify(ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: name }))
+      },
+    )
   }
 
   return { feedMenu, commands, moveFeed, showFollowed, confirmUnfollow }
