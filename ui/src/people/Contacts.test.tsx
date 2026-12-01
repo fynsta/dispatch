@@ -262,7 +262,7 @@ describe('groups', () => {
     const heading = await within(sidebar).findByRole('button', { name: 'Groups' })
     fireEvent.click(heading)
     expect(within(sidebar).queryByRole('button', { name: /^Board/ })).toBeNull()
-    expect(heading).toHaveTextContent('Groups2')
+    expect(heading).toHaveAccessibleDescription('2')
   })
 
   it('⇧⌘1 to ⇧⌘5 switch the list', async () => {
