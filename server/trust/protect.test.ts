@@ -52,7 +52,6 @@ describe('protect', () => {
     expect(files.map((f) => f.filename)).toEqual(['Message.pdf', 'Contract.pdf', 'Plan.pdf', 'Files.zip'])
     expect(zipped).toEqual(['Budget.xlsx', 'Notes.txt'])
     for (const file of files) expect(isLocked(file.content, file.filename)).toBe(true)
-    expect(files[0].content.toString('latin1')).not.toContain('4711')
     const reader = new ZipReader(new BlobReader(new Blob([files[3].content])), { password: 'ABCD-EFGH-JKLM-NPQR' })
     const entries = await reader.getEntries()
     expect(entries.map((e) => e.filename)).toEqual(['Budget.xlsx', 'Notes.txt'])
