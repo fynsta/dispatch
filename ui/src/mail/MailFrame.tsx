@@ -12,6 +12,7 @@ import { imagesOff } from './images'
 import type { Props } from './Reader'
 import { playersIn } from '../components/VideoPlayer'
 import videoPlayerStyle from '../styles/video-player.css?raw'
+import findMarksStyle from '../styles/find-marks.css?raw'
 import appFont from '@fontsource-variable/dm-sans/opsz.css?inline'
 
 export const frameStyle = (dark: boolean, size: number) => {
@@ -45,9 +46,7 @@ export const frameStyle = (dark: boolean, size: number) => {
   :where(button, input[type=submit], input[type=button], input[type=reset]) { border-color: ${link}; font-weight: 600; color: ${page}; background: ${link}; }
   /* Without scripts, a button no form takes does nothing, as the share and enlarge buttons Substack puts over images. */
   button:not(form button, [form]) { display: none; }
-  /* What ⌘F found, and the match gone to (findInPage.ts). */
-  ::highlight(find) { background-color: ${link}38; }
-  ::highlight(find-current) { background-color: ${link}80; }
+  ${findMarksStyle}
   ${quoteStyle(colours)}
   /* The mail a forward passes on (forwards.tsx), as styles/forwarded.css shows it in plain text. */
   .dispatch-forwarded { margin: 1.2em 0 0; border: 1px solid ${line}; border-radius: 8px; background: color-mix(in srgb, ${ink} 2.5%, ${page}); }

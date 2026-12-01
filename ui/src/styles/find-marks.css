@@ -1,0 +1,9 @@
+::highlight(find) {
+  color: #1c1a14;
+  background-color: #ffe58a;
+}
+
+::highlight(find-current) {
+  color: #1c1a14;
+  background-color: #ffa94d;
+}
