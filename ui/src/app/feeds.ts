@@ -258,7 +258,6 @@ export function feedActions({
         for (const id of ids) await call('DELETE /api/feeds/:id', { id })
       },
       () => {
-        if (!inFeeds) reload()
         refreshUnread()
         notify(ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: name }))
       },
