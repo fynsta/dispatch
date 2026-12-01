@@ -194,7 +194,7 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
 }
 
 async function ownFolder(account: Account, path: string, refusal: string) {
-  const folder = (await mailFolders.folders(account)).find((f) => f.path === path)
+  const folder = (await mailFolders.listFolders(account)).find((f) => f.path === path)
   if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: path }))
   if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role ?? '')) throw new Error(refusal)
 }

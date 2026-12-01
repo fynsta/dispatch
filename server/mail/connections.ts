@@ -1,6 +1,6 @@
 import { onForget, onSignedInAgain } from '../forget.ts'
 import * as reach from '../net/reach.ts'
-import { folderCache, graphMissing, notMail } from './folders.ts'
+import { folderCache, graphFailedAt, notMail } from './folders.ts'
 import { clients, disconnect, imap, logOut, type MailAccount } from './imap.ts'
 import { answered } from './changes.ts'
 import { forgetCorrespondents } from './correspondents.ts'
@@ -21,7 +21,7 @@ export async function reconnect(account: MailAccount) {
 
 export async function forget(id: string) {
   folderCache.delete(id)
-  graphMissing.delete(id)
+  graphFailedAt.delete(id)
   notMail.delete(id)
   forgetCorrespondents(id)
   unwatch(id)

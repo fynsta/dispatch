@@ -161,7 +161,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
       if (event.type === 'refused') {
         const account = findAccount(event.accountId)
         if (!account) return
-        if (event.relist) mailFolders.folders(account).catch(() => {})
+        if (event.relist) mailFolders.listFolders(account).catch(() => {})
         for (const path of event.folders) sync.soon(account, path, { heard: true })
         return
       }

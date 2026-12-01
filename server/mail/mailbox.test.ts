@@ -40,7 +40,7 @@ beforeEach(() => {
   standIn(sieve, { available: async () => null, script: async () => null, putActive: async () => {} })
   standIn(link, { serverRuns: () => false })
   standIn(folders, {
-    folders: async () => [
+    listFolders: async () => [
       { path: 'INBOX', role: 'inbox' },
       { path: 'Archive', role: 'archive' },
       { path: 'Trash', role: 'trash' },
@@ -411,7 +411,7 @@ describe('filters', () => {
   })
 
   it('adds an Outlook rule after the others', async () => {
-    vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Work', role: null }])
+    vi.mocked(folders.listFolders).mockResolvedValueOnce([{ path: 'Work', role: null }])
     routes['GET me/mailFolders/inbox'] = { id: 'in' }
     routes['GET me/mailFolders/archive'] = { id: 'ar' }
     routes['GET me/mailFolders'] = { value: [{ id: 'w', displayName: 'Work', childFolderCount: 0 }] }
@@ -601,7 +601,7 @@ describe('folders renamed or deleted', () => {
     const favorites = [{ account: a.id, folder: 'Work/Projects' }, { account: a.id, folder: 'Receipts' }, { account: other.id, folder: 'Work' }, { search: 'x' }, { role: 'sent' }]
     updateSettings({ sidebar: { hidden: false, collapsed: folded, folders: { [a.id]: ['Receipts', 'Work', 'Work/Projects'] }, favorites } })
     const { rules } = await mailbox.saveFilter(a, { when: { from: 'boss' }, then: { folder: 'Work/Projects' } })
-    vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Job/Projects', role: null }])
+    vi.mocked(folders.listFolders).mockResolvedValueOnce([{ path: 'Job/Projects', role: null }])
     await folderPaths.foldersChanged(a, [
       { from: 'Work', to: 'Job' },
       { from: 'Work/Projects', to: 'Job/Projects' },
@@ -625,7 +625,7 @@ describe('folders renamed or deleted', () => {
   it('keep the filters Dispatch runs for a Microsoft shared mailbox', async () => {
     const shared = account('microsoft', 'team@company.com', { via: 'me@company.com' })
     const { rules } = await mailbox.saveFilter(shared, { when: { from: 'boss' }, then: { folder: 'Receipts' } })
-    vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Bills', role: null }])
+    vi.mocked(folders.listFolders).mockResolvedValueOnce([{ path: 'Bills', role: null }])
     await folderPaths.foldersChanged(shared, [{ from: 'Receipts', to: 'Bills' }])
     expect(localRules()[shared.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Bills' } }])
   })

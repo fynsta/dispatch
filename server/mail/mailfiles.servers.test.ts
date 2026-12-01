@@ -94,7 +94,7 @@ describe('export and import against Dovecot', () => {
       'Accepted: Updated: Finalize Transwestern Presentations',
       'Cirque du Soleil - Dralion',
     ])
-    expect((await mailFolders.folders(account)).some((f) => f.path === 'enron/lokay-m/MLOKAY (Non-Privileged)/Personal')).toBe(true)
+    expect((await mailFolders.listFolders(account)).some((f) => f.path === 'enron/lokay-m/MLOKAY (Non-Privileged)/Personal')).toBe(true)
     expect(await importing('INBOX')).toEqual({ imported: 0, skipped: 71, failed: 0, folder: 'enron', shown: 'enron' })
     expect(await importing('Imported')).toMatchObject({ imported: 71, folder: 'Imported/enron' })
   }, 60_000)

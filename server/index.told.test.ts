@@ -210,7 +210,7 @@ async function next(stream, type) {
 describe('telling the windows', () => {
   beforeEach(() => {
     one = account('one@example.com')
-    mail.folders.mockResolvedValue([{ path: 'Work', name: 'Work', role: null, parent: null }])
+    mail.listFolders.mockResolvedValue([{ path: 'Work', name: 'Work', role: null, parent: null }])
     standIn(categories, { makeCategory: async () => {}, changeCategory: async () => {}, deleteCategory: async () => {} })
   })
 

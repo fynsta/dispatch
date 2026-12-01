@@ -1,7 +1,7 @@
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
-import { folders, knownFolders } from './folders.ts'
+import { knownFolders, listFolders } from './folders.ts'
 import { nameParts } from '../text/filenames.ts'
 import { about, opened, withConnection, type MailAccount } from './imap.ts'
 import type { FileMessage } from './mailfiles.ts'
@@ -72,7 +72,7 @@ export async function importInto(account: MailAccount, path: string, messages: A
       }
     }
   })
-  if (archive) await folders(account).catch((error) => log.warn('import: could not list the folders again', { ...about(account), error }))
+  if (archive) await listFolders(account).catch((error) => log.warn('import: could not list the folders again', { ...about(account), error }))
   log.info('import: done', { ...about(account), ...counts, archive: Boolean(archive) })
   const most = [...into].reduce((a, b) => (b[1] > a[1] ? b : a), ([archive, 0] as [string | undefined, number]))[0]
   return archive ? { ...counts, folder: archive, shown: most } : counts

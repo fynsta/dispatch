@@ -113,7 +113,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
         accounts,
         format,
         include,
-        reading: { folders: mailFolders.folders, sources: (account, path, options) => mailMessages.sources(account, path, undefined, options) },
+        reading: { folders: mailFolders.listFolders, sources: (account, path, options) => mailMessages.sources(account, path, undefined, options) },
         signal,
         onFolder: (account, path) => say({ folder: path, account: accountName(account) }),
         onMessages: (messages) => messages % 25 === 0 && say({ messages }),

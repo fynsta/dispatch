@@ -16,7 +16,7 @@ import { unsubscribe } from '../mail/unsubscribe.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
 import type { App, MoveTo } from '../api/mail.js'
-import * as mailFolders from '../mail/folders.ts'
+import * as folderEdits from '../mail/folderedits.ts'
 import * as categories from '../mail/categories.ts'
 import * as finding from '../mail/finding.ts'
 
@@ -65,7 +65,7 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
   })
 
   app.get('/api/folders/size', async (req, res) => {
-    res.json(await mailFolders.folderSize(getAccount(req.query.account), req.query.path))
+    res.json(await folderEdits.folderSize(getAccount(req.query.account), req.query.path))
   })
 
   app.post('/api/folders/delete', async (req, res) => {

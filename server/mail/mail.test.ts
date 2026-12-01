@@ -18,6 +18,7 @@ import * as pgp from '../trust/pgp.ts'
 import * as cachePages from './cachePages.ts'
 import * as mailConnections from './connections.ts'
 import * as mailFolders from './folders.ts'
+import * as folderEdits from './folderedits.ts'
 import * as mailImap from './imap.ts'
 import * as changes from './changes.ts'
 import * as finding from './finding.ts'
@@ -76,20 +77,20 @@ afterEach(async () => {
 describe('connecting', () => {
   it('uses TLS on port 993', async () => {
     const account = imapAccount()
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     expect(host.connections[0].options).toMatchObject({ host: 'imap.example.com', port: 993, secure: true, doSTARTTLS: undefined, logger: false })
   })
 
   it('logs in with the password', async () => {
-    await mailFolders.folders(imapAccount())
+    await mailFolders.listFolders(imapAccount())
     expect(host.connections[0].options.auth).toEqual({ user: 'me@example.com', pass: 'secret' })
-    await mailFolders.folders(imapAccount({ username: 'me' }))
+    await mailFolders.listFolders(imapAccount({ username: 'me' }))
     expect(host.connections[1].options.auth).toEqual({ user: 'me', pass: 'secret' })
   })
 
   it('logs in to Google with an access token', async () => {
     const account = gmailAccount()
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     expect(oauth.accessToken).toHaveBeenCalledWith(account)
     expect(gmail.connections[0].options.auth).toEqual({ user: 'me@gmail.com', accessToken: 'access-token' })
   })
@@ -109,7 +110,7 @@ describe('connecting', () => {
 
   it('makes one connection per account for requests at the same time', async () => {
     const account = imapAccount()
-    await Promise.all([mailFolders.folders(account), finding.unread(account), finding.page(account, 'INBOX')])
+    await Promise.all([mailFolders.listFolders(account), finding.unread(account), finding.page(account, 'INBOX')])
     await finding.unread(account)
     expect(host.connections).toHaveLength(1)
   })
@@ -132,7 +133,7 @@ describe('connecting', () => {
 
   it('forgets an account', async () => {
     const account = imapAccount()
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     await mailConnections.forget(account.id)
     expect(host.connections[0].loggedOut).toBe(true)
     await mailFolders.folderFor(account, 'sent')
@@ -150,7 +151,7 @@ describe('connection security', () => {
     ['localhost', 993, { secure: true, doSTARTTLS: undefined }],
   ])('%s:%i connects with %o', async (name, port, expected) => {
     const server = new FakeHost(name)
-    await mailFolders.folders(imapAccount({ imap: { host: name, port } }))
+    await mailFolders.listFolders(imapAccount({ imap: { host: name, port } }))
     expect(server.connections[0].options).toMatchObject(expected)
   })
 })
@@ -1050,7 +1051,7 @@ describe('watch', () => {
   it('logs out every connection when Dispatch quits', async () => {
     const account = imapAccount()
     mailWatch.watch(account, () => {})
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     await settle()
     expect(host.clients.size).toBe(2)
     await mailConnections.closeAll()
@@ -1176,7 +1177,7 @@ describe('folders', () => {
         { path: 'Gone', flags: ['\\NonExistent'] },
       ],
     })
-    expect(await mailFolders.folders(imapAccount())).toEqual([
+    expect(await mailFolders.listFolders(imapAccount())).toEqual([
       { path: 'INBOX', name: 'INBOX', role: 'inbox', parent: null },
       { path: 'Sent', name: 'Sent', role: 'sent', parent: null },
       { path: 'Drafts', name: 'Drafts', role: 'drafts', parent: null },
@@ -1228,11 +1229,11 @@ describe('folders', () => {
     const account = imapAccount()
     cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
     try {
-      await mailFolders.folders(account)
+      await mailFolders.listFolders(account)
       await mailConnections.forget(account.id)
       const listed = host.called('list').length
       expect(await mailFolders.folderFor(account, 'archive')).toBe('Archive')
-      expect((await mailFolders.folderTree(account)).list.map((f) => f.path)).toContain('Archive')
+      expect((await folderEdits.folderTree(account)).list.map((f) => f.path)).toContain('Archive')
       expect(host.called('list')).toHaveLength(listed)
     } finally {
       cache.close()
@@ -1243,7 +1244,7 @@ describe('folders', () => {
     host = new FakeHost('imap.example.com', {
       folders: [{ path: 'INBOX' }, { path: 'Projects' }, { path: 'Projects/Pitch Night' }, { path: 'Clients', flags: ['\\Noselect'] }, { path: 'Clients/Acme' }],
     })
-    expect((await mailFolders.folders(imapAccount())).map((f) => [f.path, f.parent])).toEqual([
+    expect((await mailFolders.listFolders(imapAccount())).map((f) => [f.path, f.parent])).toEqual([
       ['INBOX', null],
       ['Projects', null],
       ['Projects/Pitch Night', 'Projects'],
@@ -1252,7 +1253,7 @@ describe('folders', () => {
   })
 
   it('knows Gmail’s folders by their special use', async () => {
-    const folders = await mailFolders.folders(gmailAccount())
+    const folders = await mailFolders.listFolders(gmailAccount())
     expect(folders.map((f) => [f.name, f.role])).toEqual([
       ['INBOX', 'inbox'],
       ['All Mail', 'all'],
@@ -1269,10 +1270,10 @@ describe('folders', () => {
       folders: [...GMAIL_FOLDERS.filter((f) => f.path !== '[Gmail]'), { path: '[Gmail]', flags: ['\\HasChildren'] }, { path: '[Gmail]/Wichtig', flags: ['\\HasNoChildren', '\\Important'] }],
     })
     const account = gmailAccount()
-    const folders = await mailFolders.folders(account)
+    const folders = await mailFolders.listFolders(account)
     expect(folders.map((f) => f.path)).not.toContain('[Gmail]')
     expect(folders.find((f) => f.path === '[Gmail]/Wichtig').role).toBe('important')
-    expect(() => mailFolders.doomedFolders(account, { list: folders, delimiter: '/' }, '[Gmail]/Wichtig')).toThrow('stays as it is')
+    expect(() => folderEdits.foldersToDelete(account, { list: folders, delimiter: '/' }, '[Gmail]/Wichtig')).toThrow('stays as it is')
     expect(gmail.called('mailboxDelete')).toHaveLength(0)
   })
 
@@ -1309,7 +1310,7 @@ describe('whose a folder is', () => {
     host.namespaces = client.namespaces
     host.addFolder({ path: 'Shared/anna/Entwürfe' })
     host.rights = { 'Shared/anna/Entw&APw-rfe': 'lrs' }
-    const folders = await mailFolders.folders(imapAccount())
+    const folders = await mailFolders.listFolders(imapAccount())
     expect(folders.find((f) => f.path === 'Shared/anna/Entwürfe').rights).toBe('lrs')
   })
 })
@@ -1327,6 +1328,7 @@ describe('Outlook’s folders', () => {
   ]
   const MAIL = { 'me/mailFolders': [{ id: 'in', displayName: 'Posteingang', childFolderCount: 1 }, { id: 'v', displayName: 'Verlauf der Unterhaltung' }, { id: 'o', displayName: 'Postausgang' }], 'me/mailFolders/in/childFolders': [{ id: 'n', displayName: 'Newsletters' }] }
   let graphFolders
+  let wellKnown
   let refuse
   const asked = vi.fn()
 
@@ -1339,13 +1341,14 @@ describe('Outlook’s folders', () => {
   beforeEach(() => {
     host = new FakeHost('outlook.office365.com', { folders: OUTLOOK })
     graphFolders = structuredClone(MAIL)
+    wellKnown = { inbox: 'in', conversationhistory: 'v', outbox: 'o', scheduled: 's' }
     refuse = false
     asked.mockClear()
     vi.stubGlobal('fetch', async (url) => {
       const path = new URL(url).pathname.replace('/v1.0/', '')
       asked(path)
       if (refuse) return new Response(JSON.stringify({ error: { message: 'Access is denied.' } }), { status: 403 })
-      const builtIn = { inbox: 'in', conversationhistory: 'v', outbox: 'o', scheduled: 's' }[path.replace('me/mailFolders/', '')]
+      const builtIn = wellKnown[path.replace('me/mailFolders/', '')]
       if (builtIn) return Response.json({ id: builtIn })
       if (/^me\/mailFolders\/[a-z]+$/.test(path)) return new Response(JSON.stringify({ error: { message: 'Not found.' } }), { status: 404 })
       return Response.json({ value: graphFolders[path] ?? [] })
@@ -1355,15 +1358,15 @@ describe('Outlook’s folders', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows only the folders Graph lists as mail', async () => {
-    expect((await mailFolders.folders(outlookAccount())).map((f) => f.path)).toEqual(['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash', 'INBOX/Newsletters', 'Verlauf der Unterhaltung'])
+    expect((await mailFolders.listFolders(outlookAccount())).map((f) => f.path)).toEqual(['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash', 'INBOX/Newsletters', 'Verlauf der Unterhaltung'])
   })
 
   it('gives Outlook’s own folders a role', async () => {
     const account = outlookAccount()
-    const folders = await mailFolders.folders(account)
+    const folders = await mailFolders.listFolders(account)
     expect(folders.find((f) => f.path === 'Verlauf der Unterhaltung').role).toBe('history')
     expect(folders.find((f) => f.path === 'INBOX/Newsletters').role).toBeNull()
-    expect(() => mailFolders.doomedFolders(account, { list: folders, delimiter: '/' }, 'Verlauf der Unterhaltung')).toThrow('stays as it is')
+    expect(() => folderEdits.foldersToDelete(account, { list: folders, delimiter: '/' }, 'Verlauf der Unterhaltung')).toThrow('stays as it is')
   })
 
   it('snoozes into Outlook’s Scheduled folder, not a Snoozed one', async () => {
@@ -1371,35 +1374,54 @@ describe('Outlook’s folders', () => {
     host.addFolder({ path: 'Erneut erinnern aktiviert' })
     host.addFolder({ path: 'Snoozed' })
     graphFolders['me/mailFolders'].push({ id: 's', displayName: 'Erneut erinnern aktiviert' }, { id: 'z', displayName: 'Snoozed' })
-    const folders = await mailFolders.folders(account)
+    const folders = await mailFolders.listFolders(account)
     expect(folders.filter((f) => f.role === 'snoozed').map((f) => f.path)).toEqual(['Erneut erinnern aktiviert'])
     expect(folders.find((f) => f.path === 'Snoozed').role).toBeNull()
+    expect(await mailFolders.folderFor(account, 'snoozed')).toBe('Erneut erinnern aktiviert')
+  })
+
+  it('takes Graph’s word for which archive folder is Outlook’s', async () => {
+    host = new FakeHost('outlook.office365.com', { folders: [{ path: 'INBOX', specialUse: '\\Inbox' }, { path: 'Archive' }, { path: 'Archiv' }] })
+    graphFolders['me/mailFolders'].push({ id: 'a', displayName: 'Archive' }, { id: 'b', displayName: 'Archiv' })
+    wellKnown.archive = 'b'
+    const folders = await mailFolders.listFolders(outlookAccount())
+    expect(folders.filter((f) => f.path.startsWith('Archiv')).map((f) => [f.path, f.builtIn, f.role])).toEqual([
+      ['Archive', undefined, null],
+      ['Archiv', 'archive', 'archive'],
+    ])
+  })
+
+  it('snoozes into Outlook’s Scheduled folder while Graph refuses', async () => {
+    refuse = true
+    const account = outlookAccount()
+    host.addFolder({ path: 'Snoozed' })
+    host.addFolder({ path: 'Erneut erinnern aktiviert' })
     expect(await mailFolders.folderFor(account, 'snoozed')).toBe('Erneut erinnern aktiviert')
   })
 
   it('says why the server won’t delete a folder with hidden folders', async () => {
     const account = outlookAccount()
     host.refuseDelete = 'The mailbox has inferiors.'
-    await expect(mailFolders.deleteFoldersOnServer(account, ['INBOX/Newsletters'])).rejects.toThrow('me@northwind.test’s server won’t delete INBOX/Newsletters: it holds folders the server doesn’t show.')
+    await expect(folderEdits.deleteFoldersOnServer(account, ['INBOX/Newsletters'])).rejects.toThrow('me@northwind.test’s server won’t delete INBOX/Newsletters: it holds folders the server doesn’t show.')
   })
 
   it('shows them all while Graph refuses, and does not ask again at once', async () => {
     refuse = true
     const account = outlookAccount()
-    expect(await mailFolders.folders(account)).toHaveLength(OUTLOOK.length)
+    expect(await mailFolders.listFolders(account)).toHaveLength(OUTLOOK.length)
     const times = asked.mock.calls.length
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     expect(asked.mock.calls.length).toBe(times)
   })
 
   it('asks Graph again for a folder it hasn’t seen', async () => {
     const account = outlookAccount()
-    await mailFolders.folders(account)
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
+    await mailFolders.listFolders(account)
     const times = asked.mock.calls.length
     host.addFolder({ path: 'Projects' })
     graphFolders['me/mailFolders'].push({ id: 'p', displayName: 'Projects' })
-    expect((await mailFolders.folders(account)).map((f) => f.path)).toContain('Projects')
+    expect((await mailFolders.listFolders(account)).map((f) => f.path)).toContain('Projects')
     expect(asked.mock.calls.length).toBeGreaterThan(times)
   })
 })
@@ -1408,7 +1430,7 @@ describe('Exchange’s own folders', () => {
   const folder = (name, parent = null, role = null) => ({ path: parent ? `${parent}/${name}` : name, name, role, parent })
 
   it('are marked by Graph’s names for them', () => {
-    const shown = mailFolders.exchangeOwn([
+    const shown = mailFolders.exchangeOwnByName([
       folder('INBOX', null, 'inbox'),
       folder('Gesendete Elemente', null, 'sent'),
       folder('Gelöschte Elemente', null, 'trash'),
@@ -1424,9 +1446,9 @@ describe('Exchange’s own folders', () => {
       ['INBOX', undefined, 'inbox'],
       ['Gesendete Elemente', 'sentitems', 'sent'],
       ['Gelöschte Elemente', 'deleteditems', 'trash'],
-      ['Archiv', 'archive', 'archive'],
-      ['Verlauf der Unterhaltung', 'conversationhistory', 'history'],
-      ['Erneut erinnern aktiviert', 'scheduled', 'snoozed'],
+      ['Archiv', 'archive', null],
+      ['Verlauf der Unterhaltung', 'conversationhistory', null],
+      ['Erneut erinnern aktiviert', 'scheduled', null],
       ['Synchronisierungsprobleme', 'syncissues', null],
       ['Konflikte', 'conflicts', null],
       ['Konflikte', undefined, null],
@@ -1437,18 +1459,36 @@ describe('Exchange’s own folders', () => {
   it('are named so where the server greets as Exchange', async () => {
     const folders = [{ path: 'INBOX', specialUse: '\\Inbox' }, { path: 'Gesendete Elemente', specialUse: '\\Sent' }, { path: 'Unterhaltungsverlauf' }, { path: 'Archiv' }]
     host = new FakeHost('imap.example.com', { folders, greeting: 'The Microsoft Exchange IMAP4 service is ready. [TQBOADIAUABSADAA]' })
-    expect((await mailFolders.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
+    expect((await mailFolders.listFolders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
       ['INBOX', undefined, 'inbox'],
       ['Gesendete Elemente', 'sentitems', 'sent'],
       ['Unterhaltungsverlauf', 'conversationhistory', 'history'],
       ['Archiv', 'archive', 'archive'],
     ])
     host = new FakeHost('imap.example.com', { folders, greeting: 'Dovecot ready.' })
-    expect((await mailFolders.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
+    expect((await mailFolders.listFolders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
       ['INBOX', undefined, 'inbox'],
       ['Gesendete Elemente', undefined, 'sent'],
       ['Unterhaltungsverlauf', undefined, null],
       ['Archiv', undefined, null],
+    ])
+  })
+
+  it('take only a role no other folder has', async () => {
+    const greeting = 'The Microsoft Exchange IMAP4 service is ready.'
+    const roles = async (folders) => {
+      host = new FakeHost('imap.example.com', { folders, greeting })
+      return (await mailFolders.listFolders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])
+    }
+    expect(await roles([{ path: 'INBOX', specialUse: '\\Inbox' }, { path: 'Archiv' }, { path: 'Archive', specialUse: '\\Archive' }])).toEqual([
+      ['INBOX', undefined, 'inbox'],
+      ['Archiv', undefined, null],
+      ['Archive', 'archive', 'archive'],
+    ])
+    expect(await roles([{ path: 'INBOX', specialUse: '\\Inbox' }, { path: 'Archiv' }, { path: 'Archive' }])).toEqual([
+      ['INBOX', undefined, 'inbox'],
+      ['Archiv', 'archive', 'archive'],
+      ['Archive', undefined, null],
     ])
   })
 
@@ -1460,12 +1500,12 @@ describe('Exchange’s own folders', () => {
 })
 
 describe('folders of the user’s own', () => {
-  const paths = async (account) => (await mailFolders.folders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
+  const paths = async (account) => (await mailFolders.listFolders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
 
-  const treeOf = (account) => mailFolders.folderTree(account)
-  const newPath = async (account, name, parent = null) => mailFolders.newFolder(account, await treeOf(account), name, parent).path
-  const renamed = async (account, path, change) => mailFolders.renamedFolder(account, await treeOf(account), path, change)
-  const doomed = async (account, path) => mailFolders.doomedFolders(account, await treeOf(account), path)
+  const treeOf = (account) => folderEdits.folderTree(account)
+  const newPath = async (account, name, parent = null) => folderEdits.newFolder(account, await treeOf(account), name, parent).path
+  const renamed = async (account, path, change) => folderEdits.renamedFolder(account, await treeOf(account), path, change)
+  const doomed = async (account, path) => folderEdits.foldersToDelete(account, await treeOf(account), path)
 
   it('makes one at the top, or in another', async () => {
     const account = imapAccount()
@@ -1473,8 +1513,8 @@ describe('folders of the user’s own', () => {
     expect(await newPath(account, '  Projects ')).toBe('Projects')
     expect(await newPath(account, 'Acme', 'Clients')).toBe('Clients/Acme')
     expect(await newPath(account, 'Receipts', 'INBOX')).toBe('INBOX/Receipts')
-    await mailFolders.makeFolderOnServer(account, 'Clients/Acme')
-    expect((await mailFolders.folders(account)).find((f) => f.path === 'Clients/Acme')).toMatchObject({ name: 'Acme', parent: 'Clients', role: null })
+    await folderEdits.makeFolderOnServer(account, 'Clients/Acme')
+    expect((await mailFolders.listFolders(account)).find((f) => f.path === 'Clients/Acme')).toMatchObject({ name: 'Acme', parent: 'Clients', role: null })
   })
 
   it('refuses a name that is empty, has the delimiter or is taken', async () => {
@@ -1490,16 +1530,16 @@ describe('folders of the user’s own', () => {
   it('refuses the names Gmail would', () => {
     const gmail = { id: 'g', kind: 'google', email: 'me@gmail.com' }
     const tree = { list: [{ path: 'Work', name: 'Work', role: null, parent: null }], delimiter: '/' }
-    expect(mailFolders.newFolder(gmail, tree, 'Two\twords').path).toBe('Two words')
-    expect(() => mailFolders.newFolder(gmail, tree, 'Two  words')).toThrow('A Gmail label can’t have two spaces in a row.')
-    expect(() => mailFolders.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('two spaces in a row')
-    expect(mailFolders.newFolder(gmail, tree, 'x'.repeat(225)).path).toHaveLength(225)
-    expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
-    expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')
-    expect(mailFolders.newFolder(gmail, tree, 'ä'.repeat(127)).path).toHaveLength(127)
-    expect(() => mailFolders.newFolder(gmail, tree, 'ä'.repeat(128))).toThrow('up to 225 characters')
-    expect(() => mailFolders.newFolder(gmail, tree, '😀'.repeat(64))).toThrow('up to 225 characters')
-    expect(mailFolders.newFolder(imapAccount(), tree, 'Two  words').path).toBe('Two  words')
+    expect(folderEdits.newFolder(gmail, tree, 'Two\twords').path).toBe('Two words')
+    expect(() => folderEdits.newFolder(gmail, tree, 'Two  words')).toThrow('A Gmail label can’t have two spaces in a row.')
+    expect(() => folderEdits.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('two spaces in a row')
+    expect(folderEdits.newFolder(gmail, tree, 'x'.repeat(225)).path).toHaveLength(225)
+    expect(() => folderEdits.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
+    expect(() => folderEdits.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')
+    expect(folderEdits.newFolder(gmail, tree, 'ä'.repeat(127)).path).toHaveLength(127)
+    expect(() => folderEdits.newFolder(gmail, tree, 'ä'.repeat(128))).toThrow('up to 225 characters')
+    expect(() => folderEdits.newFolder(gmail, tree, '😀'.repeat(64))).toThrow('up to 225 characters')
+    expect(folderEdits.newFolder(imapAccount(), tree, 'Two  words').path).toBe('Two  words')
   })
 
   it('renames one with the folders in it', async () => {
@@ -1514,7 +1554,7 @@ describe('folders of the user’s own', () => {
         { from: 'Clients/Acme', to: 'Customers/Acme' },
       ],
     })
-    await mailFolders.renameFolderOnServer(account, 'Clients', 'Customers')
+    await folderEdits.renameFolderOnServer(account, 'Clients', 'Customers')
     expect(await paths(account)).toEqual(['Customers', 'Customers/Acme'])
     expect(host.messages('Customers/Acme')).toHaveLength(1)
   })
@@ -1547,12 +1587,12 @@ describe('folders of the user’s own', () => {
     host.add('Clients', [{ subject: 'One' }, { subject: 'Two' }])
     host.add('Clients/Acme', { subject: 'Three' })
     host.add('Trash', { subject: 'Four' })
-    expect(await mailFolders.folderSize(account, 'Clients')).toEqual({ folders: 2, messages: 3 })
-    expect(await mailFolders.folderSize(account, 'Trash')).toEqual({ folders: 1, messages: 1 })
-    await expect(mailFolders.folderSize(account, 'INBOX')).rejects.toThrow('is one of the folders')
+    expect(await folderEdits.folderSize(account, 'Clients')).toEqual({ folders: 2, messages: 3 })
+    expect(await folderEdits.folderSize(account, 'Trash')).toEqual({ folders: 1, messages: 1 })
+    await expect(folderEdits.folderSize(account, 'INBOX')).rejects.toThrow('is one of the folders')
     const taken = await doomed(account, 'Clients')
     expect(taken).toEqual(['Clients/Acme', 'Clients'])
-    await mailFolders.deleteFoldersOnServer(account, taken)
+    await folderEdits.deleteFoldersOnServer(account, taken)
     expect(await paths(account)).toEqual(['Clientele'])
     await expect(doomed(account, 'Trash')).rejects.toThrow('Trash is one of the folders')
   })
@@ -1562,11 +1602,11 @@ describe('folders of the user’s own', () => {
     gmail.addFolder({ path: 'Work' })
     gmail.addFolder({ path: 'Work/Projects' })
     expect((await renamed(account, 'Work', { name: 'Job' })).path).toBe('Job')
-    await mailFolders.renameFolderOnServer(account, 'Work', 'Job')
+    await folderEdits.renameFolderOnServer(account, 'Work', 'Job')
     expect(gmail.mailboxes.has('Job/Projects')).toBe(true)
     await expect(renamed(account, '[Gmail]/All Mail', { name: 'Everything' })).rejects.toThrow('is one of the folders')
     await expect(newPath(account, 'Receipts', 'INBOX')).rejects.toThrow('Folders can’t go in the inbox here.')
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     expect(await doomed(account, 'Job')).toEqual(['Job/Projects', 'Job'])
   })
 })

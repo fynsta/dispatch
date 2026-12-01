@@ -6,6 +6,7 @@ import * as connections from './connections.ts'
 import * as finding from './finding.ts'
 import * as imap from './imap.ts'
 import * as mailFolders from './folders.ts'
+import * as folderEdits from './folderedits.ts'
 import * as mailMessages from './messages.ts'
 import * as drafts from './drafts.ts'
 import * as correspondents from './correspondents.ts'
@@ -45,7 +46,7 @@ describe('mail against Dovecot', () => {
   })
 
   it('lists the folders with their roles', async () => {
-    const folders = await mailFolders.folders(account)
+    const folders = await mailFolders.listFolders(account)
     expect(Object.fromEntries(folders.map((f) => [f.path, f.role]))).toEqual({
       INBOX: 'inbox',
       Sent: 'sent',
@@ -214,7 +215,7 @@ describe('mail against Dovecot', () => {
     const kept = await put('INBOX', { subject: 'Keep me' })
     const gone = [await put('Trash', { subject: 'Rubbish' }), await put('Trash', { subject: 'More rubbish' })]
     await listed('Trash')
-    const { messages } = await mailFolders.folderSize(account, 'Trash')
+    const { messages } = await folderEdits.folderSize(account, 'Trash')
     expect(messages).toBeGreaterThanOrEqual(2)
     expect(await changes.emptyFolder(account, 'Trash')).toBe(messages)
     for (const uid of gone) expect(await flagsOf('Trash', uid)).toBeNull()
@@ -304,7 +305,7 @@ describe('folders others share, against Dovecot', () => {
       await share('INBOX', 'lrswite')
       const prefix = `Shared/${owner.email}`
       await connections.forget(account.id)
-      const shared = (await mailFolders.folders(account)).filter((f) => f.path.startsWith(prefix))
+      const shared = (await mailFolders.listFolders(account)).filter((f) => f.path.startsWith(prefix))
       const letters = (rights) => [...rights].sort().join('')
       expect(shared.map(({ path, role, parent, shared, rights }) => ({ path, role, parent, shared, rights: letters(rights) }))).toEqual(
         expect.arrayContaining([
@@ -314,7 +315,7 @@ describe('folders others share, against Dovecot', () => {
           { path: `${prefix}/Sent`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: 'sent' }, rights: 'lr' },
         ]),
       )
-      expect((await mailFolders.folders(account)).filter((f) => f.role === 'sent').map((f) => f.path)).toEqual(['Sent'])
+      expect((await mailFolders.listFolders(account)).filter((f) => f.role === 'sent').map((f) => f.path)).toEqual(['Sent'])
     } finally {
       await theirs.logout()
     }

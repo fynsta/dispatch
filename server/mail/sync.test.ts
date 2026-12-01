@@ -86,7 +86,7 @@ describe('drafts', () => {
   it('keeps what is in Drafts as a draft though the host gives no \\Draft flag', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
     host.add('Drafts', { subject: 'Re: Your flat', flags: ['\\Seen'] })
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     await sync.soon(account, 'Drafts')
     expect(cache.kept(account.id, 'Drafts', 1).draft).toBe(true)
     vi.advanceTimersByTime(61 * 60_000)
@@ -97,7 +97,7 @@ describe('drafts', () => {
 
   it('brings back one taken out of the copy alone', async () => {
     host.add('Drafts', { subject: 'Re: Your flat', flags: ['\\Draft'] })
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     await sync.soon(account, 'Drafts')
     cache.remove(account.id, 'Drafts', [1])
     await sync.soon(account, 'Drafts')
@@ -522,7 +522,7 @@ describe('what the user does while a folder syncs', () => {
 
   beforeEach(async () => {
     gates = []
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     host.add('INBOX', [{ subject: 'Hi' }, { subject: 'Again' }])
     host.add('Archive', { subject: 'Filed' })
     await Promise.all(['INBOX', 'Archive', 'Trash'].map((path) => sync.soon(account, path)))

@@ -141,7 +141,7 @@ describe('the outbox against Dovecot', () => {
     await outbox.move(account, 'INBOX', [{ uid: invoice.uid, messageId: invoice.messageId }], { path: inside })
     const renamed = await outbox.renameFolder(account, made, { name: 'Customers' })
     const acme = renamed.moved.find((m) => m.from === inside).to
-    expect((await mailFolders.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining([renamed.path, acme]))
+    expect((await mailFolders.listFolders(account)).map((f) => f.path)).toEqual(expect.arrayContaining([renamed.path, acme]))
     expect(cachePages.page(account.id, acme, 0, 50).map((m) => m.subject)).toEqual(['Invoice'])
     expect(await folders()).toEqual([])
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Make the folder “Clients”', 'Make the folder “Acme”', 'Move “Invoice” to Acme', 'Rename “Clients” to “Customers”'])
@@ -187,7 +187,7 @@ describe('the outbox against Dovecot', () => {
     const newsletter = inbox().find((m) => m.subject === 'Newsletter')
     await fresh()
     await client.mailboxCreate('Old')
-    await mailFolders.folders(account)
+    await mailFolders.listFolders(account)
     proxy.cut()
     await expect(connections.reconnect(account)).rejects.toThrow()
     await outbox.renameFolder(account, 'Old', { name: 'Taken' })

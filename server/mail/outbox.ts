@@ -4,8 +4,10 @@ import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
 import { data, database, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
-import { holdFolders, type Tree } from './folders.ts'
-import { within } from './foldernames.ts'
+import { holdFolders } from './folders.ts'
+import * as folderEdits from './folderedits.ts'
+import type { Tree } from './folderedits.ts'
+import { placeOf, within } from './foldernames.ts'
 import { logOut } from './imap.ts'
 import { labelsAreFolders, providerOf } from './providers.ts'
 import * as gmailCopy from './gmail-copy.ts'
@@ -243,13 +245,13 @@ export async function colorFolder(account: Account, path: string, given: unknown
 export const folderColors = async (account: Account): Promise<Record<string, string | null>> => ({ ...(await folderPaths.folderColors(account)), ...colors(account.id) })
 
 export async function snoozeFolder(account: Account): Promise<string> {
-  return (await mailFolders.folderFor(account, 'snoozed')) || make(account, (tree) => ({ ...mailFolders.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }))
+  return (await mailFolders.folderFor(account, 'snoozed')) || make(account, (tree) => ({ ...folderEdits.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }))
 }
 
-export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => mailFolders.newFolder(account, tree, name, parent))
+export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => folderEdits.newFolder(account, tree, name, parent))
 
 async function make(account: Account, folderIn: (tree: Tree) => Folder) {
-  const tree = await mailFolders.folderTree(account)
+  const tree = await folderEdits.folderTree(account)
   const made = folderIn(tree)
   keep(() => {
     mailFolders.keepFolders(account, [...tree.list, made])
@@ -259,8 +261,8 @@ async function make(account: Account, folderIn: (tree: Tree) => Folder) {
 }
 
 export async function renameFolder(account: Account, path: string, change: { name?: string; parent?: string | null }) {
-  const tree = await mailFolders.folderTree(account)
-  const renamed = mailFolders.renamedFolder(account, tree, path, change)
+  const tree = await folderEdits.folderTree(account)
+  const renamed = folderEdits.renamedFolder(account, tree, path, change)
   if (renamed.path === path) return { path, moved: [] }
   keep(() => {
     cache.renameFolder(account.id, path, renamed.path, tree.delimiter)
@@ -272,8 +274,8 @@ export async function renameFolder(account: Account, path: string, change: { nam
 }
 
 export async function deleteFolder(account: Account, path: string) {
-  const tree = await mailFolders.folderTree(account)
-  const paths: string[] = mailFolders.doomedFolders(account, tree, path)
+  const tree = await folderEdits.folderTree(account)
+  const paths: string[] = folderEdits.foldersToDelete(account, tree, path)
   keep(() => {
     for (const p of paths) cache.dropFolder(account.id, p)
     mailFolders.keepFolders(account, tree.list.filter((f: Folder) => !paths.includes(f.path)))
@@ -340,7 +342,7 @@ function putBackInCopy(action: Action) {
     if (action.kind === 'delete') mailFolders.keepFolders(account, [...list, ...action.folders])
     if (action.kind === 'rename') {
       const delimiter = mailFolders.delimiterOf(accountId)
-      const back = { path: action.from, ...mailFolders.placeOf(action.from, delimiter) }
+      const back = { path: action.from, ...placeOf(action.from, delimiter) }
       cache.renameFolder(accountId, action.to, action.from, delimiter)
       mailFolders.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
     }
@@ -531,13 +533,13 @@ async function replay(account: Account, action: Action) {
     for (const m of messages) settle(account.id, to, m.stand, restored.find((r: { was: number; uid?: number | null }) => r.was === m.was)?.uid ?? null)
     void junkReport.reportMoved(account, from, to, messages.map((m) => m.messageId))
   } else if (action.kind === 'make') {
-    await mailFolders.makeFolderOnServer(account, action.path)
+    await folderEdits.makeFolderOnServer(account, action.path)
   } else if (action.kind === 'rename') {
-    await mailFolders.renameFolderOnServer(account, action.from, action.to)
-    await mailFolders.folders(account)
+    await folderEdits.renameFolderOnServer(account, action.from, action.to)
+    await mailFolders.listFolders(account)
     emit({ type: 'folders', accountId: account.id, moved: action.moved })
   } else if (action.kind === 'delete') {
-    await mailFolders.deleteFoldersOnServer(account, action.paths)
+    await folderEdits.deleteFoldersOnServer(account, action.paths)
     emit({ type: 'folders', accountId: account.id, moved: action.paths.map((from) => ({ from, to: null })) })
   }
 }

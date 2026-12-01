@@ -15,6 +15,7 @@ import * as correspondents from '../server/mail/correspondents.ts'
 import * as drafts from '../server/mail/drafts.ts'
 import * as finding from '../server/mail/finding.ts'
 import * as folders from '../server/mail/folders.ts'
+import * as folderEdits from '../server/mail/folderedits.ts'
 import * as imap from '../server/mail/imap.ts'
 import * as messages from '../server/mail/messages.ts'
 import * as schedule from '../server/mail/schedule.ts'
@@ -28,14 +29,14 @@ import { standIn } from './stand-in.ts'
 export const mocks = (() => {
   const { fn } = vi
   const search = fn(async () => [])
-  const folders = fn(async () => [])
+  const listFolders = fn(async () => [])
   return {
     mail: {
       watch: fn(),
       forget: fn(async () => {}),
       verify: fn(async () => {}),
-      folders,
-      shownFolders: fn((account) => folders(account)),
+      listFolders,
+      shownFolders: fn((account) => listFolders(account)),
       onFoldersChanged: fn(),
       page: fn(async () => ({ messages: [], next: null })),
       search,
@@ -63,7 +64,7 @@ export const mocks = (() => {
       noFolder: fn((account, role) => new Error(`${account.email} has no ${role} folder.`)),
       uidFor: fn(async () => null),
       connection: fn(async () => ({ status: async () => null, logout: async () => {} })),
-      folderTree: fn(async (account) => ({ list: await mocks.mail.folders(account), delimiter: '/' })),
+      folderTree: fn(async (account) => ({ list: await mocks.mail.listFolders(account), delimiter: '/' })),
       keptFolders: fn(() => []),
       keepFolders: fn(),
       newFolder: fn((account, tree, name, parent = null) => ({ path: [parent, name].filter(Boolean).join('/'), name, role: null, parent })),
@@ -71,7 +72,7 @@ export const mocks = (() => {
         const to = [parent === undefined ? path.split('/').slice(0, -1).join('/') : parent, name ?? path.split('/').at(-1)].filter(Boolean).join('/')
         return { path: to, name: to.split('/').at(-1), parent: to.split('/').slice(0, -1).join('/') || null, moved: [{ from: path, to }] }
       }),
-      doomedFolders: fn((account, tree, path) => [path]),
+      foldersToDelete: fn((account, tree, path) => [path]),
       makeFolderOnServer: fn(async (account, path) => path),
       renameFolderOnServer: fn(async () => {}),
       deleteFoldersOnServer: fn(async () => {}),
@@ -120,6 +121,7 @@ onSignedInAgain((id) => mocks.identities.forget(id))
 vi.mock('../server/mail/imap.ts', { spy: true })
 vi.mock('../server/mail/messages.ts', { spy: true })
 vi.mock('../server/mail/folders.ts', { spy: true })
+vi.mock('../server/mail/folderedits.ts', { spy: true })
 vi.mock('../server/mail/finding.ts', { spy: true })
 vi.mock('../server/mail/drafts.ts', { spy: true })
 vi.mock('../server/mail/changes.ts', { spy: true })
@@ -150,10 +152,12 @@ export function standInMocks() {
   standIn(
     folders,
     some(mocks.mail, [
-      'folders', 'shownFolders', 'onFoldersChanged', 'folderSize', 'folderFor', 'destinationFor',
-      'noFolder', 'folderTree', 'keptFolders', 'keepFolders', 'newFolder', 'renamedFolder', 'doomedFolders', 'makeFolderOnServer',
-      'renameFolderOnServer', 'deleteFoldersOnServer',
+      'listFolders', 'shownFolders', 'onFoldersChanged', 'folderFor', 'destinationFor', 'noFolder', 'keptFolders', 'keepFolders',
     ]),
+  )
+  standIn(
+    folderEdits,
+    some(mocks.mail, ['folderSize', 'folderTree', 'newFolder', 'renamedFolder', 'foldersToDelete', 'makeFolderOnServer', 'renameFolderOnServer', 'deleteFoldersOnServer']),
   )
   standIn(finding, some(mocks.mail, ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders', 'unread']))
   standIn(drafts, some(mocks.mail, ['discardDraft', 'saveDraft', 'draftCount', 'draftReplies']))

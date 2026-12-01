@@ -13,12 +13,14 @@ import * as connections from './connections.ts'
 import * as drafts from './drafts.ts'
 import * as finding from './finding.ts'
 import * as folders from './folders.ts'
+import * as folderEdits from './folderedits.ts'
 import * as imap from './imap.ts'
 import * as junkReport from './junkreport.ts'
 import * as folderPaths from './folderpaths.ts'
 import * as messages from './messages.ts'
 
 vi.mock('./folders.ts', { spy: true })
+vi.mock('./folderedits.ts', { spy: true })
 vi.mock('./changes.ts', { spy: true })
 vi.mock('./drafts.ts', { spy: true })
 vi.mock('./finding.ts', { spy: true })
@@ -83,10 +85,12 @@ beforeEach(() => {
     folderFor: async (a, role) => roles[role],
     isShared: async () => false,
     destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
+    listFolders: async () => undefined,
+  })
+  standIn(folderEdits, {
     folderTree: async () => undefined,
     makeFolderOnServer: async () => undefined,
     renameFolderOnServer: async () => undefined,
-    folders: async () => undefined,
     deleteFoldersOnServer: async () => undefined,
   })
   standIn(changes, { setFlag: async () => undefined, move: async () => undefined, restore: async () => undefined, label: async () => undefined, uidFor: async () => undefined, emptyFolder: async () => undefined })
@@ -665,7 +669,7 @@ describe('folders while it cannot be reached', () => {
 
   beforeEach(() => {
     keepFolders(account, [folder('INBOX', 'inbox'), folder('Archive', 'archive'), folder('Clients'), folder('Clients/Acme')])
-    vi.mocked(folders.folderTree).mockImplementation(async () => ({ list: keptFolders(account), delimiter: '/' }))
+    vi.mocked(folderEdits.folderTree).mockImplementation(async () => ({ list: keptFolders(account), delimiter: '/' }))
     cache.put(account.id, 'Clients/Acme', [record(3, 'Acme quote')])
   })
 
@@ -700,10 +704,10 @@ describe('folders while it cannot be reached', () => {
     ])
     vi.mocked(connections.reconnect).mockResolvedValue()
     await expect(outbox.flush(account.id)).resolves.toBe(4)
-    expect(folders.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
-    expect(folders.renameFolderOnServer).toHaveBeenCalledWith(account, 'Clients', 'Customers')
-    expect(folders.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
-    const order = [folders.makeFolderOnServer, folders.renameFolderOnServer, folders.deleteFoldersOnServer].map((f) => vi.mocked(f).mock.invocationCallOrder[0])
+    expect(folderEdits.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
+    expect(folderEdits.renameFolderOnServer).toHaveBeenCalledWith(account, 'Clients', 'Customers')
+    expect(folderEdits.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
+    const order = [folderEdits.makeFolderOnServer, folderEdits.renameFolderOnServer, folderEdits.deleteFoldersOnServer].map((f) => vi.mocked(f).mock.invocationCallOrder[0])
     expect(order).toEqual(order.toSorted((a, b) => a - b))
     expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Clients', to: 'Customers' }, { from: 'Clients/Acme', to: 'Customers/Acme' }] })
     expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Projects', to: null }] })
@@ -719,15 +723,15 @@ describe('folders while it cannot be reached', () => {
     await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
     await outbox.deleteFolder(account, 'Customers')
     vi.mocked(connections.reconnect).mockResolvedValue()
-    vi.mocked(folders.renameFolderOnServer).mockRejectedValueOnce(new Error('Mailbox already exists'))
-    vi.mocked(folders.makeFolderOnServer).mockRejectedValueOnce(new Error('Not allowed'))
+    vi.mocked(folderEdits.renameFolderOnServer).mockRejectedValueOnce(new Error('Mailbox already exists'))
+    vi.mocked(folderEdits.makeFolderOnServer).mockRejectedValueOnce(new Error('Not allowed'))
     vi.mocked(changes.move).mockResolvedValue(moved(1, 60))
     await expect(outbox.flush(account.id)).resolves.toBe(2)
     expect(changes.move).toHaveBeenCalledTimes(1)
     expect(changes.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
     expect(changes.setFlag).toHaveBeenCalledTimes(1)
-    expect(folders.makeFolderOnServer).toHaveBeenCalledTimes(1)
-    expect(folders.deleteFoldersOnServer).not.toHaveBeenCalled()
+    expect(folderEdits.makeFolderOnServer).toHaveBeenCalledTimes(1)
+    expect(folderEdits.deleteFoldersOnServer).not.toHaveBeenCalled()
     expect(outbox.list().waiting).toEqual([])
     expect(notices().at(-1)).toContain('Move “Invoice” to Customers (the server did not make the folder “Customers”)')
     expect(notices().at(-1)).toContain('Make the folder “Plans” (the server did not make the folder “Projects”)')
@@ -766,14 +770,14 @@ describe('folders while it cannot be reached', () => {
     expect(await outbox.deleteFolder(account, 'Projects')).toEqual(['Projects'])
     expect(paths()).not.toContain('Projects')
     await done()
-    expect(folders.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
-    expect(folders.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
+    expect(folderEdits.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
+    expect(folderEdits.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
     expect(outbox.list().waiting).toEqual([])
   })
 
   it('takes a folder the server would not make out of the list again', async () => {
     vi.mocked(connections.reconnect).mockResolvedValue()
-    vi.mocked(folders.makeFolderOnServer).mockRejectedValueOnce(new Error('[LIMIT] Too many labels'))
+    vi.mocked(folderEdits.makeFolderOnServer).mockRejectedValueOnce(new Error('[LIMIT] Too many labels'))
     await outbox.makeFolder(account, 'Projects')
     await done()
     expect(paths()).not.toContain('Projects')

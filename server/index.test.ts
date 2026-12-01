@@ -474,7 +474,7 @@ describe('folders and messages', () => {
   it('lists each account’s folders beside the error of one that fails', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')
-    mail.folders.mockImplementation(async (a) => {
+    mail.listFolders.mockImplementation(async (a) => {
       if (a.id === two.id) throw new Error('Login failed')
       return [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }]
     })
@@ -699,7 +699,7 @@ describe('folders of the user’s own', () => {
 
   it('makes one in a folder, at once, and at the server behind', async () => {
     const one = account('one@example.com')
-    mail.folders.mockResolvedValue([folder('Clients')])
+    mail.listFolders.mockResolvedValue([folder('Clients')])
     const stream = await events()
     expect((await api('folders', { accountId: one.id, name: 'Acme', parent: 'Clients' })).body).toEqual({ path: 'Clients/Acme' })
     let event
@@ -752,9 +752,9 @@ describe('folders of the user’s own', () => {
     mail.folderSize.mockResolvedValue({ folders: 2, messages: 12 })
     expect((await api(`folders/size?account=${one.id}&path=Work`)).body).toEqual({ folders: 2, messages: 12 })
     expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Work')
-    mail.doomedFolders.mockReturnValue(['Work/Projects', 'Work'])
+    mail.foldersToDelete.mockReturnValue(['Work/Projects', 'Work'])
     expect((await api('folders/delete', { accountId: one.id, path: 'Work' })).body).toEqual({ deleted: ['Work/Projects', 'Work'] })
-    mail.doomedFolders.mockImplementation(() => {
+    mail.foldersToDelete.mockImplementation(() => {
       throw new Error('Trash is one of the folders mail goes to by itself, so it stays as it is.')
     })
     const refused = await api('folders/delete', { accountId: one.id, path: 'Trash' })
@@ -766,7 +766,7 @@ describe('folders of the user’s own', () => {
 
   it('sets a Gmail label’s color at once, and in Gmail behind', async () => {
     const one = gmailOf('one@gmail.com')
-    mail.folders.mockResolvedValue([folder('Work')])
+    mail.listFolders.mockResolvedValue([folder('Work')])
     let answer
     mail.reconnect.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     expect((await api('folders/color', { accountId: one.id, path: 'Work', color: '#fb4c2f' })).status).toBe(200)
@@ -1518,7 +1518,7 @@ describe('triage', () => {
   })
 
   it('refuses to move mail out of a folder shared read only, or into Drafts', async () => {
-    mail.folders.mockResolvedValue([
+    mail.listFolders.mockResolvedValue([
       { path: 'INBOX', name: 'INBOX', role: 'inbox' },
       { path: 'Drafts', name: 'Drafts', role: 'drafts' },
       { path: 'Support', name: 'Support', role: null, shared: { owner: 'team@example.com', inbox: false }, rights: 'lrs' },
@@ -1913,7 +1913,7 @@ describe('feeds', () => {
 
   it('follows a feed, which then has folders of its own', async () => {
     const one = account('one@example.com')
-    mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
+    mail.listFolders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
     await api('settings', { feeds: true })
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect(feed).toMatchObject({ url: feedUrl, title: 'Site' })
@@ -1936,7 +1936,7 @@ describe('feeds', () => {
 
   it('makes, renames and deletes folders of feeds', async () => {
     account('one@example.com')
-    mail.folders.mockResolvedValue([])
+    mail.listFolders.mockResolvedValue([])
     await api('settings', { feeds: true })
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect((await api('feeds/folders', { name: 'Reading' })).body).toEqual({ name: 'Reading' })
@@ -1951,7 +1951,7 @@ describe('feeds', () => {
 
   it('has feeds off until Settings turns them on', async () => {
     const one = account('one@example.com')
-    mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
+    mail.listFolders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
     expect((await api('settings')).body.feeds).toBe(false)
     await api('feeds', { url: feedUrl })
     expect((await api('settings')).body.feeds).toBe(false)
@@ -2763,7 +2763,7 @@ describe('the Mac app', () => {
         const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
         try {
           desktop.chooseFolder.mockResolvedValueOnce(folder)
-          mail.folders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
+          mail.listFolders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
           mail.sources.mockImplementation(async function* (a) {
             yield { uid: 1, source: eml(`Hello from ${a.email}`), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set() }
           })
@@ -2790,7 +2790,7 @@ describe('the Mac app', () => {
         vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T23:30:00Z') })
         try {
           desktop.chooseFolder.mockResolvedValueOnce(folder)
-          mail.folders.mockImplementation(async () => [])
+          mail.listFolders.mockImplementation(async () => [])
           const { done } = (await exported({ format: 'eml', mail: true, contacts: false, calendars: false })).lines.at(-1)
           expect(done.folder).toBe('Dispatch export 2026-03-02')
         } finally {
@@ -2815,7 +2815,7 @@ describe('the Mac app', () => {
         try {
           let pick
           desktop.chooseFolder.mockImplementationOnce(() => new Promise((resolve) => (pick = resolve)))
-          mail.folders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
+          mail.listFolders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
           mail.sources.mockClear()
           const stop = new AbortController()
           const asked = fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ format: 'eml', mail: true, contacts: false, calendars: false }), signal: stop.signal }).then((r) => r.text()).catch(() => null)
@@ -2837,7 +2837,7 @@ describe('the Mac app', () => {
         const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
         try {
           desktop.chooseFolder.mockResolvedValueOnce(folder)
-          mail.folders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
+          mail.listFolders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
           mail.sources.mockImplementation(async function* () {
             for (let i = 1; i <= 1000; i++) {
               yield { uid: i, source: eml(`Message ${i}`), internalDate: new Date(), flags: new Set() }

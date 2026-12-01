@@ -373,7 +373,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept(inside)).toEqual([])
     expect(cached.folder(account.id, inside)).toBeNull()
     await outbox.ready(account.id)
-    expect((await mailFolders.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
+    expect((await mailFolders.listFolders(account)).map((f) => f.path)).not.toContain(renamed.path)
   })
 
   it('opens recent mail from the copy, files and all', async () => {

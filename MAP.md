@@ -71,7 +71,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   sandboxed frame HTML mail shows in, which the composer's quote uses too), the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
   account's and closes them all, `watch.ts` idles in each inbox for new mail, `finding.ts` lists and searches folders on
   the server, with `criteria.ts` writing a search as IMAP and Gmail take it, and `relevant.ts` scoring mail for a search by `server/query.ts`'s `relevance`, which the window ranks results by too, `changes.ts` changes messages there (flags, moves, labels, emptying), `importing.ts` imports mail files into a folder, `drafts.ts` keeps drafts
-  in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists and changes folders, and
+  in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists folders and gives each its role, `folderedits.ts` makes, renames and deletes them, and
   `correspondents.ts` is whom an account writes with most. `cache.ts` keeps the copy of mail, and
   `cacheReading.ts` answers what is asked of it (a folder's state, the folders listed, a message by its Message-ID, who
   wrote whom), which is where other areas ask. `sync.ts` keeps the copy current, a folder at a time per account, over

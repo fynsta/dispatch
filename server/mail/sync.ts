@@ -76,7 +76,7 @@ export async function everything(account: Account) {
   if (!onChange) return
   try {
     const asked = Date.now()
-    const list = (await mailFolders.folders(account)).filter((f) => providerOf(account).syncs(f.role))
+    const list = (await mailFolders.listFolders(account)).filter((f) => providerOf(account).syncs(f.role))
     const listed = mailFolders.statusesListedSince(account.id, asked)
     await Promise.all(list.toSorted((a, b) => rank(a.role) - rank(b.role)).map((f) => soon(account, f.path, { listed: listed.get(f.path) })))
   } catch (error) {

@@ -157,7 +157,7 @@ describe('changing', () => {
 
   it('makes the folder it moves to where the account lacks it', async () => {
     const me = account('me@example.com')
-    mail.folders.mockResolvedValue([{ path: 'Archive', name: 'Archive', role: 'archive' }])
+    mail.listFolders.mockResolvedValue([{ path: 'Archive', name: 'Archive', role: 'archive' }])
     expect((await dispatch(['move', `${me.id}:Archive:4`, '--to', 'To delete'])).code).toBe(0)
     expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'To delete')
     expect(mail.move).toHaveBeenCalledWith(expect.anything(), 'Archive', [expect.objectContaining({ uid: 4 })], { path: 'To delete' })
@@ -165,7 +165,7 @@ describe('changing', () => {
 
   it('never deletes mail for good', async () => {
     const me = account('me@example.com')
-    mail.folders.mockResolvedValue([{ path: 'Trash', name: 'Trash', role: 'trash' }])
+    mail.listFolders.mockResolvedValue([{ path: 'Trash', name: 'Trash', role: 'trash' }])
     const { code, err } = await dispatch(['move', `${me.id}:Trash:3`, '--to', 'trash'])
     expect(code).toBe(1)
     expect(err).toContain('for good')

@@ -79,7 +79,7 @@ const SCHEMA = `
     uidnext INTEGER, flags_checked TEXT,
     PRIMARY KEY (account, path)
   );
-  -- Each account's folders as mail.folders last listed them, and what separates a folder from the one it is in, for when
+  -- Each account's folders as listFolders last listed them, and what separates a folder from the one it is in, for when
   -- its server cannot be reached.
   CREATE TABLE lists (account TEXT PRIMARY KEY, folders TEXT NOT NULL, delimiter TEXT);
   CREATE TABLE messages (

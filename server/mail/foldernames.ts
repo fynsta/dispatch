@@ -7,6 +7,11 @@ export const foldKey = (accountId: string, path: string): string => `${accountId
 
 export const within = (path: string, folder: string, delimiter: string): boolean => path === folder || path.startsWith(folder + delimiter)
 
+export function placeOf(path: string, delimiter: string | null | undefined) {
+  const at = delimiter ? path.lastIndexOf(delimiter) : -1
+  return at < 0 ? { name: path, parent: null } : { name: path.slice(at + (delimiter as string).length), parent: path.slice(0, at) }
+}
+
 export const deletesForGood = (folder: Roled | undefined): boolean => ['trash', 'spam'].includes(roleIn(folder) ?? '')
 
 type Roled = { role?: string | null; shared?: { role?: string | null } }
