@@ -97,6 +97,7 @@ const item = { folder: 'INBOX', uid: 1, messageId: '<1@x>' }
 const TELLS = {
   'POST /api/flag': () => [{ items: [{ accountId: one.id, ...item }], flag: 'seen', value: true }, 'mail'],
   'POST /api/move': () => [{ items: [{ accountId: one.id, ...item }], to: 'archive' }, 'mail'],
+  'POST /api/cli/move': () => [{ ids: [`${one.id}:INBOX:1`], to: 'archive' }, 'mail'],
   'POST /api/restore': () => [{ moves: [{ accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 9, messageId: '<1@x>' }] }] }, 'mail'],
   'POST /api/labels': () => [{ accountId: one.id, conversations: [{ threadId: 't1', ids: [], subject: 'Hi' }], add: ['Work'] }, 'mail'],
   'POST /api/mute': () => [{ threads: [{ items: [{ accountId: one.id, ...item }], ids: ['<1@x>'], threadId: null, subject: 'Hi' }] }, 'mail'],

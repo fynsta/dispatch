@@ -403,6 +403,9 @@ export type Routes = {
   'GET /api/message': { query: { account: string; folder: string; uid: string; whole?: string }; answer: Message }
   // For the command line: a message by the `id` /api/shortcuts/find gives it.
   'GET /api/cli/message': { query: { id: string }; answer: Message }
+  // For the command line: the messages by their `ids`, moved to a role's folder or the folder at a path, which each
+  // account lacking it gets first.
+  'POST /api/cli/move': { body: { ids: string[]; to: string }; answer: { moved: number } }
   // Null when the local copy doesn't have it.
   // `place`: the folder it is in, where the account's folder list has it.
   'GET /api/where': { query: { messageId: string; account?: string }; answer: (Summary & { place?: Folder }) | null }

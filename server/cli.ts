@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 import { addDays, dayKey, isDay, onDay, startOfDay } from './text/dates.ts'
 import { dueDayKey } from './tasks/due.ts'
 import { formatPerson } from './text/addresses.ts'
-import { listedAt } from './mail/listed.ts'
 import { serverCaller, type Caller } from './net/serverCall.ts'
 import type { All as Routes } from './api/routes.js'
 import type { Occurrence } from './api/calendar.js'
@@ -153,12 +152,6 @@ async function everyPage(call: Call, q: string, accounts: string[]) {
   return found
 }
 
-function idOf(id: string) {
-  const at = listedAt(id)
-  if (!at) throw new Usage("That is not a message ID. Take one from the output of 'dispatch search'.")
-  return at
-}
-
 async function show(call: Call, options: Options, { out }: Terminal) {
   const id = options.rest[1]
   if (!id) throw new Usage('Say which message: dispatch show <id>.')
@@ -212,19 +205,12 @@ function report(sent: { messageId?: string; warning?: string; queued?: boolean }
   out(sent.queued ? 'Not sent yet: its account can’t be reached. It goes once it can.\n' : 'Sent.\n')
 }
 
-const ROLES = ['archive', 'trash', 'spam', 'inbox'] as const
-
 async function move(call: Call, options: Options, { out }: Terminal) {
   const ids = options.rest.slice(1)
   const to = one(options, 'to')
   if (!ids.length || !to) throw new Usage('Say what to move and where: dispatch move <id>... --to <folder>.')
-  const items = ids.map(idOf)
-  const folders = (await call('GET /api/folders')).flatMap((a) => ('folders' in a ? a.folders.map((f) => ({ ...f, accountId: a.accountId })) : []))
-  const has = (accountId: string, path: string) => folders.find((f) => f.accountId === accountId && f.path === path)
-  const role = ROLES.find((r) => r === to)
-  if (!role) for (const accountId of new Set(items.map((item) => item.accountId))) if (!has(accountId, to)) await call('POST /api/folders', { accountId, name: to })
-  await call('POST /api/move', { items, to: role ?? { path: to } })
-  out(`Moved ${items.length} ${items.length === 1 ? 'message' : 'messages'}.\n`)
+  const { moved } = await call('POST /api/cli/move', { ids, to })
+  out(`Moved ${moved} ${moved === 1 ? 'message' : 'messages'}.\n`)
 }
 
 export function dueOf(text: string, now: Date) {

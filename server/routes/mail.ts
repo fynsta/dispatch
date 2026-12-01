@@ -15,10 +15,12 @@ import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
-import type { App } from '../api/mail.js'
+import type { App, MoveTo } from '../api/mail.js'
 import * as mailFolders from '../mail/folders.ts'
 import * as categories from '../mail/categories.ts'
 import * as finding from '../mail/finding.ts'
+
+const ROLES = ['archive', 'trash', 'spam', 'inbox'] as const satisfies MoveTo[]
 
 export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead, broadcast }: Context) {
   app.get('/api/folders', async (req, res) => {
@@ -98,10 +100,27 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
     res.json(await sourceOf(account).message(folder, uid, { whole: whole === '1' }))
   })
 
-  app.get('/api/cli/message', async (req, res) => {
-    const at = listedAt(String(req.query.id ?? ''))
+  const itemOf = (id: unknown) => {
+    const at = listedAt(String(id ?? ''))
     if (!at) throw refusal(400, t('That isn’t a message ID.'))
+    return at
+  }
+
+  app.get('/api/cli/message', async (req, res) => {
+    const at = itemOf(req.query.id)
     res.json(await sourceOf(at.accountId).message(at.folder, at.uid))
+  })
+
+  app.post('/api/cli/move', async (req, res) => {
+    const to = String(req.body.to ?? '')
+    if (!Array.isArray(req.body.ids) || !req.body.ids.length || !to) throw misfit()
+    const items = req.body.ids.map(itemOf)
+    const role = ROLES.find((r) => r === to)
+    if (!role)
+      for (const accountId of new Set(items.map((item) => item.accountId)))
+        if (!(await sourceOf(accountId).folders()).some((folder) => folder.path === to)) await outbox.makeFolder(getAccount(accountId), to)
+    await moveMail(items, role ?? { path: to }, false)
+    res.json({ moved: items.length })
   })
 
   app.get('/api/where', (req, res) => res.json(cached.placeOf(req.query.messageId, req.query.account)))

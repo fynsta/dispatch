@@ -114,7 +114,6 @@
     "productName": "Dispatch",
     "asarUnpack": [
       "server/cli.ts",
-      "server/mail/listed.ts",
       "server/net/serverCall.ts",
       "server/tasks/due.ts",
       "server/text/addresses.ts",

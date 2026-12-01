@@ -195,6 +195,7 @@ describe('reaching Dispatch', () => {
   it('exits 1 for what the server refuses, 2 for misuse', async () => {
     account('me@example.com')
     expect(await dispatch(['show', 'nonsense'])).toMatchObject({ code: 1, err: 'dispatch: That isn’t a message ID.\n' })
+    expect(await dispatch(['move', 'nonsense', '--to', 'trash'])).toMatchObject({ code: 1, err: 'dispatch: That isn’t a message ID.\n' })
     expect(await dispatch(['frobnicate'])).toMatchObject({ code: 2 })
     expect(await dispatch(['send', '--to', 'a@example.com', '--sbject', 'Hi', '--body', 'x'])).toMatchObject({ code: 2, err: 'dispatch: send takes no --sbject.\n' })
     mail.search.mockResolvedValue([])
