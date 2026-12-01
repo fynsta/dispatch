@@ -140,7 +140,13 @@
       "assets/Tray*Template*.png",
       "package.json",
       "LICENSE",
-      "NOTICE"
+      "NOTICE",
+      "!**/node_modules/**/*.{map,ts,mts,cts,md}"
+    ],
+    "electronLanguages": [
+      "en-US",
+      "en-GB",
+      "de"
     ],
     "protocols": [
       {
