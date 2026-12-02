@@ -1,7 +1,7 @@
 {
   "name": "dispatch",
   "productName": "Dispatch",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A keyboard-first mail client for IMAP accounts, Gmail and Microsoft 365.",
   "private": true,
   "license": "AGPL-3.0-or-later",
