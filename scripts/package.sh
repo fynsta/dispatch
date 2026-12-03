@@ -26,6 +26,10 @@ npx electron-packager . Dispatch \
   --ignore='^/assets/(?!Tray[^/]*Template[^/]*\.png$)' \
   --ignore='^/extensions/.*\.(test|d)\.ts$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
+kept=$(node -p "require('./package.json').build.electronLanguages.map((l) => l.replace(/-US$/, '').replace('-', '_')).join('|')")
+for lproj in "$app"/Contents/Resources/*.lproj "$app"/Contents/Frameworks/Electron\ Framework.framework/Versions/A/Resources/*.lproj; do
+  [[ ${lproj:t} =~ "^($kept)(_(FEMININE|MASCULINE|NEUTER))?\.lproj$" ]] || rm -rf "$lproj"
+done
 mkdir -p "$app/Contents/Extensions"
 cp -R native/shortcuts/build/DispatchActions.appex "$app/Contents/Extensions/"
 # Any signature but an Apple-issued one is placed in the Keychain item's partition by code hash, which changes every build, so macOS asks again.
