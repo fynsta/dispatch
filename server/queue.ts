@@ -52,13 +52,12 @@ export type Area<E extends Entry, R> = {
   callOff?(entry: E): unknown
   describe?(action: E['action']): string
   notice?(text: string, alert?: boolean): void
-  words?: { down?: string; back?: string; refused?: string; backRefused?: string }
   reach?: Reach
   retry?: number
 }
 
 export function queue<E extends Entry, R>(area: Area<E, R>) {
-  const { name, next, lines, drop, apply, did = () => {}, refuse, begin, end, owner = () => null, describe = () => '', notice = () => {}, words = {} } = area
+  const { name, next, lines, drop, apply, did = () => {}, refuse, begin, end, owner = () => null, describe, notice = () => {} } = area
   const running: Map<string, Promise<Ran<E>>> = new Map()
   const stopped: Set<string> = new Set()
   const doing: Map<string, E['id']> = new Map()
@@ -67,7 +66,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
   const named: Map<string, string | null | undefined> = new Map()
   const downs: Set<string> = new Set()
   const reach: Reach = area.reach ?? { isDown: (line) => downs.has(line), wentDown: (line) => downs.add(line), cameBack: (line) => downs.delete(line) }
-  const say: (text: string | undefined, owner: string | null | undefined, refused?: string, alert?: boolean) => unknown = (text, owner, refused, alert): unknown => text && owner && notice(t(text, { owner, account: owner, place: owner, refused }), alert)
+  const say = (text: string, owner: string | null | undefined, refused?: string, alert?: boolean) => owner && notice(t(text, { name: owner, refused }), alert)
 
   function start(line: string): Promise<Ran<E>> {
     const going = running.get(line)
@@ -150,10 +149,10 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
       await end?.(line, { done, refused, stopped: stop, wasDown, run })
     }
     const who = named.has(line) ? named.get(line) : owner(line)
-    if (refused.length && words.refused) {
+    if (refused.length && describe) {
       const said = refused.map((entry) => `${describe(entry.action)} (${entry.error.message})`).join('; ')
-      say(wasDown && words.backRefused ? words.backRefused : words.refused, who, said, true)
-    } else if (wasDown && !stop && done.length) say(words.back, who)
+      say(wasDown ? OFFLINE.backRefused : OFFLINE.refused, who, said, true)
+    } else if (wasDown && !stop && done.length) say(OFFLINE.back, who)
     if (!stop && wasDown) {
       reach.cameBack(line)
       named.delete(line)
@@ -171,7 +170,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     if (!reach.isDown(line)) {
       const told = accountDown(area.accountOf?.(line, entry, error) ?? '')
       const who = told ? null : owner(line, entry, error)
-      say(words.down, who)
+      say(OFFLINE.down, who)
       named.set(line, who)
     }
     reach.wentDown(line)
@@ -200,7 +199,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     listed: () =>
       listed().map(({ line, entry }) => {
         const accountId = area.accountOf?.(line, entry)
-        return { id: `${name}:${entry.id}`, line, ...(accountId && { accountId }), place: owner(line, entry) ?? '', what: describe(entry.action) }
+        return { id: `${name}:${entry.id}`, line, ...(accountId && { accountId }), place: owner(line, entry) ?? '', what: describe?.(entry.action) ?? '' }
       }),
     async callOff(id) {
       const found = listed().find(({ line, entry }) => `${name}:${entry.id}` === id && doing.get(line) !== entry.id)
@@ -236,7 +235,12 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
 }
 
 export const SAID = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”') }
-export const REFUSED = phrase('{account} refused this: {refused}.')
+export const OFFLINE = {
+  down: phrase('{name} is offline. Your changes wait until it’s back.'),
+  back: phrase('{name} is back.'),
+  refused: phrase('{name} refused: {refused}.'),
+  backRefused: phrase('{name} is back but refused: {refused}.'),
+}
 export const CALLED_OFF = phrase('Called off')
 
 export function waitingTable<A, Row extends { seq: number; action: string }>(data: () => DatabaseSync, line: string) {

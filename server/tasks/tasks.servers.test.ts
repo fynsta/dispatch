@@ -144,7 +144,7 @@ describe('an account’s task lists on its CalDAV server', () => {
         ['Send Anna the contract', true, false],
         ['Water the plants', false, true],
       ])
-      expect(heard).toEqual([`${account.email} can’t be reached. Your changes to its tasks go through once it can.`])
+      expect(heard).toEqual([`${account.email} is offline. Your changes wait until it’s back.`])
     } finally {
       vi.unstubAllGlobals()
     }
@@ -155,7 +155,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     expect(ics.find((t) => t.includes('Send Anna the contract'))).toContain('PRIORITY:1')
     expect(ics.find((t) => t.includes('Water the plants'))).toContain('STATUS:COMPLETED')
     expect(reading.lists().find((l) => l.id === listId).waiting).toBe(false)
-    expect(heard.at(-1)).toBe(`${account.email} is back. What you changed in its tasks meanwhile is done.`)
+    expect(heard.at(-1)).toBe(`${account.email} is back.`)
   })
 
   describe('while a change is being put', () => {

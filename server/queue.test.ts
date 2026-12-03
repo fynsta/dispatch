@@ -23,7 +23,6 @@ function make({ server = async () => 'ok', ...more } = {}) {
     owner: (line) => `${line}@example.com`,
     describe: (action) => `Do ${action.what}`,
     notice: (text, alert) => heard.notices.push(alert ? [text, alert] : text),
-    words: { down: '{owner} can’t be reached.', back: '{owner} is back.', refused: '{owner} would not do this: {refused}.', backRefused: '{owner} is back, but would not: {refused}.' },
     ...more,
   })
   const wait = (line, what) => waiting.push({ id: ++seq, line, action: { kind: 'test', what } })
@@ -89,7 +88,7 @@ describe('a server that can’t be reached', () => {
     expect(made.waiting()).toHaveLength(2)
     away = false
     await made.q.start('a')
-    expect(made.heard.notices).toEqual(['a@example.com can’t be reached.', 'a@example.com is back.'])
+    expect(made.heard.notices).toEqual(['a@example.com is offline. Your changes wait until it’s back.', 'a@example.com is back.'])
     expect(made.q.isDown('a')).toBe(false)
   })
 
@@ -205,7 +204,7 @@ describe('a server that can’t be reached', () => {
     away = false
     await made.q.start('a')
     await made.q.start('b')
-    expect(made.heard.notices).toEqual(['b@example.com can’t be reached.', 'b@example.com is back.'])
+    expect(made.heard.notices).toEqual(['b@example.com is offline. Your changes wait until it’s back.', 'b@example.com is back.'])
   })
 
   it('says nothing of a server missed while the Mac slept', async () => {
@@ -294,7 +293,7 @@ describe('a refusal', () => {
     await made.q.start('a')
     expect(made.heard.refused).toEqual([['one', 'no one'], ['two', 'no two']])
     expect(made.heard.done).toEqual([['fine', undefined]])
-    expect(made.heard.notices).toEqual([['a@example.com would not do this: Do one (no one); Do two (no two).', true]])
+    expect(made.heard.notices).toEqual([['a@example.com refused: Do one (no one); Do two (no two).', true]])
     expect(made.waiting()).toEqual([])
   })
 
@@ -336,7 +335,7 @@ describe('a refusal', () => {
     await made.q.start('a')
     away = false
     await made.q.start('a')
-    expect(made.heard.notices.at(-1)).toEqual(['a@example.com is back, but would not: Do one (gone).', true])
+    expect(made.heard.notices.at(-1)).toEqual(['a@example.com is back but refused: Do one (gone).', true])
   })
 
   it('of a server that can’t do it just now is asked again', async () => {

@@ -1538,7 +1538,7 @@ describe('triage', () => {
     let event
     do event = await stream.next()
     while (event.type !== 'notice')
-    expect(event.text).toBe('one@example.com refused this: Delete a message (The server would not move the messages.).')
+    expect(event.text).toBe('one@example.com refused: Delete a message (The server would not move the messages.).')
     stream.close()
   })
 

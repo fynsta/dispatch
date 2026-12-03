@@ -1,5 +1,5 @@
 import * as log from '../log.ts'
-import { queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
+import { queue, SAID, standIns, type Ran } from '../queue.ts'
 import { hookable } from '../hookable.ts'
 import { t } from '../text/words.ts'
 import { data, deleteRow, inTransaction, listRow, waiting, type FileRow, type ListRow, type TaskRow, type WaitingRow } from './db.ts'
@@ -106,11 +106,6 @@ const lines = queue({
   accountOf: (source: string) => source,
   describe: (action: Action) => what(action),
   notice: (text: string, alert: boolean) => hooks.notice(text, alert),
-  words: {
-    down: phrase('{owner} can’t be reached. Your changes to its tasks go through once it can.'),
-    back: phrase('{owner} is back. What you changed in its tasks meanwhile is done.'),
-    refused: REFUSED,
-  },
 })
 
 export const flush = (source: string) => lines.start(source).then(({ done, stopped }) => !stopped || done.length > 0)

@@ -15,13 +15,12 @@ import * as junkReport from './junkreport.ts'
 import * as log from '../log.ts'
 import * as folderPaths from './folderpaths.ts'
 import * as reach from '../net/reach.ts'
-import { callOffAnywhere, onWaiting, queue, resumeEvery, waitingEverywhere, waitingTable } from '../queue.ts'
+import { callOffAnywhere, OFFLINE, onWaiting, queue, resumeEvery, waitingEverywhere, waitingTable } from '../queue.ts'
 import type { Outbox } from '../api/compose.js'
 import * as scheduler from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { refusal } from '../refusal.ts'
-import { phrase } from '../text/i18n.ts'
 import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder } from '../api/mail.js'
 import type { ServerEvent } from '../events.js'
@@ -432,12 +431,6 @@ const accounts = queue({
   },
   describe: (action: Action) => describe(action),
   notice: (text: string, alert: boolean) => emit({ type: 'notice', text, ...(alert && { alert }) }),
-  words: {
-    down: phrase('{account} can’t be reached. Your changes go through once it can.'),
-    back: phrase('{account} is back. What you did offline is done.'),
-    refused: phrase('{account} refused this: {refused}.'),
-    backRefused: phrase('{account} is back, but refused some of what you did offline: {refused}.'),
-  },
   reach: {
     isDown: wasOffline,
     wentDown(accountId: string) {
@@ -490,7 +483,7 @@ function keep(change: () => Unkept<Action>) {
   })
   for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(action)
   log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
-  if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Your changes go through once it can.',{ account: accountName(getAccount(action.accountId)) }) })
+  if (first) emit({ type: 'notice', text: t(OFFLINE.down, { name: accountName(getAccount(action.accountId)) }) })
   copyChanged(action)
   if (!down) flush(action.accountId).catch(() => {})
   return action.id

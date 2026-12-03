@@ -11,8 +11,7 @@ export default {
   Labels: 'Labels',
   'Manage calendars': 'Kalender verwalten',
   Settings: 'Einstellungen',
-  'Offline: this account’s server can’t be reached. Your changes go through once it can.':
-    'Offline: Der Server dieses Kontos ist nicht erreichbar. Deine Änderungen werden übernommen, sobald es geht.',
+  'Offline. Your changes wait until it’s back.': 'Offline. Deine Änderungen warten, bis es wieder da ist.',
   'Catching up on what you did offline.': 'Holt nach, was du offline getan hast.',
   'All feeds': 'Alle Feeds',
   Today: 'Heute',

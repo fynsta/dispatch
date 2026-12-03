@@ -128,14 +128,14 @@ describe('blocking someone', () => {
     hosts.away.add(home.id)
     await done(block('spam@pushy.example'))
     expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['spam@pushy.example'] }])
-    expect(notices).toEqual(['me@home.example can’t be reached. Your change goes through once it can.'])
+    expect(notices).toEqual(['me@home.example is offline. Your changes wait until it’s back.'])
     expect(waiting.all()).toHaveLength(1)
     hosts.away.clear()
     const { resume } = await import('../contacts/writing.ts')
     resume()
     await settled()
     expect(hosts.rules[home.id]).toEqual([{ id: 'b2', senders: ['spam@pushy.example'] }])
-    expect(notices.at(-1)).toBe('me@home.example is back. What you changed meanwhile is done.')
+    expect(notices.at(-1)).toBe('me@home.example is back.')
   })
 
   it('says nothing of an account shown offline', async () => {

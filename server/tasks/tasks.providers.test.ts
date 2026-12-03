@@ -211,7 +211,7 @@ describe('Google Tasks', () => {
     expect(titles()).toEqual(shown)
     expect(named('Slides for Friday').done).toEqual(expect.any(String))
     expect(own(account)[0].waiting).toBe(true)
-    expect(heard).toEqual([`${account.email} can’t be reached. Your changes to its tasks go through once it can.`])
+    expect(heard).toEqual([`${account.email} is offline. Your changes wait until it’s back.`])
     expect(await syncing.refreshNow(account.id)).toBe(false)
     expect(titles()).toEqual(shown)
 
@@ -224,7 +224,7 @@ describe('Google Tasks', () => {
     expect(named('Book the room').id).not.toBe(room.id)
     expect(named('Ask for a projector').parent).toBe(named('Book the room').id)
     expect(own(account)[0].waiting).toBe(false)
-    expect(heard.at(-1)).toBe(`${account.email} is back. What you changed in its tasks meanwhile is done.`)
+    expect(heard.at(-1)).toBe(`${account.email} is back.`)
   })
 
   it('keeps of a task only what Google keeps, while it can’t be reached too', async () => {
@@ -258,7 +258,7 @@ describe('Google Tasks', () => {
     await syncing.refreshNow(account.id)
     expect(asked.filter((a) => a.startsWith('POST'))).toEqual([])
     expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Slides for the offsite', 'Usage numbers'])
-    expect(heard.at(-1)).toEqual([`${account.email} refused this: Change “Check the cost estimate” (Not found.).`, true])
+    expect(heard.at(-1)).toEqual([`${account.email} is back but refused: Change “Check the cost estimate” (Not found.).`, true])
   })
 
   it('deletes a task deleted while Google is making it', async () => {

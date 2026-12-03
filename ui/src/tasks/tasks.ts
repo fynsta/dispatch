@@ -17,7 +17,7 @@ export const TASK_MODES = ['today', 'upcoming', 'anytime', 'starred', 'done', 'l
 export type TaskMode = (typeof TASK_MODES)[number]
 export const isTaskMode = (text: string | undefined): text is TaskMode => (TASK_MODES as readonly string[]).includes(text ?? '')
 
-export const WAITING = phrase('Your changes go through once its server can be reached.')
+export const WAITING = phrase('Your changes wait until its server is back.')
 
 export type TaskGroup = { key: string; label: string; detail?: string; late?: boolean; list?: TaskList; tasks: Task[]; done?: Task[]; later?: Task[] }
 type ListGroup = { id: string; name: string; account?: Account; lists: TaskList[] }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isAnswer, ownAddresses } from './answers.ts'
 import { accountName } from '../accounts/names.ts'
 import * as log from '../log.ts'
-import { CALLED_OFF, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
+import { CALLED_OFF, queue, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
 import { hookable } from '../hookable.ts'
 import { hereZone, later } from '../text/dates.ts'
 import { dayIn } from '../text/zones.ts'
@@ -307,11 +307,6 @@ const calendars = queue({
   accountOf: (id: string) => calendarRow(id)?.source,
   describe: (action: Action) => t({ ...SAID, respond: phrase('Answer “{title}”'), move: phrase('Move “{title}”') }[action.kind], { title: action.title || t('Untitled event') }),
   notice: (text: string, alert: boolean) => hooks.notice(text, alert),
-  words: {
-    down: phrase('{owner} can’t be reached. Your changes to its calendar go through once it can.'),
-    back: phrase('{owner} is back. What you changed in its calendar meanwhile is done.'),
-    refused: REFUSED,
-  },
 })
 
 export const held = (id: string) => calendars.held(id)

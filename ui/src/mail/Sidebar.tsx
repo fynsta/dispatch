@@ -310,7 +310,7 @@ function sharedTitle(f: Folder) {
 }
 
 function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => void }) {
-  const title = offline ? t('Offline: this account’s server can’t be reached. Your changes go through once it can.') : t('Catching up on what you did offline.')
+  const title = offline ? t('Offline. Your changes wait until it’s back.') : t('Catching up on what you did offline.')
   return (
     <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
       {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}

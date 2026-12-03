@@ -141,7 +141,7 @@ describe('saving someone to Google contacts', () => {
     googleAllowed.add(google.id)
     fetch.mockRejectedValueOnce(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }))
     await save(google, { address: 'anna@acme.example' })
-    expect(notices).toEqual(['me@gmail.com can’t be reached. Your change goes through once it can.'])
+    expect(notices).toEqual(['me@gmail.com is offline. Your changes wait until it’s back.'])
     expect(waitingOf('save')).toHaveLength(1)
     resume()
     await settled()

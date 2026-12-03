@@ -687,7 +687,7 @@ describe('managing task lists', () => {
     const server = withTasks()
     server.taskLists[0] = { ...server.taskLists[0], waiting: true }
     await openTasks(server)
-    expect(screen.getByText(/Your changes go through once its server can be reached\./)).toBeInTheDocument()
+    expect(screen.getByText(/Your changes wait until its server is back\./)).toBeInTheDocument()
     press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(groups()).toEqual(['On this Mac · Tasks 4 changes waiting']))
   })

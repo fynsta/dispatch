@@ -3,7 +3,6 @@ import { t } from '../text/words.ts'
 import { hookable } from '../hookable.ts'
 import * as db from './db.ts'
 import type { Broadcast } from '../events.js'
-import { phrase } from '../text/i18n.ts'
 
 const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void }>({ changed: () => {}, notice: () => {} })
 const { hooks } = written
@@ -87,7 +86,6 @@ const lines = queue({
   owner: (line: string, entry: Entry | undefined, error: (Error & { place?: string }) | undefined) => error?.place ?? (entry && doers[entry.action.kind].where(entry.action)),
   accountOf: (line: string, entry: Entry | undefined, error: (Error & { account?: string }) | undefined) => error?.account,
   notice: say,
-  words: { down: phrase('{place} can’t be reached. Your change goes through once it can.'), back: phrase('{place} is back. What you changed meanwhile is done.') },
 })
 
 export const resume = lines.resume

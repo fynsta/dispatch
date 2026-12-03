@@ -997,7 +997,7 @@ describe('offline', () => {
 
   it('shows by the account that it can’t be reached', async () => {
     await start(offline())
-    await waitFor(() => expect(sign()).toHaveAccessibleName('Offline: this account’s server can’t be reached. Your changes go through once it can.'))
+    await waitFor(() => expect(sign()).toHaveAccessibleName('Offline. Your changes wait until it’s back.'))
   })
 
   it('shows by the account that it is catching up', async () => {
@@ -1047,7 +1047,7 @@ describe('offline', () => {
     expect(within(sidebar()!).queryByRole('button', { name: /^Offline/ })).toBeNull()
     server.outbox = { offline: ['a1'], waiting: [] }
     emit({ type: 'outbox' })
-    await waitFor(() => expect(sign()).toHaveAccessibleName('Offline: this account’s server can’t be reached. Your changes go through once it can.'))
+    await waitFor(() => expect(sign()).toHaveAccessibleName('Offline. Your changes wait until it’s back.'))
   })
 
   it('keeps a message sent offline to send once the server answers', async () => {
