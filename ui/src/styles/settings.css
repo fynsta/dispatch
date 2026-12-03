@@ -37,7 +37,8 @@
 }
 
 .settings-nav .sheet-search {
-  margin: 0 var(--s1) var(--s3);
+  margin: 0 0 var(--s3);
+  padding-left: 7px;
 }
 
 .settings-results {

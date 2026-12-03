@@ -345,7 +345,7 @@ function GroupHeading({ group: g, accounts, onMenu, onToday }: { group: TaskGrou
 function Folded({ open, onFold, children }: { open: boolean; onFold: () => void; children: ReactNode }) {
   return (
     <button className="task-folded" aria-expanded={open} onClick={onFold}>
-      {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+      {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
       {children}
     </button>
   )

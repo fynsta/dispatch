@@ -257,7 +257,7 @@
 .task-folded {
   display: flex;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s3);
   margin: var(--s2) var(--s3) var(--s1);
   font-size: var(--text-sm);
   color: var(--muted);
@@ -279,7 +279,7 @@
   gap: 2px;
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--s3) var(--s5) 0;
+  padding: var(--s3) var(--s5) 0 23px;
 }
 
 .task-tools > .icon {

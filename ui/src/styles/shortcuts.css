@@ -26,6 +26,10 @@
   margin-left: auto;
 }
 
+.shortcuts-head .change-keys {
+  height: 34px;
+}
+
 .shortcuts-columns {
   columns: 3 260px;
   column-gap: var(--s7);

@@ -99,10 +99,10 @@
 .ai-tour {
   display: flex;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s4);
   width: 100%;
   margin-top: var(--s3);
-  padding: var(--s3) var(--s4);
+  padding: var(--s3) var(--s5);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   text-align: left;
@@ -124,6 +124,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
+  margin-inline: var(--s1);
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-fg);

@@ -41,7 +41,7 @@
 }
 
 .sidebar-heading {
-  padding: var(--s3) var(--s2) var(--s1) 29px;
+  padding: var(--s3) var(--s2) var(--s1) 26px;
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -51,7 +51,7 @@
 
 .sidebar-empty {
   margin: 0;
-  padding: var(--s1) var(--s2) var(--s1) var(--rows-start, 29px);
+  padding: var(--s1) var(--s2) var(--s1) var(--rows-start, 26px);
   color: var(--muted);
   font-size: var(--text-sm);
 }
@@ -62,7 +62,7 @@
 }
 
 .nav-group {
-  --rows-start: 29px;
+  --rows-start: 26px;
   margin-top: var(--s4);
 }
 
