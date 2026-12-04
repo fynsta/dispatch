@@ -310,6 +310,38 @@ export function useMailList(view: View, search: string, shown: boolean) {
     else setReading(false)
   }
 
+  const shownNow = useRef({ threads, index, oldestOnTop })
+  shownNow.current = { threads, index, oldestOnTop }
+  function newerStaying(leaving: Thread[]) {
+    const { threads, index: at, oldestOnTop } = shownNow.current
+    const ids = new Set(leaving.map((t) => t.id))
+    const stays = (t: Thread) => !ids.has(t.id)
+    const here = threads[at]
+    if (!here || stays(here)) return here
+    const below = threads.slice(at + 1).find(stays)
+    const above = threads.slice(0, at).findLast(stays)
+    return oldestOnTop ? (below ?? above) : (above ?? below)
+  }
+
+  function takeOut(leaving: Thread[], ids: Set<string>) {
+    const next = newerStaying(leaving)
+    setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
+    if (aloneOpen && leaving.some((t) => t.id === openThread?.id)) close()
+    else selectThread(next)
+    setChecked(new Set())
+  }
+
+  async function settled(request: Promise<unknown>) {
+    try {
+      await request
+      return true
+    } catch (e) {
+      notify((e as Error).message)
+      reload()
+      return false
+    }
+  }
+
   useEffect(() => setConversation((c) => (c && c.threadId === opened?.id ? c : null)), [opened?.id, conversationAsked])
   useEffect(() => {
     if (!opened) return
@@ -434,6 +466,8 @@ export function useMailList(view: View, search: string, shown: boolean) {
     selectedLeftAt: selection.selectedLeftAt,
     listBeside,
     hold,
+    takeOut,
+    settled,
     reload,
     refresh,
     latest,

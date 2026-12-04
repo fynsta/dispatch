@@ -220,13 +220,13 @@ function Main() {
   function removeInvite(invite: Invite) {
     if (!invite.event) return
     const thread = openThread
-    const done = thread && doable(thread)
+    const done = thread && canMarkDone(thread)
     calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }, { now: true, then: done ? () => markDone([thread]) : undefined })
   }
 
   function answeredInvite() {
     const thread = openThread
-    if (thread?.messages.length === 1 && doable(thread)) markDone([thread])
+    if (thread?.messages.length === 1 && canMarkDone(thread)) markDone([thread])
   }
 
   function showOriginal() {
@@ -254,7 +254,7 @@ function Main() {
     taskFrom: tasks.tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
     unfollow: feedOps.confirmUnfollow,
   })
-  const { markDone, doable, hasLabels } = triage
+  const { markDone, canMarkDone, hasLabels } = triage
 
   const answering = () => (openThread ? reader.current?.answering() : undefined)
 

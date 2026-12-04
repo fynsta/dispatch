@@ -13,7 +13,7 @@ import { keymapOf } from '../keys'
 import { hideSplash } from '../splash'
 import { useToasting, type Toasting } from './toast'
 import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { DraftReply, Folder, Label, Muted, Person } from '../../../server/api/mail.js'
+import type { DraftReply, Folder, Label, Muted, Person, Summary } from '../../../server/api/mail.js'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { ownBy } from '../../../server/text/addresses.ts'
 import type { KeptDraft, Outbox } from '../../../server/api/compose.js'
@@ -63,8 +63,7 @@ export type Data = Counts & {
   refreshIdentities: () => void
   refreshUnread: () => void
   countUnread: (accountId: string, by: number) => void
-  setDraftCounts: Dispatch<SetStateAction<Record<string, number>>>
-  setDraftReplies: Dispatch<SetStateAction<Record<string, DraftReply[]>>>
+  uncountDrafts: (gone: Summary[]) => void
   scheduled: Scheduled
   keptDrafts: KeptDraft[]
   reminders: Reminder[]
@@ -249,6 +248,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const countUnread = useCallback((accountId: string, by: number) => setUnread((u) => ({ ...u, [accountId]: Math.max(0, (u[accountId] ?? 0) + by) })), [])
 
+  const uncountDrafts = useCallback(
+    (gone: Summary[]) => {
+      const inDrafts = gone.filter((m) => roleOf(m.accountId, m.folder) === 'drafts')
+      const answers = (d: DraftReply, m: Summary) => d.threadId === m.threadId && d.ids.join() === m.parents.join()
+      setDraftCounts((counts) => inDrafts.reduce((c, m) => ({ ...c, [m.accountId]: Math.max(0, (c[m.accountId] ?? 0) - 1) }), counts))
+      setDraftReplies((replies) =>
+        inDrafts.reduce((r, m) => {
+          const list = r[m.accountId] ?? []
+          const at = list.findIndex((d) => answers(d, m))
+          return at < 0 ? r : { ...r, [m.accountId]: list.filter((_, i) => i !== at) }
+        }, replies),
+      )
+    },
+    [roleOf],
+  )
+
   useEffect(() => {
     refreshAccounts()
     refreshUnread()
@@ -274,13 +289,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     () => ({
       accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
       bodies, conversations, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
-      unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
+      unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts,
       scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, notifySent, notifyAfter, clearToast,
     }),
     [
       accounts, accountIds, accountOf, defaultSendingAccount, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
       settingsLoaded, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
-      draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
+      draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
       refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, clearToast,
     ],
   )

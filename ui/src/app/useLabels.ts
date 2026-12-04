@@ -20,16 +20,14 @@ type Relabelling = { add: string[]; remove: string[] }
 export function useLabels({
   labelsOf,
   asksFirst,
-  nextAfter,
 }: {
   labelsOf: (accountId?: string) => MailProvider['labels']
   asksFirst: (list: Thread[], title: string, confirm: string, run: () => void) => boolean
-  nextAfter: (leaving: Set<Thread>) => Thread | undefined
 }) {
   const { labels, makeFolder, refreshFolders, accountOf, notify, k, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
   const { view, setView, viewKey, latestView } = useView()
-  const { latest, reload, hold, setMessages, selectThread, setChecked, setConversation, openThread, openConversation } = useList()
+  const { latest, reload, hold, takeOut, settled, setMessages, setConversation, openThread, openConversation } = useList()
 
   const shownLabels = (accountId: string, names: string[]) => names.map((name) => ({ name, color: shownColor(labels[accountId]?.find((l) => l.name === name)?.color) }))
   const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
@@ -170,15 +168,6 @@ export function useLabels({
     return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
   }
 
-  async function settled(request: Promise<unknown>) {
-    try {
-      await request
-    } catch (e) {
-      notify((e as Error).message)
-      reload()
-    }
-  }
-
   function applyLabels(list: Thread[], change: Relabelling) {
     const accountId = list[0].accountId
     const threadIds = new Set(list.map((t) => t.latest.threadId).filter(Boolean))
@@ -187,14 +176,8 @@ export function useLabels({
     const after = (m: Summary): Summary =>
       touched(m) ? { ...m, labels: [...new Set([...(m.labels ?? []), ...change.add])].filter((l) => !change.remove.includes(l)).sort() } : m
     const leaving = change.remove.some((name) => isShown(accountId, name))
-    if (leaving) {
-      const next = nextAfter(new Set(list))
-      setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
-      selectThread(next)
-      setChecked(new Set())
-    } else {
-      setMessages((ms) => ms.map(after))
-    }
+    if (leaving) takeOut(list, ids)
+    else setMessages((ms) => ms.map(after))
     setConversation((c) => c && { ...c, messages: c.messages.map(after) })
     const request = call('POST /api/labels', {
       accountId,

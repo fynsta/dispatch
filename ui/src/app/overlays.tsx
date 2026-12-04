@@ -363,7 +363,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
 
 function writingOverlays(scope: AppOverlaysScope) {
   const { people, booking } = scope
-  const { doable, rowMenu } = scope.triage
+  const { canMarkDone, rowMenu } = scope.triage
   const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow, bccRequest, setExposed } = scope.composer
   const { filesOver } = scope.fileDrop
   const { importFolder, importInput } = scope.files
@@ -399,7 +399,7 @@ function writingOverlays(scope: AppOverlaysScope) {
           templates={templates}
           onSaveTemplate={saveTemplate}
           onSend={(draft, saved) => (closed(), send(draft, undefined, saved))}
-          onSendAndDone={composing.thread && doable(composing.thread) ? (draft, saved) => sendAndDone(draft, saved, composing.thread!) : undefined}
+          onSendAndDone={composing.thread && canMarkDone(composing.thread) ? (draft, saved) => sendAndDone(draft, saved, composing.thread!) : undefined}
           onSendLater={(draft, at, saved) => (closed(), sendLater(draft, at, undefined, saved))}
           onClose={closeComposer}
           onPopOut={desktop.windows ? (draft) => (closed(), openWindow(draft)) : undefined}

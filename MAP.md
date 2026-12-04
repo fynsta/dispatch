@@ -27,7 +27,7 @@ or component by name. A new area or a folder that moves updates this map in the 
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
   (the list, triage, the composer, keys, the palette's commands, server events), and everything else in this paragraph
   but `api.ts`, `styles` and `locales`. Triage (`useTriage.ts`) acts on conversations, with Gmail's and Outlook's labels in
-  `useLabels.ts` and dragging them in `useMailDrag.ts`; what may be done to a conversation and what the list shows of it
+  `useLabels.ts`, dragging them in `useMailDrag.ts` and opening the page one points to in `usePages.ts`; what may be done to a conversation and what the list shows of it
   (a draft, an answer, muted) is `mail/threadFacts.ts`, which holds no state. The hooks read what they share from the providers `data.tsx` (what the server
   keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read); `toast.tsx` holds the
   toast, which only its `ToastLine` reads, so a toast renders nothing else. `app/asking.ts` asks for a name or a colour in the palette (naming, renaming, colouring a folder, list or calendar).
