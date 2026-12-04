@@ -890,7 +890,7 @@ describe('snippets', () => {
     await userEvent.type(body(), 'Hello ;na')
     expect(offered()).toEqual([';name', ';nap'])
     expect(chosen()).toBe(';name')
-    await userEvent.type(body(), 'p')
+    await userEvent.keyboard('p')
     expect(offered()).toEqual([';nap'])
   })
 

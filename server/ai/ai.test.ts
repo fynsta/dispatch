@@ -157,7 +157,7 @@ describe('asking', () => {
     expect(await ask()).toBe('Hello from the stub.')
     const request = asked()
     expect(request.path).toBe('/v1/messages')
-    expect(request.headers['x-api-key']).toBe('sk-ant-1')
+    expect(request.headers.authorization).toBe('Bearer sk-ant-1')
     expect(request.body).toMatchObject({
       model: 'claude-sonnet-5-5',
       system: 'Be brief.',

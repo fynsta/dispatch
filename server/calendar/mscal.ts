@@ -10,6 +10,7 @@ import * as log from '../log.ts'
 import { hereZone, previousDay } from '../text/dates.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { DomUtils, parseDocument } from 'htmlparser2'
+import { isTag, isText } from 'domhandler'
 import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
 import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
 import { alarmLines, attachLine, calendarOf, cn, stamp, text } from './ical.ts'
@@ -316,11 +317,11 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
 function meetingBlock(html: string) {
   const document = parseDocument(html, { withStartIndices: true, withEndIndices: true })
   const body = DomUtils.findOne((e) => e.name === 'body', document.children) ?? document
-  const [mark] = DomUtils.find((node) => (DomUtils.isText(node) && TEAMS_RULE.test(node.data)) || (DomUtils.isTag(node) && /meetup-join/i.test(node.attribs.href ?? '')), body.children, true, 1)
+  const [mark] = DomUtils.find((node) => (isText(node) && TEAMS_RULE.test(node.data)) || (isTag(node) && /meetup-join/i.test(node.attribs.href ?? '')), body.children, true, 1)
   if (!mark) return null
   let start = mark
   for (let up = start.parent; up && up !== body && !DomUtils.textContent(up.children.slice(0, up.children.indexOf(start))).trim(); up = up.parent) start = up as typeof start
-  const from = start.startIndex! + (DomUtils.isText(start) ? start.data.search(TEAMS_RULE) : 0)
+  const from = start.startIndex! + (isText(start) ? start.data.search(TEAMS_RULE) : 0)
   return html.slice(from, body.children.at(-1)!.endIndex! + 1)
 }
 
