@@ -40,7 +40,7 @@ export function useTriage({
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, makeFolder, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole, viewKey, latestView } = useView()
-  const { latest, reload, hold, threads, all: bulk, index, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, alone, close } = useList()
+  const { latest, reload, hold, threads, all: bulk, index, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, alone, close, oldestOnTop } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
   const { folderOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   const canOpen = desktop
@@ -75,7 +75,10 @@ export function useTriage({
     const ids = new Set([...leaving].map((t) => t.id))
     const stays = (t: Thread) => !ids.has(t.id)
     const here = threads[at]
-    return !here || stays(here) ? here : (threads.slice(at + 1).find(stays) ?? threads.slice(0, at).findLast(stays))
+    if (!here || stays(here)) return here
+    const below = threads.slice(at + 1).find(stays)
+    const above = threads.slice(0, at).findLast(stays)
+    return oldestOnTop ? (below ?? above) : (above ?? below)
   }
 
   function remove(list: Thread[], done: string) {

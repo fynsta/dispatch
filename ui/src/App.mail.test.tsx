@@ -32,6 +32,22 @@ describe('triage', () => {
     await toasted('Moved back')
   })
 
+  it('moves to the newer conversation once one is done', async () => {
+    await start()
+    press('j')
+    press('e')
+    expect(selected()).toBe('Quarterly numbers')
+    cleanup()
+
+    const server = inbox()
+    server.settings.listOrder = 'oldest'
+    await start(server)
+    expect(subjects()).toEqual(['Autumn sale', 'Lunch on Friday?', 'Quarterly numbers'])
+    press('j')
+    press('e')
+    expect(selected()).toBe('Quarterly numbers')
+  })
+
   it('shows what the keys do on a right-click', async () => {
     const server = await start()
     fireEvent.contextMenu(rows()[2])
@@ -208,7 +224,7 @@ describe('triage', () => {
     await screen.findByText('Text of Re: Lunch on Friday?')
     fireEvent.click(header().getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(reading()).toBeInTheDocument())
-    expect(screen.getByRole('heading', { name: 'Autumn sale' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument()
     expect(server.requests('POST move')[0].body.items).toHaveLength(2)
   })
 
