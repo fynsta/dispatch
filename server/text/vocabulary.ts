@@ -65,7 +65,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
   de: {
     onBehalf: /(?<!\p{L})im auftrag von(?!\p{L})/iu,
     partner: /\s+in (?:partnerschaft|zusammenarbeit|kooperation) mit(?!\p{L}).*$/iu,
-    code:/(?:bestätigungs|sicherheits|verifizierungs|verifikations|anmelde|einmal|login|zugangs|aktivierungs|prüf|authentifizierungs|bestätigung|freigabe)-?code\b|\b(?:ihr|dein|deinen|ihren|den|der)\s+code\b|\bcode\s*(?:lautet|ist)\b|\beinmal-?passwort\b/iu,
+    code:/(?:bestätigungs|sicherheits|verifizierungs|verifikations|anmelde|einmal|login|zugangs|aktivierungs|prüf|authentifizierungs|bestätigung|freigabe)-?code\b|\b(?:ihr|dein|deinen|ihren|den|der|diesen|folgenden)\s+code\b|\bcode\s*(?:lautet|ist)\b|\beinmal-?passwort\b/iu,
     notCode: /\b(?:rechnung|bestellung|telefon|kundennummer|plz)\s*:?\s*$/iu,
     otherCode: /(?:rabatt|gutschein|buchungs|aktions|empfehlungs|post|steuer|qr)-?code\b/iu,
     attachment:

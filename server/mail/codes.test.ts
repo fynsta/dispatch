@@ -28,6 +28,12 @@ describe('codeOf', () => {
     expect(codeOf({ text })).toBe('482913')
   })
 
+  it('reads a German code below a long sign-in link', () => {
+    const link = `https://example.com/auth/magic-link?token=${'a1'.repeat(300)}`
+    const text = `Bestätigen Sie Ihre E-Mail-Adresse\n\nNutzen Sie die Schaltfläche unten oder geben Sie den Code ein.\n\nWeiter\n[${link}]\n\nOder geben Sie diesen Code auf der Seite ein, von der Sie kommen:\n\n 7AEBV2\n\nDieser Code gilt einmal und läuft in 60 Minuten ab.`
+    expect(codeOf({ subject: 'Bestätigen Sie Ihre E-Mail-Adresse', text })).toBe('7AEBV2')
+  })
+
   it('reads a code after the words that say so', () => {
     expect(
       codeOf({
