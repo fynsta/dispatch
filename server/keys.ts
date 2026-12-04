@@ -2,7 +2,7 @@ import { phrase } from './text/i18n.ts'
 import type { Switched } from './sections.ts'
 
 export type Place = 'list' | 'reading' | 'calendar' | 'tasks' | 'people'
-type Shortcut ={ id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched }
+type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched }
 export type Keymap = Record<string, string[]>
 
 const MAIL: Place[] = ['list', 'reading']
@@ -41,8 +41,12 @@ export const SHORTCUTS: Shortcut[] = [
   inList('select-all', phrase('Select all'), '⌘A'),
   reading('next-message', phrase('Next message, reading'), 'N'),
   reading('previous-message', phrase('Previous message, reading'), 'P'),
-  reading('page-down', phrase('Page down, reading'), 'Space'),
-  reading('page-up', phrase('Page up, reading'), '⇧Space'),
+  reading('scroll-down', phrase('Scroll down, reading'), '⇧↓'),
+  reading('scroll-up', phrase('Scroll up, reading'), '⇧↑'),
+  reading('page-down', phrase('Page down, reading'), 'Space', 'PageDown'),
+  reading('page-up', phrase('Page up, reading'), '⇧Space', 'PageUp'),
+  reading('scroll-end', phrase('Bottom, reading'), '⌘↓', 'End'),
+  reading('scroll-start', phrase('Top, reading'), '⌘↑', 'Home'),
   reading('open-all', phrase('Open or fold all, reading'), 'O'),
   reading('recipients', phrase('Show all recipients, reading'), '⇧R'),
   reading('files', phrase('Go to the attachments, reading'), '⇧A'),
@@ -283,16 +287,17 @@ export function clashes(keymap: Keymap, id: string, key: string): string[] {
   return Object.keys(keymap).filter((other) => other !== id && overlap(placesOf(other), placesOf(id)) && keymap[other].some((k) => clash(k, key)))
 }
 
-export function lookup(keymap: Keymap, key: string, place: Place): string | 'sequence' | undefined {
+export function shortcutFor(keymap: Keymap, key: string, ...places: Place[]): string | 'sequence' | undefined {
   let starts = false
-  for (const [id, keys] of Object.entries(keymap)) {
-    if (!placesOf(id).includes(place)) continue
-    for (const k of keys) {
-      if (k === key) return id
-      if (k.startsWith(`${key} `)) starts = true
+  for (const place of places)
+    for (const [id, keys] of Object.entries(keymap)) {
+      if (!placesOf(id).includes(place)) continue
+      for (const k of keys) {
+        if (k === key) return id
+        if (k.startsWith(`${key} `)) starts = true
+      }
     }
-  }
-  return FIXED[place][key] ?? (starts ? 'sequence' : undefined)
+  return places.map((place) => FIXED[place][key]).find(Boolean) ?? (starts ? 'sequence' : undefined)
 }
 
 export const commanded = (key: string): boolean => /[⌘⌃]/.test(key)

@@ -1,4 +1,4 @@
-import { byId, lookup, SHORTCUTS } from '../../../server/keys.ts'
+import { byId, shortcutFor, SHORTCUTS } from '../../../server/keys.ts'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import { labelOf } from '../keys'
@@ -176,7 +176,7 @@ function perform(id: string, s: ActionScope): boolean {
 function keyHere(id: string, s: ActionScope) {
   const shown = OWN_IN[id]?.[s.section] ?? id
   const places = placesHere(s.section, Boolean(s.list.openThread), s.besideList)
-  return s.data.keymap[shown]?.find((key) => places.some((p) => lookup(s.data.keymap, key, p) === shown))
+  return s.data.keymap[shown]?.find((key) => shortcutFor(s.data.keymap, key, ...places) === shown)
 }
 
 const inSection = (section: SectionId, group: string, label: (id: string) => string) => (id: string): Action => ({

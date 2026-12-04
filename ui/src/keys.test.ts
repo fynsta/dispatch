@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clashes, lookup, SHORTCUTS } from '../../server/keys.ts'
+import { clashes, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
 import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
@@ -15,7 +15,7 @@ describe('a key pressed', () => {
     const caps: Partial<KeyboardEvent> = { getModifierState: (m) => m === 'CapsLock' }
     expect(down('J', { ...caps, code: 'KeyJ' })).toBe('J')
     expect(down('j', { ...caps, shiftKey: true })).toBe('⇧J')
-    expect(lookup(DEFAULT_KEYMAP, down('J', { ...caps, code: 'KeyJ' })!, 'list')).toBe('next')
+    expect(shortcutFor(DEFAULT_KEYMAP, down('J', { ...caps, code: 'KeyJ' })!, 'list')).toBe('next')
   })
 
   it('has its modifiers in the Mac’s order', () => {
@@ -42,7 +42,7 @@ describe('a key pressed', () => {
     expect(down('К', { code: 'KeyK', shiftKey: true })).toBe('⇧K')
     const command = keyOf({ key: 'к', code: 'KeyK', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)
     expect(command).toBe('⌘K')
-    expect(lookup(DEFAULT_KEYMAP, command!, 'list')).toBe('palette')
+    expect(shortcutFor(DEFAULT_KEYMAP, command!, 'list')).toBe('palette')
     expect(down('j', { code: 'KeyC' })).toBe('J')
   })
 
@@ -63,23 +63,33 @@ describe('the keymap', () => {
   })
 
   it('finds the shortcut a key runs where it is pressed', () => {
-    expect(lookup(DEFAULT_KEYMAP, 'O', 'list')).toBe('open')
-    expect(lookup(DEFAULT_KEYMAP, 'O', 'reading')).toBe('open-all')
-    expect(lookup(DEFAULT_KEYMAP, 'D', 'calendar')).toBe('calendar-day')
-    expect(lookup(DEFAULT_KEYMAP, 'N', 'list')).toBeUndefined()
-    expect(lookup(DEFAULT_KEYMAP, '↓', 'calendar')).toBe('calendar-next')
+    expect(shortcutFor(DEFAULT_KEYMAP, 'O', 'list')).toBe('open')
+    expect(shortcutFor(DEFAULT_KEYMAP, 'O', 'reading')).toBe('open-all')
+    expect(shortcutFor(DEFAULT_KEYMAP, 'D', 'calendar')).toBe('calendar-day')
+    expect(shortcutFor(DEFAULT_KEYMAP, 'N', 'list')).toBeUndefined()
+    expect(shortcutFor(DEFAULT_KEYMAP, '↓', 'calendar')).toBe('calendar-next')
+  })
+
+  it('scrolls a message with ⇧ and the arrows, with the list beside it or not', () => {
+    for (const places of [['reading'], ['reading', 'list']] as const) {
+      expect(shortcutFor(DEFAULT_KEYMAP, '⇧↓', ...places)).toBe('scroll-down')
+      expect(shortcutFor(DEFAULT_KEYMAP, '↓', ...places)).toBe('next')
+      expect(shortcutFor(DEFAULT_KEYMAP, 'PageUp', ...places)).toBe('page-up')
+      expect(shortcutFor(DEFAULT_KEYMAP, '⌘↓', ...places)).toBe('scroll-end')
+    }
+    expect(shortcutFor(DEFAULT_KEYMAP, 'O', 'reading', 'list')).toBe('open-all')
   })
 
   it('awaits the rest of a sequence', () => {
-    expect(lookup(DEFAULT_KEYMAP, 'G', 'list')).toBe('sequence')
-    expect(lookup(DEFAULT_KEYMAP, 'G I', 'calendar')).toBe('inbox')
+    expect(shortcutFor(DEFAULT_KEYMAP, 'G', 'list')).toBe('sequence')
+    expect(shortcutFor(DEFAULT_KEYMAP, 'G I', 'calendar')).toBe('inbox')
   })
 
   it('takes the keys changed in place of the defaults', () => {
     const keymap = keymapOf({ done: ['Y'], delete: [] })
-    expect(lookup(keymap, 'Y', 'list')).toBe('done')
-    expect(lookup(keymap, 'E', 'list')).toBeUndefined()
-    expect(lookup(keymap, '#', 'list')).toBeUndefined()
+    expect(shortcutFor(keymap, 'Y', 'list')).toBe('done')
+    expect(shortcutFor(keymap, 'E', 'list')).toBeUndefined()
+    expect(shortcutFor(keymap, '#', 'list')).toBeUndefined()
   })
 
   it('says which shortcuts a key would clash with', () => {
@@ -175,8 +185,8 @@ describe('an extension’s command', () => {
   it('has no key until one is given, then runs from anywhere', () => {
     expect(DEFAULT_KEYMAP[id]).toBeUndefined()
     const keymap = keymapOf({ [id]: ['⌥C'] })
-    expect(lookup(keymap, '⌥C', 'list')).toBe(id)
-    expect(lookup(keymap, '⌥C', 'calendar')).toBe(id)
+    expect(shortcutFor(keymap, '⌥C', 'list')).toBe(id)
+    expect(shortcutFor(keymap, '⌥C', 'calendar')).toBe(id)
   })
 
   it('clashes with a built-in shortcut that has its key', () => {

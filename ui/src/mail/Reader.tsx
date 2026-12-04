@@ -27,6 +27,7 @@ import { FindBar } from '../components/FindBar'
 import { useConversationFind } from './useConversationFind'
 import { titled, useKey } from '../keys'
 import { stepped } from '../listKeys'
+import { isScroll, scrollBox, type Scroll } from '../scrolling'
 import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, recipientName, senderName, type Field } from './Recipients'
 import { linkCommands, pageLink, type Images } from './reading'
@@ -38,8 +39,10 @@ import type { VoiceState } from '../../../server/api/voice.js'
 
 const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 
+export type ReaderAction = 'next-message' | 'previous-message' | 'open-all' | 'recipients' | 'files' | 'find' | 'close-find' | 'ai' | 'ai-tasks' | 'translate' | Scroll
+
 export type ReaderControl = {
-  act: (id: string) => boolean
+  act: (id: ReaderAction) => boolean
   focused: () => Summary | undefined
   show: (id: string) => void
   answering: () => Answering | undefined
@@ -104,7 +107,15 @@ const sameTold = (was: Told | undefined, now: Told) => was?.by?.address === now.
 
 const sentOn = (m: Summary, said: (date: string) => string) => (isQuoted(m) && m.quoted.date) || said(m.date)
 
-const feedTitle = (m: Summary) => t('Show {feed}', { feed: displayName(m.from) })
+const feedTitle = (m: Summary) =>t('Show {feed}', { feed: displayName(m.from) })
+
+// Chromium selects past the end of a double-clicked heading, into the message below.
+function keepSelectionIn(heading: HTMLElement) {
+  const selection = getSelection()
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+  if (!range || (heading.contains(range.startContainer) && heading.contains(range.endContainer))) return
+  range.selectNodeContents(heading.firstChild!)
+}
 
 function marksOf(m: Summary, focused: boolean, depth: number | undefined, lane: number | undefined) {
   return {
@@ -149,7 +160,7 @@ export function Reader(props: Props) {
   const focused = found >= 0 ? found : list.indexOf(newest)
   const root = useRef<HTMLDivElement>(null)
   const scroller = () => root.current?.parentElement
-  const scrollTo = useRef<string | null>(null)
+  const revealing = useRef<string | null>(null)
   const [asking, setAsking] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
   const [translatedThread, setTranslatedThread] = useState<{ id: string; from?: string; off?: boolean } | null>(null)
@@ -181,16 +192,16 @@ export function Reader(props: Props) {
   function show(m: Summary) {
     setFocusId(m.id)
     setToggled((was) => new Map(was).set(m.id, true))
-    scrollTo.current = m.id
+    revealing.current = m.id
   }
 
-  function go(delta: number) {
+  function stepMessage(delta: number) {
     show(list[stepped(focused, delta, list.length)])
     setPicked(true)
   }
 
   const [unfolded, setUnfolded] = useState(new Set<string>())
-  function unfold(m: Summary, fields: Field[]) {
+  function toggleFields(m: Summary, fields: Field[]) {
     setUnfolded((was) => {
       const keys = fields.map((field) => `${m.id} ${field}`)
       const open = keys.some((k) => was.has(k))
@@ -200,7 +211,7 @@ export function Reader(props: Props) {
     })
   }
 
-  function openAll() {
+  function toggleAll() {
     const all = list.every(isOpen)
     setToggled(new Map(list.map((m, i) => [m.id, !all || i === focused])))
   }
@@ -210,16 +221,17 @@ export function Reader(props: Props) {
 
   if (control) control.current = {
     act(id) {
-      if (id === 'next-message' || id === 'previous-message') go(id === 'next-message' ? 1 : -1)
-      else if (id === 'open-all') openAll()
-      else if (id === 'recipients' && list[focused]) unfold(list[focused], FIELDS)
-      else if (id === 'files') return firstFileOf(list[focused])
+      const pane = scroller()
+      if (id === 'next-message' || id === 'previous-message') stepMessage(id === 'next-message' ? 1 : -1)
+      else if (id === 'open-all') toggleAll()
+      else if (id === 'recipients' && list[focused]) toggleFields(list[focused], FIELDS)
+      else if (id === 'files') return focusFirstFile(list[focused])
       else if (id === 'find') find.open()
       else if (id === 'close-find' && find.shown) find.close()
       else if (id === 'ai' && ai) setAsking((open) => !open)
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
       else if (id === 'translate' && translator.translates()) translate()
-      else if (id === 'page-down' || id === 'page-up') scroller()?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * scroller()!.clientHeight, behavior: 'smooth' })
+      else if (isScroll(id) && pane) scrollBox(pane, id)
       else return false
       return true
     },
@@ -228,17 +240,17 @@ export function Reader(props: Props) {
       const m = list.find((m) => m.id === id)
       if (m) show(m)
     },
-    answering: () => chosenText() ?? (picked && !list[focused].draft ? { message: list[focused] } : undefined),
+    answering: () => selectedPart() ?? (picked && !list[focused].draft ? { message: list[focused] } : undefined),
     printable: (one) => ({ messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft) }),
   }
 
-  function firstFileOf(m: Summary | undefined) {
+  function focusFirstFile(m: Summary | undefined) {
     const file = m && conversationBox.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(m.id)}"] :is(.file-card, .message-photo)`)
     file?.focus()
     return Boolean(file)
   }
 
-  function chosenText(): Answering | undefined {
+  function selectedPart(): Answering | undefined {
     const active = document.activeElement
     const frame = active instanceof HTMLIFrameElement && root.current?.contains(active) ? active : null
     const selection = frame ? frame.contentWindow?.getSelection() : window.getSelection()
@@ -251,7 +263,7 @@ export function Reader(props: Props) {
   }
 
   function replyTo(kind: ReplyKind, m: Summary) {
-    const chosen = chosenText()
+    const chosen = selectedPart()
     setFocusId(m.id)
     setPicked(true)
     onReply(kind, chosen?.message.id === m.id ? chosen : { message: m })
@@ -277,9 +289,9 @@ export function Reader(props: Props) {
   }, [conversation])
 
   useEffect(() => {
-    const id = scrollTo.current
+    const id = revealing.current
     if (!id) return
-    scrollTo.current = null
+    revealing.current = null
     root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [focusId, toggled])
 
@@ -298,15 +310,7 @@ export function Reader(props: Props) {
   return (
     <div className="reader" ref={root}>
       <article className="reader-page">
-        <h1
-          // Chromium would otherwise select the gap to the message below.
-          onDoubleClick={(e) => {
-            const selection = getSelection()
-            const range = selection?.rangeCount ? selection.getRangeAt(0) : null
-            if (!range || (e.currentTarget.contains(range.startContainer) && e.currentTarget.contains(range.endContainer))) return
-            range.selectNodeContents(e.currentTarget.firstChild!)
-          }}
-        >
+        <h1 onDoubleClick={(e) => keepSelectionIn(e.currentTarget)}>
           {thread.latest.link ? (
             <a className="title-link" {...pageLink(thread.latest.link, key('browser'), onOpenLink, (e) => openMenu(e, linkCommands(thread.latest.link!, onOpenLink, onOpenAs, opensBehind)))}>
               {subjectOf(subject)}
@@ -384,7 +388,7 @@ export function Reader(props: Props) {
                       folderTag={folderTag}
                       onToggle={list.length > 1 ? () => toggle(m) : undefined}
                       unfolded={(field) => unfolded.has(`${m.id} ${field}`)}
-                      onUnfold={(field) => unfold(m, [field])}
+                      onToggleField={(field) => toggleFields(m, [field])}
                       onReply={m.draft || isFeed(thread) ? undefined : (kind) => replyTo(kind, m)}
                       bodies={bodies}
                       safetyVersion={safetyVersion}
@@ -450,11 +454,11 @@ type MessageHeadProps = {
   folderTag: ReactNode
   onToggle?: () => void
   unfolded: (field: Field) => boolean
-  onUnfold: (field: Field) => void
+  onToggleField: (field: Field) => void
   onReply?: (kind: ReplyKind) => void
 } & Pick<Props, 'bodies' | 'safetyVersion' | 'onPerson' | 'onPersonMenu' | 'onUnsubscribe'>
 
-function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag, onToggle, unfolded, onUnfold, onReply, bodies, safetyVersion, onPerson, onPersonMenu, onUnsubscribe }: MessageHeadProps) {
+function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag, onToggle, unfolded, onToggleField, onReply, bodies, safetyVersion, onPerson, onPersonMenu, onUnsubscribe }: MessageHeadProps) {
   const key = useKey()
   const by = told?.by
   return (
@@ -509,7 +513,7 @@ function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag,
           {tag && <span className="draft-tag">{tag}</span>}
           {quoteTag}
         </div>
-        {!isFeed(m) && <Recipients summary={m} bodies={bodies} version={safetyVersion} unfolded={unfolded} onToggle={onUnfold} onPerson={onPerson} onPersonMenu={onPersonMenu} own={own} />}
+        {!isFeed(m) && <Recipients summary={m} bodies={bodies} version={safetyVersion} unfolded={unfolded} onToggle={onToggleField} onPerson={onPerson} onPersonMenu={onPersonMenu} own={own} />}
       </div>
       {folderTag}
       <time className="muted small">{sentOn(m, (date) => describe(new Date(date)))}</time>

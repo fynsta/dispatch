@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { commanded, lookup, type Place } from '../../../server/keys.ts'
+import { commanded, shortcutFor } from '../../../server/keys.ts'
 import { asCommand, composingKey, inField, keyOf } from '../keys'
 import { runsOnce } from './actions'
 import { useData } from './data'
@@ -36,8 +36,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       const places = placesHere(section, Boolean(openThread), besideList)
       const [place] = places
       const ctrl = asCommand(key)
-      const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
-      const found = places.map(keyIn).find((id) => id != null)
+      const found = shortcutFor(keymap, key, ...places) ?? (ctrl && shortcutFor(keymap, ctrl, ...places))
       const typing = inField(e.target)
       if (found === 'palette' && (commanded(key) || !(composing || typing))) {
         e.preventDefault()

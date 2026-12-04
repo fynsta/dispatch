@@ -6,6 +6,7 @@ import { Dialog } from './Dialog'
 import { SheetSearch } from './SheetSearch'
 import { SECTIONS } from '../app/sections'
 import { phrase } from '../../../server/text/i18n.ts'
+import { scrollBox, type Scroll } from '../scrolling'
 
 type More = { then?: true; also?: string; where?: string }
 
@@ -31,7 +32,9 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['select-next', 'select-previous'], phrase('Select the next / previous too')],
       one('select-all'),
       [['next-message', 'previous-message'], phrase('Next / previous message'), READING],
+      [['scroll-down', 'scroll-up'], phrase('Scroll down / up'), READING],
       [['page-down', 'page-up'], phrase('Page down / up'), READING],
+      [['scroll-start', 'scroll-end'], phrase('Top / bottom'), READING],
       [['open-all'], phrase('Open or fold all'), READING],
       [['recipients'], phrase('Show all recipients'), READING],
       [['files'], phrase('Go to the attachments; then ← / → between them'), READING],
@@ -176,15 +179,17 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
   ],
 ]
 
+const SHEET_SCROLLS: Record<string, Scroll> = { ArrowDown: 'scroll-down', ArrowUp: 'scroll-up', PageDown: 'page-down', PageUp: 'page-up' }
+
 type KeySet = { ways: string[][]; between: string }
 
 const or = () => t(' or ').trim()
 
-const written = (keys: string): KeySet => ({ ways: shown(t(keys)).split(' / ').map((key) => [key]), between: '/' })
+const writtenKeys = (keys: string): KeySet => ({ ways: shown(t(keys)).split(' / ').map((key) => [key]), between: '/' })
 
 const stepsOf = (key: string) => shown(key).split(' ')
 
-function assigned(keymap: Keymap, ids: string[], then?: true): KeySet {
+function assignedKeys(keymap: Keymap, ids: string[], then?: true): KeySet {
   if (ids.length === 1) return { ways: (keymap[ids[0]] ?? []).map(stepsOf), between: or() }
   const firsts = ids.map((id) => keymap[id]?.[0])
   if (then) return { ways: firsts.every((key) => key !== undefined) ? [firsts.flatMap(stepsOf)] : [], between: '' }
@@ -192,15 +197,15 @@ function assigned(keymap: Keymap, ids: string[], then?: true): KeySet {
 }
 
 function keysOf(keymap: Keymap, [ids, , more]: Line): KeySet[] {
-  const own = typeof ids === 'string' ? written(ids) : assigned(keymap, ids, more?.then)
+  const own = typeof ids === 'string' ? writtenKeys(ids) : assignedKeys(keymap, ids, more?.then)
   if (!own.ways.length) return []
-  return more?.also ? [own, written(more.also)] : [own]
+  return more?.also ? [own, writtenKeys(more.also)] : [own]
 }
 
-const ofShortcuts = ([ids]: Line) => typeof ids !== 'string'
+const listsShortcuts = ([ids]: Line) => typeof ids !== 'string'
 const turnedOff = ([ids]: Line, on: string[]) => typeof ids !== 'string' && ids.every((id) => !on.includes(byId.get(id)?.section ?? 'mail'))
 
-function found(query: string, keymap: Keymap, title: string, [ids, label, more]: Line, typed?: 'typed') {
+function matches(query: string, keymap: Keymap, title: string, [ids, label, more]: Line, typed?: 'typed') {
   const text = [t(title), t(label), more?.where && t(more.where), typed && t(ids as string)].join(' ')
   const keys = typed ? [] : typeof ids === 'string' ? ids.split(' / ') : ids.flatMap((id) => keymap[id] ?? [])
   return findsShortcut(query, text, [...keys, ...(more?.also?.split(' / ') ?? [])])
@@ -234,30 +239,30 @@ export function Shortcuts({ on = SECTIONS.map((s) => s.id), onClose, onChange }:
   const keymap = useContext(Keys)
   const [query, setQuery] = useState('')
   const columns = useRef<HTMLDivElement>(null)
-  const listed = GROUPS.filter(([, lines]) => !lines.some(ofShortcuts) || lines.some((line) => ofShortcuts(line) && !turnedOff(line, on)))
+  const listed = GROUPS.filter(([, lines]) => !lines.some(listsShortcuts) || lines.some((line) => listsShortcuts(line) && !turnedOff(line, on)))
     .map(([title, lines, typed]) => ({
       title,
       typed,
       lines: lines.flatMap((line) => {
         const keys = keysOf(keymap, line)
-        return keys.length && !turnedOff(line, on) && found(query, keymap, title, line, typed) ? [{ line, keys }] : []
+        return keys.length && !turnedOff(line, on) && matches(query, keymap, title, line, typed) ? [{ line, keys }] : []
       }),
     }))
     .filter((group) => group.lines.length)
 
-  function scroll(e: KeyboardEvent<HTMLInputElement>) {
+  function scrollSheet(e: KeyboardEvent<HTMLInputElement>) {
     const sheet = columns.current
-    const by = sheet && { ArrowDown: 40, ArrowUp: -40, PageDown: sheet.clientHeight, PageUp: -sheet.clientHeight }[e.key]
-    if (!by) return
+    const how = SHEET_SCROLLS[e.key]
+    if (!sheet || !how) return
     e.preventDefault()
-    sheet.scrollBy({ top: by })
+    scrollBox(sheet, how)
   }
 
   return (
     <Dialog className="sheet shortcuts" label={t('Keyboard shortcuts')} onClose={onClose}>
       <header className="shortcuts-head">
         <h2>{t('Keyboard shortcuts')}</h2>
-        <SheetSearch query={query} onQuery={setQuery} label={t('Find a shortcut')} autoFocus onKeyDown={scroll} />
+        <SheetSearch query={query} onQuery={setQuery} label={t('Find a shortcut')} autoFocus onKeyDown={scrollSheet} />
         {onChange && (
           <button className="ghost change-keys" onClick={onChange}>
             {t('Change shortcuts')}

@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
-import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach, type Mock } from 'vitest'
 import { account, day, FakeServer, mail, Refusal, type Call } from '../../../test/fake-backend'
 import { framed } from '../../../test/frames'
 import { applyAppearance } from '../appearance'
 import { bodyStore, type Bodies } from './bodies'
-import { Reader, SignedMark, type ReaderControl } from './Reader'
+import { Reader, SignedMark, type ReaderAction, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
 import { SecurityNote } from './MessageBody'
@@ -152,6 +152,22 @@ describe('the conversation', () => {
     expect(document.querySelector('[aria-current="true"]')).toBe(opened()[0])
     act(() => void c.current!.act('next-message'))
     expect(status).toHaveTextContent(/^Message 3 of 3, From Anna Schmidt, /)
+  })
+
+  it('scrolls by a line, a page, or to either end', () => {
+    const c = { current: null as ReaderControl | null }
+    const scroller = document.createElement('main')
+    Object.defineProperties(scroller, { clientHeight: { value: 500 }, scrollHeight: { value: 3000 } })
+    scroller.scrollTo = vi.fn()
+    open(conversation(), { control: c, scroller })
+    scroller.scrollTop = 1000
+    const to = (id: ReaderAction) => (act(() => void c.current!.act(id)), (scroller.scrollTo as Mock).mock.lastCall![0].top)
+    expect(to('scroll-down')).toBe(1040)
+    expect(to('scroll-up')).toBe(960)
+    expect(to('page-down')).toBe(1425)
+    expect(to('page-up')).toBe(575)
+    expect(to('scroll-end')).toBe(3000)
+    expect(to('scroll-start')).toBe(0)
   })
 
   it('opens at the top of its page, not where the list it was opened from was scrolled to', () => {

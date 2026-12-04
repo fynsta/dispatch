@@ -72,8 +72,12 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       return true
     case 'next-message':
     case 'previous-message':
+    case 'scroll-down':
+    case 'scroll-up':
     case 'page-down':
     case 'page-up':
+    case 'scroll-start':
+    case 'scroll-end':
     case 'open-all':
     case 'recipients':
     case 'files':
