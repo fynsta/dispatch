@@ -1,0 +1,29 @@
+.remove-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.remove-mark:hover {
+  background: var(--line);
+  color: var(--fg);
+}
+
+.sidebar .item .remove-mark,
+.search-saved [role='option'] .remove-mark {
+  margin: 0 -4px 0 auto;
+  visibility: hidden;
+}
+
+.sidebar .item:is(:hover, :focus-visible) .remove-mark,
+.search-saved [role='option'].on .remove-mark {
+  visibility: visible;
+}
+
+.sidebar .item.on .remove-mark svg {
+  color: inherit;
+}

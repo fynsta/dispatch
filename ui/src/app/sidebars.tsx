@@ -149,6 +149,8 @@ function searchesSide(scope: SidebarScope, query: string) {
       onCollapse={onCollapse}
       onSaved={saved.openSaved}
       onRecent={(text) => scope.nav.searchFor(text)}
+      onRemoveSaved={saved.removeSaved}
+      onForgetRecent={saved.forgetRecent}
       onManage={() => scope.screen.openSettings('searches')}
       savedMenu={(search) => [...saved.savedMenu(search), scope.side.favoriteItem({ search: search.id })]}
       recentMenu={saved.recentMenu}

@@ -6,6 +6,7 @@ import { loadContacts } from '../people/suggestions'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { Action } from '../components/Action'
+import { RemoveMark } from '../components/RemoveMark'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { SCOPE_LABELS, SCOPES, scopeAfter } from '../search/results'
 import { EntryLine, type EntryContext } from '../list/EntryRow'
@@ -33,6 +34,7 @@ type Props = {
   onSave: () => void
   onSplit?: () => void
   onForget: (query: string) => void
+  onRemove: (search: SavedSearch) => void
   onClose: () => void
   scope?: { scope: SearchScope; onScope: (scope: SearchScope) => void }
   found?: FoundWhileTyping
@@ -40,10 +42,13 @@ type Props = {
 
 export type FoundWhileTyping = { entries: Entry[]; context: EntryContext; onOpen: (entry: Entry) => void }
 
-type Item = { kind: 'complete'; completion: Completion } | { kind: 'found'; entry: Entry } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
+type Saved = { kind: 'saved'; search: SavedSearch }
+type Recent = { kind: 'recent'; query: string }
+type Item = { kind: 'complete'; completion: Completion } | { kind: 'found'; entry: Entry } | Saved | Recent
+const removable = (item: Item): item is Saved | Recent => item.kind === 'saved' || item.kind === 'recent'
 const HEADS = { complete: null, found: phrase('Results'), saved: phrase('Saved'), recent: phrase('Recent') }
 
-export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onForget, onClose, scope, found }: Props) {
+export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onForget, onRemove, onClose, scope, found }: Props) {
   const id = useId()
   const scopeMenu = useContextMenu()
   const [focused, setFocused] = useState(true)
@@ -72,6 +77,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
     onText(item.query)
     onSubmit(item.query)
   }
+  const remove = (item: Saved | Recent) => (item.kind === 'saved' ? onRemove(item.search) : onForget(item.query))
   const keyOf = (item: Item) => (item.kind === 'complete' ? `c:${item.completion.text}` : item.kind === 'found' ? `f:${item.entry.id}` : item.kind === 'saved' ? `s:${item.search.id}` : `r:${item.query}`)
 
   return (
@@ -124,10 +130,10 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
             if (completion) (e.preventDefault(), choose(completion))
             return
           }
-          if (picked?.kind === 'recent' && e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete')) {
+          if (picked && removable(picked) && e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete')) {
             e.preventDefault()
             setAt(Math.min(at, items.length - 2))
-            return onForget(picked.query)
+            return remove(picked)
           }
           if (move(e)) e.preventDefault()
         }}
@@ -176,6 +182,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
                       <span className="query recent">{item.query}</span>
                     </>
                   )}
+                  {removable(item) && <RemoveMark label={item.kind === 'saved' ? t('Remove') : t('Remove from recent')} onRemove={() => remove(item)} />}
                 </div>
               </Fragment>
             )

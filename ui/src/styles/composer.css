@@ -181,21 +181,6 @@
   color: var(--muted);
 }
 
-.recipient-remove {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  color: var(--muted);
-  line-height: 1;
-}
-
-.recipient-remove:hover {
-  background: var(--line);
-  color: var(--fg);
-}
-
 .suggestions {
   position: absolute;
   top: calc(100% + 2px);

@@ -189,6 +189,7 @@ export function useSearches({
     saveSearch,
     openSaved,
     forgetRecent,
+    removeSaved,
     recentMenu,
     recentsMenu,
     savedMenu,

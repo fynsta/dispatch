@@ -11,6 +11,7 @@ import { useDirectory } from '../people/directory'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import { Suggestions } from '../components/Suggestions'
+import { RemoveMark } from '../components/RemoveMark'
 import type { Command } from '../components/Palette'
 import { RecipientEditor, type Part } from './RecipientEditor'
 import { toClipboard } from '../clipboard'
@@ -270,10 +271,7 @@ export function AddressInput({
             {valid && <Avatar person={person} small />}
             <span className="recipient-name">{person.name || person.address}</span>
             {aside && valid && aside(person.address)}
-            {/* Not a <button>: clicking the field's <label> would press the first button inside it. */}
-            <span role="button" className="recipient-remove" aria-label={t('Remove {address}', { address: person.address })} onMouseDown={(e) => e.preventDefault()} onClick={(e) => (e.preventDefault(), remove(i))}>
-              ×
-            </span>
+            <RemoveMark label={t('Remove {address}', { address: person.address })} onRemove={() => remove(i)} />
           </span>
         )
       })}

@@ -796,6 +796,31 @@ describe('completing a search', () => {
     await waitFor(() => expect(sidebar()).toHaveTextContent('RecentNo recent searches'))
   })
 
+  it('removes saved and recent searches with their × in the sidebar and the search field', async () => {
+    const server = inbox()
+    server.settings.searches = [
+      { id: 's1', name: 'Lunch', query: 'lunch' },
+      { id: 's2', name: 'Sales', query: 'sale' },
+    ]
+    server.settings.recentSearches = ['numbers', 'invoice']
+    await start(server)
+    press('/')
+    await userEvent.type(searchField()!, 'numbers{Enter}')
+    fireEvent.click(within(sidebarRow('Lunch')).getByRole('button', { name: 'Remove' }))
+    await toasted('Removed Lunch')
+    expect(server.settings.searches!.map((s) => s.id)).toEqual(['s2'])
+    fireEvent.click(within(sidebarRow('invoice')).getByRole('button', { name: 'Remove from recent' }))
+    await waitFor(() => expect(server.settings.recentSearches).toEqual(['numbers']))
+    press('Escape')
+    press('/')
+    expect(options()).toEqual(['Salessale', 'numbers'])
+    fireEvent.click(within(document.querySelector('.search-saved')!).getAllByRole('button', { name: 'Remove' })[0])
+    await toasted('Removed Sales')
+    fireEvent.click(within(document.querySelector('.search-saved')!).getByRole('button', { name: 'Remove from recent' }))
+    await waitFor(() => expect(server.settings.recentSearches).toEqual([]))
+    expect(searchField()).toHaveFocus()
+  })
+
   it('renames and removes a saved search from its menu in the sidebar', async () => {
     const server = inbox()
     server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
