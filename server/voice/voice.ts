@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { helper } from '../system/helper.ts'
+import { helper, jsonLines } from '../system/helper.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
@@ -11,7 +11,6 @@ import { thisMonth } from '../text/dates.ts'
 import { language as shownLanguage, t } from '../text/words.ts'
 import { nameIn } from '../text/i18n.ts'
 import { lastFour } from '../net/asking.ts'
-import { byLine } from '../text/lines.ts'
 import type { Heard, ListenRequest, ModelStatus, VoiceChanges, VoiceEngine, VoiceLanguage, VoiceState } from '../api/voice.js'
 import type { Readable, Writable } from 'node:stream'
 
@@ -29,9 +28,7 @@ const recognizer = helper(
   () => ({
     unreachable: (error) => t('Speech recognition couldn’t start: {error}', { error }),
     slow: t('Dictation stopped.'),
-    silent: t('Dictation stopped.'),
-    refused: t('Dictation stopped.'),
-  }),
+    silent: t('Dictation stopped.'),  }),
   60_000,
 )
 const hasHelper = recognizer.available
@@ -41,18 +38,7 @@ function run(args: string[], onLine: (line: HelperLine) => void = () => {}, { in
   signal?.addEventListener('abort', () => child.kill())
   let last: HelperLine | null = null
   const { stdout, stderr } = (child as { stdout: Readable, stderr: Readable })
-  stdout.on(
-    'data',
-    byLine((line) => {
-      if (!line.trim()) return
-      try {
-        const parsed = (JSON.parse(line) as HelperLine)
-        last = parsed
-        onLine(parsed)
-      } catch {
-      }
-    }),
-  )
+  stdout.on('data', jsonLines((line: HelperLine) => ((last = line), onLine(line))))
   let stderrTail = ''
   stderr.on('data', (chunk) => (stderrTail = (stderrTail + chunk).slice(-2000)))
   const done: Promise<HelperLine | null> = new Promise((resolve, reject) => {

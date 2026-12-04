@@ -4,7 +4,7 @@ import { askMail, searchOf } from '../ai/ask.ts'
 import * as cache from '../mail/cache.ts'
 import { FEEDS } from '../mail/listed.ts'
 import { keyOf, suggestingTasks, summarizing, tasksIn, withTexts } from '../ai/summary.ts'
-import { byApple, translate } from '../ai/translate.ts'
+import { pickedTranslator, translate } from '../translation/translate.ts'
 import * as appleTranslation from '../translation/apple.ts'
 import { writingFor } from '../ai/write.ts'
 import { refusal } from '../refusal.ts'
@@ -53,9 +53,9 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     const { accountId, texts, language = 'en', from } = req.body ?? {}
     if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) throw refusal(400, t('There is no text to translate.'))
     if (accountId !== FEEDS && !findAccount(accountId)) throw refusal(400, t('That account no longer exists.'))
-    const apple = await byApple()
-    if (!apple) ai.allow(String(accountId))
-    await streamed(res, 'ai: could not translate', (say, signal) => translate({ accountId: String(accountId), texts, language, from, apple }, say, signal))
+    const by = await pickedTranslator()
+    if (by === 'ai') ai.allow(String(accountId))
+    await streamed(res, 'ai: could not translate', (say, signal) => translate({ accountId: String(accountId), texts, to: language, from, by }, say, signal))
   })
 
   app.post('/api/translate/download', async (req, res) => {

@@ -19,4 +19,4 @@ build dispatch-keychain-test 12 -D TESTING native/helper.swift native/keychain/m
 build dispatch-spotlight 13 native/helper.swift native/spotlight/main.swift
 build dispatch-translate 12 -parse-as-library -Xlinker -weak_framework -Xlinker Translation native/helper.swift native/translate/main.swift
 # macOS stops a program that asks for speech recognition without a linked Info.plist.
-build dispatch-speech 12.0 -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker native/speech/Info.plist native/speech/main.swift
+build dispatch-speech 12.0 -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker native/speech/Info.plist native/helper.swift native/speech/main.swift

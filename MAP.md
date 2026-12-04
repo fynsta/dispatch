@@ -285,7 +285,8 @@ The rest of the top of `server/`, by what it is for:
   Keychain, Spotlight, translating); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `dispatchLinks.ts` (building dispatch: links, shared with the window, which reads them in `ui/src/links.ts`), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
   those notifications back), `glance.ts` (what a notification says of a message, from what the reader's cards find), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug), `privacy.ts` (the system's settings where refused access is given back).
-  `translation/` is Apple's translation (`apple.ts`) and which translator is used (`translators.ts`, shared with the window).
+  `translation/` is translating a message with either translator, cached (`translate.ts`), Apple's translation (`apple.ts`; AI's is
+  `ai/translate.ts`) and which translator is used (`translators.ts`, shared with the window).
 - `text/`, reading and writing text, for every area: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text
   is translated, by key and context, for it and the window's `ui/src/i18n.ts`), `languages.ts` (which
   languages a text is in, the one a message is written in for the reader to offer it translated, and the patterns for

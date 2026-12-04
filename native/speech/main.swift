@@ -2,11 +2,6 @@ import AVFoundation
 import Foundation
 import Speech
 
-func say(_ line: [String: Any]) {
-  guard let data = try? JSONSerialization.data(withJSONObject: line), let text = String(data: data, encoding: .utf8) else { return }
-  FileHandle.standardOutput.write((text + "\n").data(using: .utf8)!)
-}
-
 func fail(_ message: String, _ code: String) -> Never {
   say(["error": message, "code": code])
   exit(0)

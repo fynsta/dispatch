@@ -2,6 +2,10 @@ export type Translator = 'apple' | 'ai'
 
 export type Translators = { apple: string[]; ai: boolean }
 
+export type Translating = { texts: string[]; to: string; from?: string }
+
+export type Piece = { index: number; text: string }
+
 export const sameLanguage = (a: string, b: string) => a.split('-')[0].toLowerCase() === b.split('-')[0].toLowerCase()
 
 export const translatorOf = (picked: Translator | undefined, here: Translators): Translator => picked ?? (here.apple.length ? 'apple' : 'ai')

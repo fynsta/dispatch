@@ -1,6 +1,8 @@
 import { helper } from '../system/helper.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
+import { writtenIn } from '../text/languages.ts'
+import type { Piece, Translating } from './translators.ts'
 
 const translator = helper(
   'dispatch-translate',
@@ -9,7 +11,6 @@ const translator = helper(
     unreachable: (error) => t('Couldn’t ask Apple’s translation: {error}', { error }),
     slow: t('Apple’s translation took too long.'),
     silent: t('Apple’s translation gave no answer.'),
-    refused: t('Apple’s translation refused.'),
   }),
   120_000,
 )
@@ -23,9 +24,9 @@ export function languages(): Promise<string[]> {
   return known.get(which) as Promise<string[]>
 }
 
-export async function translate(texts: string[], to: string, from?: string): Promise<string[]> {
+export async function translate({ texts, to, from = writtenIn(texts.join('\n\n')) }: Translating, onPiece: (piece: Piece) => void, signal: AbortSignal) {
   try {
-    return (await translator.run('translate', { texts, to, ...(from && { from }) })).texts
+    await translator.stream('translate', { texts, to, ...(from && { from }) }, onPiece, { signal })
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === 'missing') throw Object.assign(new Error(t('This language isn’t downloaded for translating yet.')), { download: from })
@@ -36,7 +37,7 @@ export async function translate(texts: string[], to: string, from?: string): Pro
 
 export async function download(from: string, to: string, frame: { x: number; y: number; width: number; height: number } | null): Promise<boolean> {
   try {
-    await translator.run('prepare', { from, to, ...(frame && { frame }) }, 15 * 60_000)
+    await translator.run('prepare', { from, to, ...(frame && { frame }) }, { silence: 15 * 60_000 })
     return true
   } catch (error) {
     if ((error as { code?: string }).code === 'cancelled') return false

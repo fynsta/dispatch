@@ -17,7 +17,7 @@
     ]
   },
   "translate": {
-    "wait": 900,
+    "wait": 250,
     "replies": [
       {
         "when": "Mietvertrag: Verl",

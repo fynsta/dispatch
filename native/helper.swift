@@ -1,8 +1,12 @@
 import Foundation
 
-func answer(_ value: Any) -> Never {
+func say(_ value: Any) {
   let data = try! JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
-  FileHandle.standardOutput.write(data)
+  FileHandle.standardOutput.write(data + Data("\n".utf8))
+}
+
+func answer(_ value: Any) -> Never {
+  say(value)
   exit(0)
 }
 

@@ -9,6 +9,8 @@ export function request() {
   }
 }
 
-export const answer = (value: unknown): never => (process.stdout.write(JSON.stringify(value)), process.exit(0))
+export const say = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`)
+
+export const answer = (value: unknown): never => (say(value), process.exit(0))
 
 export const refuse = (error: string, code = 'failed'): never => (process.stdout.write(JSON.stringify({ error, code })), process.exit(1))

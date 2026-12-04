@@ -22,9 +22,7 @@ const spotlight = helper(
   () => ({
     unreachable: (error) => t('Couldn’t reach Spotlight: {error}', { error }),
     slow: t('Spotlight took too long to answer.'),
-    silent: t('Spotlight gave no answer.'),
-    refused: t('Spotlight refused.'),
-  }),
+    silent: t('Spotlight gave no answer.'),  }),
   TIMEOUT,
 )
 

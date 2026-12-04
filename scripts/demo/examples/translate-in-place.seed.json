@@ -5,7 +5,7 @@
   },
   "signature": "Mila",
   "translate": {
-    "wait": 1400,
+    "wait": 250,
     "replies": [
       {
         "when": "Ihre Buchung: Boots",

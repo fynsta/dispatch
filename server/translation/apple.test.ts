@@ -8,7 +8,7 @@ describe.skipIf(process.platform !== 'darwin' || !existsSync(built))('Apple’s 
   it('names the languages it has', async () => {
     vi.stubEnv('DISPATCH_TRANSLATE_HELPER', built)
     expect(await languages()).toEqual(expect.arrayContaining(['de', 'en', 'fr']))
-    await expect(translate(['Γεια σου, τι κάνεις;'], 'en', 'el')).rejects.toThrow('Apple’s translation can’t translate this message.')
+    await expect(translate({ texts: ['Γεια σου, τι κάνεις;'], to: 'en', from: 'el' }, () => {}, new AbortController().signal)).rejects.toThrow('Apple’s translation can’t translate this message.')
     vi.unstubAllEnvs()
   })
 })

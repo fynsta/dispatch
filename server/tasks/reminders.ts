@@ -22,9 +22,7 @@ const reminders = helper(
   () => ({
     unreachable: (error) => t('Couldn’t ask Reminders: {error}', { error }),
     slow: t('Reminders took too long to answer.'),
-    silent: t('Reminders gave no answer.'),
-    refused: t('Reminders refused.'),
-  }),
+    silent: t('Reminders gave no answer.'),  }),
   TIMEOUT,
 )
 

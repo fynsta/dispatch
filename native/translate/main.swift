@@ -9,36 +9,54 @@ func languages() async -> [String] {
   Array(Set(await LanguageAvailability().supportedLanguages.map { $0.minimalIdentifier })).sorted()
 }
 
-func joined(_ paragraph: String) -> String {
+// Apple's translation takes each line alone and gives back a blank line for each break; joined with <br>, a text is read whole.
+func withBreaksMarked(_ paragraph: String) -> String {
   paragraph.contains("<br>") ? paragraph : paragraph.replacingOccurrences(of: "\n", with: "<br>")
 }
 
-func split(_ translation: String, like paragraph: String) -> String {
+func withLinesBack(_ translation: String, like paragraph: String) -> String {
   paragraph.contains("<br>") ? translation : translation.replacingOccurrences(of: #"\s*<br\s*/?>\s*"#, with: "\n", options: .regularExpression)
 }
 
+func isBlank(_ text: String) -> Bool {
+  text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+}
+
+func sayPiece(_ index: Int, _ text: String) {
+  say(["index": index, "text": text])
+}
+
 @available(macOS 26, *)
-func translate(_ texts: [String], from: String?, to: String) async -> [String] {
-  let target = Locale.Language(identifier: to)
-  guard let source = from.map({ Locale.Language(identifier: $0) }) ?? NLLanguageRecognizer.dominantLanguage(for: texts.joined(separator: "\n\n")).map({ Locale.Language(identifier: $0.rawValue) }) else {
+func languageOf(_ texts: [String], given: String?) -> Locale.Language {
+  guard let tag = given ?? NLLanguageRecognizer.dominantLanguage(for: texts.joined(separator: "\n\n"))?.rawValue else {
     refuse("Its language can’t be told.", "unsupported")
   }
+  return Locale.Language(identifier: tag)
+}
+
+@available(macOS 26, *)
+func refuseUnlessInstalled(from source: Locale.Language, to target: Locale.Language) async {
   switch await LanguageAvailability().status(from: source, to: target) {
   case .unsupported: refuse("This Mac can’t translate it.", "unsupported")
   case .supported: refuse("The language isn’t downloaded.", "missing")
   default: break
   }
-  // Apple's translation takes each line alone and gives back a blank line for each break; joined with <br>, a text is read whole.
-  let requests = texts.enumerated().compactMap { index, text in
-    text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TranslationSession.Request(sourceText: joined(text), clientIdentifier: String(index))
-  }
+}
+
+@available(macOS 26, *)
+func translate(_ texts: [String], from: String?, to: String) async -> Never {
+  let source = languageOf(texts, given: from)
+  let target = Locale.Language(identifier: to)
+  await refuseUnlessInstalled(from: source, to: target)
+  for (index, text) in texts.enumerated() where isBlank(text) { sayPiece(index, text) }
+  let requests = texts.enumerated().filter { !isBlank($0.element) }.map { TranslationSession.Request(sourceText: withBreaksMarked($0.element), clientIdentifier: String($0.offset)) }
+  // The batch's answers stop coming once nothing holds its session.
+  let session = TranslationSession(installedSource: source, target: target)
   do {
-    let session = TranslationSession(installedSource: source, target: target)
-    var translated = texts
-    for response in try await session.translations(from: requests) {
-      if let index = response.clientIdentifier.flatMap(Int.init) { translated[index] = split(response.targetText, like: texts[index]) }
+    for try await response in session.translate(batch: requests) {
+      if let index = response.clientIdentifier.flatMap(Int.init) { sayPiece(index, withLinesBack(response.targetText, like: texts[index])) }
     }
-    return translated
+    exit(0)
   } catch {
     refuse(error.localizedDescription)
   }
@@ -97,7 +115,7 @@ func prepare(from: String, to: String, frame: [String: Double]?) -> Never {
     case "translate":
       let given = input()
       guard let texts = given["texts"] as? [String], let to = given["to"] as? String else { refuse("Give the texts and the language to translate into.") }
-      Task { answer(["texts": await translate(texts, from: given["from"] as? String, to: to)]) }
+      Task { await translate(texts, from: given["from"] as? String, to: to) }
     case "prepare":
       let given = input()
       guard let from = given["from"] as? String, let to = given["to"] as? String else { refuse("Give the languages to download.") }

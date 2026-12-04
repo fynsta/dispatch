@@ -1,20 +1,12 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import * as ai from './ai.ts'
-import * as cache from '../mail/cache.ts'
-import { settings } from '../settings.ts'
-import * as appleTranslation from '../translation/apple.ts'
-import { translatorOf } from '../translation/translators.ts'
-import { writtenIn } from '../text/languages.ts'
-import { t } from '../text/words.ts'
 import { nameIn } from '../text/i18n.ts'
-import type { StreamPart } from '../api/ai.js'
+import type { Piece, Translating } from '../translation/translators.ts'
 
-const TRANSLATE_MAX_CHARS = 40_000
+export const englishName = (tag: string | undefined) => nameIn('en', 'language', tag || 'en') ?? 'English'
 
-export const languageName = (tag: string | undefined) => nameIn('en', 'language', tag || 'en') ?? 'English'
-
-export function translating({ texts, language = 'en', tag = 't' }: { texts: string[]; language?: string; tag?: string }) {
-  const into = languageName(language)
+export function translationPrompt({ texts, to = 'en', tag = 't' }: { texts: string[]; to?: string; tag?: string }) {
+  const into = englishName(to)
   const system = [
     `You translate email in Dispatch, a mail client, into ${into}, for the person reading it.`,
     [
@@ -29,7 +21,7 @@ export function translating({ texts, language = 'en', tag = 't' }: { texts: stri
   return { system, prompt: `${pieces}\n\nTranslate each piece into ${into}.` }
 }
 
-export function piecesOf(count: number, tag = 't') {
+export function pieceReader(count: number, tag = 't') {
   let rest = ''
   const seen = new Set<number>()
   const piece = new RegExp(`<${tag} i="(\\d+)">([\\s\\S]*?)</${tag}>`, 'g')
@@ -43,23 +35,8 @@ export function piecesOf(count: number, tag = 't') {
   }
 }
 
-export const byApple = async () => translatorOf(settings().translator, { apple: await appleTranslation.languages(), ai: ai.state().ready }) === 'apple'
-
-export async function translate({ accountId, texts, language, from, apple }: { accountId: string; texts: string[]; language: string; from?: string; apple: boolean }, say: (part: StreamPart) => void, signal: AbortSignal) {
-  let size = 0
-  const fits = texts.filter((text) => (size += text.length) <= TRANSLATE_MAX_CHARS)
-  if (!fits.some((text) => text.trim())) return say({ error: t('This message has no text to translate.') })
-  const key = createHash('sha256').update([apple ? 'apple' : 'ai', from ?? '', language, ...fits].join('\u0000')).digest('hex')
-  const translated = cache.translationOf(accountId, key) ?? []
-  if (translated.length) return translated.forEach((text, index) => say({ index, text }))
-  if (apple) {
-    translated.push(...(await appleTranslation.translate(fits, language, from ?? writtenIn(fits.join('\n\n')))))
-    translated.forEach((text, index) => say({ index, text }))
-  } else {
-    const tag = `t${randomBytes(4).toString('hex')}`
-    const pieces = piecesOf(fits.length, tag)
-    for await (const part of ai.ask({ ...translating({ texts: fits, language, tag }), feature: 'translate', quick: true }, signal))
-      for (const piece of pieces(part)) (translated[piece.index] = piece.text), say(piece)
-  }
-  if (!signal.aborted && fits.every((_, index) => translated[index] !== undefined)) cache.saveTranslation(accountId, key, translated)
+export async function translate({ texts, to }: Translating, onPiece: (piece: Piece) => void, signal: AbortSignal) {
+  const tag = `t${randomBytes(4).toString('hex')}`
+  const read = pieceReader(texts.length, tag)
+  for await (const part of ai.ask({ ...translationPrompt({ texts, to, tag }), feature: 'translate', quick: true }, signal)) read(part).forEach(onPiece)
 }

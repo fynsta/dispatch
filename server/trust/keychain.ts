@@ -7,9 +7,7 @@ const keychain = helper(
   () => ({
     unreachable: (error) => t('Couldn’t ask the Keychain: {error}', { error }),
     slow: t('The Keychain took too long to answer.'),
-    silent: t('The Keychain gave no answer.'),
-    refused: t('The Keychain refused.'),
-  }),
+    silent: t('The Keychain gave no answer.'),  }),
   120_000,
 )
 
