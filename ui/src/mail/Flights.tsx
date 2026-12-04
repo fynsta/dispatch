@@ -1,4 +1,5 @@
-import { locale, t } from '../i18n'
+import { CalendarCheck2 } from 'lucide-react'
+import { t } from '../i18n'
 import { BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, useBooked, type BookedCardProps } from './Booked'
 import { at, city, dayIn, dayOf, flightText, layover } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
@@ -37,8 +38,7 @@ function changesOf(flight: Flight) {
   return { number: pair('number'), departs: pair('departs'), arrives: pair('arrives') }
 }
 
-function Stub({ flight }: { flight: Flight }) {
-  const day = dayOf(flight.departs)
+function Stub({ flight, onShow }: { flight: Flight; onShow?: () => void }) {
   const change = flight.change
   const cancelled = flight.cancelled || change?.cancelled
   const moved = changesOf(flight)
@@ -46,11 +46,6 @@ function Stub({ flight }: { flight: Flight }) {
   const label = t('Flight {number}, {from} to {to}', { number: `${flight.airline} ${moved.number[1]}`, from: city(flight.from), to: city(flight.to) })
   return (
     <div className={cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={cancelled ? `${label}, ${t('Flight cancelled')}` : label}>
-      <span className="flight-stub-day">
-        <span className="flight-stub-weekday">{day.toLocaleDateString(locale(), { weekday: 'short' })}</span>
-        <span className="flight-stub-date">{day.getDate()}</span>
-        <span className="flight-stub-month">{day.toLocaleDateString(locale(), { month: 'short' })}</span>
-      </span>
       <span className="flight-stub-route">
         <span className="flight-stub-end">
           <span className="flight-stub-code" title={flight.from.name ?? city(flight.from)}>
@@ -77,6 +72,11 @@ function Stub({ flight }: { flight: Flight }) {
         </b>
         {whose && <span>{whose}</span>}
       </span>
+      {onShow && (
+        <button type="button" className="icon flight-stub-calendar" title={t('Show in calendar')} aria-label={t('Show in calendar')} onClick={onShow}>
+          <CalendarCheck2 size={16} />
+        </button>
+      )}
     </div>
   )
 }
@@ -101,13 +101,16 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
   const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
   const adds = missing.length > 0 && onAddEvents
   return (
-    <section className="booked-cards flight-stubs" aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
+    <section className={onShowEvent && flights.some((f) => f.event) ? 'booked-cards flight-stubs flight-stubs-shown' : 'booked-cards flight-stubs'} aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
       {flights.map((flight, k) => {
         const next = flights[k + 1]
         const waits = next && layoverAfter(flight, next)
+        const newDay = k === 0 || flights[k - 1].departs.slice(0, 10) !== flight.departs.slice(0, 10)
+        const event = flight.event
         return (
           <div key={`${flight.airline}${flight.number}${flight.departs}`} className="booked">
-            <Stub flight={flight} />
+            {newDay && <div className="flight-stub-day">{dayIn(flight.departs)}</div>}
+            <Stub flight={flight} onShow={event && onShowEvent && (() => onShowEvent(event))} />
             {waits && <ChangeOver city={city(flight.to)} minutes={waits} />}
           </div>
         )
@@ -115,9 +118,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
       {onOpenMail && <ChangedMail before={mails('was')} since={mails('change').map((mail) => ({ mail, cancelled: cancelledBy(mail.messageId) }))} onOpen={onOpenMail} />}
       <BookedFoot
         details={bookingCode(references.join(', '))}
-        event={flights.find((f) => f.event)?.event}
         gmailAdds={message.gmailAdds}
-        onShowEvent={onShowEvent}
         onAdd={adds ? () => adds(missing.map((f) => draftOf(f, f.span!))) : undefined}
       />
     </section>

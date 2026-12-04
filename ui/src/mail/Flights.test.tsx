@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
@@ -21,14 +21,28 @@ describe('the flights a message books', () => {
     render(<FlightsCard message={message([{ ...doha, event }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={shown} />)
     expect(screen.getByRole('region')).toHaveAccessibleName('2 flights')
     const first = screen.getByLabelText('Flight QR 124, Zurich to Doha')
-    expect(first).toHaveTextContent(/^Wed11Nov/)
-    expect(first).toHaveTextContent('ZRH3:10 PM5 h 40DOH10:50 PM')
+    expect(first).toHaveTextContent(/^ZRH3:10 PM5 h 40DOH10:50 PM/)
     expect(first).toHaveTextContent('QR 124Qatar Airways')
     expect(screen.getByLabelText('Flight QR 306, Doha to Hong Kong')).toHaveTextContent('QR 306Qatar Airways · Seat 31A')
     expect(screen.getByRole('region')).toHaveTextContent('Change in Doha · 3 h 05')
     expect(screen.getByRole('region')).toHaveTextContent('Booking HBRWDK')
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
     expect(shown).toHaveBeenCalledWith(event)
+  })
+
+  it('shows a day once for the flights on it', () => {
+    vi.setSystemTime(new Date('2026-10-14T10:00'))
+    render(<FlightsCard message={message([doha, { ...hongKong, departs: '2026-11-11T23:55' }, lisbon])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={() => {}} />)
+    expect(screen.getAllByText(/Nov|Dec/).map((day) => day.textContent)).toEqual(['Wed, Nov 11', 'Wed, Dec 9'])
+    vi.useRealTimers()
+  })
+
+  it('shows in the calendar only the flights it holds', () => {
+    const shown = vi.fn()
+    render(<FlightsCard message={message([{ ...doha, event }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={shown} />)
+    fireEvent.click(within(screen.getByLabelText('Flight QR 124, Zurich to Doha')).getByRole('button', { name: 'Show in calendar' }))
+    expect(shown).toHaveBeenCalledWith(event)
+    expect(within(screen.getByLabelText('Flight QR 306, Doha to Hong Kong')).queryByRole('button')).toBeNull()
   })
 
   it('says a landing on a later day', () => {
