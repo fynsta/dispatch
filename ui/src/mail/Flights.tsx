@@ -1,76 +1,86 @@
+import type { ReactNode } from 'react'
 import { CalendarCheck2 } from 'lucide-react'
 import { t } from '../i18n'
-import { BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, useBooked, type BookedCardProps } from './Booked'
-import { at, city, dayIn, dayOf, flightText, layover } from './bookingText'
+import { BookedBetween, BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, useBooked, type BookedCardProps } from './Booked'
+import { at, city, dayIn, dayOf, flightNumber, flightText, layover, minutesBetween } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
 import type { Flight } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import { daysBetween } from '../../../server/text/dates.ts'
 import { lengthText } from '../times'
 
-function daysLater(flight: Flight) {
-  if (!flight.arrives) return ''
-  const days = daysBetween(dayOf(flight.departs), dayOf(flight.arrives))
+type Changed = { was?: string; now?: string }
+
+function changesOf(flight: Flight): Record<'number' | 'departs' | 'arrives', Changed> {
+  const changed = (key: 'number' | 'departs' | 'arrives') => {
+    if (flight.change?.[key]) return { was: flight[key], now: flight.change[key] }
+    if (flight.was?.[key]) return { was: flight.was[key], now: flight[key] }
+    return { now: flight[key] }
+  }
+  return { number: changed('number'), departs: changed('departs'), arrives: changed('arrives') }
+}
+
+function daysLaterMark({ departs, arrives }: Record<'departs' | 'arrives', Changed>) {
+  if (!departs.now || !arrives.now) return ''
+  const days = daysBetween(dayOf(departs.now), dayOf(arrives.now))
   return days > 0 ? `+${days}` : ''
 }
 
-function layoverAfter(flight: Flight, next: Flight) {
-  const same = flight.to.code ? flight.to.code === next.from.code : city(flight.to) === city(next.from)
-  return same ? layover(flight.change?.arrives ?? flight.arrives, next.change?.departs ?? next.departs, flight.span?.endTimeZone, next.span?.timeZone) : null
+function lengthOf(flight: Flight, { departs, arrives }: Record<'departs' | 'arrives', Changed>) {
+  if (!departs.was && !arrives.was) return flight.minutes
+  return minutesBetween(departs.now, arrives.now, flight.span?.timeZone, flight.span?.endTimeZone)
 }
 
-function Moved({ was, now }: { was?: string; now?: string }) {
+const departureDay = (flight: Flight) => dayIn(flight.change?.departs ?? flight.departs)
+
+function layoverAfter(flight: Flight, next: Flight) {
+  const connects = flight.to.code ? flight.to.code === next.from.code : city(flight.to) === city(next.from)
+  return connects ? layover(flight.change?.arrives ?? flight.arrives, next.change?.departs ?? next.departs, flight.span?.endTimeZone, next.span?.timeZone) : null
+}
+
+function FlightTime({ was, now }: Changed) {
   if (!now || !was) return <>{at(now ?? was)}</>
-  const dated = (time: string) => [now.slice(0, 10) !== was.slice(0, 10) && dayIn(time), at(time)].filter(Boolean).join(' ')
   return (
     <span className="flight-stub-moved">
-      <ChangedValue was={at(was) ? dated(was) : ''} now={dated(now)} />
+      <ChangedValue was={at(was)} now={at(now)} />
     </span>
   )
 }
 
-function changesOf(flight: Flight) {
-  const pair = (key: 'number' | 'departs' | 'arrives') => {
-    if (flight.change?.[key]) return [flight[key], flight.change[key]]
-    if (flight.was?.[key]) return [flight.was[key], flight[key]]
-    return [undefined, flight[key]]
-  }
-  return { number: pair('number'), departs: pair('departs'), arrives: pair('arrives') }
+function End({ place, arrives, children }: { place: Flight['from']; arrives?: boolean; children: ReactNode }) {
+  return (
+    <span className={arrives ? 'flight-stub-end flight-stub-to' : 'flight-stub-end'}>
+      <span className="flight-stub-code" title={place.name ?? city(place)}>
+        {place.code ?? city(place)}
+      </span>
+      <span className="flight-stub-time">{children}</span>
+    </span>
+  )
 }
 
-function Stub({ flight, onShow }: { flight: Flight; onShow?: () => void }) {
-  const change = flight.change
-  const cancelled = flight.cancelled || change?.cancelled
-  const moved = changesOf(flight)
-  const whose = [cancelled ? t('Flight cancelled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
-  const label = t('Flight {number}, {from} to {to}', { number: `${flight.airline} ${moved.number[1]}`, from: city(flight.from), to: city(flight.to) })
+function Stub({ flight, changed, onShow }: { flight: Flight; changed: ReturnType<typeof changesOf>; onShow?: () => void }) {
+  const cancelled = flight.cancelled || flight.change?.cancelled
+  const minutes = lengthOf(flight, changed)
+  const laterMark = daysLaterMark(changed)
+  const details = [cancelled ? t('Flight cancelled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
+  const label = t('Flight {number}, {from} to {to}', { number: flightNumber(flight, changed.number.now), from: city(flight.from), to: city(flight.to) })
   return (
     <div className={cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={cancelled ? `${label}, ${t('Flight cancelled')}` : label}>
       <span className="flight-stub-route">
-        <span className="flight-stub-end">
-          <span className="flight-stub-code" title={flight.from.name ?? city(flight.from)}>
-            {flight.from.code ?? city(flight.from)}
-          </span>
-          <span className="flight-stub-time">
-            <Moved was={moved.departs[0]} now={moved.departs[1]} />
-          </span>
-        </span>
-        <span className="flight-stub-length">{flight.minutes && !change?.departs && !change?.arrives ? lengthText(flight.minutes) : ''}</span>
-        <span className="flight-stub-end flight-stub-to">
-          <span className="flight-stub-code" title={flight.to.name ?? city(flight.to)}>
-            {flight.to.code ?? city(flight.to)}
-          </span>
-          <span className="flight-stub-time">
-            <Moved was={moved.arrives[0]} now={moved.arrives[1]} /> {!moved.arrives[0] && daysLater(flight) && <sup>{daysLater(flight)}</sup>}
-          </span>
-        </span>
+        <End place={flight.from}>
+          <FlightTime {...changed.departs} />
+        </End>
+        <BookedBetween>{minutes ? lengthText(minutes) : ''}</BookedBetween>
+        <End place={flight.to} arrives>
+          <FlightTime {...changed.arrives} /> {laterMark && <sup>{laterMark}</sup>}
+        </End>
       </span>
       <span className="flight-stub-whose">
         <b>
           <EventKindIcon kind="flights" size={13} className="booked-icon" />
-          <ChangedValue was={moved.number[0] && `${flight.airline} ${moved.number[0]}`} now={`${flight.airline} ${moved.number[1]}`} />
+          <ChangedValue was={changed.number.was && flightNumber(flight, changed.number.was)} now={flightNumber(flight, changed.number.now)} />
         </b>
-        {whose && <span>{whose}</span>}
+        {details && <span>{details}</span>}
       </span>
       {onShow && (
         <button type="button" className="icon flight-stub-calendar" title={t('Show in calendar')} aria-label={t('Show in calendar')} onClick={onShow}>
@@ -81,9 +91,14 @@ function Stub({ flight, onShow }: { flight: Flight; onShow?: () => void }) {
   )
 }
 
-const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<EventDraft> => ({
-  summary: t('Flight to {city} ({number})', { city: city(flight.to), number: `${flight.airline} ${flight.number}` }),
-  location: [city(flight.from), flight.from.code].filter((p, k) => p && (k === 0 || p !== city(flight.from))).join(' '),
+function departureOf({ from }: Flight) {
+  const place = city(from)
+  return from.code && from.code !== place ? `${place} ${from.code}` : place
+}
+
+const eventDraftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<EventDraft> => ({
+  summary: t('Flight to {city} ({number})', { city: city(flight.to), number: flightNumber(flight) }),
+  location: departureOf(flight),
   description: flightText(flight),
   start: span.start,
   end: span.end,
@@ -92,34 +107,43 @@ const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<Eve
   ...(span.endTimeZone !== span.timeZone && { endTimeZone: span.endTimeZone }),
 })
 
+function mailsTelling(flights: Flight[]) {
+  const mailsOf = (told: 'change' | 'was') => [...new Map(flights.flatMap((f) => (f[told] ? [[f[told].mail.messageId, f[told].mail] as const] : []))).values()]
+  const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
+  return { before: mailsOf('was'), since: mailsOf('change').map((mail) => ({ mail, cancelled: cancelledBy(mail.messageId) })) }
+}
+
 export function FlightsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: BookedCardProps) {
   const flights = useBooked('flights', message, summary, version)
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
   const missing = flights.filter((f) => !f.event && f.span && !f.change && !f.cancelled)
-  const mails = (of: 'change' | 'was') => [...new Map(flights.flatMap((f) => (f[of] ? [[f[of]!.mail.messageId, f[of]!.mail] as const] : []))).values()]
-  const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
-  const adds = missing.length > 0 && onAddEvents
+  const showsEvents = onShowEvent && flights.some((f) => f.event)
   return (
-    <section className={onShowEvent && flights.some((f) => f.event) ? 'booked-cards flight-stubs flight-stubs-shown' : 'booked-cards flight-stubs'} aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
+    <section className={showsEvents ? 'booked-cards flight-stubs flight-stubs-shown' : 'booked-cards flight-stubs'} aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
       {flights.map((flight, k) => {
         const next = flights[k + 1]
         const waits = next && layoverAfter(flight, next)
-        const newDay = k === 0 || flights[k - 1].departs.slice(0, 10) !== flight.departs.slice(0, 10)
+        const changed = changesOf(flight)
+        const day = departureDay(flight)
         const event = flight.event
         return (
-          <div key={`${flight.airline}${flight.number}${flight.departs}`} className="booked">
-            {newDay && <div className="flight-stub-day">{dayIn(flight.departs)}</div>}
-            <Stub flight={flight} onShow={event && onShowEvent && (() => onShowEvent(event))} />
+          <div key={`${flightNumber(flight)}${flight.departs}`} className="booked">
+            {(k === 0 || day !== departureDay(flights[k - 1])) && (
+              <div className="flight-stub-day">
+                <ChangedValue was={changed.departs.was && dayIn(changed.departs.was)} now={day} />
+              </div>
+            )}
+            <Stub flight={flight} changed={changed} onShow={event && onShowEvent && (() => onShowEvent(event))} />
             {waits && <ChangeOver city={city(flight.to)} minutes={waits} />}
           </div>
         )
       })}
-      {onOpenMail && <ChangedMail before={mails('was')} since={mails('change').map((mail) => ({ mail, cancelled: cancelledBy(mail.messageId) }))} onOpen={onOpenMail} />}
+      {onOpenMail && <ChangedMail {...mailsTelling(flights)} onOpen={onOpenMail} />}
       <BookedFoot
         details={bookingCode(references.join(', '))}
         gmailAdds={message.gmailAdds}
-        onAdd={adds ? () => adds(missing.map((f) => draftOf(f, f.span!))) : undefined}
+        onAdd={missing.length && onAddEvents ? () => onAddEvents(missing.map((f) => eventDraftOf(f, f.span!))) : undefined}
       />
     </section>
   )

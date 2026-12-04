@@ -109,12 +109,23 @@ describe('the flights a message books', () => {
     const first = screen.getByLabelText('Flight QR 98, Zurich to Doha')
     expect(first.querySelectorAll('s')).toHaveLength(2)
     expect(first.querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM 11:30 PM')
-    expect(first).toHaveTextContent('ZRH3:10 PMDOH10:50 PM 11:30 PM')
+    expect(first).toHaveTextContent('ZRH3:10 PM6 h 20DOH10:50 PM 11:30 PM')
     expect(first).toHaveTextContent('QR 124 QR 98')
     expect(screen.getByRole('region')).toHaveTextContent('Changed since')
     fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<moved@gotogate.test>')
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
+  })
+
+  it('strikes the day a flight moved from', () => {
+    vi.setSystemTime(new Date('2026-10-14T10:00'))
+    const moved = { messageId: '<moved@gotogate.test>', accountId: 'a1', subject: 'Your Flight Schedule Has Changed', from: 'Gotogate', date: '2026-10-15T07:39:12.000Z' }
+    const span = { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' }
+    render(<FlightsCard message={message([{ ...doha, span, change: { mail: moved, departs: '2026-11-12T09:00', arrives: '2026-11-12T16:40' } }])} summary={mail({ accountId: 'a1' })} version={0} />)
+    expect(screen.getByText('Wed, Nov 11').tagName).toBe('S')
+    expect(screen.getByText('Thu, Nov 12')).toBeInTheDocument()
+    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha')).toHaveTextContent(/^ZRH3:10 PM 9:00 AM5 h 40DOH10:50 PM 4:40 PM QR 124/)
+    vi.useRealTimers()
   })
 
   it('shows what a changing mail changed a flight from', () => {

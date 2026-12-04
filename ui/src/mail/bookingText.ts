@@ -35,9 +35,11 @@ export const city = (p: Flight['from']) => p.city ?? p.name ?? p.code ?? '?'
 
 const airport = (p: Flight['from']) => [p.name ?? city(p), p.code && p.code !== (p.name ?? city(p)) && `(${p.code})`].filter(Boolean).join(' ')
 
+export const flightNumber = (flight: Flight, number = flight.number) => `${flight.airline} ${number}`
+
 export const flightText = (flight: Flight) =>
   said(
-    [[flight.name, `${flight.airline} ${flight.number}`].filter(Boolean).join(' '), `${airport(flight.from)} → ${airport(flight.to)}`],
+    [[flight.name, flightNumber(flight)].filter(Boolean).join(' '), `${airport(flight.from)} → ${airport(flight.to)}`],
     [`${t('Departs')}: ${whenIn(flight.departs)}`, flight.arrives && `${t('Arrives')}: ${whenIn(flight.arrives)}`, flight.reference && t('Booking {codes}', { codes: flight.reference }), flight.seat && t('Seat {seat}', { seat: flight.seat })],
   )
 

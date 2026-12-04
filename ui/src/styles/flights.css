@@ -71,30 +71,6 @@
   font-size: var(--text-xs);
 }
 
-.flight-stub-length,
-.booked-between {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  font-size: var(--text-xs);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.flight-stub-length:empty {
-  gap: 0;
-}
-
-.flight-stub-length::before,
-.flight-stub-length::after,
-.booked-between::before,
-.booked-between::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-
 .flight-stub-whose {
   display: flex;
   flex-direction: column;
