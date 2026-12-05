@@ -18,6 +18,7 @@ import type { MailAccount } from '../mail/imap.ts'
 import type { ParsedMail } from 'mailparser'
 import type { Person } from '../api/mail.js'
 import type { Rsvp } from '../api/calendar.js'
+import { askable } from './invited.ts'
 
 type At = { folder: string; uid: number | string }
 
@@ -52,7 +53,7 @@ export async function proposeTime(account: MailAccount, { folder, uid }: At, pro
   const parsed = await readMessage(account, folder, uid)
   const ics = inviteText(parsed.attachments)
   const invite = ics ? inviteOf(account, parsed) : null
-  if (!ics || invite?.method !== 'REQUEST' || !invite.organizer?.address || invite.cancelled) throw noInvitation()
+  if (!ics || !invite || !askable(invite)) throw noInvitation()
   const inCalendar = isOn('calendar') && calendars.invitedOccurrence(account.id, invite.uid)
   if (inCalendar && sources.kindOfSource(account.id) === 'microsoft') {
     const answer: Rsvp = invite.answer === 'declined' ? 'declined' : 'tentative'

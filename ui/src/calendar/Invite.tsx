@@ -20,6 +20,7 @@ import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calenda
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { answerCounts, saidBy } from '../../../server/calendar/answerWords.ts'
+import { askable } from '../../../server/calendar/invited.ts'
 
 function useClashes(invite: Invite, over: boolean) {
   const [clashes, setClashes] = useState<Occurrence[]>([])
@@ -112,7 +113,7 @@ export function InviteCard({
   const [error, setError] = useState('')
   const versions = versionsOf(invite)
   const over = isOver(versions.after)
-  const askable = invite.method === 'REQUEST' && !over && !invite.cancelled && !invite.change?.cancelled && invite.organizer && !isOwn(invite.organizer)
+  const answerable = askable(invite) && !over && !invite.change?.cancelled && !isOwn(invite.organizer)
   const timed = !invite.allDay && Boolean(invite.end) && !invite.repeat
   const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
   const clashes = useClashes(invite, over)
@@ -156,8 +157,8 @@ export function InviteCard({
       </Note>
     )
   const reply = invite.method === 'REPLY'
-  const newTime = askable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />
-  const answering = askable && (!answer || changing || proposing)
+  const newTime = answerable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />
+  const answering = answerable && (!answer || changing || proposing)
   const status = invite.attendees[0]?.status
   const [label, tone]: [string, Tone] = reply
     ? [GUEST_ANSWERS[status] ?? phrase('Answer'), ANSWER_TONES[status] ?? 'muted']
@@ -180,7 +181,7 @@ export function InviteCard({
             )}
           </div>
         ) : (
-          !reply && !over && <Answered invite={invite} answer={askable ? answer : null} onChange={() => setChanging(true)} />
+          !reply && !over && <Answered invite={invite} answer={answerable ? answer : null} onChange={() => setChanging(true)} />
         )
       }
       below={newTime}
@@ -202,7 +203,7 @@ export function InviteCard({
           {[
             invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
             guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
-            proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : !askable && answerOf(answer) && t(answerOf(answer)!.said),
+            proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : !answerable && answerOf(answer) && t(answerOf(answer)!.said),
           ]
             .filter(Boolean)
             .join(' · ')}
