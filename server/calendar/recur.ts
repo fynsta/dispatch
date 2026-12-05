@@ -7,6 +7,7 @@ import { clockMs, instantOf } from '../text/zones.ts'
 
 const UNSUPPORTED = ['BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE', 'BYSECOND']
 const MAX_PERIODS = 100_000
+const ENDLESS_AFTER = 100 * 366 * DAY_MS
 
 export type Rule = ReturnType<typeof parseRule>
 type Timed ={ key: string; start: string; end: string; allDay: boolean; startMs: number; endMs: number }
@@ -99,7 +100,7 @@ export function* walls(rule: Rule | { supported: false }, start: number, limit: 
   const timeOfDay = mod(start, DAY_MS)
   for (let k = 0; k < MAX_PERIODS; k++) {
     const { begins, days } = period(rule, start, k)
-    if (begins > limit) return
+    if (Number.isNaN(begins) || begins > limit) return
     let picked = [...new Set(days)].sort((a, b) => a - b)
     if (rule.bySetPos.length) picked = rule.bySetPos.map((p) => (p > 0 ? picked[p - 1] : picked[picked.length + p])).filter((w) => w != null).sort((a, b) => a - b)
     for (const date of picked) {
@@ -176,8 +177,14 @@ export function lastEnd({ repeat, start, end, allDay }: { repeat: string | null;
   const instant = (wall: number) => (clock ? instantOf(wall, clock) : wall)
   const first = clock ? clockMs(start, clock) : Date.parse(start)
   const length = Date.parse(end ?? start) - Date.parse(start)
-  const last = [...walls(rule, first, Infinity, untilOf(rule.until, { wall: first, allDay, instant }))].at(-1) as number
-  return allDay ? day(last + length) : iso(instant(last) + length)
+  const ends = untilOf(rule.until, { wall: first, allDay, instant })
+  const horizon = first + ENDLESS_AFTER
+  let [last, met] = [first, 0]
+  for (const wall of walls(rule, first, horizon, ends)) [last, met] = [wall, met + 1]
+  if (met !== rule.count && !ends(horizon)) return null
+  const lastEnds = allDay ? last + length : instant(last) + length
+  if (!Number.isFinite(lastEnds)) return null
+  return allDay ? day(lastEnds) : iso(lastEnds)
 }
 
 const iso = (ms: number) => new Date(ms).toISOString()

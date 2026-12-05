@@ -249,6 +249,13 @@ describe('when a meeting last ends', () => {
     expect(lastEnd({ ...meeting, repeat: 'FREQ=WEEKLY' })).toBeNull()
   })
 
+  it('is null for a series that outlasts a century', () => {
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=DAILY;COUNT=999999999' })).toBeNull()
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=YEARLY;BYMONTHDAY=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28;COUNT=99999999' })).toBeNull()
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=DAILY;UNTIL=99991231T000000Z' })).toBeNull()
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=MONTHLY;INTERVAL=999999999;COUNT=2' })).toBeNull()
+  })
+
   it('gives the day after an all-day series’ last day', () => {
     expect(lastEnd({ start: '2026-10-22', end: '2026-10-23', allDay: true, repeat: 'FREQ=DAILY;COUNT=2' })).toBe('2026-10-24')
   })
