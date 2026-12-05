@@ -7,7 +7,7 @@ import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
 import { t } from '../i18n'
 import { shortDate } from '../times'
-import { filesOf, newestFromOthers, newestWith, subjectOf, type Thread } from './threads'
+import { filesOf, newestFromOthers, newestWith, subjectOf, writtenTo, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
 import { titled, useKey } from '../keys'
@@ -371,7 +371,8 @@ function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: 
 
 function face(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean): Person {
   if (thread.latest.draft) return thread.latest.to[0] ?? thread.latest.from
-  const wroteTo = sent && thread.messages.findLast((m) => isOwn(m.from))?.to.find((p) => !isOwn(p))
+  const mine = sent && thread.messages.findLast((m) => isOwn(m.from))
+  const wroteTo = mine && writtenTo(mine, isOwn)
   if (wroteTo) return wroteTo
   return newestFromOthers(thread.messages, isOwn)?.from ?? thread.latest.from
 }

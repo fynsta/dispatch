@@ -87,5 +87,8 @@ export function filesOf(thread: Thread) {
   return [...new Map(all.map((f) => [f.name, f])).values()]
 }
 
+export const fromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) => boolean) => messages.filter((m) => !m.draft && !isOwn(m.from))
 
-export const newestFromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) => boolean) => messages.findLast((m) => !m.draft && !isOwn(m.from))
+export const newestFromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) => boolean) => fromOthers(messages, isOwn).at(-1)
+
+export const writtenTo = (message: Pick<Summary, 'to'>, isOwn: (p: Person) => boolean) => message.to.find((p) => p.address && !isOwn(p))

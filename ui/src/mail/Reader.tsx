@@ -20,7 +20,7 @@ import { FileCount } from '../components/FileCard'
 import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
 import { Label } from '../components/Label'
-import { newestFromOthers, subjectOf, type Thread } from './threads'
+import { fromOthers, newestFromOthers, subjectOf, type Thread } from './threads'
 import { t, tx } from '../i18n'
 import { describe, shortDate } from '../times'
 import { FindBar } from '../components/FindBar'
@@ -297,7 +297,7 @@ export function Reader(props: Props) {
 
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || newestFromOthers(conversation, own) || newest
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
-  const others = list.filter((m) => !m.draft && !own(m.from))
+  const others = fromOthers(list, own)
   const heading = useTranslated({ accountId: thread.latest.accountId, texts: translated ? [thread.subject, ...others.map((m) => m.snippet)] : null, from: translated?.from, by: translator.by })
   const snippetOf = (m: Summary) => (others.includes(m) ? heading.translations?.[others.indexOf(m) + 1] : undefined) ?? m.snippet
   const subject = heading.translations?.[0] || thread.subject

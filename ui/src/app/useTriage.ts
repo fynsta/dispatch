@@ -6,7 +6,7 @@ import { folderName } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedsCannot, isFeed, threadFacts } from '../mail/threadFacts'
-import { conversationOf, many, newestWith, type Thread } from '../mail/threads'
+import { conversationOf, fromOthers, many, newestWith, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { describe, snoozeChoices } from '../times'
@@ -346,7 +346,7 @@ export function useTriage({
   }
 
   async function unsubscribeFrom(thread: Thread): Promise<Unsubscribed> {
-    const theirs = thread.messages.filter((m) => !m.draft && !isOwn(m.from))
+    const theirs = fromOthers(thread.messages, isOwn)
     const m = theirs.findLast((m) => bodies.ready(m)?.unsubscribe) ?? theirs.at(-1) ?? thread.latest
     const sender = displayName(m.from)
     try {

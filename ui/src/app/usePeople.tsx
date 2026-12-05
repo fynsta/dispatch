@@ -15,7 +15,7 @@ import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { below } from '../components/ContextMenu'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
-import { idsOf, newestFromOthers, threadsOf, type Thread } from '../mail/threads'
+import { idsOf, newestFromOthers, threadsOf, writtenTo, type Thread } from '../mail/threads'
 import type { Undo } from './screen'
 import type { QuickLook } from '../mail/FileViewer'
 import { useData } from './data'
@@ -102,7 +102,7 @@ export function usePeople({
   const personSettings = settings.person ?? {}
   const personThread = openThread ? (isFeed(openThread) ? null : openThread) : listThread
   const readList = openThread && !isFeed(openThread) ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
-  const personOfMessage = (m?: Summary | null) => (m ? (isOwn(m.from) ? m.to.find((p) => p.address && !isOwn(p)) : m.from) : undefined)
+  const personOfMessage = (m?: Summary | null) => (m ? (isOwn(m.from) ? writtenTo(m, isOwn) : m.from) : undefined)
   const peopleHere = [
     ...new Map(
       readList
