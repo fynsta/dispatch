@@ -32,7 +32,7 @@ function keep(table: Table, accountId: string, messageId: string | null | undefi
     accountId,
     messageId,
     iso(sent),
-    ...columns.map((k) => JSON.stringify(said[k])),
+    ...columns.map((k) => (said[k] === undefined ? null : JSON.stringify(said[k]))),
   )
 }
 
