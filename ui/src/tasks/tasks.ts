@@ -205,7 +205,7 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
   return groupsByList(tasks, lists)
 }
 
-export const dueCount = (tasks: Task[], now = new Date()) => tasks.filter((t) => isDueBy(t, dayKey(now))).length
+export const dueTasks = (tasks: Task[], now = new Date()) => tasks.filter((t) => isDueBy(t, dayKey(now)))
 
 export function tasksByMail(tasks: Task[]) {
   const found = new Map<string, Task>()
@@ -216,10 +216,8 @@ export function tasksByMail(tasks: Task[]) {
 export const taskMark = (task: Task) => (task.due ? t('Task: {title}, due {when}', { title: task.title, when: dueText(task.due, new Date(), { inSentence: true }) }) : t('Task: {title}', { title: task.title }))
 
 export function tasksOnDay(tasks: Task[], day: Date, now = new Date()) {
-  const today = startOfDay(now)
-  const overdue = (t: Task) => !t.done && dueDay(t)! < today
   const dueThatDay = (t: Task) => sameDay(dueDay(t)!, day)
   return topLevel(tasks)
-    .filter((t) => t.due && (sameDay(day, now) ? dueThatDay(t) || overdue(t) : dueThatDay(t) && !overdue(t)))
+    .filter((t) => t.due && (sameDay(day, now) ? dueThatDay(t) || late(t, now) : dueThatDay(t) && !late(t, now)))
     .sort(byDue)
 }

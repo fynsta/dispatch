@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dueCount, dueText, groupsOf, late, listFor, listName, matches, movableTo, remindTimes, reordered, snoozes, tasksByMail, tasksOnDay, withOrder } from './tasks'
+import { dueTasks, dueText, groupsOf, late, listFor, listName, matches, movableTo, remindTimes, reordered, snoozes, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from '../times'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
 import type { Account } from '../../../server/api/accounts.js'
@@ -84,11 +84,11 @@ describe('a task’s day', () => {
   })
 
   it('counts what is due today or overdue, for the sidebar', () => {
-    expect(dueCount(tasks, now)).toBe(4)
+    expect(dueTasks(tasks, now)).toHaveLength(4)
   })
 
   it('counts no step', () => {
-    expect(dueCount([...tasks, task('Receipt', { parent: 'Done long ago', due: '2026-10-21' })], now)).toBe(4)
+    expect(dueTasks([...tasks, task('Receipt', { parent: 'Done long ago', due: '2026-10-21' })], now)).toHaveLength(4)
   })
 })
 

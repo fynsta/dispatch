@@ -8,7 +8,7 @@ import { labelOf, titled, useKey } from '../keys'
 import { AccountMark } from '../components/AccountMark'
 import { colorOf } from '../placing'
 import { openHereOrInWindow, windowItem } from '../app/windows'
-import { dueCount, groupsOf, listGroups, listName, movableTo, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
+import { dueTasks, groupsOf, listGroups, listName, movableTo, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './taskActions'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
@@ -58,7 +58,7 @@ export function TasksSidebar({
   const all = data?.tasks ?? []
   const lists = data?.lists ?? []
   const now = new Date()
-  const counts: Partial<Record<TaskMode, number>> = { today: dueCount(all, now), starred: groupsOf('starred', all, lists, now)[0].tasks.length }
+  const counts: Partial<Record<TaskMode, number>> = { today: dueTasks(all, now).length, starred: groupsOf('starred', all, lists, now)[0].tasks.length }
   const undone = topLevel(all).filter((task) => !task.done)
   const listed = listGroups(lists, accounts)
   const others = inOrder(listed.filter((g) => !g.account), (g) => g.id, groupOrder)

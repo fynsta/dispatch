@@ -29,6 +29,14 @@ describe('the sections’ badges', () => {
     expect(badges.tasks).toEqual({ count: 1, alert: true, label: '1 due today or overdue' })
   })
 
+  it('turns red only for a task it counts', () => {
+    const tasks = [
+      { id: 't1', title: 'Today', due: day(0), done: null, parent: null },
+      { id: 't2', title: 'Late step', due: day(-1), done: null, parent: 'gone' },
+    ]
+    expect(sectionBadges(scope({ tasks })).tasks).toEqual({ count: 1, alert: false, label: '1 due today or overdue' })
+  })
+
   it('marks what is wrong with an icon, apart from the unread count', () => {
     const badges = sectionBadges(scope({ unread: { a1: 2 }, offline: ['a2'], failing: true }))
     const fix = { label: 'Try again now', run: expect.any(Function) }
