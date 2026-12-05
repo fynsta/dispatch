@@ -24,6 +24,7 @@ import { event, onePerEvent } from './reading.ts'
 import { onChange as onReach } from '../net/reach.ts'
 import type { Loop } from '../scheduler.ts'
 import { birthdaysByOwner, birthdaysCalendar } from './birthdays.ts'
+import { countsAsBusy } from './availability.ts'
 import type { CalendarInfo, Occurrence, Routes } from '../api/calendar.js'
 
 const FETCH_EVERY = { subscription: 3600_000, account: 5 * 60_000 }
@@ -137,7 +138,7 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
   return found.filter((o) => !hiddenIds.has(o.calendar)).map(shape)
 }
 
-export const counted = (chosen: Record<string, boolean> = settings().booking?.settings?.busy ?? {}) => new Set(list().filter((c) => chosen[c.id] ?? !c.hidden).map((c) => c.id))
+export const counted = (chosen: Record<string, boolean> = settings().booking?.settings?.busy ?? {}) => new Set(list().filter((c) => countsAsBusy(chosen, c)).map((c) => c.id))
 
 const busyIn = (from: number, to: number, { uid, calendars = counted() }: { uid?: string; calendars?: Set<string> } = {}) =>
   between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && o.uid !== uid)

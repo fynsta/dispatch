@@ -13,7 +13,7 @@ import { useWeekStart } from '../weekStart'
 import type { SectionEntry } from '../settings/sections'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey, dayOf } from '../../../server/text/dates.ts'
-import { DEFAULTS } from '../../../server/calendar/availability.ts'
+import { countsAsBusy, DEFAULTS } from '../../../server/calendar/availability.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { BookingChanges, BookingState } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
@@ -113,10 +113,9 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     reload()
   }
 
-  const countsAsBusy = (c: CalendarInfo) => s.busy?.[c.id] ?? !c.hidden
   function setCountsAsBusy(c: CalendarInfo, on: boolean) {
     const busy = { ...s.busy }
-    if (on === !c.hidden) delete busy[c.id]
+    if (on === countsAsBusy({}, c)) delete busy[c.id]
     else busy[c.id] = on
     save({ busy })
   }
@@ -187,7 +186,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
 
       <Group title={t('Busy in')}>
         {calendars.map((c) => (
-          <Switch key={c.id} label={calendarName(c, accounts)} checked={countsAsBusy(c)} onChange={(on) => setCountsAsBusy(c, on)} />
+          <Switch key={c.id} label={calendarName(c, accounts)} checked={countsAsBusy(s.busy, c)} onChange={(on) => setCountsAsBusy(c, on)} />
         ))}
         {!calendars.length && <CardEmpty>{t('No calendars shown yet.')}</CardEmpty>}
       </Group>

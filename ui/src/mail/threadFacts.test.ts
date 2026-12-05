@@ -94,7 +94,7 @@ describe('threadFacts', () => {
 
   it('knows a muted conversation by its thread', () => {
     const muted = message({ messageId: '<muted@x>' })
-    const facts = threadFacts(known({ muted: [{ accountId: 'a', threadId: null, ids: ['<muted@x>'], list: 'news.example.com' }] as Known['muted'] }))
+    const facts = threadFacts(known({ muted: [{ accountId: 'a', threadId: null, ids: ['<muted@x>'] }, { accountId: 'a', threadId: null, ids: [], list: 'news.example.com' }] as Known['muted'] }))
     expect(facts.isMuted(thread(muted))).toBe(true)
     expect(facts.isMuted(thread(message()))).toBe(false)
     expect(facts.isListMuted('a', { id: 'news.example.com', name: 'News' } as Parameters<typeof facts.isListMuted>[1])).toBe(true)

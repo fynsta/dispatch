@@ -18,6 +18,8 @@ export const isLength = (minutes: number) => Number.isFinite(minutes) && minutes
 
 export const MOST_GUESTS = 2
 
+export const countsAsBusy = (chosen: BookingSettings['busy'] = {}, calendar: { id: string; hidden?: boolean }) => chosen[calendar.id] ?? !calendar.hidden
+
 export type Settings = Partial<BookingSettings> & { zone?: string }
 
 export type Busy = { start: string; end?: string; allDay?: boolean }

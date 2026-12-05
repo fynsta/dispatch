@@ -4,6 +4,7 @@ import { newestFromOthers, type Thread } from './threads'
 import type { Account } from '../../../server/api/accounts.js'
 import type { DraftReply, Folder, MailingList, Muted, Person } from '../../../server/api/mail.js'
 import { providerOf } from '../../../server/mail/providers.ts'
+import { mutes } from '../../../server/mail/muting.ts'
 import { mayIn, roleIn } from '../../../server/mail/foldernames.ts'
 
 export type Known = {
@@ -56,12 +57,10 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t.messages, isOwn)?.answered)
   const hasForward = (t: Thread) => Boolean(newestFromOthers(t.messages, isOwn)?.forwarded)
 
-  const isMuted = (t: Thread) =>
-    muted.some(
-      (e) =>
-        e.accountId === t.accountId &&
-        ((e.threadId && e.threadId === t.latest.threadId) || t.messages.some((m) => [m.messageId, ...m.parents].some((id) => id && e.ids.includes(id)))),
-    )
+  const isMuted = (t: Thread) => {
+    const ids = t.messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id))
+    return muted.some((e) => e.accountId === t.accountId && mutes(e, { threadId: t.latest.threadId, ids }))
+  }
   const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
   return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }

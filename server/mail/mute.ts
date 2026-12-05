@@ -9,6 +9,7 @@ import * as outbox from './outbox.ts'
 import type { Conversation, Item } from '../api/mail.js'
 import type { Moved } from './outboxActions.ts'
 import * as finding from './finding.ts'
+import { mutes } from './muting.ts'
 
 const DONE = { role: 'archive' }
 
@@ -22,11 +23,8 @@ export const saveMuted = (list: Entry[]) => writeData('muted.json', list)
 handOver('muted', () => ({ muted: muted() }), { muted: [] })
 onForget((id: string) => saveMuted(muted().filter((e) => e.accountId !== id)))
 
-const matches = (entry: Entry, { threadId, ids = [], list }: { threadId?: string | null; ids?: string[]; list?: string }) =>
-  entry.list ? entry.list === list : Boolean((threadId && entry.threadId === threadId) || ids.some((id) => entry.ids.includes(id)))
-
 const entryFor = (list: Entry[], accountId: string, m: Arrived) =>
-  list.find((e) => e.accountId === accountId && matches(e, { threadId: m.threadId, ids: ([m.messageId, ...(m.parents ?? [])].filter(Boolean) as string[]), list: m.list }))
+  list.find((e) => e.accountId === accountId && mutes(e, { threadId: m.threadId, ids: ([m.messageId, ...(m.parents ?? [])].filter(Boolean) as string[]), list: m.list }))
 
 export const isMuted = (account: Account, m: Arrived) => Boolean(entryFor(muted(), account.id, m))
 
@@ -40,7 +38,7 @@ export async function mute(threads: (Conversation & { subject?: string })[], lis
     const conversation = { threadId, ids: ([...new Set([...ids, ...items.map((i) => i.messageId)].filter(Boolean))] as string[]) }
     const entry = { id: randomUUID(), accountId: account.id, subject, ...conversation }
     const before = muted()
-    saveMuted([...before.filter((e) => e.accountId !== account.id || !matches(e, conversation)), entry])
+    saveMuted([...before.filter((e) => e.accountId !== account.id || !mutes(e, conversation)), entry])
     const moved = await moveFrom(account, items[0].folder, items, DONE).catch((error) => (saveMuted(before), Promise.reject(error)))
     if (moved) (undo.push(moved), waiting(entry.id, moved))
   }
@@ -81,7 +79,7 @@ async function muteList(threads: Conversation[], { accountId, id, name }: { acco
 
 export function unmute(threads: Conversation[], list?: { accountId: string; id: string }) {
   if (list) return saveMuted(muted().filter((e) => e.accountId !== list.accountId || e.list !== list.id))
-  saveMuted(muted().filter((e) => !threads.some((t) => t.items[0].accountId === e.accountId && matches(e, { threadId: t.threadId, ids: ([...(t.ids ?? []), ...t.items.map((i) => i.messageId)] as string[]) }))))
+  saveMuted(muted().filter((e) => !threads.some((t) => t.items[0].accountId === e.accountId && mutes(e, { threadId: t.threadId, ids: ([...(t.ids ?? []), ...t.items.map((i) => i.messageId)] as string[]) }))))
 }
 
 export function forget(items: Pick<Item, 'accountId' | 'messageId'>[]) {
