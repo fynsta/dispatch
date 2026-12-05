@@ -24,13 +24,13 @@ export function MenuBar() {
   const page = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
+    call('GET /api/settings').then(setSettings, () => {})
     call('GET /api/menubar', {})
       .then((answer) => (setData(answer), setSelected((i) => clamp(i, 0, Math.max(answer.mail.length - 1, 0))), setFailed('')))
       .catch((e) => setFailed((e as Error).message))
   }, [])
 
   useEffect(() => {
-    call('GET /api/settings').then(setSettings, () => {})
     load()
     window.addEventListener('focus', load)
     const timer = setInterval(() => document.hasFocus() && load(), AGAIN)

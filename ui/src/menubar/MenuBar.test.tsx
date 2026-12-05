@@ -48,6 +48,14 @@ describe('the menu bar popover', () => {
     expect(current()).toContain('Ben')
   })
 
+  it('takes up keys changed in the window while it was hidden', async () => {
+    const server = open([row(1, 'Anna', 'Lunch?')])
+    await screen.findByText('Lunch?')
+    server.settings.keys = { done: ['Y'] }
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await waitFor(() => expect(document.querySelector('.menubar-actions')?.textContent).toBe('Done YReply R'))
+  })
+
   it('marks the conversation it is on done with E', async () => {
     const server = open([row(2, 'Anna', 'Lunch?', { parents: ['<1@test>'], threadId: 't1' }), row(1, 'Ben', 'Numbers')])
     await screen.findByText('Lunch?')
