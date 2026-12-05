@@ -11,7 +11,7 @@ export type Besides<S = Said> = S & { mail: TaskMail; address: string; sent: str
 const KEPT = {
   flights: ['booked', 'cancelled', 'codes', 'named'],
   stays: ['booked', 'cancelled'],
-  invites: ['meeting', 'sequence', 'start', 'end', 'location', 'cancelled'],
+  invites: ['meeting', 'sequence', 'start', 'end', 'location', 'cancelled', 'repeat', 'lastEnds'],
 } as const
 type Table = keyof typeof KEPT
 
@@ -44,7 +44,12 @@ export const keptFlights = (accountId: string, sent: SentBetween) => besides('fl
 
 export const staysBesides = (accountId: string, messageId: string) => besides('stays', accountId, messageId) as Besides<SaidOfStays>[]
 
-export const invitesBesides = (accountId: string, messageId: string, meeting: string) => besides('invites', accountId, messageId, { meeting }) as Besides<SaidOfInvite>[]
+export const invitesBesides = (accountId: string, messageId: string | null, meeting: string) => besides('invites', accountId, messageId, { meeting }) as Besides<SaidOfInvite>[]
+
+export function meetingKept(accountId: string, messageId: string) {
+  const row = database()?.prepare('SELECT meeting FROM invites WHERE account = ? AND message_id = ?').get(accountId, messageId) as { meeting: string } | undefined
+  return row ? (JSON.parse(row.meeting) as string) : null
+}
 
 function besides(table: Table, accountId: string, messageId: string | null, { meeting, sent }: { meeting?: string; sent?: SentBetween } = {}) {
   const db = database()
@@ -66,7 +71,7 @@ function besides(table: Table, accountId: string, messageId: string | null, { me
       mail: { messageId: r.message_id, accountId, subject: r.subject, from: displayName(from ?? {}) || null, date: r.sent },
       address: from?.address ?? '',
       sent: r.sent,
-      ...Object.fromEntries(KEPT[table].map((k) => [k, JSON.parse(r[k])])),
+      ...Object.fromEntries(KEPT[table].map((k) => [k, r[k] == null ? undefined : JSON.parse(r[k])])),
     }
   })
 }

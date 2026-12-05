@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calendarOf, time } from './ical.ts'
-import { expand, movedRule, occurrencesOf } from './recur.ts'
+import { expand, lastEnd, movedRule, occurrencesOf } from './recur.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const calendar = (...events) => calendarOf(crlf(['BEGIN:VCALENDAR', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR']))
@@ -229,5 +229,27 @@ describe('a rule moved with its series', () => {
   it('leaves a rule that picks no days as it was', () => {
     expect(moved('FREQ=WEEKLY;COUNT=4', '2026-10-26', '2026-10-27')).toBe('FREQ=WEEKLY;COUNT=4')
     expect(moved('FREQ=WEEKLY;BYDAY=MO', '2026-10-26', '2026-10-26')).toBe('FREQ=WEEKLY;BYDAY=MO')
+  })
+})
+
+describe('when a meeting last ends', () => {
+  const meeting = { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', allDay: false }
+
+  it('is its end when it does not repeat', () => {
+    expect(lastEnd({ ...meeting, repeat: null })).toBe('2026-10-22T09:00:00.000Z')
+  })
+
+  it('is the end of the last time a series that ends meets', () => {
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=WEEKLY;COUNT=3' })).toBe('2026-11-05T09:00:00.000Z')
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=WEEKLY;UNTIL=20261030T000000Z' })).toBe('2026-10-29T09:00:00.000Z')
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=WEEKLY;UNTIL=20261022T080000Z' })).toBe('2026-10-22T09:00:00.000Z')
+  })
+
+  it('is null for a series without end', () => {
+    expect(lastEnd({ ...meeting, repeat: 'FREQ=WEEKLY' })).toBeNull()
+  })
+
+  it('gives the day after an all-day series’ last day', () => {
+    expect(lastEnd({ start: '2026-10-22', end: '2026-10-23', allDay: true, repeat: 'FREQ=DAILY;COUNT=2' })).toBe('2026-10-24')
   })
 })

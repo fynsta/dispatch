@@ -94,6 +94,7 @@ export type AppScope = {
   removeInvite: (invite: Invite) => void
   answeredInvite: () => void
   safetyVersion: number
+  mailVersion: number
   sendAndDone: (draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) => void
   showOriginal: () => void
   startAt: { thread: string; message: string } | undefined

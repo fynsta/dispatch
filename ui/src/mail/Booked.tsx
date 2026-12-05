@@ -50,8 +50,11 @@ export function BookedEnd({ label, main, sub, out }: { label?: string; main: str
   )
 }
 
-export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvents }: BookedActions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
-  const adds = !event && !cancelled && draft && onAddEvents
+export const isPast = (at: string | undefined) => Boolean(at && Date.parse(at) < Date.now())
+
+export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, ends, address, event, draft, gmailAdds, onShowEvent, onAddEvents }: BookedActions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string; ends?: string }) {
+  const over = isPast(ends)
+  const adds = !over && !event && !cancelled && draft && onAddEvents
   return (
     <div className={cancelled ? 'booked booked-cancelled' : 'booked'} aria-label={cancelled ? `${label}, ${cancelled}` : label}>
       <div className="booked-head">
@@ -64,7 +67,7 @@ export function BookedCard({ kind, label, title, sub, details, children, told, c
       </div>
       <div className="booked-row">{children}</div>
       {told}
-      <BookedFoot details={details} address={address} event={event} gmailAdds={gmailAdds} onShowEvent={onShowEvent} onAdd={adds ? () => adds([draft()]) : undefined} />
+      <BookedFoot details={details} address={over ? undefined : address} event={event} gmailAdds={gmailAdds} onShowEvent={onShowEvent} onAdd={adds ? () => adds([draft()]) : undefined} />
     </div>
   )
 }

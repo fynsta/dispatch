@@ -2,6 +2,8 @@ import { duration, first, text, time, wallTime, type Wall } from './ical.ts'
 import { DAY_MS, day, daysIn, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { byDayOf, FREQUENCIES, ruleOfParts, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
+import { ianaZone } from './iana.ts'
+import { clockMs, instantOf } from '../text/zones.ts'
 
 const UNSUPPORTED = ['BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE', 'BYSECOND']
 const MAX_PERIODS = 100_000
@@ -164,6 +166,18 @@ export function occurrencesOf(event: Component, zones: Component[], from: number
     .filter((o) => (seen.has(o.key) ? false : seen.add(o.key)))
     .filter((o) => overlaps(o, from, to))
     .sort((a, b) => a.startMs - b.startMs)
+}
+
+export function lastEnd({ repeat, start, end, allDay }: { repeat: string | null; start: string; end: string | null; allDay: boolean }, zone?: string | null) {
+  if (!repeat) return end ?? start
+  const rule = parseRule(repeat)
+  if (!rule.supported || (rule.count == null && !rule.until)) return null
+  const clock = allDay ? null : ianaZone(zone)
+  const instant = (wall: number) => (clock ? instantOf(wall, clock) : wall)
+  const first = clock ? clockMs(start, clock) : Date.parse(start)
+  const length = Date.parse(end ?? start) - Date.parse(start)
+  const last = [...walls(rule, first, Infinity, untilOf(rule.until, { wall: first, allDay, instant }))].at(-1) as number
+  return allDay ? day(last + length) : iso(instant(last) + length)
 }
 
 const iso = (ms: number) => new Date(ms).toISOString()

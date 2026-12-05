@@ -65,7 +65,7 @@ export function readEvent(event: Component, zones: Component[] = []) {
     start: start.at,
     end: endOf(event, zones, start),
     allDay: start.allDay,
-    repeats: Boolean(first(event, 'RRULE')),
+    repeat: first(event, 'RRULE')?.value ?? null,
     cancelled: text(event, 'STATUS').toUpperCase() === 'CANCELLED',
     organizer: organizer ? personOf(organizer) : null,
     attendees: event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => ({ ...personOf(l), status: statusOf(l) })),

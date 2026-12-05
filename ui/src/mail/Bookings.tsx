@@ -46,6 +46,7 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
       sub={detailLine(dayIn(journey.departs), journey.operator)}
       cancelled={journey.cancelled && t('Booking cancelled')}
       details={detailLine(journey.coach && t('Coach {coach}', { coach: journey.coach }), journey.seat && t('Seat {seat}', { seat: journey.seat }), bookingCode(journey.reference))}
+      ends={journey.arrives ?? journey.departs}
       event={journey.event}
       draft={() => timed(to, journey.departs, journey.arrives, 1, { location: stopLocation(journey.from), description: journeyText(journey) }, { timeZone: journey.from.timeZone, endTimeZone: journey.from.timeZone && journey.to.timeZone })}
       {...props}
@@ -80,7 +81,7 @@ function JourneysCard({ kind, message, summary, version, ...props }: Props & { k
 function Visit({ type, label, kind, booked, party, details, draft, ...props }: { type: 'restaurants' | 'tickets' | 'appointments'; label: string; kind: string; booked: Restaurant | Ticket | Appointment; party?: string; details: ReactNode[]; draft: () => Partial<EventDraft>; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   const venue = 'venue' in booked ? booked.venue : undefined
   return (
-    <BookedCard kind={type} label={label} title={booked.name} sub={detailLine(venue, booked.address)} details={detailLine(...details, bookingCode(booked.reference))} address={booked.address ?? venue} event={booked.event} draft={draft} {...props}>
+    <BookedCard kind={type} label={label} title={booked.name} sub={detailLine(venue, booked.address)} details={detailLine(...details, bookingCode(booked.reference))} ends={booked.end ?? booked.start} address={booked.address ?? venue} event={booked.event} draft={draft} {...props}>
       <BookedEnd label={kind} main={dayIn(booked.start)} sub={[at(booked.start), at(booked.end)].filter(Boolean).join(' – ')} />
       <span />
       {party && <BookedEnd main={party} out />}

@@ -92,7 +92,7 @@ export function MessageBody({
   onInvite,
   onRemoveInvite,
   onAnsweredInvite,
-  calendarVersion,
+  cardsVersion,
   onOpenMail,
   onShowEvent,
   onAddEvents,
@@ -110,7 +110,7 @@ export function MessageBody({
 } & Pick<
   Props,
   | 'bodies' | 'images' | 'safetyVersion' | 'onDismiss' | 'onLoaded' | 'quickLook' | 'thumbnails' | 'onSaveAll' | 'onOpenLink' | 'onOpenAs'
-  | 'opensBehind' | 'onShowInvite' | 'onInvite' | 'onRemoveInvite' | 'onAnsweredInvite' | 'calendarVersion' | 'onOpenMail'
+  | 'opensBehind' | 'onShowInvite' | 'onInvite' | 'onRemoveInvite' | 'onAnsweredInvite' | 'cardsVersion' | 'onOpenMail'
   | 'onShowEvent' | 'onAddEvents' | 'onPerson' | 'onPersonMenu'
 >) {
   const key = useKey()
@@ -197,7 +197,7 @@ export function MessageBody({
     ])
   }
 
-  const answerVersion = message?.invite ? calendarVersion : null
+  const answerVersion = message?.invite ? cardsVersion : null
   useEffect(() => {
     let current = true
     const show = (m: Message): void => {
@@ -268,11 +268,11 @@ export function MessageBody({
         </Strip>
       )}
       {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
-      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={calendarVersion} />
+      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={cardsVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
-      {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
-      {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
-      {!summary.draft && <BookingsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} />}
+      {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
+      {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
+      {!summary.draft && <BookingsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} />}
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onOpenMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onOpenMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}

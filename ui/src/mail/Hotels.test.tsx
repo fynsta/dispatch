@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { HotelsCard } from './Hotels'
 import type { BookedEvent, Hotel, Message } from '../../../server/api/mail.js'
 
-afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T10:00:00.000Z') }))
+afterEach(() => (setLanguage('en'), vi.useRealTimers(), vi.unstubAllGlobals()))
 
 const losAngeles: Hotel = { name: 'Pinecrest Inn', checkIn: '2026-12-10T16:00', checkOut: '2026-12-11T11:00', address: '9250 Cedar Ridge Way, Seattle, WA 98188', phone: '+1 310-555-0142', reference: '3846190527' }
 const zermatt: Hotel = { name: 'Pension Bergsicht', checkIn: '2027-01-08', checkOut: '2027-01-15' }
@@ -81,6 +82,15 @@ describe('the hotel stays a message books', () => {
         allDay: true,
       },
     ])
+  })
+
+  it('offers no way there and no adding once the stay is over', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 12) })
+    render(card([losAngeles, { ...losAngeles, name: 'Harbor Lodge', event }], { onShowEvent: () => {}, onAddEvents: () => {} }))
+    vi.useRealTimers()
+    expect(screen.queryByRole('button', { name: 'Directions' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument()
   })
 
   it('says a stay its mail calls off is cancelled', () => {

@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { BookingsCard } from './Bookings'
 import type { Appointment, BookedEvent, Journey, Message, Restaurant, Ticket } from '../../../server/api/mail.js'
 
-afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T10:00:00.000Z') }))
+afterEach(() => (setLanguage('en'), vi.useRealTimers(), vi.unstubAllGlobals()))
 
 const out: Journey = { line: 'ICE 571', from: { name: 'Frankfurt(Main)Hbf', platform: '9' }, to: { name: 'Mannheim Hbf', platform: '3' }, departs: '2026-11-20T10:58', arrives: '2026-11-20T11:36', coach: '21', seat: '72', reference: '842163957201' }
 const on: Journey = { line: 'IC 2013', from: { name: 'Mannheim Hbf', platform: '4' }, to: { name: 'Stuttgart Hbf' }, departs: '2026-11-20T11:46', arrives: '2026-11-20T12:44' }

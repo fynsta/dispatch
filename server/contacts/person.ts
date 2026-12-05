@@ -11,7 +11,7 @@ import { placeName } from './save-contact.ts'
 import { linkedWith } from './links.ts'
 import { copyPlaces } from './copies.ts'
 import { recordId } from './duplicates.ts'
-import { marked } from './no-answer.ts'
+import { needsNoAnswer } from './no-answer.ts'
 import { whereabouts } from './zones.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Contact, Correspondent } from '../api/people.js'
@@ -117,7 +117,7 @@ const lastUsed = (theirs: Set<string>, messages: Kept[]) =>
     .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
 
 function waitingFrom(newest: Kept | undefined, yours: Kept | undefined, isOwn: Owned) {
-  const waits = newest && !newest.bulk && !newest.answered && newest.date > (yours?.date ?? '') && newest.to.some(isOwn) && !marked()(newest.accountId, newest.messageId)
+  const waits = newest && !newest.bulk && !newest.answered && newest.date > (yours?.date ?? '') && newest.to.some(isOwn) && !needsNoAnswer()(newest.accountId, newest.messageId)
   return waits ? cached.inInbox(newest.accountId, newest.messageId) : null
 }
 
@@ -210,7 +210,7 @@ export async function suggestions() {
 }
 
 function correspondents(accounts: Pick<Account, 'id'>[], own: Addresses) {
-  const needsNone = marked()
+  const needsNone = needsNoAnswer()
   const people = new Map<string, Tally>()
   const tallyFor = (address: string) => {
     let person = people.get(address)

@@ -23,6 +23,7 @@ import * as reach from '../net/reach.ts'
 import { keptSince, trimMail } from './mailKeptSince.ts'
 import { pauses } from './syncFailSafeFetch.ts'
 import { onOriginals } from './syncBeyondHeaders.ts'
+import { invitesBesides } from './cacheBookings.ts'
 
 vi.mock('imapflow', { spy: true })
 
@@ -273,6 +274,14 @@ describe('mail about a meeting', () => {
     await sync.soon(account, 'INBOX')
     expect(cachePages.withAddress(account.id, 'anna@example.com').map((m) => [m.subject, m.meeting]).sort()).toEqual([['Hi', false], ['Invitation: Offsite', true]])
     expect(cache.wantingMeetings(account.id, 'INBOX', 10)).toEqual([])
+  })
+
+  it('keeps what an invitation says of its meeting as it comes', async () => {
+    const ics = ['BEGIN:VCALENDAR', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'UID:offsite@example.com', 'SEQUENCE:1', 'DTSTART:20261010T110000Z', 'DTEND:20261010T120000Z', 'RRULE:FREQ=WEEKLY;COUNT=2', 'SUMMARY:Offsite', 'LOCATION:Room 2', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+    host.add('INBOX', [{ subject: 'Hi' }, { subject: 'Invitation: Offsite', contentType: 'text/calendar; method=REQUEST', body: ics }])
+    await sync.soon(account, 'INBOX')
+    expect(invitesBesides(account.id, null, 'offsite@example.com ')).toMatchObject([{ sequence: 1, location: 'Room 2', repeat: 'FREQ=WEEKLY;COUNT=2', lastEnds: '2026-10-17T12:00:00.000Z' }])
+    expect(cache.wantingInvites(account.id, 'INBOX', 10)).toEqual([])
   })
 
   it('is looked for in more of the mail kept before than one sync takes', async () => {

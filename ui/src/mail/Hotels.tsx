@@ -32,6 +32,7 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
         hotelReference && tx('Hotel confirmation {code}', { code: <b key="code"><ChangedValue was={was} now={hotelReference} /></b> }),
         stay.phone,
       )}
+      ends={stay.checkOut}
       address={stay.address}
       event={stay.event}
       draft={() => draftOf(stay)}

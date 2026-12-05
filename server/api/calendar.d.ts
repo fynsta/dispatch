@@ -57,7 +57,7 @@ export type EventKind = 'birthday' | keyof Booked
  */
 export type Booking = { mail: TaskMail; changed?: TaskMail } & ({ [K in keyof Booked]: { kind: K; booked: Booked[K][number] } }[keyof Booked] | { kind?: undefined; booked?: undefined })
 /** An occurrence of an event in full: who organizes it and attends, and the link to join online. */
-export type CalendarEvent = Omit<Invite, 'method' | 'answer' | 'color'> & {
+export type CalendarEvent = Omit<Invite, 'method' | 'answer' | 'color' | 'lastEnds'> & {
   id: string
   calendar: string
   calendarName: string
@@ -84,8 +84,8 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer' | 'color'> & {
   timeZone: string | null
   /** The zone of its end, when it differs from the start's. */
   endTimeZone: string | null
-  /** How its series repeats, as an RRULE value; null when it doesn't or Dispatch can't tell. */
-  repeat: string | null
+  /** Whether it is one occurrence of a series. */
+  repeats: boolean
   /** Its own color, as Occurrence's. */
   color: string | null
 }
@@ -137,7 +137,10 @@ export type Invite = {
   start: string
   end: string | null
   allDay: boolean
-  repeats: boolean
+  /** How its series repeats, as an RRULE value; null when it doesn't or Dispatch can't tell. */
+  repeat: string | null
+  /** When its last occurrence ends; null for a series without end, or where Dispatch can't tell. */
+  lastEnds: string | null
   cancelled: boolean
   organizer: Person | null
   /** `me` marks the user's own line in the event view. */
@@ -154,13 +157,13 @@ export type Invite = {
   /**
    * For a proposal: who proposed it; the meeting's time before it moved (or while it is elsewhere); and whether it was
    * `moved` to the proposed time or `kept` where it was. For an invitation that moves the meeting: its time and place
-   * before, and the earlier mail (`mail`) that set them.
+   * before, how it repeated where the earlier mail is known to say, and that mail (`mail`).
    */
   proposer?: Person | null
-  was?: { start: string; end: string | null; location?: string; mail?: TaskMail }
+  was?: { start: string; end: string | null; location?: string; repeat?: string | null; lastEnds?: string | null; mail?: TaskMail }
   outcome?: 'moved' | 'kept' | null
-  /** For an invitation: the later mail (`mail`) that moved the meeting since, to its time and place, or called it off. */
-  change?: { mail: TaskMail; start: string; end: string | null; location: string; cancelled?: true }
+  /** For an invitation: the later mail (`mail`) that moved the meeting since, to its time, place and repeat, or called it off. */
+  change?: { mail: TaskMail; start: string; end: string | null; location: string; repeat?: string | null; lastEnds?: string | null; cancelled?: true }
   /**
    * Its occurrence in the user's calendar: when cancelled, the calendar still holds it marked as such; for Outlook's
    * mail inviting to a meeting, the event Exchange put there (see `meeting`).

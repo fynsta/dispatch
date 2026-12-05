@@ -1,22 +1,10 @@
-import { byDayOf, clamped, endOf, ruleOfParts, ruleParts, weekdayPosition, WEEKDAYS, withoutEnd } from '../../../server/calendar/rrule.ts'
+import { byDayOf, endOf, plainRule, ruleParts, weekdayPosition, WEEKDAYS, withoutEnd, WORKDAYS } from '../../../server/calendar/rrule.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey, dayOf } from '../../../server/text/dates.ts'
 import { language, listed, locale, t, tn } from '../i18n'
 import { dayText, monthName, weekdayName } from '../times'
 
-const WORKDAYS = 'MO,TU,WE,TH,FR'
-
-function plain(rule: string, start: Date) {
-  const { INTERVAL, WKST: _, ...parts } = ruleParts(clamped(withoutEnd(rule), dayKey(start)))
-  if (INTERVAL && INTERVAL !== '1') parts.INTERVAL = INTERVAL
-  if (parts.FREQ === 'DAILY' && parts.BYDAY === WORKDAYS && !parts.INTERVAL) parts.FREQ = 'WEEKLY'
-  if (parts.FREQ === 'WEEKLY' && parts.BYDAY === WEEKDAYS[start.getDay()]) delete parts.BYDAY
-  if ((parts.FREQ === 'MONTHLY' || parts.FREQ === 'YEARLY') && parts.BYMONTHDAY === String(start.getDate())) delete parts.BYMONTHDAY
-  if (parts.FREQ === 'YEARLY' && parts.BYMONTH === String(start.getMonth() + 1)) delete parts.BYMONTH
-  return ruleOfParts(Object.fromEntries(Object.entries(parts).sort()))
-}
-
-export const sameRule = (a: string, b: string, start: Date) => plain(a, start) === plain(b, start)
+export const sameRule = (a: string, b: string, start: Date) => plainRule(withoutEnd(a), dayKey(start)) === plainRule(withoutEnd(b), dayKey(start))
 
 export function repeatChoices(start: Date): [string, string][] {
   const code = WEEKDAYS[start.getDay()]

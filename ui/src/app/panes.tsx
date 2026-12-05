@@ -142,7 +142,7 @@ function listPage(scope: AppLayoutScope) {
 }
 
 function conversationReader(scope: AppLayoutScope, thread: Thread, conversation: NonNullable<AppLayoutScope['composer']['shownConversation']>) {
-  const { calendar, tasks, people, feedIcons, startAt, safetyVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
+  const { calendar, tasks, people, feedIcons, startAt, safetyVersion, mailVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
   const { settings, addToSetting, desktop, bodies } = scope.data
   const { reply, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen } = scope.triage
@@ -196,7 +196,7 @@ function conversationReader(scope: AppLayoutScope, thread: Thread, conversation:
       onInvite={(invite) => calendar.inviteRead(thread.id, invite)}
       onRemoveInvite={calendarOn ? removeInvite : undefined}
       onAnsweredInvite={answeredInvite}
-      calendarVersion={calendar.calendarVersion}
+      cardsVersion={calendar.calendarVersion + mailVersion}
       onUnsubscribe={() => unsubscribe([thread])}
       feedIcons={feedIcons}
       onOpenLink={openPage}

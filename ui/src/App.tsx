@@ -91,6 +91,11 @@ function Main() {
     bodies.outdateSafety()
     setSafetyVersion((n) => n + 1)
   }
+  const [mailVersion, setMailVersion] = useState(0)
+  const mailArrived = () => {
+    bodies.outdateCalendared()
+    setMailVersion((n) => n + 1)
+  }
   const hovered = useRef<Thread | null>(null)
   const reader = useRef<ReaderControl | null>(null)
   const images = useImages(settings.images === 'always', settings.imagesFrom ?? [], data.ownAddresses, trust)
@@ -192,7 +197,7 @@ function Main() {
 
   useServerEvents({
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, mailArrived, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
   useEffect(() => {
@@ -221,7 +226,7 @@ function Main() {
     if (!invite.event) return
     const thread = openThread
     const done = thread && canMarkDone(thread)
-    calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }, { now: true, then: done ? () => markDone([thread]) : undefined })
+    calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: Boolean(invite.repeat) }, { now: true, then: done ? () => markDone([thread]) : undefined })
   }
 
   function answeredInvite() {
@@ -338,7 +343,7 @@ function Main() {
     elsewhere, folderOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
-    removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
+    removeInvite, answeredInvite, safetyVersion, mailVersion, section, sections, sendAndDone,
     showOriginal, startAt, subtitle, title, together, images,
   }
 

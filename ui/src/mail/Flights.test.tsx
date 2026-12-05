@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { FlightsCard } from './Flights'
 import type { Flight, Message } from '../../../server/api/mail.js'
 
-afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T10:00:00.000Z') }))
+afterEach(() => (setLanguage('en'), vi.useRealTimers(), vi.unstubAllGlobals()))
 
 const doha: Flight = { airline: 'QR', number: '124', name: 'Qatar Airways', from: { code: 'ZRH', city: 'Zurich' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-11-11T15:10', arrives: '2026-11-11T22:50', minutes: 340, reference: 'HBRWDK' }
 const hongKong: Flight = { airline: 'QR', number: '306', name: 'Qatar Airways', from: { code: 'DOH', city: 'Doha' }, to: { code: 'HKG', city: 'Hong Kong' }, departs: '2026-11-12T01:55', arrives: '2026-11-12T14:50', minutes: 475, reference: 'HBRWDK', seat: '31A' }
@@ -62,6 +63,13 @@ describe('the flights a message books', () => {
     rerender(<FlightsCard message={message([doha])} summary={summary} version={1} onShowEvent={() => {}} />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument())
     expect(server.requests('GET bookings')).toHaveLength(1)
+  })
+
+  it('adds no flight that has landed', () => {
+    vi.setSystemTime(new Date('2026-11-13T00:00:00.000Z'))
+    const flights = [{ ...hongKong, span: { start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' } }]
+    render(<FlightsCard message={message(flights)} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
   it('adds the first flight the calendar hasn’t', () => {

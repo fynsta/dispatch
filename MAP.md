@@ -155,7 +155,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `meetings.ts` is how to join a meeting, for both sides: the service its link is on, its link, the location a card
   shows beside it and how to dial in; `notes.ts` splits an event's notes from the block Teams, Meet or Zoom adds to
   join, for both sides too; `data/` holds Outlook's Windows zone names in IANA's
-  (`scripts/update-windows-zones.mjs`). `birthdays.ts` makes a Birthdays calendar for each account from the birthdays of
+  (`scripts/update-windows-zones.mjs`), which `iana.ts` looks up. `birthdays.ts` makes a Birthdays calendar for each account from the birthdays of
   the contacts saved there, stored under the account with the remote `birthdays` (one more, source `birthdays`, for
   address books outside accounts); `copy.ts` `isBirthdays` tells one by its ID. A person's
   birthday has one UID in every account, so `onePerEvent` shows it once, as it does any event in several

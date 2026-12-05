@@ -776,7 +776,7 @@ describe('invitations', () => {
     const server = withCalendar()
     const [message] = server.mail
     server.bodies.set(message.messageId!, {
-      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(0, 14, 30), end: at(0, 16), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] },
+      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(0, 14, 30), end: at(0, 16), allDay: false, repeat: null, lastEnds: null, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] },
     })
     await start(server)
     press('Enter')
@@ -789,7 +789,7 @@ describe('invitations', () => {
     const [message] = server.mail
     server.bodies.set(message.messageId!, {
       invite: {
-        method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna,
+        method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeat: null, lastEnds: null, cancelled: false, organizer: anna,
         attendees: [{ name: '', address: 'team@example.com', status: 'needs-action' }, { ...anna, status: 'accepted' }],
         answer: null,
         files: [],
@@ -806,7 +806,7 @@ describe('invitations', () => {
     const server = withCalendar()
     const [message] = server.mail
     server.bodies.set(message.messageId!, {
-      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] },
+      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeat: null, lastEnds: null, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] },
     })
     let refused = true
     server.on('POST rsvp', ({ body }) => {
@@ -826,7 +826,7 @@ describe('invitations', () => {
   })
 
   it('shows an answer given on one mail on its other mails', async () => {
-    const offsite = { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] }
+    const offsite = { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeat: null, lastEnds: null, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] }
     const invitation = mail({ subject: 'Invitation: Offsite', from: anna, threadId: 't1' })
     const update = mail({ subject: 'Updated invitation: Offsite', from: anna, threadId: 't1' })
     const server = new FakeServer({ accounts: [me], mail: [invitation, update] })
@@ -846,6 +846,20 @@ describe('invitations', () => {
     expect(server.requests('POST rsvp')).toHaveLength(1)
   })
 
+  it('shows on an invitation what mail coming later changed', async () => {
+    const offsite = { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: 'Room 2', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeat: null, lastEnds: null, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] }
+    const invitation = mail({ subject: 'Invitation: Offsite', from: anna })
+    const server = new FakeServer({ accounts: [me], mail: [invitation] })
+    server.bodies.set(invitation.messageId!, { invite: offsite })
+    await start(server)
+    press('Enter')
+    await screen.findByRole('button', { name: 'Yes' })
+    const update = { messageId: '<update@example.com>', accountId: 'a1', subject: 'Updated invitation: Offsite', from: 'Anna', date: at(0, 8) }
+    server.bodies.set(invitation.messageId!, { invite: { ...offsite, change: { mail: update, start: offsite.start, end: offsite.end, location: 'Room 4' } } })
+    emit({ type: 'mail' })
+    await waitFor(() => expect(document.querySelector('.invite .booked-now')).toHaveTextContent('Room 4'))
+  })
+
   it('removes a meeting called off from the calendar at once', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Work', color: '#0078d4', writable: true, hidden: false, error: null, checked: null })
@@ -853,7 +867,7 @@ describe('invitations', () => {
     server.occurrences.push(called)
     const [message] = server.mail
     server.bodies.set(message.messageId!, { meeting: { subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com', messageId: message.messageId! } })
-    const invite = { method: 'CANCEL', uid: called.uid, summary: 'Mentoring', location: '', description: '', start: called.start, end: called.end, allDay: false, repeats: false, cancelled: true, organizer: anna, attendees: [], answer: null }
+    const invite = { method: 'CANCEL', uid: called.uid, summary: 'Mentoring', location: '', description: '', start: called.start, end: called.end, allDay: false, repeat: null, lastEnds: null, cancelled: true, organizer: anna, attendees: [], answer: null }
     server.on('GET meeting', () => ({ invite: server.occurrences.includes(called) ? { ...invite, event: called.id } : invite, calendars: true }))
     await start(server)
     press('Enter')

@@ -53,6 +53,7 @@ describe('meetingOf', () => {
       end: '2026-10-23T10:30:00.000Z',
       allDay: false,
       location: 'Microsoft Teams-Besprechung',
+      sent: null,
     })
     expect(asked[0]).toMatchObject({ path: '/v1.0/me/messages', filter: "internetMessageId eq '<AM0PR00MB0001@outlook.com>'", auth: 'Bearer token' })
     expect(asked[1]).toMatchObject({ path: '/v1.0/me/messages/AAMk-message', prefer: 'outlook.timezone="UTC"' })
@@ -85,6 +86,21 @@ describe('meetingOf', () => {
     forget()
     messages['<invite@outlook.com>'].event = {}
     expect(await meetingOf(account, '<invite@outlook.com>')).toMatchObject({ type: 'meetingRequest', eventId: null })
+  })
+
+  it('reads how an invitation said the meeting repeats, and when it was sent', async () => {
+    const pattern = { type: 'weekly', interval: 4, month: 0, dayOfMonth: 0, daysOfWeek: ['saturday'], firstDayOfWeek: 'monday', index: 'first' }
+    const recurrence = { pattern, range: { type: 'endDate', startDate: '2026-10-09', endDate: '2027-03-02', recurrenceTimeZone: 'tzone://Microsoft/Utc', numberOfOccurrences: 0 } }
+    const event = { id: 'calendar-event', iCalUId: 'townhall-uid', recurrence: { pattern, range: { type: 'endDate', startDate: '2026-10-10', endDate: '2026-10-10', recurrenceTimeZone: 'W. Europe Standard Time' } } }
+    messages['<townhall@outlook.com>'] = { ...cancelling, id: 'townhall', meetingMessageType: 'meetingRequest', sentDateTime: '2026-10-10T02:45:31Z', recurrence, event }
+    expect(await meetingOf(account, '<townhall@outlook.com>')).toMatchObject({
+      uid: 'townhall-uid',
+      sent: '2026-10-10T02:45:31Z',
+      repeat: 'FREQ=WEEKLY;INTERVAL=4;WKST=MO;UNTIL=20270303',
+      zone: 'Europe/Berlin',
+    })
+    messages['<once@outlook.com>'] = { ...cancelling, id: 'once', meetingMessageType: 'meetingRequest', event: { id: 'once-event', iCalUId: 'once-uid' } }
+    expect(await meetingOf(account, '<once@outlook.com>')).toMatchObject({ uid: 'once-uid', repeat: null })
   })
 
   it('does not mistake a failed event lookup for a missing event', async () => {

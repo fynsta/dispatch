@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { InviteCard, MessageInvite } from './Invite'
 import { clock, dayText, dayWithin, describe as dayAndTime, spanText, spanWithinDay } from '../times'
@@ -17,7 +17,8 @@ const invite = (fields: Partial<Invite> = {}): Invite => ({
   start: '2026-10-22T08:00:00.000Z',
   end: '2026-10-22T09:00:00.000Z',
   allDay: false,
-  repeats: false,
+  repeat: null,
+  lastEnds: '2026-10-22T09:00:00.000Z',
   cancelled: false,
   organizer: { name: 'Anna Schmidt', address: 'anna@example.com' },
   attendees: [
@@ -29,7 +30,12 @@ const invite = (fields: Partial<Invite> = {}): Invite => ({
   ...fields,
 })
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T09:00:00.000Z') })
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -312,6 +318,19 @@ describe('an invitation other mail moved', () => {
     expect(told()).toBe('Was Room 2.01 · earlier mail ›')
   })
 
+  it('shows how it repeated before this mail changed that', () => {
+    shown({ repeat: 'FREQ=WEEKLY;COUNT=3', was: { mail: earlier, start: invite().start, end: invite().end, location: 'Room 4.12', repeat: 'FREQ=WEEKLY' } })
+    expect(struck()).toEqual(['Every week on Thursday'])
+    expect(document.querySelector('.invite .booked-now')).toHaveTextContent('Every week on Thursday, 3 times')
+    expect(told()).toBe('Was Every week on Thursday · earlier mail ›')
+  })
+
+  it('asks nothing once a later mail ended the series', () => {
+    shown({ repeat: 'FREQ=WEEKLY', lastEnds: null, change: { mail: later, start: invite().start, end: invite().end, location: 'Room 4.12', repeat: 'FREQ=WEEKLY;COUNT=1', lastEnds: '2026-09-30T09:00:00.000Z' } })
+    screen.getByText('Series ended')
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
+  })
+
   it('says which folder the mail it changed from is in now', async () => {
     shown({ was: { mail: earlier, start: invite().start, end: invite().end, location: 'Room 2.01' } }, vi.fn(), [mail({ messageId: earlier.messageId, folder: 'Trash' })])
     await waitFor(() => expect(told()).toBe('Was Room 2.01 · earlier mail, in Trash ›'))
@@ -462,8 +481,26 @@ describe('a new time', () => {
   })
 
   it('offers no new time for a repeating meeting', () => {
-    show({ repeats: true })
+    show({ repeat: 'FREQ=WEEKLY' })
     expect(screen.queryByRole('button', { name: 'Propose a new time…' })).toBeNull()
+  })
+
+  it('asks nothing of a meeting that is over', () => {
+    const server = show({ start: '2026-09-30T08:00:00.000Z', end: '2026-09-30T09:00:00.000Z', lastEnds: '2026-09-30T09:00:00.000Z' })
+    screen.getByText('Invitation')
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
+    expect(server.requests('GET clashes')).toEqual([])
+  })
+
+  it('asks nothing of a series that has ended', () => {
+    show({ start: '2026-10-10T11:00:00.000Z', end: '2026-10-10T12:00:00.000Z', repeat: 'FREQ=WEEKLY;UNTIL=20261010T110000Z', lastEnds: new Date(Date.now() - 60_000).toISOString() })
+    screen.getByText('Series ended')
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
+  })
+
+  it('says how often it repeats and until when', () => {
+    show({ start: '2026-10-10T11:00:00.000Z', end: '2026-10-10T12:00:00.000Z', repeat: 'FREQ=WEEKLY;UNTIL=20261010T110000Z;INTERVAL=4;BYDAY=SA;WKST=MO' })
+    screen.getByText('· Every 4 weeks on Saturday, until Sat, Oct 10')
   })
 
   it('says the organizer kept the time', () => {

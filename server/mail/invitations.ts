@@ -5,13 +5,14 @@ import { list } from '../calendar/sources.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import { ownedEventColor } from '../colors.ts'
 import { addressesOf } from './identities.ts'
-import { inviteChanges } from '../calendar/inviteChanges.ts'
+import { inviteChanges, keepInviteOf, type Read } from '../calendar/inviteChanges.ts'
+import { lastEnd } from '../calendar/recur.ts'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
 import { proposalOf } from '../calendar/proposals.ts'
 import { organizerZone } from '../calendar/zones.ts'
 import { calendarOf } from '../calendar/ical.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
-import { meetingOf } from './meetingmail.ts'
+import { meetingOf, type Meeting } from './meetingmail.ts'
 import { providerOf } from './providers.ts'
 import { publicAddress } from '../link.ts'
 import { peopleIn } from '../text/addresses.ts'
@@ -83,7 +84,12 @@ export async function meetingIn(account: MailAccount, { uid, start, subject, top
   const byMail = providerOf(account).exchange && messageId
   const meeting = byMail ? await meetingOf(account, messageId) : null
   if (!meeting) return byMail ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic].filter((t) => t !== undefined), organizer }), topic)
-  if (meeting.type === 'meetingRequest') return invited(calendars.invitedIn(account.id, meeting.eventId, meeting.start), meeting.alone)
+  if (meeting.type === 'meetingRequest') {
+    const invite = invited(calendars.invitedIn(account.id, meeting.eventId, meeting.start), meeting.alone)
+    const said = saidByExchange(meeting)
+    if (!invite || !said) return invite
+    return { ...invite, repeat: said.repeat, lastEnds: said.lastEnds, ...inviteChanges(account.id, { messageId, sent: meeting.sent }, said) }
+  }
   if (meeting.type !== 'meetingCancelled' || !meeting.start) return null
   const found = calendars.cancelledIn(account.id, {
     titles: [subject, topic, meeting.subject].filter((t) => t !== undefined),
@@ -99,7 +105,8 @@ export async function meetingIn(account: MailAccount, { uid, start, subject, top
     start: meeting.start,
     end: meeting.end ?? null,
     allDay: meeting.allDay ?? false,
-    repeats: false,
+    repeat: null,
+    lastEnds: null,
     cancelled: true,
     organizer: { name, address: organizer },
     attendees: [],
@@ -107,6 +114,23 @@ export async function meetingIn(account: MailAccount, { uid, start, subject, top
     answer: null,
     ...(found && { event: found.id }),
   }
+}
+
+function saidByExchange(meeting: Meeting): Read | null {
+  if (meeting.type !== 'meetingRequest' || !meeting.uid || !meeting.start) return null
+  const when = { start: meeting.start, end: meeting.end ?? null, allDay: meeting.allDay ?? false, repeat: meeting.repeat ?? null }
+  return { method: 'REQUEST', uid: meeting.uid, ...(meeting.alone && { occurrence: meeting.start }), ...when, location: meeting.location ?? '', cancelled: false, lastEnds: lastEnd(when, meeting.zone), sequence: 0 }
+}
+
+export async function keepInvitation(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'messageId' | 'date'>) {
+  const ics = inviteText(parsed.attachments)
+  const read = ics && readInvite(ics)
+  if (read) return (keepInviteOf(account.id, { messageId: parsed.messageId, sent: parsed.date }, read), true)
+  if (ics || !providerOf(account).exchange || !parsed.messageId) return true
+  const meeting = await meetingOf(account, parsed.messageId)
+  const said = meeting && saidByExchange(meeting)
+  if (said) keepInviteOf(account.id, { messageId: parsed.messageId, sent: meeting.sent }, said)
+  return meeting !== null
 }
 
 export async function meetingOfMail(account: MailAccount, parsed: Parsed) {
@@ -140,7 +164,8 @@ function inviteFrom(found: Found, method: 'REQUEST' | 'CANCEL') {
     start: found.start,
     end: found.end,
     allDay: found.allDay,
-    repeats: found.repeats,
+    repeat: read.repeat,
+    lastEnds: read.repeat ? null : (found.end ?? found.start),
     cancelled: method === 'CANCEL',
     organizer: read.organizer,
     attendees: read.attendees,

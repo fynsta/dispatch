@@ -9,7 +9,6 @@ export default {
   'Invitation: {summary}': 'Einladung: {summary}',
   Invitation: 'Einladung',
   Event: 'Ereignis',
-  repeats: 'wiederholt sich',
   Cancelled: 'Abgesagt',
   'Remove from calendar': 'Aus dem Kalender entfernen',
   Edit: 'Bearbeiten',

@@ -1,5 +1,6 @@
-import { calendarOf, cn, first, readEvent, stamp, text, time } from './ical.ts'
+import { calendarOf, cn, first, readEvent, stamp, text, time, tzidOf } from './ical.ts'
 import { likeStart } from './events.ts'
+import { lastEnd } from './recur.ts'
 import { formatPerson } from '../text/addresses.ts'
 import { block, contentText, escapeText, line, PRODID, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
@@ -19,7 +20,7 @@ export function readInvite(ics: string) {
   const attendeeComment = ['REPLY', 'COUNTER'].includes(method) ? event.lines.find((l) => l.name === 'ATTENDEE' && l.params['X-RESPONSE-COMMENT'])?.params['X-RESPONSE-COMMENT'] : ''
   const comment = text(event, 'COMMENT') || attendeeComment?.trim() || ''
   const occurrence = time(first(event, 'RECURRENCE-ID'), zones)?.at
-  return { method, ...read, ...(comment && { comment }), ...(occurrence && { occurrence }), cancelled: method === 'CANCEL' || read.cancelled }
+  return { method, ...read, lastEnds: lastEnd(read, tzidOf(first(event, 'DTSTART'))), ...(comment && { comment }), ...(occurrence && { occurrence }), cancelled: method === 'CANCEL' || read.cancelled }
 }
 
 const OUTLOOK_UID = /^(040000008200E00074C5B7101A82E008)00000000([0-9A-F]+)$/i

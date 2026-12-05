@@ -1,5 +1,5 @@
 import { dayOfWall, knownZone, localTimeIn, wallMs } from '../text/zones.ts'
-import { daysIn, hereZone } from '../text/dates.ts'
+import { daysIn, hereZone, weekdayOf } from '../text/dates.ts'
 
 export function ruleParts(value: string | null | undefined): Record<string, string> {
   const parts: Record<string, string> = {}
@@ -48,6 +48,19 @@ export function repeatOf(rule: string | null | undefined) {
   if (!PARTS.FREQ.test(parts.FREQ ?? '') || (INTERVAL && !PARTS.INTERVAL.test(INTERVAL))) return null
   const valid = Object.fromEntries(Object.entries(parts).filter(([name, v]) => PARTS[name]?.test(v)))
   return inOrder(INTERVAL && INTERVAL !== '1' ? { ...valid, INTERVAL } : valid)
+}
+
+export const WORKDAYS = 'MO,TU,WE,TH,FR'
+
+export function plainRule(rule: string, day: string) {
+  const { INTERVAL, WKST: _, UNTIL, ...parts } = ruleParts(clamped(rule, day))
+  if (INTERVAL && INTERVAL !== '1') parts.INTERVAL = INTERVAL
+  if (UNTIL) parts.UNTIL = UNTIL.slice(0, 8)
+  if (parts.FREQ === 'DAILY' && parts.BYDAY === WORKDAYS && !parts.INTERVAL) parts.FREQ = 'WEEKLY'
+  if (parts.FREQ === 'WEEKLY' && parts.BYDAY === WEEKDAYS[weekdayOf(day)]) delete parts.BYDAY
+  if ((parts.FREQ === 'MONTHLY' || parts.FREQ === 'YEARLY') && parts.BYMONTHDAY === String(Number(day.slice(8, 10)))) delete parts.BYMONTHDAY
+  if (parts.FREQ === 'YEARLY' && parts.BYMONTH === String(Number(day.slice(5, 7)))) delete parts.BYMONTH
+  return ruleOfParts(Object.fromEntries(Object.entries(parts).sort()))
 }
 
 export function clamped(rule: string, day: string) {

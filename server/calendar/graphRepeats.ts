@@ -1,5 +1,5 @@
-import { dayIn, dayOfWall, knownZone, wallMs } from '../text/zones.ts'
-import { weekdayOf } from '../text/dates.ts'
+import { dayIn, dayOfWall, knownZone, offsetMs, wallMs } from '../text/zones.ts'
+import { nextDay, weekdayOf } from '../text/dates.ts'
 import { movedRule, parseRule } from './recur.ts'
 import { byDayOf, ruleParts, WEEKDAYS } from './rrule.ts'
 
@@ -61,6 +61,13 @@ export function ruleFrom({ pattern, range }: Json = {}): string | null {
   if (range?.type === 'numbered' && range.numberOfOccurrences > 0) parts.push(`COUNT=${range.numberOfOccurrences}`)
   if (range?.type === 'endDate' && /^\d{4}-\d{2}-\d{2}$/.test(range.endDate ?? '')) parts.push(`UNTIL=${range.endDate.replace(/-/g, '')}`)
   return parts.join(';')
+}
+
+// Graph gives a meeting mail's recurrence in UTC, its dates those of the meeting's local midnights there.
+export function recurrenceIn({ pattern, range }: Json, zone: string) {
+  if (!range || !/Utc$/i.test(range.recurrenceTimeZone ?? '')) return { pattern, range }
+  const local = (date?: string) => (date && offsetMs(Date.parse(`${date}T12:00:00Z`), zone) > 0 ? nextDay(date) : date)
+  return { pattern, range: { ...range, startDate: local(range.startDate), endDate: local(range.endDate), recurrenceTimeZone: zone } }
 }
 
 export function movedPattern(pattern: Json, from: string, to: string): Json {

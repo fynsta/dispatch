@@ -11,6 +11,7 @@ import * as calendar from '../calendar/reading.ts'
 import * as cache from '../mail/cache.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { mark } from './no-answer.ts'
+import { keepInvite } from '../mail/cacheBookings.ts'
 import * as groups from './groupAddresses.ts'
 import { contactsOf, mailedWith, mostMailedWith, personOf, suggestionsOf } from './person.ts'
 import * as saved from './saved.ts'
@@ -179,6 +180,17 @@ describe('a person, as the panel shows them', () => {
     expect(cached.inInbox(work.id, '<p50@example.com>')).toBeTruthy()
     mark(work.id, '<p50@example.com>', false)
     expect(await waiting()).toEqual(['Lunch?', true])
+  })
+
+  it('gives no invitation to a meeting that is over as unanswered', async () => {
+    cache.put(work.id, 'Sent', [record({ date: '2026-10-10T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }] })])
+    cache.put(work.id, 'INBOX', [record({ uid: 50, subject: 'Invitation: Review', date: '2026-10-20T10:00:00.000Z' })])
+    const said = { meeting: 'review@acme.de ', sequence: 0, start: '2026-10-21T10:00:00.000Z', end: '2026-10-21T11:00:00.000Z', location: '', cancelled: false, repeat: null }
+    const waiting = async () => [(await personOf('anna@acme.de')).unanswered?.subject ?? null, (await contactsOf()).find((c) => c.address === 'anna@acme.de').unanswered]
+    keepInvite(work.id, '<p50@example.com>', '2026-10-20T10:00:00.000Z', { ...said, lastEnds: '2099-10-21T11:00:00.000Z' })
+    expect(await waiting()).toEqual(['Invitation: Review', true])
+    keepInvite(work.id, '<p50@example.com>', '2026-10-20T10:00:00.000Z', { ...said, lastEnds: '2026-10-21T11:00:00.000Z' })
+    expect(await waiting()).toEqual([null, false])
   })
 
   it('forgets the mark of a message once it has left the inbox', () => {

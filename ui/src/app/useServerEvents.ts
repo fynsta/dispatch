@@ -21,7 +21,7 @@ export type ServerEvent = Event<Draft>
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, mailArrived, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
   const lists = useLists()
   const { reload, refresh, reading, setConversationAsked } = useList()
@@ -80,6 +80,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       case 'link-safety':
         return recheckSafety()
       case 'mail':
+        mailArrived()
         return mailChanged()
       case 'open': {
         setOverlay(null)
@@ -156,6 +157,7 @@ type UseServerEventsScope = {
   openWindow: ReturnType<typeof useCompose>['openWindow']
   send: ReturnType<typeof useCompose>['send']
   recheckSafety: () => void
+  mailArrived: () => void
   openMail: (messageId: string, accountId?: string, split?: string) => void
   calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent'>
   tasks: Pick<ReturnType<typeof useTasks>, 'refreshTasks' | 'showTask' | 'showMode'>

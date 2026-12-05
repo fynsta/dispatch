@@ -6,12 +6,14 @@ import * as finding from './finding.ts'
 import * as mailMessages from './messages.ts'
 import { keptSince, originalsSince } from './mailKeptSince.ts'
 import { byUid, eachKept } from './syncFailSafeFetch.ts'
+import { keepInvitation } from './invitations.ts'
 import type { Run } from './syncConnection.ts'
 
 const BODIES = 500
 const FILES = 500
 const ZONES = 2000
 const MEETINGS = 2000
+const INVITES = 500
 const HTMLS = 200
 const IMAGES = 100
 const IMAGES_TOTAL = 200 * 1024 * 1024
@@ -103,6 +105,15 @@ const PIECES = {
     round: 1000,
     wanting: cache.wantingMeetings,
     keep: (run, uids) => eachKept(run, uids, byUid({ uid: true, bodyStructure: true, headers: ['content-class'] }), mailMessages.aboutMeeting, false, (meetings) => cache.putMeetings(run.account.id, run.path, meetings)),
+  }),
+  invites: piece({
+    most: INVITES,
+    round: 50,
+    wanting: cache.wantingInvites,
+    keep: (run, uids) => {
+      const kept = async ({ source }: { source: Buffer }) => keepInvitation(run.account, await mailMessages.parse(source))
+      return eachKept(run, uids, mailMessages.sourcesOf, kept, false, (read) => cache.putInvitesRead(run.account.id, run.path, new Map([...read].filter(([, done]) => done))))
+    },
   }),
 }
 

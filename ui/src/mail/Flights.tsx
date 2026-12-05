@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { CalendarCheck2 } from 'lucide-react'
 import { t } from '../i18n'
-import { BookedBetween, BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, useBooked, type BookedCardProps } from './Booked'
+import { BookedBetween, BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, isPast, useBooked, type BookedCardProps } from './Booked'
 import { at, city, dayIn, dayOf, flightNumber, flightText, layover, minutesBetween } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
 import type { Flight } from '../../../server/api/mail.js'
@@ -117,7 +117,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
   const flights = useBooked('flights', message, summary, version)
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
-  const missing = flights.filter((f) => !f.event && f.span && !f.change && !f.cancelled)
+  const missing = flights.filter((f) => !f.event && f.span && !f.change && !f.cancelled && !isPast(f.span.end))
   const showsEvents = onShowEvent && flights.some((f) => f.event)
   return (
     <section className={showsEvents ? 'booked-cards flight-stubs flight-stubs-shown' : 'booked-cards flight-stubs'} aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>

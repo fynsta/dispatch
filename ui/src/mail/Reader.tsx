@@ -91,7 +91,7 @@ export type Props = {
   onInvite?: (invite: Invite) => void
   onRemoveInvite?: (invite: Invite) => void
   onAnsweredInvite?: () => void
-  calendarVersion?: number
+  cardsVersion?: number
   safetyVersion?: number
   onOpenMail?: (messageId: string) => void
   onShowEvent?: (event: Pick<BookedEvent, 'start' | 'id'>) => void

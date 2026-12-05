@@ -20,7 +20,7 @@ import { openStore } from '../store.ts'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Folder, Person } from '../api/mail.js'
 
-const VERSION = 26
+const VERSION = 27
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
   17: (db: DatabaseSync) => {
@@ -48,13 +48,22 @@ const ADDED = {
   },
   25: 'ALTER TABLE messages ADD COLUMN headers BLOB',
   26: (db: DatabaseSync) => db.exec(TRANSLATIONS),
+  27: (db: DatabaseSync) => {
+    addColumn(db, 'invites', 'repeat TEXT')
+    addColumn(db, 'invites', 'lastEnds TEXT')
+    addColumn(db, 'messages', 'invite INTEGER')
+  },
 }
-const TRANSLATIONS = 'CREATE TABLE IF NOT EXISTS translations (account TEXT NOT NULL, key TEXT NOT NULL, texts TEXT NOT NULL, PRIMARY KEY (account, key))'
+function addColumn(db: DatabaseSync, table: string, column: string) {
+  const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all(table) as { name: string }[]
+  if (!columns.some((c) => c.name === column.split(' ')[0])) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
+}
+const TRANSLATIONS ='CREATE TABLE IF NOT EXISTS translations (account TEXT NOT NULL, key TEXT NOT NULL, texts TEXT NOT NULL, PRIMARY KEY (account, key))'
 const WAITING = 'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, action TEXT NOT NULL)'
 const FLIGHTS = 'CREATE TABLE IF NOT EXISTS flights (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, codes TEXT NOT NULL, named TEXT NOT NULL, PRIMARY KEY (account, message_id))'
 const STAYS = 'CREATE TABLE IF NOT EXISTS stays (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
 const INVITES =
-  'CREATE TABLE IF NOT EXISTS invites (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, meeting TEXT NOT NULL, sequence TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, location TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
+  'CREATE TABLE IF NOT EXISTS invites (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, meeting TEXT NOT NULL, sequence TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, location TEXT NOT NULL, cancelled TEXT NOT NULL, repeat TEXT, lastEnds TEXT, PRIMARY KEY (account, message_id))'
 const TEXT_INDEX = `
   CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
   CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
@@ -121,6 +130,8 @@ const SCHEMA = `
     origin TEXT,
     -- 1 for mail about a meeting: an invitation, an answer to one, a cancelling; null until fetched with its structure.
     meeting INTEGER,
+    -- 1 once what it says of its meeting is in invites; null until read.
+    invite INTEGER,
     -- The List-Id of the mailing list it came through; empty for none, null for mail kept before it was.
     list TEXT,
     UNIQUE (account, folder, uid)
@@ -443,6 +454,8 @@ export const wantingZones = lacking('zone IS NULL')
 export const putZones = putting('zone', (zone: string) => zone)
 export const wantingMeetings = (accountId: string, path: string, limit: number) => lacking('meeting IS NULL')(accountId, path, '', limit)
 export const putMeetings = putting('meeting', (meeting: boolean) => (meeting ? 1 : 0))
+export const wantingInvites = (accountId: string, path: string, limit: number) => lacking('meeting = 1 AND invite IS NULL')(accountId, path, '', limit)
+export const putInvitesRead = putting('invite', () => 1)
 
 export const FLAG_FIELDS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft', '\\Answered': 'answered', $Forwarded: 'forwarded' } as const
 

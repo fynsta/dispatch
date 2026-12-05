@@ -16,7 +16,7 @@ export default {
   '{n} not answered': '{n} ohne Antwort',
   'Untitled event': 'Ereignis ohne Titel',
   Cancelled: 'Abgesagt',
-  repeats: 'wiederholt sich',
+  'Series ended': 'Serie beendet',
   'Clashes with {events}': 'Überschneidet sich mit {events}',
   '{summary} ({start} – {end})': '{summary} ({start} – {end})',
   'an event': 'einem Ereignis',

@@ -12,6 +12,7 @@ import { NewTime } from './NewTime'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
 import { whenAndWhere } from './calendar'
+import { repeatText } from './repeat'
 import { ANSWER_TONES, answerOf, GUEST_ANSWERS } from './answers'
 import { ToldBy } from '../components/ToldBy'
 import { placeOf } from '../../../server/calendar/meetings.ts'
@@ -20,9 +21,9 @@ import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { answerCounts, saidBy } from '../../../server/calendar/answerWords.ts'
 
-function useClashes(invite: Invite) {
+function useClashes(invite: Invite, over: boolean) {
   const [clashes, setClashes] = useState<Occurrence[]>([])
-  const asks = !invite.cancelled && !invite.allDay && Boolean(invite.end) && !['REPLY', 'DECLINECOUNTER'].includes(invite.method) && !invite.outcome
+  const asks = !over && !invite.cancelled &&!invite.allDay && Boolean(invite.end) && !['REPLY', 'DECLINECOUNTER'].includes(invite.method) && !invite.outcome
   useCalled('GET /api/clashes', asks ? [{ start: invite.start, end: invite.end!, uid: invite.uid }] : null, [asks, invite.start, invite.end, invite.uid], setClashes)
   return asks ? clashes : []
 }
@@ -109,10 +110,12 @@ export function InviteCard({
   const [changing, setChanging] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const askable = invite.method === 'REQUEST' && !invite.cancelled && !invite.change?.cancelled && invite.organizer && !isOwn(invite.organizer)
-  const timed = !invite.allDay && Boolean(invite.end) && !invite.repeats
+  const versions = versionsOf(invite)
+  const over = isOver(versions.after)
+  const askable = invite.method === 'REQUEST' && !over && !invite.cancelled && !invite.change?.cancelled && invite.organizer && !isOwn(invite.organizer)
+  const timed = !invite.allDay && Boolean(invite.end) && !invite.repeat
   const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
-  const clashes = useClashes(invite)
+  const clashes = useClashes(invite, over)
 
   async function rsvp(to: Rsvp, tell: boolean) {
     const previous = answer
@@ -155,9 +158,10 @@ export function InviteCard({
   const reply = invite.method === 'REPLY'
   const newTime = askable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />
   const answering = askable && (!answer || changing || proposing)
-  const versions = versionsOf(invite)
   const status = invite.attendees[0]?.status
-  const [label, tone]: [string, Tone] = reply ? [GUEST_ANSWERS[status] ?? phrase('Answer'), ANSWER_TONES[status] ?? 'muted'] : [phrase('Invitation'), 'accent']
+  const [label, tone]: [string, Tone] = reply
+    ? [GUEST_ANSWERS[status] ?? phrase('Answer'), ANSWER_TONES[status] ?? 'muted']
+    : [over && versions.after.repeat ? phrase('Series ended') : phrase('Invitation'), over ? 'muted' : 'accent']
   return (
     <Note
       className="invite"
@@ -176,7 +180,7 @@ export function InviteCard({
             )}
           </div>
         ) : (
-          !reply && <Answered invite={invite} answer={askable ? answer : null} onChange={() => setChanging(true)} />
+          !reply && !over && <Answered invite={invite} answer={askable ? answer : null} onChange={() => setChanging(true)} />
         )
       }
       below={newTime}
@@ -212,19 +216,32 @@ export function InviteCard({
 function versionsOf(invite: Invite) {
   const later = invite.change && !invite.change.cancelled ? invite.change : null
   const [was, now] = later ? [invite, later] : invite.was?.mail ? [invite.was, invite] : [null, invite]
-  const after = { ...now, allDay: invite.allDay }
+  const after = {
+    ...now,
+    repeat: now.repeat === undefined ? invite.repeat : now.repeat,
+    lastEnds: now.lastEnds === undefined ? invite.lastEnds : now.lastEnds,
+    allDay: invite.allDay,
+  }
   const before = was && { ...was, allDay: invite.allDay }
   const day = dayWithin(after)
   const sameDay = Boolean(before && day && dayWithin(before)?.getTime() === day.getTime())
   const timeMoved = Boolean(before && spanText(before) !== spanText(after))
   const placeMoved = before?.location !== undefined && before.location !== after.location
-  return { before, after, day: sameDay ? day : null, timeMoved, placeMoved }
+  const repeatMoved = before?.repeat !== undefined && before.repeat !== after.repeat
+  return { before, after, day: sameDay ? day : null, timeMoved, placeMoved, repeatMoved }
 }
 
 type Versions = ReturnType<typeof versionsOf>
 
+function isOver({ lastEnds, allDay }: Versions['after']) {
+  if (!lastEnds) return false
+  return (allDay ? dayOf(lastEnds.slice(0, 10)).getTime() : Date.parse(lastEnds)) < Date.now()
+}
+
+const ruleText = ({ repeat, start }: { repeat?: string | null; start: string }) => (repeat ? repeatText(repeat, { start: new Date(start) }) : t('Doesn’t repeat'))
+
 function TimeAndPlace({ invite, versions }: { invite: Invite; versions: Versions }) {
-  const { after, day, timeMoved, placeMoved } = versions
+  const { after, day, timeMoved, placeMoved, repeatMoved } = versions
   const { place, online } = placeOf(after.location, invite.meeting)
   const marked = (text: string, moved: boolean) => (moved ? <span key="now" className="booked-now">{text}</span> : text)
   const time = (text: string) => (
@@ -243,14 +260,16 @@ function TimeAndPlace({ invite, versions }: { invite: Invite; versions: Versions
           {online}
         </>
       )}
-      {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
+      {(after.repeat || repeatMoved) && <span className="muted"> · {marked(ruleText(after), repeatMoved)}</span>}
     </span>
   )
 }
 
 function WasLine({ invite, versions, onOpen }: { invite: Invite; versions: Versions; onOpen: (messageId: string) => void }) {
-  const { before, day, timeMoved, placeMoved } = versions
-  const was = [timeMoved && before && (day ? spanWithinDay(before) : spanText(before)), placeMoved && before?.location].filter(Boolean).join(' · ')
+  const { before, day, timeMoved, placeMoved, repeatMoved } = versions
+  const was = [timeMoved && before && (day ? spanWithinDay(before) : spanText(before)), placeMoved && before?.location, repeatMoved && before && ruleText(before)]
+    .filter(Boolean)
+    .join(' · ')
   const lead = (fallback: string) => (was ? tx('Was {before}', { before: <s key="was" className="booked-was">{was}</s> }) : t(fallback))
   if (invite.change) return <ToldBy lead={invite.change.cancelled ? t('Cancelled since') : lead('Changed since')} mail={invite.change.mail} onOpen={onOpen} />
   if (invite.was?.mail) return <ToldBy lead={lead('Changed from')} mail={invite.was.mail} earlier onOpen={onOpen} />

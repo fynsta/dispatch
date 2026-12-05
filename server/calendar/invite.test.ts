@@ -59,7 +59,8 @@ describe('readInvite', () => {
       start: '2026-10-22T08:00:00.000Z',
       end: '2026-10-22T09:00:00.000Z',
       allDay: false,
-      repeats: false,
+      repeat: null,
+      lastEnds: '2026-10-22T09:00:00.000Z',
       cancelled: false,
       organizer: { name: 'Anna Schmidt', address: 'anna@example.com' },
       attendees: [
@@ -84,7 +85,15 @@ describe('readInvite', () => {
   it('reads the repeating event, not an occurrence it changes', () => {
     const changed = ['BEGIN:VEVENT', 'UID:abc123@google.com', 'RECURRENCE-ID:20261029T080000Z', 'DTSTART:20261029T090000Z', 'SUMMARY:Moved once', 'END:VEVENT']
     const repeating = GOOGLE.replace('SUMMARY:Q3 budget review', 'SUMMARY:Q3 budget review\r\nRRULE:FREQ=WEEKLY').replace('END:VCALENDAR', crlf(changed) + 'END:VCALENDAR')
-    expect(readInvite(repeating)).toMatchObject({ summary: 'Q3 budget review', repeats: true })
+    expect(readInvite(repeating)).toMatchObject({ summary: 'Q3 budget review', repeat: 'FREQ=WEEKLY' })
+  })
+
+  it('knows when the meeting last ends', () => {
+    const every = (rule) => readInvite(GOOGLE.replace('SUMMARY:Q3 budget review', `SUMMARY:Q3 budget review\r\nRRULE:${rule}`))
+    expect(every('FREQ=WEEKLY;COUNT=3')).toMatchObject({ lastEnds: '2026-11-05T10:00:00.000Z' })
+    expect(every('FREQ=WEEKLY;UNTIL=20261022T080000Z')).toMatchObject({ lastEnds: '2026-10-22T09:00:00.000Z' })
+    expect(every('FREQ=WEEKLY').lastEnds).toBeNull()
+    expect(readInvite(GOOGLE).lastEnds).toBe('2026-10-22T09:00:00.000Z')
   })
 
   it('is null for a calendar without an event', () => {

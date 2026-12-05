@@ -1115,14 +1115,14 @@ describe('accounts’ calendars', () => {
     changes = () => ({
       cursor: '1',
       all: [
-        { href: '/occurrence.ics', ics: ics([[...event('townhall'), `RECURRENCE-ID:${stamp(soon)}`, 'X-DISPATCH-SERIES:series']], []) },
+        { href: '/occurrence.ics', ics: ics([[...event('townhall'), `RECURRENCE-ID:${stamp(soon)}`, 'X-DISPATCH-SERIES:series', 'X-DISPATCH-RRULE:FREQ=WEEKLY;INTERVAL=4']], []) },
         { href: '/other.ics', ics: ics([event('other')], []) },
       ],
     })
     await calendars.refreshNow()
     const ask = { topic: 'Townhall Meeting', messageId: '<townhall@example.com>' }
     exchange.meetings[ask.messageId] = { type: 'meetingRequest', eventId: 'series', start: new Date(soon).toISOString() }
-    expect(await meetingIn(outlook, ask)).toMatchObject({ uid: 'townhall', summary: 'Townhall Meeting', repeats: true })
+    expect(await meetingIn(outlook, ask)).toMatchObject({ uid: 'townhall', summary: 'Townhall Meeting', repeat: 'FREQ=WEEKLY;INTERVAL=4' })
     const start = new Date(soon).toISOString()
     const end = new Date(soon + HOUR).toISOString()
     expect(calendars.clashes(start, end, { uid: 'townhall' })).toHaveLength(1)

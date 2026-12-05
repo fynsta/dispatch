@@ -173,7 +173,7 @@ async function sync(run: Run) {
   if (found.gone.length || !found.state) cache.sweep()
   const changes = found.gone.length + wanted.length + found.flags
   if (changes || Object.values(done).some(Boolean)) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: found.gone.length, flags: found.flags, ...done })
-  if (changes || done.html || done.ids) onChange?.(account.id)
+  if (changes || done.html || done.ids || done.invites) onChange?.(account.id)
   if (more && !syncer.stopped) soon(account, path)
   return changes
 }

@@ -1,11 +1,26 @@
 import { graph } from '../accounts/apis.ts'
 import { fromGraph } from '../accounts/graph.ts'
 import { graphMessages } from './graphmail.ts'
+import { recurrenceIn, ruleFrom } from '../calendar/graphRepeats.ts'
+import { ianaZone } from '../calendar/iana.ts'
 import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import type { MailAccount } from './imap.ts'
 
-export type Meeting = { type: string; subject?: string; start?: string | null; end?: string | null; allDay?: boolean; location?: string; eventId?: string | null; alone?: boolean };
+export type Meeting = {
+  type: string
+  subject?: string
+  start?: string | null
+  end?: string | null
+  allDay?: boolean
+  location?: string
+  repeat?: string | null
+  zone?: string | null
+  sent?: string | null
+  eventId?: string | null
+  uid?: string | null
+  alone?: boolean
+}
 
 const FAILED_FOR = 10 * 60_000
 const kept = expiring<string, { meeting: Meeting | null; lasting: boolean }>(({ lasting }) => (lasting ? Infinity : FAILED_FOR), { most: 500 })
@@ -31,10 +46,14 @@ export async function meetingOf(account: MailAccount, messageId: string): Promis
         end: timeOf(message.endDateTime, allDay),
         allDay,
         location: message.location?.displayName ?? '',
+        sent: message.sentDateTime ?? null,
       }
       if (meeting.type === 'meetingRequest') {
         const expanded = await graph(account, `me/messages/${encodeURIComponent(id)}?$expand=microsoft.graph.eventMessage/event`, { headers: { prefer: 'outlook.timezone="UTC"' } })
         meeting.eventId = expanded?.event?.id ?? null
+        meeting.uid = expanded?.event?.iCalUId ?? null
+        meeting.zone = ianaZone(expanded?.event?.originalStartTimeZone ?? expanded?.event?.recurrence?.range?.recurrenceTimeZone)
+        meeting.repeat = message.recurrence ? ruleFrom(meeting.zone ? recurrenceIn(message.recurrence, meeting.zone) : message.recurrence) : null
         meeting.alone = ['occurrence', 'exception'].includes(expanded?.event?.type)
         lasting = false
       }
