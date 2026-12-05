@@ -183,6 +183,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
         <Availability
           copying
           to={[]}
+          accounts={accounts}
           accountId={accounts[0]?.id ?? ''}
           ownLink={bookable.personal.open ? bookable.url : null}
           onCopyOwn={() => (setOverlay(null), booking.copyBookingLink())}

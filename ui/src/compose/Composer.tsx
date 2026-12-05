@@ -345,6 +345,7 @@ export function Composer(props: Props) {
       {sharing && (
         <Availability
           to={addressedTo({ to: draft.to, cc: draft.cc })}
+          accounts={accounts}
           accountId={draft.accountId}
           onInsert={(text, link) => shareIn(text, link.id)}
           onClose={() => (setSharing(false), backToText())}

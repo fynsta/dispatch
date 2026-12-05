@@ -20,7 +20,6 @@ beforeEach(() => {
       const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
       if (path === 'booking') return json({ available: true, settings: { ...settings, bookedIn: 'cal-home' }, personal: { id: 'fynn-abc234', open: true }, url: 'https://book.example.com/book/fynn-abc234', main: { work: 'cal-work' } })
       if (path === 'calendars/writable') return json([{ id: 'cal-home', name: 'Home', source: 'home' }, { id: 'cal-work', name: 'Work', source: 'work' }])
-      if (path === 'accounts') return json([])
       if (path.startsWith('booking/free')) return json({ free, busy: [{ start: '2026-10-22T09:00:00.000Z', end: '2026-10-22T10:00:00.000Z', allDay: false }], hours: { 1: [['09:00', '17:00']] }, zone: 'Europe/Berlin' })
       if (path === 'booking/links') {
         posted.push(JSON.parse(String(init?.body)))
@@ -37,7 +36,7 @@ const settle = () => act(async () => {})
 describe('Share availability', () => {
   it('shows two weeks and offers the days with free times', async () => {
     const onInsert = vi.fn()
-    render(<Availability to={['anna@example.com']} accountId="work" onInsert={onInsert} onClose={() => {}} />)
+    render(<Availability accounts={[]} to={['anna@example.com']} accountId="work" onInsert={onInsert} onClose={() => {}} />)
     await settle()
     await settle()
     const days = [...document.querySelectorAll<HTMLButtonElement>('.availability-day')]
@@ -57,7 +56,7 @@ describe('Share availability', () => {
   it('from the calendar, makes a link for anyone to copy, and offers one’s own', async () => {
     const onInsert = vi.fn()
     const onCopyOwn = vi.fn()
-    render(<Availability copying to={[]} accountId="work" ownLink="https://book.example.com/book/fynn-abc234" onInsert={onInsert} onCopyOwn={onCopyOwn} onClose={() => {}} />)
+    render(<Availability copying accounts={[]} to={[]} accountId="work" ownLink="https://book.example.com/book/fynn-abc234" onInsert={onInsert} onCopyOwn={onCopyOwn} onClose={() => {}} />)
     await settle()
     await settle()
     expect(screen.getByRole('dialog', { name: 'Get a booking link' })).toBeTruthy()
@@ -70,7 +69,7 @@ describe('Share availability', () => {
   })
 
   it('asks the server again for another length or calendar, beginning with the default calendar', async () => {
-    render(<Availability to={[]} accountId="other" onInsert={() => {}} onClose={() => {}} />)
+    render(<Availability accounts={[]} to={[]} accountId="other" onInsert={() => {}} onClose={() => {}} />)
     await settle()
     await settle()
     const asked = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url))

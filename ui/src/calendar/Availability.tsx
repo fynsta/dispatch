@@ -19,6 +19,7 @@ const DAYS = 14
 
 export function Availability({
   to,
+  accounts,
   accountId,
   copying = false,
   ownLink,
@@ -27,6 +28,7 @@ export function Availability({
   onClose,
 }: {
   to: string[]
+  accounts: Account[]
   accountId: string
   copying?: boolean
   ownLink?: string | null
@@ -37,7 +39,6 @@ export function Availability({
   const [lengths, setLengths] = useState<number[] | null>(null)
   const [length, setLength] = useState(30)
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
-  const [accounts, setAccounts] = useState<Account[]>([])
   const [calendar, setCalendar] = useState<string | null>(null)
   const [times, setTimes] = useState<FreeTimes | null>(null)
   const [leftOut, setLeftOut] = useState<Set<string>>(new Set())
@@ -45,11 +46,10 @@ export function Availability({
   const { busy, error, setError, run } = useWork()
 
   useEffect(() => {
-    Promise.all([call('GET /api/booking'), call('GET /api/calendars/writable'), call('GET /api/accounts')])
-      .then(([state, writable, accounts]) => {
+    Promise.all([call('GET /api/booking'), call('GET /api/calendars/writable')])
+      .then(([state, writable]) => {
         if (!state.available) return setError(t(NEEDS_SERVER))
         setCalendars(writable)
-        setAccounts(accounts)
         setCalendar(state.main[accountId] ?? state.settings.bookedIn ?? writable[0]?.id ?? null)
         setLengths(state.settings.lengths)
         setLength(state.settings.lengths[0] ?? 30)
