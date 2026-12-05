@@ -60,7 +60,7 @@ choice. None is silently queried. [PHISHING-SOURCES.md](docs/PHISHING-SOURCES.md
 ## Set up
 
 Node at the version in `.tool-versions`, Electron's, which has `node:sqlite` (`asdf install` installs it), and, for the
-server tests and demo videos, Docker. Raise it with Electron.
+server tests and demo videos, Docker. Raise it, and the Dockerfile's, with Electron.
 
 ```bash
 npm install

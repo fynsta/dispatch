@@ -4,12 +4,13 @@
 
 # The UI, and the server bundled with only the code it runs from its dependencies (server/rolldown.config.ts), built
 # with the dev dependencies; Electron's own binary isn't needed for either.
-FROM node:24.22.1-alpine3.24 AS build
+FROM node:24.23.0-alpine3.24 AS build
 WORKDIR /dispatch
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY vite.config.ts ./
+COPY assets/icon.svg assets/
 COPY ui ui
 COPY server server
 RUN npx vite build && npx rolldown -c server/rolldown.config.ts

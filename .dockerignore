@@ -1,10 +1,11 @@
-# The image takes package.json, the UI's source and server/ alone; nothing else goes to the build.
+# The image takes package.json, the UI's source with the icon it shows and server/ alone; nothing else goes to the build.
 *
 !package.json
 !package-lock.json
 !LICENSE
 !NOTICE
 !vite.config.ts
+!assets/icon.svg
 !ui/
 !server/
 **/*.test.js
