@@ -8,9 +8,11 @@ export const isAddress = (text: unknown): text is string => typeof text === 'str
 
 export const displayName = (p: { name?: string | null; address?: string | null }): string => p.name || p.address || ''
 
+export const addressKey = (value: unknown): string => String(value ?? '').trim().toLowerCase()
+
 export function ownBy(addresses: Iterable<string | null | undefined>): (p: { address?: string | null }) => boolean {
-  const mine = new Set([...addresses].flatMap((a) => (a ? [a.toLowerCase()] : [])))
-  return (p) => mine.has(p.address?.toLowerCase() ?? '')
+  const mine = new Set([...addresses].map(addressKey).filter(Boolean))
+  return (p) => mine.has(addressKey(p.address))
 }
 
 export const answeringAs = <I extends { email: string }>(people: { address?: string | null }[], own: I[]): I | undefined =>
@@ -23,8 +25,6 @@ export const peopleIn = (field: { value?: Entry[] } | { value?: Entry[] }[] | un
 
 export const formatPerson = (p: { name?: string; address?: string }): string =>
   p.name ? `${/[,;:@<>"()[\]\\]/.test(p.name) ? `"${p.name.replace(/(["\\])/g, '\\$1')}"` : p.name} <${p.address}>` : (p.address ?? '')
-
-export const addressKey = (value: unknown): string => String(value ?? '').trim().toLowerCase()
 
 export const mailtoAddress = (value: string) => addressKey(value.trim().replace(/^mailto:/i, ''))
 

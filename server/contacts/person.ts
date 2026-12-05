@@ -5,7 +5,7 @@ import { everyOwnAddress } from '../mail/identities.ts'
 import { profileOf, savedContacts } from './saved.ts'
 import { addressesOfProfile, together } from './together.ts'
 import { labelled } from './address-labels.ts'
-import { addressKey, isRobot, mostOften, nameOf, workDomain } from '../text/addresses.ts'
+import { addressKey, isRobot, ownBy, mostOften, nameOf, workDomain } from '../text/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { placeName } from './save-contact.ts'
 import { linkedWith } from './links.ts'
@@ -51,7 +51,7 @@ export async function personOf(address: string) {
   const theirs = new Set([address, ...others])
   const messages = messagesWith(accounts, theirs)
   const isThem = (p?: { address?: string }) => theirs.has(p?.address?.toLowerCase() as string)
-  const isOwn = (p?: { address?: string }) => own.has(p?.address?.toLowerCase())
+  const isOwn = ownBy(own)
   const fromThem = messages.filter((m) => isThem(m.from))
   const fromYou = messages.filter((m) => isOwn(m.from))
   const used = lastUsed(theirs, messages)
@@ -97,7 +97,7 @@ export async function personOf(address: string) {
 }
 
 type Kept = ReturnType<typeof cachePages.withAddress>[number]
-type Owned = (p?: { address?: string }) => boolean
+type Owned = ReturnType<typeof ownBy>
 
 function messagesWith(accounts: Pick<Account, 'id'>[], theirs: Set<string>) {
   const seen = new Set<string>()

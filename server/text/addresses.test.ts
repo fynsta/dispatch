@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
+import { addressIn, ownBy, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -198,5 +198,14 @@ describe('a To, Cc or Bcc line', () => {
 
   it('takes an address out, keeping names', () => {
     expect(lineWithout('Anna <anna@firma.de>, ben@x.com', ['ben@x.com'])).toBe('Anna <anna@firma.de>')
+  })
+})
+
+describe('whose an address is', () => {
+  it('knows my own address whatever its case or spaces', () => {
+    const isOwn = ownBy([' Me@Example.com'])
+    expect(isOwn({ address: 'me@example.com ' })).toBe(true)
+    expect(isOwn({ address: 'anna@example.com' })).toBe(false)
+    expect(isOwn({})).toBe(false)
   })
 })
