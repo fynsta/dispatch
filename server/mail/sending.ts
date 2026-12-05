@@ -28,7 +28,7 @@ export function mayHaveGone(error: Failure | null | undefined): boolean {
   return error.code === 'ECONNECTION' && !/^Cannot connect/.test(error.message ?? '')
 }
 
-export const failureOf = (error: unknown) => (mayHaveGone(error as Failure) ? 'mayHaveGone' : reach.unreachable(error) || reach.passing(error) ? 'later' : 'refused')
+export const failureOf = (error: unknown) => (mayHaveGone(error as Failure) ? 'mayHaveGone' : reach.unreachable(error) || reach.refusedForNow(error) ? 'later' : 'refused')
 
 export const draftName = (draft: Pick<Draft, 'subject'>) => (draft.subject ? t('“{subject}”', { subject: draft.subject }) : t('A message without a subject'))
 

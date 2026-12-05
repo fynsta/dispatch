@@ -1243,7 +1243,7 @@ describe('accounts’ calendars', () => {
       saveAccount(account)
       listed = [{ remote: '/cal/work/', name: 'Work' }]
       changes = () => {
-        throw new Error('fetch failed')
+        throw Object.assign(new Error('Internal Server Error'), { status: 500 })
       }
       for (let i = 0; i < 8; i++) await calendars.refreshNow()
       changes = () => ({ cursor: '1', all: [{ href: '/lunch.ics', ics: ics([lunch], []) }] })

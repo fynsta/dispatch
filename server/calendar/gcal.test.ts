@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import * as oauth from '../accounts/oauth.ts'
-import { passing, unreachable } from '../net/reach.ts'
+import { refusedForNow, unreachable } from '../net/reach.ts'
 import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
 import { saveCalendarChoices } from './choices.ts'
@@ -490,7 +490,7 @@ describe('writing to Google calendars', () => {
     const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
     refusing = [{ method: 'PATCH', status: 403, reason: 'rateLimitExceeded' }]
     const error = await gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' }).catch((e) => e)
-    expect(passing(error)).toBe(true)
+    expect(refusedForNow(error)).toBe(true)
     expect(written.map((w) => w.method)).toEqual(['POST', 'PATCH', 'DELETE'])
   })
 

@@ -80,7 +80,7 @@ async function fetchAndSave(id: string): Promise<Fetched> {
       saved = keepChanges(feed, changes)
       return savedAny(saved)
     },
-    leaveAlone: { gone: t('{host} says the feed is gone. Fetch it by hand to try again.', { host: shownHost(feed.url) }), longest: LONGEST },
+    site: { goneMessage: t('{host} says the feed is gone. Fetch it by hand to try again.', { host: shownHost(feed.url) }), longestWait: LONGEST },
   })
   if (answered && iconDue(feed)) await findIcon(id, answered.read?.icon)
   return { ...saved, errorsChanged: Number(feedOf(id)?.error !== feed.error) }

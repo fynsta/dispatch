@@ -297,7 +297,7 @@ The rest of the top of `server/`, by what it is for:
   signing alike), `contentlines.ts` (the lines iCalendar and vCard are both written in: components read and written, folding, escapes, Dispatch's PRODID), `markup.ts` (the schema.org items senders embed) and `addresses.ts` (what an address is and what it
   says, its domain, no-reply, free mail and Gmail's and Outlook.com's domains, how a line of them splits and who an entry names, a `mailto:` value's address, and the titles before a name and how a name splits into given and family, for the server and every field in the window that takes one).
 - `net/`, reaching other servers: `dav.ts` (WebDAV for CalDAV and CardDAV: finding their server, and their sync-collection), `reach.ts`
-  (which accounts' servers can't be reached now, what a server that couldn't do it just now asks, and `fetchFrom`,
+  (which accounts' servers can't be reached now, whether this Mac reaches the internet at all, by the connections it opens, what a server that couldn't do it just now asks, and `fetchFrom`,
   every request to another server, given up in time), `public-only.ts` (addresses from mail or a site reach only the
   internet), `http.ts` (what an address the user gave holds, for feeds and calendar subscriptions: redirects kept off
   the user's network, Retry-After, a permanent move, the size capped), `hosts.ts` (a URL's host, to tell servers apart,

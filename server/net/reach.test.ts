@@ -1,17 +1,20 @@
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cameBack, isDown, missed, nobodysFault, passing, reset } from './reach.ts'
+import { connectTo } from '../../test/connections.ts'
+import { cameBack, isDown, missed, nobodysFault, refusedForNow, reset } from './reach.ts'
 
-describe('passing', () => {
+describe('refusedForNow', () => {
   it('holds what any server says it can’t do just now', () => {
     const refused = (fields) => Object.assign(new Error('No.'), fields)
-    expect(passing(refused({ serverResponseCode: 'UNAVAILABLE' }))).toBe(true)
-    expect(passing(refused({ status: 429 }))).toBe(true)
-    expect(passing(refused({ status: 503 }))).toBe(true)
-    expect(passing(refused({ status: 403, reasons: ['userRateLimitExceeded'] }))).toBe(true)
-    expect(passing(refused({ responseCode: 451, command: 'DATA' }))).toBe(true)
-    expect(passing(refused({ status: 403, reasons: ['forbidden'] }))).toBe(false)
-    expect(passing(refused({ responseCode: 550 }))).toBe(false)
-    expect(passing(refused({ status: 404 }))).toBe(false)
+    expect(refusedForNow(refused({ serverResponseCode: 'UNAVAILABLE' }))).toBe(true)
+    expect(refusedForNow(refused({ status: 429 }))).toBe(true)
+    expect(refusedForNow(refused({ status: 503 }))).toBe(true)
+    expect(refusedForNow(refused({ status: 403, reasons: ['userRateLimitExceeded'] }))).toBe(true)
+    expect(refusedForNow(refused({ responseCode: 451, command: 'DATA' }))).toBe(true)
+    expect(refusedForNow(refused({ status: 403, reasons: ['forbidden'] }))).toBe(false)
+    expect(refusedForNow(refused({ responseCode: 550 }))).toBe(false)
+    expect(refusedForNow(refused({ status: 404 }))).toBe(false)
   })
 })
 
@@ -43,9 +46,25 @@ describe('missed', () => {
 })
 
 describe('nobodysFault', () => {
-  it('blames no server while none answers, until a mail server comes back', () => {
-    expect(nobodysFault(unreached, Date.now())).toBe(true)
+  it('blames a server once this Mac connects to any other on the web', () => {
+    connectTo('192.168.1.20')
+    connectTo('fd00::1', 'IPv6')
     cameBack('acc')
+    expect(nobodysFault(unreached, Date.now())).toBe(true)
+    connectTo('93.184.215.14')
     expect(nobodysFault(unreached, Date.now())).toBe(false)
+  })
+
+  it('takes a connection to a server on this Mac as no answer from the web', async () => {
+    const server = createServer((_, res) => res.end('hi')).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    await (await fetch(`http://localhost:${server.address().port}/`)).text()
+    server.close()
+    expect(nobodysFault(unreached, Date.now())).toBe(true)
+  })
+
+  it('takes no failure as an answer', () => {
+    expect(nobodysFault(Object.assign(new Error('Not Found'), { status: 404 }), Date.now())).toBe(false)
+    expect(nobodysFault(unreached, Date.now())).toBe(true)
   })
 })

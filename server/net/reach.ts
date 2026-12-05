@@ -1,4 +1,7 @@
+import { subscribe } from 'node:diagnostics_channel'
 import { t } from '../text/words.ts'
+import type { Socket } from 'node:net'
+import { isPrivate } from './public-only.ts'
 
 const CODES = new Set(
   ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'EPIPE', 'ECONNABORTED']
@@ -28,7 +31,7 @@ export const UPLOADING = 10 * 60_000
 export const fetchFrom = (host: string, url: string | URL, init: RequestInit = {}, within = 30_000) =>
   fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(within) }).catch(notReached(host))
 
-export function passing(error: unknown) {
+export function refusedForNow(error: unknown) {
   if (!error || unreachable(error)) return false
   const e = (error as Failure)
   if (e.status === 429 || e.status === 503 || (e.status === 403 && e.reasons?.some((reason) => RATE_LIMITED.includes(reason)))) return true
@@ -70,24 +73,25 @@ export function missed(accountId: string, error: unknown, from: number) {
   if (unreachable(error) && !sleptSince(from)) wentDown(accountId)
 }
 
-let answered = 0
+let connectedToTheWeb = 0
 const QUIET = 5 * 60_000
 
-export const heard = () => {
-  answered = Date.now()
-}
+// Node tells here of every connection this process opens, fetch's, IMAP's and SMTP's alike.
+subscribe('net.client.socket', (message) => {
+  const { socket } = message as { socket: Socket }
+  socket.once('connect', () => {
+    if (socket.remoteAddress && !isPrivate(socket.remoteAddress, socket.remoteFamily ?? '')) connectedToTheWeb = Date.now()
+  })
+})
 
-export function nobodysFault(error: unknown, from: number) {
-  if (sleptSince(from)) return true
-  if (unreachable(error)) return Date.now() - answered > QUIET
-  heard()
-  return false
-}
+export const nobodysFault = (error: unknown, from: number) => sleptSince(from) || (unreachable(error) && Date.now() - connectedToTheWeb > QUIET)
 
 export function cameBack(accountId: string) {
-  heard()
   if (!down.delete(accountId)) return
   listeners.forEach((listener) => listener(accountId, true))
 }
 
-export const reset = () => down.clear()
+export function reset() {
+  down.clear()
+  connectedToTheWeb = 0
+}

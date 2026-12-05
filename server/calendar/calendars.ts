@@ -172,9 +172,8 @@ export async function refresh(id: string, { queue = false } = {}) {
     held: () => (queue ? waitsIn(id) : held(id)),
     apply: (changes) => apply(calendar, changes, queue ? standsIn : undefined),
     ...(calendar.source === SUBSCRIPTION
-      ? { leaveAlone: { gone: t('{host} says the calendar is gone. Fetch it by hand to try again.', { host: shownHost(calendar.remote) }), longest: LONGEST } }
-      :
-        { gone: async () => (await discover(calendar.source)) && !calendarRow(id) }),
+      ? { site: { goneMessage: t('{host} says the calendar is gone. Fetch it by hand to try again.', { host: shownHost(calendar.remote) }), longestWait: LONGEST } }
+      : { removed: async () => (await discover(calendar.source)) && !calendarRow(id) }),
   })
 }
 

@@ -4,7 +4,8 @@ import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
 import { during } from './stalls.ts'
 import { mayRead, whenShownAgain } from './onScreen.ts'
-import { heard, nobodysFault, unreachable } from './net/reach.ts'
+import { nobodysFault, unreachable } from './net/reach.ts'
+import type { Failure } from './net/http.ts'
 
 export type Kind = { area: string; table: 'calendars' | 'lists' | 'feeds'; one: string; many: string }
 
@@ -72,25 +73,36 @@ export function failed(db: DatabaseSync, kind: Kind, id: string, { message, erro
 
 const workingAgain = (kind: Kind, id: string) => log.workingAgain(`${kind.area} ${id}`, kind.area, { [kind.one]: id })
 
-export type LeaveAlone = { gone: string; longest: number }
+export type Site = { goneMessage: string; longestWait: number }
 
-export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held = () => false, apply, gone, leaveAlone }: { changes: () => Promise<C>; held?: () => boolean; apply: (changes: C) => boolean; gone?: () => Promise<boolean>; leaveAlone?: LeaveAlone }) {
+const GONE = 410
+
+const missing = (error: Failure) => error.status === 404 || error.status === GONE
+
+const whatSiteAsks = (error: Failure, site: Site) => ({
+  gone: error.status === GONE ? 1 : 0,
+  due: error.wait ? new Date(Date.now() + Math.min(error.wait, site.longestWait)).toISOString() : null,
+})
+
+function failureMessage(db: DatabaseSync, kind: Kind, id: string, error: Failure, site: Site | undefined) {
+  if (site && error.status === GONE) return site.goneMessage
+  if (unreachable(error) && !failuresOf(db, kind, id)) return null
+  return error.message
+}
+
+export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held = () => false, apply, removed, site }: { changes: () => Promise<C>; held?: () => boolean; apply: (changes: C) => boolean; removed?: () => Promise<boolean>; site?: Site }) {
   const from = Date.now()
   try {
     const found = await changes()
-    heard()
     if (held()) return false
     const changed = apply(found)
     workingAgain(kind, id)
     return changed
   } catch (caught) {
-    const error = caught as Error & { status?: number; wait?: number }
+    const error = caught as Failure
     if (nobodysFault(error, from)) return false
-    if ((error.status === 404 || error.status === 410) && gone && (await gone())) return true
-    const left = leaveAlone && error.status === 410
-    const due = error.wait && leaveAlone ? new Date(Date.now() + Math.min(error.wait, leaveAlone.longest)).toISOString() : null
-    const message = left ? leaveAlone.gone : unreachable(error) && !failuresOf(db(), kind, id) ? null : error.message
-    failed(db(), kind, id, { message, error, set: leaveAlone ? { gone: left ? 1 : 0, due } : {} })
+    if (missing(error) && removed && (await removed())) return true
+    failed(db(), kind, id, { message: failureMessage(db(), kind, id, error, site), error, set: site ? whatSiteAsks(error, site) : {} })
     return false
   }
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import * as log from './log.ts'
-import { isDown as accountDown, passing, sleptSince, unreachable } from './net/reach.ts'
+import { isDown as accountDown, refusedForNow, sleptSince, unreachable } from './net/reach.ts'
 import * as scheduler from './scheduler.ts'
 import { t } from './text/words.ts'
 import { phrase } from './text/i18n.ts'
@@ -28,7 +28,7 @@ export async function callOffAnywhere(id: string) {
 
 const askedWait = (error: unknown) => (error as { wait?: number }).wait || undefined
 
-export type Stop = { why: 'down' | 'passing'; error: Error }
+export type Stop = { why: 'down' | 'later'; error: Error }
 
 export type Reach = { isDown(line: string): boolean; wentDown(line: string): unknown; cameBack(line: string): unknown }
 export type Entry = { id: unknown; action: { kind?: unknown } }
@@ -103,9 +103,9 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
       if (run instanceof Promise) run = await run
     } catch (error) {
       if (unreachable(error)) stop = unreached(line, null, error, from)
-      else if (passing(error)) {
+      else if (refusedForNow(error)) {
         log.warn(`${name}: the server could not begin just now`, { line, error })
-        stop = { why: 'passing', error: (error as Error) }
+        stop = { why: 'later', error: (error as Error) }
         later(line, askedWait(error))
       } else throw (stopped.add(line), error)
     }
@@ -125,10 +125,10 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
             break
           }
           const times = (tried.get(entry.id) ?? 0) + 1
-          if (passing(error) && times < TRIES) {
+          if (refusedForNow(error) && times < TRIES) {
             log.warn(`${name}: the server could not do it just now`, { line, kind: entry.action.kind, tried: times, error })
             tried.set(entry.id, times)
-            stop = { why: 'passing', error: (error as Error) }
+            stop = { why: 'later', error: (error as Error) }
             later(line, askedWait(error))
             break
           }
@@ -165,7 +165,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
   function unreached(line: string, entry: E | null, error: unknown, from = Date.now()): Stop {
     if (sleptSince(from)) {
       later(line)
-      return { why: 'passing', error: (error as Error) }
+      return { why: 'later', error: (error as Error) }
     }
     if (!reach.isDown(line)) {
       const told = accountDown(area.accountOf?.(line, entry, error) ?? '')

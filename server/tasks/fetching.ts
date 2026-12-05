@@ -101,6 +101,6 @@ export async function refresh(id: string) {
     changes: () => source.changes(account, list),
     held: () => waiting.has(list.source),
     apply: (changes) => applyTasks(list, changes),
-    gone: async () => (await discover(list.source)) && !listRow(id),
+    removed: async () => (await discover(list.source)) && !listRow(id),
   })
 }

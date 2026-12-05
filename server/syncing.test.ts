@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { connectTo } from '../test/connections.ts'
+import { reset } from './net/reach.ts'
 import { stopAll } from './scheduler.ts'
 import { applyChanges, dueAgain, failed, fetched, fetchInto, keepRows, listEach, occasionally, rounds } from './syncing.ts'
 
@@ -11,6 +13,7 @@ beforeEach(() => {
     cursor TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT)`)
 })
 afterEach(() => {
+  reset()
   db.close()
   stopAll()
   vi.useRealTimers()
@@ -67,9 +70,9 @@ describe('fetchInto', () => {
     const missing = async () => {
       throw Object.assign(new Error('Not Found'), { status: 404 })
     }
-    expect(await fetchInto(() => db, KIND, 'x', { changes: missing, held: () => false, apply: () => true, gone: async () => true })).toBe(true)
+    expect(await fetchInto(() => db, KIND, 'x', { changes: missing, held: () => false, apply: () => true, removed: async () => true })).toBe(true)
     expect(row('x').failures).toBe(0)
-    expect(await fetchInto(() => db, KIND, 'x', { changes: missing, held: () => false, apply: () => true, gone: async () => false })).toBe(false)
+    expect(await fetchInto(() => db, KIND, 'x', { changes: missing, held: () => false, apply: () => true, removed: async () => false })).toBe(false)
     expect(row('x')).toMatchObject({ failures: 1, error: 'Not Found' })
   })
 
@@ -83,19 +86,24 @@ describe('fetchInto', () => {
     expect(row('x')).toMatchObject({ failures: 0, error: null, checked: null })
   })
 
+  const unreached = async () => {
+    throw Object.assign(new Error('Couldn’t reach example.com.'), { unreachable: true })
+  }
+
   it('leaves a row unmarked while nothing answers', async () => {
-    vi.useFakeTimers()
-    const unreached = async () => {
-      throw Object.assign(new Error('Couldn’t reach example.com.'), { unreachable: true })
-    }
-    vi.setSystemTime(Date.now() + 60 * 60_000)
     expect(await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })).toBe(false)
     expect(row('x')).toMatchObject({ failures: 0, error: null, checked: null })
-    await fetchInto(() => db, KIND, 'x', { changes: async () => 'got', apply: () => true })
+    connectTo('93.184.215.14')
     await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })
     expect(row('x')).toMatchObject({ failures: 1, error: null })
     await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })
     expect(row('x')).toMatchObject({ failures: 2, error: 'Couldn’t reach example.com.' })
+  })
+
+  it('takes nothing fetched on this Mac as a server answering', async () => {
+    await fetchInto(() => db, KIND, 'x', { changes: async () => 'birthdays', apply: () => true })
+    await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })
+    expect(row('x')).toMatchObject({ failures: 0, error: null })
   })
 })
 
