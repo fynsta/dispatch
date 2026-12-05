@@ -235,7 +235,7 @@ organisation's profile or policy, the strip says that instead, without the butto
 
 ## Packaging
 
-- **Mac:** `scripts/package.sh` passes both strings with electron-packager's `--extend-info`, and builds the helper with
+- **Mac:** `scripts/build-mac.sh` passes both strings with electron-packager's `--extend-info`, and builds the helper with
   `swiftc` into `Contents/Resources/`. Signed ad hoc or with an Apple Development certificate, as now, nothing more is
   needed; once Dispatch is notarised with the hardened runtime, it needs the `com.apple.security.device.audio-input`
   entitlement as well. Whisper on the Mac, as the mixed-language choice, uses a Metal build of the same binary.
@@ -294,7 +294,7 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 | Tidy up | | `write.ts`: `tidy` | `Composer.tsx` (`tidy`) |
 | Reply by voice | | | `server/keys.ts` (`dictate-reply`, `⌘D`, in `reading`), `app/shortcuts.ts` (`shortcut`), `app/commands.tsx` (the palette's commands) |
 | Settings | | `accounts.ts` (`settings.voice`) | `DictationSettings` in `Dictation.tsx`, in `Writing.tsx` |
-| Packaging | `scripts/package.sh` (the helper, `assets/Info.plist` with the two strings); `build.extraResources` in `package.json` and `ci.yml` (whisper.cpp) | | |
+| Packaging | `scripts/build-mac.sh` (the helper, `assets/Info.plist` with the two strings); `build.extraResources` in `package.json` and `ci.yml` (whisper.cpp) | | |
 | Words | | | `locales/de/Dictation.ts`, `locales/de/voice.ts`, and the other files' tables. macOS's two questions are in English only: electron-packager writes no `InfoPlist.strings` |
 
 ## Testing

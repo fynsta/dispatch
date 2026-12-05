@@ -196,8 +196,8 @@ if you have one, else ad hoc, after which macOS asks for the login keychain pass
 notarized, runs only on Macs of the same architecture and doesn't update itself.
 CI builds every installer too, the Mac zip for Apple silicon, keeps them for a week, and signs none. They carry
 `vendor/oauth.json`, which CI writes from the repository's `OAUTH_JSON` secret (`gh secret set OAUTH_JSON < oauth.json`),
-so they sign in to Google and Microsoft with no setup; a zip made here carries yours from Application Support where
-there is no `vendor/oauth.json`.
+so they sign in to Google and Microsoft with no setup. A Mac build made here carries yours from Application Support
+where there is no `vendor/oauth.json`, and stops where there is neither.
 
 ## Release
 

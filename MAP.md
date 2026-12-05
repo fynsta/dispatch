@@ -324,7 +324,7 @@ or none (`server/mail/codes.mails.test.ts`). `scripts/mail-fixtures.mjs` makes s
   built with `helper.swift` by `scripts/build-helpers.sh`, and the Shortcuts actions.
 - `raycast/`: the Raycast extension.
 - `site/`: the website and the reference, deployed by `.github/workflows/deploy-site.yml`.
-- `scripts/`: packaging (`package.sh`, `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
+- `scripts/`: packaging (`build-mac.sh`, which `install-mac.sh` and `zip-mac.sh` use, and `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
   videos and screenshots (see AGENTS.md). For reviewing the architecture: `imports.mjs` (the import graph, its cycles,
   who imports a module's names, and whether a server module the window bundles imports Node's, which
   `npm run typecheck` checks), with `test-imports.mjs` sharing its reading of imports in `modules.mjs`. The data

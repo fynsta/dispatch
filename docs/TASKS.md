@@ -208,7 +208,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
    lists are those of a stand-in account, `reminders`, shown from Manage task lists once macOS allows it. Reminders
    keeps a day or a time, a priority (1–4 is important), an alarm as the reminder, a recurrence rule, and a URL, where
    a task made from mail keeps `message://<Message-ID>`, as Apple's Mail makes it; both that and `mid:` open the
-   conversation here. EventKit gives no subtasks, so these lists keep no steps. `scripts/package.sh` builds the helper
+   conversation here. EventKit gives no subtasks, so these lists keep no steps. `scripts/build-mac.sh` builds the helper
    into `Contents/Resources` and adds `NSRemindersFullAccessUsageDescription` (`assets/Info.plist`); the helper runs as
    Dispatch's child, so macOS asks for Dispatch. Tests and demos run `test/fake-reminders.ts` in its place
    (`DISPATCH_REMINDERS_HELPER`), never the user's own Reminders; demo driver `reminders.ts`.
