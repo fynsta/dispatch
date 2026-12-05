@@ -181,7 +181,7 @@ with `SHOTS=<folder>` retakes the website's screenshots.
 
 ```bash
 npm run package           # installs ~/Applications/Dispatch.app
-npm run package:share     # the same app zipped in dist/ to send someone, with how to open it
+npm run package:mac       # the same app zipped in dist/installers, with how to open it
 npm run package:windows   # an installer in dist/installers
 npm run package:linux     # an AppImage and a .deb in dist/installers
 ```
@@ -192,11 +192,12 @@ Electron runs `dist/main/main.js`, which `npm run build` bundles with Rolldown (
 
 The Mac build needs Xcode's command line tools for its helpers (`npm run helpers`) and takes whisper.cpp's
 `whisper-server` from `vendor/whisper/` where one is built there. It is signed with your Apple Development certificate
-if you have one, else ad hoc, after which macOS asks for the login keychain password on every build. The shared zip
-carries your `oauth.json`, isn't notarized, runs only on Macs of the same architecture and doesn't update itself.
-Windows and Linux installers are built by CI too, kept for a week, and aren't signed. They carry `vendor/oauth.json`,
-which CI writes from the repository's `OAUTH_JSON` secret (`gh secret set OAUTH_JSON < oauth.json`), so they sign in
-to Google and Microsoft with no setup.
+if you have one, else ad hoc, after which macOS asks for the login keychain password on every build. The zip isn't
+notarized, runs only on Macs of the same architecture and doesn't update itself.
+CI builds every installer too, the Mac zip for Apple silicon, keeps them for a week, and signs none. They carry
+`vendor/oauth.json`, which CI writes from the repository's `OAUTH_JSON` secret (`gh secret set OAUTH_JSON < oauth.json`),
+so they sign in to Google and Microsoft with no setup; a zip made here carries yours from Application Support where
+there is no `vendor/oauth.json`.
 
 ## Release
 

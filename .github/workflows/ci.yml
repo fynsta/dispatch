@@ -1,10 +1,10 @@
 name: CI
 
-# Tests Dispatch on Linux and Windows and builds their installers: an AppImage and a .deb, and a Windows setup .exe,
-# which each run keeps for a week. The Mac app is built and tested on the Mac (scripts/package.sh).
+# Tests Dispatch on Linux, Windows and the Mac and builds their installers: an AppImage and a .deb, a Windows setup
+# .exe and a zip of the Mac app, signed ad hoc, which each run keeps for a week.
 #
 # A tag `v0.3.0` (the version in package.json) also makes a GitHub release of them, with the latest*.yml files the
-# installed apps look for to update themselves (server/updates.ts).
+# Windows and Linux apps look for to update themselves (server/system/updates.ts).
 on:
   push:
     tags: ['v*']
@@ -32,6 +32,8 @@ jobs:
             runner: ubuntu-24.04
           - system: windows
             runner: windows-latest
+          - system: mac
+            runner: macos-15
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -90,6 +92,7 @@ jobs:
             dist/installers/*.exe
             dist/installers/*.AppImage
             dist/installers/*.deb
+            dist/installers/*.zip
             dist/installers/*.blockmap
             dist/installers/latest*.yml
           if-no-files-found: error

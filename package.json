@@ -17,7 +17,7 @@
     "start": "npm run build && electron .",
     "typecheck": "tsc --noEmit -p ui && tsc -p . && node scripts/test-imports.mjs && node scripts/imports.mjs window && node scripts/imports.mjs cycles",
     "package": "scripts/package.sh",
-    "package:share": "scripts/share-mac.sh",
+    "package:mac": "scripts/share-mac.sh",
     "helpers": "scripts/build-helpers.sh",
     "package:windows": "npm run build && electron-builder --win --publish never",
     "package:linux": "npm run build && electron-builder --linux --publish never",
