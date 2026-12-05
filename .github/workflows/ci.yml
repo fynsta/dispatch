@@ -32,8 +32,9 @@ jobs:
             runner: ubuntu-24.04
           - system: windows
             runner: windows-latest
+          # The translation helper needs the macOS 26 SDK.
           - system: mac
-            runner: macos-15
+            runner: macos-26
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
