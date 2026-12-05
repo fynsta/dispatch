@@ -14,13 +14,15 @@ import { copiesOf, keptFolderFor, recipientsOf, recipientsText } from './cacheRe
 import { addWoken } from './woken.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
+import { SAME_MAIL_MS, firstQuoted } from './quotedmail.ts'
+import { replySubject } from './subjects.ts'
 import { previewOf } from './preview.ts'
 import { share } from './cacheGmail.ts'
 import { openStore } from '../store.ts'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Folder, Person } from '../api/mail.js'
 
-const VERSION = 27
+const VERSION = 28
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
   17: (db: DatabaseSync) => {
@@ -52,6 +54,13 @@ const ADDED = {
     addColumn(db, 'invites', 'repeat TEXT')
     addColumn(db, 'invites', 'lastEnds TEXT')
     addColumn(db, 'messages', 'invite INTEGER')
+  },
+  28: (db: DatabaseSync) => {
+    const answer = quotedMailAnswerer(db)
+    for (const found of db.prepare(`SELECT rowid, account, subject, date, body FROM messages WHERE parents = '[]' AND body IS NOT NULL`).iterate()) {
+      const row = found as Unreferenced & { account: string; body: string }
+      answer(row.account, row, row.body)
+    }
   },
 }
 function addColumn(db: DatabaseSync, table: string, column: string) {
@@ -284,20 +293,21 @@ export function put(accountId: string, path: string, records: Summarised[]) {
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
        people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id, origin, meeting, list)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
+     ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id,
+       parents = CASE excluded.parents WHEN '[]' THEN parents ELSE excluded.parents END,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = CASE WHEN html IS NULL THEN excluded.snippet ELSE snippet END,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = coalesce(excluded.labels, labels),
        zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to), email_id = coalesce(excluded.email_id, email_id),
        origin = coalesce(excluded.origin, origin), meeting = coalesce(excluded.meeting, meeting), list = excluded.list
-     RETURNING rowid`,
+     RETURNING rowid, parents`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
   const ref = db.prepare('INSERT INTO refs (message, account, ref) VALUES (?, ?, ?)')
   inTransaction(() => {
     for (const m of records) {
-      const { rowid } = (upsert.get(
+      const { rowid, parents } = (upsert.get(
         accountId,
         path,
         m.uid,
@@ -324,9 +334,9 @@ export function put(accountId: string, path: string, records: Summarised[]) {
         m.origin ? JSON.stringify(m.origin) : null,
         m.meeting === undefined ? null : m.meeting ? 1 : 0,
         m.list ?? '',
-      ) as { rowid: number })
+      ) as { rowid: number; parents: string })
       unref.run(rowid)
-      for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
+      for (const id of JSON.parse(parents) as string[]) ref.run(rowid, accountId, id)
     }
     share(accountId, path, records.map((m) => m.uid))
   })
@@ -348,7 +358,42 @@ const putting =
 
 export const wantingBodies = lacking('(body IS NULL OR headers IS NULL)')
 export const putHeaders = putting('headers', (lines: string) => gzipSync(lines))
-export const putBodies = putting('body', (body: string) => body)
+const putBodyText = putting('body', (body: string) => body)
+
+export function putBodies(accountId: string, path: string, bodies: Map<number, string>) {
+  putBodyText(accountId, path, bodies)
+  answerQuotedMail(accountId, path, bodies)
+}
+
+type Unreferenced = { rowid: number; subject: string; date: string }
+
+function quotedMailAnswerer(db: DatabaseSync) {
+  const quoted = db.prepare(
+    `SELECT message_id FROM messages WHERE account = ? AND lower(json_extract(sender, '$.address')) = ? AND date BETWEEN ? AND ? AND message_id IS NOT NULL LIMIT 1`,
+  )
+  const answer = db.prepare('UPDATE messages SET parents = ? WHERE rowid = ?')
+  const ref = db.prepare('INSERT INTO refs (message, account, ref) VALUES (?, ?, ?)')
+  const around = (sent: string, by: number) => new Date(Date.parse(sent) + by).toISOString()
+  return (accountId: string, reply: Unreferenced, body: string) => {
+    const writer = replySubject(reply.subject) ? firstQuoted(body, new Date(reply.date)) : null
+    const parent = writer && (quoted.get(accountId, writer.address, around(writer.sent, -SAME_MAIL_MS), around(writer.sent, SAME_MAIL_MS)) as { message_id: string } | undefined)
+    if (!parent) return
+    answer.run(JSON.stringify([parent.message_id]), reply.rowid)
+    ref.run(reply.rowid, accountId, parent.message_id)
+  }
+}
+
+function answerQuotedMail(accountId: string, path: string, bodies: Map<number, string>) {
+  if (!db) return
+  const unreferenced = db.prepare(`SELECT rowid, subject, date FROM messages WHERE account = ? AND folder = ? AND uid = ? AND parents = '[]'`)
+  const answer = quotedMailAnswerer(db)
+  inTransaction(() => {
+    bodies.forEach((body, uid) => {
+      const reply = unreferenced.get(accountId, path, uid) as Unreferenced | undefined
+      if (reply) answer(accountId, reply, body)
+    })
+  })
+}
 export const wantingHtml = lacking('html IS NULL')
 
 export function dropOld(since: string) {

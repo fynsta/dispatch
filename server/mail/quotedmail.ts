@@ -43,15 +43,25 @@ function beginsAt(texts: string[], i: number): Begin | null {
   return header && { ...header, line: i, end: i + header.end }
 }
 
-export function peopleQuoted(text: string): Person[] {
+function beginsInText(text: string): Begin[] {
   const texts = text.split('\n').map((line) => line.replace(/^[>\s]+/, ''))
-  const people: Person[] = []
+  const begins: Begin[] = []
   for (let i = 0; i < texts.length; i++) {
     const begin = beginsAt(texts, i)
-    if (begin) (people.push(begin.from, ...begin.to, ...begin.cc), (i = begin.end))
+    if (begin) (begins.push(begin), (i = begin.end))
   }
-  return people
+  return begins
 }
+
+export const peopleQuoted = (text: string): Person[] => beginsInText(text).flatMap((begin) => [begin.from, ...begin.to, ...begin.cc])
+
+export function firstQuoted(text: string, reply: Date): { address: string; sent: string } | null {
+  const begin = beginsInText(text)[0]
+  const sent = begin && sentOf(begin.date, reply)
+  return begin?.from.address && sent ? { address: begin.from.address.toLowerCase(), sent } : null
+}
+
+export const SAME_MAIL_MS = 10 * 60_000
 
 function sentOf(date: string, reply: Date): string | null {
   const day = datesIn(date, reply, LANGUAGES)[0]

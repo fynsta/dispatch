@@ -103,6 +103,13 @@ describe('withQuoted', () => {
     expect(quotedMessage(clara as never, plain)).toMatchObject({ html: null, text: 'Wann passt es euch?' })
   })
 
+  it('adds them from a reply without references', () => {
+    const plain: Message = { ...body(''), html: null, text: 'Ich auch.\n\nAm Mo., 3. Nov. 2026 um 09:05 schrieb Clara Weber <clara@example.org>:\n> Wann passt es euch?' }
+    const list = withQuoted([{ ...reply, parents: [] }], (m) => (m.id === 'mila' ? plain : undefined))
+    expect(list.map((m) => m.from.address)).toEqual(['clara@example.org', 'mila@example.org'])
+    expect(list[0]).toMatchObject({ messageId: null, parents: [] })
+  })
+
   it('stops at the first quoted mail the conversation holds', () => {
     const clara = summary('clara', { date: '2026-11-03T08:05:00.000Z' })
     const list = withQuoted([clara, reply], (m) => (m.id === 'mila' ? body(`<p>Ich auch.</p>${outlook.replace('<div class="WordSection1"><p>Passt, ich bin dabei.</p>', '<div>')}`) : undefined))

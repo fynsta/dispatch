@@ -520,6 +520,21 @@ describe('conversations in the copy', () => {
     expect(subjects(cachePages.conversation('a', ['All'], { threadId: 'T1' }))).toEqual(['One', 'Two'])
   })
 
+  it('joins a reply without references to the mail its quote names', () => {
+    const lena = { name: 'Lena Vogt', address: 'lena@example.org' }
+    cache.put('a', 'INBOX', [
+      record({ uid: 40, messageId: '<beta@x>', from: lena, subject: 'Beta', date: '2026-11-16T18:39:22.000Z' }),
+      record({ uid: 41, messageId: '<nudge@x>', from: lena, subject: 'Re: Beta', date: '2026-12-03T18:29:27.000Z' }),
+      record({ uid: 42, messageId: '<other@x>', from: lena, subject: 'Re: Beta', date: '2026-12-04T09:00:00.000Z' }),
+    ])
+    cache.putBodies('a', 'INBOX', new Map([
+      [41, 'Kurz nachgehakt.\n\nAm 16.11.2026 um 19:39 schrieb Lena Vogt <lena@example.org>:\n> Die Beta ist da.'],
+      [42, 'Kurz nachgehakt.\n\nAm 2.11.2026 um 08:00 schrieb Lena Vogt <lena@example.org>:\n> Etwas anderes.'],
+    ]))
+    cache.put('a', 'INBOX', [record({ uid: 41, messageId: '<nudge@x>', from: lena, subject: 'Re: Beta', date: '2026-12-03T18:29:27.000Z' })])
+    expect(cachePages.conversation('a', ['INBOX'], { ids: ['<beta@x>'] }).map((m) => m.uid)).toEqual([40, 41])
+  })
+
   it('joins the threads Gmail split by a changed subject', () => {
     cache.put('a', 'All', [
       record({ uid: 30, threadId: 'T1', messageId: '<q@x>', subject: 'Fragen', date: '2026-11-06T13:09:00.000Z' }),

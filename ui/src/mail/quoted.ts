@@ -1,4 +1,4 @@
-import { quotedMails, type QuotedMail } from '../../../server/mail/quotedmail.ts'
+import { SAME_MAIL_MS, quotedMails, type QuotedMail } from '../../../server/mail/quotedmail.ts'
 import { answeringMissing } from '../../../server/mail/answering.ts'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
@@ -6,8 +6,6 @@ export type QuotedSummary = Summary & { quoted: { in: Summary; index: number; da
 
 export const isQuoted = (m: Summary): m is QuotedSummary => 'quoted' in m
 
-
-const SAME_MAIL_MS = 10 * 60_000
 
 const read = new WeakMap<Message, QuotedMail[]>()
 
@@ -42,17 +40,18 @@ export function withQuoted(list: Summary[], bodyOf: (m: Summary) => Message | un
     if (!message) continue
     let date = Date.parse(reply.date)
     for (const [index, mail] of mailsIn(reply, message).entries()) {
+      const unreferenced = !reply.parents.length
       const at = reply.parents.length - 1 - index
-      const messageId = reply.parents[at]
+      const messageId = unreferenced ? null : reply.parents[at]
       const address = mail.from.address?.toLowerCase()
-      if (at < 0 || held.has(messageId) || [...list, ...added].some((m) => sameMail(m, mail.sent, address))) break
-      held.add(messageId)
+      if ((at < 0 && !unreferenced) || (messageId && held.has(messageId)) || [...list, ...added].some((m) => sameMail(m, mail.sent, address))) break
+      if (messageId) held.add(messageId)
       date = Math.min(mail.sent ? Date.parse(mail.sent) : date, date - 1000)
       added.push({
         ...reply,
         id: `${reply.id}/quoted/${index}`,
         messageId,
-        parents: reply.parents.slice(0, at),
+        parents: unreferenced ? [] : reply.parents.slice(0, at),
         from: mail.from,
         to: mail.to,
         subject: mail.subject || reply.subject,
