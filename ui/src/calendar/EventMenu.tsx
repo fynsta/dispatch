@@ -1,7 +1,7 @@
 import { Copy, FolderInput, Palette, Pencil, Trash2 } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 import { browse } from '../browser'
-import { useCalled } from '../useCalled'
+import { useEvent } from './openEvent'
 import { meetingName } from './calendar'
 import { ANSWERS } from './answers'
 import { dayDraft, slotDraft } from './eventDrafts'
@@ -11,8 +11,8 @@ import { t } from '../i18n'
 import { ContextMenu } from '../components/ContextMenu'
 import { named, type Command } from '../components/Palette'
 import { labelOf, useKey } from '../keys'
-import type { CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
-import { answerable, movable } from '../../../server/calendar/drafted.ts'
+import type { Occurrence } from '../../../server/api/calendar.js'
+import type { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
 
 export type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-color' | 'calendar-duplicate' | 'calendar-delete'
 
@@ -27,7 +27,7 @@ export const EVENT_ICONS: Record<EventActionId, ReactElement> = {
 export function actionsOn(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
   return {
     'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
-    'calendar-move': { label: t('Move to calendar…'), available: event.writable && movable(event), run: () => actions.moveTo(event.id) },
+    'calendar-move': { label: t('Move to calendar…'), available: event.writable && event.movable(), run: () => actions.moveTo(event.id) },
     'calendar-color': { label: t('Color…'), available: event.writable, run: () => actions.colorTo(event.id) },
     'calendar-duplicate': { label: t('Duplicate'), available: !event.birthday, run: () => actions.duplicate(event.id) },
     'calendar-delete': { label: t('Delete'), available: event.writable && (event.mine || event.cancelled), run: () => actions.remove(event) },
@@ -53,7 +53,7 @@ function EventMenu({
 }) {
   const key = useKey()
   const [event, setEvent] = useState<CalendarEvent | null>(null)
-  useCalled('GET /api/event', [{ id: occurrence.id }], [occurrence.id], setEvent, { failed: onClose })
+  useEvent(occurrence.id, [occurrence.id], setEvent, onClose)
   if (!event) return null
   const keys = (id: string) => (keyed ? key(id) : undefined)
   const on = actionsOn(event, actions)
@@ -65,7 +65,7 @@ function EventMenu({
     ...item('calendar-move'),
     ...item('calendar-color'),
     ...item('calendar-duplicate'),
-    ...(answerable(event)
+    ...(event.answerable()
       ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, key: answerKey }) => ({
           id: `event-${value}`,
           label: labelOf(answerKey),

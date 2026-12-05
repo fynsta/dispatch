@@ -16,7 +16,8 @@ import { ownAnswer } from './answers.ts'
 import { remindersOf } from './choices.ts'
 import { kindOf, list, writableCalendars } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
-import type { CalendarEvent, Occurrence } from '../api/calendar.js'
+import type { EventData, Occurrence } from '../api/calendar.js'
+import { CalendarEvent } from './calendarEvent.ts'
 
 const MAX_RESULTS = 20
 const LOOKED = 5 * 12 * MONTH
@@ -133,13 +134,13 @@ export function event(id: string): CalendarEvent | null {
   const reminders = remindersOf(name.calendar, occurrence.uid, alarmsOf(occurrence.event, { zones: read.zones, subscribed: source === SUBSCRIPTION }))
   const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
   const mine = isMine(occurrence.event, ownAddresses)
-  return {
+  return new CalendarEvent({
     ...shown,
     description: notesToMarkdown(shown.description),
     meeting: (mine && splitNotes(shown.description).link) || shown.meeting,
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     writable: Boolean(calendar?.writable),
-    kind: ((row && kindOf(row)) ?? null) as CalendarEvent['kind'],
+    kind: ((row && kindOf(row)) ?? null) as EventData['kind'],
     answer: ownAnswer(occurrence.event, ownAddresses),
     mine,
     reminders: reminders && reminders.map((ms) => Math.round(ms / 60_000)),
@@ -159,5 +160,5 @@ export function event(id: string): CalendarEvent | null {
     guestsCanModify: Boolean(first(occurrence.event, GUESTS_MODIFY)),
     birthday: text(occurrence.event, BIRTHDAY) ? { born: text(occurrence.event, BIRTHDAY), of: text(occurrence.event, BIRTHDAY_OF) || null } : null,
     mail: messageOfLink(text(occurrence.event, 'URL')),
-  }
+  })
 }

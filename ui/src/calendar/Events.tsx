@@ -14,12 +14,13 @@ import { colorCommands, defaultCalendar, NO_CALENDAR, notesOf, remember, writabl
 import { QuickEvent } from './QuickEvent'
 import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Booking, CalendarEvent, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.js'
+import type { Booking, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
-import { eventDraft, movable } from '../../../server/calendar/drafted.ts'
+import { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
+import { openEvent } from './openEvent'
 import { phrase } from '../../../server/text/i18n.ts'
 
-type Opened = CalendarEvent & { booked?: Booking }
+type Opened = { event: CalendarEvent; booked: Booking | null }
 
 export type EventActions = {
   create: (draft?: Partial<EventDraft> & { calendar?: string }, editor?: boolean) => void
@@ -131,16 +132,16 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     notify(name ? t('Made {event} in {calendar}', { event, calendar: name }) : t('Made {event}', { event }))
   }
 
-  const copyOf = (event: Opened): Partial<EventDraft> & { calendar?: string } => ({
+  const copyOf = ({ event, booked }: Opened): Partial<EventDraft> & { calendar?: string } => ({
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
-    ...eventDraft(event, event.booked),
+    ...event.draft(booked),
   })
   const organizerOf = (event: CalendarEvent) => displayName(event.organizer ?? {}) || t('its organizer')
   const opened = (id: string): Promise<Opened> =>
-    call('GET /api/event', { id }).then((event) =>
+    openEvent(id).then((event) =>
       call('GET /api/event/booking', { id })
-        .then((booked) => (booked ? { ...event, booked, description: notesOf(event, booked) } : event))
-        .catch(() => event),
+        .then((booked) => ({ event: booked ? new CalendarEvent({ ...event, description: notesOf(event, booked) }) : event, booked }))
+        .catch(() => ({ event, booked: null })),
     )
 
   const retime = (o: Occurrence, ask: 'move' | 'change', time: { start: string; end: string; allDay: boolean }, done: string) =>
@@ -160,17 +161,14 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     },
     edit: (id) =>
       opened(id)
-        .then((event) =>
-          !event.writable
-            ? notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
-            :
-              event.fromGmail
-              ? setDialog({ name: 'editor', event: null, draft: copyOf(event), replaces: event })
-              : setDialog({ name: 'editor', event, draft: null }),
-        )
+        .then((open) => {
+          const { event } = open
+          if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
+          setDialog(event.fromGmail ? { name: 'editor', event: null, draft: copyOf(open), replaces: event } : { name: 'editor', event, draft: null })
+        })
         .catch(failed(t('The event could not be opened'))),
     remove: (o, how) =>
-      call('GET /api/event', { id: o.id })
+      openEvent(o.id)
         .then((event) => {
           if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
           if (!event.mine && !event.cancelled) {
@@ -183,11 +181,10 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
               onConfirm: () => actions.answer(event, 'declined'),
             })
           }
-          const guests = event.mine && event.attendees.some((a) => a.address !== event.organizer?.address)
           const go = (w: Which) =>
             call('DELETE /api/event', { id: o.id, which: w, done: event.cancelled && !how?.then })
               .then(() => {
-                notify(guests ? t('Deleted {event}, and told its guests', { event: named(event) }) : t('Deleted {event}', { event: named(event) }))
+                notify(t('Deleted {event}', { event: named(event) }))
                 how?.then?.()
               })
               .catch(failed(t('The event was not deleted')))
@@ -196,7 +193,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           setDialog({
             name: 'confirm',
             title: t('Delete {event}?', { event: named(event) }),
-            detail: guests ? t('It goes from the calendar, and its guests are told it is cancelled.') : t('It goes from the calendar.'),
+            detail: event.mine && event.guests().length ? t('It goes from the calendar, and its guests are told it is cancelled.') : t('It goes from the calendar.'),
             confirm: t('Delete'),
             onConfirm: () => go('all'),
           })
@@ -217,17 +214,17 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
       retime(o, 'change', { start: o.start, end: end.toISOString(), allDay: false }, t('Moved the end of {event} to {when}', { event: named(o), when: describe(end, new Date(), { inSentence: true }) })),
     copy: (o, start, end) =>
       opened(o.id)
-        .then((event) => {
-          const { calendar, ...draft } = copyOf(event)
+        .then((open) => {
+          const { calendar, ...draft } = copyOf(open)
           if (!calendar) return (noCalendar(), false)
           return make(calendar, { ...draft, allDay: false, start: start.toISOString(), end: end.toISOString() }).then(() => true)
         })
         .catch((e) => (failed(t('The event was not copied'))(e), false)),
     moveTo: (id) =>
-      call('GET /api/event', { id })
+      openEvent(id)
         .then((event) => {
           if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
-          if (!movable(event))
+          if (!event.movable())
             return notify(event.mine ? t('Gmail made {event}, so it can’t be moved.', { event: named(event) }) : t('Only {organizer} can move {event}.', { event: named(event), organizer: organizerOf(event) }))
           choose(
             writableOf(calendars)
@@ -247,7 +244,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         })
         .catch(failed(t('The event could not be opened'))),
     colorTo: (id) =>
-      call('GET /api/event', { id })
+      openEvent(id)
         .then(async (event) => {
           if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
           const offered = await call('GET /api/calendars/:id/colors', { id: event.calendar })
@@ -261,9 +258,9 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .catch(failed(t('The event could not be opened'))),
     duplicate: (id) =>
       opened(id)
-        .then((event) =>
+        .then((open) =>
           writableOf(calendars).length
-            ? setDialog({ name: 'editor', event: null, draft: { ...copyOf(event), ...(event.repeat && { repeat: event.repeat }) } })
+            ? setDialog({ name: 'editor', event: null, draft: { ...copyOf(open), ...(open.event.repeat && { repeat: open.event.repeat }) } })
             : noCalendar(),
         )
         .catch(failed(t('The event could not be opened'))),

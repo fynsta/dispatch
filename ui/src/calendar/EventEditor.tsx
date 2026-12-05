@@ -28,11 +28,11 @@ import { PlaceInput } from './PlaceInput'
 import { ZonePicker } from './ZonePicker'
 import { defaultReminders, keptBy, MOST_REMINDERS } from '../../../server/calendar/reminders.ts'
 import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarEvent, CalendarInfo, EventColor, EventDraft } from '../../../server/api/calendar.js'
+import type { CalendarInfo, EventColor, EventDraft } from '../../../server/api/calendar.js'
+import type { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
 import { addDays, dayKey, dayOf, daysBetween, msOf, nextDay } from '../../../server/text/dates.ts'
-import { mayChange, movable } from '../../../server/calendar/drafted.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
 const REMINDERS: [number, string][] = [
@@ -71,9 +71,9 @@ export function EventEditor({
   onClose: () => void
 }) {
   const writable = writableOf(calendars)
-  const moves = !event || (movable(event) && writable.some((c) => c.id === event.calendar))
-  const content = !event || mayChange(event, 'summary')
-  const invites = !event || mayChange(event, 'guests')
+  const moves = !event || (event.movable() && writable.some((c) => c.id === event.calendar))
+  const content = !event || event.mayChange('summary')
+  const invites = !event || event.mayChange('guests')
   const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
   const [fields, setFields] = useState<Fields>(initial)
   const { busy, error, setError, run } = useWork()

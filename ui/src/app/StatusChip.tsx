@@ -3,6 +3,7 @@ import { CalendarClock, CloudOff, Send, Video } from 'lucide-react'
 import { t } from '../i18n'
 import { browse } from '../browser'
 import { useCalled } from '../useCalled'
+import { useEvent } from '../calendar/openEvent'
 import { useNow } from '../useNow'
 import { msOf } from '../../../server/text/dates.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
@@ -29,7 +30,7 @@ export function StatusChip({ offline, sending, events, version, onOffline, onEve
   const [meeting, setMeeting] = useState<string | null>(null)
   useCalled('GET /api/occurrences', events ? [{ from: now.toISOString(), to: new Date(now.getTime() + SOON).toISOString() }] : null, [events, now, version], setOccurrences, { failed: () => setOccurrences([]) })
   const event = events ? nextEvent(occurrences, now) : null
-  useCalled('GET /api/event', event ? [{ id: event.id }] : null, [event?.id], (e) => setMeeting(e.meeting), { failed: () => setMeeting(null) })
+  useEvent(event?.id ?? null, [event?.id], (e) => setMeeting(e.meeting), () => setMeeting(null))
 
   if (offline)
     return (

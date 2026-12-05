@@ -22,6 +22,19 @@ it('names the meeting service in place of a location that only says it, and open
   expect(screen.queryByText('Microsoft Teams-Besprechung')).toBeNull()
 })
 
+it('lists no guests when the only one is me', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  const me = { address: 'me@example.com', name: 'Me', status: 'accepted', me: true }
+  server.on('GET event', () => ({
+    id: 'flight', summary: 'Flight', location: '', meeting: null, start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z',
+    organizer: { address: me.address, name: me.name }, attendees: [me], files: [], calendarName: 'Main',
+  }))
+  render(<EventDetail id="flight" style={style} onClose={() => {}} />)
+  await screen.findByText('Flight')
+  expect(screen.queryByText('1 guest')).toBeNull()
+  expect(screen.queryByText(/Organizer/)).toBeNull()
+})
+
 it('shows what the calendar shows of the event while the rest of it loads', () => {
   const server = new FakeServer({ accounts: [] }).install()
   server.on('GET event', () => new Promise(() => {}))

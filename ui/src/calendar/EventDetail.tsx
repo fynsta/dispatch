@@ -7,6 +7,7 @@ import { turns } from '../../../server/contacts/details.ts'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
+import { useEvent } from './openEvent'
 import { msOf } from '../../../server/text/dates.ts'
 import { repeatText } from './repeat'
 import { GUEST_ANSWERS } from './answers'
@@ -24,9 +25,9 @@ import { MailCard } from '../components/MailCard'
 import { useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../components/Action'
-import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
+import type { Booking, EventData, Occurrence } from '../../../server/api/calendar.js'
+import type { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
 import type { TaskMail } from '../../../server/api/tasks.js'
-import { answerable } from '../../../server/calendar/drafted.ts'
 
 function Place({ location, meeting }: { location: string; meeting: string | null }) {
   const { place, online } = placeOf(location, meeting)
@@ -91,7 +92,7 @@ function CopiedOnClick({ label, shown, copies = shown }: { label?: string; shown
   )
 }
 
-type Guest = CalendarEvent['attendees'][number]
+type Guest = EventData['attendees'][number]
 
 function Attendees({ guests, organizes, onPerson }: { guests: Guest[]; organizes: (guest: Guest) => boolean; onPerson?: (address: string) => void }) {
   return (
@@ -153,12 +154,12 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
     if (renamed?.[shown] !== id) (setEvent(null), setError(null), setBooking(null))
   }
   useCalled('GET /api/event/booking', [{ id }], [id], setBooking)
-  useCalled('GET /api/event', [{ id }], [id, version], (e) => (setEvent(e), setError(null)), { failed: (e) => setError(e.message) })
+  useEvent(id, [id, version], (e) => (setEvent(e), setError(null)), (e) => setError(e.message))
   const head = event ?? occurrence
   const at = head ? new Date(msOf(head.start)) : new Date()
   const organizes = (a: { address?: string }) => !!a.address && a.address === event?.organizer?.address
-  const guests = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
-  const listed = guests.some(organizes)
+  const attendees = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
+  const listed = attendees.some(organizes)
   const { notes, block } = splitNotes(event ? notesOf(event, booking) : '')
   const dialIn = block && dialInOf(block)
   const birthday = occurrence?.kind === 'birthday' || Boolean(event?.birthday)
@@ -218,7 +219,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
             </button>
           )}
           {event.meeting && !event.cancelled && <JoinMeeting url={event.meeting} />}
-          {actions && answerable(event) && (
+          {actions && event.answerable() && (
             <div className="event-going">
               <span>{t('Going?')}</span>
               <GoingButtons answer={event.answer === 'needs-action' ? null : event.answer} organizer={event.organizer} keyOf={key} onAnswer={(value, tell) => actions.answer(event, value, tell)} />
@@ -237,9 +238,9 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
                 <span className="muted"> · {t('Organizer')}</span>
               </Fact>
             )}
-            {guests.length > 0 && (
+            {event.guests().length > 0 && (
               <Fact icon={<Users size={15} />} label={t('Guests')}>
-                <Attendees guests={guests} organizes={organizes} onPerson={onPerson} />
+                <Attendees guests={attendees} organizes={organizes} onPerson={onPerson} />
               </Fact>
             )}
             {event.files.length > 0 && (

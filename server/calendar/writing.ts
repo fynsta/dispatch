@@ -12,7 +12,7 @@ import { refusal } from '../refusal.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, putInCopy, renamed, resourceOf, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
 import { keepReminders, ownReminders } from './choices.ts'
-import { eventDraft, mayChange, movable } from './drafted.ts'
+import type { CalendarEvent } from './calendarEvent.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, text } from './ical.ts'
@@ -20,7 +20,7 @@ import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
 import { kindOf, ownerOf, writerOf } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
-import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.js'
+import type { Answering, Rsvp, Which } from '../api/calendar.js'
 import type { CalendarRow, OccurrenceRow, WaitingRow, Resource } from './copy.ts'
 import type { Draft, Proposal, Written } from './sources.ts'
 import type { Broadcast } from '../events.js'
@@ -132,7 +132,7 @@ export async function create(calendarId: string, draft: Draft) {
 
 export async function change(id: string, patch: Draft, { which = 'all' }: { which?: Which } = {}) {
   const { target: resource, read } = targetOf(id)
-  if (!Object.keys(patch).every((field) => mayChange(read, field as keyof Draft)))
+  if (!Object.keys(patch).every((field) => read.mayChange(field as keyof Draft)))
     throw new Error(read.fromGmail ? t('Gmail made this event, so only its reminders can change. Edit it to make it your own.') : t('Only its organizer can change more than its reminders.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
@@ -178,10 +178,10 @@ const movesItself = (from: ReturnType<typeof writerFor>, to: ReturnType<typeof w
 
 function moving(id: string, calendarId: string) {
   const { target: resource, read } = targetOf(id)
-  if (!movable(read)) throw refusal(409, t('Only its organizer can move this event.'))
+  if (!read.movable()) throw refusal(409, t('Only its organizer can move this event.'))
   const from = writerFor(resource.calendar)
   const to = writerFor(calendarId)
-  if (from.calendar.id !== to.calendar.id && !movesItself(from, to) && (eventDraft(read).guests.length || resource.repeats))
+  if (from.calendar.id !== to.calendar.id && !movesItself(from, to) && (read.guests().length || resource.repeats))
     throw refusal(409, t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
   return { resource, read, from, to }
 }
@@ -198,7 +198,7 @@ export async function move(id: string, calendarId: string) {
     const done = wait(from.calendar, { kind: 'move', resource, to: to.calendar.id, title: read.summary })
     return { done: done.finally(() => refresh(to.calendar.id, { queue: false }).then(() => hooks.changed({ type: 'calendar' }))) }
   }
-  const made = await create(calendarId, eventDraft(read))
+  const made = await create(calendarId, read.draft())
   changeCopyFirst(from.calendar.id, () => ({ dropped: [resource.href] }))
   if (made.id) follow(id, made.id)
   const deleted = made.done.then(

@@ -32,7 +32,7 @@ export type Occurrence = {
   repeats: boolean
   /** Whether it is the calendar owner's own rather than an invitation (which only its organizer can change). */
   mine: boolean
-  /** Whether the user may change its time where its calendar can be written (drafted.ts mayChange). */
+  /** Whether the user may change its time where its calendar can be written (CalendarEvent.mayChange). */
   reschedulable: boolean
   /** Its own color, as its COLOR line has it (a CSS color name or #rrggbb; colors.ts shownEventColor); null for its calendar's. */
   color: string | null
@@ -57,7 +57,7 @@ export type EventKind = 'birthday' | keyof Booked
  */
 export type Booking = { mail: TaskMail; changed?: TaskMail } & ({ [K in keyof Booked]: { kind: K; booked: Booked[K][number] } }[keyof Booked] | { kind?: undefined; booked?: undefined })
 /** An occurrence of an event in full: who organizes it and attends, and the link to join online. */
-export type CalendarEvent = Omit<Invite, 'method' | 'answer' | 'color' | 'lastEnds'> & {
+export type EventData = Omit<Invite, 'method' | 'answer' | 'color' | 'lastEnds' | 'guests'> & {
   id: string
   calendar: string
   calendarName: string
@@ -216,7 +216,7 @@ export type Routes = {
   'POST /api/maps': { body: { place: string }; answer: {} }
   // Place suggestions for a name being typed in the event editor; empty for fewer than three letters.
   'GET /api/places': { query: { q: string }; answer: string[] }
-  'GET /api/event': { query: { id: string }; answer: CalendarEvent }
+  'GET /api/event': { query: { id: string }; answer: EventData }
   // The mail that booked a flight or hotel stay event (booked.ts); null if none did.
   'GET /api/event/booking': { query: { id: string }; answer: Booking | null }
   // `calendars`: whether the account's calendars are shown.

@@ -2,7 +2,8 @@ import { formatPerson, peopleOnLine } from '../../../server/text/addresses.ts'
 import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { instantIn, wallOf } from '../dates'
 import { endOf, withEnd, withoutEnd } from '../../../server/calendar/rrule.ts'
-import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.js'
+import type { CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.js'
+import type { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
 import { addDays, dayKey, hereZone, msOf, nextDay } from '../../../server/text/dates.ts'
 import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
 import { defaultReminders } from '../../../server/calendar/reminders.ts'
@@ -70,8 +71,7 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
     endTime: to.time,
     zone,
     endZone,
-    guests: (event?.attendees ?? draft?.guests ?? [])
-      .filter((g) => g.address !== event?.organizer?.address || !event?.mine)
+    guests: (event ? event.guests() : (draft?.guests ?? []))
       .map((g) => formatPerson(g))
       .join(', '),
     reminders: (event ? event.reminders : draft?.reminders) ?? defaultReminders(allDay),

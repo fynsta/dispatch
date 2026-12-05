@@ -148,7 +148,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   them (names, colors, the hidden, subscriptions, and the reminders Dispatch keeps itself), which Microsoft's are
   fetched for too; `requested.ts` checks what a request asks of an event, `reminders.ts` the reminders an event gets
   without its own, how many it may have and which its provider keeps, for both sides, `writing.ts` changes events in the copy
-  first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it, and shows an event in several calendars once
+  first and queues them for their server, `reading.ts` reads an event into a `CalendarEvent` (`calendarEvent.ts`: what may be done to it, its guests and its draft, for both sides; the window opens one with `ui/src/calendar/openEvent.ts`), its meeting link and search from it, and shows an event in several calendars once
   (`onePerEvent`); `rrule.ts`
   reads a repeat rule into its parts, checks it, reads and sets its end and writes it back, for the server and the UI
   alike, and `graphRepeats.ts` turns one into Graph's recurrence and back, for Outlook's calendars and To Do alike;

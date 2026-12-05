@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { findAccount } from '../accounts/accounts.ts'
 import { ownAddresses, ownAnswer } from './answers.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
-import { mayChange } from './drafted.ts'
+import { CalendarEvent } from './calendarEvent.ts'
 import { alarmsIn, calendarOf, colorIn, first, text, time } from './ical.ts'
 import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
@@ -39,7 +39,7 @@ const SCHEMA = `
     -- longest of them, to look for those due by. Whether it is the calendar owner's own, which they organize or nobody
     -- does, rather than an invitation, which only its organizer changes.
     alarms TEXT, lead INTEGER, mine INTEGER NOT NULL DEFAULT 1,
-    -- Whether the user may change its time (drafted.ts mayChange).
+    -- Whether the user may change its time (CalendarEvent.mayChange).
     reschedulable INTEGER NOT NULL DEFAULT 1,
     color TEXT,
     PRIMARY KEY (calendar, href, uid, key)
@@ -172,7 +172,7 @@ export function occurrencesIn(ics: string, from: number, to: number, own: Set<st
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
       alarms: alarmsOf(o.event, { zones: read.zones, subscribed }),
       mine,
-      reschedulable: mayChange({ mine, fromGmail: Boolean(first(o.event, FROM_GMAIL)), guestsCanModify: Boolean(first(o.event, GUESTS_MODIFY)) }, 'start'),
+      reschedulable: CalendarEvent.mayChange({ mine, fromGmail: Boolean(first(o.event, FROM_GMAIL)), guestsCanModify: Boolean(first(o.event, GUESTS_MODIFY)) }, 'start'),
       color: colorIn(o.event),
     }
   })

@@ -9,7 +9,7 @@ import { snippetName } from '../server/mail/snippetnames.ts'
 import { within } from '../server/mail/foldernames.ts'
 import type { Account, Identity } from '../server/api/accounts.js'
 import type { AutoReply, Filter, Folder, Item, Label, Message, Moved, Muted, Summary } from '../server/api/mail.js'
-import type { Booking, CalendarEvent, CalendarInfo, EventColor, Occurrence } from '../server/api/calendar.js'
+import type { Booking, CalendarInfo, EventColor, EventData, Occurrence } from '../server/api/calendar.js'
 import type { Contact, ContactGroup } from '../server/api/people.js'
 import type { Draft, Outbox, Template } from '../server/api/compose.js'
 import type { Feed, Imported, Offered } from '../server/api/feeds.js'
@@ -118,7 +118,7 @@ export class FakeServer {
   occurrences: Occurrence[] = []
   offered: Record<string, Offered[]> = {}
   imported: Imported = { added: 0, known: 0, failed: [] }
-  eventDetails: Record<string, Partial<CalendarEvent>> = {}
+  eventDetails: Record<string, Partial<EventData>> = {}
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
@@ -556,7 +556,7 @@ export class FakeServer {
       return this.occurrences.filter((o) => !o.allDay && o.busy && o.uid !== params.get('uid') && msOf(o.start) < to && msOf(o.end) > from)
     },
     'GET event/booking': ({ params }) => this.bookings[params.get('id') ?? ''] ?? null,
-    'GET event': ({ params }): CalendarEvent => {
+    'GET event': ({ params }): EventData => {
       const o = this.occurrences.find((x) => x.id === params.get('id'))
       if (!o) throw new Refusal('That event is no longer in the calendar.', 404)
       const calendar = this.calendars.find((c) => c.id === o.calendar)
@@ -583,7 +583,7 @@ export class FakeServer {
         birthday: null,
         mail: null,
         ...this.eventDetails[o.id],
-        answer: (o.answer as CalendarEvent['answer']) ?? null,
+        answer: (o.answer as EventData['answer']) ?? null,
       }
     },
     'GET tasks': () => ({ lists: this.taskLists, tasks: this.tasks, reminders: { here: this.appleReminders.here, shown: this.appleReminders.shown } }),

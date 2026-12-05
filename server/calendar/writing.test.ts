@@ -11,7 +11,6 @@ import * as sources from './sources.ts'
 import * as copy from './copy.ts'
 import * as writing from './writing.ts'
 import * as reading from './reading.ts'
-import { mayChange } from './drafted.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const ics = (...events) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR'])
@@ -132,7 +131,7 @@ describe('a change to an event', () => {
     stored['/cal/home/closed.ics'] = ics(at('closed', 6, ...invited))
     await calendars.refreshNow()
     const shown = calendars.between(soon - HOUR, soon + 24 * HOUR)
-    for (const o of shown) expect(o.reschedulable).toBe(mayChange(reading.event(o.id), 'start'))
+    for (const o of shown) expect(o.reschedulable).toBe(reading.event(o.id).mayChange('start'))
     expect(Object.fromEntries(shown.map((o) => [o.summary, o.reschedulable]))).toEqual({ Lunch: true, flight: false, open: true, closed: false })
   })
 
