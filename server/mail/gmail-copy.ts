@@ -1,4 +1,5 @@
 import * as cache from './cache.ts'
+import * as cachedLabels from './cacheLabels.ts'
 import { standIn } from './outboxActions.ts'
 import * as cached from './cacheReading.ts'
 import type { Account } from '../accounts/accounts.ts'
@@ -95,7 +96,7 @@ function reconcile(account: Account, roles: Roles, state: State) {
   }
   for (const c of copies) if (!wanted.has(c.folder)) cache.remove(account.id, c.folder, [c.uid])
   for (const c of cacheGmail.gmailCopies(account.id, [state.emailId])) {
-    cache.putLabels(account.id, c.folder, new Map([[c.uid, state.labels.filter((l) => l !== c.folder)]]))
+    cachedLabels.putLabels(account.id, c.folder, new Map([[c.uid, state.labels.filter((l) => l !== c.folder)]]))
     for (const [flag, name] of Object.entries(FLAG_NAMES)) if (state.flags[name] !== undefined) cache.setFlag(account.id, c.folder, [c.uid], flag, state.flags[name])
   }
 }

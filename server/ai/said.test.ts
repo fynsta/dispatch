@@ -308,7 +308,7 @@ describe('what a phrase finds', () => {
     cache.open(dir)
     cache.put('a', 'INBOX', INBOX)
     cache.put('a', 'Sent', SENT)
-    cache.putBodies('a', 'INBOX', Object.fromEntries(INBOX.map((m) => [m.uid, m.body])))
+    cache.putBodies('a', 'INBOX', new Map(INBOX.map((m) => [m.uid, m.body])))
   })
   afterAll(() => cache.close())
 

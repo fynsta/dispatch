@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addWoken } from './woken.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
+import * as cachedLabels from './cacheLabels.ts'
 import * as cached from './cacheReading.ts'
 import { database } from './cacheDb.ts'
 import { keepSavedNames } from '../contacts/saved-names.ts'
@@ -535,6 +536,18 @@ describe('conversations in the copy', () => {
     expect(cachePages.conversation('a', ['INBOX'], { ids: ['<beta@x>'] }).map((m) => m.uid)).toEqual([40, 41])
   })
 
+  it('joins no reply by its quote from someone the quoted mail left out, or under another subject', () => {
+    const lena = { name: 'Lena Vogt', address: 'lena@example.org' }
+    const quote = 'Siehe unten.\n\nAm 16.11.2026 um 19:39 schrieb Lena Vogt <lena@example.org>:\n> Die Beta ist da.'
+    cache.put('a', 'INBOX', [
+      record({ uid: 50, messageId: '<beta@x>', from: lena, subject: 'Beta', date: '2026-11-16T18:39:22.000Z' }),
+      record({ uid: 51, messageId: '<stranger@x>', from: { name: 'Max Roth', address: 'max@example.net' }, subject: 'Re: Beta', date: '2026-12-03T18:29:27.000Z' }),
+      record({ uid: 52, messageId: '<elsewhere@x>', from: lena, subject: 'Re: Gamma', date: '2026-12-03T18:30:00.000Z' }),
+    ])
+    cache.putBodies('a', 'INBOX', new Map([[51, quote], [52, quote]]))
+    expect(cachePages.conversation('a', ['INBOX'], { ids: ['<beta@x>'] }).map((m) => m.uid)).toEqual([50])
+  })
+
   it('joins the threads Gmail split by a changed subject', () => {
     cache.put('a', 'All', [
       record({ uid: 30, threadId: 'T1', messageId: '<q@x>', subject: 'Fragen', date: '2026-11-06T13:09:00.000Z' }),
@@ -841,24 +854,24 @@ describe('Gmail labels in the copy', () => {
   })
 
   it('puts labels on every message of a conversation', () => {
-    cache.label('a', [{ threadId: 't1', ids: [] }], { add: ['Travel', 'Family'], remove: [] })
+    cachedLabels.label('a',[{ threadId: 't1', ids: [] }], { add: ['Travel', 'Family'], remove: [] })
     expect(labels('INBOX')).toEqual([['Family', 'Travel', 'Work']])
     expect(labels('[Gmail]/All Mail')).toEqual([['Family', 'Travel'], ['Family', 'Travel', 'Work']])
-    cache.label('a', [{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
+    cachedLabels.label('a',[{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
     expect(labels('INBOX')).toEqual([['Family', 'Travel']])
     expect(labels('Work')).toEqual([['Family', 'Travel']])
-    cache.leaveLabelFolders('a', [{ threadId: 't1', ids: [] }], ['Work'])
+    cachedLabels.leaveLabelFolders('a', [{ threadId: 't1', ids: [] }], ['Work'])
     expect(cachePages.page('a', 'Work', 0, 50)).toEqual([])
   })
 
   it('finds a conversation without a thread ID', () => {
-    cache.label('a', [{ threadId: null, ids: ['<m31@example.com>'] }], { add: ['Travel'], remove: [] })
+    cachedLabels.label('a',[{ threadId: null, ids: ['<m31@example.com>'] }], { add: ['Travel'], remove: [] })
     expect(labels('Sent')).toEqual([['Travel']])
   })
 
   it('brings labels up to date from the server', () => {
-    expect(cache.putLabels('a', 'INBOX', new Map([[1, ['Work']]]))).toBe(0)
-    expect(cache.putLabels('a', 'INBOX', new Map([[1, ['Travel']]]))).toBe(1)
+    expect(cachedLabels.putLabels('a', 'INBOX', new Map([[1, ['Work']]]))).toBe(0)
+    expect(cachedLabels.putLabels('a', 'INBOX', new Map([[1, ['Travel']]]))).toBe(1)
     expect(labels('INBOX')).toEqual([['Travel']])
   })
 
@@ -876,30 +889,30 @@ describe('Outlook’s categories in the copy', () => {
   const labels = (path) => Object.fromEntries(cachePages.page('a', path, 0, 50).map((m) => [m.uid, m.labels ?? []]))
 
   it('labels every copy of a message by its Message-ID, and clears the rest', () => {
-    expect(cache.putLabelsById('a', new Map([['<m1@example.com>', ['Travel']]]))).toBe(2)
+    expect(cachedLabels.putLabelsById('a', new Map([['<m1@example.com>', ['Travel']]]))).toBe(2)
     expect(labels('INBOX')).toEqual({ 1: ['Travel'], 2: [] })
     expect(labels('Archive')).toEqual({ 5: ['Travel'] })
-    expect(cache.putLabelsById('a', new Map([['<m2@example.com>', ['Work']]]))).toBe(3)
+    expect(cachedLabels.putLabelsById('a', new Map([['<m2@example.com>', ['Work']]]))).toBe(3)
     expect(labels('INBOX')).toEqual({ 1: [], 2: ['Work'] })
   })
 
   it('keeps labels when a message is fetched again', () => {
-    cache.putLabelsById('a', new Map([['<m1@example.com>', ['Travel']]]))
+    cachedLabels.putLabelsById('a', new Map([['<m1@example.com>', ['Travel']]]))
     cache.put('a', 'INBOX', [record({ uid: 1, messageId: '<m1@example.com>' })])
     expect(labels('INBOX')[1]).toEqual(['Travel'])
   })
 
   it('renames a label, or takes it off, on all its mail', () => {
-    cache.putLabelsById('a', new Map([['<m1@example.com>', ['Trips', 'Work']]]))
-    cache.renameLabel('a', 'Trips', 'Travel')
+    cachedLabels.putLabelsById('a', new Map([['<m1@example.com>', ['Trips', 'Work']]]))
+    cachedLabels.renameLabel('a', 'Trips', 'Travel')
     expect(labels('Archive')).toEqual({ 5: ['Travel', 'Work'] })
-    cache.renameLabel('a', 'Work', null)
+    cachedLabels.renameLabel('a', 'Work', null)
     expect(labels('Archive')).toEqual({ 5: ['Travel'] })
   })
 
   it('leaves a folder named like a label alone when the label comes off', () => {
     cache.put('a', 'Travel', [record({ uid: 9, messageId: '<m1@example.com>' })])
-    cache.label('a', [{ ids: ['<m1@example.com>'] }], { add: [], remove: ['Travel'] })
+    cachedLabels.label('a',[{ ids: ['<m1@example.com>'] }], { add: [], remove: ['Travel'] })
     expect(cachePages.page('a', 'Travel', 0, 50)).toHaveLength(1)
   })
 })

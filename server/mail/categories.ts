@@ -7,7 +7,7 @@ import { sameName } from '../text/fold.ts'
 import { t } from '../text/words.ts'
 import * as log from '../log.ts'
 import { onForget } from '../forget.ts'
-import * as cache from './cache.ts'
+import * as cachedLabels from './cacheLabels.ts'
 import { FOLDER_COLORS, folderColorOf } from './foldercolors.ts'
 import { graphMessages } from './graphmail.ts'
 import { settings, updateSettings } from '../settings.ts'
@@ -118,7 +118,7 @@ const withChange = (list: string[], { add = [], remove = [] }: Change) => [...ne
 
 async function replaceOnMail(account: Account, from: string, to: string | null) {
   for (const m of await taggedWith(account, from)) await setCategories(account, m.id, withChange(m.categories, { remove: [from], add: to ? [to] : [] }))
-  cache.renameLabel(account.id, from, to)
+  cachedLabels.renameLabel(account.id, from, to)
   lastRead.delete(account.id)
 }
 
@@ -144,10 +144,10 @@ export async function copyLabels(account: Account) {
   }
   const read = new Map([...byMessage].map(([id, list]) => [id, [...list].sort()]))
   lastRead.set(account.id, read)
-  return cache.putLabelsById(account.id, read)
+  return cachedLabels.putLabelsById(account.id, read)
 }
 
 export function copyLabelsInto(account: Account, path: string) {
   const read = lastRead.get(account.id)
-  return read ? cache.putLabelsById(account.id, read, path) : 0
+  return read ? cachedLabels.putLabelsById(account.id, read, path) : 0
 }

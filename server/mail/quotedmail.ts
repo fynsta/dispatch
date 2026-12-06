@@ -6,6 +6,7 @@ import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { datesIn, timesOn } from '../text/maildates.ts'
 
 const MOST = 30
+export const SAME_MAIL_MS = 10 * 60_000
 const WROTE = new RegExp(wordsFor('wrote', LANGUAGES).source, 'giu')
 const UP_TO_WRITER = [/^.*\d(?:\s*(?:[ap]\.?\s?m\.?|h)(?!\p{L}))?[\s,]*/isu, /^.*,\s*/su]
 
@@ -55,13 +56,11 @@ function beginsInText(text: string): Begin[] {
 
 export const peopleQuoted = (text: string): Person[] => beginsInText(text).flatMap((begin) => [begin.from, ...begin.to, ...begin.cc])
 
-export function firstQuoted(text: string, reply: Date): { address: string; sent: string } | null {
+export function mailAnswered(text: string, reply: Date): { address: string; sent: string } | null {
   const begin = beginsInText(text)[0]
   const sent = begin && sentOf(begin.date, reply)
   return begin?.from.address && sent ? { address: begin.from.address.toLowerCase(), sent } : null
 }
-
-export const SAME_MAIL_MS = 10 * 60_000
 
 function sentOf(date: string, reply: Date): string | null {
   const day = datesIn(date, reply, LANGUAGES)[0]
@@ -93,7 +92,7 @@ const textOf = (element: Element) =>
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 
-function between(quote: Element, after: Line, before: Line | undefined): Element {
+function mailBetween(quote: Element, after: Line, before: Line | undefined): Element {
   const document = quote.ownerDocument
   const range = document.createRange()
   range.setStartAfter(after.last!)
@@ -123,7 +122,7 @@ export function quotedMails(document: Document, subject: string, reply: Date, at
     if (begin) (begins.push(begin), (i = begin.end))
   }
   return begins.map(({ line, end, ...header }, k) => {
-    const mail = between(quote, lines[end], begins[k + 1] && lines[begins[k + 1].line])
+    const mail = mailBetween(quote, lines[end], begins[k + 1] && lines[begins[k + 1].line])
     return { ...header, sent: sentOf(header.date, reply), html: mail.innerHTML, text: textOf(mail) }
   })
 }

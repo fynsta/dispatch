@@ -3,11 +3,11 @@ import { standIn } from '../../test/stand-in.ts'
 import { resetData } from '../../test/platform.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as oauth from '../accounts/oauth.ts'
-import * as cache from './cache.ts'
+import * as cachedLabels from './cacheLabels.ts'
 import { colorCategory, deleteCategory, copyLabels, copyLabelsInto, label, labels, makeCategory, renameCategory } from './categories.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
-vi.mock('./cache.ts', { spy: true })
+vi.mock('./cacheLabels.ts', { spy: true })
 
 const account = { id: 'm', kind: 'microsoft', email: 'me@work.example' }
 let mailbox
@@ -83,7 +83,7 @@ describe('Outlook’s categories as labels', () => {
     await renameCategory(account, 'trips', 'Travel')
     expect(mailbox.categories.map((c) => [c.displayName, c.color])).toEqual([['Travel', 'preset7']])
     expect(mailbox.messages[0].categories).toEqual(['Work', 'Travel'])
-    expect(cache.renameLabel).toHaveBeenCalledWith('m', 'Trips', 'Travel')
+    expect(cachedLabels.renameLabel).toHaveBeenCalledWith('m', 'Trips', 'Travel')
   })
 
   it('keeps a favorite label through a rename, and drops it with the label', async () => {
@@ -105,7 +105,7 @@ describe('Outlook’s categories as labels', () => {
     await deleteCategory(account, 'Trips')
     expect(mailbox.categories).toEqual([])
     expect(mailbox.messages[0].categories).toEqual([])
-    expect(cache.renameLabel).toHaveBeenCalledWith('m', 'Trips', null)
+    expect(cachedLabels.renameLabel).toHaveBeenCalledWith('m', 'Trips', null)
   })
 
   it('keeps each message’s categories in the copy by its Message-ID', async () => {
@@ -117,17 +117,17 @@ describe('Outlook’s categories as labels', () => {
       ],
     })
     await copyLabels(account)
-    expect(cache.putLabelsById).toHaveBeenCalledWith('m', new Map([['<a@x>', ['Travel', 'Work']], ['<b@x>', ['Travel']]]))
+    expect(cachedLabels.putLabelsById).toHaveBeenCalledWith('m', new Map([['<a@x>', ['Travel', 'Work']], ['<b@x>', ['Travel']]]))
   })
 
   it('labels a folder fetched later by what it last read, until a label changes', async () => {
     outlookHas({ categories: [{ displayName: 'Work', color: 'none' }], messages: [{ id: 'in/1', internetMessageId: '<a@x>', categories: ['Work'] }] })
     await copyLabels(account)
     copyLabelsInto(account, 'Archive')
-    expect(cache.putLabelsById).toHaveBeenLastCalledWith('m', new Map([['<a@x>', ['Work']]]), 'Archive')
+    expect(cachedLabels.putLabelsById).toHaveBeenLastCalledWith('m', new Map([['<a@x>', ['Work']]]), 'Archive')
     await label(account, [{ ids: ['<a@x>'] }], { remove: ['Work'] })
-    vi.mocked(cache.putLabelsById).mockClear()
+    vi.mocked(cachedLabels.putLabelsById).mockClear()
     expect(copyLabelsInto(account, 'Archive')).toBe(0)
-    expect(cache.putLabelsById).not.toHaveBeenCalled()
+    expect(cachedLabels.putLabelsById).not.toHaveBeenCalled()
   })
 })

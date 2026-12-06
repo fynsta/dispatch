@@ -1,4 +1,5 @@
 import * as cache from './cache.ts'
+import * as cachedLabels from './cacheLabels.ts'
 import * as log from '../log.ts'
 import { anyOf } from './criteria.ts'
 import { t } from '../text/words.ts'
@@ -73,8 +74,8 @@ export async function label(account: MailAccount, conversations: { threadId?: st
     if (add.length) answered(client, await client.messageFlagsAdd(pack(uids), add, { uid: true, useLabels: true }))
     if (remove.length) answered(client, await client.messageFlagsRemove(pack(uids), remove, { uid: true, useLabels: true }))
   })
-  cache.label(account.id, conversations, { add, remove })
-  cache.leaveLabelFolders(account.id, conversations, remove)
+  cachedLabels.label(account.id, conversations, { add, remove })
+  cachedLabels.leaveLabelFolders(account.id, conversations, remove)
 }
 
 export async function restore(account: MailAccount, { from, to, messages }: Omit<Moved, 'accountId'>) {

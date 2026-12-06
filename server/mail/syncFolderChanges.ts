@@ -1,5 +1,6 @@
 import type { FetchMessageObject as Fetched, ImapFlow, MailboxObject, SearchObject, StatusObject } from 'imapflow'
 import * as cache from './cache.ts'
+import * as cachedLabels from './cacheLabels.ts'
 import * as cached from './cacheReading.ts'
 import type { FolderState as State } from './cacheReading.ts'
 import * as imap from './imap.ts'
@@ -138,6 +139,6 @@ async function changedFlags(run: Run, client: ImapFlow, state: State, box: Box, 
   fetched = fetched.filter((m) => changed.has(m.uid))
   const inDrafts = mailMessages.isDrafts(account.id, path)
   const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, mailMessages.flagsOf(m, inDrafts)])))
-  const labels = cache.putLabels(account.id, path, new Map(fetched.flatMap((m): [number, string[]][] => (m.labels ? [[m.uid, mailMessages.ownLabels(m.labels)]] : []))))
+  const labels = cachedLabels.putLabels(account.id, path, new Map(fetched.flatMap((m): [number, string[]][] => (m.labels ? [[m.uid, mailMessages.ownLabels(m.labels)]] : []))))
   return { flags: flags + labels, all }
 }

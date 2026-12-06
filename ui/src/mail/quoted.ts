@@ -6,7 +6,6 @@ export type QuotedSummary = Summary & { quoted: { in: Summary; index: number; da
 
 export const isQuoted = (m: Summary): m is QuotedSummary => 'quoted' in m
 
-
 const read = new WeakMap<Message, QuotedMail[]>()
 
 function mailsIn(reply: Summary, message: Message): QuotedMail[] {
@@ -29,8 +28,35 @@ const unquoted = (text: string) => (text.split('\n').every((line) => !line.trim(
 
 const heldIds = (list: Summary[]) => new Set(list.flatMap((m) => (m.messageId ? [m.messageId] : [])))
 
-const sameMail = (a: Summary, sent: string | null, address: string | undefined) =>
-  Boolean(sent && address && a.from.address?.toLowerCase() === address && Math.abs(Date.parse(a.date) - Date.parse(sent)) < SAME_MAIL_MS)
+const isQuotedMail = (m: Summary, mail: QuotedMail) =>
+  Boolean(mail.sent && mail.from.address && m.from.address?.toLowerCase() === mail.from.address.toLowerCase() && Math.abs(Date.parse(m.date) - Date.parse(mail.sent)) < SAME_MAIL_MS)
+
+const quotedIdOf = (reply: Summary, index: number) => (reply.parents.length ? reply.parents.at(-1 - index) : null)
+
+function quotedSummary(reply: Summary, mail: QuotedMail, index: number, messageId: string | null, date: number): QuotedSummary {
+  return {
+    ...reply,
+    id: `${reply.id}/quoted/${index}`,
+    messageId,
+    parents: reply.parents.slice(0, -1 - index),
+    from: mail.from,
+    to: mail.to,
+    subject: mail.subject || reply.subject,
+    date: new Date(date).toISOString(),
+    woke: null,
+    seen: true,
+    starred: false,
+    draft: false,
+    answered: false,
+    forwarded: false,
+    bulk: false,
+    labels: undefined,
+    snippet: mail.text.replace(/\s+/g, ' ').slice(0, 200),
+    origin: undefined,
+    action: undefined,
+    quoted: { in: reply, index, date: mail.sent ? null : mail.date, cc: mail.cc },
+  }
+}
 
 export function withQuoted(list: Summary[], bodyOf: (m: Summary) => Message | undefined): Summary[] {
   const held = heldIds(list)
@@ -40,35 +66,11 @@ export function withQuoted(list: Summary[], bodyOf: (m: Summary) => Message | un
     if (!message) continue
     let date = Date.parse(reply.date)
     for (const [index, mail] of mailsIn(reply, message).entries()) {
-      const unreferenced = !reply.parents.length
-      const at = reply.parents.length - 1 - index
-      const messageId = unreferenced ? null : reply.parents[at]
-      const address = mail.from.address?.toLowerCase()
-      if ((at < 0 && !unreferenced) || (messageId && held.has(messageId)) || [...list, ...added].some((m) => sameMail(m, mail.sent, address))) break
+      const messageId = quotedIdOf(reply, index)
+      if (messageId === undefined || (messageId && held.has(messageId)) || [...list, ...added].some((m) => isQuotedMail(m, mail))) break
       if (messageId) held.add(messageId)
       date = Math.min(mail.sent ? Date.parse(mail.sent) : date, date - 1000)
-      added.push({
-        ...reply,
-        id: `${reply.id}/quoted/${index}`,
-        messageId,
-        parents: unreferenced ? [] : reply.parents.slice(0, at),
-        from: mail.from,
-        to: mail.to,
-        subject: mail.subject || reply.subject,
-        date: new Date(date).toISOString(),
-        woke: null,
-        seen: true,
-        starred: false,
-        draft: false,
-        answered: false,
-        forwarded: false,
-        bulk: false,
-        labels: undefined,
-        snippet: mail.text.replace(/\s+/g, ' ').slice(0, 200),
-        origin: undefined,
-        action: undefined,
-        quoted: { in: reply, index, date: mail.sent ? null : mail.date, cc: mail.cc },
-      })
+      added.push(quotedSummary(reply, mail, index, messageId, date))
     }
   }
   return added.length ? [...list, ...added].toSorted((a, b) => a.date.localeCompare(b.date)) : list

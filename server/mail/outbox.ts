@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { findAccount, getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
+import * as cachedLabels from './cacheLabels.ts'
 import * as cached from './cacheReading.ts'
 import { data, database, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
@@ -199,8 +200,8 @@ export async function label(account: Account, conversations: Thread[], { add = [
   if (!conversations.length || (!add.length && !remove.length)) return
   const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { conversations }), (state, roles) => gmailCopy.labelled(state, roles, { add, remove }))
   keep(() => {
-    cache.label(account.id, conversations, { add, remove })
-    if (labelsAreFolders(account)) cache.leaveLabelFolders(account.id, conversations, remove)
+    cachedLabels.label(account.id, conversations, { add, remove })
+    if (labelsAreFolders(account)) cachedLabels.leaveLabelFolders(account.id, conversations, remove)
     return { kind: 'label', accountId: account.id, conversations, add, remove, subjects, ...gmail() }
   })
 }
@@ -321,7 +322,7 @@ function putBackInCopy(action: Action) {
     const flags = (keptFor(accountId).filter((a) => a.kind === 'flag' && a.folder === action.folder && a.flag === action.flag) as FlagAction[])
     for (const uid of action.uids.filter((u): u is number => u != null)) cache.setFlag(accountId, action.folder, [uid], action.flag, flags.findLast((a) => a.uids.includes(uid))?.value ?? !action.value)
   }
-  if (action.kind === 'label') cache.label(accountId, action.conversations, { add: action.remove, remove: action.add })
+  if (action.kind === 'label') cachedLabels.label(accountId, action.conversations, { add: action.remove, remove: action.add })
   if (action.kind === 'move' && action.destination !== action.folder) {
     const pairs = (kept: boolean) => action.messages.filter((m) => Boolean(m.kept) === kept && m.uid != null).map((m) => ({ from: m.uid, to: m.was }))
     cache.copy(accountId, action.destination, action.folder, pairs(false))

@@ -14,8 +14,7 @@ import { copiesOf, keptFolderFor, recipientsOf, recipientsText } from './cacheRe
 import { addWoken } from './woken.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
-import { SAME_MAIL_MS, firstQuoted } from './quotedmail.ts'
-import { replySubject } from './subjects.ts'
+import { linkRepliesByQuote, replyLinker, type UnlinkedReply } from './cacheQuotes.ts'
 import { previewOf } from './preview.ts'
 import { share } from './cacheGmail.ts'
 import { openStore } from '../store.ts'
@@ -56,10 +55,10 @@ const ADDED = {
     addColumn(db, 'messages', 'invite INTEGER')
   },
   28: (db: DatabaseSync) => {
-    const answer = quotedMailAnswerer(db)
-    for (const found of db.prepare(`SELECT rowid, account, subject, date, body FROM messages WHERE parents = '[]' AND body IS NOT NULL`).iterate()) {
-      const row = found as Unreferenced & { account: string; body: string }
-      answer(row.account, row, row.body)
+    const link = replyLinker(db)
+    for (const found of db.prepare(`SELECT rowid, account, sender, subject, date, body FROM messages WHERE parents = '[]' AND body IS NOT NULL`).iterate()) {
+      const row = found as UnlinkedReply & { account: string; body: string }
+      link(row.account, row, row.body)
     }
   },
 }
@@ -220,7 +219,7 @@ export function renameFolder(accountId: string, from: string, to: string, delimi
   })
 }
 
-export const keptAccounts: () => string[] = (): string[] => (db?.prepare('SELECT account FROM folders UNION SELECT account FROM messages').all() as { account: string }[] | undefined)?.map((r) => r.account) ?? []
+export const keptAccounts = (): string[] => (db?.prepare('SELECT account FROM folders UNION SELECT account FROM messages').all() as { account: string }[] | undefined)?.map((r) => r.account) ?? []
 
 export function forget(accountId: string) {
   if (!db) return
@@ -236,7 +235,7 @@ export function forget(accountId: string) {
   })
 }
 
-export const summaryOf: (accountId: string, key: string) => string | null = (accountId, key): string | null => (db?.prepare('SELECT text FROM summaries WHERE account = ? AND key = ?').get(accountId, key) as { text: string } | undefined)?.text ?? null
+export const summaryOf = (accountId: string, key: string): string | null => (db?.prepare('SELECT text FROM summaries WHERE account = ? AND key = ?').get(accountId, key) as { text: string } | undefined)?.text ?? null
 
 export function saveSummary(accountId: string, key: string, text: string) {
   db?.prepare('INSERT OR REPLACE INTO summaries (account, key, text, made) VALUES (?, ?, ?, ?)').run(accountId, key, text, new Date().toISOString())
@@ -272,11 +271,11 @@ function peopleColumns(m: { from?: Person; to?: Person[]; cc?: Person[]; bcc?: P
 }
 
 type Summarised = {
-uid: number; messageId?: string|null; threadId?: string|null; parents?: string[]; from: Person; to?: Person[]
-cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: string; seen?: boolean; starred?: boolean
-draft?: boolean; answered?: boolean; forwarded?: boolean; bulk?: boolean; attachment?: boolean; snippet?: string
-body?: string|null; files?: File[]|null; labels?: string[]|null; zone?: string|null; emailId?: string|null
-origin?: Person|null; meeting?: boolean; list?: string
+  uid: number; messageId?: string | null; threadId?: string | null; parents?: string[]; from: Person; to?: Person[]
+  cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: string; seen?: boolean; starred?: boolean
+  draft?: boolean; answered?: boolean; forwarded?: boolean; bulk?: boolean; attachment?: boolean; snippet?: string
+  body?: string | null; files?: File[] | null; labels?: string[] | null; zone?: string | null; emailId?: string | null
+  origin?: Person | null; meeting?: boolean; list?: string
 }
 
 export function wokenElsewhere(accountId: string, messageIds: (string | null)[]) {
@@ -356,45 +355,25 @@ const putting =
     })
   }
 
-export const wantingBodies = lacking('(body IS NULL OR headers IS NULL)')
-export const putHeaders = putting('headers', (lines: string) => gzipSync(lines))
 const putBodyText = putting('body', (body: string) => body)
 
 export function putBodies(accountId: string, path: string, bodies: Map<number, string>) {
   putBodyText(accountId, path, bodies)
-  answerQuotedMail(accountId, path, bodies)
+  linkRepliesByQuote(accountId, path, bodies)
 }
 
-type Unreferenced = { rowid: number; subject: string; date: string }
-
-function quotedMailAnswerer(db: DatabaseSync) {
-  const quoted = db.prepare(
-    `SELECT message_id FROM messages WHERE account = ? AND lower(json_extract(sender, '$.address')) = ? AND date BETWEEN ? AND ? AND message_id IS NOT NULL LIMIT 1`,
-  )
-  const answer = db.prepare('UPDATE messages SET parents = ? WHERE rowid = ?')
-  const ref = db.prepare('INSERT INTO refs (message, account, ref) VALUES (?, ?, ?)')
-  const around = (sent: string, by: number) => new Date(Date.parse(sent) + by).toISOString()
-  return (accountId: string, reply: Unreferenced, body: string) => {
-    const writer = replySubject(reply.subject) ? firstQuoted(body, new Date(reply.date)) : null
-    const parent = writer && (quoted.get(accountId, writer.address, around(writer.sent, -SAME_MAIL_MS), around(writer.sent, SAME_MAIL_MS)) as { message_id: string } | undefined)
-    if (!parent) return
-    answer.run(JSON.stringify([parent.message_id]), reply.rowid)
-    ref.run(reply.rowid, accountId, parent.message_id)
-  }
-}
-
-function answerQuotedMail(accountId: string, path: string, bodies: Map<number, string>) {
-  if (!db) return
-  const unreferenced = db.prepare(`SELECT rowid, subject, date FROM messages WHERE account = ? AND folder = ? AND uid = ? AND parents = '[]'`)
-  const answer = quotedMailAnswerer(db)
-  inTransaction(() => {
-    bodies.forEach((body, uid) => {
-      const reply = unreferenced.get(accountId, path, uid) as Unreferenced | undefined
-      if (reply) answer(accountId, reply, body)
-    })
-  })
-}
+export const wantingBodies = lacking('(body IS NULL OR headers IS NULL)')
+export const putHeaders = putting('headers', (lines: string) => gzipSync(lines))
 export const wantingHtml = lacking('html IS NULL')
+export const wantingSources = lacking('source IS NULL')
+export const wantingFiles = (accountId: string, path: string, limit: number) => lacking('attachment = 1 AND files IS NULL')(accountId, path, '', limit)
+export const putFiles = putting('files', (list: File[]) => JSON.stringify(list))
+export const wantingZones = lacking('zone IS NULL')
+export const putZones = putting('zone', (zone: string) => zone)
+export const wantingMeetings = (accountId: string, path: string, limit: number) => lacking('meeting IS NULL')(accountId, path, '', limit)
+export const putMeetings = putting('meeting', (meeting: boolean) => (meeting ? 1 : 0))
+export const wantingInvites = (accountId: string, path: string, limit: number) => lacking('meeting = 1 AND invite IS NULL')(accountId, path, '', limit)
+export const putInvitesRead = putting('invite', () => 1)
 
 export function dropOld(since: string) {
   if (!db) return
@@ -445,8 +424,6 @@ export function putImages(accountId: string, path: string, images: Map<number, I
   })
 }
 
-export const wantingSources = lacking('source IS NULL')
-
 export function putSources(accountId: string, path: string, sources: Map<number, Buffer | null>) {
   if (!db || !sources.size) return
   const set = db.prepare('UPDATE messages SET source = ?, source_bytes = ? WHERE account = ? AND folder = ? AND uid = ?')
@@ -477,7 +454,7 @@ export function sweep() {
   return sweepSources(new Set((db.prepare("SELECT DISTINCT source FROM messages WHERE source <> ''").all() as { source: string }[]).map((r) => r.source)))
 }
 
-const imagesOf: (rowid: number) => Map<string, Image> = (rowid): Map<string, Image> => new Map((db!.prepare('SELECT cid, type, data FROM images WHERE message = ?').all(rowid) as Image[]).map((r) => [r.cid, r]))
+const imagesOf = (rowid: number): Map<string, Image> => new Map((db!.prepare('SELECT cid, type, data FROM images WHERE message = ?').all(rowid) as Image[]).map((r) => [r.cid, r]))
 
 function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data'>>) {
   if (!images.size) return html
@@ -492,15 +469,6 @@ function actionText(html: string, row: Pick<MessageRow, 'sender' | 'headers'>, a
   const action = shownAction(headedOf(head, JSON.parse(row.sender) ?? {}), html, account)
   return action ? JSON.stringify(action) : ''
 }
-
-export const wantingFiles = (accountId: string, path: string, limit: number) => lacking('attachment = 1 AND files IS NULL')(accountId, path, '', limit)
-export const putFiles = putting('files', (list: File[]) => JSON.stringify(list))
-export const wantingZones = lacking('zone IS NULL')
-export const putZones = putting('zone', (zone: string) => zone)
-export const wantingMeetings = (accountId: string, path: string, limit: number) => lacking('meeting IS NULL')(accountId, path, '', limit)
-export const putMeetings = putting('meeting', (meeting: boolean) => (meeting ? 1 : 0))
-export const wantingInvites = (accountId: string, path: string, limit: number) => lacking('meeting = 1 AND invite IS NULL')(accountId, path, '', limit)
-export const putInvitesRead = putting('invite', () => 1)
 
 export const FLAG_FIELDS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft', '\\Answered': 'answered', $Forwarded: 'forwarded' } as const
 
@@ -526,71 +494,6 @@ export function putFlags(accountId: string, path: string, flags: Map<number, Set
       changed += Number(set.run(...values, accountId, path, uid, ...values).changes)
     }
     return changed
-  })
-}
-
-export function putLabels(accountId: string, path: string, labels: Map<number, string[]>) {
-  if (!db || !labels.size) return 0
-  const set = db.prepare('UPDATE messages SET labels = ? WHERE account = ? AND folder = ? AND uid = ? AND labels IS NOT ?')
-  return inTransaction(() => {
-    let changed = 0
-    for (const [uid, list] of labels) changed += Number(set.run(JSON.stringify(list), accountId, path, uid, JSON.stringify(list)).changes)
-    return changed
-  })
-}
-
-export function putLabelsById(accountId: string, labels: Map<string, string[]>, path?: string) {
-  if (!db) return 0
-  const rows = db.prepare('SELECT rowid, message_id, labels FROM messages WHERE account = ? AND (? IS NULL OR folder = ?)')
-  const set = db.prepare('UPDATE messages SET labels = ? WHERE rowid = ?')
-  return inTransaction(() => {
-    let changed = 0
-    for (const row of rows.all(accountId, path ?? null, path ?? null) as { rowid: number; message_id: string | null; labels: string | null }[]) {
-      const now = JSON.stringify((row.message_id && labels.get(row.message_id)) || [])
-      if (now !== (row.labels ?? '[]')) changed += Number(set.run(now, row.rowid).changes)
-    }
-    return changed
-  })
-}
-
-export function renameLabel(accountId: string, from: string, to: string | null) {
-  if (!db) return
-  const rows = db.prepare('SELECT rowid, labels FROM messages WHERE account = ? AND EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value = ?)')
-  const set = db.prepare('UPDATE messages SET labels = ? WHERE rowid = ?')
-  inTransaction(() => {
-    for (const row of rows.all(accountId, from) as { rowid: number; labels: string }[]) {
-      const now = new Set((JSON.parse(row.labels) as string[]).filter((l) => l !== from))
-      if (to) now.add(to)
-      set.run(JSON.stringify([...now].sort()), row.rowid)
-    }
-  })
-}
-
-const conversationRows = (accountId: string, { threadId = null, ids = [] }: { threadId?: string | null; ids?: string[] }) =>
-  db!
-    .prepare('SELECT rowid, folder, labels FROM messages WHERE account = ? AND (thread_id = ? OR message_id IN (SELECT value FROM json_each(?)))')
-    .all(accountId, threadId, JSON.stringify(ids)) as (Pick<MessageRow, 'folder' | 'labels'> & { rowid: number })[]
-
-export function leaveLabelFolders(accountId: string, conversations: { threadId?: string | null; ids?: string[] }[], paths: string[]) {
-  if (!db || !paths.length) return
-  const drop = db.prepare('DELETE FROM messages WHERE rowid = ?')
-  inTransaction(() => {
-    for (const conversation of conversations) for (const row of conversationRows(accountId, conversation)) if (paths.includes(row.folder)) drop.run(row.rowid)
-  })
-}
-
-export function label(accountId: string, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
-  if (!db || !conversations.length) return
-  const set = db.prepare('UPDATE messages SET labels = ? WHERE rowid = ?')
-  inTransaction(() => {
-    for (const conversation of conversations) {
-      for (const row of conversationRows(accountId, conversation)) {
-        const now: Set<string> = new Set(JSON.parse(row.labels ?? '[]'))
-        add.forEach((l) => now.add(l))
-        remove.forEach((l) => now.delete(l))
-        set.run(JSON.stringify([...now].sort()), row.rowid)
-      }
-    }
   })
 }
 
@@ -624,9 +527,19 @@ export function copy(accountId: string, from: string, to: string, pairs: { from:
   })
 }
 
+const keptHtml = (row: MessageRow & { rowid: number }) => (row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null)
+
 export function kept(accountId: string, path: string, uid: number) {
-  const row = (db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as (MessageRow & { rowid: number }) | undefined)
-  return row ? { ...summary(row), cc: recipientsOf(row.cc_text).map(fromMail), replyTo: row.reply_to ? JSON.parse(row.reply_to) : [], body: row.body, headers: row.headers && gunzipSync(row.headers).toString('utf8'), html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
+  const row = db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as (MessageRow & { rowid: number }) | undefined
+  if (!row) return null
+  return {
+    ...summary(row),
+    cc: recipientsOf(row.cc_text).map(fromMail),
+    replyTo: row.reply_to ? JSON.parse(row.reply_to) : [],
+    body: row.body,
+    headers: row.headers && gunzipSync(row.headers).toString('utf8'),
+    html: keptHtml(row),
+  }
 }
 
 export function count(accountId: string, path: string) {
