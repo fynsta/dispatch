@@ -1,16 +1,14 @@
 import { countryName, t } from '../i18n'
 import { clock, dayText, keptDay } from '../times'
 import { fold } from '../../../server/text/fold.ts'
-import { hereZone } from '../../../server/text/dates.ts'
+import { dayOf, hereZone } from '../../../server/text/dates.ts'
 import { instantOf } from '../../../server/text/zones.ts'
 import type { Appointment, Flight, Hotel, Journey, Restaurant, Stop, Ticket } from '../../../server/api/mail.js'
 import type { Booking } from '../../../server/api/calendar.js'
 
-export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
-
 export const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) : '')
 
-export const dayIn = (time: string) => dayText(dayOf(time))
+export const dayIn = (time: string) => dayText(dayOf(time.slice(0, 10)))
 
 export function minutesBetween(from?: string, to?: string, fromZone = hereZone(), toZone = fromZone) {
   if (!from || !to || from.length <= 10 || to.length <= 10) return null
@@ -23,7 +21,7 @@ export function layover(...times: Parameters<typeof minutesBetween>) {
   return minutes && minutes < 24 * 60 ? minutes : null
 }
 
-const whenIn = (time: string) => [keptDay(dayOf(time)), at(time)].filter(Boolean).join(' ')
+const whenIn = (time: string) => [keptDay(dayOf(time.slice(0, 10))), at(time)].filter(Boolean).join(' ')
 
 const said = (...paragraphs: (string | number | false | null | undefined)[][]) =>
   paragraphs

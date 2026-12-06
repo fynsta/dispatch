@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { CalendarCheck2 } from 'lucide-react'
 import { t } from '../i18n'
 import { BookedBetween, BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, isPast, useBooked, type BookedCardProps } from './Booked'
-import { at, city, dayIn, dayOf, flightNumber, flightText, layover, minutesBetween } from './bookingText'
+import { at, city, dayIn, flightNumber, flightText, layover, minutesBetween } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
 import type { Flight } from '../../../server/api/mail.js'
 import type { EventDraft } from '../../../server/api/calendar.js'
-import { daysBetween } from '../../../server/text/dates.ts'
+import { dayOf, daysBetween } from '../../../server/text/dates.ts'
 import { lengthText } from '../times'
 
 type Changed = { was?: string; now?: string }
@@ -22,7 +22,7 @@ function changesOf(flight: Flight): Record<'number' | 'departs' | 'arrives', Cha
 
 function daysLaterMark({ departs, arrives }: Record<'departs' | 'arrives', Changed>) {
   if (!departs.now || !arrives.now) return ''
-  const days = daysBetween(dayOf(departs.now), dayOf(arrives.now))
+  const days = daysBetween(dayOf(departs.now.slice(0, 10)), dayOf(arrives.now.slice(0, 10)))
   return days > 0 ? `+${days}` : ''
 }
 
