@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useLayoutEffect } from 'react'
 import { byId, keymap, spelledKey, type Keymap } from '../../server/keys.ts'
 import { hasWords } from '../../server/text/fold.ts'
 import { t } from './i18n'
@@ -108,6 +108,14 @@ export function asCommand(key: string, onMac = mac): string | undefined {
   if (onMac) return
   const m =/^⌃(⌥?⇧?)([^⌘].*)$/.exec(key)
   return m && !key.includes(' ') ? `${m[1]}⌘${m[2]}` : undefined
+}
+
+// React runs passive effects after it commits, so a key pressed in between would reach the handler of the render before.
+export function useWindowKeydown(onKeyDown: (e: KeyboardEvent) => void) {
+  useLayoutEffect(() => {
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
 }
 
 export const Keys = createContext<Keymap>(DEFAULT_KEYMAP)

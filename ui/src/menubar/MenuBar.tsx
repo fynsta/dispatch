@@ -3,7 +3,7 @@ import { call, itemOf } from '../api'
 import { conversationOf, subjectOf } from '../mail/threads'
 import { Avatar } from '../components/Avatar'
 import { t, tn } from '../i18n'
-import { keymapOf, keyOf, shown } from '../keys'
+import { keymapOf, keyOf, shown, useWindowKeydown } from '../keys'
 import { stepped } from '../listKeys'
 import { useWindowLooks } from '../appearance'
 import { clamp } from '../../../server/numbers.ts'
@@ -74,27 +74,23 @@ export function MenuBar() {
   const keys = keymapOf(settings.keys)
   const hint = (id: string) => shown(keys[id]?.[0] ?? '')
 
-  useEffect(() => {
-    const on = (id: string, key: string | null) => Boolean(key && keys[id]?.includes(key))
-    function press(e: KeyboardEvent) {
-      const key = keyOf(e)
-      if (replying) {
-        if (key === 'Esc') (e.preventDefault(), setReplying(false), setText(''))
-        else if (key === '↵' && current && text.trim()) (e.preventDefault(), act('reply', current, text.trim()))
-        return
-      }
-      if (key === 'Esc') return window.close()
-      if (key === '↓' || on('next', key)) setSelected((i) => stepped(i, 1, mail.length))
-      else if (key === '↑' || on('previous', key)) setSelected((i) => stepped(i, -1, mail.length))
-      else if (!current) return
-      else if (on('done', key)) done(current)
-      else if (key === '↵' || on('open', key)) act('open', current)
-      else if (on('reply', key)) setReplying(true)
-      else return
-      e.preventDefault()
+  const on = (id: string, key: string | null) => Boolean(key && keys[id]?.includes(key))
+  useWindowKeydown((e) => {
+    const key = keyOf(e)
+    if (replying) {
+      if (key === 'Esc') (e.preventDefault(), setReplying(false), setText(''))
+      else if (key === '↵' && current && text.trim()) (e.preventDefault(), act('reply', current, text.trim()))
+      return
     }
-    window.addEventListener('keydown', press)
-    return () => window.removeEventListener('keydown', press)
+    if (key === 'Esc') return window.close()
+    if (key === '↓' || on('next', key)) setSelected((i) => stepped(i, 1, mail.length))
+    else if (key === '↑' || on('previous', key)) setSelected((i) => stepped(i, -1, mail.length))
+    else if (!current) return
+    else if (on('done', key)) done(current)
+    else if (key === '↵' || on('open', key)) act('open', current)
+    else if (on('reply', key)) setReplying(true)
+    else return
+    e.preventDefault()
   })
 
   return (

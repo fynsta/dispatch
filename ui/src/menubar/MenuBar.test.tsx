@@ -78,6 +78,27 @@ describe('the menu bar popover', () => {
     await waitFor(() => expect(server.requests('POST menubar').map((r) => [r.body.action, r.body.mail.uid])).toEqual([['open', 2], ['open', 1], ['open', 2]]))
   })
 
+  it('takes a key pressed the moment the mail shows', async () => {
+    const server = new FakeServer({ accounts: [account('a1', 'me@example.com')] }).install()
+    let arrive: (() => void) | undefined
+    server.on('GET menubar', () => new Promise((answer) => (arrive = () => answer({ unread: 1, mail: [row(2, 'Anna', 'Lunch?')] }))))
+    server.on('POST menubar', () => ({}))
+    render(<MenuBar />)
+    await waitFor(() => expect(arrive).toBeDefined())
+    const pressed = new Promise<void>((resolve) => {
+      const watch = new MutationObserver(() => {
+        if (!document.querySelector('.menubar-row')) return
+        watch.disconnect()
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true, cancelable: true }))
+        resolve()
+      })
+      watch.observe(document.body, { subtree: true, childList: true })
+    })
+    arrive!()
+    await pressed
+    await waitFor(() => expect(server.requests('POST menubar').map((r) => r.body.mail.uid)).toEqual([2]))
+  })
+
   it('writes a reply with R and sends it with Enter', async () => {
     const server = open([row(2, 'Anna', 'Lunch?')])
     await screen.findByText('Lunch?')

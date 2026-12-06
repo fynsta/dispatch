@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { commanded, shortcutFor } from '../../../server/keys.ts'
-import { asCommand, composingKey, inField, keyOf } from '../keys'
+import { asCommand, composingKey, inField, keyOf, useWindowKeydown } from '../keys'
 import { runsOnce } from './actions'
 import { useData } from './data'
 import { placesHere } from './sections'
@@ -26,83 +26,79 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
   const calendarOpen = section === 'calendar'
   const tasksOpen = section === 'tasks'
   const sequence = useRef<{ key: string; until: number } | null>(null)
-  useLayoutEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (composingKey(e)) return
-      const pressed = keyOf(e)
-      if (!pressed) return
-      const key = sequence.current && Date.now() < sequence.current.until ? `${sequence.current.key} ${pressed}` : pressed
-      sequence.current = null
-      const places = placesHere(section, Boolean(openThread), besideList)
-      const [place] = places
-      const ctrl = asCommand(key)
-      const found = shortcutFor(keymap, key, ...places) ?? (ctrl && shortcutFor(keymap, ctrl, ...places))
-      const typing = inField(e.target)
-      if (found === 'palette' && (commanded(key) || !(composing || typing))) {
-        e.preventDefault()
-        runShortcut(found)
-        return
-      }
-      if (composing || !accounts?.length) return
-      if (found === 'settings' && commanded(key)) {
-        e.preventDefault()
-        runShortcut(found)
-        return
-      }
-      if (overlay || calendar.dialogs.open || tasks.dialogs.open) {
-        if (e.key === 'Escape' || (found === 'shortcuts' && overlay?.name === 'shortcuts')) setOverlay(null)
-        return
-      }
-      if (typing && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
-      const target = e.target as HTMLElement
-      if (['Tab', '⇧Tab', '↵', 'Space'].includes(key) && target?.matches?.(':focus-visible') && target.closest(CONTROLS)) return
-      if (key === 'Tab' || key === '⇧Tab') {
-        const handled = tasksOpen ? key === 'Tab' && tasksView.current?.act('task-step') : !openThread && !calendarOpen && cycleInbox(e.shiftKey ? -1 : 1)
-        if (handled) e.preventDefault()
-        return
-      }
-      if (found === 'sequence') {
-        e.preventDefault()
-        sequence.current = { key, until: Date.now() + 1500 }
-        return
-      }
-      if (key.includes(' ')) {
-        e.preventDefault()
-        if (found) runShortcut(found)
-        return
-      }
-      if (found && runsOnce(found) && (e.repeat || Date.now() - selectedLeftAt.current < SETTLING)) return e.preventDefault()
-      if (calendarOpen) {
-        if (key === 'Esc' ? calendarView.current?.act('calendar-close') || runShortcut('close-search') : found && runShortcut(found)) e.preventDefault()
-        return
-      }
-      if (tasksOpen) {
-        if (key === 'Esc' ? tasksView.current?.act('task-close') : found && runShortcut(found)) e.preventDefault()
-        return
-      }
-      if (place === 'people') {
-        if (key === 'Esc' ? people.actContacts('people-close') || runShortcut('back') : found && runShortcut(found)) e.preventDefault()
-        return
-      }
-      if (personThread && people.personRow !== null && people.onPersonKey(found, key)) {
-        e.preventDefault()
-        return
-      }
-      if (personThread && people.personOver && key === 'Esc') {
-        e.preventDefault()
-        people.setPersonOver(false)
-        return
-      }
-      if (key === 'Esc') {
-        if (checked.size && !openThread) setChecked(new Set())
-        else if (!runShortcut('back')) return
-        e.preventDefault()
-        return
-      }
-      if (found && runShortcut(found)) e.preventDefault()
+  useWindowKeydown((e) => {
+    if (composingKey(e)) return
+    const pressed = keyOf(e)
+    if (!pressed) return
+    const key = sequence.current && Date.now() < sequence.current.until ? `${sequence.current.key} ${pressed}` : pressed
+    sequence.current = null
+    const places = placesHere(section, Boolean(openThread), besideList)
+    const [place] = places
+    const ctrl = asCommand(key)
+    const found = shortcutFor(keymap, key, ...places) ?? (ctrl && shortcutFor(keymap, ctrl, ...places))
+    const typing = inField(e.target)
+    if (found === 'palette' && (commanded(key) || !(composing || typing))) {
+      e.preventDefault()
+      runShortcut(found)
+      return
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    if (composing || !accounts?.length) return
+    if (found === 'settings' && commanded(key)) {
+      e.preventDefault()
+      runShortcut(found)
+      return
+    }
+    if (overlay || calendar.dialogs.open || tasks.dialogs.open) {
+      if (e.key === 'Escape' || (found === 'shortcuts' && overlay?.name === 'shortcuts')) setOverlay(null)
+      return
+    }
+    if (typing && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
+    const target = e.target as HTMLElement
+    if (['Tab', '⇧Tab', '↵', 'Space'].includes(key) && target?.matches?.(':focus-visible') && target.closest(CONTROLS)) return
+    if (key === 'Tab' || key === '⇧Tab') {
+      const handled = tasksOpen ? key === 'Tab' && tasksView.current?.act('task-step') : !openThread && !calendarOpen && cycleInbox(e.shiftKey ? -1 : 1)
+      if (handled) e.preventDefault()
+      return
+    }
+    if (found === 'sequence') {
+      e.preventDefault()
+      sequence.current = { key, until: Date.now() + 1500 }
+      return
+    }
+    if (key.includes(' ')) {
+      e.preventDefault()
+      if (found) runShortcut(found)
+      return
+    }
+    if (found && runsOnce(found) && (e.repeat || Date.now() - selectedLeftAt.current < SETTLING)) return e.preventDefault()
+    if (calendarOpen) {
+      if (key === 'Esc' ? calendarView.current?.act('calendar-close') || runShortcut('close-search') : found && runShortcut(found)) e.preventDefault()
+      return
+    }
+    if (tasksOpen) {
+      if (key === 'Esc' ? tasksView.current?.act('task-close') : found && runShortcut(found)) e.preventDefault()
+      return
+    }
+    if (place === 'people') {
+      if (key === 'Esc' ? people.actContacts('people-close') || runShortcut('back') : found && runShortcut(found)) e.preventDefault()
+      return
+    }
+    if (personThread && people.personRow !== null && people.onPersonKey(found, key)) {
+      e.preventDefault()
+      return
+    }
+    if (personThread && people.personOver && key === 'Esc') {
+      e.preventDefault()
+      people.setPersonOver(false)
+      return
+    }
+    if (key === 'Esc') {
+      if (checked.size && !openThread) setChecked(new Set())
+      else if (!runShortcut('back')) return
+      e.preventDefault()
+      return
+    }
+    if (found && runShortcut(found)) e.preventDefault()
   })
 }
 
