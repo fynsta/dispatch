@@ -353,8 +353,60 @@
 }
 
 .pdf-page {
+  position: relative;
   background: #fff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+
+.pdf-text {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  transform-origin: 0 0;
+}
+
+.pdf-text :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+
+.pdf-text > :not(.markedContent),
+.pdf-text .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
+}
+
+.pdf-text .markedContent {
+  display: contents;
+}
+
+.pdf-text ::selection {
+  background: color-mix(in srgb, AccentColor, transparent 50%);
+  color: transparent;
+}
+
+.pdf-text br::selection {
+  background: transparent;
+}
+
+.pdf-text .endOfContent {
+  position: absolute;
+  inset: 100% 0 0;
+  user-select: none;
+}
+
+.pdf-text.selecting .endOfContent {
+  top: 0;
 }
 
 .pdf-page canvas {

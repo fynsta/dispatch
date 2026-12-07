@@ -1,3 +1,4 @@
+import type { PageViewport, PDFPageProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 const bundled: Record<string, string> = Object.fromEntries(
@@ -22,4 +23,10 @@ export async function openPdf(url: string) {
   const { GlobalWorkerOptions, getDocument } = await import('pdfjs-dist')
   GlobalWorkerOptions.workerSrc = workerUrl
   return getDocument({ url, BinaryDataFactory: BundledFiles, useSystemFonts: false })
+}
+
+export async function writePageText(page: PDFPageProxy, container: HTMLElement, viewport: PageViewport) {
+  const { TextLayer } = await import('pdfjs-dist')
+  container.style.setProperty('--total-scale-factor', String(viewport.scale))
+  await new TextLayer({ textContentSource: page.streamTextContent(), container, viewport }).render()
 }

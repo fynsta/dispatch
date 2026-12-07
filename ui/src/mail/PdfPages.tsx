@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import { t } from '../i18n'
-import { openPdf } from './pdf'
+import { openPdf, writePageText } from './pdf'
 import { resizeAround, useZoom } from './zoom'
 
 const MAX_ZOOM = 4
@@ -18,12 +18,14 @@ function Page({ pdf, number, zoom }: { pdf: PDFDocumentProxy; number: number; zo
 
     function draw(page: PDFPageProxy) {
       const sheet = document.createElement('canvas')
-      const { width } = page.getViewport({ scale: 1 })
-      const viewport = page.getViewport({ scale: (holder.current!.clientWidth * devicePixelRatio) / width })
+      const text = document.createElement('div')
+      text.className = 'pdf-text'
+      const scale = holder.current!.clientWidth / page.getViewport({ scale: 1 }).width
+      const viewport = page.getViewport({ scale: scale * devicePixelRatio })
       sheet.width = viewport.width
       sheet.height = viewport.height
       drawing = page.render({ canvas: sheet, viewport })
-      drawing.promise.then(() => holder.current?.replaceChildren(sheet), () => {})
+      Promise.all([drawing.promise, writePageText(page, text, page.getViewport({ scale }))]).then(() => holder.current?.replaceChildren(sheet, text), () => {})
     }
 
     function free() {
@@ -48,7 +50,7 @@ function Page({ pdf, number, zoom }: { pdf: PDFDocumentProxy; number: number; zo
     }
   }, [pdf, number, zoom])
 
-  return <div ref={holder} className="pdf-page" role="img" style={ratio ? { aspectRatio: ratio } : undefined} aria-label={t('Page {n}', { n: number })} />
+  return <div ref={holder} className="pdf-page" role="group" style={ratio ? { aspectRatio: ratio } : undefined} aria-label={t('Page {n}', { n: number })} />
 }
 
 export function PdfPages({ url, label }: { url: string; label: string }) {

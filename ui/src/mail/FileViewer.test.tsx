@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
@@ -41,6 +41,7 @@ beforeEach(() => {
   watched.clear()
   standIn(pdf, {
     openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n) }), destroy: async () => {} }),
+    writePageText: async (_, container) => void (container.textContent = 'Revenue by region'),
   })
   vi.stubGlobal(
     'IntersectionObserver',
@@ -58,18 +59,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('a file shown in the window', () => {
-  it('draws a PDF’s pages', async () => {
+  it('draws a PDF’s pages, with their text', async () => {
     render(<FileViewer files={files} at={0} onClose={() => {}} />)
     expect(await screen.findByRole('document', { name: 'report.pdf' })).toBeInTheDocument()
     expect(pdf.openPdf).toHaveBeenCalledWith('/api/attachment?account=a1&folder=INBOX&uid=7&index=0')
     await vi.waitFor(() => expect(drawn.sort()).toEqual([1, 2]))
+    expect(within(await screen.findByRole('group', { name: 'Page 1' })).getByText('Revenue by region')).toBeInTheDocument()
     expect(screen.getByText('1 of 3')).toBeInTheDocument()
   })
 
   it('frees a PDF’s page out of view, and draws it again when back', async () => {
     vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(450)
     render(<FileViewer files={files} at={0} onClose={() => {}} />)
-    const first = await screen.findByRole('img', { name: 'Page 1' })
+    const first = await screen.findByRole('group', { name: 'Page 1' })
     await vi.waitFor(() => expect(first.querySelector('canvas')).toHaveProperty('width', 450 * devicePixelRatio))
     scrolled(first, false)
     expect(first.querySelector('canvas')).toBeNull()
