@@ -14,7 +14,7 @@
   transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
 }
 
-:is(.text-box, .text-area, .select-box, .text-frame):hover:not(:focus-within, :disabled) {
+:is(.text-box, .text-area, .select-box, .text-frame):hover:not(:focus-within, :disabled, :has(:disabled)) {
   border-color: color-mix(in srgb, var(--fg) 22%, var(--line));
 }
 
@@ -28,7 +28,7 @@
   height: 36px;
 }
 
-:is(.text-box, .text-area, .select-box)[aria-invalid='true'] {
+:is(.text-box, .text-area)[aria-invalid='true'] {
   border-color: var(--danger);
 }
 
@@ -56,11 +56,33 @@
 }
 
 .select-box {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+}
+
+.select-box > select {
   appearance: none;
-  padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
+  flex: 1;
+  min-width: 0;
+  padding: 0 30px 0 var(--s3);
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.select-box::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 10px;
+  width: 12px;
+  height: 12px;
+  background: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
 }
 
 .text-frame {
@@ -92,7 +114,12 @@
     outline-offset: 1px;
   }
 
-  .text-frame-input:focus {
+  :is(.text-frame-input, .select-box > select):focus {
     outline: 0;
+  }
+
+  .select-box::after {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }
