@@ -21,8 +21,8 @@ export const useAppearance = current.use
 
 export function useWindowLooks({ appearance, language }: Pick<Settings, 'appearance' | 'language'>) {
   useEffect(() => void applyAppearance(appearance), [appearance])
-  useLanguage()
   useEffect(() => void setLanguage(language), [language])
+  return useLanguage()
 }
 
 export const motionAllowed = (view: Window | null = window) => Boolean(view?.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)

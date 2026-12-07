@@ -4,6 +4,7 @@ import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, 
 import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, pickCommand, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, openAccountMenu, openAccountSettings, dragTo, chipNames } from '../../test/app'
 import { applyAppearance } from './appearance'
+import { setLanguage } from './i18n'
 import type { Summary } from '../../server/api/mail.js'
 import { version } from '../../package.json'
 
@@ -285,6 +286,18 @@ describe('starting', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'General' })).toBeNull())
     runCommand('Notifications')
     expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+  })
+
+  it('shows Settings in the language picked there at once', async () => {
+    await start(inbox())
+    runCommand('Language')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Deutsch' }))
+    try {
+      await act(() => new Promise((r) => setTimeout(r, 0)))
+      expect(screen.getByRole('heading', { name: 'Allgemein' })).toBeInTheDocument()
+    } finally {
+      setLanguage('en')
+    }
   })
 
   it('has you make a folder of your own before coloring one', async () => {
