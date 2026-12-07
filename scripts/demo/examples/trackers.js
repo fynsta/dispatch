@@ -1,7 +1,7 @@
 async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const line = () => $('.images-off')?.textContent.replace(/\s+/g, ' ').trim() ?? 'nothing'
-  const mail = () => $('.mail-frame iframe')?.contentDocument
+  const mail = () => $('iframe.mail')?.contentDocument
   const boxes = () => [...(mail()?.querySelectorAll('img[data-blocked-src]') ?? [])]
   const loaded = () => [...(mail()?.images ?? [])].filter((img) => img.getAttribute('src')?.startsWith('http') && img.complete && img.naturalWidth > 0).length
   const box = (name) => boxes().find((img) => img.getAttribute('data-blocked-src').includes(name))

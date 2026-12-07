@@ -1,4 +1,4 @@
-async ({ sleep, $, say, press, keydown, click, row, typeIn, compose, paletteItems }) => {
+async ({ sleep, until, $, say, press, keydown, click, row, typeIn, paletteItems }) => {
   const seen = []
   const sidebar = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent).join(' | ')
   const radio = (text) => [...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === text)
@@ -47,8 +47,9 @@ async ({ sleep, $, say, press, keydown, click, row, typeIn, compose, paletteItem
   ;[...document.querySelectorAll('.event')].find((e) => e.textContent.includes('Quartalsplanung'))?.click()
   await sleep(1400)
   seen.push(`calendar: ${$('.calendar h1, .calendar-head h2, .calendar-title')?.textContent ?? ''}; ${buttons('.event-detail, .event-panel')}`)
-  await compose()
-  await typeIn(document.activeElement, 'Mittagessen mit Anna morgen 12:30 für 1 Std bei Café Rosa')
+  await press('B', () => keydown(document.body, 'b'))
+  await until('the quick event', () => $('.quick-event input'), 5000)
+  await typeIn($('.quick-event input'),'Mittagessen mit Anna morgen 12:30 für 1 Std bei Café Rosa')
   await sleep(1600)
   seen.push(`quick event: ${$('.quick-event .quick-line-what')?.textContent ?? ''} ${document.activeElement?.closest('.scrim, .palette')?.textContent?.slice(0, 160) ?? ''}`)
   await press('Esc', () => keydown(document.activeElement ?? document.body, 'Escape'))

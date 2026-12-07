@@ -17,7 +17,7 @@
       "minutesAgo": 90
     },
     {
-      "from": "Northwind Coffee <hello@northwind.test.local>",
+      "from": "Northwind Coffee <hello@northwind-coffee.test>",
       "subject": "Autumn roasts are here",
       "text": "Our autumn roasts are here.",
       "html": "<div style='font-family:Georgia,serif;max-width:560px;margin:auto;color:#2b2118'><img src='{web}/banner-Autumn-roasts.svg' width='560' height='180' alt=''><h2 style='margin:18px 0 6px'>Three new roasts for darker mornings</h2><p>Small batches, roasted on Tuesdays and sent the same day.</p><table cellpadding='0' cellspacing='0'><tr><td style='padding-right:20px'><img src='{web}/Ethiopia-Guji.svg' width='260' height='180' alt=''><p><b>Ethiopia Guji</b>, blueberry and cocoa</p></td><td><a href='https://northwind.test.local/shop/huila'><img src='{web}/Colombia-Huila.svg' width='260' height='180' alt=''></a><p><b>Colombia Huila</b>, caramel and plum</p></td></tr></table><p><a href='https://northwind.test.local/shop'>Shop the autumn roasts</a></p><img src='https://northwind.us7.list-manage.com/track/open.php?u=4f2&id=9c1&e=7a0' width='1' height='1' alt=''><img src='{web}/track/open?m=81723' style='display:none' alt=''></div>",
