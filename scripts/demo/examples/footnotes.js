@@ -9,11 +9,11 @@ async ({ sleep, until, $, say, click, pointAt, menu }) => {
   }
   const flashed = () => [...doc().querySelectorAll('.dispatch-arrived')].map((e) => e.id || e.className).join(', ')
 
-  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
+  await until('the inbox', () => $('.list-row'), 10000).catch(() => null)
+  await click($('.section-rail-item[title^="Feeds"]'))
   await until('the feed', () => feedRow('Silver Bulletin'), 10000).catch(() => null)
   await click(feedRow('Silver Bulletin'))
-  await until('the list', () => $('.list .list-row'), 10000).catch(() => null)
-  await click($('.list .list-row'))
+  await click(await until('the post', () => [...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Silver Bulletin')), 10000))
   await until('the footnote', () => doc()?.getElementById('footnote-anchor-1'), 10000).catch(() => null)
   await sleep(800)
   const mark = doc().getElementById('footnote-anchor-1')
@@ -35,7 +35,7 @@ async ({ sleep, until, $, say, click, pointAt, menu }) => {
   seen.push(`after clicking back: scrolled to ${scroller().scrollTop}, flashed ${flashed()}`)
   await say('', 900)
 
-  await say('A right-click on the title opens, opens behind Dispatch, or copies its link')
+  await say('A right-click on the title opens or copies its link')
   const title = $('.title-link')
   await pointAt(title)
   const r = title.getBoundingClientRect()

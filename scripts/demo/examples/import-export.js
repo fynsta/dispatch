@@ -42,16 +42,24 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act }) => {
   })
 
   const downloads = []
+  const blobs = new Map()
+  const blobUrl = URL.createObjectURL
+  URL.createObjectURL = (blob) => {
+    const url = blobUrl(blob)
+    blobs.set(url, blob)
+    return url
+  }
   const clickLink = HTMLAnchorElement.prototype.click
   HTMLAnchorElement.prototype.click = function () {
-    downloads.push(this.href)
+    downloads.push({ response: blobs.has(this.href) ? Promise.resolve(new Response(blobs.get(this.href))) : fetch(this.href), named: this.download })
     return clickLink.call(this)
   }
   const lastFile = async () => {
-    const response = await fetch(downloads.at(-1))
+    const { response: fetched, named } = downloads.at(-1)
+    const response = await fetched
     const text = await response.text()
     const disposition = response.headers.get('content-disposition') ?? ''
-    const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1] ?? /filename="?([^";]+)/.exec(disposition)?.[1] ?? '?')
+    const name = named || decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1] ?? /filename="?([^";]+)/.exec(disposition)?.[1] ?? '?')
     return { name, text, messages: (text.match(/^From MAILER-DAEMON /gm) ?? []).length }
   }
   const palette = async (words) => {
@@ -121,5 +129,6 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, act }) => {
   await say(`Saved “${file.name}”: ${file.messages} messages, read and flagged as they are`, 2800)
   await say('')
   HTMLAnchorElement.prototype.click = clickLink
+  URL.createObjectURL = blobUrl
   return seen
 }

@@ -18,7 +18,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
     await sleep(300)
     await enter()
   }
-  async function menu(name, choice) {
+  async function choose(name, choice) {
     const el = sidebarRow(name)
     await pointAt(el)
     const r = el.getBoundingClientRect()
@@ -40,7 +40,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   seen.push(`after making Clients: ${toast()}; showing ${shown()}`)
 
   await say('A right-click on a folder makes one inside it, and more')
-  await menu('Clients', 'New folder inside…')
+  await choose('Clients', 'New folder inside…')
   await typeIn(input(), 'Northwind', 80)
   await sleep(500)
   await enter()
@@ -65,7 +65,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   seen.push(`after V: ${toast()}; Legal ${visible(sidebarRow('Legal')) ? 'in view' : 'out of view'}`)
 
   await say('Rename it from its menu')
-  await menu('Legal', 'Rename…')
+  await choose('Legal', 'Rename…')
   await sleep(300)
   await typeIn(input(), 'Legal and contracts', 60)
   await sleep(500)
@@ -91,18 +91,11 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   seen.push(`in Legal and contracts: ${[...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')}`)
 
   await say('Deleting asks first, with what goes with it')
-  await menu('Clients', 'Delete…')
+  await choose('Clients', 'Delete…')
   await sleep(1500)
-  seen.push(`asks: ${paletteItems().join(' / ')}`)
-  await say('Keep comes first, so ↵ alone deletes nothing', 1800)
-  await enter()
-  await sleep(800)
-  seen.push(`after ↵: ${folders()}`)
-  await say('Delete, then: ↓ ↵')
-  await menu('Clients', 'Delete…')
-  await sleep(1200)
-  await press('↓', () => keyHere('ArrowDown'))
-  await enter()
+  seen.push(`asks: ${$('.confirm')?.innerText.replace(/\s+/g, ' ')}; focused: ${document.activeElement?.textContent}`)
+  await say('Esc keeps it, ↵ deletes it', 1800)
+  await press('↵', () => document.activeElement.click())
   await sleep(1800)
   seen.push(`after deleting: ${toast()}; sidebar: ${folders()}; showing ${shown()}`)
   await say('Inbox, Sent, Trash and the rest stay as they are', 2200)

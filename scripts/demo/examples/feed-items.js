@@ -3,15 +3,15 @@ async ({ sleep, until, $, say, click, pointAt }) => {
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const doc = () => $('iframe.mail')?.contentDocument
   async function open(name, ready) {
-    await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
+    await click($('.section-rail-item[title^="Feeds"]'))
     await until('the feed', () => feedRow(name), 10000).catch(() => null)
     await click(feedRow(name))
-    await until('the list', () => $('.list .list-row'), 10000).catch(() => null)
-    await click($('.list .list-row'))
+    await click(await until('the post', () => [...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes(name)), 10000))
     await until('the item', () => doc() && ready(doc()), 15000).catch(() => null)
     await sleep(600)
   }
 
+  await until('the inbox', () => $('.list-row'), 10000).catch(() => null)
   await open('Ahead of AI', (d) => d.images.length && [...d.images].every((img) => img.complete))
   const pictures = [...doc().images]
   seen.push(`Substack: ${pictures.map((img) => `${img.naturalWidth}×${img.naturalHeight} from ${img.currentSrc.slice(0, 60)}`).join('; ')}`)

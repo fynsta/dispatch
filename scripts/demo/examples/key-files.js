@@ -1,6 +1,7 @@
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, row, field, top, fileOf, compose, sent }) => {
   const seen = []
-  const note = () => [...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()).join(' / ') || 'nothing'
+  const note = () =>
+    [...[...document.querySelectorAll('.reader [aria-label="Signature and encryption"]')].map((n) => n.textContent.trim()), ...[...document.querySelectorAll('.reader .signed-mark')].map((m) => m.getAttribute('aria-label'))].join(' / ') || 'nothing'
   const lock = () => $('.composer button[aria-label=Encrypted], .composer button[aria-label="Not encrypted"]')?.getAttribute('aria-label')
   const unencryptable = () => $('.composer .unencryptable')?.textContent.trim() ?? 'nothing'
   const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
@@ -17,8 +18,10 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
 
   await say('Mila adds her PGP key, to open mail encrypted to her')
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
-  await click($('#settings-advanced'))
-  await sleep(900)
+  await click(await until('Accounts', () => $('#settings-accounts'), 5000))
+  await click(await until('her account', () => $('.account-row'), 5000))
+  await until('the PGP key', () => $('input[aria-label="Key file"]'), 10000)
+  await sleep(600)
   const pgpKey = $('input[aria-label="Key file"]').closest('.certificate')
   pgpKey.scrollIntoView({ block: 'center', behavior: 'smooth' })
   await sleep(700)

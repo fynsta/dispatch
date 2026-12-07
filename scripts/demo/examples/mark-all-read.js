@@ -7,14 +7,15 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, rightClic
       .join(' | ')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
-  async function menu(el, choice, name) {
+  async function choose(el, choice, name) {
     await rightClick(el)
     await sleep(900)
     seen.push(`menu on ${name}: ${menu().join(', ')}`)
     await click(menuItem(choice))
   }
 
-  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
+  await until('the inbox', () => $('.list-row'), 10000).catch(() => null)
+  await click($('.section-rail-item[title^="Feeds"]'))
   await until('the feeds', () => feedRow('Six Colors'), 10000).catch(() => null)
   seen.push(`feeds: ${tree()}`)
   await say('Today lists what the feeds brought today')
@@ -23,7 +24,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, rightClic
   seen.push(`in Today: ${subjects()}`)
 
   await say('A right-click on a folder marks all of it read')
-  await menu(feedRow('Tech'), 'Mark all read', 'Tech')
+  await choose(feedRow('Tech'), 'Mark all read', 'Tech')
   await sleep(1500)
   seen.push(`after Tech: ${toast()}; ${tree()}`)
   await say('Z takes it back')
@@ -32,7 +33,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, rightClic
   seen.push(`after Z: ${toast()}; ${tree()}`)
 
   await say('So does Today’s, and every feed’s')
-  await menu(feedRow('Today'), 'Mark all read', 'Today')
+  await choose(feedRow('Today'), 'Mark all read', 'Today')
   await sleep(1500)
   seen.push(`after Today: ${toast()}; ${tree()}`)
 
