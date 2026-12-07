@@ -1350,7 +1350,7 @@ describe('sending', () => {
   })
 
   it('says what waits for servers that cannot be reached', async () => {
-    expect((await api('outbox')).body).toEqual({ offline: [], waiting: [] })
+    expect((await api('outbox')).body).toEqual({ offline: [], cutOff: false, waiting: [] })
     expect(await api('outbox/cancel', { id: 'nothing' })).toEqual({ status: 404, body: { error: 'That is done already.' } })
   })
 

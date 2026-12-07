@@ -11,7 +11,6 @@ export default {
   Labels: 'Labels',
   'Manage calendars': 'Kalender verwalten',
   Settings: 'Einstellungen',
-  'Offline. Your changes wait until it’s back.': 'Offline. Deine Änderungen warten, bis es wieder da ist.',
   'Catching up on what you did offline.': 'Holt nach, was du offline getan hast.',
   'All feeds': 'Alle Feeds',
   Today: 'Heute',

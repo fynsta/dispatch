@@ -11,6 +11,7 @@ import * as templates from '../mail/templates.ts'
 import { t } from '../text/words.ts'
 import { deleteDrafts, newestCopy, saveDraft, sendNow, undeleteDrafts } from '../mail/outgoing.ts'
 import { refusal } from '../refusal.ts'
+import { mailCutOff } from '../net/reach.ts'
 import { identitiesByAccount, misfit, needsTime, type Context } from './shared.ts'
 import { defaultSendingAccountOf } from '../accounts/sending.ts'
 import { senderNamed } from '../system/dispatchLinks.ts'
@@ -135,5 +136,5 @@ export function composeRoutes(app: App, { broadcast }: Context) {
     res.json({})
   })
 
-  app.post('/api/outbox/retry', async (req, res) => res.json({ offline: await outbox.retryNow() }))
+  app.post('/api/outbox/retry', async (req, res) => res.json({ offline: await outbox.retryNow(), cutOff: mailCutOff() }))
 }

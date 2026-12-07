@@ -29,9 +29,16 @@ describe('the window bar’s status', () => {
 
   it('says an account is offline before anything else', async () => {
     const server = withEvent()
-    server.outbox = { offline: [me.id], waiting: [] }
+    server.outbox = { offline: [me.id], cutOff: false, waiting: [] }
     await start(server)
     expect(await bar().findByRole('button', { name: 'Offline' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Design review/ })).toBeNull()
+  })
+
+  it('says what to do when the network lets no mail through', async () => {
+    const server = withEvent()
+    server.outbox = { offline: [me.id], cutOff: true, waiting: [] }
+    await start(server)
+    expect(await bar().findByRole('button', { name: 'Mail can’t get through' })).toHaveAccessibleDescription('Mail can’t get through on this network. Turn on a VPN or use another network.')
   })
 })

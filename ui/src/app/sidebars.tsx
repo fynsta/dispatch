@@ -176,6 +176,7 @@ function mailSide(scope: SidebarScope) {
       folders={folders}
       unread={unread}
       offline={outbox.offline}
+      cutOff={outbox.cutOff}
       waiting={waitingAccounts()}
       onOffline={showWaiting}
       drafts={draftCounts}

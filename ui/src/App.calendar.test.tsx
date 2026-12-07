@@ -173,7 +173,7 @@ describe('the calendar’s sidebar', () => {
   it('tries mail and calendars again from either section’s menu', async () => {
     const server = withCalendar()
     server.calendars[0].error = 'Could not reach it'
-    server.outbox = { offline: ['a1'], waiting: [] }
+    server.outbox = { offline: ['a1'], cutOff: false, waiting: [] }
     await start(server)
     await waitFor(() => expect(railItem(/^Calendar/)).toHaveAccessibleName(/could not be fetched/))
     fireEvent.contextMenu(railItem(/^Calendar/), { clientX: 10, clientY: 80 })

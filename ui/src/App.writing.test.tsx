@@ -990,7 +990,7 @@ describe('templates', () => {
 describe('offline', () => {
   function offline() {
     const server = inbox()
-    server.outbox = { offline: ['a1'], waiting: [{ id: 'w1', accountId: 'a1', place: 'me@example.com', what: 'Archive “Autumn sale”' }] }
+    server.outbox = { offline: ['a1'], cutOff: false, waiting: [{ id: 'w1', accountId: 'a1', place: 'me@example.com', what: 'Archive “Autumn sale”' }] }
     return server
   }
   const sign = () => within(sidebar()!).getByRole('button', { name: /^Offline/ })
@@ -1045,7 +1045,7 @@ describe('offline', () => {
     const server = await start()
     await waitFor(() => expect(server.requests('GET outbox')).toHaveLength(1))
     expect(within(sidebar()!).queryByRole('button', { name: /^Offline/ })).toBeNull()
-    server.outbox = { offline: ['a1'], waiting: [] }
+    server.outbox = { offline: ['a1'], cutOff: false, waiting: [] }
     emit({ type: 'outbox' })
     await waitFor(() => expect(sign()).toHaveAccessibleName('Offline. Your changes wait until it’s back.'))
   })

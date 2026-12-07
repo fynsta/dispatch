@@ -96,7 +96,7 @@ export class FakeServer {
   handed: Call[] = []
   reminders: Reminder[] = []
   muted: Muted[] = []
-  outbox: Outbox = { offline: [], waiting: [] }
+  outbox: Outbox = { offline: [], cutOff: false, waiting: [] }
   settings: Settings = {}
   desktop: Partial<Desktop> = { quickLook: false, mailApp: null, login: null }
   templates: Template[] = []

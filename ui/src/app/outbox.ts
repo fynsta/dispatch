@@ -7,7 +7,11 @@ import type { Outbox } from '../../../server/api/compose.js'
 import type { Reminder, Scheduled } from '../../../server/api/later.js'
 import { describe } from '../times'
 
-export const addressed = ({ subject, to }: { subject?: string | null; to: string }) => ({ subject: subjectOf(subject), to: to.replace(/[\s,]+$/, '') })
+export const offlineLabel = (cutOff: boolean) => (cutOff ? t('Mail can’t get through') : t('Offline'))
+
+export const offlineHint = (cutOff: boolean) => (cutOff ? t('Mail can’t get through on this network. Turn on a VPN or use another network.') : t('Offline. Your changes wait until it’s back.'))
+
+export const addressed =({ subject, to }: { subject?: string | null; to: string }) => ({ subject: subjectOf(subject), to: to.replace(/[\s,]+$/, '') })
 
 export function outboxActions({
   accountOf,
@@ -60,7 +64,7 @@ export function outboxActions({
     notify(t('Trying again…'), false)
     const waited = outbox.waiting.length > 0
     call('POST /api/outbox/retry')
-      .then(({ offline }) => (offline.length ? notify(t('{accounts} still can’t be reached.', { accounts: offline.map(emailOf).join(', ') })) : !waited && notify(t('Back online'))))
+      .then(({ offline, cutOff }) => (offline.length ? notify(cutOff ? offlineHint(true) : t('{accounts} still can’t be reached.', { accounts: offline.map(emailOf).join(', ') })) : !waited && notify(t('Back online'))))
       .catch((e) => notify(e.message))
       .finally(() => (refreshOutbox(), refreshScheduled()))
   }

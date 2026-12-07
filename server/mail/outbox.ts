@@ -106,7 +106,7 @@ onWaiting(() => changed())
 
 export function list(): Outbox {
   const mail = waiting.all().map(({ action: a }) => ({ id: a.id, accountId: a.accountId, place: findAccount(a.accountId)?.email ?? a.accountId, what: describe(a), ...(a.wake && { wakes: true }) }))
-  return { offline: reach.downList(), waiting: [...mail, ...waitingEverywhere().map(({ line, ...listed }) => listed)] }
+  return { offline: reach.downList(), cutOff: reach.mailCutOff(), waiting: [...mail, ...waitingEverywhere().map(({ line, ...listed }) => listed)] }
 }
 
 export const callOff = async (id: string) => Boolean(cancel(id)) || (await callOffAnywhere(id))
@@ -449,9 +449,14 @@ export function flush(accountId: string): Promise<number> {
   })
 }
 
+let cutOff = false
+
 function probe() {
   if (!database()) return
   for (const account of offline()) retry(account).catch(() => {})
+  if (reach.mailCutOff() === cutOff) return
+  cutOff = !cutOff
+  changed()
 }
 
 export async function retryNow() {

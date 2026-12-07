@@ -177,7 +177,7 @@ describe('while the server answers', () => {
     expect(changes.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
     expect(changes.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { path: 'Archive' })
     expect(inFolder('Archive').map((m) => m.uid)).toEqual([20])
-    expect(outbox.list()).toEqual({ offline: [], waiting: [] })
+    expect(outbox.list()).toEqual({ offline: [], cutOff: false, waiting: [] })
     expect(notices()).toEqual([])
   })
 
@@ -212,7 +212,7 @@ describe('while the server answers', () => {
     vi.mocked(changes.uidFor).mockRejectedValueOnce(offline())
     await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
     await done()
-    expect(outbox.list()).toEqual({ offline: [], waiting: [] })
+    expect(outbox.list()).toEqual({ offline: [], cutOff: false, waiting: [] })
     expect(notices()).toEqual([])
     expect(inFolder('Archive')).toEqual([])
     await done()
@@ -304,6 +304,7 @@ describe('while it cannot be reached', () => {
     expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(true)
     expect(outbox.list()).toEqual({
       offline: [account.id],
+      cutOff: false,
       waiting: [
         { id: expect.any(String), accountId: account.id, place: account.email, what: 'Mark “Lunch on Friday” read' },
         { id: expect.any(String), accountId: account.id, place: account.email, what: 'Star “Invoice”' },
@@ -524,7 +525,7 @@ describe('once the server answers again', () => {
     expect(changes.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
     expect(changes.setFlag).toHaveBeenNthCalledWith(2, account, 'Archive', [41], '\\Flagged', true)
     expect(inFolder('Archive').map((m) => m.uid)).toEqual([41])
-    expect(outbox.list()).toEqual({ offline: [], waiting: [] })
+    expect(outbox.list()).toEqual({ offline: [], cutOff: false, waiting: [] })
     expect(notices().at(-1)).toBe('me@example.com is back.')
     expect(events).toContainEqual({ type: 'mail', accountId: account.id })
   })

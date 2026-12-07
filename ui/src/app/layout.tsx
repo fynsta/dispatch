@@ -122,6 +122,7 @@ function windowBar(scope: AppLayoutScope) {
       <div className="window-bar-end">
         <StatusChip
           offline={scope.data.outbox.offline.length > 0}
+          cutOff={scope.data.outbox.cutOff}
           sending={scope.composer.sending}
           events={scope.calendar.calendarOn && scope.section !== 'calendar'}
           version={scope.calendar.calendarVersion}

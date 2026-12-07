@@ -5,6 +5,7 @@ import { browse } from '../browser'
 import { useCalled } from '../useCalled'
 import { useEvent } from '../calendar/openEvent'
 import { useNow } from '../useNow'
+import { offlineHint, offlineLabel } from './outbox'
 import { msOf } from '../../../server/text/dates.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
@@ -17,8 +18,9 @@ export function nextEvent(occurrences: Occurrence[], now: Date): Occurrence | nu
   return coming.sort((a, b) => msOf(a.start) - msOf(b.start))[0] ?? null
 }
 
-export function StatusChip({ offline, sending, events, version, onOffline, onEvent }: {
+export function StatusChip({ offline, cutOff, sending, events, version, onOffline, onEvent }: {
   offline: boolean
+  cutOff: boolean
   sending: boolean
   events: boolean
   version: number
@@ -34,9 +36,9 @@ export function StatusChip({ offline, sending, events, version, onOffline, onEve
 
   if (offline)
     return (
-      <button className="window-bar-status" onClick={onOffline}>
+      <button className="window-bar-status" title={offlineHint(cutOff)} onClick={onOffline}>
         <CloudOff size={14} />
-        {t('Offline')}
+        {offlineLabel(cutOff)}
       </button>
     )
   if (sending)

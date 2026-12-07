@@ -73,18 +73,28 @@ export function missed(accountId: string, error: unknown, from: number) {
   if (unreachable(error) && !sleptSince(from)) wentDown(accountId)
 }
 
-let connectedToTheWeb = 0
+let answeredFromTheWeb = 0
+let webAnswers = false
 const QUIET = 5 * 60_000
 
-// Node tells here of every connection this process opens, fetch's, IMAP's and SMTP's alike.
+const onTheWeb = (socket: Socket) => Boolean(socket.remoteAddress && !isPrivate(socket.remoteAddress, socket.remoteFamily ?? ''))
+
+// Node tells here of every connection this process opens, fetch's, IMAP's and SMTP's alike. Some networks let a connection open and reset it at the TLS handshake.
 subscribe('net.client.socket', (message) => {
   const { socket } = message as { socket: Socket }
-  socket.once('connect', () => {
-    if (socket.remoteAddress && !isPrivate(socket.remoteAddress, socket.remoteFamily ?? '')) connectedToTheWeb = Date.now()
+  let connected = false
+  socket.once('connect', () => (connected = true))
+  socket.once('secureConnect', () => {
+    if (!onTheWeb(socket)) return
+    answeredFromTheWeb = Date.now()
+    webAnswers = true
   })
+  socket.once('close', (hadError: boolean) => hadError && !connected && (webAnswers = false))
 })
 
-export const nobodysFault = (error: unknown, from: number) => sleptSince(from) || (unreachable(error) && Date.now() - connectedToTheWeb > QUIET)
+export const nobodysFault = (error: unknown, from: number) => sleptSince(from) || (unreachable(error) && Date.now() - answeredFromTheWeb > QUIET)
+
+export const mailCutOff = () => down.size > 0 && webAnswers
 
 export function cameBack(accountId: string) {
   if (!down.delete(accountId)) return
@@ -93,5 +103,6 @@ export function cameBack(accountId: string) {
 
 export function reset() {
   down.clear()
-  connectedToTheWeb = 0
+  answeredFromTheWeb = 0
+  webAnswers = false
 }

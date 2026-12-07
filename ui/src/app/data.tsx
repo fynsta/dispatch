@@ -102,7 +102,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [keptDrafts, setKeptDrafts] = useState<KeptDraft[]>([])
-  const [outbox, setOutbox] = useState<Outbox>({ offline: [], waiting: [] })
+  const [outbox, setOutbox] = useState<Outbox>({ offline: [], cutOff: false, waiting: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
   const [identities, setIdentities] = useState<Record<string, Identity[]>>({})

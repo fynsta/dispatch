@@ -5,6 +5,7 @@ import { dueTasks, late } from '../tasks/tasks'
 import type { AppScope } from './scope'
 import type { Badge } from '../components/Rail'
 import { totalOf } from '../mail/searches'
+import { offlineLabel } from './outbox'
 import type { SectionId } from '../../../server/sections.ts'
 
 export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar' | 'outboxOps'>): Partial<Record<SectionId, Badge>> {
@@ -25,7 +26,7 @@ export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar
     badges.mail = {
       ...(unreadMail && { count: unreadMail }),
       ...(mailOffline && { trouble: CloudOff, fix: tryAgain }),
-      label: [unreadMail ? tn(unreadMail, '{n} unread', '{n} unread') : '', mailOffline ? t('Offline') : ''].filter(Boolean).join(' · '),
+      label: [unreadMail ? tn(unreadMail, '{n} unread', '{n} unread') : '', mailOffline ? offlineLabel(outbox.cutOff) : ''].filter(Boolean).join(' · '),
     }
   const due = dueTasks(tasks)
   if (due.length) badges.tasks = { count: due.length, alert: due.some((task) => late(task)), label: tn(due.length, '{n} due today or overdue', '{n} due today or overdue') }

@@ -59,11 +59,11 @@ export type TemplateInfo = Omit<Template, 'attachments'> & { attachments: Omit<A
 /** A draft kept on this Mac that Drafts hasn't accepted yet, with the error if it refused it (server/mail/kept.ts). */
 export type KeptDraft = { id: string; accountId: string; to: string; subject: string; at: string; error: string | null }
 /**
- * The unreachable accounts, and what is queued for their mail until they are back, oldest first. `wakes`: a snoozed
- * conversation returning, which can't be cancelled.
+ * The unreachable accounts, and what waits for a server until it is back, oldest first: `place` is whom it waits for,
+ * `accountId` the account where it is one, `wakes` a snoozed conversation returning, which can't be cancelled.
+ * `cutOff`: the web answers while those accounts' servers don't, as on a network that lets no mail through.
  */
-/** Accounts offline, and what waits for a server: `place` is whom it waits for, `accountId` the account where it is one. */
-export type Outbox = { offline: string[]; waiting: { id: string; accountId?: string; place: string; what: string; wakes?: boolean }[] }
+export type Outbox = { offline: string[]; cutOff: boolean; waiting: { id: string; accountId?: string; place: string; what: string; wakes?: boolean }[] }
 
 /**
  * A linked document that some recipients (`people`) may not be able to open, or null where no account can see who may;
@@ -108,6 +108,6 @@ export type Routes = {
   'GET /api/outbox': { answer: Outbox }
   'POST /api/outbox/cancel': { body: { id: string }; answer: {} }
   // `offline`: the accounts whose servers still don't answer.
-  'POST /api/outbox/retry': { answer: { offline: string[] } }
+  'POST /api/outbox/retry': { answer: Pick<Outbox, 'offline' | 'cutOff'> }
 }
 export type App = AppOf<Routes>

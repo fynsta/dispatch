@@ -3,6 +3,7 @@ import { Bookmark, Check, Clock, CloudOff,FileText, Folder as FolderIcon, Folder
 import { Fragment, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { AccountMark } from '../components/AccountMark'
 import type { View } from '../app/view'
+import { offlineHint } from '../app/outbox'
 import { openHereOrInWindow, windowItem } from '../app/windows'
 import { accountName } from '../../../server/accounts/names.ts'
 import { shownColor } from '../../../server/mail/foldercolors.ts'
@@ -51,6 +52,7 @@ type Props = {
   drafts?: Record<string, number>
   sharedUnread?: Record<string, Record<string, number>>
   offline: string[]
+  cutOff: boolean
   waiting: string[]
   onOffline: (accountId: string) => void
   view: View
@@ -93,6 +95,7 @@ export function Sidebar({
   drafts = {},
   sharedUnread = {},
   offline,
+  cutOff,
   waiting,
   onOffline,
   view,
@@ -249,7 +252,7 @@ export function Sidebar({
         count={unread[a.id]}
         title={a.label ? a.email : undefined}
         head={{ ...moving.head, onContextMenu: (e) => open(e, accountMenu(a.id)) }}
-        actions={(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
+        actions={(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} cutOff={cutOff} onClick={() => onOffline(a.id)} />}
       >
         {folderRows(a)}
         {providerOf(a).labels === 'categories' && Boolean(labels[a.id]?.length) && (
@@ -309,8 +312,8 @@ function sharedTitle(f: Folder) {
   return mayIn(f, 'move') ? whose : `${whose} · ${t('Read only')}`
 }
 
-function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => void }) {
-  const title = offline ? t('Offline. Your changes wait until it’s back.') : t('Catching up on what you did offline.')
+function OfflineSign({ offline, cutOff, onClick }: { offline: boolean; cutOff: boolean; onClick: () => void }) {
+  const title = offline ? offlineHint(cutOff) : t('Catching up on what you did offline.')
   return (
     <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
       {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}

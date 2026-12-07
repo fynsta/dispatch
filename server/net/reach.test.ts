@@ -1,8 +1,8 @@
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { connectTo } from '../../test/connections.ts'
-import { cameBack, isDown, missed, nobodysFault, refusedForNow, reset } from './reach.ts'
+import { connectTo, failToConnect, resetOnHandshake } from '../../test/connections.ts'
+import { cameBack, isDown, mailCutOff, missed, nobodysFault, refusedForNow, reset } from './reach.ts'
 
 describe('refusedForNow', () => {
   it('holds what any server says it can’t do just now', () => {
@@ -66,5 +66,31 @@ describe('nobodysFault', () => {
   it('takes no failure as an answer', () => {
     expect(nobodysFault(Object.assign(new Error('Not Found'), { status: 404 }), Date.now())).toBe(false)
     expect(nobodysFault(unreached, Date.now())).toBe(true)
+  })
+
+  it('takes a connection reset before its handshake as no answer', () => {
+    resetOnHandshake('142.250.1.108')
+    expect(nobodysFault(unreached, Date.now())).toBe(true)
+  })
+})
+
+describe('mailCutOff', () => {
+  const cutOff = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+
+  it('tells a network that lets the web through but not mail', () => {
+    connectTo('93.184.215.14')
+    expect(mailCutOff()).toBe(false)
+    resetOnHandshake('142.250.1.108')
+    missed('acc', cutOff, Date.now())
+    expect(mailCutOff()).toBe(true)
+  })
+
+  it('takes the web failing since as offline', () => {
+    connectTo('93.184.215.14')
+    missed('acc', cutOff, Date.now())
+    failToConnect()
+    expect(mailCutOff()).toBe(false)
+    connectTo('93.184.215.14')
+    expect(mailCutOff()).toBe(true)
   })
 })
