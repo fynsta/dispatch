@@ -18,18 +18,7 @@
 
 .availability-calendar select {
   height: 32px;
-  padding: 0 var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  outline: 0;
-}
-
-.availability-calendar select:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  padding-block: 0;
 }
 
 .availability-days {

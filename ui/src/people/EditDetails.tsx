@@ -14,6 +14,7 @@ import {
 } from '../../../server/contacts/details.ts'
 import { t } from '../i18n'
 import { Action } from '../components/Action'
+import { Select } from '../components/Select'
 import { monthName } from '../times'
 
 type DetailsDraft = Omit<ContactDetails, 'birthday'> & { birthday: { day: string; month: string; year: string } }
@@ -59,13 +60,13 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
         <span>{t('Phone numbers')}</span>
         {draft.phones.map((p, i) => (
           <div key={i} className="contact-details-row">
-            <select aria-label={t('Kind')} value={p.kind} onChange={(e) => set({ phones: at(draft.phones, i, { ...p, kind: e.target.value as Phone['kind'] }) })}>
+            <Select aria-label={t('Kind')} value={p.kind} onChange={(e) => set({ phones: at(draft.phones, i, { ...p, kind: e.target.value as Phone['kind'] }) })}>
               {PHONE_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {t(KIND_NAMES[k])}
                 </option>
               ))}
-            </select>
+            </Select>
             <input type="tel" value={p.value} aria-label={t('Phone number')} autoFocus={added === `phone ${i}`} onChange={(e) => set({ phones: at(draft.phones, i, { ...p, value: e.target.value }) })} />
             {remove(t('Remove this number'), () => set({ phones: draft.phones.filter((_, j) => j !== i) }))}
           </div>
@@ -80,13 +81,13 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
           return (
             <div key={i} className="contact-details-place">
               <div className="contact-details-row">
-                <select aria-label={t('Kind')} value={p.kind} onChange={(e) => change({ kind: e.target.value as Place['kind'] })}>
+                <Select aria-label={t('Kind')} value={p.kind} onChange={(e) => change({ kind: e.target.value as Place['kind'] })}>
                   {PLACE_KINDS.map((k) => (
                     <option key={k} value={k}>
                       {t(KIND_NAMES[k])}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <span className="contact-details-gap" />
                 {remove(t('Remove this postal address'), () => set({ places: draft.places.filter((_, j) => j !== i) }))}
               </div>
@@ -116,14 +117,14 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
             aria-label={t('Day')}
             onChange={(e) => set({ birthday: { ...draft.birthday, day: e.target.value.replace(/\D/g, '').slice(0, 2) } })}
           />
-          <select aria-label={t('Month')} value={draft.birthday.month} onChange={(e) => set({ birthday: { ...draft.birthday, month: e.target.value } })}>
+          <Select aria-label={t('Month')} value={draft.birthday.month} onChange={(e) => set({ birthday: { ...draft.birthday, month: e.target.value } })}>
             <option value="">{t('Month')}</option>
             {months.map((name, i) => (
               <option key={name} value={String(i + 1)}>
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
           <input
             className="contact-details-short"
             inputMode="numeric"

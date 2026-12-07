@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { Select } from './Select'
 import { useMeasured } from '../useMeasured'
 
 const asMenu = (options: [unknown, string][]) => options.length > 5 || options.reduce((n, [, text]) => n + text.length, 0) > 44
@@ -22,13 +23,13 @@ export function Choice<T extends string | number>({ label, value, options, onCha
     <Labelled label={label} className="stacked inline">
       {(id) =>
         asMenu(options) ? (
-          <select aria-labelledby={id} value={options.findIndex(([option]) => option === value)} onChange={(e) => onChange(options[Number(e.target.value)][0])}>
+          <Select aria-labelledby={id} value={options.findIndex(([option]) => option === value)} onChange={(e) => onChange(options[Number(e.target.value)][0])}>
             {options.map(([option, text], i) => (
               <option key={option} value={i}>
                 {text}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <ChoiceButtons labelledBy={id} value={value} options={options} onChange={onChange} />
         )

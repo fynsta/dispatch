@@ -7,6 +7,7 @@ import { useWork } from '../useWork'
 import { Action } from '../components/Action'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { DatePicker } from '../components/DatePicker'
+import { Select } from '../components/Select'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 import { folderName } from '../mail/folders'
@@ -236,14 +237,14 @@ function ForwardField({ value, forwardsTo, onChange }: { value: string; forwards
     <label className="stacked">
       <span>{t('Forward it to')}</span>
       {forwardsTo ? (
-        <select value={value} onChange={(e) => onChange(e.target.value || undefined)}>
+        <Select value={value} onChange={(e) => onChange(e.target.value || undefined)}>
           <option value="">{t('Don’t forward it')}</option>
           {forwardsTo.map((address) => (
             <option key={address} value={address}>
               {address}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
         <input type="email" value={value} onChange={(e) => onChange(e.target.value || undefined)} placeholder={t('phone@example.com')} spellCheck={false} />
       )}
@@ -288,19 +289,19 @@ function FilterForm({ draft, can, targets, busy, label, onChange, onSave, onCanc
       {then.includes('folder') && (
         <label className="stacked">
           <span>{t('Move it to')}</span>
-          <select value={draft.then.folder ?? ''} onChange={(e) => setThen({ folder: e.target.value || undefined })} disabled={draft.then.trash}>
+          <Select value={draft.then.folder ?? ''} onChange={(e) => setThen({ folder: e.target.value || undefined })} disabled={draft.then.trash}>
             <option value="">{t('Leave it where it is')}</option>
             {places}
-          </select>
+          </Select>
         </label>
       )}
       {then.includes('label') && (
         <label className="stacked">
           <span>{t('Label it')}</span>
-          <select value={draft.then.label ?? ''} onChange={(e) => setThen({ label: e.target.value || undefined })} disabled={Boolean(draft.then.folder || draft.then.trash)}>
+          <Select value={draft.then.label ?? ''} onChange={(e) => setThen({ label: e.target.value || undefined })} disabled={Boolean(draft.then.folder || draft.then.trash)}>
             <option value="">{t('No label')}</option>
             {places}
-          </select>
+          </Select>
         </label>
       )}
       {THEN_CHECKS.filter((c) => then.includes(c.key)).map((c) => (
@@ -466,14 +467,14 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
       {searches.length > 0 && (
         <label className="stacked">
           <span>{t('Start from a saved search')}</span>
-          <select value={searches.find((s) => s.query === start)?.id ?? ''} onChange={(e) => startFrom(searches.find((s) => s.id === e.target.value)?.query ?? '')}>
+          <Select value={searches.find((s) => s.query === start)?.id ?? ''} onChange={(e) => startFrom(searches.find((s) => s.id === e.target.value)?.query ?? '')}>
             <option value="">{start && !searches.some((s) => s.query === start) ? t('The search “{query}”', { query: start }) : t('None')}</option>
             {searches.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       {start && (

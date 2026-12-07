@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { accountName } from '../../../server/accounts/names.ts'
 import { CloseButton, Dialog } from '../components/Dialog'
+import { Select } from '../components/Select'
 import { ContactForm, type ContactFields } from './ContactForm'
 import { t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
@@ -32,13 +33,13 @@ export function NewContactSheet({ places, onSave, onManage, onClose }: {
         {places.length > 1 && (
           <label className="stacked">
             <span>{t('Save to')}</span>
-            <select className="new-contact-place" value={where} onChange={(e) => setWhere(e.target.value)}>
+            <Select className="new-contact-place" value={where} onChange={(e) => setWhere(e.target.value)}>
               {places.map((p) => (
                 <option key={placeKey(p)} value={placeKey(p)}>
                   {'email' in p ? accountName(p) : p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         {!places.length && (

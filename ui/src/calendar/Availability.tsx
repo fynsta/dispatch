@@ -10,6 +10,7 @@ import { t } from '../i18n'
 import { clockSpan, dayText, keptDay, lengthText, type Span } from '../times'
 import { ChoiceButtons, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
+import { Select } from '../components/Select'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import { addDays, dayKey, minutesOfWall, onDay } from '../../../server/text/dates.ts'
@@ -94,13 +95,13 @@ export function Availability({
       {calendars.length > 1 && (
         <label className="availability-calendar">
           <span>{t('Booked in')}</span>
-          <select value={calendar ?? ''} onChange={(e) => setCalendar(e.target.value)}>
+          <Select value={calendar ?? ''} onChange={(e) => setCalendar(e.target.value)}>
             {calendars.map((c) => (
               <option key={c.id} value={c.id}>
                 {calendarName(c, accounts)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <div className="availability-days" aria-busy={!times || undefined}>

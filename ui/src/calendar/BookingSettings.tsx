@@ -7,6 +7,7 @@ import { useCalled } from '../useCalled'
 import { Action } from '../components/Action'
 import { CardEmpty, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
+import { Select } from '../components/Select'
 import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
 import { useWeekStart } from '../weekStart'
@@ -196,13 +197,13 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
           <>
             <label className="stacked">
               <span>{t('Calendar')}</span>
-              <select value={s.bookedIn ?? ''} onChange={(e) => save({ bookedIn: e.target.value })}>
+              <Select value={s.bookedIn ?? ''} onChange={(e) => save({ bookedIn: e.target.value })}>
                 {writable.map((c) => (
                   <option key={c.id} value={c.id}>
                     {calendarName(c, accounts)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="stacked">
               <span>{t('Title')}</span>

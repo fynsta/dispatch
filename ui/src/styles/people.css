@@ -369,7 +369,7 @@
   margin-bottom: var(--s1);
 }
 
-.contact-details-row > :is(input, select),
+.contact-details-row > input,
 .contact-details-place textarea,
 .contact-edit label.stacked textarea {
   flex: 1;
@@ -383,13 +383,14 @@
 
 .contact-details-row > select {
   flex: none;
+  padding-left: var(--s2);
 }
 
 .contact-details-row > .contact-details-short {
   flex: 0 0 5.5em;
 }
 
-.contact-details-row > :is(input, select):focus,
+.contact-details-row > input:focus,
 .contact-details-place textarea:focus,
 .contact-edit label.stacked textarea:focus {
   border-color: var(--accent);

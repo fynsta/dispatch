@@ -287,10 +287,7 @@
 
 .mailbox select {
   width: 100%;
-  padding: 10px var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
+  padding-block: 10px;
 }
 
 .mailbox .wide {
