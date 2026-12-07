@@ -13,9 +13,10 @@ import type { TaskMail } from './tasks.js'
 /**
  * `reminders`: how many reminders before the start its provider keeps (reminders.ts `keptBy`); every one when absent.
  * `main`: its account's default calendar, where events from that account's mail go.
+ * `named`: its name was given in Dispatch.
  * `birthdays`: a Birthdays calendar Dispatch makes from contacts.
  */
-export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string; main?: boolean; birthdays?: true }
+export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string; main?: boolean; named?: true; birthdays?: true }
 /** One occurrence of an event, as the views list it. */
 export type Occurrence = {
   id: string

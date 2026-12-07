@@ -13,11 +13,11 @@ import { classes } from '../classes'
 
 export const whenAndWhere = (o: Span & { location?: string | null }) => [spanText(o), o.location].filter(Boolean).join(' · ')
 
-export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main'>, accounts: Account[]) {
+export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name' | 'main' | 'named'>, accounts: Account[]) {
   const account = accounts.find((a) => a.id === calendar.source)
   if (!account) return calendar.name
   const owner = accountName(account)
-  return calendar.main ? owner : `${owner} · ${calendar.name}`
+  return calendar.main && !calendar.named ? owner : `${owner} · ${calendar.name}`
 }
 
 export const eventStyle = (color: string, calendar?: string): CSSProperties => ({ '--event': color, ...(calendar && calendar !== color && { '--calendar': calendar }) }) as CSSProperties

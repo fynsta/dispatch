@@ -25,6 +25,10 @@ describe('a calendar’s name beside other accounts’', () => {
     expect(calendarName({ source: 'work', name: 'ana@example.com', main: true }, accounts)).toBe('Work')
   })
 
+  it('names its default calendar as renamed in Dispatch', () => {
+    expect(calendarName({ source: 'work', name: 'Family', main: true, named: true }, accounts)).toBe('Work · Family')
+  })
+
   it('names the account and the calendar for any other', () => {
     expect(calendarName({ source: 'work', name: 'Team' }, accounts)).toBe('Work · Team')
     expect(calendarName({ source: 'subscription', name: 'Holidays' }, accounts)).toBe('Holidays')

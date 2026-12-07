@@ -79,6 +79,7 @@ export function list(): CalendarInfo[] {
         id: c.id,
         source: c.source,
         name: names[c.id] || c.name,
+        ...(names[c.id] && { named: true as const }),
         color: colors[c.id] ?? c.color ?? null,
         writable: Boolean(c.writable && writer),
         main: Boolean(c.main),

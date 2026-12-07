@@ -224,12 +224,14 @@ describe('choices', () => {
     const { id } = await calendars.subscribe(`${base}/team.ics`)
     expect(calendars.update(id, { name: ' Work ', color: '#ff0000', hidden: true })).toMatchObject({
       name: 'Work',
+      named: true,
       color: '#ff0000',
       hidden: true,
     })
     expect(calendars.between(soon, soon + 24 * HOUR)).toEqual([])
     expect(summaries(calendars.between(soon, soon + 24 * HOUR, { hidden: true }))).toEqual(['Lunch'])
-    expect(calendars.update(id, { name: '', color: null, hidden: false })).toMatchObject({
+    expect(calendars.update(id, { name: '', color: null, hidden: false })).not.toHaveProperty('named')
+    expect(calendars.update(id, {})).toMatchObject({
       name: 'Team',
       color: '#1badf8',
       hidden: false,
