@@ -9,7 +9,7 @@ export function extensionsRoutes(app: App) {
   app.get('/api/extensions/:id/main.js', (req, res) => {
     const path = scriptOf(req.params.id)
     if (!path) throw refusal(404, t('No such extension is on.'))
-    res.type('text/javascript').set('cache-control', 'no-store').sendFile(path)
+    res.type('text/javascript').set('cache-control', 'no-store').sendFile(path, { dotfiles: 'allow' })
   })
 
   app.get('/api/extensions/:id/data', (req, res) => res.json({ data: dataOf(req.params.id) }))
