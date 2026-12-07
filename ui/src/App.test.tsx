@@ -1165,6 +1165,24 @@ describe('account settings', () => {
     expect(server.requests('POST settings')).toHaveLength(0)
   })
 
+  it('opens the encrypted mail being read once a key for it is added', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { text: '', security: { encrypted: { ok: false, problem: 'It was encrypted for a key that isn’t in Dispatch.' } } })
+    server.on('GET accounts/a1/pgp', () => null)
+    server.on('POST accounts/a1/pgp', () => {
+      server.bodies.set('<numbers@test>', { text: 'The numbers are in.', security: { encrypted: { ok: true } } })
+      return { fingerprint: '0123456789ABCDEF0123456789ABCDEF01234567', addresses: ['me@example.com'], name: 'Me', created: '2026-10-22T10:00:00.000Z', expires: null, sign: true }
+    })
+    await start(server)
+    fireEvent.click(rows().find((r) => r.textContent?.includes('Quarterly numbers'))!)
+    expect(await screen.findByText(/Dispatch can’t open it/)).toBeInTheDocument()
+    openAccountSettings('me@example.com')
+    fireEvent.click(await screen.findByRole('button', { name: 'Make a key' }))
+    await waitFor(() => expect(server.requests('POST accounts/a1/pgp')).toHaveLength(1))
+    press('Escape')
+    expect(await screen.findByText('The numbers are in.')).toBeInTheDocument()
+  })
+
   it('opens from the palette, which asks for which account next', async () => {
     await start(twoAccounts())
     runCommand('Account settings')

@@ -250,7 +250,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { tasks, people, calendar, booking } = scope
   const { templates, refreshTemplates, setTemplates } = scope.composer
   const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
-  const { settings, desktop, setSettings, saveSettings, identities, bodies, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
+  const { settings, desktop, setSettings, saveSettings, identities, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
   const { overlay, setOverlay, openSettings } = scope.screen
   const { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection } = scope.settingsOps
   const { refresh } = scope.list
@@ -276,7 +276,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
               onChanged={refreshAccounts}
-              onCertificate={() => (bodies.outdateSecured(), refreshAccounts())}
+              onCertificate={() => (scope.recheckSafety(), refreshAccounts())}
             />
           )}
           {overlay.section === 'calendars' && <SectionHeading title={t('Calendar')} section="calendar" settings={settings} onTurn={turnSection} />}
@@ -422,5 +422,5 @@ type AppOverlaysScope =Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
   | 'calendar' | 'tasks' | 'people' | 'booking' | 'extensions' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
-  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'sendAndDone' | 'sections' | 'foundWhileTyping'
+  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'sendAndDone' | 'sections' | 'foundWhileTyping' | 'recheckSafety'
 > & { commands: () => Command[] }

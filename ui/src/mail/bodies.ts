@@ -10,7 +10,6 @@ export type Bodies = {
   whole: (m: Summary) => Promise<Message>
   ahead: (ms: Summary[]) => void
   keep: (m: Summary, message: Message) => void
-  outdateSecured: () => void
   outdateFeed: (feed: string) => void
   outdateSafety: () => void
   outdateCalendared: () => void
@@ -105,7 +104,6 @@ export function bodyStore(limit = MAX_CACHED_CHARS): Bodies {
       kept.set(m.id, { loading: Promise.resolve(message), message, size })
       used += size
     },
-    outdateSecured: () => outdateWhere((entry) => Boolean(entry.message?.security)),
     outdateFeed: (feed) => outdateWhere((entry) => entry.feed === feed),
     outdateSafety: () => outdateWhere((entry) => !entry.feed),
     outdateCalendared: () => outdateWhere(({ message }) => Boolean(message?.invite) || BOOKED.some((kind) => message?.[kind]?.length)),

@@ -348,7 +348,7 @@ function Main() {
     elsewhere, folderOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
-    removeInvite, answeredInvite, safetyVersion, mailVersion, section, sections, sendAndDone,
+    removeInvite, answeredInvite, safetyVersion, recheckSafety, mailVersion, section, sections, sendAndDone,
     showOriginal, startAt, subtitle, title, together, images,
   }
 

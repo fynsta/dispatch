@@ -70,23 +70,6 @@ describe('a body', () => {
     await store.get(message)
     expect(server.requests('GET message')).toHaveLength(2)
   })
-  it('of signed or encrypted mail is let go when a certificate changes', async () => {
-    const [plain, secured] = [mail(), mail()]
-    const server = new FakeServer({ accounts: [me], mail: [plain, secured] }).install()
-    server.on('GET message', ({ params }: Call) => ({
-      subject: '',
-      html: null,
-      text: '',
-      attachments: [],
-      ...(Number(params.get('uid')) === secured.uid && { security: { encrypted: { ok: false, problem: 'No certificate.' } } }),
-    }))
-    const bodies = bodyStore()
-    await Promise.all([bodies.get(plain), bodies.get(secured)])
-    bodies.outdateSecured()
-    await Promise.all([bodies.get(plain), bodies.get(secured)])
-    expect(server.requests('GET message').map((c) => Number(c.params.get('uid')))).toEqual([plain.uid, secured.uid, secured.uid])
-  })
-
   it('of an invitation is let go only when mail moves its meeting', async () => {
     const [invitation, other, update] = [mail(), mail(), mail()]
     const server = new FakeServer({ accounts: [me], mail: [invitation, other, update] }).install()
