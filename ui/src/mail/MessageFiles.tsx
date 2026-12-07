@@ -13,6 +13,8 @@ import type { Message, Summary } from '../../../server/api/mail.js'
 
 type File = Message['attachments'][number]
 
+export const hasPreview = (file: File) => !file.locked && hasPages(file.filename)
+
 export function shownAbove(file: File, message: Message) {
   return Boolean((message.invite && isCalendarFile(file)) || (message.flights?.length && isPass(file)))
 }
@@ -65,7 +67,7 @@ export function MessageFiles({ summary, message, thumbnails, quickLook, onSaveAl
               <img src={attachmentUrl(summary, f.index)} alt={f.filename} draggable={false} />
             </a>
           ) : (
-            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={attachmentUrl(summary, f.index)} preview={thumbnails && !f.locked && hasPages(f.filename) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
+            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={attachmentUrl(summary, f.index)} preview={thumbnails && hasPreview(f) ?thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
           ),
         )}
         {shown.length < files.length && (

@@ -3,7 +3,7 @@ import { Strip } from '../components/Strip'
 import { t } from '../i18n'
 import { senderDomain } from './reading'
 
-export function ImagesOff({ asked, forwarded, onShow, onAllow }: { asked: string; forwarded: boolean; onShow: () => void; onAllow: (whose: string) => void }) {
+export function ImagesOff({ previewsOnly, asked, forwarded, onShow, onAllow }: { previewsOnly: boolean; asked: string; forwarded: boolean; onShow: () => void; onAllow: (whose: string) => void }) {
   const domain = senderDomain(asked)
   return (
     <Strip
@@ -27,7 +27,7 @@ export function ImagesOff({ asked, forwarded, onShow, onAllow }: { asked: string
         </>
       }
     >
-      <span>{forwarded ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
+      <span>{previewsOnly ? t('File previews are off for this sender.') : forwarded ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
     </Strip>
   )
 }

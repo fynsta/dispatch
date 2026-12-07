@@ -26,7 +26,7 @@ import { useLinkWarnings } from './LinkWarnings'
 import type { Props } from './Reader'
 import type { Bodies } from './bodies'
 import { linkCommands } from './reading'
-import { MessageFiles } from './MessageFiles'
+import { hasPreview, MessageFiles } from './MessageFiles'
 import { PageLinks } from './PageLinks'
 import { ImagesOff } from './ImagesOff'
 import { SecurityNote } from './SecurityNote'
@@ -158,6 +158,8 @@ export function MessageBody({
     )
   const showsImages = images.shows(summary, message)
   const asked = images.asks(summary, message)
+  const remoteImages = Boolean(html && hasRemoteContent(html))
+  const previews = Boolean(thumbnails) && message.attachments.some(hasPreview)
   return (
     <>
       <PageLinks summary={summary} message={message} onOpenLink={onOpenLink} onMenu={linkMenu} />
@@ -177,8 +179,8 @@ export function MessageBody({
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onOpenMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onOpenMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
-      {html && !showsImages && !summary.draft && !isOwn(message.from) && hasRemoteContent(html) && (
-        <ImagesOff asked={asked} forwarded={Boolean(asked) && asked !== message.from.address?.toLowerCase()} onShow={() => images.show(summary.id)} onAllow={images.allow} />
+      {!showsImages && !summary.draft && !isOwn(message.from) && (remoteImages || previews) && (
+        <ImagesOff previewsOnly={!remoteImages} asked={asked} forwarded={Boolean(asked) && asked !== message.from.address?.toLowerCase()} onShow={() => images.show(summary.id)} onAllow={images.allow} />
       )}
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}

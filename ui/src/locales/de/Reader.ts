@@ -46,6 +46,7 @@ export default {
   'Keep warning': 'Warnung behalten',
   'Images are off to prevent tracking.': 'Bilder sind aus, um Tracking zu verhindern.',
   'Images in the forwarded mail are off to prevent tracking.': 'Bilder in der weitergeleiteten Mail sind aus, um Tracking zu verhindern.',
+  'File previews are off for this sender.': 'Dateivorschauen sind für diesen Absender aus.',
   '{n} tracker blocked': '{n} Tracker blockiert',
   '{n} trackers blocked': '{n} Tracker blockiert',
   'Hidden images that tell the sender when you open a mail. These were never loaded, even with images shown.':

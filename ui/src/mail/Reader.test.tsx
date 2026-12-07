@@ -678,14 +678,33 @@ describe('a message', () => {
     expect(deck.querySelector('.file-kind')).toHaveTextContent('PDF')
   })
 
-  it('draws no first pages for a sender whose images are off', async () => {
+  it('draws first pages for a sender whose images are off once asked', async () => {
     open([mail({ messageId: '<files@test>' })], { thumbnails: true }, { '<files@test>': { attachments: [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 }] } })
-    expect((await screen.findByRole('link', { name: /deck\.pdf/ })).querySelector('img')).toBeNull()
+    const deck = await screen.findByRole('link', { name: /deck\.pdf/ })
+    expect(deck.querySelector('img')).toBeNull()
+    expect(screen.getByText('File previews are off for this sender.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(deck.querySelector('img.file-card-thumb')).not.toBeNull()
+    expect(screen.queryByText('File previews are off for this sender.')).toBeNull()
+  })
+
+  it('says only that images are off when previews are too', async () => {
+    const attachments = [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 }]
+    open([mail({ messageId: '<files@test>' })], { thumbnails: true }, { '<files@test>': { html: '<img src="https://images.example.com/a.png">', attachments } })
+    expect(await screen.findByText('Images are off to prevent tracking.')).toBeInTheDocument()
+    expect(screen.queryByText('File previews are off for this sender.')).toBeNull()
+  })
+
+  it('says nothing of previews for files that have none', async () => {
+    open([mail({ messageId: '<files@test>' })], { thumbnails: true }, { '<files@test>': { attachments: [{ index: 0, filename: 'archive.zip', contentType: 'application/zip', size: 512 }] } })
+    await screen.findByRole('link', { name: /archive\.zip/ })
+    expect(screen.queryByText('File previews are off for this sender.')).toBeNull()
   })
 
   it('draws no first pages in a browser', async () => {
     open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 }] } })
     expect((await screen.findByRole('link', { name: /deck\.pdf/ })).querySelector('img')).toBeNull()
+    expect(screen.queryByText('File previews are off for this sender.')).toBeNull()
   })
 
   it('shows the files above the text', async () => {
