@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +14,12 @@ it('saves the other files too when one has a very long name', async () => {
   ])
   expect(saved).toHaveLength(3)
   expect(readdirSync(dir)).toHaveLength(3)
+})
+
+it.runIf(process.platform === 'darwin')('marks what it saves as downloaded', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dispatch-save-'))
+  const [name] = await saveFiles(dir, [{ filename: 'run me.command', content: Buffer.from('#!/bin/sh') }])
+  expect(execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', join(dir, name)], { encoding: 'utf8' })).toMatch(/^0081;[0-9a-f]+;Dispatch;/)
 })
 
 describe('saveFiles', () => {

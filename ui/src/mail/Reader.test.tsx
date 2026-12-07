@@ -668,7 +668,7 @@ describe('a message', () => {
       { index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 },
       { index: 1, filename: 'archive.zip', contentType: 'application/zip', size: 512 },
     ]
-    open([message], { thumbnails: true }, { '<files@test>': { attachments: files } })
+    open([message], { thumbnails: true, always: true }, { '<files@test>': { attachments: files } })
     const deck = await screen.findByRole('link', { name: /deck\.pdf/ })
     const page = deck.querySelector('img.file-card-thumb')!
     expect(page).toHaveAttribute('src', `/api/thumbnail?account=a1&folder=INBOX&uid=${message.uid}&index=0`)
@@ -676,6 +676,11 @@ describe('a message', () => {
     fireEvent.error(page)
     expect(deck.querySelector('img')).toBeNull()
     expect(deck.querySelector('.file-kind')).toHaveTextContent('PDF')
+  })
+
+  it('draws no first pages for a sender whose images are off', async () => {
+    open([mail({ messageId: '<files@test>' })], { thumbnails: true }, { '<files@test>': { attachments: [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 }] } })
+    expect((await screen.findByRole('link', { name: /deck\.pdf/ })).querySelector('img')).toBeNull()
   })
 
   it('draws no first pages in a browser', async () => {
@@ -958,7 +963,8 @@ function prefersDark(dark: boolean) {
   return { set: (to: boolean) => ((scheme.matches = to), listeners.forEach((f) => f())) }
 }
 
-const NO_REMOTE = "default-src 'none'"
+const NO_REMOTE = "img-src data: blob:;"
+const WEB_ONLY = 'img-src data: blob: http://* https://*;'
 
 describe('looking for remote content', () => {
   it('finds what mail would load, and not what it only says', () => {
@@ -1102,7 +1108,7 @@ describe('HTML mail', () => {
     expect(await screen.findByRole('button', { name: '1 tracker blocked' })).toBeInTheDocument()
     expect(screen.queryByText(/Images are off/)).toBeNull()
     const doc = framed(frame())
-    expect(doc).not.toContain(NO_REMOTE)
+    expect(doc).toContain(WEB_ONLY)
     expect(doc).not.toContain('sendgrid')
   })
 

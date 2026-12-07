@@ -544,7 +544,7 @@ describe('feeds', () => {
     press('Enter')
     const frame = await waitFor(() => document.querySelector<HTMLIFrameElement>('.mail-frame iframe')!)
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    expect(framed(frame)).not.toContain('Content-Security-Policy')
+    expect(framed(frame)).toContain('img-src data: blob: http://* https://*;')
   })
 
   it('unsubscribes from the feed shown', async () => {

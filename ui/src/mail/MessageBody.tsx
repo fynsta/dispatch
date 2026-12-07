@@ -267,7 +267,7 @@ export function MessageBody({
           <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
         </Strip>
       )}
-      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
+      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails && trusted} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={cardsVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}

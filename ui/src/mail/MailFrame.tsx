@@ -104,10 +104,16 @@ const PLAY = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox
 
 const FRAME_TEXT = { small: 13, medium: 14, large: 15 }
 
-const nothingRemote = (allowed: string[] = []) =>
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data:${APP_FONT_FILES.map((file) => ` ${file}`).join('')}">`
-
 const APP_FONT_FILES = [...appFont.matchAll(/url\(["']?([^"')]+)/g)].map(([, url]) => url).filter((url) => !url.startsWith('data:')).map((url) => new URL(url, location.href).href)
+
+const policyOf = (sources: Record<string, string[]>) =>
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${Object.entries(sources).map(([what, from]) => `${what} ${from.join(' ')}`).join('; ')}">`
+
+const nothingRemote = (allowed: string[] = []) => policyOf({ 'img-src': ['data:', 'blob:', ...allowed], 'style-src': ["'unsafe-inline'"], 'font-src': ['data:', ...APP_FONT_FILES] })
+
+// A source without a port matches only its scheme's own, which leaves out Dispatch's server on this computer.
+const WEB = ['http://*', 'https://*']
+const WEB_ONLY = policyOf({ 'img-src': ['data:', 'blob:', ...WEB], 'media-src': ['data:', 'blob:', ...WEB], 'style-src': ["'unsafe-inline'", ...WEB], 'font-src': ['data:', ...WEB, ...APP_FONT_FILES] })
 
 export function MailFrame({
   html,
@@ -150,7 +156,7 @@ export function MailFrame({
   // The last referrer meta in a page wins, so the mail's own would override the frame's.
   const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
-  const policy = off ? nothingRemote(off.allowed) : ''
+  const policy = off ? nothingRemote(off.allowed) : WEB_ONLY
   const source = '<!doctype html>' + policy + frameStyle(dark, size) + page
 
   const pieces = useRef<Piece[]>([])
