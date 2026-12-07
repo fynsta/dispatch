@@ -24,6 +24,7 @@ import type { Account } from '../../../server/api/accounts.js'
 
 type Props = {
   threads: Thread[]
+  onFile: (message: Summary, name: string) => void
   selectedId: string | null
   checked: (thread: Thread) => boolean
   selecting: boolean
@@ -70,11 +71,11 @@ type QuickActions = Record<'done' | 'read' | 'delete' | 'star', { label: string;
 
 type AccountTag = { label: string; account: Account }
 
-type Files = NonNullable<Summary['files']>
+type Files = ReturnType<typeof filesOf>
 
 type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files }
 
-export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
+export function MessageList({ threads, onFile, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const groups = useGroupAddresses()
   const { density = 'comfortable', listing = 'row' } = useAppearance()
   const roomy = density === 'comfortable'
@@ -131,7 +132,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
             <span className="subject">{subjectOf(thread.subject)}</span>
             {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
             {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
-            {roomy && marks.files.length > 0 && <RowFiles files={marks.files} />}
+            {roomy && marks.files.length > 0 && <RowFiles files={marks.files} onFile={onFile} />}
             <RowAction thread={thread} />
           </span>
           {tips.length > 1 && <RowTips tips={tips} isOwn={isOwn} />}
@@ -336,14 +337,19 @@ function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, tas
     .join(', ')
 }
 
-function RowFiles({ files: [first, ...more] }: { files: Files }) {
+function RowFiles({ files: [first, ...more], onFile }: { files: Files; onFile: (message: Summary, name: string) => void }) {
+  const opener = (file: Files[number]) => ({ tabIndex: -1, title: file.name, 'aria-label': file.name, onClick: () => onFile(file.message, file.name) })
   return (
-    <span className="row-files">
-      <span className="row-file" title={first.name}>
+    <span className="row-files" onClick={(e) => e.stopPropagation()}>
+      <button className="row-file" {...opener(first)}>
         <FileKind filename={first.name} contentType={first.type} />
         <FileName filename={first.name} className="row-file-name" />
-      </span>
-      {more.length > 0 && <span className="row-files-more">+{more.length}</span>}
+      </button>
+      {more.length > 0 && (
+        <button className="row-files-more" {...opener(more[0])}>
+          +{more.length}
+        </button>
+      )}
     </span>
   )
 }

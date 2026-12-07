@@ -50,7 +50,7 @@ const quickOf = (acted: (label: string, thread: Thread) => void = () => {}) => (
 
 function setup(threads: Thread[], props: Partial<Props> = {}) {
   const acted = vi.fn()
-  const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), quick: quickOf(acted) }
+  const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), onFile: vi.fn(), quick: quickOf(acted) }
   const view = render(
     <MessageList
       threads={threads}
@@ -100,6 +100,19 @@ describe('MessageList', () => {
     expect([...files.querySelectorAll('.row-file')].map((f) => f.textContent)).toEqual(['PDFQ3 Board Pack.pdf'])
     expect(files.querySelector('.row-files-more')).toHaveTextContent('+2')
     expect(rows()[0]).toHaveAccessibleName(expect.stringContaining('3 attachments'))
+  })
+
+  it('opens a row’s file from the message holding it, without opening the row', async () => {
+    const pdf = { name: 'Q3 Board Pack.pdf', size: 1000, type: 'application/pdf' }
+    const photo = { name: 'IMG_4821.jpg', size: 1000, type: 'image/jpeg' }
+    const first = message({ files: [photo] })
+    const reply = message({ parents: [first.messageId!], files: [pdf] })
+    const { rows, user, onOpen, onFile } = setup(threadsOf([first, reply]))
+    await user.click(within(rows()[0]).getByRole('button', { name: 'Q3 Board Pack.pdf' }))
+    expect(onFile).toHaveBeenLastCalledWith(reply, 'Q3 Board Pack.pdf')
+    await user.click(within(rows()[0]).getByRole('button', { name: 'IMG_4821.jpg' }))
+    expect(onFile).toHaveBeenLastCalledWith(first, 'IMG_4821.jpg')
+    expect(onOpen).not.toHaveBeenCalled()
   })
 
   it('shows no files on a conversation without', () => {
@@ -185,7 +198,7 @@ describe('MessageList', () => {
     const said = () => document.querySelector('.list [aria-live="polite"]')
     expect(said()).toHaveTextContent(/^Anna Schmidt, Newer, /)
     view.rerender(
-      <MessageList threads={threads} selectedId={mailId(threads[1])} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
+      <MessageList threads={threads} selectedId={mailId(threads[1])} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} onFile={vi.fn()} quick={quickOf()} />,
     )
     expect(said()).toHaveTextContent(/^Anna Schmidt, Older, /)
   })
@@ -355,6 +368,7 @@ describe('MessageList', () => {
         onOpen={() => {}}
         onCheck={() => {}}
         onMore={() => {}}
+        onFile={() => {}}
         quick={quickOf()}
       />,
     )
@@ -397,7 +411,7 @@ describe('MessageList', () => {
     main.style.overflowY = 'auto'
     try {
       render(
-        <MessageList threads={threadsOf([message()])} selectedId={null} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} quick={quickOf()} />,
+        <MessageList threads={threadsOf([message()])} selectedId={null} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} onFile={vi.fn()} quick={quickOf()} />,
         { container: main },
       )
       expect(options.at(-1)?.root).toBe(main)
@@ -441,6 +455,7 @@ describe('mail that came through a group', () => {
         onOpen={vi.fn()}
         onCheck={vi.fn()}
         onMore={vi.fn()}
+        onFile={vi.fn()}
         quick={quickOf()}
       />,
     )

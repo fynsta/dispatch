@@ -18,7 +18,7 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useView } from './view'
 import { mailAccountOf } from './sections'
-import type { Folder, Summary } from '../../../server/api/mail.js'
+import type { Folder, Message, Summary } from '../../../server/api/mail.js'
 
 export function useMailFiles({ reader, images }: { reader: RefObject<ReaderControl | null>; images: Images }) {
   const { openThread, openConversation, latest } = useList()
@@ -28,20 +28,22 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   const { setOverlay } = useScreen()
   const canSaveAll = desktop.saveAll
 
-  async function quickLook(summary: Summary, index: number) {
+  async function quickLook(summary: Summary, which: (file: Message['attachments'][number]) => boolean) {
     try {
       const { attachments } = await bodies.get(summary)
+      const file = attachments.find(which)
+      if (!file) return
       const shown = attachments.filter(lookOf)
-      const at = shown.findIndex((f) => f.index === index)
-      if (at >= 0) return setOverlay({ name: 'file', files: shownFiles(summary, shown), at })
-      await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })
+      if (shown.includes(file)) return setOverlay({ name: 'file', files: shownFiles(summary, shown), at: shown.indexOf(file) })
+      if (desktop.quickLook) await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index: file.index })
     } catch (e) {
       notify((e as Error).message)
     }
   }
+  const openNamed = (summary: Summary, name: string) => quickLook(summary, (file) => file.filename === name)
   const look: QuickLook = {
     shows: (file) => Boolean(lookOf(file)) || desktop.quickLook,
-    open: quickLook,
+    open: (summary, index) => quickLook(summary, (file) => file.index === index),
     picture: (url, filename) => setOverlay({ name: 'file', files: [{ filename, url, look: 'picture', saves: false }], at: 0 }),
   }
 
@@ -162,5 +164,5 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
 
   const exportFolder = (account: string, folder: Folder) => download(mboxUrl({ account, folder: folder.path, name: folderName(folder) }))
 
-  return { look, print, savePdf, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput, pickImport, exportFolder }
+  return { look, openNamed, print, savePdf, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput, pickImport, exportFolder }
 }

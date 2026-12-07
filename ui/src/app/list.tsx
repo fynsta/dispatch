@@ -63,6 +63,7 @@ export function MailList(scope: AppListScope) {
     )}
     <MessageList
       threads={threads}
+      onFile={scope.files.openNamed}
       selectedId={selectedId}
       checked={isChecked}
       selecting={picked > 0}
@@ -152,7 +153,7 @@ function TrashBanner({ everyAccount, onClear }: { everyAccount: boolean; onClear
 type AppListScope = Pick<
   AppScope,
   | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
-  | 'feedIcons' | 'openedOut' | 'open' | 'openEntry' | 'tasks' | 'folderOps' | 'folderOfView' | 'results' | 'besideList'
+  | 'feedIcons' | 'openedOut' | 'open' | 'openEntry' | 'tasks' | 'folderOps' | 'folderOfView' | 'results' | 'besideList' | 'files'
 > & {
   hovered: RefObject<Thread | null>
   fetchAhead: () => void

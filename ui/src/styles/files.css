@@ -36,6 +36,15 @@
   color: var(--faint);
 }
 
+.row-file:hover {
+  background: var(--chip);
+}
+
+.row-file:hover,
+.row-files-more:hover {
+  color: var(--fg);
+}
+
 .list-row .has-files {
   flex: none;
   color: var(--faint);

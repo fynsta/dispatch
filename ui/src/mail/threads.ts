@@ -83,8 +83,8 @@ export function threadsOf(messages: Summary[]): Thread[] {
 }
 
 export function filesOf(thread: Thread) {
-  const all = thread.messages.toReversed().flatMap((m) => m.files ?? [])
-  return [...new Map(all.map((f) => [f.name, f])).values()]
+  const all = thread.messages.toReversed().flatMap((message) => (message.files ?? []).map((file) => ({ ...file, message })))
+  return all.filter((file, i) => all.findIndex((other) => other.name === file.name) === i)
 }
 
 export const fromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) => boolean) => messages.filter((m) => !m.draft && !isOwn(m.from))
