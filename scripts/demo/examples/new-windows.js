@@ -17,7 +17,7 @@ async ({ sleep, until, $, say, press, keydown, click, rightClick, row, nextWindo
 
   await say('Calendar, Tasks, People and folders open in one too')
   one.frameElement.parentElement.style.zIndex = -1
-  await rightClick([...document.querySelectorAll('.sidebar-foot .item')].find((b) => /Calendar/.test(b.textContent)))
+  await rightClick([...document.querySelectorAll('.section-rail-item')].find((b) => /Calendar/.test(b.textContent)))
   seen.push(`menu: ${[...document.querySelectorAll('.context-menu [role=menuitem]')].map((i) => i.textContent.trim()).join(' | ')}`)
   await click([...document.querySelectorAll('.context-menu [role=menuitem]')].find((i) => /new window/.test(i.textContent)))
   const second = await nextWindow()

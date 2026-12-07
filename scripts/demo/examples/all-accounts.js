@@ -2,7 +2,7 @@ async ({ sleep, until, $, say, press, keydown, click, button, heading }) => {
   const seen = []
   const section = (name) => [...document.querySelectorAll('.nav-group')].find((s) => s.querySelector('.nav-group-head .name')?.textContent === name)
   const folder = (name, label) => [...(section(name)?.querySelectorAll('.item') ?? [])].find((i) => i.querySelector('.name')?.textContent === label)
-  const where = () => `${heading()}:${[...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent} (${r.querySelector('.tag')?.textContent ?? 'no tag'})`).join(', ')}`
+  const where = () => `${heading()}:${[...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent} (${r.querySelector('.list-row-account')?.textContent ?? 'no tag'})`).join(', ')}`
   const together = () => [...(section('All accounts')?.querySelectorAll('.item .name') ?? [])].map((n) => n.textContent)
   const go = (k) => (keydown(document.body, 'g'), keydown(document.body, k))
 
@@ -33,7 +33,7 @@ async ({ sleep, until, $, say, press, keydown, click, button, heading }) => {
   await click(button(/^Clear Trash of all accounts$/))
   await until('the question', () => /2 messages for good/.test($('[role=alertdialog]')?.textContent ?? ''), 8000).catch(() => null)
   seen.push(`asked: ${$('[role=alertdialog] h2')?.textContent} ${$('[role=alertdialog] .warning')?.textContent} focus on ${document.activeElement?.textContent}`)
-  await say('It asks first, in red, with how many go from each', 2800)
+  await say('It asks first, in red', 2400)
   await say('Esc keeps them')
   await press('Esc', () => keydown($('[role=alertdialog]'), 'Escape'))
   await sleep(700)
@@ -50,15 +50,12 @@ async ({ sleep, until, $, say, press, keydown, click, button, heading }) => {
   await sleep(600)
   seen.push(where())
 
-  await say('Calendar and People stay at the foot of the sidebar', 2200)
+  await say('Add account sits at the foot of the sidebar')
   seen.push(`foot: ${[...document.querySelectorAll('.sidebar-foot .item .name')].map((n) => n.textContent).join(', ')}`)
-
-  await say('The + beside All accounts adds another account')
-  const add = section('All accounts').querySelector('[aria-label="Add account"]')
-  await click(add)
+  await click([...document.querySelectorAll('.sidebar-foot .item')].find((i) => i.textContent === 'Add account'))
   await sleep(1400)
-  seen.push(`+ opened: ${document.querySelector('.settings h2, .sheet h2, [role=dialog] h2')?.textContent ?? 'nothing'}`)
-  await press('Esc', () => keydown(document.body, 'Escape'))
+  seen.push(`Add account opened: ${document.querySelector('.settings [role=tab][aria-selected=true]')?.textContent.trim() ?? 'nothing'}`)
+  await press('Esc', () => keydown(document.activeElement ?? document.body, 'Escape'))
   await sleep(800)
 
   await say('Settings → Appearance can leave All accounts out')
@@ -74,11 +71,7 @@ async ({ sleep, until, $, say, press, keydown, click, button, heading }) => {
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(1000)
   seen.push(`turned off: All accounts ${section('All accounts') ? 'shows' : 'gone'}, first line: ${$('.sidebar-list > *')?.textContent}, ${where()}`)
-  await say('Without it, Dispatch opens on the first account, with Add account at the top', 2600)
-  await say('Its × hides it for good', 1600)
-  await click($('.sidebar-add [aria-label="Hide Add account"]'))
-  await sleep(800)
-  seen.push(`after ×, first line: ${$('.sidebar-list > *')?.querySelector('.name')?.textContent}`)
+  await say('Without it, Dispatch opens on the first account', 2400)
   await say('Turning All accounts on again')
 
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))

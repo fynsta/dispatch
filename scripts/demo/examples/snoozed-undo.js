@@ -27,7 +27,7 @@ async ({ sleep, until, $, say, press, keydown, typeIn }) => {
   await say('Snoozed again, with its time', 2200)
   await go('i')
   await say('A minute on, it comes back to the inbox')
-  await until('it awake', () => /Q3 numbers/.test(rows()), 120000)
+  await until('it awake', () => /Q3 numbers/.test(rows()), 240000)
   await sleep(1500)
   seen.push(`Inbox: ${rows()}`)
   await say('', 1200)

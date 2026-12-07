@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, network, compose }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, field, top, network, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
@@ -49,18 +49,13 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   await sleep(1800)
   seen.push(`waiting: ${palette().join(' | ')}`)
   await press('Esc', () => keyHere('Escape'))
+  await pointAt(null)
 
-  await say('The connection is back')
+  await say('The connection is back, and Dispatch catches up on its own')
   await network(true)
-  await click(sign())
-  await sleep(700)
-  await click([...document.querySelectorAll('.palette-item')].find((i) => /Try again now/.test(i.textContent)))
   await until('the sign to go', () => !sign())
-  await until('the is-back toast', () => /is back|Sent/.test(toast()), 10000)
-  seen.push(`back: ${toast()}; ${signSays()}`)
+  seen.push(`back: ${signSays()}`)
   await say('What waited is done, in order, and the message has gone', 2600)
-  await until('the sent toast', () => /Sent “Offsite/.test(toast()), 15000).catch(() => null)
-  seen.push(`then: ${toast()}`)
   await sleep(1500)
 
   await say('“Q3 numbers” is in Done on the server')

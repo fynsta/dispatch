@@ -1,5 +1,5 @@
 {
-  "account": { "name": "Mila Krause", "email": "mila@gmail.test" },
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
   "signature": "Mila",
   "labels": [
     { "name": "Clients", "color": "#16a766" },

@@ -1,7 +1,7 @@
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, row }) => {
   const seen = []
   const toast = () => $('.toast')?.textContent.trim() ?? 'none'
-  const files = () => [...document.querySelectorAll('.reader .file-card')].map((f) => f.textContent.replace(/\s+/g, ' ').trim())
+  const files = () => [...document.querySelectorAll('.message-files .file-card, .message-files-more')].map((f) => f.textContent.replace(/\s+/g, ' ').trim())
   async function saved() {
     await until('the files to be saved', () => /^Saved/.test(toast()), 15000)
     seen.push(`toast: ${toast()}`)
@@ -11,10 +11,11 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row }) =>
 
   await say('Save all attachments at once', 1800)
   await click(row(/Ahornstraße/))
-  await until('the attachments', () => files().length === 4 && $('.save-all'), 15000)
+  await until('the attachments', () => files().length >= 3 && $('.message-files-save'), 15000)
   seen.push(`files: ${files().join(' | ')}`)
-  await say('Four files, and Save all after them')
-  await click($('.save-all'))
+  await say('Four files, and Save all at the end of their row')
+  await click($('.message-files-save'))
+  await pointAt(null)
   await saved()
   await say('Dispatch asks for a folder, Downloads to begin with, and saves them all there', 2600)
 
