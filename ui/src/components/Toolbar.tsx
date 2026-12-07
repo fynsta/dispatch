@@ -26,7 +26,7 @@ const SEARCH_ROOM = 240
 
 export function fitting(top: HTMLElement | null) {
   const overflows = () => {
-    const search = top!.querySelector<HTMLElement>(':scope > .search-field, .section-head-search > .search-field')
+    const search = top!.querySelector<HTMLElement>(':scope > .search-field')
     return (
       top!.scrollWidth > top!.clientWidth ||
       [...top!.querySelectorAll<HTMLElement>('.actions, .section-head-heading, .section-head-controls')].some((a) => a.scrollWidth > a.clientWidth) ||
