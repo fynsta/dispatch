@@ -5,6 +5,7 @@ import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
 import * as pdf from './pdf'
 import * as saving from '../files'
+import * as toast from '../app/toast'
 import { mac } from '../platform'
 import type { Summary } from '../../../server/api/mail.js'
 
@@ -29,6 +30,7 @@ function laidOut(img: HTMLElement) {
 
 vi.mock('./pdf', { spy: true })
 vi.mock('../files', { spy: true })
+vi.mock('../app/toast', { spy: true })
 
 const command = (key: string) => ({ key, metaKey: mac, ctrlKey: !mac })
 const drawn: number[] = []
@@ -41,6 +43,17 @@ const page = (number: number) => ({
   render: () => ({ promise: Promise.resolve(drawn.push(number)), cancel: () => {} }),
 })
 const filledIn = new Map<string, object>()
+const withNameField = () =>
+  standIn(pdf, {
+    writePageAnnotations: async (page, container, _, { storage }) => {
+      if (page.pageNumber !== 1) return
+      const field = document.createElement('input')
+      field.setAttribute('aria-label', 'Name')
+      field.value = (storage.getValue('name', { value: '' }) as { value: string }).value
+      field.addEventListener('input', () => storage.setValue('name', { value: field.value }))
+      container.append(field)
+    },
+  })
 const opened = (more = {}) => async () => ({
   promise: Promise.resolve({
     numPages: 2,
@@ -152,16 +165,7 @@ describe('a file shown in the window', () => {
 
   it('keeps what is filled in a PDF’s form through a redraw, and saves the filled copy', async () => {
     standIn(saving, { downloadBlob: () => {} })
-    standIn(pdf, {
-      writePageAnnotations: async (page, container, _, { storage }) => {
-        if (page.pageNumber !== 1) return
-        const field = document.createElement('input')
-        field.setAttribute('aria-label', 'Name')
-        field.value = (storage.getValue('name', { value: '' }) as { value: string }).value
-        field.addEventListener('input', () => storage.setValue('name', { value: field.value }))
-        container.append(field)
-      },
-    })
+    withNameField()
     render(<FileViewer files={files} at={0} onClose={() => {}} />)
     const first = await screen.findByRole('group', { name: 'Page 1' })
     fireEvent.input(await within(first).findByRole('textbox', { name: 'Name' }), { target: { value: 'Mila Krause' } })
@@ -171,6 +175,19 @@ describe('a file shown in the window', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Save…' }))
     await vi.waitFor(() => expect(saving.downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'report.pdf'))
     expect(await vi.mocked(saving.downloadBlob).mock.calls[0][0].text()).toBe('%PDF filled in')
+  })
+
+  it('says when the filled copy of a PDF couldn’t be saved', async () => {
+    standIn(saving, { downloadBlob: () => {} })
+    standIn(toast, { notifyWindow: () => {} })
+    withNameField()
+    standIn(pdf, { openPdf: opened({ saveDocument: async () => Promise.reject(new Error('Bad XRef')) }) })
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const first = await screen.findByRole('group', { name: 'Page 1' })
+    fireEvent.input(await within(first).findByRole('textbox', { name: 'Name' }), { target: { value: 'Mila Krause' } })
+    fireEvent.click(screen.getByRole('link', { name: 'Save…' }))
+    await vi.waitFor(() => expect(toast.notifyWindow).toHaveBeenCalledWith('Couldn’t save the filled-in PDF.'))
+    expect(saving.downloadBlob).not.toHaveBeenCalled()
   })
 
   it('finds in a PDF’s every page with ⌘F, drawing the page of the match', async () => {

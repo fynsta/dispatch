@@ -4,6 +4,7 @@ import { attachmentUrl } from '../api'
 import { stepped } from '../listKeys'
 import { inField } from '../keys'
 import { downloadBlob } from '../files'
+import { notifyWindow } from '../app/toast'
 import { LongText } from './LongText'
 import { PdfPages } from './PdfPages'
 import { resizeAround, useZoom } from './zoom'
@@ -94,7 +95,10 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
   function saveFilled(e: MouseEvent) {
     if (!filled) return
     e.preventDefault()
-    filled.save().then((bytes) => downloadBlob(new Blob([bytes], { type: 'application/pdf' }), filename))
+    filled.save().then(
+      (bytes) => downloadBlob(new Blob([bytes], { type: 'application/pdf' }), filename),
+      () => notifyWindow(t('Couldn’t save the filled-in PDF.')),
+    )
   }
 
   function keys(e: KeyboardEvent<HTMLElement>) {

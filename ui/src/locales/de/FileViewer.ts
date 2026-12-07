@@ -1,5 +1,6 @@
 export default {
   'This file couldn’t be shown.': 'Diese Datei lässt sich nicht anzeigen.',
+  'Couldn’t save the filled-in PDF.': 'Das ausgefüllte PDF ließ sich nicht speichern.',
   '{n} of {total}': '{n} von {total}',
   'Previous file': 'Vorherige Datei',
   'Next file': 'Nächste Datei',
