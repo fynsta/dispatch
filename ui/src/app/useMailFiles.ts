@@ -34,7 +34,8 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     if (!file) return
     const shown = attachments.filter(lookOf)
     if (shown.includes(file)) return setOverlay({ name: 'file', files: shownFiles(summary, shown), at: shown.indexOf(file) })
-    if (desktop.quickLook) await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index: file.index })
+    if (!desktop.quickLook) return downloadEach(summary, [file])
+    await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index: file.index })
   }
   const showFileNamed = (summary: Summary, name: string) => showFile(summary, (file) => file.filename === name).catch(showFailure)
   const look: QuickLook = {

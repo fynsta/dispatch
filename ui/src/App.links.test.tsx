@@ -362,6 +362,27 @@ describe('from the Mac app', () => {
     expect(server.requests('POST quicklook')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid, index: 1 })
   })
 
+  it('opens a row’s file in the window, and saves one it can’t show', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null }
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    const sheet = { index: 1, filename: 'q3.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size: 700 }
+    const pdf = { index: 2, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 }
+    numbers.files = [sheet, pdf].map((f) => ({ name: f.filename, size: f.size, type: f.contentType }))
+    server.bodies.set('<numbers@test>', { attachments: [sheet, pdf] })
+    await start(server)
+    const saved: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(`${this.download} ${new URL(this.href).searchParams.get('index')}`)
+    })
+    const row = (await screen.findByText(numbers.subject!)).closest<HTMLElement>('.list-row')!
+    fireEvent.click(within(row).getByRole('button', { name: 'q3.xlsx' }))
+    await waitFor(() => expect(saved).toEqual(['q3.xlsx 1']))
+    fireEvent.click(within(row).getByRole('button', { name: 'q3.pdf' }))
+    expect(await screen.findByRole('dialog', { name: 'q3.pdf' })).toBeInTheDocument()
+    expect(server.requests('POST quicklook')).toHaveLength(0)
+  })
+
   it('offers no Quick Look off the Mac', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null }
