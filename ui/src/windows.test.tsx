@@ -48,7 +48,7 @@ it('the ? sheet names ⇧↵ as Shift+Enter on Windows', () =>
   onWindows(async () => {
     const { Shortcuts } = await import('./components/Shortcuts')
     render(<Shortcuts onClose={() => {}} />)
-    expect(screen.getByText('Find in the conversation; then ↵ / Shift+Enter next / previous')).toBeInTheDocument()
+    expect(screen.getByText('Find in the conversation, or in a PDF shown; then ↵ / Shift+Enter next / previous')).toBeInTheDocument()
   }))
 
 it('the window bar names ⌘K as Ctrl+K on Windows', () =>

@@ -38,7 +38,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['open-all'], phrase('Open or fold all'), READING],
       [['recipients'], phrase('Show all recipients'), READING],
       [['files'], phrase('Go to the attachments; then ← / → between them'), READING],
-      [['find-in'], phrase('Find in the conversation; then ↵ / ⇧↵ next / previous'), READING],
+      [['find-in'], phrase('Find in the conversation, or in a PDF shown; then ↵ / ⇧↵ next / previous'), READING],
       one('search'),
       one('palette'),
       one('ai'),

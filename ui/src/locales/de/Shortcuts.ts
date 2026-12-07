@@ -77,5 +77,5 @@ export default {
   'Move a task up / down': 'Aufgabe nach oben / unten',
   'Newsletters, lists and mail machines send': 'Newsletter, Listen und E-Mails von Maschinen',
   'Ask for a read receipt / don’t': 'Um Lesebestätigung bitten / nicht',
-  'Find in the conversation; then ↵ / ⇧↵ next / previous': 'In der Konversation finden; dann ↵ / ⇧↵ nächster / vorheriger Treffer',
+  'Find in the conversation, or in a PDF shown; then ↵ / ⇧↵ next / previous': 'In der Konversation oder einem gezeigten PDF finden; dann ↵ / ⇧↵ nächster / vorheriger Treffer',
 } satisfies Record<string, string>
