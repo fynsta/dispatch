@@ -1,9 +1,0 @@
-{
-  "account": { "name": "Mila Krause", "email": "mila@test.local" },
-  "signature": "Mila",
-  "messages": [
-    { "from": "Anna Schmidt <anna@test.local>", "to": "Hiking <hiking@googlegroups.test>", "subject": "Saturday’s route", "text": "Hi all,\n\nthe route for Saturday is up: 14 km, back by four.\n\nAnna", "minutesAgo": 900, "seen": true },
-    { "from": "Lena Vogel <lena@test.local>", "to": "Mila Krause <mila@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week in May works for you?\n\nLena", "minutesAgo": 240 },
-    { "from": "Ben Okafor <ben@test.local>", "to": "Hiking <hiking@googlegroups.test>", "subject": "Who brings the map?", "text": "Hello hikers,\n\nwho brings the map on Saturday?\n\nBen", "minutesAgo": 60 }
-  ]
-}

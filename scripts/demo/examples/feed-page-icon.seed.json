@@ -1,4 +1,0 @@
-{
-  "account": { "name": "Mila Krause", "email": "mila@test.local" },
-  "feeds": [{ "title": "A Blog", "items": [{ "title": "A new post", "text": "A note from the blog.", "minutesAgo": 40 }] }]
-}

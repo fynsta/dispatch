@@ -1,8 +1,0 @@
-{
-  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
-  "signature": "Mila",
-  "messages": [
-    { "from": "DigitalOcean Support <support@digitalocean.test>", "subject": "Re: SMTP ports on my droplet", "text": "Hi,\n\nbefore we open SMTP for your droplet: what kind of emails will you send?\n\nDigitalOcean Support", "minutesAgo": 300, "seen": true, "thread": "t1", "messageId": "<ask@digitalocean.test>" },
-    { "draft": true, "to": "DigitalOcean Support <support@digitalocean.test>", "subject": "Re: SMTP ports on my droplet", "text": "Hi,\n\npersonal, transactional mail from my own mailboxes. No newsletters, no marketing, no bulk sending.", "minutesAgo": 10, "thread": "t1", "inReplyTo": "<ask@digitalocean.test>", "references": "<ask@digitalocean.test>" }
-  ]
-}

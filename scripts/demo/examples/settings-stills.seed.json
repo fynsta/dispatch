@@ -1,7 +1,0 @@
-{
-  "account": { "name": "Mila Krause", "email": "mila@gmail.test" },
-  "others": [{ "name": "Mila Krause", "email": "mila@outlook.test", "kind": "microsoft" }],
-  "messages": [
-    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract draft", "text": "Hi Mila,\n\nthe draft is attached.\n\nTom", "minutesAgo": 90 }
-  ]
-}

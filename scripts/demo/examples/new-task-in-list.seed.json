@@ -1,9 +1,0 @@
-{
-  "account": { "name": "Mila Krause", "email": "mila@test.local" },
-  "signature": "Mila Krause",
-  "tasks": [
-    { "title": "Book the room for the Kick-Off", "day": 0 },
-    { "title": "Sort out the Founder Labs budget" }
-  ],
-  "messages": [{ "from": "Anna Weber <anna@test.local>", "subject": "Numbers for the pitch", "text": "Hi Mila,\n\nhere are the numbers.\n\nAnna", "minutesAgo": 30 }]
-}

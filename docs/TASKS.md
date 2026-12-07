@@ -175,14 +175,13 @@ Apple's Reminders answer on this Mac, and are changed there first.
   `scripts/demo/providers/apis.mjs` share; demo driver `tasks-providers.js` (`PROVIDERS=1`).
 - Radicale, already in `test/servers.sh`, has task collections, which `tasks.servers.test.ts` makes and changes.
 - Demo driver `tasks.js`, whose seed puts a task list on Radicale and tasks on this Mac; `site-screens.js` takes the
-  reference's still of Tasks, and `tasks-german.js` stills of each screen in German.
+  reference's still of Tasks.
 
 ## Phases
 
 1. **This Mac and CalDAV.** Built: `tasks.db`, `tasks.ts`, VTODO, the view, the keys, `T` from mail with the mark and the
    strip, and `⇧T`. Usable by everyone at once, with no consent to wait for. Then: `has:task`, changes made offline
-   waiting for the server (for every source, not CalDAV's alone), reordering, and more lists on this Mac than one; demo
-   driver `tasks-phase1.js`.
+   waiting for the server (for every source, not CalDAV's alone), reordering, and more lists on this Mac than one.
 2. **Google, then Microsoft.** Built: `gtasks.ts` with the Gmail-made links, `mstodo.ts` with checklists as steps and the
    mail linked in To Do, the permission each asks for, Manage task lists, and lists that say what they keep (a time,
    importance, steps), which the editor follows. Microsoft's needs an organisation's admins before it works there.
@@ -193,7 +192,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
    read from the line ("every week", "daily", "every monday") or set on a task's page; one read from CalDAV or Reminders
    keeps its BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, UNTIL and COUNT (`repeatOf` in `ical.ts`), and its page says all of
    it ("Every Mon, Wed, Fri", "Every month on the 1st Monday, until Dec 31": `repeatText`), the repeat picker offering
-   it first so ↵ keeps it (demo driver `repeat-text.js`). Ticked off, the next one is
+   it first so ↵ keeps it. Ticked off, the next one is
    made, due on the next day the rule gives (`walls` in `recur.ts`) but not before today, a COUNT as many fewer, and none
    once the rule has run out; a monthly one from the 29th to the 31st keeps to its day after a shorter month
    (`clamped` in `calendar/rrule.ts`, as events and birthdays do, as BYMONTHDAY=-1 or BYSETPOS=-1), its reminder moved as far and its steps

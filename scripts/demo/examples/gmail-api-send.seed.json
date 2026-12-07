@@ -1,8 +1,0 @@
-{
-  "account": { "name": "Mila Krause", "email": "mila@gmail.test" },
-  "signature": "Mila",
-  "messages": [
-    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 240, "seen": true, "thread": "1003" },
-    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nlooking forward to Thursday. Could you bring the brief?\n\nAnna", "minutesAgo": 20, "thread": "1004", "messageId": "<kickoff@northwind.test>" }
-  ]
-}
