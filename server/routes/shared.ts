@@ -9,7 +9,7 @@ import { t } from '../text/words.ts'
 import { isTime } from '../text/dates.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Conversation } from '../api/mail.js'
-import type { SavedSearch, Settings } from '../api/settings.js'
+import type { SavedSearch } from '../api/settings.js'
 import type { Broadcast, Tell } from '../events.js'
 import type { Abilities, Unread } from '../api/desktop.js'
 import type { Named } from '../system/notified.ts'
@@ -24,11 +24,9 @@ export type Context = {
   tell: Tell
   unreadCounts: () => Promise<Unread>
   lastUnread: () => Promise<Unread>
-  restart: (changes: Partial<Settings>) => void
   desktop: Abilities | undefined
   listening: () => number | undefined
   openExternal?: (url: string) => unknown
-  watchAll: () => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
   withTaskMail: (query: string) => Promise<string>
   withdrawRead: (items?: Named[]) => void

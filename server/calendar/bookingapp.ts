@@ -7,6 +7,7 @@ import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf
 import { zoneOr } from '../text/zones.ts'
 import * as calendars from './calendars.ts'
 import { draftOf } from './requested.ts'
+import { writableCalendars } from './sources.ts'
 import type { Broadcast } from '../events.js'
 import * as writing from './writing.ts'
 
@@ -23,6 +24,7 @@ export function startBooking({ broadcast }: { broadcast: Broadcast }) {
       return { uid }
     },
     occurrence: (calendar, uid) => calendars.occurrenceOf(calendar, uid),
+    writable: (calendar) => writableCalendars().some(({ id }) => id === calendar),
     remove: async (calendar, uid, { untold } = {}) => {
       const occurrence = calendars.occurrenceOf(calendar, uid)
       if (occurrence) await (await writing.remove(occurrence.id, { untold })).done

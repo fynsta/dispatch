@@ -14,6 +14,7 @@ import type { Security } from '../api/trust.js'
 import * as keychain from './keychain.ts'
 import { base64Lines, contentOf, contentTypeOf, decoded, entity, senderOf, signedParts, withContent } from '../text/mime.ts'
 import { computer } from '../text/system.ts'
+import { addressKey } from '../text/addresses.ts'
 import { day } from '../text/dates.ts'
 import { refusal } from '../refusal.ts'
 import { locale, t } from '../text/words.ts'
@@ -58,7 +59,7 @@ export function addressesOf(der: Buffer) {
   const cert = new X509Certificate(der)
   const fromNames = [...(cert.subjectAltName ?? '').matchAll(/email:([^,\s]+)/gi)].map((m) => m[1])
   const fromSubject = [...cert.subject.matchAll(/emailAddress=([^\n,]+)/gi)].map((m) => m[1])
-  return [...new Set([...fromNames, ...fromSubject].map((a) => a.trim().toLowerCase()))]
+  return [...new Set([...fromNames, ...fromSubject].map(addressKey))]
 }
 
 const nameIn = (der: Buffer) => new X509Certificate(der).subject.match(/(?:^|\n)CN=([^\n]+)/)?.[1]?.trim() ?? null

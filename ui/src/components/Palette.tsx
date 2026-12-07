@@ -2,7 +2,6 @@ import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { commandRan } from '../focusBack'
 import { english, t, tx } from '../i18n'
-import { composingKey } from '../keys'
 import { Kbd } from './Kbd'
 import { useListKeys } from '../listKeys'
 import { rank } from '../meaning'
@@ -164,7 +163,7 @@ export function PaletteFrame({
   const took = (e: KeyboardEvent) => onKey?.(e) || (e.key === 'Escape' ? (onClose(), true) : (move?.(e) ?? false))
 
   function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e) || !took(e)) return
+    if (!took(e)) return
     e.preventDefault()
     e.stopPropagation()
   }

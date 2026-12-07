@@ -1,10 +1,12 @@
+import { onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
+import { isOn } from '../settings.ts'
 import { dueAgain, fetchRounds } from '../syncing.ts'
 import { LISTS, LOCAL, data, waiting, type ListRow } from './db.ts'
 import { discover, refresh } from './fetching.ts'
 import * as reminders from './reminders.ts'
 import { REMINDERS, remindersAccount, setRemindersShown } from './sources.ts'
-import { flush, onWrite, told } from './waiting.ts'
+import { flush, told } from './waiting.ts'
 import type { Loop } from '../scheduler.ts'
 import { DAY_MS } from '../text/dates.ts'
 
@@ -25,13 +27,22 @@ export async function refreshNow(source?: string) {
   return changed
 }
 
+async function listTasksOf(accountId: string) {
+  if (!isOn('tasks')) return
+  await refreshNow(accountId)
+    .then((changed) => changed && told())
+    .catch((error) => log.warn('tasks: could not list an account’s task lists', { account: accountId, error }))
+}
+onSignedInAgain(listTasksOf)
+
 let timer: Loop | null = null
 let unwatch: (() => void) | null = null
 
 export async function showReminders(shown: boolean) {
   setRemindersShown(shown)
   watchReminders()
-  return refreshNow(REMINDERS)
+  await refreshNow(REMINDERS)
+  told()
 }
 
 function watchReminders() {
@@ -47,8 +58,7 @@ function watchReminders() {
   })
 }
 
-export function start(onChange: (renamed?: Record<string, string>) => void) {
-  onWrite({ changed: onChange })
+export function start() {
   if (timer?.running) return
   timer = fetchRounds(LISTS, {
     send: flushAll,
@@ -57,7 +67,7 @@ export function start(onChange: (renamed?: Record<string, string>) => void) {
     rows: () => data().prepare('SELECT id, checked, failures FROM lists WHERE source != ?').all(LOCAL) as Pick<ListRow, 'id' | 'checked' | 'failures'>[],
     due: (list) => dueAgain(list, FETCH_EVERY, LONGEST),
     refresh,
-    changed: () => onChange(),
+    changed: () => told(),
   })
   watchReminders()
 }

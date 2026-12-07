@@ -78,6 +78,7 @@ beforeEach(() => {
   standIn(folders, {
     folderFor: async (a, role) => (role === 'snoozed' ? 'Snoozed' : null),
     isShared: async () => false,
+    knownFolders: async () => [{ path: 'INBOX', role: 'inbox' }, { path: 'Junk', role: 'spam' }],
     shownFolders: async () => ['INBOX', 'Archive', 'Snoozed'].map((path) => ({ path, name: path, role: null })),
   })
   standIn(connections, { reconnect: async () => {} })
@@ -208,6 +209,13 @@ describe('snooze', () => {
     await schedule.snooze([{ items: [item()] }], iso(MINUTE))
     expect(jobs()).toHaveLength(1)
     await outbox.flush(account.id)
+    expect(jobs()).toEqual([])
+  })
+
+  it('refuses mail in Spam or Trash', async () => {
+    await begin()
+    await expect(schedule.snooze([{ items: [item()] }, { items: [item({ folder: 'Junk' })] }], iso(MINUTE))).rejects.toThrow('Mail in Spam or Trash isn’t snoozed.')
+    expect(changes.move).not.toHaveBeenCalled()
     expect(jobs()).toEqual([])
   })
 })

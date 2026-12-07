@@ -1,7 +1,6 @@
 import { Search, X } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { t } from '../i18n'
-import { composingKey } from '../keys'
 import { Action } from './Action'
 
 export function SheetSearch({
@@ -30,7 +29,6 @@ export function SheetSearch({
         autoFocus={autoFocus}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (composingKey(e)) return
           if (e.key === 'Escape' && query) {
             e.nativeEvent.stopPropagation()
             onQuery('')

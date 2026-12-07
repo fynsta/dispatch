@@ -5,11 +5,12 @@ import { call, draftWindow, menubarWindow, openSession } from './api'
 import { App } from './App'
 import { ComposeWindow } from './compose/ComposeWindow'
 import { MenuBar } from './menubar/MenuBar'
-import { zoomOf } from './keys'
+import { holdComposingKeys, zoomOf } from './keys'
 import { logUncaught } from './uncaught'
 import './styles.css'
 
 logUncaught(window)
+holdComposingKeys(window)
 
 window.addEventListener('keydown', (e) => {
   const by = zoomOf(e)

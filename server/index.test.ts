@@ -6,6 +6,7 @@ import { describe, expect, it, vi, afterAll, beforeAll, beforeEach, afterEach } 
 import { dataFile } from '../test/platform.ts'
 import { getSecret, setSecret } from './secrets.ts'
 import { listAccounts, saveAccount } from './accounts/accounts.ts'
+import { arrived } from './accounts/adding.ts'
 import { settings } from './settings.ts'
 import { saveAddressBooks } from './contacts/addressbooks.ts'
 import { jobs, saveJobs } from './mail/schedule.ts'
@@ -353,7 +354,7 @@ describe('sign-in', () => {
 })
 
 describe('accounts', () => {
-  it('lists accounts without their servers, and watches each', async () => {
+  it('lists accounts without their servers', async () => {
     const one = account('one@example.com', { name: 'One' })
     const two = account('two@example.com')
     const { body } = await api('accounts')
@@ -361,6 +362,12 @@ describe('accounts', () => {
       { id: one.id, kind: 'password', name: 'One', email: 'one@example.com', calendar: null, smime: null, pgp: null },
       { id: two.id, kind: 'password', name: '', email: 'two@example.com', calendar: null, smime: null, pgp: null },
     ])
+  })
+
+  it('watches every account once one arrives', async () => {
+    const one = account('one@example.com')
+    const two = account('two@example.com')
+    await arrived(two.id)
     expect(mail.watch.mock.calls.map(([a]) => a.id)).toEqual([one.id, two.id])
   })
 
@@ -375,7 +382,8 @@ describe('accounts', () => {
     const { status, body } = await api('accounts', { ...fields, kind: 'google', password: 'hunter2' })
     expect(status).toBe(200)
     expect(body).toEqual({ id: expect.any(String), kind: 'password', name: 'Me', email: 'me@example.com', calendar: null, smime: null, pgp: null })
-    expect(listAccounts()).toEqual([{ ...fields, email: 'me@example.com', kind: 'password', id: body.id }])
+    expect(listAccounts()).toMatchObject([{ ...fields, email: 'me@example.com', kind: 'password', id: body.id }])
+    expect(mail.watch.mock.calls.map(([a]) => a.id)).toEqual([body.id])
     expect(getSecret(body.id)).toBe('hunter2')
     expect(JSON.stringify(dataFile('secrets.json'))).not.toContain('hunter2')
     expect(JSON.stringify(dataFile('accounts.json'))).not.toContain('hunter2')
@@ -1682,7 +1690,7 @@ describe('events', () => {
   it('announces new mail to the window, the caller and the schedule', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(2)
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     expect(watched.id).toBe(one.id)
     const stream = await events()
@@ -1697,7 +1705,7 @@ describe('events', () => {
 
   it('tells the window when muted mail has gone to Done', async () => {
     const one = account('one@example.com')
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     saveMuted([{ id: 'm1', accountId: one.id, threadId: null, ids: ['<first@example.com>'], subject: 'Offsite' }])
     const stream = await events()
@@ -1711,7 +1719,7 @@ describe('events', () => {
 
   it('tells of mail that came while the connection was down only if it is recent, not after a night asleep', async () => {
     const one = account('one@example.com')
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     const stream = await events()
     const then = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString()
@@ -1724,7 +1732,7 @@ describe('events', () => {
 
   it('does not tell of mail that arrived read', async () => {
     const one = account('one@example.com')
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     const stream = await events()
     const messages = [{ id: `${one.id}:INBOX:5`, seen: true, parents: [] }, { id: `${one.id}:INBOX:6`, seen: false, parents: [] }]
@@ -1737,7 +1745,7 @@ describe('events', () => {
 
   it('marks new mail the window already shows in its list', async () => {
     const one = account('one@example.com')
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     const stream = await events()
     const arrive = async (uid) => {
@@ -1762,7 +1770,7 @@ describe('events', () => {
   it('tells the caller of new mail as Settings → Notifications say, and shows the Dock’s badge as General says', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(3)
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     const messages = [{ id: `${one.id}:INBOX:5`, from: { address: 'anna@example.com' }, parents: [] }]
     await api('settings', { badge: 'dot' })
@@ -1783,7 +1791,7 @@ describe('events', () => {
   it('tells of a VIP’s mail always, with a preview unless it is hidden', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(1)
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     const anna = { id: `${one.id}:INBOX:5`, uid: 5, from: { address: 'Anna@example.com' }, snippet: 'Shall we   try the new place?', parents: [] }
     const shop = { id: `${one.id}:INBOX:6`, uid: 6, from: { address: 'news@shop.example' }, snippet: 'Sale', parents: [] }
@@ -1798,7 +1806,7 @@ describe('events', () => {
   it('takes a notification back once its message is read or leaves the inbox', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(3)
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     const item = (uid) => ({ accountId: one.id, folder: 'INBOX', uid, messageId: `<${uid}@x>` })
     await onNew(watched, [5, 6, 7, 8].map((uid) => ({ id: `${one.id}:INBOX:${uid}`, ...item(uid), from: { address: 'anna@example.com' }, parents: [] })), { uidvalidity: '1' })
@@ -1821,7 +1829,7 @@ describe('events', () => {
 
   it('marks the whole conversation done from a notification', async () => {
     const one = account('one@example.com')
-    await api('accounts')
+    await arrived(one.id)
     mail.inConversation.mockResolvedValue([{ uid: 4, messageId: '<4@x>' }, { uid: 5, messageId: '<5@x>' }])
     const item = { accountId: one.id, folder: 'INBOX', uid: 5, messageId: '<5@x>' }
     await mailAction({ items: [item], ids: ['<5@x>', '<4@x>'], threadId: null }, 'done')
@@ -1832,7 +1840,7 @@ describe('events', () => {
   it('takes a notification back once muting moves its conversation out', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(1)
-    await api('accounts')
+    await arrived(one.id)
     const [[watched, onNew]] = mail.watch.mock.calls
     const item = { accountId: one.id, folder: 'INBOX', uid: 5, messageId: '<5@x>' }
     await onNew(watched, [{ id: `${one.id}:INBOX:5`, ...item, from: { address: 'anna@example.com' }, parents: [] }], { uidvalidity: '1' })
@@ -2044,7 +2052,7 @@ describe('an account’s calendars, shown on their own', () => {
     calendarAccess.google.mockResolvedValue('https://www.googleapis.com/calendar/v3')
     saveAccount({ ...google, id: 'allowed-1', email: 'allowed@gmail.com', username: 'allowed@gmail.com' })
     saveAccount({ ...google, id: 'stopped-1', email: 'stopped@gmail.com', username: 'stopped@gmail.com', calendar: null })
-    await api('accounts')
+    await arrived('allowed-1')
     await vi.waitFor(() => expect(calendarOf('allowed-1')).toEqual({ url: 'https://www.googleapis.com/calendar/v3' }))
     expect(calendarAccess.google.mock.calls.map(([a]) => a.id)).toEqual(['allowed-1'])
     expect(calendarOf('stopped-1')).toBeNull()
@@ -2053,9 +2061,9 @@ describe('an account’s calendars, shown on their own', () => {
   it('asks a Microsoft account that didn’t allow them again once it signs in again, not before', async () => {
     calendarAccess.microsoft.mockRejectedValue(Object.assign(new Error('Sign in again to allow it.'), { access: 'microsoft' }))
     saveAccount({ kind: 'microsoft', id: 'later-1', name: '', email: 'me@work.org', username: 'me@work.org', imap: {}, smtp: {} })
-    await api('accounts')
+    await arrived('later-1')
     await vi.waitFor(() => expect(calendarAccess.microsoft).toHaveBeenCalledTimes(1))
-    await api('accounts')
+    await arrived(account('other@example.com').id)
     expect(calendarAccess.microsoft).toHaveBeenCalledTimes(1)
     expect(calendarOf('later-1')).toBeUndefined()
 
@@ -2063,7 +2071,6 @@ describe('an account’s calendars, shown on their own', () => {
     oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'later-1' })
     oauth.permissions.mockResolvedValue([])
     await fetch(`${base}/oauth/callback?state=s1&code=c1`)
-    await api('accounts')
     await vi.waitFor(() => expect(calendarOf('later-1')).toEqual({ url: 'https://graph.microsoft.com/v1.0' }))
   })
 
@@ -2071,7 +2078,7 @@ describe('an account’s calendars, shown on their own', () => {
     calendarAccess.googleTasks.mockResolvedValue(undefined)
     saveAccount({ ...google, id: 'tasks-1', email: 'tasks@gmail.com', username: 'tasks@gmail.com' })
     saveAccount({ ...google, id: 'tasks-2', email: 'notasks@gmail.com', username: 'notasks@gmail.com', tasks: false })
-    await api('accounts')
+    await arrived('tasks-1')
     await vi.waitFor(() => expect(listAccounts().find((a) => a.id === 'tasks-1')?.tasks).toBe(true))
     expect(calendarAccess.googleTasks.mock.calls.map(([a]) => a.id)).toEqual(['tasks-1'])
     expect(listAccounts().find((a) => a.id === 'tasks-2')?.tasks).toBe(false)
@@ -2084,7 +2091,7 @@ describe('an account’s calendars, shown on their own', () => {
       saveAddressBooks([book])
       return book
     })
-    await api('accounts')
+    await arrived(one.id)
     await vi.waitFor(() => expect(calendarAccess.contacts).toHaveBeenCalledWith(expect.objectContaining({ kind: 'carddav', account: one.id })))
     expect((await api('address-books')).body.map((b) => b.id)).toEqual(['book-own'])
     await api('address-books/book-own', undefined, 'DELETE')
@@ -2093,7 +2100,7 @@ describe('an account’s calendars, shown on their own', () => {
 
   it('looks once for an IMAP account’s calendar server', async () => {
     const one = account('nocal@example.com')
-    await api('accounts')
+    await arrived(one.id)
     await vi.waitFor(() => expect(calendarOf(one.id)).toBeNull())
     expect(calendarAccess.find).toHaveBeenCalledTimes(1)
   })
@@ -2300,6 +2307,18 @@ describe('a server of its own without the UI', () => {
     await hand('PUT', '/booking', { settings: {}, address: 'https://book.example.com' })
     const made = await hand('POST', '/booking/links', { length: 30, days: [], to: [], calendar: rowId('mila', remote) })
     expect([made.status, (await made.json()).error]).toEqual([200, undefined])
+    await hand('DELETE', '/accounts/mila')
+  })
+
+  it('lists the task lists of an account a linked Mac just handed over', async () => {
+    standIn(caldav, {
+      calendars: async () => [],
+      taskLists: async () => [{ remote: 'https://dav.example.com/mila/todo/', name: 'Errands', color: null, writable: true }],
+      changes: async () => ({ cursor: null, all: true, changed: [], removed: [] }),
+    })
+    const account = { kind: 'password', name: 'Mila', email: 'mila@example.com', username: 'mila@example.com', ...hosts, calendar: { url: 'https://dav.example.com/mila/' } }
+    expect((await hand('PUT', '/accounts/mila', { account, secret: 'pw' })).status).toBe(200)
+    expect(db.data().prepare('SELECT name FROM lists WHERE source = ?').all('mila')).toEqual([{ name: 'Errands' }])
     await hand('DELETE', '/accounts/mila')
   })
 

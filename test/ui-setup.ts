@@ -24,6 +24,9 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 
 Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
 
+const { holdComposingKeys } = await import('../ui/src/keys')
+holdComposingKeys(window)
+
 afterEach(() => {
   vi.useRealTimers()
   cleanup()

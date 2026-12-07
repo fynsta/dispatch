@@ -4,7 +4,6 @@ import { Fragment, useEffect, useId, useState } from 'react'
 import { blurFocused } from '../focusBack'
 import { loadContacts } from '../people/suggestions'
 import { t } from '../i18n'
-import { composingKey } from '../keys'
 import { Action } from '../components/Action'
 import { RemoveMark } from '../components/RemoveMark'
 import { below, useContextMenu } from '../components/ContextMenu'
@@ -123,7 +122,6 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         onFocus={() => setFocused(true)}
         onBlur={() => (setFocused(false), setAt(-1))}
         onKeyDown={(e) => {
-          if (composingKey(e)) return
           if (e.key === 'Escape') return picked ? setAt(-1) : onClose()
           if (e.key === 'Tab' && scope && !text) return (e.preventDefault(), scope.onScope(scopeAfter(scope.scope, e.shiftKey ? -1 : 1)))
           if (e.key === 'Tab' && !e.shiftKey) {

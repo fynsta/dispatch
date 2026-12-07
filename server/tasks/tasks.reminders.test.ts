@@ -11,6 +11,7 @@ const reading = await import('./reading.ts')
 const tasksSources = await import('./sources.ts')
 const db = await import('./db.ts')
 const syncing = await import('./syncing.ts')
+const { onWrite } = await import('./waiting.ts')
 const reminders = await import('./reminders.ts')
 const { messageOfLink } = await import('../text/addresses.ts')
 
@@ -156,7 +157,8 @@ describe('Apple’s Reminders', () => {
 
   it('fetches again as soon as Reminders changes', async () => {
     const changed = vi.fn()
-    syncing.start(changed)
+    onWrite({ changed })
+    syncing.start()
     await syncing.showReminders(true)
     const now = state()
     now.lists[1].reminders.push({ remote: 'R9', title: 'Book the train', notes: '', due: null, important: false, done: null, created: new Date().toISOString(), remind: null, repeat: null, url: null })

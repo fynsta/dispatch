@@ -7,6 +7,7 @@ import * as mscal from './mscal.ts'
 import { FROM_GMAIL } from './events.ts'
 import { calendarOf, first, readEvent, text } from './ical.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
+import { hookable } from '../hookable.ts'
 import { isOn, settings } from '../settings.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
@@ -186,10 +187,14 @@ export async function refresh(id: string, { queue = false } = {}) {
 
 fetchesWith(refresh)
 
+const news = hookable({ changed: () => {} })
+export const onCalendarsChanged = news.onWrite
+const told = (changed: boolean) => (changed && news.hooks.changed(), changed)
+
 export async function fetchNow(id: string) {
   const source = calendarRow(id)?.source
   const listed = source && source !== SUBSCRIPTION ? await discover(source) : false
-  return (await refresh(id)) || listed
+  return told((await refresh(id)) || listed)
 }
 
 const birthdayOwners = async () => new Set((await birthdaysByOwner()).keys())
@@ -220,14 +225,14 @@ export async function refreshBirthdays() {
     else if (calendarRow(id)) (drop(id), (changed = true))
   }
   for (const id of kept) changed = (await refresh(id)) || changed
-  return changed
+  return told(changed)
 }
 
 let timer: Loop | null = null
 const hurried: Map<string, number> = new Map()
 let stopListeningToReach = () => {}
 
-export function start(onChange: () => void) {
+export function start() {
   if (timer?.running) return
   timer = fetchRounds(CALENDARS, {
     list: () => discover(),
@@ -235,7 +240,7 @@ export function start(onChange: () => void) {
     rows: () => data().prepare('SELECT id, source, checked, failures, gone, due FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'checked' | 'failures' | 'gone' | 'due'>[],
     due: (calendar) => waitsIn(calendar.id) || (!leftAlone(calendar) && dueAgain(calendar, (hurried.get(calendar.source) ?? 0) > Date.now() ? 0 : FETCH_EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account'], LONGEST)),
     refresh: (id) => refresh(id),
-    changed: onChange,
+    changed: () => news.hooks.changed(),
   })
   stopListeningToReach = onReach((accountId: string, up: boolean) => {
     if (!up) return
@@ -253,7 +258,7 @@ export async function refreshNow(source?: string, { list = !source } = {}) {
   let changed = list ? await discover(source) : false
   const calendars = source ? idsOf(source) : (data().prepare('SELECT id FROM calendars').all() as Pick<CalendarRow, 'id'>[])
   for (const { id } of calendars) changed = (await refresh(id)) || changed
-  return changed
+  return told(changed)
 }
 
 export function stop() {

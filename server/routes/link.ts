@@ -13,11 +13,11 @@ import { invitationOf } from '../mail/invitations.ts'
 import { woken } from '../mail/woken.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
+import { addressKey } from '../text/addresses.ts'
 import { failsWith, misfit, type Context } from './shared.ts'
 import type { App } from '../api/handing.js'
-import { writableCalendars } from '../calendar/sources.ts'
 
-export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
+export function linkRoutes(app: App, { calendarNews }: Context) {
   app.get('/api/server', (req, res) => res.json(link.status()))
   app.post('/api/server', async (req, res) => res.json(await failsWith(400, () => link.link(req.body.url, req.body.token))))
   app.delete('/api/server', async (req, res) => {
@@ -49,7 +49,6 @@ export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
   app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: schedule.jobs().length }))
   app.put('/api/link/accounts/:id', async (req, res) => {
     await takeHanded(req.params.id, req.body.account, req.body.secret)
-    watchAll()
     res.json({})
   })
   app.delete('/api/link/accounts/:id', async (req, res) => {
@@ -87,13 +86,10 @@ export function linkRoutes(app: App, { calendarNews, watchAll }: Context) {
     res.json({})
   })
   app.get('/api/link/booking/links', (req, res) => res.json(booking.openLinks()))
-  app.post('/api/link/booking/links', (req, res) => {
-    if (req.body.calendar && !writableCalendars().some((calendar) => calendar.id === req.body.calendar)) throw refusal(400, t('That calendar can’t be booked into from here.'))
-    res.json(booking.makeLink(req.body))
-  })
+  app.post('/api/link/booking/links', (req, res) => res.json(booking.makeLink(req.body)))
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))
   app.post('/api/link/booking/cancel/:token', async (req, res) => {
-    const untold = ([] as unknown[]).concat(req.body.untold ?? []).map((address) => String(address).toLowerCase())
+    const untold = ([] as unknown[]).concat(req.body.untold ?? []).map(addressKey)
     const cancelled = await booking.cancel(req.params.token, Date.now(), { untold, owner: true }).catch((error) => {
       throw (error as { refused?: boolean }).refused ? refusal(404, t('This booking has been cancelled already, or is over.')) : error
     })

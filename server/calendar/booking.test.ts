@@ -55,6 +55,7 @@ beforeEach(() => {
     remove: vi.fn(async (calendar, uid) => events.delete(uid)),
     notice: vi.fn(),
     mailOwner: vi.fn(async () => {}),
+    writable: vi.fn((calendar) => calendar !== 'cal-birthdays'),
   }
   booking.start(deps)
   booking.configure({ settings: SETTINGS, personal: { id: 'fynn-abc234', open: true }, address: 'https://book.example.com/' })
@@ -390,5 +391,10 @@ describe('a link for one message into a calendar of its own', () => {
     expect(deps.refresh).toHaveBeenCalledWith(['cal-team'])
     await booking.cancel(made[0].draft.description.match(/cancel\/(\w+)/)[1], NOW)
     expect(deps.remove).toHaveBeenCalledWith('cal-team', 'uid-0', { untold: [] })
+  })
+
+  it('refuses a calendar that can’t be booked into', () => {
+    expect(() => booking.makeLink({ length: 60, days: [], to: [], calendar: 'cal-birthdays' }, NOW)).toThrow('That calendar can’t be booked into from here.')
+    expect(booking.openLinks(NOW)).toEqual([])
   })
 })

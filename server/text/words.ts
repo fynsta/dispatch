@@ -547,6 +547,7 @@ export const GERMAN = {
   'An account needs an address, kind and secret.': 'Ein Konto braucht eine Adresse, eine Art und ein Geheimnis.',
   'That has gone already, or is being sent.': 'Das ist schon weg oder wird gerade gesendet.',
   'That calendar can’t be booked into from here.': 'In diesen Kalender kann von hier aus nicht gebucht werden.',
+  'Mail in Spam or Trash isn’t snoozed.': 'Mail in „Spam“ oder „Papierkorb“ wird nicht zurückgestellt.',
   'This booking has been cancelled already, or is over.': 'Diese Buchung wurde schon abgesagt oder ist vorbei.',
   'Dispatch has no account named {name}.': 'Dispatch hat kein Konto namens {name}.',
   'Dispatch has no account to send from.': 'Dispatch hat kein Konto, von dem es senden kann.',

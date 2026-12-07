@@ -18,6 +18,8 @@ import type { Broadcast } from '../events.js'
 import type { Conversation, Restored, Snoozing, Summary } from '../api/mail.js'
 import type { Went } from './send.ts'
 import * as folders from './folders.ts'
+import { deletesForGood } from './foldernames.ts'
+import { refusal } from '../refusal.ts'
 import * as changes from './changes.ts'
 import { answeredBySomeone } from './finding.ts'
 import { addressesOf } from './identities.ts'
@@ -99,7 +101,15 @@ export function unremind(id: string) {
   return had
 }
 
+async function refuseGoingForGood(threads: Conversation[]) {
+  for (const { items } of threads) {
+    const folder = (await folders.knownFolders(getAccount(items[0].accountId))).find((f) => f.path === items[0].folder)
+    if (deletesForGood(folder)) throw refusal(400, t('Mail in Spam or Trash isn’t snoozed.'))
+  }
+}
+
 export async function snooze(threads: Conversation[], at: string) {
+  await refuseGoingForGood(threads)
   const undo: Moved[] = []
   for (const { items, ids = [], threadId = null } of threads) {
     const account = getAccount(items[0].accountId)

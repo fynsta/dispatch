@@ -1,4 +1,5 @@
 import { findAccount, getAccount, listAccounts } from './accounts/accounts.ts'
+import { onArrival } from './accounts/adding.ts'
 import { onShown, showWhatIsAllowed } from './allowed.ts'
 import { startArrivals } from './arrivals.ts'
 import { linkBookedEvents, readBookings } from './bookings/booked.ts'
@@ -78,17 +79,16 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   const linkBookings = () => void linkBookedEvents().catch((error) => log.warn('calendars: could not link events to their mail', { error }))
   const calendarChanged = () => (broadcast({ type: 'calendar' }), linkBookings())
 
-  const broadcastIfChanged = (fetching: Promise<boolean>, account?: string) =>
-    fetching.then((changed) => changed && calendarChanged()).catch((error) => log.warn('calendars: could not fetch', { account, error }))
-  const calendarNews = (id?: string) => isOn('calendar') && broadcastIfChanged(calendars.refreshNow(id), id)
-  const birthdayNews = () => isOn('calendar') && broadcastIfChanged(calendars.refreshBirthdays())
+  const fetchedOrLogged = (fetched: Promise<boolean>, account?: string) => fetched.catch((error) => log.warn('calendars: could not fetch', { account, error }))
+  const calendarNews = (id?: string) => isOn('calendar') && fetchedOrLogged(calendars.refreshNow(id), id)
+  const birthdayNews = () => isOn('calendar') && fetchedOrLogged(calendars.refreshBirthdays())
 
   const fetchFeeds = () => (isOn('feeds') ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
   const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
-  const fetchCalendars = () => (isOn('calendar') ? (calendars.start(calendarChanged), linkBookings()) : calendars.stop())
+  const fetchCalendars = () => (isOn('calendar') ? (calendars.start(), linkBookings()) : calendars.stop())
 
   const fetchTasks = () => {
-    if (isOn('tasks')) syncing.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
+    if (isOn('tasks')) syncing.start()
     else syncing.stop()
     syncing.showReminders(isOn('tasks') && appleReminders.shown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
   }
@@ -108,6 +108,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   const withSplitMail = (searches: SavedSearch[] = []) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
 
   function startCalendar() {
+    calendars.onCalendarsChanged({ changed: calendarChanged })
     fetchCalendars()
     writing.onWrite({ changed: broadcast, notice, mailGuests })
     startBooking({ broadcast })
@@ -121,7 +122,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
 
   function startTasks() {
-    waiting.onWrite({ notice })
+    waiting.onWrite({ notice, changed: (renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }) })
     fetchTasks()
   }
 
@@ -137,6 +138,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
       spotlight.soon(5_000)
     }
     watchAll()
+    onArrival({ watch: watchAll })
     mailFolders.onFoldersChanged((accountId) => broadcast({ type: 'folders', accountId }))
     onSavedNamesChanged(() => listAccounts().forEach((account) => broadcast({ type: 'mail', accountId: account.id })))
     if (isOn('people')) keepContactsCurrent()

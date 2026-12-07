@@ -6,7 +6,7 @@ import { fileType } from '../mail/filekinds.ts'
 import { data, row, waiting, type FileRow } from './db.ts'
 import { task } from './reading.ts'
 import { writerFor } from './sources.ts'
-import { current, reaching, wait, waitingIn } from './waiting.ts'
+import { current, reaching, told, wait, waitingIn } from './waiting.ts'
 import type { TaskUpload } from '../api/tasks.js'
 
 export const LARGEST = 25_000_000
@@ -32,6 +32,7 @@ export async function attach(id: string, given: TaskUpload) {
   data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(fileId, id, name, type, size, Buffer.from(content, 'base64'))
   if (source) await reaching(list, null, () => wait(list, { kind: 'attach', task: id, file: fileId, name, title: before.title }))
   log.info('tasks: file added', { list: list.id })
+  told()
   return task(id)
 }
 
@@ -48,6 +49,7 @@ export async function detach(id: string, fileId: string) {
     else await reaching(list, null, () => wait(list, { kind: 'detach', task: id, file: fileId, remote: file.remote, name: file.name, title: before.title }))
   }
   log.info('tasks: file taken away', { list: list.id })
+  told()
   return task(id)
 }
 

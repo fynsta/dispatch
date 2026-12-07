@@ -12,7 +12,7 @@ import { lists, task } from './reading.ts'
 import { kindOf, listSource, writerFor } from './sources.ts'
 import { tooLong } from './limits.ts'
 import { asKept } from './due.ts'
-import { current, making, reaching, remoteOf, unwaitTask, wait } from './waiting.ts'
+import { current, making, reaching, remoteOf, told, unwaitTask, wait } from './waiting.ts'
 import { nextOf } from './when.ts'
 import type { GoneTask, ListFields, Task, TaskFields, TaskList, TaskMail, TaskUpload } from '../api/tasks.js'
 import { phrase } from '../text/i18n.ts'
@@ -24,6 +24,7 @@ export function makeList(given: ListFields = {}) {
   const id = `local:${randomUUID()}`
   data().prepare('INSERT INTO lists (id, source, name, color, writable) VALUES (?, ?, ?, ?, 1)').run(id, LOCAL, name, colorOf(given.color))
   log.info('tasks: list made')
+  told()
   return lists().find((l) => l.id === id) as ReturnType<typeof lists>[number]
 }
 
@@ -37,6 +38,7 @@ export function changeList(id: string, given: ListFields) {
     else data().prepare('UPDATE lists SET own_name = ? WHERE id = ?').run(givenName(given.name) || null, id)
   }
   if ('color' in given) data().prepare(`UPDATE lists SET ${own ? 'color' : 'own_color'} = ? WHERE id = ?`).run(colorOf(given.color), id)
+  told()
   return lists().find((l) => l.id === id) ?? null
 }
 
@@ -48,6 +50,7 @@ export function deleteList(id: string) {
   const { n } = (data().prepare('SELECT count(*) AS n FROM tasks WHERE list = ? AND parent IS NULL').get(id) as { n: number })
   dropList(id)
   log.info('tasks: list deleted', { tasks: n })
+  told()
   return n
 }
 
@@ -75,6 +78,7 @@ export function order(ids: string[]) {
     places.sort((a, b) => a - b).forEach((place, i) => data().prepare('UPDATE positions SET position = ? WHERE task = ?').run(place, String(ids[i])))
   })
   log.info('tasks: put in order', { tasks: ids.length })
+  told()
 }
 
 function dueOf(due: unknown) {
@@ -134,6 +138,7 @@ export async function create(listId: string, given: TaskFields, { mail }: { mail
   }
   if (mail?.messageId) link(id, mail)
   log.info('tasks: made', { list: list.id })
+  told()
   return task(id) ?? { id }
 }
 
@@ -151,7 +156,12 @@ function link(id: string, { messageId, accountId, subject, from, address, date }
 }
 
 export async function change(id: string, given: TaskFields) {
-  id = current(id)
+  const changed = await changeTask(current(id), given)
+  told()
+  return changed
+}
+
+async function changeTask(id: string, given: TaskFields) {
   const before = row(id)
   if (given.list && given.list !== before.list) return move(before, String(given.list))
   const fields = fieldsOf(given)
@@ -265,6 +275,7 @@ export async function remove(id: string) {
   }
   await removeRows([...steps, before])
   log.info('tasks: deleted', { list: before.list })
+  told()
   return gone
 }
 
@@ -304,5 +315,6 @@ export async function restore(gone: GoneTask[]) {
   const made = await makeAgain(first.list, first, first.parent && task(first.parent) ? first.parent : null)
   for (const step of steps) await makeAgain(first.list, step, made.id)
   for (const upload of first.files ?? []) await attach(made.id, upload).catch((error) => log.warn('tasks: could not give a file back', { error }))
+  told()
   return task(made.id)
 }

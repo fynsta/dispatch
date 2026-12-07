@@ -1,5 +1,4 @@
 import { useState, type KeyboardEvent } from 'react'
-import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useCalled } from '../useCalled'
 import { Suggestions } from '../components/Suggestions'
@@ -21,7 +20,7 @@ export function PlaceInput({ value, onChange, label, placeholder }: { value: str
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (!matches.length || composingKey(e)) return
+    if (!matches.length) return
     if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') pick(matches[index])
     else if (e.key === 'Escape') setOpen(false)
     else if (!move(e)) return

@@ -1250,7 +1250,8 @@ describe('accounts’ calendars', () => {
       for (let i = 0; i < 8; i++) await calendars.refreshNow()
       changes = () => ({ cursor: '1', all: [{ href: '/lunch.ics', ics: ics([lunch], []) }] })
       const changed = vi.fn()
-      calendars.start(changed)
+      calendars.onCalendarsChanged({ changed })
+      calendars.start()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(changed).not.toHaveBeenCalled()
 
@@ -1262,6 +1263,7 @@ describe('accounts’ calendars', () => {
     } finally {
       listed = []
       calendars.stop()
+      calendars.onCalendarsChanged({ changed: () => {} })
       reach.reset()
       vi.useRealTimers()
     }

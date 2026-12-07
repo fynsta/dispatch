@@ -1,6 +1,6 @@
 import { AtSign, Bell, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { isAddress } from '../../../server/text/addresses.ts'
+import { addressKey, isAddress } from '../../../server/text/addresses.ts'
 import { SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
 import { CardEmpty, Choice, Group, Switch, SwitchToggle } from '../components/Controls'
@@ -129,7 +129,7 @@ function Sound({ label, sound, tone, onChange }: { label: string; sound?: boolea
 function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) => void }) {
   const [adding, setAdding] = useState(false)
   const [typed, setTyped] = useState('')
-  const address = typed.trim().toLowerCase()
+  const address = addressKey(typed)
   const add = () => {
     if (isAddress(address)) onChange([...new Set([...vips, address])])
     setTyped('')

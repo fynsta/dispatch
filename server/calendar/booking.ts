@@ -28,6 +28,7 @@ remove: (calendar: string,uid: string,options?: { untold?: string[]} ) => Promis
 notice: (text: string) => void
 mailOwner: (calendar: string,mail: { subject: string; text: string; replyTo?: string} ) => Promise<void>
 takesMail: (domain: string) => Promise<boolean>
+writable: (calendar: string) => boolean
 }
 
 export type Open = { kind: 'personal' | 'message'; id: string; lengths: number[]; days?: string[]; to?: string[]; until?: string; calendar: string | null }
@@ -60,6 +61,7 @@ let deps: Deps = {
   notice: () => {},
   mailOwner: async () => {},
   takesMail: (domain) => takesMail(domain),
+  writable: () => true,
 }
 
 export function start(given: Partial<Deps>) {
@@ -95,6 +97,7 @@ export function makeLink({ length, days, to, calendar }: BookingLinkFields, now 
   const config = settingsOf(data)
   length = Number(length)
   if (!config.lengths.includes(length) && !isLength(length)) throw refusal(400, t('That isn’t a length a meeting can have.'))
+  if (typeof calendar === 'string' && calendar && !deps.writable(calendar)) throw refusal(400, t('That calendar can’t be booked into from here.'))
   const link: Link & { booked: null } = {
     id: `o-${randomLetters(6)}`,
     made: new Date(now).toISOString(),

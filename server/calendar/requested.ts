@@ -1,5 +1,5 @@
 import { cssColor, hexColor } from '../colors.ts'
-import { isAddress } from '../text/addresses.ts'
+import { addressKey, isAddress } from '../text/addresses.ts'
 import { isDay, isTime, msOf } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { knownZone } from '../text/zones.ts'
@@ -51,7 +51,7 @@ export function draftOf(body: Record<string, any> = {}): Draft {
   if (Array.isArray(body.guests)) {
     draft.guests = body.guests
       .filter((g) => typeof g?.address === 'string' && isAddress(g.address.trim()))
-      .map((g) => ({ name: typeof g.name === 'string' ? g.name.trim() : '', address: g.address.trim().toLowerCase() }))
+      .map((g) => ({ name: typeof g.name === 'string' ? g.name.trim() : '', address: addressKey(g.address) }))
   }
   if (Array.isArray(body.reminders))
     draft.reminders = [...new Set(body.reminders.filter((m) => Number.isFinite(m) && m >= -1440 && m <= 40320).map(Math.round))].sort((a, b) => a - b).slice(0, MOST_REMINDERS)

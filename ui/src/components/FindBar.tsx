@@ -2,7 +2,7 @@ import { CaseSensitive, ChevronDown, ChevronUp, TextSearch, X } from 'lucide-rea
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import { classes } from '../classes'
 import { t } from '../i18n'
-import { composerKey, composingKey } from '../keys'
+import { composerKey } from '../keys'
 import { Action } from './Action'
 
 export function FindBar({
@@ -39,7 +39,6 @@ export function FindBar({
   children?: ReactNode
 }) {
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (composingKey(e)) return
     const key = composerKey(e)
     if (key === '↵' || key === '⌘G') onGo(1)
     else if (key === '⇧↵' || key === '⇧⌘G') onGo(-1)

@@ -30,7 +30,6 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     try {
       const { updates } = await call('POST /api/desktop/updates', { action })
       setDesktop((d) => ({ ...d, updates }))
-      if (updates.status === 'current') notify(t('Dispatch is up to date.'))
     } catch (e) {
       notify((e as Error).message)
     }

@@ -86,6 +86,7 @@ beforeEach(() => {
     isShared: async () => false,
     destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
     listFolders: async () => undefined,
+    knownFolders: async () => [],
   })
   standIn(folderEdits, {
     folderTree: async () => undefined,

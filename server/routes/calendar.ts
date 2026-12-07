@@ -74,9 +74,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.post('/api/calendars/refresh', async (req, res) => {
     if (req.body.id != null && typeof req.body.id !== 'string') throw misfit()
-    const changed = req.body.id ? await calendars.fetchNow(req.body.id) : await calendars.refreshNow()
-    if (changed) broadcast({ type: 'calendar' })
-    res.json({ changed })
+    res.json({ changed: req.body.id ? await calendars.fetchNow(req.body.id) : await calendars.refreshNow() })
   })
 
   app.get('/api/occurrences', (req, res) => {

@@ -12,8 +12,9 @@ import type { App, Task } from '../api/tasks.js'
 import * as reading from '../tasks/reading.ts'
 import * as syncing from '../tasks/syncing.ts'
 import * as files from '../tasks/files.ts'
+import { told } from '../tasks/waiting.ts'
 
-export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
+export function tasksRoutes(app: App, { openExternal }: Context) {
   app.get('/api/tasks', (req, res) =>
     res.json({ lists: reading.lists(), tasks: reading.all(), reminders: { here: appleReminders.available(), shown: appleReminders.shown() } }),
   )
@@ -25,13 +26,11 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     updateSettings({ reminders: true })
     log.info('tasks: Reminders shown')
     await syncing.showReminders(isOn('tasks'))
-    broadcast({ type: 'tasks' })
     res.json({ lists: reading.lists() })
   })
   app.delete('/api/tasks/reminders', async (req, res) => {
     updateSettings({ reminders: false })
     await syncing.showReminders(false)
-    broadcast({ type: 'tasks' })
     res.json({ lists: reading.lists() })
   })
   app.post('/api/tasks/reminders/privacy', (req, res) => {
@@ -43,28 +42,14 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
   app.post('/api/tasks', async (req, res) => {
     const { list, mail: from, ...fields } = req.body
     const mail = from?.messageId ? from : undefined
-    const task = await tasks.create(String(list ?? reading.firstList()), fields, { mail })
-    broadcast({ type: 'tasks' })
-    res.json(task as Task)
+    res.json((await tasks.create(String(list ?? reading.firstList()), fields, { mail })) as Task)
   })
 
-  app.patch('/api/tasks/:id', async (req, res) => {
-    const task = await tasks.change(req.params.id, req.body)
-    broadcast({ type: 'tasks' })
-    res.json(task as Task)
-  })
+  app.patch('/api/tasks/:id', async (req, res) => res.json((await tasks.change(req.params.id, req.body)) as Task))
 
-  app.post('/api/tasks/:id/files', async (req, res) => {
-    const task = await files.attach(req.params.id, req.body)
-    broadcast({ type: 'tasks' })
-    res.json(task as Task)
-  })
+  app.post('/api/tasks/:id/files', async (req, res) => res.json((await files.attach(req.params.id, req.body)) as Task))
 
-  app.delete('/api/tasks/:id/files/:file', async (req, res) => {
-    const task = await files.detach(req.params.id, req.params.file)
-    broadcast({ type: 'tasks' })
-    res.json(task as Task)
-  })
+  app.delete('/api/tasks/:id/files/:file', async (req, res) => res.json((await files.detach(req.params.id, req.params.file)) as Task))
 
   app.get('/api/tasks/files/:file', async (req, res) => {
     const file = await files.file(req.params.file)
@@ -72,48 +57,26 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     inert(res).attachment(file.name).type(file.type).send(file.content)
   })
 
-  app.delete('/api/tasks/:id', async (req, res) => {
-    const gone = await tasks.remove(req.params.id)
-    broadcast({ type: 'tasks' })
-    res.json({ gone })
-  })
+  app.delete('/api/tasks/:id', async (req, res) => res.json({ gone: await tasks.remove(req.params.id) }))
 
   app.post('/api/tasks/restore', async (req, res) => {
     if (!Array.isArray(req.body.gone) || !req.body.gone.length) throw refusal(400, t('There is nothing to make again.'))
-    const task = await tasks.restore(req.body.gone)
-    broadcast({ type: 'tasks' })
-    res.json(task as Task)
+    res.json((await tasks.restore(req.body.gone)) as Task)
   })
 
   app.post('/api/accounts/:id/tasks', async (req, res) => res.json(shown(await showTasks(getAccount(req.params.id)))))
 
   app.delete('/api/accounts/:id/tasks', (req, res) => res.json(shown(hideTasks(req.params.id))))
 
-  app.patch('/api/tasks/lists/:id', (req, res) => {
-    const list = tasks.changeList(req.params.id, req.body)
-    broadcast({ type: 'tasks' })
-    res.json(list)
-  })
-  app.post('/api/tasks/lists', (req, res) => {
-    const list = tasks.makeList(req.body)
-    broadcast({ type: 'tasks' })
-    res.json(list)
-  })
-  app.delete('/api/tasks/lists/:id', (req, res) => {
-    const deleted = tasks.deleteList(req.params.id)
-    broadcast({ type: 'tasks' })
-    res.json({ deleted })
-  })
+  app.patch('/api/tasks/lists/:id', (req, res) => res.json(tasks.changeList(req.params.id, req.body)))
+  app.post('/api/tasks/lists', (req, res) => res.json(tasks.makeList(req.body)))
+  app.delete('/api/tasks/lists/:id', (req, res) => res.json({ deleted: tasks.deleteList(req.params.id) }))
 
-  app.post('/api/tasks/order', (req, res) => {
-    tasks.order(req.body.ids)
-    broadcast({ type: 'tasks' })
-    res.json({})
-  })
+  app.post('/api/tasks/order', (req, res) => (tasks.order(req.body.ids), res.json({})))
 
   app.post('/api/tasks/refresh', async (req, res) => {
     const changed = await syncing.refreshNow()
-    if (changed) broadcast({ type: 'tasks' })
+    if (changed) told()
     res.json({ changed })
   })
 }

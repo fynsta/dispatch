@@ -5,7 +5,7 @@ import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { Kbd } from '../components/Kbd'
 import { TextArea } from '../components/TextBox'
-import { composingKey, keyOf } from '../keys'
+import { keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useAsked } from '../useCalled'
 import { QuoteFrame } from '../compose/QuoteFrame'
@@ -41,7 +41,7 @@ function ExtensionForm({ form, onDone }: { form: Form; onDone: (values: Values |
       className="sheet extension-form"
       label={form.title}
       onClose={() => onDone(null)}
-      onKeyDown={(e) => !composingKey(e) && isSend(e) && (e.preventDefault(), submit())}
+      onKeyDown={(e) => isSend(e) && (e.preventDefault(), submit())}
     >
       <CloseButton onClick={() => onDone(null)} />
       <h2>{form.title}</h2>

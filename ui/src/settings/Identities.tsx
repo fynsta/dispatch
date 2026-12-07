@@ -1,7 +1,7 @@
 import { Plus, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSavedOnClose } from './useSavedOnClose'
-import { isAddress } from '../../../server/text/addresses.ts'
+import { addressKey, isAddress } from '../../../server/text/addresses.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { Action } from '../components/Action'
 import { Group } from '../components/Controls'
@@ -37,7 +37,7 @@ const cleaned = (typed: Record<string, Typed[]>) =>
     Object.entries(typed).map(([id, list]) => [
       id,
       list
-        .map((i) => ({ name: i.name.trim(), email: i.email.trim().toLowerCase() }))
+        .map((i) => ({ name: i.name.trim(), email: addressKey(i.email) }))
         .filter((i, n, all) => isAddress(i.email) && all.findIndex((other) => other.email === i.email) === n),
     ]),
   )
@@ -102,7 +102,7 @@ export function IdentitySettings({
                   onClick={() => setTyped((all) => ({ ...all, [a.id]: (all[a.id] ?? []).filter((_, j) => j !== i) }))}
                 />
                 {isAddress(one.email.trim())
-                  ? signature(a, one.email.trim().toLowerCase())
+                  ? signature(a, addressKey(one.email))
                   : one.email.trim() && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}
               </div>
             ))}

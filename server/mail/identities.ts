@@ -1,7 +1,7 @@
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { gmail } from '../accounts/apis.ts'
-import { answeringAs, isAddress } from '../text/addresses.ts'
+import { addressKey, answeringAs, isAddress } from '../text/addresses.ts'
 import * as cached from './cacheReading.ts'
 import { htmlToMarkdown } from '../text/htmlToMarkdown.ts'
 import * as log from '../log.ts'
@@ -21,7 +21,7 @@ const sendAsLists = expiring<string, { list: Identity[]; failed?: boolean }>(({ 
 const typedIn = (accountId: string): { name?: string; email: string }[] => settings().identities?.[accountId] ?? []
 
 const sharedBy = (account: Pick<Account, 'id'>) =>
-  [...new Set((cached.folderList(account.id) ?? []).flatMap((folder) => (folder.shared?.inbox && folder.shared.owner && isAddress(folder.shared.owner) ? [folder.shared.owner.trim().toLowerCase()] : [])))]
+  [...new Set((cached.folderList(account.id) ?? []).flatMap((folder) => (folder.shared?.inbox && folder.shared.owner && isAddress(folder.shared.owner) ? [addressKey(folder.shared.owner)] : [])))]
 
 function identitiesWith(account: Pick<Account, 'id' | 'email'> & { name?: string }, google: Identity[]): Identity[] {
   const listed: Identity[] = [
@@ -30,7 +30,7 @@ function identitiesWith(account: Pick<Account, 'id' | 'email'> & { name?: string
     ...typedIn(account.id).map(({ name, email }) => ({ name: name ?? '', email, source: 'manual' }) as Identity),
     ...sharedBy(account).map((email) => ({ name: '', email, source: 'shared' }) as Identity),
   ]
-  const all = listed.map((identity) => ({ ...identity, email: identity.email.trim().toLowerCase() }))
+  const all = listed.map((identity) => ({ ...identity, email: addressKey(identity.email) }))
   return all.filter((identity, i) => identity.email && all.findIndex((other) => other.email === identity.email) === i)
 }
 

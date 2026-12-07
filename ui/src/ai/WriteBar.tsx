@@ -2,7 +2,7 @@ import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tx } from '../i18n'
-import { composingKey, shown } from '../keys'
+import { shown } from '../keys'
 import type { VoiceState } from '../../../server/api/voice.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -26,7 +26,6 @@ export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying 
   useEffect(() => void field.current?.focus(), [])
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (composingKey(e)) return
     const quick = rewriting && (e.metaKey || e.ctrlKey) ? QUICK[Number(e.key) - 1] : undefined
     if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
     if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !running) onAsk(instruction)

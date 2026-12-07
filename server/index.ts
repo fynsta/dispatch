@@ -3,7 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { findAccount, listAccounts } from './accounts/accounts.ts'
 import { windowsShown } from './onScreen.ts'
-import { settings } from './settings.ts'
+import { onSettingsChanged, settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import { bookingPages as servePages } from './calendar/bookingapp.ts'
 import * as link from './link.ts'
@@ -168,8 +168,8 @@ export async function startServer({
     next()
   })
 
-  const restart = (changes: Partial<Settings>) => (shownByApp(changes), running.restart(changes))
-  const ctx: Context = { ...running, restart, broadcast, desktop, listening: () => listeningPort, openExternal, tell }
+  onSettingsChanged({ changed: (changes: Partial<Settings>) => (shownByApp(changes), running.restart(changes)) })
+  const ctx: Context = { ...running, broadcast, desktop, listening: () => listeningPort, openExternal, tell }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -201,7 +201,6 @@ export async function startServer({
   const listener = app.listen(port ?? 0, host)
   await once(listener, 'listening')
   listeningPort = (listener.address() as AddressInfo).port
-  const taskAction = (id: string, action: string) => answerTaskReminder(id, action).then(() => broadcast({ type: 'tasks' }))
 
   const close = async () => {
     reputation().stop()
@@ -209,5 +208,5 @@ export async function startServer({
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), connections.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction: running.mailAction, snoozeReminder: running.snoozeReminder, taskAction, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction: running.mailAction, snoozeReminder: running.snoozeReminder, taskAction: answerTaskReminder, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
 }

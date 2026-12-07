@@ -1,7 +1,6 @@
 import { useRef, type FocusEvent, type KeyboardEvent } from 'react'
 import { formatPerson, personIn } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
-import { composingKey } from '../keys'
 
 export type Part = 'name' | 'address'
 
@@ -19,7 +18,6 @@ export function RecipientEditor({ entry, part, onDone }: { entry: string; part: 
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (composingKey(e)) return
     if (e.key === 'Enter') finish(true, true)
     else if (e.key === 'Escape') finish(false, true)
     else if (e.key === 'Tab') (e.currentTarget === name.current ? address : name).current!.focus()

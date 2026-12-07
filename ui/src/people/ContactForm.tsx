@@ -1,6 +1,6 @@
 import { ArrowUp, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { isAddress } from '../../../server/text/addresses.ts'
+import { addressKey, isAddress } from '../../../server/text/addresses.ts'
 import { cleanLabels } from '../../../server/contacts/address-labels.ts'
 import type { AddressLabels } from '../../../server/contacts/address-labels.ts'
 import type { ContactDetails } from '../../../server/contacts/details.ts'
@@ -9,7 +9,7 @@ import { Action } from '../components/Action'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { useWork } from '../useWork'
-import { composingKey, keyOf } from '../keys'
+import { keyOf } from '../keys'
 import { Kbd } from '../components/Kbd'
 import { TextBox } from '../components/TextBox'
 import type { PersonInfo } from '../../../server/api/people.js'
@@ -41,7 +41,7 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
   const [adding, setAdding] = useState('')
   const { busy, error, setError, run } = useWork()
   const set = (change: Partial<typeof fields>) => (setFields((f) => ({ ...f, ...change })), setError(null))
-  const typed = adding.trim().toLowerCase()
+  const typed = addressKey(adding)
   const addresses = !typed || fields.addresses.includes(typed) ? fields.addresses : [...fields.addresses, typed]
 
   function mistyped() {
@@ -65,7 +65,6 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
   }
 
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
-    if (composingKey(e)) return
     if (keyOf(e) === '⌘↵') (e.preventDefault(), void submit())
     else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), onCancel())
   }

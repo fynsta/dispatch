@@ -10,7 +10,6 @@ import { Offer } from '../components/Offer'
 import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { SubscribeForm } from '../components/SubscribeForm'
-import { composingKey } from '../keys'
 import { shortDate, weekdayName } from '../times'
 import { useWork } from '../useWork'
 import { colorOf } from '../placing'
@@ -114,7 +113,7 @@ export function CalendarSettings({
           defaultValue={calendar.name}
           aria-label={t('Name of {name}', { name: calendar.name })}
           onBlur={(e) => rename(calendar, e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && !composingKey(e) && (e.target as HTMLInputElement).blur()}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       }
       url={calendar.url}

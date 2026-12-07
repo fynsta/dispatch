@@ -28,6 +28,15 @@ describe('a new contact', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Nora Neu', title: 'Lead', addresses: ['nora@neu.example', 'nora@home.example'], details: expect.objectContaining({ notes: 'Tea' }) }), place)
   })
 
+  it('adds no address while ↵ picks what an input method offers', () => {
+    const place = { id: 'a', email: 'me@example.com', kind: 'google' } as Account
+    render(<NewContactSheet places={[place]} onSave={async () => {}} onManage={() => {}} onClose={() => {}} />)
+    const address = screen.getByLabelText('Add an address')
+    fireEvent.change(address, { target: { value: 'nora@neu.example' } })
+    fireEvent.keyDown(address, { key: 'Enter', isComposing: true, keyCode: 229 })
+    expect(address).toHaveValue('nora@neu.example')
+  })
+
   it('saves nowhere while there is no place to save to', () => {
     render(<NewContactSheet places={[]} onSave={async () => {}} onManage={() => {}} onClose={() => {}} />)
     fireEvent.change(screen.getByLabelText('Add an address'), { target: { value: 'nora@neu.example' } })

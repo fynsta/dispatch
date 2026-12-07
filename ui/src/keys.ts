@@ -22,6 +22,10 @@ export function refused(key: string): string | undefined {
 // Chromium sets isComposing, and keyCode 229 whatever the key.
 export const composingKey =(e: KeyboardEvent | { nativeEvent: KeyboardEvent; keyCode: number }) => ('nativeEvent' in e ? e.nativeEvent : e).isComposing || e.keyCode === 229
 
+// ProseMirror reads keys while composing itself, so rich text gets them still.
+export const holdComposingKeys = (target: Window) =>
+  target.addEventListener('keydown', (e) => composingKey(e) && !(e.target as HTMLElement).isContentEditable && e.stopPropagation(), { capture: true })
+
 export const inField = (target: EventTarget | null) =>
   Boolean((target as Element | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
 

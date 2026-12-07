@@ -5,7 +5,7 @@ import { addressIn, entriesEnd, entriesIn, formatPerson, isRecipient, personIn, 
 import { isTaken, loadContacts, loadGroups, suggest, suggestGroups } from '../people/suggestions'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
-import { composingKey, keyOf } from '../keys'
+import { keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useDirectory } from '../people/directory'
 import { Avatar } from '../components/Avatar'
@@ -217,7 +217,6 @@ export function AddressInput({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (composingKey(e)) return
     const field = e.currentTarget
     const atStart = field.selectionStart === 0 && field.selectionEnd === 0
     const taking = (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || (e.key === 'Tab' && !e.shiftKey)

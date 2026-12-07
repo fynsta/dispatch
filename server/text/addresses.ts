@@ -64,7 +64,7 @@ const BRACKETS = /[<[][^<>[\]]*[>\]]/g
 
 export function personIn(entry: string): { name: string; address: string } {
   const text = entry.trim()
-  const address = (text.match(BRACKETED)?.[1] ?? text.match(/<([^<>]*)>$/)?.[1] ?? text.match(BARE)?.[0])?.trim().toLowerCase()
+  const address = addressKey(text.match(BRACKETED)?.[1] ?? text.match(/<([^<>]*)>$/)?.[1] ?? text.match(BARE)?.[0])
   return address ? { name: nameOf(text.replace(BRACKETS, ''), address), address } : { name: '', address: text }
 }
 

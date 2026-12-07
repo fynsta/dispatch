@@ -19,7 +19,16 @@ export type Waiting = { seq: number; action: Action }
 const written = hookable<{ changed: (renamed?: Record<string, string>) => void; notice: (text: string, alert?: boolean) => void }>({ changed: () => {}, notice: () => {} })
 const hooks = written.hooks
 export const onWrite = written.onWrite
-export const told = (renamed?: Record<string, string>) => hooks.changed(renamed)
+let telling = false
+export function told(renamed?: Record<string, string>) {
+  if (renamed) return hooks.changed(renamed)
+  if (telling) return
+  telling = true
+  queueMicrotask(() => {
+    telling = false
+    hooks.changed()
+  })
+}
 
 export const waitingIn = (list: Pick<ListRow, 'id' | 'source'>): Waiting[] =>
   (data().prepare('SELECT seq, action FROM waiting WHERE list = ? ORDER BY seq').all(list.id) as Pick<WaitingRow, 'seq' | 'action'>[])

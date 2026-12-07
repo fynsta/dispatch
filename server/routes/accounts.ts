@@ -1,9 +1,8 @@
 import { getAccount, listAccounts, updateAccount } from '../accounts/accounts.ts'
-import { addPasswordAccount, leftOut } from '../accounts/adding.ts'
+import { addPasswordAccount, arrived, leftOut } from '../accounts/adding.ts'
 import { discover } from '../accounts/discover.ts'
 import { notice } from '../accounts/notice.ts'
 import { forgetAccount } from '../removing.ts'
-import { signedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn, type SignIn } from '../accounts/oauth.ts'
 import { addShared, onAccountsChanged } from '../mail/sharedMailboxes.ts'
@@ -12,13 +11,10 @@ import { t } from '../text/words.ts'
 import { identitiesByAccount, misfit, shown, type Context } from './shared.ts'
 import type { App } from '../api/accounts.js'
 
-export function accountsRoutes(app: App, { broadcast, listening, openExternal, watchAll }: Context) {
+export function accountsRoutes(app: App, { broadcast, listening, openExternal }: Context) {
   const accountsChanged = () => broadcast({ type: 'accounts' })
 
-  app.get('/api/accounts', (req, res) => {
-    watchAll()
-    res.json(listAccounts().map(shown))
-  })
+  app.get('/api/accounts', (req, res) => res.json(listAccounts().map(shown)))
 
   app.get('/api/identities', async (req, res) => res.json(await identitiesByAccount()))
 
@@ -46,7 +42,7 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
 
   app.post('/api/accounts/:id/shared', async (req, res) => {
     const saved = await addShared(req.params.id, req.body.email, req.body.name)
-    await signedInAgain(saved.id)
+    await arrived(saved.id)
     res.json(shown(saved))
   })
 
@@ -77,7 +73,7 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
       const { next } = await finishSignIn(req.query as Parameters<typeof finishSignIn>[0])
       if (next) return res.redirect(next)
       const signIn = signInStatus(String(req.query.state)) as SignIn & { accountId: string }
-      signedInAgain(signIn.accountId).then(watchAll, (error) => log.warn('accounts: could not start anew after signing in', { account: signIn.accountId, error }))
+      arrived(signIn.accountId).catch((error) => log.warn('accounts: could not start anew after signing in', { account: signIn.accountId, error }))
       const missing = await leftOut(signIn).catch(() => [])
       res.send(
         notice({

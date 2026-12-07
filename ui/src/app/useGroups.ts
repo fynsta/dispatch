@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { displayName, isAddress } from '../../../server/text/addresses.ts'
+import { addressKey, displayName, isAddress } from '../../../server/text/addresses.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import { call } from '../api'
 import { forgetGroups, loadGroups } from '../people/suggestions'
@@ -109,7 +109,7 @@ export function useGroups({
       name: 'palette',
       placeholder: t('Add people to {group}…', { group: group.name }),
       commands: known.filter((p) => p.address && !inIt.has(p.address)).map((p) => ({ id: `member ${p.address}`, label: displayName(p), group: p.address!, run: () => void putIn(group, [p]) })),
-      typed: (text: string) => (isAddress(text.trim()) ? { id: 'member-typed', ...named('Add {name}', { name: text.trim() }), group: group.name, run: () => void putIn(group, [{ name: '', address: text.trim().toLowerCase() }]) } : null),
+      typed: (text: string) => (isAddress(text.trim()) ? { id: 'member-typed', ...named('Add {name}', { name: text.trim() }), group: group.name, run: () => void putIn(group, [{ name: '', address: addressKey(text) }]) } : null),
     })
   }
 

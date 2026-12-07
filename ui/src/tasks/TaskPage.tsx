@@ -9,7 +9,7 @@ import { isPicture } from '../../../server/mail/filekinds.ts'
 import { Action } from '../components/Action'
 import { size } from '../sizes'
 import { t, tn } from '../i18n'
-import { composingKey, titled, useKey } from '../keys'
+import { titled, useKey } from '../keys'
 import { useRising } from '../useRising'
 import { canHave, dueText, late, listName, reordered, repeatsOf, stepsOf, WAITING } from './tasks'
 import { timed } from '../../../server/tasks/due.ts'
@@ -153,7 +153,6 @@ export function TaskPage({
 }
 
 function leave(e: KeyboardEvent<HTMLElement>, save: () => void) {
-  if (composingKey(e)) return
   if (e.key === 'Escape' || (e.key === 'Enter' && e.currentTarget.tagName === 'INPUT')) {
     e.preventDefault()
     e.stopPropagation()
@@ -237,7 +236,6 @@ function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: T
             setAdding('')
           }}
           onKeyDown={(e) => {
-            if (composingKey(e)) return
             if (e.key === 'Enter' && adding.trim()) {
               e.preventDefault()
               add([adding])
@@ -264,7 +262,6 @@ function StepLine({ step, actions, field, onKey }: { step: Task; actions: TaskAc
       onChange={(e) => setTitle(e.target.value)}
       onBlur={() => title.trim() && save()}
       onKeyDown={(e) => {
-        if (composingKey(e)) return
         if (e.key === 'Escape') return leave(e, save)
         if (!onKey(e, title)) return
         e.preventDefault()
