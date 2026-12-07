@@ -449,6 +449,53 @@
   pointer-events: auto;
 }
 
+.pdf-annotations :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 0.2em;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: #000;
+  color-scheme: light;
+  outline: 0;
+  pointer-events: auto;
+  resize: none;
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
+}
+
+.pdf-annotations :is(input, textarea, select):hover:not(:focus) {
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.pdf-annotations :is(input, textarea, select):focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.pdf-annotations :is(.checkBox, .radioButton) input {
+  appearance: none;
+}
+
+.pdf-annotations .radioButton input {
+  border-radius: 50%;
+}
+
+.pdf-annotations [data-canvas-name] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pdf-annotations [data-canvas-name='checked']:has(~ input:not(:checked)),
+.pdf-annotations [data-canvas-name='unchecked']:has(~ input:checked) {
+  display: none;
+}
+
 .pdf-text.selecting ~ .pdf-annotations * {
   pointer-events: none;
 }

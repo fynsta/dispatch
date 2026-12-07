@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import { attachmentUrl } from '../api'
 import { stepped } from '../listKeys'
 import { inField } from '../keys'
+import { downloadBlob } from '../files'
 import { LongText } from './LongText'
 import { PdfPages } from './PdfPages'
 import { resizeAround, useZoom } from './zoom'
@@ -82,8 +83,19 @@ function Picture({ url, alt }: { url: string; alt: string }) {
 export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number; onClose: () => void }) {
   const [shown, setShown] = useState(at)
   const { filename, url, look, saves } = files[shown]
+  const [filled, setFilled] = useState<{ save: () => Promise<Uint8Array<ArrayBuffer>> } | null>(null)
   const many = files.length > 1
-  const step = (by: number) => setShown((i) => stepped(i, by, files.length, { wrap: true }))
+
+  function step(by: number) {
+    setFilled(null)
+    setShown((i) => stepped(i, by, files.length, { wrap: true }))
+  }
+
+  function saveFilled(e: MouseEvent) {
+    if (!filled) return
+    e.preventDefault()
+    filled.save().then((bytes) => downloadBlob(new Blob([bytes], { type: 'application/pdf' }), filename))
+  }
 
   function keys(e: KeyboardEvent<HTMLElement>) {
     const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -103,14 +115,14 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
           </>
         )}
         {saves && (
-          <a className="icon file-viewer-save" href={url} download={filename} aria-label={t('Save…')} title={t('Save…')}>
+          <a className="icon file-viewer-save" href={url} download={filename} aria-label={t('Save…')} title={t('Save…')} onClick={saveFilled}>
             <Download size={16} />
           </a>
         )}
       </div>
       <div className="file-viewer-body" key={url}>
         {look === 'picture' && <Picture url={url} alt={filename} />}
-        {look === 'pdf' && <PdfPages url={url} label={filename} />}
+        {look === 'pdf' && <PdfPages url={url} label={filename} onFilled={(save) => setFilled((now) => now ?? { save })} />}
         {look === 'text' && <Text url={url} />}
         {look === 'audio' && <audio src={url} controls />}
         {look === 'video' && <VideoPlayer src={url} />}

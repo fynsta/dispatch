@@ -1,5 +1,6 @@
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PDFLinkService } from 'pdfjs-dist/types/web/pdf_link_service'
+import type { AnnotationStorage } from 'pdfjs-dist/types/src/display/annotation_storage'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 const bundled: Record<string, string> = Object.fromEntries(
@@ -20,18 +21,24 @@ class BundledFiles {
   }
 }
 
+let pdfjs: typeof import('pdfjs-dist')
+
 export async function openPdf(url: string) {
-  const { GlobalWorkerOptions, getDocument } = await import('pdfjs-dist')
-  GlobalWorkerOptions.workerSrc = workerUrl
-  return getDocument({ url, BinaryDataFactory: BundledFiles, useSystemFonts: false })
+  pdfjs ??= await import('pdfjs-dist')
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+  return pdfjs.getDocument({ url, BinaryDataFactory: BundledFiles, useSystemFonts: false })
 }
+
+export type Canvases = Map<string, HTMLCanvasElement>
+
+export const drawPage = (page: PDFPageProxy, canvas: HTMLCanvasElement, viewport: PageViewport, canvases: Canvases) =>
+  page.render({ canvas, viewport, annotationMode: pdfjs.AnnotationMode.ENABLE_FORMS, annotationCanvasMap: canvases })
 
 const scaleLayer = (container: HTMLElement, viewport: PageViewport) => container.style.setProperty('--total-scale-factor', String(viewport.scale))
 
 export async function writePageText(page: PDFPageProxy, container: HTMLElement, viewport: PageViewport) {
-  const { TextLayer } = await import('pdfjs-dist')
   scaleLayer(container, viewport)
-  await new TextLayer({ textContentSource: page.streamTextContent(), container, viewport }).render()
+  await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container, viewport }).render()
 }
 
 export async function pageText(page: PDFPageProxy) {
@@ -59,11 +66,13 @@ export const linksIn = (pdf: PDFDocumentProxy, goTo: (page: number) => void): Li
   executeSetOCGState: async () => {},
 })
 
-export async function writePageLinks(page: PDFPageProxy, container: HTMLDivElement, viewport: PageViewport, links: Links) {
-  const { AnnotationLayer } = await import('pdfjs-dist')
+export type Fields = { links: Links; storage: AnnotationStorage; canvases: Canvases }
+
+export async function writePageAnnotations(page: PDFPageProxy, container: HTMLDivElement, viewport: PageViewport, { links, storage, canvases }: Fields) {
   scaleLayer(container, viewport)
   const flat = viewport.clone({ dontFlip: true })
   const linkService = links as PDFLinkService
-  const layer = new AnnotationLayer({ div: container, page, viewport: flat, linkService, annotationStorage: null, accessibilityManager: null, annotationCanvasMap: null, annotationEditorUIManager: null, structTreeLayer: null, commentManager: null })
-  await layer.render({ div: container, page, viewport: flat, linkService, annotations: await page.getAnnotations(), renderForms: false })
+  const shared = { div: container, page, viewport: flat, linkService, annotationStorage: storage, annotationCanvasMap: canvases }
+  const layer = new pdfjs.AnnotationLayer({ ...shared, accessibilityManager: null, annotationEditorUIManager: null, structTreeLayer: null, commentManager: null })
+  await layer.render({ ...shared, annotations: await page.getAnnotations(), renderForms: true, enableScripting: false })
 }

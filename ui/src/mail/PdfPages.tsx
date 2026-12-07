@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import { FindBar } from '../components/FindBar'
 import { t } from '../i18n'
-import { linksIn, openPdf, writePageLinks, writePageText, type Links } from './pdf'
+import { drawPage, linksIn, openPdf, writePageAnnotations, writePageText, type Canvases, type Fields } from './pdf'
 import { usePdfFind } from './usePdfFind'
 import { resizeAround, useZoom } from './zoom'
 
 const MAX_ZOOM = 4
 const SETTLED_MS = 200
 
-function Page({ pdf, number, zoom, links, onDrawn }: { pdf: PDFDocumentProxy; number: number; zoom: number; links: Links; onDrawn: () => void }) {
+function Page({ pdf, number, zoom, shared, onDrawn }: { pdf: PDFDocumentProxy; number: number; zoom: number; shared: Omit<Fields, 'canvases'>; onDrawn: () => void }) {
   const holder = useRef<HTMLDivElement>(null)
   const [ratio, setRatio] = useState<number | null>(null)
 
@@ -29,8 +29,10 @@ function Page({ pdf, number, zoom, links, onDrawn }: { pdf: PDFDocumentProxy; nu
       const shown = page.getViewport({ scale })
       sheet.width = viewport.width
       sheet.height = viewport.height
-      drawing = page.render({ canvas: sheet, viewport })
-      Promise.all([drawing.promise, writePageText(page, text, shown), writePageLinks(page, annotations, shown, links)]).then(
+      const canvases: Canvases = new Map()
+      drawing = drawPage(page, sheet, viewport, canvases)
+      const fields = drawing.promise.then(() => writePageAnnotations(page, annotations, shown, { ...shared, canvases }))
+      Promise.all([fields, writePageText(page, text, shown)]).then(
         () => (holder.current?.replaceChildren(sheet, text, annotations), onDrawn()),
         () => {},
       )
@@ -61,14 +63,14 @@ function Page({ pdf, number, zoom, links, onDrawn }: { pdf: PDFDocumentProxy; nu
   return <div ref={holder} className="pdf-page" role="group" style={ratio ? { aspectRatio: ratio } : undefined} aria-label={t('Page {n}', { n: number })} />
 }
 
-export function PdfPages({ url, label }: { url: string; label: string }) {
+export function PdfPages({ url, label, onFilled }: { url: string; label: string; onFilled: (save: () => Promise<Uint8Array<ArrayBuffer>>) => void }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [failed, setFailed] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [drawnAt, setDrawnAt] = useState(1)
   const box = useRef<HTMLDivElement>(null)
   const sheets = useRef<HTMLDivElement>(null)
-  const links = useMemo(() => pdf && linksIn(pdf, (page) => sheets.current!.children[page - 1]?.scrollIntoView()), [pdf])
+  const shared = useMemo(() => pdf && { links: linksIn(pdf, (page) => sheets.current!.children[page - 1]?.scrollIntoView()), storage: pdf.annotationStorage }, [pdf])
   const [drawn, setDrawn] = useState(0)
   const pageDrawn = useCallback(() => setDrawn((n) => n + 1), [])
   const find = usePdfFind(pdf, box, sheets, drawn)
@@ -87,7 +89,7 @@ export function PdfPages({ url, label }: { url: string; label: string }) {
   useZoom(box, (by, x, y) => resizeAround(box.current!, sheets.current!, x, y, () => setZoom((now) => (by === null ? 1 : Math.min(Math.max(now * by, 1), MAX_ZOOM)))))
 
   if (failed) return <div className="error">{t('This file couldn’t be shown.')}</div>
-  if (!pdf || !links) return <span className="spinner" />
+  if (!pdf || !shared) return <span className="spinner" />
   return (
     <div className="pdf-viewer">
       {find.shown && (
@@ -106,9 +108,9 @@ export function PdfPages({ url, label }: { url: string; label: string }) {
         />
       )}
       <div className="pdf-pages" ref={box} role="document" aria-label={label} tabIndex={-1}>
-        <div className="pdf-sheets" ref={sheets} style={{ '--zoom': zoom } as CSSProperties}>
+        <div className="pdf-sheets" ref={sheets} style={{ '--zoom': zoom } as CSSProperties} onInput={() => onFilled(() => pdf.saveDocument())}>
           {Array.from({ length: pdf.numPages }, (_, i) => (
-            <Page key={i} pdf={pdf} number={i + 1} zoom={drawnAt} links={links} onDrawn={pageDrawn} />
+            <Page key={i} pdf={pdf} number={i + 1} zoom={drawnAt} shared={shared} onDrawn={pageDrawn} />
           ))}
         </div>
       </div>

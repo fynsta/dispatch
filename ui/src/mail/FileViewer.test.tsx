@@ -4,6 +4,7 @@ import { highlights } from '../../../test/highlights'
 import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
 import * as pdf from './pdf'
+import * as saving from '../files'
 import { mac } from '../platform'
 import type { Summary } from '../../../server/api/mail.js'
 
@@ -27,6 +28,7 @@ function laidOut(img: HTMLElement) {
 }
 
 vi.mock('./pdf', { spy: true })
+vi.mock('../files', { spy: true })
 
 const command = (key: string) => ({ key, metaKey: mac, ctrlKey: !mac })
 const drawn: number[] = []
@@ -38,15 +40,28 @@ const page = (number: number) => ({
   getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
   render: () => ({ promise: Promise.resolve(drawn.push(number)), cancel: () => {} }),
 })
+const filledIn = new Map<string, object>()
+const opened = (more = {}) => async () => ({
+  promise: Promise.resolve({
+    numPages: 2,
+    getPage: async (n: number) => page(n),
+    annotationStorage: { getValue: (id: string, value: object) => filledIn.get(id) ?? value, setValue: (id: string, value: object) => filledIn.set(id, value) },
+    saveDocument: async () => new TextEncoder().encode('%PDF filled in'),
+    ...more,
+  }),
+  destroy: async () => {},
+})
 
 beforeEach(() => {
   drawn.length = 0
   watched.clear()
+  filledIn.clear()
   standIn(pdf, {
-    openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n) }), destroy: async () => {} }),
+    openPdf: opened(),
+    drawPage: (page, canvas, viewport) => page.render({ canvas, viewport }),
     writePageText: async (page, container) => void (container.textContent = texts[page.pageNumber - 1]),
     pageText: async (page) => texts[page.pageNumber - 1],
-    writePageLinks: async () => {},
+    writePageAnnotations: async () => {},
   })
   vi.stubGlobal(
     'IntersectionObserver',
@@ -114,8 +129,8 @@ describe('a file shown in the window', () => {
     const scrolledTo = vi.spyOn(Element.prototype, 'scrollIntoView')
     const chapters = { getDestination: async (name: string) => (name === 'results' ? [{ num: 12, gen: 0 }, { name: 'XYZ' }] : null), getPageIndex: async () => 1 }
     standIn(pdf, {
-      openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n), ...chapters }), destroy: async () => {} }),
-      writePageLinks: async (_, container, __, links) => {
+      openPdf: opened(chapters),
+      writePageAnnotations: async (_, container, __, { links }) => {
         const web = document.createElement('a')
         links.addLinkAttributes(web, 'https://example.com/terms')
         web.textContent = 'Terms'
@@ -133,6 +148,29 @@ describe('a file shown in the window', () => {
     expect(web).toHaveAttribute('target', '_blank')
     fireEvent.click(within(first).getByRole('link', { name: 'Results' }))
     await vi.waitFor(() => expect(scrolledTo.mock.contexts).toContain(screen.getByRole('group', { name: 'Page 2' })))
+  })
+
+  it('keeps what is filled in a PDF’s form through a redraw, and saves the filled copy', async () => {
+    standIn(saving, { downloadBlob: () => {} })
+    standIn(pdf, {
+      writePageAnnotations: async (page, container, _, { storage }) => {
+        if (page.pageNumber !== 1) return
+        const field = document.createElement('input')
+        field.setAttribute('aria-label', 'Name')
+        field.value = (storage.getValue('name', { value: '' }) as { value: string }).value
+        field.addEventListener('input', () => storage.setValue('name', { value: field.value }))
+        container.append(field)
+      },
+    })
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const first = await screen.findByRole('group', { name: 'Page 1' })
+    fireEvent.input(await within(first).findByRole('textbox', { name: 'Name' }), { target: { value: 'Mila Krause' } })
+    scrolled(first, false)
+    scrolled(first, true)
+    await vi.waitFor(() => expect(within(first).getByRole('textbox', { name: 'Name' })).toHaveValue('Mila Krause'))
+    fireEvent.click(screen.getByRole('link', { name: 'Save…' }))
+    await vi.waitFor(() => expect(saving.downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'report.pdf'))
+    expect(await vi.mocked(saving.downloadBlob).mock.calls[0][0].text()).toBe('%PDF filled in')
   })
 
   it('finds in a PDF’s every page with ⌘F, drawing the page of the match', async () => {
