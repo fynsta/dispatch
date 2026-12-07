@@ -311,7 +311,8 @@ a {
   :is(.list-row, .task, .palette-item, .sidebar .item)[data-selected],
   .sidebar .item.on,
   :is(.list-row, .task)[data-checked],
-  [role='option'][aria-selected='true'] {
+  [role='option'][aria-selected='true'],
+  :is([role='radio'], [role='checkbox'])[aria-checked='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -320,8 +321,7 @@ a {
   .task[data-selected]::before,
   .reader-message[data-focused]::before,
   .unread .dot,
-  .list-row[data-checked] .box,
-  :is(.switch-toggle, .check-box, .radio-dot):checked {
+  .list-row[data-checked] .box {
     forced-color-adjust: none;
     background: Highlight;
     border-color: Highlight;
@@ -331,25 +331,10 @@ a {
     color: HighlightText;
   }
 
-  .switch-toggle {
-    border: 1px solid CanvasText;
-  }
-
-  .switch-toggle::after {
-    forced-color-adjust: none;
-    background: CanvasText;
-  }
-
-  :is(.switch-toggle, .check-box, .radio-dot):checked::after {
-    forced-color-adjust: none;
-    background: HighlightText;
-  }
-
   :focus-visible,
   input:focus,
   textarea:focus,
-  select:focus,
-  .text-frame:focus-within {
+  select:focus {
     outline: 2px solid Highlight;
     outline-offset: 1px;
   }

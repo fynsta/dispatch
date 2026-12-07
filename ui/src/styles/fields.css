@@ -85,3 +85,14 @@
   font: inherit;
   text-overflow: ellipsis;
 }
+
+@media (forced-colors: active) {
+  :is(.text-box, .text-area, .select-box, .text-frame):focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .text-frame-input:focus {
+    outline: 0;
+  }
+}

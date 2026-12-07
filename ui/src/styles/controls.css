@@ -88,6 +88,11 @@
   flex-wrap: wrap;
 }
 
+.icon-choice > button {
+  display: grid;
+  place-items: center;
+}
+
 .settings-body {
   --card: color-mix(in srgb, var(--sidebar) 70%, var(--raised));
   --radius-card: 10px;

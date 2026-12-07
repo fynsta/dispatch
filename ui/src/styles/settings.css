@@ -491,12 +491,13 @@
 .account-colors button > span {
   width: 26px;
   height: 26px;
-  display: grid;
-  place-items: center;
   border-radius: 50%;
 }
 
 .account-colors button > span {
+  display: grid;
+  place-items: center;
+  forced-color-adjust: none;
   color: #fff;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent);
 }
@@ -512,8 +513,6 @@
 .account-icons button {
   width: 30px;
   height: 30px;
-  display: grid;
-  place-items: center;
   border-radius: var(--radius-sm);
   color: var(--muted);
 }
