@@ -11,7 +11,7 @@ or component by name. A new area or a folder that moves updates this map in the 
   `icons.ts` their icons (someone's picture or initials, an event's day, a task's tick),
   `menubar.ts` the icon in the menu bar (the tray, off the Mac) with its unread count and popover (`ui/src/menubar/`, listed by
   `server/mail/menubar.ts`),
-  `print.ts` printing and PDFs, `demo.ts` what a demo's headless backend does in place of dialogs and windows, `previews.ts` Quick Look and attachments' thumbnails, `server.ts` the server, which it starts in a process of its own (`server/process.ts`,
+  `print.ts` printing and PDFs, `demo.ts` what a demo's headless backend does in place of dialogs and windows, `previews.ts` Quick Look and attachments' thumbnails, `session.ts` what pages in the windows may do (permissions, downloads marked as downloaded, pictures) and the microphone, `login.ts` opening at login, `server.ts` the server, which it starts in a process of its own (`server/process.ts`,
   with `server/remote.ts` carrying calls between the two, each of which then answers with a promise). The keyboard shortcuts, which the menu and the window both run, are listed once in
   `server/keys.ts`, with their places and default keys; `ui/src/keys.ts` reads keys as they are pressed and shows them.
   What each does is in `ui/src/app/actions.ts`, by the same IDs, which keys (`app/shortcuts.ts`), the palette and the
@@ -67,8 +67,9 @@ name, as `'PATCH /api/tasks/:id'`, is written the same in all three: grep for it
 Server and UI have a folder per area, under `server/` and `ui/src/`:
 
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates; in the UI the list, the reader
-  (`Reader.tsx` the conversation, `MessageBody.tsx` a message's notes and cards above its text, `MailFrame.tsx` the
-  sandboxed frame HTML mail shows in, which the composer's quote uses too), the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
+  (`Reader.tsx` the conversation, `MessageBody.tsx` a message's notes and cards above its text, among them `PageLinks.tsx`,
+  `SecurityNote.tsx` and `ImagesOff.tsx`, `MailFrame.tsx` the
+  sandboxed frame HTML mail shows in, which the composer's quote uses too, and `framePolicy.ts` what it may load), the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
   account's and closes them all, `watch.ts` idles in each inbox for new mail, `finding.ts` lists and searches folders on
   the server, with `criteria.ts` writing a search as IMAP and Gmail take it, and `relevant.ts` scoring mail for a search by `server/query.ts`'s `relevance`, which the window ranks results by too, `changes.ts` changes messages there (flags, moves, labels, emptying), `importing.ts` imports mail files into a folder, `drafts.ts` keeps drafts
   in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists folders and gives each its role, `folderedits.ts` makes, renames and deletes them, and
@@ -285,7 +286,7 @@ The rest of the top of `server/`, by what it is for:
 - `system/`, the computer's own services: `helper.ts` runs the Swift helpers in `native/` that reach the Mac's (Reminders, the
   Keychain, Spotlight, translating); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `dispatchLinks.ts` (building dispatch: links, shared with the window, which reads them in `ui/src/links.ts`), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
-  those notifications back), `glance.ts` (what a notification says of a message, from what the reader's cards find), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug), `privacy.ts` (the system's settings where refused access is given back).
+  those notifications back), `glance.ts` (what a notification says of a message, from what the reader's cards find), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug), `privacy.ts` (the system's settings where refused access is given back), `downloaded.ts` (attachments saved into a folder, and the mark that has the system ask before opening a downloaded file).
   `translation/` is translating a message with either translator, cached (`translate.ts`), Apple's translation (`apple.ts`; AI's is
   `ai/translate.ts`) and which translator is used (`translators.ts`, shared with the window).
 - `text/`, reading and writing text, for every area: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text

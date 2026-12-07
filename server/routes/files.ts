@@ -7,7 +7,7 @@ import { emlName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
 import { expiring } from '../expiring.ts'
 import { messageFileName } from '../text/filenames.ts'
 import { accountName } from '../accounts/names.ts'
-import { saveFiles } from '../freshFile.ts'
+import { saveDownloads } from '../system/downloaded.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
 import { language, t } from '../text/words.ts'
 import { dayKey } from '../text/dates.ts'
@@ -134,7 +134,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
     if (!attachments.length) throw refusal(404, t('This message has no attachments.'))
     const into = await desk.chooseFolder(t('Save All Attachments'))
     if (!into) return res.json({ files: [] })
-    res.json({ folder: basename(into), files: await saveFiles(into, attachments) })
+    res.json({ folder: basename(into), files: await saveDownloads(into, attachments, (error) => log.warn('files: could not mark a saved attachment as downloaded', { error })) })
   })
   app.post('/api/print', async (req, res) => {
     await needsApp(desktop, 'print', t('Printing is only in the app.')).print(...page(req.body), String(req.body.title ?? 'Message'))

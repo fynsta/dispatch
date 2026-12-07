@@ -1122,6 +1122,9 @@ describe('dictation’s microphone', () => {
     expect(fake.session.checked(null, 'media', 'https://evil.example')).toBe(false)
   })
 
+})
+
+describe('what pages may do', () => {
   it('lets Dispatch’s own page write to the clipboard, and grants no page anything else', async () => {
     await launch()
     const ask = (permission, url, details = {}) => new Promise((resolve) => fake.session.asked(null, permission, resolve, { requestingUrl: url, ...details }))

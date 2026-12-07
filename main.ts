@@ -1,14 +1,12 @@
-import { app, BrowserWindow, dialog, nativeTheme, safeStorage, screen, session, shell, systemPreferences, type MediaAccessPermissionRequest, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, safeStorage, screen, shell, type OpenDialogOptions } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { startServerProcess } from './desktop/server.ts'
 import { quickLook, removePreviews, thumbnail } from './desktop/previews.ts'
 import { createUpdates } from './server/system/updates.ts'
 import { messageLink } from './server/system/dispatchLinks.ts'
 import { within } from './server/scheduler.ts'
-import { markDownloaded } from './server/freshFile.ts'
 import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
@@ -19,6 +17,8 @@ import { notifier } from './desktop/notify.ts'
 import { pdf, print } from './desktop/print.ts'
 import { demoAbilities, pageNotifications } from './desktop/demo.ts'
 import { appWindows, keptZoom } from './desktop/windows.ts'
+import { microphoneAccess, setUpSession } from './desktop/session.ts'
+import { login } from './desktop/login.ts'
 import type { Abilities } from './server/api/desktop.js'
 import type { Senders, ServerEvent } from './server/events.js'
 
@@ -188,10 +188,6 @@ function badge(text: string) {
   else app.setBadgeCount(Number(text) || 0)
 }
 
-function openBehind(url: string) {
-  shell.openExternal(url, { activate: false })
-}
-
 async function chooseFolder(title: string) {
   const options: OpenDialogOptions = {
     title,
@@ -297,10 +293,10 @@ app.whenReady().then(async () => {
           print,
           pdf,
           chooseFolder,
-          open: (url, { behind }) => (behind ? openBehind(url) : shell.openExternal(url)),
+          open: (url, { behind }) => (behind ? shell.openExternal(url, { activate: false }) : shell.openExternal(url)),
           browser: () => app.getApplicationInfoForProtocol('https://').then(({ name }) => name, () => null),
           windows: { open: openDraft, close: closeDraft, main: () => visibleMain() || show(), front: bringForward, view: (id, link) => openWindow({ id, link, told: true }).focus() },
-          microphone,
+          microphone: microphoneAccess,
           reading: mac ? reading : undefined,
           frontWindow: () => (BrowserWindow.getFocusedWindow() ?? mainWindows()[0])?.getBounds() ?? null,
         },
@@ -312,9 +308,7 @@ app.whenReady().then(async () => {
     app.quit()
   })
   origin = server.url
-  hearOnlyHere()
-  showPictures()
-  markDownloads()
+  setUpSession(() => origin)
   tellConnections()
   if (headless) {
     console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
@@ -327,54 +321,6 @@ app.whenReady().then(async () => {
   launchedBy = null
   app.on('activate', () => visibleMain() || show())
 })
-
-async function microphone() {
-  if (process.platform === 'linux') return 'granted'
-  const status = systemPreferences.getMediaAccessStatus('microphone')
-  if (mac && status === 'not-determined') return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied'
-  return status === 'unknown' ? 'granted' : status
-}
-
-function hearOnlyHere() {
-  const ours = (url: string) => URL.canParse(url) && new URL(url).origin === new URL(origin).origin
-  const granted = new Set(['media', 'clipboard-sanitized-write'])
-  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-    callback(granted.has(permission) && ours(details.requestingUrl) && (permission !== 'media' || ((details as MediaAccessPermissionRequest).mediaTypes ?? []).every((type) => type === 'audio')))
-  })
-  session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => granted.has(permission) && ours(requestingOrigin))
-}
-
-// Electron leaves out the mark Chromium's browsers put on what they download.
-function markDownloads() {
-  session.defaultSession.on('will-download', (event, item) => {
-    item.once('done', (done, state) => {
-      if (state === 'completed') void markDownloaded(item.getSavePath())
-    })
-  })
-}
-
-function showPictures() {
-  const policy = ([name]: [ string, string[] ]) => name.toLowerCase() === 'cross-origin-resource-policy'
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    const headers = Object.entries(details.responseHeaders ?? {})
-    if (details.resourceType !== 'image' || !headers.some(policy)) return callback({ responseHeaders: details.responseHeaders })
-    callback({ responseHeaders: Object.fromEntries(headers.filter((header) => !policy(header))) })
-  })
-}
-
-const autostart = () => join(app.getPath('appData'), 'autostart', 'dispatch.desktop')
-const login: NonNullable<Abilities['login']> =
-  mac || windows
-    ? { on: () => app.getLoginItemSettings().openAtLogin, set: (on) => app.setLoginItemSettings({ openAtLogin: on }) }
-    : {
-        on: () => existsSync(autostart()),
-        set: (on) => {
-          if (!on) return rmSync(autostart(), { force: true })
-          mkdirSync(dirname(autostart()), { recursive: true })
-          const exec = process.env.APPIMAGE ?? process.execPath
-          writeFileSync(autostart(), `[Desktop Entry]\nType=Application\nName=Dispatch\nExec="${exec.replace(/(["\\`$])/g, '\\$1')}"\nX-GNOME-Autostart-enabled=true\n`)
-        },
-      }
 
 const mailApp = {
   isDefault: () => app.isDefaultProtocolClient('mailto'),

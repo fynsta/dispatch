@@ -1,6 +1,6 @@
-import { ArrowUpRight, BadgeCheck, Ellipsis, Globe, ImageOff, Lock, Moon, ShieldAlert, Sun } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { attachmentUrl, feedPageIconUrl } from '../api'
+import { BadgeCheck, Ellipsis, Moon, Sun } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { attachmentUrl } from '../api'
 import { foreign, SelectionTranslation, TranslateOffer, TranslationNote, useTranslated, type Translating } from '../ai/Translation'
 import { useAppearance, useDarkScheme } from '../appearance'
 import { useContextMenu } from '../components/ContextMenu'
@@ -14,8 +14,8 @@ import { BookingsCard } from './Bookings'
 import { CodeCard } from './Code'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
-import { t, tx } from '../i18n'
-import { titled, useKey } from '../keys'
+import { t } from '../i18n'
+import { useKey } from '../keys'
 import { repeats, trimmedOf } from './quotes'
 import { ForwardedText, markForwards } from './forwards'
 import { linkify } from './links'
@@ -25,50 +25,16 @@ import { LinkTip } from './LinkTip'
 import { useLinkWarnings } from './LinkWarnings'
 import type { Props } from './Reader'
 import type { Bodies } from './bodies'
-import { linkCommands, pageLink, senderDomain } from './reading'
-import { shownAddress, shownHost } from '../../../server/net/hosts.ts'
+import { linkCommands } from './reading'
 import { MessageFiles } from './MessageFiles'
+import { PageLinks } from './PageLinks'
+import { ImagesOff } from './ImagesOff'
+import { SecurityNote } from './SecurityNote'
 import { Strip } from '../components/Strip'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
-import type { Security } from '../../../server/api/trust.js'
 import { toClipboard } from '../clipboard'
 import { sizeOf } from '../components/FileCard'
 import { kindOf } from '../../../server/mail/filekinds.ts'
-
-function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  useEffect(() => setFailed(false), [uid])
-  if (failed) return fallback ? <Globe size={18} className="linked-page-icon" /> : null
-  return <img className="page-icon" src={feedPageIconUrl(uid)} alt="" onError={() => setFailed(true)} />
-}
-
-export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
-  const problems = [
-    signed && !signed.ok && t('The signature doesn’t hold. {problem}', { problem: signed.problem ?? '' }),
-    encrypted && !encrypted.ok && t('This message is encrypted, and Dispatch can’t open it. {problem}', { problem: encrypted.problem ?? '' }),
-  ].filter((p): p is string => Boolean(p))
-  return (
-    <>
-      {problems.length > 0 && (
-        <div className="caution" role="note" aria-label={t('Signature and encryption')}>
-          <ShieldAlert size={15} className="caution-icon" />
-          <div>
-            {problems.map((problem) => (
-              <p key={problem}>{problem}</p>
-            ))}
-          </div>
-        </div>
-      )}
-      {encrypted?.ok && (
-        <div className="secured" role="note" aria-label={t('Signature and encryption')}>
-          <span>
-            <Lock size={13} /> {t('Encrypted')}
-          </span>
-        </div>
-      )}
-    </>
-  )
-}
 
 export function MessageBody({
   summary,
@@ -114,8 +80,7 @@ export function MessageBody({
   | 'onShowEvent' | 'onAddEvents' | 'onPerson' | 'onPersonMenu'
 >) {
   const key = useKey()
-  const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
-  const [error, setError] = useState<string | null>(null)
+  const { message, error } = useMessage(summary, bodies, onLoaded, safetyVersion, cardsVersion)
   const dark = useDarkScheme()
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
@@ -138,20 +103,7 @@ export function MessageBody({
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
   const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null)
-  useEffect(() => {
-    if (!picked) return
-    const close = () => setPicked(null)
-    const escape = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close())
-    window.addEventListener('pointerdown', close)
-    window.addEventListener('blur', close)
-    window.addEventListener('keydown', escape, true)
-    return () => {
-      window.removeEventListener('pointerdown', close)
-      window.removeEventListener('blur', close)
-      window.removeEventListener('keydown', escape, true)
-    }
-  }, [picked])
-  const from = message?.from.address?.toLowerCase() ?? ''
+  useClosedFromOutside(Boolean(picked), () => setPicked(null))
   const { note, askFirst, asking } = useLinkWarnings(message, { dismissed, trustedSenders, onDismiss })
 
   function fileMenu(a: Message['attachments'][number], x: number, y: number) {
@@ -197,6 +149,118 @@ export function MessageBody({
     ])
   }
 
+  if (error) return <div className="error">{error}</div>
+  if (!message)
+    return (
+      <div className="empty empty-small">
+        <span className="spinner" />
+      </div>
+    )
+  const showsImages = images.shows(summary, message)
+  const asked = images.asks(summary, message)
+  return (
+    <>
+      <PageLinks summary={summary} message={message} onOpenLink={onOpenLink} onMenu={linkMenu} />
+      {note}
+      {message.security && <SecurityNote security={message.security} />}
+      {message.mark && (
+        <Strip className="brand-mark" icon={<BadgeCheck size={15} />}>
+          <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
+        </Strip>
+      )}
+      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
+      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={cardsVersion} />
+      {message.code && !summary.draft && <CodeCard code={message.code} />}
+      {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
+      {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
+      {!summary.draft && <BookingsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} />}
+      {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onOpenMail} onShowEvent={onShowEvent} />}
+      {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onOpenMail} />}
+      {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
+      {html && !showsImages && !summary.draft && !isOwn(message.from) && hasRemoteContent(html) && (
+        <ImagesOff asked={asked} forwarded={Boolean(asked) && asked !== message.from.address?.toLowerCase()} onShow={() => images.show(summary.id)} onAllow={images.allow} />
+      )}
+      {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
+      {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
+      {repeated && !whole ? null : html ? (
+        <div className="mail-frame">
+          <MailFrame html={shownHtml || html} images={showsImages} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
+          <Trackers trackers={trackers} />
+          {coloured && (
+            <button className="colours" title={asSent ? t('Dark colors') : t('Original colors')} aria-label={asSent ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!asSent)}>
+              {asSent ? <Moon size={14} /> : <Sun size={14} />}
+            </button>
+          )}
+        </div>
+      ) : (
+        <PlainText paragraphs={paragraphs} translations={translated.translations} onLink={linkMenu} onSelection={selectionMenu} onOpen={askFirst} onHover={hover}>
+          <ForwardedText text={plainShown} subject={message.subject} own={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
+        </PlainText>
+      )}
+      {(trimmed !== null || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
+      {menu}
+      {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
+      {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
+      {asking}
+    </>
+  )
+}
+
+const linkAt = (target: EventTarget) => (target as HTMLElement).closest<HTMLAnchorElement>('a[href]')?.href
+
+function PlainText({
+  paragraphs,
+  translations,
+  onLink,
+  onSelection,
+  onOpen,
+  onHover,
+  children,
+}: {
+  paragraphs: string[]
+  translations?: (string | undefined)[]
+  onLink: (url: string, x: number, y: number) => void
+  onSelection: (text: string, x: number, y: number) => void
+  onOpen: (url: string) => boolean
+  onHover: (url: string | null, x?: number, y?: number, note?: boolean) => void
+  children: ReactNode
+}) {
+  return (
+    <div
+      className="plain"
+      onContextMenu={(e) => {
+        const link = linkAt(e.target)
+        const chosen = getSelection()?.toString().trim()
+        if (link) (e.preventDefault(), onLink(link, e.clientX, e.clientY))
+        else if (chosen) (e.preventDefault(), onSelection(chosen, e.clientX, e.clientY))
+      }}
+      onClick={(e) => {
+        const link = linkAt(e.target)
+        if (link && onOpen(link)) e.preventDefault()
+      }}
+      onMouseMove={(e) => {
+        const link = linkAt(e.target)
+        const piece = translations && (e.target as HTMLElement).closest('[data-piece]')?.getAttribute('data-piece')
+        if (link || !piece) onHover(link ?? null, e.clientX, e.clientY)
+        else onHover(paragraphs[Number(piece)], e.clientX, e.clientY, true)
+      }}
+      onMouseLeave={() => onHover(null)}
+    >
+      {translations
+        ? paragraphs.map((text, i) => (
+            <span key={i} data-piece={i} data-dispatch-pending={translations[i] === undefined || undefined}>
+              {i > 0 && '\n\n'}
+              {linkify(translations[i] ?? text)}
+            </span>
+          ))
+        : children}
+    </div>
+  )
+}
+
+function useMessage(summary: Summary, bodies: Bodies, onLoaded: Props['onLoaded'], safetyVersion: Props['safetyVersion'], cardsVersion: Props['cardsVersion']) {
+  const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
+  const [error, setError] = useState<string | null>(null)
   const answerVersion = message?.invite ? cardsVersion : null
   useEffect(() => {
     let current = true
@@ -214,146 +278,22 @@ export function MessageBody({
       current = false
     }
   }, [summary.id, summary.version, safetyVersion, answerVersion])
+  return { message, error }
+}
 
-  if (error) return <div className="error">{error}</div>
-  if (!message)
-    return (
-      <div className="empty empty-small">
-        <span className="spinner" />
-      </div>
-    )
-  const trusted = images.shows(summary, message)
-  const asked = images.asks(summary, message)
-  const domain = senderDomain(asked)
-  const page = message.external ?? message.link
-  const externalAddress = message.external ? shownAddress(message.external) : ''
-  const linkTo = (url: string) => pageLink(url, key('browser'), onOpenLink, (e) => (e.preventDefault(), linkMenu(url, e.clientX, e.clientY)))
-  return (
-    <>
-      {message.external ? (
-        <a className="linked-page" {...linkTo(message.external)}>
-          <PageIcon uid={summary.uid} fallback />
-          <span className="linked-page-text">
-            <span className="host">{shownHost(message.external)}</span>
-            {externalAddress !== shownHost(message.external) && <span className="address">{externalAddress}</span>}
-          </span>
-          <ArrowUpRight size={18} />
-        </a>
-      ) : (
-        page && (
-          <a className="item-link" {...linkTo(page)}>
-            <PageIcon uid={summary.uid} />
-            {tx('Read on {site}', {
-              site: (
-                <span key="site" className="host">
-                  {shownHost(page)}
-                </span>
-              ),
-            })}
-            <ArrowUpRight size={14} />
-          </a>
-        )
-      )}
-      {message.action && (
-        <a className="item-link" href={message.action.url} target="_blank" rel="noopener noreferrer" title={titled(message.action.url, key('browser'))} onContextMenu={(e) => (e.preventDefault(), linkMenu(message.action!.url, e.clientX, e.clientY))}>
-          {message.action.name || tx('View page on {site}', { site: <span key="site" className="host">{shownHost(message.action.url)}</span> })}
-          <ArrowUpRight size={14} />
-        </a>
-      )}
-      {note}
-      {message.security && <SecurityNote security={message.security} />}
-      {message.mark && (
-        <Strip className="brand-mark" icon={<BadgeCheck size={15} />}>
-          <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
-        </Strip>
-      )}
-      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails && trusted} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
-      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={cardsVersion} />
-      {message.code && !summary.draft && <CodeCard code={message.code} />}
-      {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
-      {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
-      {!summary.draft && <BookingsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} />}
-      {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onOpenMail} onShowEvent={onShowEvent} />}
-      {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onOpenMail} />}
-      {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
-      {html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(html) && (
-        <Strip
-          className="images-off"
-          icon={<ImageOff size={15} />}
-          actions={
-            <>
-              <button className="link" onClick={() => images.show(summary.id)}>
-                {t('Show')}
-              </button>
-              {asked && (
-                <button className="link" title={t('Always show images from {sender}', { sender: asked })} onClick={() => images.allow(asked)}>
-                  {t('Allow sender')}
-                </button>
-              )}
-              {domain && (
-                <button className="link" title={t('Always show images from anyone at {domain}', { domain })} onClick={() => images.allow(`@${domain}`)}>
-                  {t('Allow domain')}
-                </button>
-              )}
-            </>
-          }
-        >
-          <span>{asked && asked !== from ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
-        </Strip>
-      )}
-      {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
-      {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
-      {repeated && !whole ? null : html ? (
-        <div className="mail-frame">
-          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
-          <Trackers trackers={trackers} />
-          {coloured && (
-            <button className="colours" title={asSent ? t('Dark colors') : t('Original colors')} aria-label={asSent ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!asSent)}>
-              {asSent ? <Moon size={14} /> : <Sun size={14} />}
-            </button>
-          )}
-        </div>
-      ) : (
-        <div
-          className="plain"
-          onContextMenu={(e) => {
-            const link = (e.target as HTMLElement).closest('a[href]')
-            const chosen = getSelection()?.toString().trim()
-            if (link) (e.preventDefault(), linkMenu((link as HTMLAnchorElement).href, e.clientX, e.clientY))
-            else if (chosen) (e.preventDefault(), selectionMenu(chosen, e.clientX, e.clientY))
-          }}
-          onClick={(e) => {
-            const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null
-            if (link && askFirst(link.href)) e.preventDefault()
-          }}
-          onMouseMove={(e) => {
-            const target = e.target as HTMLElement
-            const link = (target.closest('a[href]') as HTMLAnchorElement | null)?.href
-            const piece = translated.translations && target.closest('[data-piece]')?.getAttribute('data-piece')
-            if (link || !piece) hover(link ?? null, e.clientX, e.clientY)
-            else hover(paragraphs[Number(piece)], e.clientX, e.clientY, true)
-          }}
-          onMouseLeave={() => hover(null)}
-        >
-          {translated.translations ? (
-            paragraphs.map((text, i) => (
-              <span key={i} data-piece={i} data-dispatch-pending={translated.translations![i] === undefined || undefined}>
-                {i > 0 && '\n\n'}
-                {linkify(translated.translations![i] ?? text)}
-              </span>
-            ))
-          ) : (
-            <ForwardedText text={plainShown} subject={message.subject} own={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
-          )}
-        </div>
-      )}
-      {(trimmed !== null || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
-      {menu}
-      {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
-      {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
-      {asking}
-    </>
-  )
+function useClosedFromOutside(open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close())
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('blur', close)
+    window.addEventListener('keydown', escape, true)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('blur', close)
+      window.removeEventListener('keydown', escape, true)
+    }
+  }, [open])
 }
 
 function useRepeated(message: Message | null, earlier: Summary[], bodies: Bodies) {

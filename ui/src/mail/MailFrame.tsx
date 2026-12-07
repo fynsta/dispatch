@@ -9,6 +9,7 @@ import { decodedUri } from '../../../server/net/hosts.ts'
 import { forwardSenderOf } from './forwards'
 import { linkText } from './links'
 import { imagesOff } from './images'
+import { nothingRemote, WEB_ONLY } from './framePolicy'
 import type { Props } from './Reader'
 import { playersIn } from '../components/VideoPlayer'
 import videoPlayerStyle from '../styles/video-player.css?raw'
@@ -104,20 +105,9 @@ const PLAY = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox
 
 const FRAME_TEXT = { small: 13, medium: 14, large: 15 }
 
-const APP_FONT_FILES = [...appFont.matchAll(/url\(["']?([^"')]+)/g)].map(([, url]) => url).filter((url) => !url.startsWith('data:')).map((url) => new URL(url, location.href).href)
-
-const policyOf = (sources: Record<string, string[]>) =>
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${Object.entries(sources).map(([what, from]) => `${what} ${from.join(' ')}`).join('; ')}">`
-
-const nothingRemote = (allowed: string[] = []) => policyOf({ 'img-src': ['data:', 'blob:', ...allowed], 'style-src': ["'unsafe-inline'"], 'font-src': ['data:', ...APP_FONT_FILES] })
-
-// A source without a port matches only its scheme's own, which leaves out Dispatch's server on this computer.
-const WEB = ['http://*', 'https://*']
-const WEB_ONLY = policyOf({ 'img-src': ['data:', 'blob:', ...WEB], 'media-src': ['data:', 'blob:', ...WEB], 'style-src': ["'unsafe-inline'", ...WEB], 'font-src': ['data:', ...WEB, ...APP_FONT_FILES] })
-
 export function MailFrame({
   html,
-  remote,
+  images,
   shown,
   dark,
   translations,
@@ -134,7 +124,7 @@ export function MailFrame({
   onReady,
 }: {
   html: string
-  remote: boolean
+  images: boolean
   shown?: string[]
   dark: boolean
   translations?: (string | undefined)[]
@@ -152,7 +142,7 @@ export function MailFrame({
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
-  const off = useMemo(() => (remote ? null : imagesOff(html, shown)), [html, remote, shown])
+  const off = useMemo(() => (images ? null : imagesOff(html, shown)), [html, images, shown])
   // The last referrer meta in a page wins, so the mail's own would override the frame's.
   const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
@@ -168,7 +158,7 @@ export function MailFrame({
     doc.open()
     doc.write(source)
     doc.close()
-    return fit(doc)
+    return prepare(doc)
   }, [source])
   useLayoutEffect(() => showTranslations(pieces.current, translations), [translations, laidOut])
   const translated = useRef(translations)
@@ -183,13 +173,8 @@ export function MailFrame({
     setHeight(own < frame.current!.clientHeight ? own : Math.max(own, doc.documentElement.scrollHeight))
   }
 
-  function fit(doc: Document) {
-    readOnly(doc)
-    keepSizes(doc)
-    backArrows(doc)
-    linkText(doc)
-    opensOutside(doc)
-    playersIn(doc)
+  function prepare(doc: Document) {
+    tidy(doc)
     pieces.current = piecesIn(doc.body)
     onPieces?.(pieces.current.map((piece) => piece.text))
     setLaidOut((n) => n + 1)
@@ -197,6 +182,13 @@ export function MailFrame({
     const view = doc.defaultView as (Window & typeof globalThis) | null
     const sizes = view?.ResizeObserver && new view.ResizeObserver(measure)
     sizes?.observe(doc.body)
+    const stopListening = listenIn(doc)
+    if (onPicture) doc.documentElement.classList.add('dispatch-pictures')
+    onReady?.()
+    return () => (sizes?.disconnect(), stopListening())
+  }
+
+  function listenIn(doc: Document) {
     doc.onkeydown = (e) => {
       if (inField(e.target)) return
       const { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable } = e
@@ -253,9 +245,7 @@ export function MailFrame({
       else onHover?.(href.startsWith('#') ? null : link?.href ?? null, at.left + e.clientX, at.top + e.clientY)
     }
     doc.documentElement.onmouseleave = () => onHover?.(null)
-    if (onPicture) doc.documentElement.classList.add('dispatch-pictures')
-    onReady?.()
-    return () => (sizes?.disconnect(), doc.removeEventListener('wheel', pinch))
+    return () => doc.removeEventListener('wheel', pinch)
   }
 
   return (
@@ -271,6 +261,15 @@ export function MailFrame({
       style={{ height, colorScheme: dark ? 'dark' : 'light' }}
     />
   )
+}
+
+function tidy(doc: Document) {
+  readOnly(doc)
+  keepSizes(doc)
+  backArrows(doc)
+  linkText(doc)
+  opensOutside(doc)
+  playersIn(doc)
 }
 
 function placeIn(doc: Document, id: string): Element | null {
