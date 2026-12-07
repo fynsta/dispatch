@@ -71,18 +71,21 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await key('C')
   await until('the Birthdays calendar', () => [...document.querySelectorAll('.sidebar button')].some((b) => b.textContent.trim() === 'Birthdays'))
   await key('M')
-  await sleep(1500)
-  const days = () => [...document.querySelectorAll('.calendar .event, .month-event, [data-event]')].map((e) => e.textContent.trim()).filter(Boolean)
-  seen.push(`month: ${days().join(', ')}`)
-  await say('One for every account, Grandma’s without an address too, and none twice', 2600)
-  const anna = [...document.querySelectorAll('button, [role=button]')].find((b) => b.textContent.trim().startsWith('Anna Weber'))
-  if (anna) {
-    await click(anna)
-    await until('the birthday', () => $('.event-detail .event-facts'))
-    await sleep(900)
-    seen.push(`event: ${$('.event-detail').innerText.replace(/\s+/g, ' ').slice(0, 160)}`)
-    await say('How old she turns, and her name leads to her in People', 2200)
+  await sleep(800)
+  const month = () => $('.section-head-heading')?.textContent ?? ''
+  for (let i = 0; i < 12 && !month().startsWith('November'); i++) {
+    await key('←', 'ArrowLeft')
+    await sleep(300)
   }
+  await sleep(1200)
+  const days = () => [...document.querySelectorAll('.month-event')].map((e) => e.textContent.trim()).filter(Boolean)
+  seen.push(`${month()}: ${days().join(', ')}`)
+  await say('One for every contact, Grandma’s without an address too, and none twice', 2600)
+  await click(await until('Anna’s birthday', () => [...document.querySelectorAll('.month-event')].find((e) => e.textContent.includes('Anna Weber'))))
+  await until('the birthday', () => $('.event-detail .event-detail-tag'))
+  await sleep(900)
+  seen.push(`event: ${$('.event-detail-head').innerText.replace(/\s+/g, ' ')}`)
+  await say('How old she turns, and her name leads to her in People', 2200)
   await say('')
   return seen
 }

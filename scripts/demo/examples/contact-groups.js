@@ -1,8 +1,9 @@
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, top, sent }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, recipients, top, sent }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
+  const nextGroup = () => press('⇧⌘5', () => keydown(document.body, '5', { metaKey: true, shiftKey: true, code: 'Digit5' }))
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await sleep(1200)
 
@@ -17,7 +18,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   await say('A group shows how many are in it', 1800)
   await press('↵', () => keydown(field('To'), 'Enter'))
   await sleep(600)
-  seen.push(`To after ↵: ${field('To').value}`)
+  seen.push(`To after ↵: ${recipients('To')}`)
   await say('↵ puts in everyone in it, each of them there to take out', 2200)
   await typeIn(field('Subject'), 'Thursday')
   await typeIn(top(), 'Hi all,\n\nsee you on Thursday at six.', 38)
@@ -30,12 +31,12 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, to
   await key('P')
   await until('People', () => rows().length > 0)
   await sleep(600)
-  await press('⇧⌘4', () => keydown(document.body, '4', { metaKey: true, shiftKey: true, code: 'Digit4' }))
+  await nextGroup()
   await until('a group', () => $('.section-head-heading')?.textContent.startsWith('Board'))
   await sleep(900)
   seen.push(`Board: ${rows().join(' | ')}`)
-  await say('⇧⌘4 goes from one group to the next', 1800)
-  await press('⇧⌘4', () => keydown(document.body, '4', { metaKey: true, shiftKey: true, code: 'Digit4' }))
+  await say('⇧⌘5 goes from one group to the next', 1800)
+  await nextGroup()
   await until('the next group', () => $('.section-head-heading')?.textContent.startsWith('Book club'))
   await sleep(900)
   seen.push(`Book club: ${rows().join(' | ')}`)

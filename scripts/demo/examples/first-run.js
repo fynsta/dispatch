@@ -8,7 +8,7 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   async function lookUp(text) {
     await replace(address(), text)
     await click($('.welcome-field .go'))
-    await until('the service', () => $('.service-head'))
+    await until('the service', () => $('.service-head'), 60000)
   }
   async function back() {
     await click(button(/Back/))
@@ -58,14 +58,14 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   await press('U', () => keydown(document.body, 'u'))
   await until('the “Done with it” step', () => tour() === 'Done with it')
   seen.push(`after U: ${tour()}`)
-  await say('The rest goes on with Next', 2200)
-  for (let i = 0; i < 3; i++) {
+  await say('The rest goes on with Continue', 2200)
+  for (let i = 0; i < 2; i++) {
     await click($('.tour-card .primary'))
     await sleep(1400)
     seen.push(`then: ${tour()}`)
   }
   await click($('.tour-card .primary'))
-  seen.push(`after Done: ${tour()}`)
+  seen.push(`after Finish: ${tour()}`)
   await say('⌘K → Tour: General starts it again', 2200)
   await say('')
   return seen
